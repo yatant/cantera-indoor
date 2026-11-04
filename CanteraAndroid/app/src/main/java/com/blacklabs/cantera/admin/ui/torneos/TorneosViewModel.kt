@@ -1,5 +1,7 @@
 package com.blacklabs.cantera.admin.ui.torneos
 
+import com.blacklabs.cantera.admin.data.Cancha
+import com.blacklabs.cantera.admin.data.Canchas
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.blacklabs.cantera.admin.data.CanteraRepository
@@ -27,6 +29,8 @@ data class TorneoDraft(
     val status: TorneoStatus = TorneoStatus.Activo,
     val equipos: List<Equipo> = emptyList(),
     val horarios: Set<String> = emptySet(),
+    /** Se fija al crear el torneo y no cambia: sus horarios y jornadas son de esa cancha. */
+    val canchaId: String = Cancha.RAPIDO,
     /**
      * Equipos guardados que se renombraron en este borrador: nombre guardado → nombre nuevo.
      * Al guardar, el nombre se cambia también en partidos, liguilla y jornada (ver RenombrarEquipos).
@@ -34,14 +38,17 @@ data class TorneoDraft(
     val renombres: Map<String, String> = emptyMap(),
 ) {
     val esNuevo get() = id == null
+    val cancha get() = Canchas.de(canchaId)
 
     companion object {
-        fun from(t: Torneo) = TorneoDraft(t.id, t.nombre, t.status, t.equipos, t.horariosPermitidos.toSet())
+        fun from(t: Torneo) = TorneoDraft(t.id, t.nombre, t.status, t.equipos, t.horariosPermitidos.toSet(), t.canchaId)
     }
 }
 
 data class TorneosUiState(
+    val cancha: Cancha = Canchas.rapido,
     val cargando: Boolean = true,
+    /** Solo los torneos de [cancha]. */
     val torneos: List<Torneo> = emptyList(),
     val mostrarInactivos: Boolean = false,
     val draft: TorneoDraft? = null,
@@ -53,9 +60,13 @@ data class TorneosUiState(
     val torneoEditado get() = draft?.id?.let { id -> torneos.firstOrNull { it.id == id } }
 }
 
-class TorneosViewModel(private val repo: CanteraRepository = CanteraRepository.instance) : ViewModel() {
+/** Torneos de una cancha; hay una instancia por cancha. */
+class TorneosViewModel(
+    cancha: Cancha = Canchas.rapido,
+    private val repo: CanteraRepository = CanteraRepository.instance,
+) : ViewModel() {
 
-    private val _state = MutableStateFlow(TorneosUiState())
+    private val _state = MutableStateFlow(TorneosUiState(cancha = cancha))
     val state = _state.asStateFlow()
 
     /** Mensajes cortos para mostrar en un Snackbar. */
@@ -69,7 +80,9 @@ class TorneosViewModel(private val repo: CanteraRepository = CanteraRepository.i
                     _state.update { it.copy(cargando = false) }
                     _mensajes.emit("Error al cargar torneos: ${e.message}")
                 }
-                .collect { lista -> _state.update { it.copy(cargando = false, torneos = lista) } }
+                .collect { lista ->
+                    _state.update { it.copy(cargando = false, torneos = lista.filter { t -> t.canchaId == cancha.id }) }
+                }
         }
     }
 
@@ -79,12 +92,12 @@ class TorneosViewModel(private val repo: CanteraRepository = CanteraRepository.i
 
     fun abrir(id: String) {
         val torneo = _state.value.torneos.firstOrNull { it.id == id }
-        val draft = torneo?.let(TorneoDraft::from) ?: TorneoDraft()
+        val draft = torneo?.let(TorneoDraft::from) ?: TorneoDraft(canchaId = _state.value.cancha.id)
         _state.update { it.copy(draft = draft, original = draft) }
     }
 
     fun nuevo() {
-        val draft = TorneoDraft()
+        val draft = TorneoDraft(canchaId = _state.value.cancha.id)
         _state.update { it.copy(draft = draft, original = draft) }
     }
 
@@ -238,7 +251,7 @@ class TorneosViewModel(private val repo: CanteraRepository = CanteraRepository.i
             runCatching {
                 val horarios = d.horarios.sorted()
                 if (d.id == null) {
-                    repo.crearTorneo(d.nombre.trim(), d.status, d.equipos, horarios)
+                    repo.crearTorneo(d.nombre.trim(), d.status, d.equipos, horarios, d.cancha)
                 } else {
                     repo.actualizarTorneo(d.id, d.nombre.trim(), d.status, d.equipos, horarios, d.renombres)
                     d.id

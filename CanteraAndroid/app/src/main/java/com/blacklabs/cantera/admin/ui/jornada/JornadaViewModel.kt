@@ -2,7 +2,9 @@ package com.blacklabs.cantera.admin.ui.jornada
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.blacklabs.cantera.admin.data.Cancha
 import com.blacklabs.cantera.admin.data.CanteraRepository
+import com.blacklabs.cantera.admin.data.Canchas
 import com.blacklabs.cantera.admin.data.Horarios
 import com.blacklabs.cantera.admin.data.PartidoSemana
 import com.blacklabs.cantera.admin.data.Torneo
@@ -25,6 +27,7 @@ data class EquipoJornada(
 )
 
 data class JornadaUiState(
+    val cancha: Cancha = Canchas.rapido,
     val semanaId: String = Horarios.semanaId(),
     val cargandoTorneos: Boolean = true,
     val cargandoJornada: Boolean = true,
@@ -42,13 +45,13 @@ data class JornadaUiState(
     val slotsCambiados: Set<String>
         get() = (locales.keys + remotos.keys).filterTo(mutableSetOf()) { locales[it] != remotos[it] }
 
-    val totalSlots get() = Horarios.esquema.values.sumOf { it.size }
+    val totalSlots get() = cancha.totalSlots
 
     /** Ocupados / total por día, con aviso si algún partido no tiene rival. */
     val resumenDias: Map<String, DiaResumen>
         get() = Horarios.dias.associateWith { dia ->
             val delDia = locales.values.filter { it.dia == dia }
-            DiaResumen(delDia.size, Horarios.esquema[dia].orEmpty().size, alerta = delDia.any { it.visitor == null })
+            DiaResumen(delDia.size, cancha.esquema[dia].orEmpty().size, alerta = delDia.any { it.visitor == null })
         }
 
     /** Torneos que tienen permitido cada horario, para mostrarlos en los horarios libres. */
@@ -71,9 +74,13 @@ data class JornadaUiState(
         }
 }
 
-class JornadaViewModel(private val repo: CanteraRepository = CanteraRepository.instance) : ViewModel() {
+/** Tablero semanal de una cancha; hay una instancia por cancha para no mezclar cambios sin publicar. */
+class JornadaViewModel(
+    cancha: Cancha = Canchas.rapido,
+    private val repo: CanteraRepository = CanteraRepository.instance,
+) : ViewModel() {
 
-    private val _state = MutableStateFlow(JornadaUiState())
+    private val _state = MutableStateFlow(JornadaUiState(cancha = cancha))
     val state = _state.asStateFlow()
 
     private val _mensajes = MutableSharedFlow<String>(extraBufferCapacity = 4)
@@ -85,12 +92,15 @@ class JornadaViewModel(private val repo: CanteraRepository = CanteraRepository.i
                 .catch { e -> _mensajes.emit("Error al cargar torneos: ${e.message}") }
                 .collect { lista ->
                     _state.update {
-                        it.copy(cargandoTorneos = false, torneos = lista.filter { t -> t.status != TorneoStatus.Inactivo })
+                        it.copy(
+                            cargandoTorneos = false,
+                            torneos = lista.filter { t -> t.status != TorneoStatus.Inactivo && t.canchaId == cancha.id },
+                        )
                     }
                 }
         }
         viewModelScope.launch {
-            repo.jornada(_state.value.semanaId)
+            repo.jornada(_state.value.semanaId, cancha)
                 .catch { e -> _mensajes.emit("Error al cargar la jornada: ${e.message}") }
                 .collect { remotos ->
                     _state.update { s ->
@@ -127,7 +137,7 @@ class JornadaViewModel(private val repo: CanteraRepository = CanteraRepository.i
             _mensajes.tryEmit("No hay torneos cargados.")
             return
         }
-        val r = JornadaGenerator.generar(s.torneos, s.locales)
+        val r = JornadaGenerator.generar(s.torneos, s.locales, s.cancha)
         _state.update { it.copy(locales = r.partidos) }
         val base = if (r.agregados > 0) "Se agregaron ${r.agregados} partidos." else "No hay más cruces posibles."
         val faltan = when (r.sinPartido.size) {
@@ -147,7 +157,7 @@ class JornadaViewModel(private val repo: CanteraRepository = CanteraRepository.i
         val s = _state.value
         viewModelScope.launch {
             _state.update { it.copy(publicando = true) }
-            runCatching { repo.publicarJornada(s.semanaId, s.locales) }
+            runCatching { repo.publicarJornada(s.semanaId, s.cancha, s.locales) }
                 .onSuccess {
                     _state.update { it.copy(publicando = false, remotos = s.locales) }
                     _mensajes.emit("¡Jornada publicada!")

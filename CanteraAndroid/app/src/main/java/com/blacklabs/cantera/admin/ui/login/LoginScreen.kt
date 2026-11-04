@@ -156,7 +156,7 @@ private fun LoginForm(state: LoginUiState, onSubmit: (String, String) -> Unit) {
     ) {
         Text("Iniciar sesión", style = MaterialTheme.typography.headlineMedium)
         Text(
-            "Usa la misma cuenta que en el panel web.",
+            "Si no tienes cuenta, pídela a un administrador.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

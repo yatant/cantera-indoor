@@ -78,6 +78,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.blacklabs.cantera.admin.data.Cancha
 import com.blacklabs.cantera.admin.data.Jugador
 import com.blacklabs.cantera.admin.ui.components.ConfirmDialog
 import com.blacklabs.cantera.admin.ui.components.EmptyState
@@ -103,7 +104,7 @@ private fun colorDe(lado: Lado) = if (lado == Lado.Local) ColorLocal else ColorV
  * Teléfono: se cambia de equipo tocando su lado del marcador. Tablet: ambos equipos lado a lado.
  */
 @Composable
-fun MatchScreen(partidoKey: String, onClose: () -> Unit, vm: MatchViewModel = viewModel()) {
+fun MatchScreen(partidoKey: String, cancha: Cancha, onClose: () -> Unit, vm: MatchViewModel = viewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var confirmarSalir by remember { mutableStateOf(false) }
@@ -113,7 +114,7 @@ fun MatchScreen(partidoKey: String, onClose: () -> Unit, vm: MatchViewModel = vi
     var jugadorAbierto by remember { mutableStateOf<Pair<Lado, Int>?>(null) }
     var agregarEn by remember { mutableStateOf<Lado?>(null) }
 
-    LaunchedEffect(partidoKey) { vm.abrir(partidoKey) }
+    LaunchedEffect(partidoKey, cancha) { vm.abrir(partidoKey, cancha) }
     LaunchedEffect(Unit) { vm.mensajes.collect { snackbar.showSnackbar(it) } }
 
     val salir = { vm.cerrar(); onClose() }
@@ -244,7 +245,7 @@ fun MatchScreen(partidoKey: String, onClose: () -> Unit, vm: MatchViewModel = vi
                 title = { Text("¡Empate! Define al ganador") },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("¿Quién ganó los shootouts?")
+                        Text(state.cancha.desempate.pregunta)
                         listOfNotNull(partido.local to Lado.Local, partido.visitor?.let { it to Lado.Visitor }).forEach { (equipo, lado) ->
                             FilledTonalButton(
                                 onClick = { vm.finalizar(ganadorShootout = equipo) },

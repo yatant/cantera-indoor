@@ -1,0 +1,13 @@
+{
+  "name": "cantera-pruebas-reglas",
+  "private": true,
+  "type": "module",
+  "description": "Pruebas de firestore.rules (roles admin y árbitro) contra el emulador",
+  "scripts": {
+    "test": "cd .. && firebase emulators:exec --only firestore --project demo-cantera \"node pruebas-reglas/reglas.test.mjs\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "4.0.1",
+    "firebase": "11.10.0"
+  }
+}

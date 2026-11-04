@@ -16,7 +16,8 @@ const TEXTO = 'Inter, system-ui, sans-serif';
  * @param {string} d.local
  * @param {string} d.visitor
  * @param {number[]} d.marcador [goles local, goles visitante]
- * @param {string|null} d.ganadorShootouts
+ * @param {string|null} d.ganadorShootouts  ganador del desempate si hubo empate
+ * @param {string} [d.desempate]  'shootouts' (fútbol rápido) o 'penales'
  * @param {{nombre: string, goles: number}[]} d.anotadoresLocal
  * @param {{nombre: string, goles: number}[]} d.anotadoresVisitor
  * @returns {Promise<Blob>} JPEG
@@ -99,7 +100,7 @@ export async function imagenResultado(d) {
         g.font = `700 34px ${TEXTO}`;
         g.fillStyle = '#fde68a';
         g.textAlign = 'center';
-        g.fillText(recortar(g, `${d.ganadorShootouts} gana en shootouts`, ANCHO - 160), ANCHO / 2, 735);
+        g.fillText(recortar(g, `${d.ganadorShootouts} gana en ${d.desempate || 'shootouts'}`, ANCHO - 160), ANCHO / 2, 735);
         y = 790;
     }
 

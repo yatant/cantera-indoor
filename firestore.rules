@@ -2,48 +2,120 @@ rules_version = '2';
 
 // Cantera Indoor
 // - Lectura pública: la web (public/index.html) y la TV (public/tv.html) leen sin iniciar sesión.
-// - Escritura solo para administradores: la app Android, con una cuenta cuyo UID tenga un
-//   documento en la colección `admins` (créalo a mano en la consola de Firebase:
-//   admins/{UID} con cualquier campo, p. ej. { nombre: "..." }).
+// - Escritura según el rol del usuario en `usuarios/{uid}` (campo `rol`: "admin" | "arbitro", y `activo`):
+//   · admin: todo.
+//   · arbitro: solo lo que hace el marcador de un partido (resultado, estadísticas, refuerzos y TV).
+// - El primer usuario que entra a la app se vuelve administrador: crea a la vez su perfil y
+//   `sistema/config`. Una vez que existe `sistema/config`, solo un admin puede crear usuarios.
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function esAdmin() {
+    function rutaUsuario(uid) {
+      return /databases/$(database)/documents/usuarios/$(uid);
+    }
+
+    function rutaConfig() {
+      return /databases/$(database)/documents/sistema/config;
+    }
+
+    /** Rol del usuario con sesión, si existe y está activo. */
+    function tieneRol(roles) {
       return request.auth != null
-        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+        && exists(rutaUsuario(request.auth.uid))
+        && get(rutaUsuario(request.auth.uid)).data.activo == true
+        && get(rutaUsuario(request.auth.uid)).data.rol in roles;
+    }
+
+    function esAdmin() {
+      return tieneRol(['admin']);
+    }
+
+    function puedeArbitrar() {
+      return tieneRol(['admin', 'arbitro']);
+    }
+
+    function soloCambia(campos) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(campos);
+    }
+
+    function perfilValido(d) {
+      return d.keys().hasAll(['email', 'nombre', 'rol', 'activo'])
+        && d.email is string
+        && d.nombre is string && d.nombre.size() <= 60
+        && d.rol in ['admin', 'arbitro']
+        && d.activo is bool;
     }
 
     // Torneos: equipos, plantillas, partidos (games) y liguilla.
+    // El árbitro, al finalizar un partido, agrega el resultado (games) y los refuerzos (equipos).
     match /torneos/{torneoId} {
       allow read: if true;
-      allow write: if esAdmin();
+      allow create, delete: if esAdmin();
+      allow update: if esAdmin() || (puedeArbitrar() && soloCambia(['games', 'equipos']));
     }
 
-    // Programación semanal, un documento por semana (p. ej. 2026-W45).
+    // Programación semanal, un documento por semana y cancha (p. ej. 2026-W45, 2026-W45_f7).
+    // El árbitro solo marca partidos como finalizados (campo `partidos`).
     match /jornadas_semanales/{semanaId} {
       allow read: if true;
-      allow write: if esAdmin();
+      allow create, delete: if esAdmin();
+      allow update: if esAdmin() || (puedeArbitrar() && soloCambia(['partidos']));
     }
 
     // Fichas y estadísticas acumuladas de los jugadores.
+    // El árbitro crea jugadores (refuerzos) y suma estadísticas al finalizar un partido.
     match /jugadores/{jugadorId} {
       allow read: if true;
-      allow write: if esAdmin();
+      allow create, update: if puedeArbitrar();
+      allow delete: if esAdmin();
     }
 
-    // Marcador en vivo que muestran la TV y el banner de la web (documento en_vivo/partido).
+    // Marcador en vivo que muestran la TV y el banner de la web (en_vivo/partido, en_vivo/mini6, en_vivo/f7).
     match /en_vivo/{docId} {
       allow read: if true;
-      allow write: if esAdmin();
+      allow write: if puedeArbitrar();
     }
 
-    // Lista de administradores. Cada quien puede ver solo si su propia cuenta es admin;
-    // nadie puede modificarla desde una app (solo desde la consola de Firebase).
-    match /admins/{uid} {
-      allow read: if request.auth != null && request.auth.uid == uid;
-      allow write: if false;
+    // Bandera de que ya hay administrador. Se lee sin sesión (el login la usa para ofrecer
+    // "crear la primera cuenta") y solo se crea una vez, junto con el perfil del primer admin.
+    match /sistema/config {
+      allow read: if true;
+      allow create: if request.auth != null
+        && request.resource.data.primerAdmin == request.auth.uid
+        && existsAfter(rutaUsuario(request.auth.uid))
+        && getAfter(rutaUsuario(request.auth.uid)).data.rol == 'admin';
+      allow update, delete: if false;
     }
 
-    // Cualquier otra colección queda cerrada.
+    // Usuarios y sus roles.
+    match /usuarios/{uid} {
+      // Cada quien ve su perfil; el admin ve todos.
+      allow read: if request.auth != null && (request.auth.uid == uid || esAdmin());
+
+      // El admin da de alta usuarios; o el primer usuario se registra como admin (sin config aún).
+      allow create: if perfilValido(request.resource.data) && (
+        esAdmin()
+        || (request.auth != null
+            && request.auth.uid == uid
+            && !exists(rutaConfig())
+            && existsAfter(rutaConfig())
+            && request.resource.data.rol == 'admin'
+            && request.resource.data.activo == true)
+      );
+
+      // El admin edita a cualquiera, pero no puede quitarse a sí mismo el rol ni desactivarse
+      // (así siempre queda al menos un admin). Cada usuario activo puede cambiar su propio nombre.
+      allow update: if perfilValido(request.resource.data)
+        && request.resource.data.email == resource.data.email
+        && (
+          (esAdmin() && (request.auth.uid != uid
+                         || (request.resource.data.rol == 'admin' && request.resource.data.activo == true)))
+          || (request.auth.uid == uid && puedeArbitrar() && soloCambia(['nombre']))
+        );
+
+      allow delete: if esAdmin() && request.auth.uid != uid;
+    }
+
+    // Cualquier otra colección (incluida la antigua `admins`) queda cerrada.
   }
 }

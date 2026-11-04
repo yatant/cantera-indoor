@@ -2,7 +2,9 @@ package com.blacklabs.cantera.admin.ui.partidos
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.blacklabs.cantera.admin.data.Cancha
 import com.blacklabs.cantera.admin.data.CanteraRepository
+import com.blacklabs.cantera.admin.data.Canchas
 import com.blacklabs.cantera.admin.data.Game
 import com.blacklabs.cantera.admin.data.GamePlayer
 import com.blacklabs.cantera.admin.data.GameTeam
@@ -44,6 +46,8 @@ data class JugadorPartido(
 
 data class MatchUiState(
     val partidoKey: String? = null,
+    /** Cancha del partido: define su jornada, su TV y si el empate se decide por shootouts o penales. */
+    val cancha: Cancha = Canchas.rapido,
     val cargando: Boolean = true,
     val partido: PartidoSemana? = null,
     val local: List<JugadorPartido> = emptyList(),
@@ -97,14 +101,14 @@ class MatchViewModel(private val repo: CanteraRepository = CanteraRepository.ins
     }
 
     /** Carga el partido; si ya está cargado (p. ej. tras rotar la pantalla) no hace nada. */
-    fun abrir(key: String) {
-        if (_state.value.partidoKey == key) return
+    fun abrir(key: String, cancha: Cancha) {
+        if (_state.value.partidoKey == key && _state.value.cancha == cancha) return
         historial.clear()
         semanaId = Horarios.semanaId()
-        _state.value = MatchUiState(partidoKey = key)
+        _state.value = MatchUiState(partidoKey = key, cancha = cancha)
         viewModelScope.launch {
             runCatching {
-                val jornada = withTimeoutOrNull(TIEMPO_MAXIMO) { repo.jornada(semanaId).first() }
+                val jornada = withTimeoutOrNull(TIEMPO_MAXIMO) { repo.jornada(semanaId, cancha).first() }
                     ?: error("No se pudo leer la jornada. Revisa tu conexión.")
                 val partido = jornada[key] ?: error("El partido ya no existe en la jornada")
                 val torneo = withTimeoutOrNull(TIEMPO_MAXIMO) { buscarTorneo(partido) }
@@ -121,9 +125,9 @@ class MatchViewModel(private val repo: CanteraRepository = CanteraRepository.ins
                         visitor = plantilla(partido.visitor),
                     )
                 }
-                // La TV (en_vivo/partido) se consulta aparte: si tarda o falla, el marcador ya está listo.
+                // La TV (en_vivo de la cancha) se consulta aparte: si tarda o falla, el marcador ya está listo.
                 launch {
-                    val local = withTimeoutOrNull(5_000) { runCatching { repo.localEnVivo() }.getOrNull() }
+                    val local = withTimeoutOrNull(5_000) { runCatching { repo.localEnVivo(cancha) }.getOrNull() }
                     if (local != null && mismoNombre(local, partido.local) && _state.value.partidoKey == key) {
                         _state.update { it.copy(enVivo = true) }
                     }
@@ -238,6 +242,7 @@ class MatchViewModel(private val repo: CanteraRepository = CanteraRepository.ins
         viewModelScope.launch {
             runCatching {
                 repo.publicarEnVivo(
+                    cancha = s.cancha,
                     partidoKey = p.key,
                     torneoId = p.torneoId,
                     torneo = p.nombreTorneo,
@@ -254,7 +259,7 @@ class MatchViewModel(private val repo: CanteraRepository = CanteraRepository.ins
 
     // ---------- Finalizar ----------
 
-    /** Devuelve false si hay empate y hace falta elegir ganador por shootouts. */
+    /** True si hay empate y hace falta elegir ganador por el desempate de la cancha (shootouts o penales). */
     fun necesitaShootout(): Boolean {
         val s = _state.value
         return s.golesLocal == s.golesVisitor
@@ -292,7 +297,7 @@ class MatchViewModel(private val repo: CanteraRepository = CanteraRepository.ins
 
                 // Los refuerzos se agregan sobre los equipos leídos dentro de la transacción,
                 // para no pisar cambios hechos desde otro dispositivo
-                repo.guardarResultado(p.copy(torneoId = torneo.id), semanaId, game, stats) { equipos ->
+                repo.guardarResultado(p.copy(torneoId = torneo.id), s.cancha, semanaId, game, stats) { equipos ->
                     equipos.map { eq ->
                         when {
                             mismoNombre(eq.nombre, p.local) -> eq.copy(jugadores = eq.jugadores + refuerzosL)
@@ -306,7 +311,12 @@ class MatchViewModel(private val repo: CanteraRepository = CanteraRepository.ins
                     val ganador = ganadorShootout ?: if (s.golesLocal > s.golesVisitor) p.local else visitor
                     // El resultado ya quedó guardado; si la TV no responde no se bloquea la pantalla
                     withTimeoutOrNull(5_000) {
-                        runCatching { repo.finalizarEnVivo(ganador, p.local, s.golesLocal, visitor, s.golesVisitor) }
+                        runCatching {
+                            repo.finalizarEnVivo(
+                                s.cancha, ganador, p.local, s.golesLocal, visitor, s.golesVisitor,
+                                porDesempate = ganadorShootout != null,
+                            )
+                        }
                     }
                 }
             }.onSuccess {

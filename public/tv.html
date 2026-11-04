@@ -117,6 +117,19 @@
     .offline { position: fixed; top: 1.5vh; left: 50%; transform: translateX(-50%); background: #7f1d1d; color: #fecaca; padding: .8vh 1.6vw; border-radius: 999px; font-size: 1.1vw; font-weight: 700; z-index: 60; }
     .fs-hint { position: fixed; right: 2vw; bottom: 2vh; font-size: .9vw; color: #525252; }
     .sound-btn { position: fixed; left: 2vw; bottom: 2vh; z-index: 45; display: inline-flex; align-items: center; gap: .6vw; padding: .8vh 1.2vw; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .15); background: rgba(15, 22, 38, .9); color: #d4d4d4; font: inherit; font-size: 1vw; font-weight: 700; cursor: pointer; }
+    .tv-cancha { margin-left: .8em; padding: .5vh 1vw; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .15); background: rgba(255, 255, 255, .06); color: #e5e5e5; font: inherit; font-size: .55em; font-style: normal; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; cursor: pointer; display: inline-flex; align-items: center; gap: .6vw; }
+    .tv-cancha i { font-size: .8em; opacity: .6; }
+    .picker { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; background: rgba(8, 8, 8, .88); backdrop-filter: blur(6px); }
+    .picker-box { display: flex; flex-direction: column; align-items: center; gap: 3vh; }
+    .picker h2 { margin: 0; font-size: 1.4vw; letter-spacing: .2em; text-transform: uppercase; color: #a3a3a3; }
+    .picker-opts { display: flex; gap: 2vw; }
+    .picker-opt { width: 20vw; padding: 4vh 1vw; border-radius: 2vw; border: 2px solid rgba(255, 255, 255, .1); background: rgba(255, 255, 255, .05); color: #fff; font: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 1.4vh; }
+    .picker-opt:hover, .picker-opt:focus-visible { border-color: #f87171; outline: none; }
+    .picker-opt.on { border-color: #ef4444; background: rgba(239, 68, 68, .14); }
+    .picker-opt kbd { font-family: var(--display); font-weight: 900; font-size: 2vw; width: 3.6vw; height: 3.6vw; display: grid; place-items: center; border-radius: 50%; background: rgba(255, 255, 255, .1); }
+    .picker-opt b { font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: 2.6vw; line-height: 1; }
+    .picker-opt small { font-size: 1vw; color: #a3a3a3; font-weight: 700; }
+    .picker p { margin: 0; font-size: 1vw; color: #737373; }
   </style>
 </head>
 <body>
@@ -124,7 +137,7 @@
   <div class="bg"></div>
 
   <header class="tv-top">
-    <div class="tv-brand"><img class="mark" src="/icons/logo.svg" alt="La Cantera Indoor">Cantera <span>Indoor</span></div>
+    <div class="tv-brand"><img class="mark" src="/icons/logo.svg" alt="La Cantera Indoor">Cantera <span>Indoor</span><button class="tv-cancha" title="Cambiar la cancha de esta TV" @click.stop="eligiendoCancha = true" @dblclick.stop>{{ cancha.nombre }}<i class="fa-solid fa-chevron-down"></i></button></div>
     <span v-if="estado === 'live'" class="tv-live"><span class="live-dot"></span> En vivo · {{ partido.torneo }}</span>
     <div class="tv-clock">{{ reloj }}</div>
   </header>
@@ -170,7 +183,7 @@
   <!-- ===== Resultado final ===== -->
   <section v-else-if="estado === 'finished'" class="final">
     <i class="fa-solid fa-trophy"></i>
-    <div class="lbl">Ganador</div>
+    <div class="lbl">Ganador<template v-if="partido.desempate"> en {{ partido.desempate }}</template></div>
     <div class="winner">{{ partido.winner }}</div>
     <div class="res">
       <small>{{ partido.local?.nombre }}</small>{{ partido.local?.goles || 0 }} – {{ partido.visitor?.goles || 0 }}<small>{{ partido.visitor?.nombre }}</small>
@@ -200,7 +213,7 @@
           <div class="rs-t r" :class="{ dim: r.ganador && r.ganador !== r.local }">{{ r.local }}</div>
           <div class="rs-s">{{ r.golesLocal }}<span>–</span>{{ r.golesVisitor }}</div>
           <div class="rs-t" :class="{ dim: r.ganador && r.ganador !== r.visitor }">{{ r.visitor }}</div>
-          <div class="rs-m">{{ r.cuando }} · {{ r.torneo }}<template v-if="r.shootouts"> · ganó {{ r.ganador }} en shootouts</template></div>
+          <div class="rs-m">{{ r.cuando }} · {{ r.torneo }}<template v-if="r.shootouts"> · ganó {{ r.ganador }} en {{ cancha.desempate }}</template></div>
         </div>
       </div>
     </div>
@@ -219,6 +232,19 @@
     <transition-group name="t">
       <div v-for="t in avisos" :key="t.id" class="toast"><span class="c" :style="{ background: t.color }"></span>{{ t.texto }}</div>
     </transition-group>
+  </div>
+
+  <!-- Selector de cancha: cada TV muestra una cancha y la recuerda -->
+  <div v-if="eligiendoCancha" class="picker" @click="eligiendoCancha = false" @dblclick.stop>
+    <div class="picker-box" @click.stop>
+      <h2>¿Qué cancha muestra esta TV?</h2>
+      <div class="picker-opts">
+        <button v-for="(c, i) in canchas" :key="c.id" class="picker-opt" :class="{ on: c.id === cancha.id }" @click="cambiarCancha(c.id)">
+          <kbd>{{ i + 1 }}</kbd><b>{{ c.corto }}</b><small>{{ c.nombre }}</small>
+        </button>
+      </div>
+      <p>También puedes usar las teclas 1, 2 y 3 del control remoto. Esta TV recordará la cancha elegida.</p>
+    </div>
   </div>
 
   <div v-if="sinConexion" class="offline"><i class="fa-solid fa-wifi"></i> Sin conexión con el marcador · reintentando…</div>

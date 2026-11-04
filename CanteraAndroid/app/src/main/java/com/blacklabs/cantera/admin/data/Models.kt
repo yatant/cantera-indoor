@@ -102,7 +102,11 @@ data class Torneo(
     val horariosPermitidos: List<String>,
     val games: List<Game>,
     val configLiguilla: ConfigLiguilla?,
-)
+    /** Campo `cancha` en Firestore; los torneos viejos no lo traen y son de fútbol rápido. */
+    val canchaId: String = Cancha.RAPIDO,
+) {
+    val cancha get() = Canchas.de(canchaId)
+}
 
 // ---------- Partidos jugados (torneos/{id}.games) ----------
 
@@ -126,7 +130,7 @@ data class Game(
     val ganadorShootouts: String? = null,
     val timestamp: String? = null,
 ) {
-    /** Ganador por goles o, si hubo empate, por shootouts. */
+    /** Ganador por goles o, si hubo empate, por el desempate de la cancha (shootouts o penales). */
     val ganador: String?
         get() = when {
             local.goles > visitor.goles -> local.nombre
@@ -229,6 +233,7 @@ fun torneoFrom(id: String, data: Map<String, Any?>): Torneo = Torneo(
     horariosPermitidos = data["horariosPermitidos"].asList().filterIsInstance<String>(),
     games = data["games"].asList().mapNotNull { gameFrom(it.asMap()) },
     configLiguilla = configLiguillaFrom(data["configLiguilla"].asMap()),
+    canchaId = Canchas.de(data["cancha"] as? String).id,
 )
 
 private fun gameTeamFrom(m: Map<String, Any?>?): GameTeam? {

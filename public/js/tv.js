@@ -2,13 +2,27 @@ import { db } from './firebase-config.js';
 import { collection, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 import { obtenerIdSemana, diaDeHoy, iniciales } from './public-index/utils.js';
 import { golesDe, ganadorDe } from './public-index/stats-engine.js';
+import { CANCHAS, canchaDe, canchaDeTorneo, jornadaId, enVivoId } from './public-index/canchas.js';
 
 const { createApp, reactive, computed, onMounted, toRefs } = Vue;
 
 /**
- * Pantalla de la cancha. La app Android publica el marcador en Firestore `en_vivo/partido`:
- * { status: 'live' | 'finished', torneo, local: { nombre, goles, jugadores[] }, visitor: {…}, winner, actualizado }
+ * Pantalla de una cancha: tv?cancha=rapido, tv?cancha=mini6 o tv?cancha=f7 (una TV por cancha).
+ * Sin `?cancha=` se abre la última cancha elegida en ese aparato (o fútbol rápido la primera vez),
+ * así cada TV se configura una sola vez desde el selector en pantalla o con las teclas 1, 2 y 3.
+ * La app Android publica el marcador en Firestore `en_vivo/{partido|mini6|f7}`:
+ * { status: 'live' | 'finished', torneo, local: { nombre, goles, jugadores[] }, visitor: {…}, winner, desempate, actualizado }
  */
+const CLAVE_CANCHA = 'tvCancha';
+const leerCancha = () => { try { return localStorage.getItem(CLAVE_CANCHA); } catch { return null; } };
+const guardarCancha = (id) => { try { localStorage.setItem(CLAVE_CANCHA, id); } catch { /* sin almacenamiento */ } };
+const urlDeCancha = (id) => `${location.pathname}?cancha=${id}`;
+
+const CANCHA = canchaDe(new URLSearchParams(location.search).get('cancha') ?? leerCancha());
+guardarCancha(CANCHA.id);
+// La dirección siempre muestra la cancha, para poder copiarla o guardarla como favorito en esa TV
+history.replaceState(null, '', urlDeCancha(CANCHA.id) + location.hash);
+document.title = `Cantera Indoor TV · ${CANCHA.nombre}`;
 const VIVO_CADUCA_MS = 3 * 60 * 60 * 1000;
 /**
  * La app borra el resultado final 20 s después de mostrarlo; si se cerró antes de borrarlo,
@@ -31,7 +45,7 @@ createApp({
             esPantallaCompleta: false,
             ahora: Date.now(),
             sonido: false,          // el navegador solo permite audio después de un toque o clic
-
+            eligiendoCancha: false,
         });
 
         let anterior = null;
@@ -48,7 +62,7 @@ createApp({
         });
 
         onMounted(() => {
-            onSnapshot(doc(db, "en_vivo", "partido"), { includeMetadataChanges: true }, snap => {
+            onSnapshot(doc(db, "en_vivo", enVivoId(CANCHA.id)), { includeMetadataChanges: true }, snap => {
                 state.sinConexion = snap.metadata.fromCache && !navigator.onLine;
                 const data = snap.data() || null;
                 if (data?.status === 'live' && anterior?.status === 'live' && mismoPartido(data, anterior)) {
@@ -61,12 +75,12 @@ createApp({
                 state.sinConexion = true;
             });
 
-            onSnapshot(doc(db, "jornadas_semanales", obtenerIdSemana()), snap => {
+            onSnapshot(doc(db, "jornadas_semanales", jornadaId(obtenerIdSemana(), CANCHA.id)), snap => {
                 state.jornada = snap.data()?.partidos || {};
             }, e => console.error("Jornada:", e));
 
             onSnapshot(collection(db, "torneos"), snap => {
-                state.torneos = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                state.torneos = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(t => canchaDeTorneo(t) === CANCHA.id);
             }, e => console.error("Torneos:", e));
 
             const tic = () => {
@@ -78,11 +92,31 @@ createApp({
             window.addEventListener('online', () => { state.sinConexion = false; });
             window.addEventListener('offline', () => { state.sinConexion = true; });
             document.addEventListener('fullscreenchange', () => { state.esPantallaCompleta = !!document.fullscreenElement; });
+            document.addEventListener('keydown', teclaCancha);
 
             mantenerEncendida();
             // El bloqueo se pierde al cambiar de pestaña o minimizar; se pide de nuevo al volver
             document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') mantenerEncendida(); });
         });
+
+        // ---------- Cancha de esta TV ----------
+
+        /** Cambia la cancha de esta TV y la recuerda para la próxima vez que se abra. */
+        function cambiarCancha(id) {
+            state.eligiendoCancha = false;
+            if (id === CANCHA.id) return;
+            guardarCancha(id);
+            // Se recarga para dejar de escuchar el marcador, la jornada y los torneos de la cancha anterior
+            location.href = urlDeCancha(id);
+        }
+
+        /** Teclas 1, 2 y 3 (también en el control remoto de muchas TV) eligen la cancha; Esc cierra el selector. */
+        function teclaCancha(e) {
+            if (e.ctrlKey || e.metaKey || e.altKey) return;
+            const n = Number(e.key);
+            if (n >= 1 && n <= CANCHAS.length) cambiarCancha(CANCHAS[n - 1].id);
+            else if (e.key === 'Escape') state.eligiendoCancha = false;
+        }
 
         // ---------- Pantalla siempre encendida ----------
 
@@ -221,7 +255,7 @@ createApp({
                 .slice(0, 3);
         });
 
-        /** Los 3 partidos terminados más recientes de todos los torneos. */
+        /** Los 3 partidos terminados más recientes de los torneos de esta cancha. */
         const ultimos = computed(() =>
             state.torneos.flatMap(t => (t.games || []).map(g => ({ ...g, torneo: t.nombre })))
                 .filter(g => g.timestamp && g.local?.nombre && g.visitor?.nombre)
@@ -256,6 +290,6 @@ createApp({
             else document.documentElement.requestFullscreen?.();
         };
 
-        return { ...toRefs(state), estado, faltas, ordenados, proximos, ultimos, diaHoy, iniciales, pantallaCompleta, activarSonido };
+        return { ...toRefs(state), cancha: CANCHA, canchas: CANCHAS, cambiarCancha, estado, faltas, ordenados, proximos, ultimos, diaHoy, iniciales, pantallaCompleta, activarSonido };
     }
 }).mount('#app');

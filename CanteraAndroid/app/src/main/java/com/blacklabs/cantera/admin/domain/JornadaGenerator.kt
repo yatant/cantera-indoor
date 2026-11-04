@@ -1,5 +1,7 @@
 package com.blacklabs.cantera.admin.domain
 
+import com.blacklabs.cantera.admin.data.Cancha
+import com.blacklabs.cantera.admin.data.Canchas
 import com.blacklabs.cantera.admin.data.Horarios
 import com.blacklabs.cantera.admin.data.PartidoSemana
 import com.blacklabs.cantera.admin.data.Torneo
@@ -12,7 +14,9 @@ import com.blacklabs.cantera.admin.data.TorneoStatus
  * 3. Cada torneo solo usa sus horarios permitidos.
  * 4. Los equipos con menos partidos jugados tienen prioridad.
  * 5. Se prefieren los cruces que menos se han repetido.
- * 6. Que jueguen la mayor cantidad de equipos y ninguno más de una vez por semana.
+ * 6. Que jueguen la mayor cantidad de equipos, de preferencia una sola vez por semana.
+ * 7. Si un equipo se quedaría sin jugar (número impar de equipos), se le da un partido extra contra
+ *    un rival que ya juega, siempre que sobre horario. Nadie juega más de 2 veces por semana.
  *
  * En liguilla solo se programan los cruces pendientes de la ronda actual.
  */
@@ -29,20 +33,27 @@ object JornadaGenerator {
     private data class EquipoId(val torneoId: String, val nombre: String)
 
     /** Un partido por colocar: en liguilla ya trae los equipos, en temporada regular se definen después. */
-    private data class Hueco(val torneo: Torneo, val cruce: Pair<String, String>?)
+    private data class Hueco(val torneo: Torneo, val cruce: Pair<String, String>?, val extra: Boolean = false)
 
-    private val ordenSlots: Map<String, Int> = Horarios.dias
-        .flatMap { dia -> Horarios.esquema[dia].orEmpty().map { Horarios.slotKey(dia, it) } }
+    /** Máximo de partidos por equipo en una semana (el segundo solo para que nadie se quede sin jugar). */
+    private const val MAX_POR_SEMANA = 2
+
+    /** Posición de cada horario de la cancha en la semana; los que no existen en la cancha se ignoran. */
+    private fun ordenSlots(cancha: Cancha): Map<String, Int> = Horarios.dias
+        .flatMap { dia -> cancha.esquema[dia].orEmpty().map { Horarios.slotKey(dia, it) } }
         .withIndex()
         .associate { (i, key) -> key to i }
 
-    fun generar(torneos: List<Torneo>, actuales: Map<String, PartidoSemana>): Resultado {
+    /** [torneos] deben ser todos de [cancha]: cada cancha tiene su propia jornada. */
+    fun generar(torneos: List<Torneo>, actuales: Map<String, PartidoSemana>, cancha: Cancha = Canchas.rapido): Resultado {
+        val ordenSlots = ordenSlots(cancha)
         val activos = torneos.filter { it.status != TorneoStatus.Inactivo }
 
-        // Regla 6: quien ya está en el tablero no vuelve a jugar esta semana
-        val ocupados = actuales.values
+        // Regla 6: quien ya está en el tablero no vuelve a jugar esta semana (salvo el partido extra de la regla 7)
+        val vecesEnTablero = actuales.values
             .flatMap { p -> listOfNotNull(p.local, p.visitor).map { EquipoId(p.torneoId, it) } }
-            .toSet()
+            .groupingBy { it }.eachCount()
+        val ocupados = vecesEnTablero.keys
         val libresPorTorneo = activos.associate { t ->
             t.id to t.equipos.map { it.nombre }.filter { EquipoId(t.id, it) !in ocupados }
         }
@@ -50,6 +61,7 @@ object JornadaGenerator {
         // ---- Qué partidos hacen falta ----
         val huecosLiguilla = mutableListOf<Hueco>()
         val huecosRegulares = mutableMapOf<String, MutableList<Hueco>>()
+        val huecosExtra = mutableListOf<Hueco>()
         for (t in activos) {
             if (t.status == TorneoStatus.Liguilla && t.configLiguilla != null) {
                 val libres = libresPorTorneo[t.id].orEmpty().toSet()
@@ -57,8 +69,10 @@ object JornadaGenerator {
                     .filter { it.local in libres && it.visitante in libres }
                     .forEach { huecosLiguilla += Hueco(t, it.local to it.visitante) }
             } else {
-                val n = libresPorTorneo[t.id].orEmpty().size / 2
-                huecosRegulares[t.id] = MutableList(n) { Hueco(t, null) }
+                val libres = libresPorTorneo[t.id].orEmpty()
+                huecosRegulares[t.id] = MutableList(libres.size / 2) { Hueco(t, null) }
+                // Regla 7: el que sobra juega contra alguien que ya tiene partido
+                if (libres.size % 2 == 1 && t.equipos.size >= 2) huecosExtra += Hueco(t, null, extra = true)
             }
         }
 
@@ -69,6 +83,8 @@ object JornadaGenerator {
             activos.forEach { t -> huecosRegulares[t.id]?.getOrNull(ronda)?.let { huecos += it } }
             ronda++
         }
+        // Los partidos extra van al final: solo toman horarios que nadie más necesita
+        huecos += huecosExtra
 
         // ---- Reglas 3 y 6: asignar horarios maximizando partidos (emparejamiento bipartito) ----
         val opciones = huecos.map { h ->
@@ -107,7 +123,8 @@ object JornadaGenerator {
             val cruces = if (esLiguilla) {
                 asignados.mapNotNull { it.second.cruce }
             } else {
-                crucesRegulares(t, libresPorTorneo[t.id].orEmpty(), asignados.size)
+                val vecesTorneo = vecesEnTablero.filterKeys { it.torneoId == t.id }.mapKeys { it.key.nombre }
+                crucesRegulares(t, libresPorTorneo[t.id].orEmpty(), asignados.size, vecesTorneo)
             }
             asignados.zip(cruces).forEach { (asignado, cruce) ->
                 val slot = asignado.first
@@ -135,8 +152,17 @@ object JornadaGenerator {
         return Resultado(resultado, resultado.size - actuales.size, sinPartido)
     }
 
-    /** Elige [cantidad] cruces entre los equipos [libres] del torneo. */
-    private fun crucesRegulares(torneo: Torneo, libres: List<String>, cantidad: Int): List<Pair<String, String>> {
+    /**
+     * Elige [cantidad] cruces entre los equipos [libres] del torneo. Si alcanzan los horarios para que
+     * juegue un equipo impar, se le busca rival entre los que ya juegan (regla 7). [vecesEnTablero]
+     * cuenta los partidos que cada equipo ya tiene puestos a mano esta semana.
+     */
+    private fun crucesRegulares(
+        torneo: Torneo,
+        libres: List<String>,
+        cantidad: Int,
+        vecesEnTablero: Map<String, Int>,
+    ): List<Pair<String, String>> {
         val jugados = mutableMapOf<String, Int>()
         val enfrentamientos = mutableMapOf<Pair<String, String>, Int>()
         fun par(a: String, b: String) = if (a < b) a to b else b to a
@@ -181,6 +207,21 @@ object JornadaGenerator {
         }
 
         // Los que menos han jugado van primero (y así toman los primeros horarios)
-        return parejas.sortedBy { minOf(pj(it.first), pj(it.second)) }
+        val ordenadas = parejas.sortedBy { minOf(pj(it.first), pj(it.second)) }
+
+        // Regla 7: el que sobró juega contra el rival menos enfrentado que aún no llegue al máximo.
+        // Va al último horario del torneo para que el rival descanse entre sus dos partidos.
+        val sobrante = elegidos.singleOrNull() ?: return ordenadas
+        if (ordenadas.size >= cantidad) return ordenadas
+        val vecesSemana = vecesEnTablero.toMutableMap()
+        ordenadas.forEach { (a, b) ->
+            vecesSemana[a] = (vecesSemana[a] ?: 0) + 1
+            vecesSemana[b] = (vecesSemana[b] ?: 0) + 1
+        }
+        val rival = torneo.equipos.map { it.nombre }
+            .filter { it != sobrante && (vecesSemana[it] ?: 0) < MAX_POR_SEMANA }
+            .minWithOrNull(compareBy({ vecesSemana[it] ?: 0 }, { veces(sobrante, it) }, { pj(it) }))
+            ?: return ordenadas
+        return ordenadas + (sobrante to rival)
     }
 }

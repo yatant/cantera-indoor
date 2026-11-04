@@ -35,6 +35,11 @@
     .icon-btn { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: var(--text-2); }
     .icon-btn:hover { background: var(--surface-2); }
 
+    .canchas { display: flex; gap: 4px; margin: 16px 0 0; background: var(--surface-2); padding: 4px; border-radius: 14px; }
+    .canchas button { flex: 1; padding: 9px 8px; border-radius: 10px; font-weight: 700; font-size: 14px; color: var(--text-2); transition: background .2s, color .2s; }
+    .canchas button.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+    .canchas .sm { display: none; }
+    @media (max-width: 520px) { .canchas .lg { display: none; } .canchas .sm { display: inline; } }
     .bottom-nav { display: none; }
     @media (max-width: 720px) {
       .topbar .tabs { display: none; }
@@ -265,6 +270,13 @@
 
   <main class="wrap">
 
+    <!-- ===== Cancha (cada una tiene sus torneos, partidos y marcador en vivo) ===== -->
+    <nav v-if="seccion !== 'jugadores'" class="canchas" aria-label="Cancha">
+      <button v-for="c in CANCHAS" :key="c.id" :class="{ on: cancha === c.id }" :aria-pressed="cancha === c.id" @click="cancha = c.id">
+        <span class="lg">{{ c.nombre }}</span><span class="sm">{{ c.corto }}</span>
+      </button>
+    </nav>
+
     <!-- ===== Partido en vivo ===== -->
     <button v-if="vivoActivo" class="live-banner" @click="abrirVivo">
       <div class="lb-top">
@@ -334,7 +346,7 @@
           <div class="match-top">
             <span v-if="estadoPartido(p) === 'vivo'" class="badge-live"><span class="live-dot"></span> En vivo</span>
             <span v-else-if="estadoPartido(p) === 'final'" class="status-final">
-              Final<template v-if="p.resultado?.ganadorShootouts"> · ganó {{ p.resultado.ganadorShootouts }} en shootouts</template>
+              Final<template v-if="p.resultado?.ganadorShootouts"> · ganó {{ p.resultado.ganadorShootouts }} en {{ desempate(p.torneoId) }}</template>
             </span>
             <span v-else class="status-prog">Programado</span>
             <i class="fa-solid fa-chevron-right faint"></i>
@@ -424,7 +436,7 @@
                   </table>
                 </div>
                 <div class="legend">
-                  <span><b>G</b> Ganado · 3 pts</span><span><b>GS</b> Ganado en shootouts · 2</span><span><b>PS</b> Perdido en shootouts · 1</span><span><b>P</b> Perdido · 0</span><span><b>DG</b> Diferencia de goles</span>
+                  <span><b>G</b> Ganado · 3 pts</span><span><b>GS</b> Ganado en {{ desempate(torneoActual.id) }} · 2</span><span><b>PS</b> Perdido en {{ desempate(torneoActual.id) }} · 1</span><span><b>P</b> Perdido · 0</span><span><b>DG</b> Diferencia de goles</span>
                 </div>
               </div>
             </div>
@@ -539,7 +551,7 @@
     </section>
 
     <footer class="footer">
-      Cantera Indoor · Semana {{ semana.split('-W')[1] }} · <a href="tv" target="_blank" rel="noopener"><i class="fa-solid fa-tv"></i> Modo TV</a>
+      Cantera Indoor · Semana {{ semana.split('-W')[1] }} · <a :href="'tv?cancha=' + cancha" target="_blank" rel="noopener"><i class="fa-solid fa-tv"></i> Modo TV<template v-if="cancha !== 'rapido'"> · {{ canchaActual.corto }}</template></a>
     </footer>
   </main>
 
@@ -576,7 +588,7 @@
             </div>
           </div>
           <div v-if="partidoAbierto.resultado?.ganadorShootouts" style="text-align: center; margin-top: 10px; font-size: 13px; font-weight: 700; opacity: .9">
-            Empate · ganó {{ partidoAbierto.resultado.ganadorShootouts }} en shootouts
+            Empate · ganó {{ partidoAbierto.resultado.ganadorShootouts }} en {{ desempate(partidoAbierto.torneoId) }}
           </div>
         </div>
         <div class="sheet-tabs">

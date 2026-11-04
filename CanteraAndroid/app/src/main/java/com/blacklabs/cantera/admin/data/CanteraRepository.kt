@@ -2,6 +2,9 @@ package com.blacklabs.cantera.admin.data
 
 import com.blacklabs.cantera.admin.domain.RenombrarEquipos
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
+import com.google.firebase.app
+import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.auth
@@ -22,7 +25,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import java.time.Instant
 
-/** Jugador del marcador en vivo que leen tv.html y la web desde Firestore (`en_vivo/partido`). */
+/** Jugador del marcador en vivo que leen tv.html y la web desde Firestore (`en_vivo/{cancha}`). */
 data class LivePlayer(
     val nombre: String,
     val goles: Int,
@@ -39,7 +42,8 @@ data class LivePlayer(
 
 /**
  * Único punto de acceso a Firebase. Las colecciones y rutas son las mismas que usa la web:
- * Firestore `torneos`, `jornadas_semanales`, `jugadores` y `en_vivo/partido` (marcador de la TV).
+ * Firestore `torneos`, `jornadas_semanales`, `jugadores` y `en_vivo` (marcador de la TV).
+ * Cada cancha tiene su propio documento de jornada y de marcador en vivo (ver [Cancha]).
  *
  * El marcador en vivo antes vivía en Realtime Database (`live_match`), pero esa base quedó
  * desactivada en Firebase; Firestore también es en tiempo real y ya está activo.
@@ -51,8 +55,11 @@ class CanteraRepository(
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val torneosRef get() = db.collection("torneos")
     private val jugadoresRef get() = db.collection("jugadores")
-    private val liveRef get() = db.collection("en_vivo").document("partido")
-    private fun jornadaRef(semanaId: String) = db.collection("jornadas_semanales").document(semanaId)
+    private val usuariosRef get() = db.collection("usuarios")
+    private val configRef get() = db.collection("sistema").document("config")
+    private fun liveRef(cancha: Cancha) = db.collection("en_vivo").document(cancha.enVivoId)
+    private fun jornadaRef(semanaId: String, cancha: Cancha) =
+        db.collection("jornadas_semanales").document(cancha.jornadaId(semanaId))
 
     // ---------- Auth ----------
 
@@ -67,6 +74,119 @@ class CanteraRepository(
     }
 
     fun cerrarSesion() = auth.signOut()
+
+    // ---------- Usuarios y roles ----------
+
+    /** Perfil del usuario (`usuarios/{uid}`); null si no tiene o no trae un rol válido. */
+    fun perfil(uid: String): Flow<Usuario?> = callbackFlow {
+        val registration = usuariosRef.document(uid).addSnapshotListener { snap, error ->
+            if (error != null) {
+                close(error)
+                return@addSnapshotListener
+            }
+            trySend(snap?.data?.let { usuarioFrom(uid, it) })
+        }
+        awaitClose { registration.remove() }
+    }
+
+    /** true cuando ya existe un administrador (documento `sistema/config`). Se puede leer sin sesión. */
+    suspend fun sistemaInicializado(): Boolean = configRef.get().await().exists()
+
+    /**
+     * Convierte al usuario con sesión en el primer administrador: crea su perfil y `sistema/config`
+     * en una sola escritura. Las reglas solo lo permiten mientras `sistema/config` no existe.
+     */
+    suspend fun reclamarAdministracion() {
+        val user = auth.currentUser ?: error("No hay sesión")
+        val ahora = Instant.now().toString()
+        db.runBatch { batch ->
+            batch.set(
+                usuariosRef.document(user.uid),
+                perfilCampos(user.email.orEmpty(), user.displayName.orEmpty(), Rol.Admin, activo = true) + ("creado" to ahora),
+            )
+            batch.set(configRef, mapOf("primerAdmin" to user.uid, "inicializado" to ahora))
+        }.await()
+    }
+
+    /** Todos los usuarios, ordenados por nombre (solo un admin puede leerlos). */
+    fun usuarios(): Flow<List<Usuario>> = callbackFlow {
+        val registration = usuariosRef.addSnapshotListener { snap, error ->
+            if (error != null) {
+                close(error)
+                return@addSnapshotListener
+            }
+            trySend(
+                snap?.documents.orEmpty()
+                    .mapNotNull { d -> d.data?.let { usuarioFrom(d.id, it) } }
+                    .sortedBy { it.nombreVisible.lowercase() }
+            )
+        }
+        awaitClose { registration.remove() }
+    }
+
+    /**
+     * Da de alta un usuario con correo y contraseña. La cuenta se crea en una instancia aparte de
+     * Firebase para no cerrar la sesión del administrador; si el perfil no se puede guardar, la
+     * cuenta recién creada se borra para poder intentarlo de nuevo con el mismo correo.
+     */
+    suspend fun crearUsuario(email: String, password: String, nombre: String, rol: Rol) {
+        val authAlta = Firebase.auth(appAlta())
+        val nuevo = authAlta.createUserWithEmailAndPassword(email, password).await().user
+            ?: error("No se pudo crear la cuenta")
+        try {
+            usuariosRef.document(nuevo.uid).set(
+                perfilCampos(email, nombre, rol, activo = true) + mapOf(
+                    "creado" to Instant.now().toString(),
+                    "creadoPor" to auth.currentUser?.uid,
+                )
+            ).await()
+        } catch (e: Exception) {
+            runCatching { nuevo.delete().await() }
+            throw e
+        } finally {
+            authAlta.signOut()
+        }
+    }
+
+    suspend fun actualizarUsuario(u: Usuario) {
+        usuariosRef.document(u.uid).update(
+            mapOf("nombre" to u.nombre.trim(), "rol" to u.rol.value, "activo" to u.activo)
+        ).await()
+    }
+
+    /** Firebase envía al correo un enlace para elegir una contraseña nueva. */
+    suspend fun enviarRestablecerPassword(email: String) {
+        auth.sendPasswordResetEmail(email).await()
+    }
+
+    // ---------- Mi cuenta ----------
+
+    suspend fun cambiarMiNombre(nombre: String) {
+        val uid = auth.currentUser?.uid ?: error("No hay sesión")
+        usuariosRef.document(uid).update("nombre", nombre.trim()).await()
+    }
+
+    /** Firebase pide confirmar la contraseña actual antes de cambiarla. */
+    suspend fun cambiarPassword(actual: String, nueva: String) {
+        val user = auth.currentUser ?: error("No hay sesión")
+        val email = user.email ?: error("La cuenta no tiene correo")
+        user.reauthenticate(EmailAuthProvider.getCredential(email, actual)).await()
+        user.updatePassword(nueva).await()
+    }
+
+    private fun perfilCampos(email: String, nombre: String, rol: Rol, activo: Boolean) = mapOf(
+        "email" to email.trim().lowercase(),
+        "nombre" to nombre.trim(),
+        "rol" to rol.value,
+        "activo" to activo,
+    )
+
+    /** Instancia secundaria de Firebase, solo para crear cuentas sin tocar la sesión actual. */
+    private fun appAlta(): FirebaseApp {
+        val principal = Firebase.app
+        return FirebaseApp.getApps(principal.applicationContext).firstOrNull { it.name == APP_ALTA }
+            ?: FirebaseApp.initializeApp(principal.applicationContext, principal.options, APP_ALTA)
+    }
 
     // ---------- Torneos ----------
 
@@ -95,8 +215,9 @@ class CanteraRepository(
         status: TorneoStatus,
         equipos: List<Equipo>,
         horarios: List<String>,
+        cancha: Cancha,
     ): String {
-        val ref = torneosRef.add(torneoCampos(nombre, status, equipos, horarios)).await()
+        val ref = torneosRef.add(torneoCampos(nombre, status, equipos, horarios) + ("cancha" to cancha.id)).await()
         return ref.id
     }
 
@@ -114,13 +235,14 @@ class CanteraRepository(
             return
         }
         // Equipos renombrados: en una transacción se cambia también el nombre en los partidos jugados,
-        // la liguilla y la jornada de esta semana, para que el equipo no pierda su historial.
+        // la liguilla y la jornada de esta semana (de su cancha), para que el equipo no pierda su historial.
         val torneoDoc = torneosRef.document(id)
-        val jornadaDoc = jornadaRef(Horarios.semanaId())
+        val semanaId = Horarios.semanaId()
         db.runTransaction { tx ->
             val torneo = tx.get(torneoDoc)
-            val jornada = tx.get(jornadaDoc)
             if (!torneo.exists()) error("No se encontró el torneo")
+            val jornadaDoc = jornadaRef(semanaId, torneoFrom(torneo.id, torneo.data.orEmpty()).cancha)
+            val jornada = tx.get(jornadaDoc)
 
             val campos = torneoCampos(nombre, status, equipos, horarios).toMutableMap<String, Any?>()
             torneo.get("games")?.let { campos["games"] = cascada.games(it) }
@@ -223,8 +345,8 @@ class CanteraRepository(
 
     // ---------- Jornada semanal ----------
 
-    fun jornada(semanaId: String): Flow<Map<String, PartidoSemana>> = callbackFlow {
-        val registration = jornadaRef(semanaId).addSnapshotListener { snap, error ->
+    fun jornada(semanaId: String, cancha: Cancha): Flow<Map<String, PartidoSemana>> = callbackFlow {
+        val registration = jornadaRef(semanaId, cancha).addSnapshotListener { snap, error ->
             if (error != null) {
                 close(error)
                 return@addSnapshotListener
@@ -234,8 +356,8 @@ class CanteraRepository(
         awaitClose { registration.remove() }
     }
 
-    suspend fun publicarJornada(semanaId: String, partidos: Map<String, PartidoSemana>) {
-        jornadaRef(semanaId).set(
+    suspend fun publicarJornada(semanaId: String, cancha: Cancha, partidos: Map<String, PartidoSemana>) {
+        jornadaRef(semanaId, cancha).set(
             mapOf(
                 "partidos" to partidos.mapValues { it.value.toMap() },
                 "ultimaActualizacion" to Instant.now().toString(),
@@ -258,13 +380,14 @@ class CanteraRepository(
      */
     suspend fun guardarResultado(
         partido: PartidoSemana,
+        cancha: Cancha,
         semanaId: String,
         game: Game,
         stats: Map<String, SumaStats>,
         actualizarEquipos: (List<Equipo>) -> List<Equipo>,
     ) {
         val torneoDoc = torneosRef.document(partido.torneoId)
-        val jornadaDoc = jornadaRef(semanaId)
+        val jornadaDoc = jornadaRef(semanaId, cancha)
         db.runTransaction { tx ->
             // Lecturas primero (Firestore exige leer antes de escribir en una transacción)
             val jornadaSnap = tx.get(jornadaDoc)
@@ -291,13 +414,14 @@ class CanteraRepository(
     // ---------- Marcador en vivo (TV) ----------
 
     /** Nombre del equipo local del partido que se está transmitiendo, si hay uno. */
-    suspend fun localEnVivo(): String? {
-        val snap = liveRef.get().await()
+    suspend fun localEnVivo(cancha: Cancha): String? {
+        val snap = liveRef(cancha).get().await()
         if (snap.getString("status") != "live") return null
         return snap.getString("local.nombre")
     }
 
     suspend fun publicarEnVivo(
+        cancha: Cancha,
         partidoKey: String,
         torneoId: String,
         torneo: String,
@@ -308,9 +432,11 @@ class CanteraRepository(
         golesVisitor: Int,
         jugadoresVisitor: List<LivePlayer>,
     ) {
-        liveRef.set(
+        liveRef(cancha).set(
             mapOf(
                 "status" to "live",
+                "cancha" to cancha.id,
+                "desempate" to cancha.desempate.nombre,
                 "partidoKey" to partidoKey,
                 "torneoId" to torneoId,
                 "torneo" to torneo,
@@ -322,10 +448,22 @@ class CanteraRepository(
     }
 
     /** Muestra el resultado final en la TV y lo borra 20 s después. */
-    suspend fun finalizarEnVivo(winner: String, local: String, golesLocal: Int, visitor: String, golesVisitor: Int) {
-        liveRef.set(
+    suspend fun finalizarEnVivo(
+        cancha: Cancha,
+        winner: String,
+        local: String,
+        golesLocal: Int,
+        visitor: String,
+        golesVisitor: Int,
+        /** Hubo empate y se decidió por shootouts o penales. */
+        porDesempate: Boolean = false,
+    ) {
+        val ref = liveRef(cancha)
+        ref.set(
             mapOf(
                 "status" to "finished",
+                "cancha" to cancha.id,
+                "desempate" to if (porDesempate) cancha.desempate.nombre else null,
                 "actualizado" to Instant.now().toString(),
                 "winner" to winner,
                 "local" to mapOf("nombre" to local, "goles" to golesLocal),
@@ -334,11 +472,13 @@ class CanteraRepository(
         ).await()
         appScope.launch {
             delay(20_000)
-            liveRef.delete()
+            ref.delete()
         }
     }
 
     companion object {
+        private const val APP_ALTA = "alta-usuarios"
+
         /** Instancia compartida; la app es pequeña y no necesita un framework de DI. */
         val instance: CanteraRepository by lazy { CanteraRepository() }
     }

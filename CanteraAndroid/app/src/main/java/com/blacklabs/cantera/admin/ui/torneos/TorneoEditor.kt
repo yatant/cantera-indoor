@@ -1,5 +1,6 @@
 package com.blacklabs.cantera.admin.ui.torneos
 
+import com.blacklabs.cantera.admin.data.Cancha
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.expandVertically
@@ -453,8 +454,8 @@ private enum class AtajoHorario(val label: String, val filtro: (dia: String, hor
     Tardes("Desde 18:00", { _, hora -> hora >= "18:00" }),
     ;
 
-    fun slots(): Set<String> = Horarios.dias.flatMap { dia ->
-        Horarios.esquema[dia].orEmpty().filter { filtro(dia, it) }.map { Horarios.slotKey(dia, it) }
+    fun slots(cancha: Cancha): Set<String> = Horarios.dias.flatMap { dia ->
+        cancha.esquema[dia].orEmpty().filter { filtro(dia, it) }.map { Horarios.slotKey(dia, it) }
     }.toSet()
 }
 
@@ -470,7 +471,7 @@ private fun HorariosSection(draft: TorneoDraft, vm: TorneosViewModel, otrosTorne
         title = "Horarios permitidos",
         trailing = {
             Text(
-                "${draft.horarios.size} de ${Horarios.esquema.values.sumOf { it.size }}",
+                "${draft.horarios.size} de ${draft.cancha.totalSlots}",
                 style = MaterialTheme.typography.labelMedium,
                 color = color,
             )
@@ -484,7 +485,7 @@ private fun HorariosSection(draft: TorneoDraft, vm: TorneosViewModel, otrosTorne
         // ---- Atajos ----
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AtajoHorario.entries.forEach { atajo ->
-                val slots = remember(atajo) { atajo.slots() }
+                val slots = remember(atajo, draft.canchaId) { atajo.slots(draft.cancha) }
                 val activo = draft.horarios == slots
                 AssistChip(
                     onClick = { vm.setHorarios(slots) },
@@ -522,7 +523,7 @@ private fun HorariosSection(draft: TorneoDraft, vm: TorneosViewModel, otrosTorne
         HorizontalDivider(color = colores.outlineVariant)
         // ---- Semana completa ----
         Horarios.dias.forEach { dia ->
-            val slotsDia = Horarios.esquema[dia].orEmpty().map { Horarios.slotKey(dia, it) }
+            val slotsDia = draft.cancha.esquema[dia].orEmpty().map { Horarios.slotKey(dia, it) }
             val cuenta = slotsDia.count { it in draft.horarios }
             val todos = cuenta == slotsDia.size
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

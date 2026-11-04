@@ -1,5 +1,7 @@
 package com.blacklabs.cantera.admin.ui.partidos
 
+import com.blacklabs.cantera.admin.data.Cancha
+import com.blacklabs.cantera.admin.data.Canchas
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -66,11 +68,15 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
-class PartidosViewModel(repo: CanteraRepository = CanteraRepository.instance) : ViewModel() {
+/** Partidos publicados de una cancha; hay una instancia por cancha. */
+class PartidosViewModel(
+    cancha: Cancha = Canchas.rapido,
+    repo: CanteraRepository = CanteraRepository.instance,
+) : ViewModel() {
     val semanaId = Horarios.semanaId()
 
     /** null mientras carga. */
-    val partidos = repo.jornada(semanaId)
+    val partidos = repo.jornada(semanaId, cancha)
         .map<Map<String, PartidoSemana>, Map<String, PartidoSemana>?> { it }
         .catch { emit(emptyMap()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -86,6 +92,8 @@ fun PartidosScreen(
     cambiosSinPublicar: Int,
     onIrAJornada: (slotKey: String?) -> Unit,
     onOpenMatch: (String) -> Unit,
+    /** Admin: puede ir a Jornada a programar. El árbitro solo ve y abre los partidos. */
+    puedeProgramar: Boolean = true,
     vm: PartidosViewModel = viewModel(),
 ) {
     val partidos by vm.partidos.collectAsStateWithLifecycle()
@@ -118,7 +126,7 @@ fun PartidosScreen(
         }
 
         Column(Modifier.fillMaxSize().padding(padding)) {
-            AnimatedVisibility(visible = cambiosSinPublicar > 0) {
+            AnimatedVisibility(visible = puedeProgramar && cambiosSinPublicar > 0) {
                 AvisoSinPublicar(cambiosSinPublicar, onIrAJornada = { onIrAJornada(null) })
             }
             DayStrip(seleccionado = dia, resumen = resumen, onSelect = onDiaChange)
@@ -126,7 +134,7 @@ fun PartidosScreen(
                 PartidosDelDia(
                     delDia = lista.values.filter { it.dia == d }.sortedBy { it.hora },
                     onOpenMatch = onOpenMatch,
-                    onIrAJornada = onIrAJornada,
+                    onIrAJornada = onIrAJornada.takeIf { puedeProgramar },
                 )
             }
         }
@@ -137,20 +145,23 @@ fun PartidosScreen(
 private fun PartidosDelDia(
     delDia: List<PartidoSemana>,
     onOpenMatch: (String) -> Unit,
-    onIrAJornada: (String?) -> Unit,
+    /** null para el árbitro: no programa partidos. */
+    onIrAJornada: ((String?) -> Unit)?,
 ) {
     if (delDia.isEmpty()) {
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             EmptyState(
                 Icons.Default.EventBusy,
                 "No hay partidos este día",
-                subtitle = "Prográmalos en la pestaña Jornada.",
+                subtitle = if (onIrAJornada != null) "Prográmalos en la pestaña Jornada." else "Todavía no hay partidos programados.",
                 modifier = Modifier.weight(1f, fill = false),
             )
-            FilledTonalButton(onClick = { onIrAJornada(null) }) {
-                Icon(Icons.Default.CalendarMonth, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Ir a Jornada")
+            if (onIrAJornada != null) {
+                FilledTonalButton(onClick = { onIrAJornada(null) }) {
+                    Icon(Icons.Default.CalendarMonth, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Ir a Jornada")
+                }
             }
         }
         return
@@ -172,7 +183,8 @@ private fun PartidosDelDia(
                 PartidoCard(
                     p,
                     destacado = p.key == siguiente,
-                    onClick = { if (p.visitor == null) onIrAJornada(p.key) else onOpenMatch(p.key) },
+                    onClick = { if (p.visitor == null) onIrAJornada?.invoke(p.key) else onOpenMatch(p.key) },
+                    puedeProgramar = onIrAJornada != null,
                     modifier = Modifier.animateItem(),
                 )
             }
@@ -221,7 +233,13 @@ private fun Encabezado(titulo: String, cantidad: Int) {
 }
 
 @Composable
-private fun PartidoCard(p: PartidoSemana, destacado: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun PartidoCard(
+    p: PartidoSemana,
+    destacado: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    puedeProgramar: Boolean = true,
+) {
     val sinRival = p.visitor == null
     val colores = MaterialTheme.colorScheme
     Card(
@@ -275,7 +293,11 @@ private fun PartidoCard(p: PartidoSemana, destacado: Boolean, onClick: () -> Uni
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val (icono, texto, color) = when {
                         p.finalizado -> Triple(Icons.Default.CheckCircle, "Finalizado", colores.primary)
-                        sinRival -> Triple(Icons.Default.EditCalendar, "Asignar rival en Jornada", colores.tertiary)
+                        sinRival -> Triple(
+                            Icons.Default.EditCalendar,
+                            if (puedeProgramar) "Asignar rival en Jornada" else "Falta asignar rival",
+                            colores.tertiary,
+                        )
                         else -> Triple(Icons.Default.Scoreboard, "Abrir marcador", colores.primary)
                     }
                     Icon(icono, null, Modifier.size(18.dp), tint = color)

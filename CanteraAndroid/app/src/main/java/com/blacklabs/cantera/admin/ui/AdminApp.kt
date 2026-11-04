@@ -37,7 +37,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.blacklabs.cantera.admin.data.Cancha
+import com.blacklabs.cantera.admin.data.Canchas
 import com.blacklabs.cantera.admin.data.Horarios
+import com.blacklabs.cantera.admin.ui.components.CanchaBar
+import com.blacklabs.cantera.admin.ui.components.LocalCancha
+import com.blacklabs.cantera.admin.ui.partidos.PartidosViewModel
+import com.blacklabs.cantera.admin.ui.torneos.TorneosViewModel
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.runtime.key
 import com.blacklabs.cantera.admin.ui.jornada.JornadaViewModel
 import com.blacklabs.cantera.admin.ui.theme.LocalTorneoColores
 import com.blacklabs.cantera.admin.ui.theme.coloresDeTorneos
@@ -49,30 +59,56 @@ import com.blacklabs.cantera.admin.ui.login.LoginScreen
 import com.blacklabs.cantera.admin.ui.partidos.MatchScreen
 import com.blacklabs.cantera.admin.ui.partidos.PartidosScreen
 import com.blacklabs.cantera.admin.ui.torneos.TorneosScreen
-import com.google.firebase.Firebase
-import com.google.firebase.auth.auth
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.outlined.AccountCircle
+import com.blacklabs.cantera.admin.data.Rol
+import com.blacklabs.cantera.admin.data.Usuario
+import com.blacklabs.cantera.admin.ui.components.LoadingBox
+import com.blacklabs.cantera.admin.ui.cuenta.CuentaScreen
+import com.blacklabs.cantera.admin.ui.cuenta.SinAccesoScreen
 
-/** Raíz: muestra el login o el panel según la sesión de Firebase. */
+/** Raíz: login, panel o "sin acceso" según la sesión de Firebase y el rol del usuario. */
 @Composable
-fun CanteraRoot() {
-    val repo = CanteraRepository.instance
-    val usuario by repo.usuario.collectAsStateWithLifecycle(initialValue = Firebase.auth.currentUser)
+fun CanteraRoot(vm: SesionViewModel = viewModel()) {
+    val sesion by vm.sesion.collectAsStateWithLifecycle()
 
     AnimatedContent(
-        targetState = usuario != null,
+        targetState = sesion,
+        contentKey = { it::class },
         transitionSpec = { fadeIn() togetherWith fadeOut() },
-        label = "auth",
-    ) { logueado ->
-        if (logueado) AdminApp(onLogout = repo::cerrarSesion) else LoginScreen()
+        label = "sesion",
+    ) { s ->
+        when (s) {
+            Sesion.Cargando -> LoadingBox(message = "Cargando tu cuenta…")
+            Sesion.SinSesion -> LoginScreen()
+            is Sesion.SinAcceso -> SinAccesoScreen(s, onReintentar = vm::reintentar, onLogout = vm::cerrarSesion)
+            // El perfil puede cambiar (rol, nombre) sin salir del panel
+            is Sesion.Activa -> AdminApp(usuario = (sesion as? Sesion.Activa)?.usuario ?: s.usuario, onLogout = vm::cerrarSesion)
+        }
     }
 }
 
 /** Secciones del panel. Añade aquí una nueva entrada para crear otra pestaña. */
-enum class Seccion(val label: String, val icon: ImageVector, val iconSelected: ImageVector) {
+enum class Seccion(
+    val label: String,
+    val icon: ImageVector,
+    val iconSelected: ImageVector,
+    /** Roles que ven la pestaña. */
+    val roles: Set<Rol> = setOf(Rol.Admin),
+) {
     Torneos("Torneos", Icons.Outlined.EmojiEvents, Icons.Filled.EmojiEvents),
     Jornada("Jornada", Icons.Outlined.CalendarMonth, Icons.Filled.CalendarMonth),
-    Partidos("Partidos", Icons.Outlined.SportsSoccer, Icons.Filled.SportsSoccer),
+    Partidos("Partidos", Icons.Outlined.SportsSoccer, Icons.Filled.SportsSoccer, Rol.entries.toSet()),
     Jugadores("Jugadores", Icons.Outlined.Groups, Icons.Filled.Groups),
+    Cuenta("Cuenta", Icons.Outlined.AccountCircle, Icons.Filled.AccountCircle, Rol.entries.toSet()),
+    ;
+
+    /** Las pestañas de Cuenta y Jugadores son de todas las canchas: ahí no va el selector. */
+    val conCancha get() = this != Jugadores && this != Cuenta
+
+    companion object {
+        fun para(rol: Rol) = entries.filter { rol in it.roles }
+    }
 }
 
 /**
@@ -83,30 +119,38 @@ enum class Seccion(val label: String, val icon: ImageVector, val iconSelected: I
  * el día elegido (Jornada y Partidos), el torneo resaltado en Jornada y los colores de cada torneo.
  */
 @Composable
-fun AdminApp(onLogout: () -> Unit) {
-    var seccion by rememberSaveable { mutableStateOf(Seccion.Torneos) }
+fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
+    val secciones = Seccion.para(usuario.rol)
+    var seccionGuardada by rememberSaveable { mutableStateOf(secciones.first()) }
+    // Si le cambian el rol con la app abierta, cae en una pestaña que sí puede ver
+    val seccion = seccionGuardada.takeIf { it in secciones } ?: secciones.first()
+    val esAdmin = usuario.esAdmin
     // Clave del partido abierto en el marcador ("Lunes-15:00"); sobrevive a la rotación.
     var partidoAbierto by rememberSaveable { mutableStateOf<String?>(null) }
     var dia by rememberSaveable { mutableStateOf(Horarios.diaDeHoy()) }
     var torneoFiltro by rememberSaveable { mutableStateOf<String?>(null) }
     // Horario que Jornada debe abrir al llegar desde otra pestaña
     var slotPedido by rememberSaveable { mutableStateOf<String?>(null) }
+    // Cancha elegida arriba: Torneos, Jornada y Partidos muestran solo lo suyo
+    var canchaId by rememberSaveable { mutableStateOf(Cancha.RAPIDO) }
+    val cancha = Canchas.de(canchaId)
 
     // Misma instancia que usa JornadaScreen: sus cambios sin publicar se ven en las otras pestañas.
-    val jornadaVm: JornadaViewModel = viewModel()
+    // Una por cancha, para que cambiar de cancha no mezcle ni pierda lo que falta publicar.
+    val jornadaVm: JornadaViewModel = viewModel(key = "jornada-${cancha.id}") { JornadaViewModel(cancha) }
     val jornada by jornadaVm.state.collectAsStateWithLifecycle()
     val torneosFlow = remember { CanteraRepository.instance.torneos().catch { emit(emptyList()) } }
     val torneos by torneosFlow.collectAsStateWithLifecycle(initialValue = emptyList())
     val colores = remember(torneos) { coloresDeTorneos(torneos.map { it.id }) }
-    val cambiosSinPublicar = jornada.slotsCambiados.size
+    val cambiosSinPublicar = if (esAdmin) jornada.slotsCambiados.size else 0
     val programadosPorTorneo = remember(jornada.locales) {
         jornada.locales.values.groupingBy { it.torneoId }.eachCount()
     }
 
-    CompositionLocalProvider(LocalTorneoColores provides colores) {
+    CompositionLocalProvider(LocalTorneoColores provides colores, LocalCancha provides cancha) {
         val partidoKey = partidoAbierto
         if (partidoKey != null) {
-            MatchScreen(partidoKey = partidoKey, onClose = { partidoAbierto = null })
+            MatchScreen(partidoKey = partidoKey, cancha = cancha, onClose = { partidoAbierto = null })
             return@CompositionLocalProvider
         }
 
@@ -115,10 +159,10 @@ fun AdminApp(onLogout: () -> Unit) {
         NavigationSuiteScaffold(
             layoutType = layoutType,
             navigationSuiteItems = {
-                Seccion.entries.forEach { s ->
+                secciones.forEach { s ->
                     item(
                         selected = s == seccion,
-                        onClick = { seccion = s },
+                        onClick = { seccionGuardada = s },
                         icon = {
                             BadgedBox(
                                 badge = {
@@ -135,39 +179,52 @@ fun AdminApp(onLogout: () -> Unit) {
         ) {
             // Con barra inferior, ella ya ocupa el espacio de la barra de navegación del sistema.
             val consumed = if (layoutType == NavigationSuiteType.NavigationBar) WindowInsets.navigationBars else WindowInsets(0)
-            Box(Modifier.fillMaxSize().consumeWindowInsets(consumed)) {
-                when (seccion) {
-                    Seccion.Torneos -> TorneosScreen(
-                        onLogout = onLogout,
-                        programadosPorTorneo = programadosPorTorneo,
-                        onVerJornada = { id ->
-                            torneoFiltro = id
-                            seccion = Seccion.Jornada
-                        },
-                    )
-                    Seccion.Jornada -> JornadaScreen(
-                        onLogout = onLogout,
-                        dia = dia,
-                        onDiaChange = { dia = it },
-                        torneoFiltro = torneoFiltro,
-                        onTorneoFiltro = { torneoFiltro = it },
-                        slotPedido = slotPedido,
-                        onSlotPedidoAtendido = { slotPedido = null },
-                        onOpenMatch = { partidoAbierto = it },
-                        vm = jornadaVm,
-                    )
-                    Seccion.Partidos -> PartidosScreen(
-                        onLogout = onLogout,
-                        dia = dia,
-                        onDiaChange = { dia = it },
-                        cambiosSinPublicar = cambiosSinPublicar,
-                        onIrAJornada = { key ->
-                            slotPedido = key
-                            seccion = Seccion.Jornada
-                        },
-                        onOpenMatch = { partidoAbierto = it },
-                    )
-                    Seccion.Jugadores -> JugadoresScreen(onLogout = onLogout)
+            val conCancha = seccion.conCancha
+            Column(Modifier.fillMaxSize().consumeWindowInsets(consumed)) {
+                if (conCancha) CanchaBar(cancha, onSelect = { canchaId = it.id })
+                Box(
+                    Modifier.weight(1f).fillMaxWidth()
+                        .consumeWindowInsets(if (conCancha) WindowInsets.statusBars else WindowInsets(0)),
+                ) {
+                    key(cancha.id) {
+                        when (seccion) {
+                            Seccion.Torneos -> TorneosScreen(
+                                onLogout = onLogout,
+                                vm = viewModel(key = "torneos-${cancha.id}") { TorneosViewModel(cancha) },
+                                programadosPorTorneo = programadosPorTorneo,
+                                onVerJornada = { id ->
+                                    torneoFiltro = id
+                                    seccionGuardada = Seccion.Jornada
+                                },
+                            )
+                            Seccion.Jornada -> JornadaScreen(
+                                onLogout = onLogout,
+                                dia = dia,
+                                onDiaChange = { dia = it },
+                                torneoFiltro = torneoFiltro,
+                                onTorneoFiltro = { torneoFiltro = it },
+                                slotPedido = slotPedido,
+                                onSlotPedidoAtendido = { slotPedido = null },
+                                onOpenMatch = { partidoAbierto = it },
+                                vm = jornadaVm,
+                            )
+                            Seccion.Partidos -> PartidosScreen(
+                                onLogout = onLogout,
+                                dia = dia,
+                                onDiaChange = { dia = it },
+                                cambiosSinPublicar = cambiosSinPublicar,
+                                onIrAJornada = { key ->
+                                    slotPedido = key
+                                    seccionGuardada = Seccion.Jornada
+                                },
+                                onOpenMatch = { partidoAbierto = it },
+                                puedeProgramar = esAdmin,
+                                vm = viewModel(key = "partidos-${cancha.id}") { PartidosViewModel(cancha) },
+                            )
+                            Seccion.Jugadores -> JugadoresScreen(onLogout = onLogout)
+                            Seccion.Cuenta -> CuentaScreen(usuario = usuario, onLogout = onLogout)
+                        }
+                    }
                 }
             }
         }

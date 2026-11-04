@@ -5,6 +5,7 @@ import {
     normalizar, coincide, nombreDe, idDe, edad, coloresDeTorneos, iniciales,
 } from './public-index/utils.js';
 import { imagenResultado } from './public-index/imagen-resultado.js';
+import { CANCHAS, RAPIDO, canchaDe, canchaDeTorneo, jornadaId, enVivoId } from './public-index/canchas.js';
 import { procesarEstadisticas, buscarResultadoPartido, cuadroLiguilla, golesDe, ganadorDe } from './public-index/stats-engine.js';
 
 const { createApp, reactive, computed, watch, onMounted, toRefs } = Vue;
@@ -16,6 +17,7 @@ createApp({
     setup() {
         const state = reactive({
             seccion: 'partidos',          // partidos | torneos | jugadores
+            cancha: (() => { try { return canchaDe(localStorage.getItem('cancha')).id; } catch { return RAPIDO; } })(),
             dia: diaDeHoy(),
             busqueda: '',
             busquedaJugador: '',
@@ -64,24 +66,45 @@ createApp({
         const irAEstaSemana = () => cambiarSemana(-state.semanaOffset);
 
         let dejarDeEscucharJornada = null;
-        function escucharJornada(id) {
+        function escucharJornada([sem, cancha]) {
             dejarDeEscucharJornada?.();
             state.cargandoJornada = true;
             state.jornada = {};
-            dejarDeEscucharJornada = onSnapshot(doc(db, "jornadas_semanales", id), snap => {
+            dejarDeEscucharJornada = onSnapshot(doc(db, "jornadas_semanales", jornadaId(sem, cancha)), snap => {
                 state.jornada = snap.data()?.partidos || {};
                 state.cargandoJornada = false;
             }, e => { console.error(e); state.cargandoJornada = false; });
         }
 
+        let dejarDeEscucharVivo = null;
+        function escucharVivo(cancha) {
+            dejarDeEscucharVivo?.();
+            state.cargandoVivo = true;
+            state.vivo = null;
+            dejarDeEscucharVivo = onSnapshot(doc(db, "en_vivo", enVivoId(cancha)), snap => {
+                state.vivo = snap.data() || null;
+                state.cargandoVivo = false;
+            }, e => { console.error(e); state.cargandoVivo = false; });
+        }
+
+        // ---------- Cancha ----------
+
+        const canchaActual = computed(() => canchaDe(state.cancha));
+        watch(() => state.cancha, (c) => { try { localStorage.setItem('cancha', c); } catch { /* sin almacenamiento */ } });
+        /** "shootouts" o "penales", según la cancha del torneo. */
+        const desempate = (torneoId) => canchaDe(state.torneos[torneoId]?.cancha).desempate;
+
         // ---------- Datos en tiempo real ----------
 
         onMounted(() => {
-            watch(semana, escucharJornada, { immediate: true });
+            watch(() => [semana.value, state.cancha], escucharJornada, { immediate: true });
+            watch(() => state.cancha, escucharVivo, { immediate: true });
 
             onSnapshot(collection(db, "torneos"), snap => {
                 const t = {};
                 snap.forEach(d => { t[d.id] = { id: d.id, ...d.data() }; });
+                // Un enlace a un torneo abre la cancha de ese torneo
+                if (state.cargandoTorneos && t[state.torneoSel]) state.cancha = canchaDeTorneo(t[state.torneoSel]);
                 state.torneos = t;
                 state.cargandoTorneos = false;
             }, e => { console.error(e); state.cargandoTorneos = false; });
@@ -92,11 +115,6 @@ createApp({
                 state.jugadores = j;
                 state.cargandoJugadores = false;
             }, e => { console.error(e); state.cargandoJugadores = false; });
-
-            onSnapshot(doc(db, "en_vivo", "partido"), snap => {
-                state.vivo = snap.data() || null;
-                state.cargandoVivo = false;
-            }, e => { console.error(e); state.cargandoVivo = false; });
 
             aplicarTema();
         });
@@ -127,7 +145,7 @@ createApp({
 
         const torneosVisibles = computed(() =>
             Object.values(state.torneos)
-                .filter(t => t.status !== 'inactivo')
+                .filter(t => t.status !== 'inactivo' && canchaDeTorneo(t) === state.cancha)
                 .sort((a, b) => (a.nombre || '').localeCompare(b.nombre || '')));
 
         watch(torneosVisibles, (lista) => {
@@ -308,10 +326,12 @@ createApp({
 
         const promedioGoles = (j) => j.partidos ? (j.goles / j.partidos).toFixed(2) : '0.00';
 
-        const irATorneo = (id) => { state.torneoSel = id; state.seccion = 'torneos'; state.detalle = null; window.scrollTo({ top: 0 }); };
+        const irATorneo = (id) => {
+            if (state.torneos[id]) state.cancha = canchaDeTorneo(state.torneos[id]);
+            state.torneoSel = id; state.seccion = 'torneos'; state.detalle = null; window.scrollTo({ top: 0 }); };
 
         // ---------- Enlaces (la URL refleja lo que se ve, para compartir) ----------
-        // ?s=torneos&t=<torneo>  ·  ?s=jugadores  ·  &p=<partido>  ·  &j=<jugador>  ·  &vivo
+        // ?s=torneos&t=<torneo>  ·  ?s=jugadores  ·  &c=<cancha>  ·  &p=<partido>  ·  &j=<jugador>  ·  &vivo
 
         let aplicandoURL = false;
 
@@ -324,6 +344,7 @@ createApp({
             aplicandoURL = true;
             state.seccion = ['partidos', 'torneos', 'jugadores'].includes(q.get('s')) ? q.get('s') : 'partidos';
             if (q.get('t')) state.torneoSel = q.get('t');
+            if (q.get('c') || q.get('p') || q.has('vivo')) state.cancha = canchaDe(q.get('c')).id;
             state.semanaOffset = offsetDe(q.get('sem'));
             if (q.get('p')) state.detalle = { tipo: 'partido', key: q.get('p') };
             else if (q.get('j')) state.detalle = { tipo: 'jugador', id: q.get('j') };
@@ -351,6 +372,8 @@ createApp({
         function urlDe({ seccion = state.seccion, torneo = state.torneoSel, detalle = state.detalle } = {}) {
             const q = new URLSearchParams();
             if (seccion !== 'partidos') q.set('s', seccion);
+            // Fútbol rápido no lleva cancha en el enlace (así siguen sirviendo los enlaces de antes)
+            if (state.cancha !== RAPIDO && (seccion !== 'jugadores' || detalle?.tipo === 'partido' || detalle?.tipo === 'vivo')) q.set('c', state.cancha);
             if (state.semanaOffset !== 0 && (seccion === 'partidos' || detalle?.tipo === 'partido')) q.set('sem', isoDe(desde.value));
             if (seccion === 'torneos' && torneo) q.set('t', torneo);
             if (detalle?.tipo === 'partido') q.set('p', detalle.key);
@@ -363,7 +386,7 @@ createApp({
         leerURL();
         window.addEventListener('popstate', leerURL);
 
-        watch(() => [state.seccion, state.torneoSel, state.detalle, state.semanaOffset], ([, , detalle], [, , antes]) => {
+        watch(() => [state.seccion, state.torneoSel, state.detalle, state.semanaOffset, state.cancha], ([, , detalle], [, , antes]) => {
             if (aplicandoURL) return;
             const url = urlDe();
             if (url === location.pathname + location.search) return;
@@ -418,6 +441,7 @@ createApp({
                     visitor: p.visitor,
                     marcador: m,
                     ganadorShootouts: p.resultado?.ganadorShootouts || null,
+                    desempate: desempate(p.torneoId),
                     anotadoresLocal: anotadores(p, 'local'),
                     anotadoresVisitor: anotadores(p, 'visitor'),
                 });
@@ -445,6 +469,7 @@ createApp({
 
         return {
             ...toRefs(state),
+            CANCHAS, canchaActual, desempate,
             DIAS, semana, iniciales, esEstaSemana, rangoSemana, cambiarSemana, irAEstaSemana, edad, golesDe, ganadorDe, normalizar,
             cambiarTema, oscuroActivo,
             colorTorneo, torneosVisibles, statsPorTorneo,

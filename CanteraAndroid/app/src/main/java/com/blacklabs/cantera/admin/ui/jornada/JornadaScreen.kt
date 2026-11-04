@@ -1,5 +1,6 @@
 package com.blacklabs.cantera.admin.ui.jornada
 
+import com.blacklabs.cantera.admin.ui.components.LocalCancha
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.scaleIn
@@ -133,6 +134,7 @@ fun JornadaScreen(
     onOpenMatch: (String) -> Unit,
     vm: JornadaViewModel = viewModel(),
 ) {
+    val esquema = LocalCancha.current.esquema
     val state by vm.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var slotAbierto by rememberSaveable { mutableStateOf<String?>(null) }
@@ -260,7 +262,7 @@ fun JornadaScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.fillMaxSize(),
                         ) {
-                            items(Horarios.esquema[d].orEmpty(), key = { it }) { hora ->
+                            items(esquema[d].orEmpty(), key = { it }) { hora ->
                                 val key = Horarios.slotKey(d, hora)
                                 SlotCard(
                                     hora = hora,
@@ -443,6 +445,7 @@ private fun Tablero(
     onDiaClick: (String) -> Unit,
     onSlotClick: (String) -> Unit,
 ) {
+    val esquema = LocalCancha.current.esquema
     val colores = MaterialTheme.colorScheme
     Row(
         Modifier.fillMaxSize().horizontalScroll(rememberScrollState()).padding(16.dp),
@@ -450,7 +453,7 @@ private fun Tablero(
     ) {
         Horarios.dias.forEach { dia ->
             val seleccionado = dia == diaSeleccionado
-            val delDia = Horarios.esquema[dia].orEmpty()
+            val delDia = esquema[dia].orEmpty()
             Surface(
                 shape = MaterialTheme.shapes.large,
                 color = colores.surfaceContainer,
@@ -860,6 +863,7 @@ private fun SlotEditorSheet(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SelectorHorario(destino: String, origen: String, ocupados: Set<String>, torneo: Torneo?, onSelect: (String) -> Unit) {
+    val esquema = LocalCancha.current.esquema
     val colores = MaterialTheme.colorScheme
     Surface(shape = MaterialTheme.shapes.medium, color = colores.surfaceContainer, modifier = Modifier.animateContentSize()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -872,7 +876,7 @@ private fun SelectorHorario(destino: String, origen: String, ocupados: Set<Strin
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     SeccionTitulo(dia)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Horarios.esquema[dia].orEmpty().forEach { hora ->
+                        esquema[dia].orEmpty().forEach { hora ->
                             val key = Horarios.slotKey(dia, hora)
                             val libre = key == origen || key !in ocupados
                             val torneoPermitido = torneo?.takeIf { key in it.horariosPermitidos }?.id

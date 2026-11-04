@@ -1,0 +1,44 @@
+package com.blacklabs.cantera.admin.ui.cuenta
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Block
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.blacklabs.cantera.admin.ui.Sesion
+
+/** La cuenta existe pero no tiene rol o está desactivada. */
+@Composable
+fun SinAccesoScreen(sesion: Sesion.SinAcceso, onReintentar: () -> Unit, onLogout: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().safeDrawingPadding().padding(32.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(Icons.Default.Block, null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.error)
+        Text("SIN ACCESO", style = MaterialTheme.typography.headlineSmall)
+        Text(sesion.email, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            sesion.motivo,
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.widthIn(max = 420.dp),
+        )
+        Button(onClick = onReintentar) { Text("Reintentar") }
+        OutlinedButton(onClick = onLogout) { Text("Cerrar sesión") }
+    }
+}
