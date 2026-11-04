@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f46e5"/><stop offset="1" stop-color="#7c3aed"/></linearGradient>
+    <clipPath id="c"><circle cx="256" cy="256" r="150"/></clipPath>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#g)"/>
+  <circle cx="256" cy="256" r="150" fill="#fff"/>
+  <g clip-path="url(#c)" fill="#1e1b4b" stroke="#1e1b4b" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">
+    <polygon points="256.0,210.0 299.7,241.8 283.0,293.2 229.0,293.2 212.3,241.8"/>
+    <polygon points="323.6,163.0 309.8,120.5 345.9,94.2 382.1,120.5 368.3,163.0"/><polygon points="365.4,291.5 401.5,265.3 437.7,291.5 423.8,334.0 379.2,334.0"/><polygon points="256.0,371.0 292.1,397.3 278.3,439.7 233.7,439.7 219.9,397.3"/><polygon points="146.6,291.5 132.8,334.0 88.2,334.0 74.3,291.5 110.5,265.3"/><polygon points="188.4,163.0 143.7,163.0 129.9,120.5 166.1,94.2 202.2,120.5"/>
+    <line x1="256.0" y1="210.0" x2="256.0" y2="106.0"/><line x1="299.7" y1="241.8" x2="398.7" y2="209.6"/><line x1="283.0" y1="293.2" x2="344.2" y2="377.4"/><line x1="229.0" y1="293.2" x2="167.8" y2="377.4"/><line x1="212.3" y1="241.8" x2="113.3" y2="209.6"/>
+  </g>
+  <circle cx="256" cy="256" r="150" fill="none" stroke="#1e1b4b" stroke-width="7"/>
+</svg>

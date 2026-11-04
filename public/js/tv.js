@@ -30,6 +30,8 @@ createApp({
             sinConexion: false,
             esPantallaCompleta: false,
             ahora: Date.now(),
+            sonido: false,          // el navegador solo permite audio después de un toque o clic
+
         });
 
         let anterior = null;
@@ -76,7 +78,68 @@ createApp({
             window.addEventListener('online', () => { state.sinConexion = false; });
             window.addEventListener('offline', () => { state.sinConexion = true; });
             document.addEventListener('fullscreenchange', () => { state.esPantallaCompleta = !!document.fullscreenElement; });
+
+            mantenerEncendida();
+            // El bloqueo se pierde al cambiar de pestaña o minimizar; se pide de nuevo al volver
+            document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') mantenerEncendida(); });
         });
+
+        // ---------- Pantalla siempre encendida ----------
+
+        let bloqueoPantalla = null;
+        async function mantenerEncendida() {
+            if (!('wakeLock' in navigator) || bloqueoPantalla) return;
+            try {
+                bloqueoPantalla = await navigator.wakeLock.request('screen');
+                bloqueoPantalla.addEventListener('release', () => { bloqueoPantalla = null; });
+            } catch (e) {
+                // Sin permiso (p. ej. batería baja); se reintenta al siguiente toque o al volver a la pestaña
+                console.warn('No se pudo mantener la pantalla encendida:', e.message);
+            }
+        }
+
+        // ---------- Sonido ----------
+
+        let audio = null;
+        /** Se llama con un toque o clic: los navegadores bloquean el audio hasta entonces. */
+        function activarSonido() {
+            try {
+                audio ??= new (window.AudioContext || window.webkitAudioContext)();
+                audio.resume();
+                state.sonido = true;
+            } catch { /* sin Web Audio */ }
+            mantenerEncendida();
+        }
+
+        /** Nota corta sintetizada (sin archivos de audio). */
+        function nota(frecuencia, inicio, duracion, volumen = 0.25, tipo = 'triangle') {
+            const t = audio.currentTime + inicio;
+            const osc = audio.createOscillator();
+            const vol = audio.createGain();
+            osc.type = tipo;
+            osc.frequency.setValueAtTime(frecuencia, t);
+            vol.gain.setValueAtTime(0.0001, t);
+            vol.gain.exponentialRampToValueAtTime(volumen, t + 0.02);
+            vol.gain.exponentialRampToValueAtTime(0.0001, t + duracion);
+            osc.connect(vol).connect(audio.destination);
+            osc.start(t);
+            osc.stop(t + duracion + 0.05);
+        }
+
+        /** Fanfarria ascendente para un gol. */
+        function sonarGol() {
+            if (!state.sonido || !audio) return;
+            [523, 659, 784].forEach((f, i) => nota(f, i * 0.14, 0.22));
+            nota(1047, 0.42, 0.9, 0.3);
+            nota(523, 0.42, 0.9, 0.15, 'sawtooth');
+        }
+
+        /** Silbato corto para tarjetas. */
+        function sonarTarjeta() {
+            if (!state.sonido || !audio) return;
+            nota(2100, 0, 0.18, 0.12, 'square');
+            nota(2100, 0.24, 0.35, 0.12, 'square');
+        }
 
         const mismoPartido = (a, b) =>
             (a.partidoKey && a.partidoKey === b.partidoKey) ||
@@ -109,6 +172,7 @@ createApp({
             const g = colaGoles.shift();
             state.gol = g;
             state.bump = g.lado;
+            sonarGol();
             setTimeout(() => {
                 state.gol = null;
                 state.bump = null;
@@ -118,6 +182,7 @@ createApp({
         }
 
         function avisar(texto, color) {
+            sonarTarjeta();
             const id = Date.now() + Math.random();
             state.avisos.push({ id, texto, color });
             setTimeout(() => { state.avisos = state.avisos.filter(a => a.id !== id); }, 5000);
@@ -186,10 +251,11 @@ createApp({
         }
 
         const pantallaCompleta = () => {
+            activarSonido();
             if (document.fullscreenElement) document.exitFullscreen();
             else document.documentElement.requestFullscreen?.();
         };
 
-        return { ...toRefs(state), estado, faltas, ordenados, proximos, ultimos, diaHoy, iniciales, pantallaCompleta };
+        return { ...toRefs(state), estado, faltas, ordenados, proximos, ultimos, diaHoy, iniciales, pantallaCompleta, activarSonido };
     }
 }).mount('#app');

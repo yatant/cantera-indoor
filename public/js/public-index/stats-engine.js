@@ -74,15 +74,17 @@ export function procesarEstadisticas(games, equiposBase) {
 
 /**
  * Resultado guardado de un partido de la jornada: el más reciente entre esos dos equipos
- * jugado desde [desde] (inicio de la semana).
+ * jugado desde [desde] (inicio de la semana) y antes de [hasta] (inicio de la siguiente), si se da.
  */
-export function buscarResultadoPartido(games, local, visita, desde) {
+export function buscarResultadoPartido(games, local, visita, desde, hasta) {
     const tL = norm(local), tV = norm(visita);
     const candidatos = (games || []).filter(g => {
         const gL = norm(g.local?.nombre), gV = norm(g.visitor?.nombre);
         const mismos = (gL === tL && gV === tV) || (gL === tV && gV === tL);
         if (!mismos) return false;
-        return !desde || !g.timestamp || new Date(g.timestamp) >= desde;
+        if (!g.timestamp) return true;
+        const f = new Date(g.timestamp);
+        return (!desde || f >= desde) && (!hasta || f < hasta);
     });
     return candidatos.sort((a, b) => new Date(b.timestamp || 0) - new Date(a.timestamp || 0))[0] || null;
 }

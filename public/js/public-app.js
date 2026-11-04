@@ -4,6 +4,7 @@ import {
     DIAS, obtenerIdSemana, diaDeHoy, fechasDeLaSemana, inicioDeSemana,
     normalizar, coincide, nombreDe, idDe, edad, coloresDeTorneos, iniciales,
 } from './public-index/utils.js';
+import { imagenResultado } from './public-index/imagen-resultado.js';
 import { procesarEstadisticas, buscarResultadoPartido, cuadroLiguilla, golesDe, ganadorDe } from './public-index/stats-engine.js';
 
 const { createApp, reactive, computed, watch, onMounted, toRefs } = Vue;
@@ -21,6 +22,7 @@ createApp({
             cargandoJornada: true,
             cargandoTorneos: true,
             cargandoJugadores: true,
+            cargandoVivo: true,
             jornada: {},
             torneos: {},
             jugadores: {},
@@ -29,19 +31,53 @@ createApp({
             detalle: null,                // { tipo: 'partido', key } | { tipo: 'jugador', id } | { tipo: 'vivo' }
             pestanaDetalle: 'resumen',
             tema: (() => { try { return localStorage.getItem('tema'); } catch { return null; } })(),
+            aviso: null,
+            semanaOffset: 0,
+            generandoImagen: false,              // 0 = esta semana, -1 = la anterior…                  // texto corto que aparece abajo (p. ej. "Enlace copiado")
         });
 
-        const semana = obtenerIdSemana();
-        const fechas = fechasDeLaSemana();
-        const desde = inicioDeSemana();
+        // ---------- Semana que se está viendo ----------
+
+        /** Un día dentro de la semana elegida (hoy, movido N semanas). */
+        const referencia = computed(() => {
+            const hoy = new Date();
+            return new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + state.semanaOffset * 7, 12);
+        });
+        const esEstaSemana = computed(() => state.semanaOffset === 0);
+        const semana = computed(() => obtenerIdSemana(referencia.value));
+        const fechas = computed(() => fechasDeLaSemana(referencia.value));
+        const desde = computed(() => inicioDeSemana(referencia.value));
+        const hasta = computed(() => { const d = new Date(desde.value); d.setDate(d.getDate() + 7); return d; });
+
+        /** "2 – 7 nov" (lunes a sábado de la semana elegida). */
+        const rangoSemana = computed(() => {
+            const f = fechas.value, ini = f[DIAS[0]], fin = f[DIAS[DIAS.length - 1]];
+            const mes = (d) => d.toLocaleDateString('es-MX', { month: 'short' }).replace('.', '');
+            return ini.getMonth() === fin.getMonth()
+                ? `${ini.getDate()} – ${fin.getDate()} ${mes(fin)}`
+                : `${ini.getDate()} ${mes(ini)} – ${fin.getDate()} ${mes(fin)}`;
+        });
+        const cambiarSemana = (delta) => {
+            state.semanaOffset = Math.min(0, state.semanaOffset + delta);
+            if (state.semanaOffset === 0) state.dia = diaDeHoy(); // al volver a esta semana se muestra hoy
+        };
+        const irAEstaSemana = () => cambiarSemana(-state.semanaOffset);
+
+        let dejarDeEscucharJornada = null;
+        function escucharJornada(id) {
+            dejarDeEscucharJornada?.();
+            state.cargandoJornada = true;
+            state.jornada = {};
+            dejarDeEscucharJornada = onSnapshot(doc(db, "jornadas_semanales", id), snap => {
+                state.jornada = snap.data()?.partidos || {};
+                state.cargandoJornada = false;
+            }, e => { console.error(e); state.cargandoJornada = false; });
+        }
 
         // ---------- Datos en tiempo real ----------
 
         onMounted(() => {
-            onSnapshot(doc(db, "jornadas_semanales", semana), snap => {
-                state.jornada = snap.data()?.partidos || {};
-                state.cargandoJornada = false;
-            }, e => { console.error(e); state.cargandoJornada = false; });
+            watch(semana, escucharJornada, { immediate: true });
 
             onSnapshot(collection(db, "torneos"), snap => {
                 const t = {};
@@ -59,7 +95,8 @@ createApp({
 
             onSnapshot(doc(db, "en_vivo", "partido"), snap => {
                 state.vivo = snap.data() || null;
-            }, e => console.error(e));
+                state.cargandoVivo = false;
+            }, e => { console.error(e); state.cargandoVivo = false; });
 
             aplicarTema();
         });
@@ -94,6 +131,7 @@ createApp({
                 .sort((a, b) => (a.nombre || '').localeCompare(b.nombre || '')));
 
         watch(torneosVisibles, (lista) => {
+            if (state.cargandoTorneos) return; // mantiene el torneo del enlace hasta que carguen
             if (!lista.find(t => t.id === state.torneoSel)) state.torneoSel = lista[0]?.id || null;
         }, { immediate: true });
 
@@ -108,7 +146,7 @@ createApp({
 
         const esEnVivo = (p) => {
             const v = vivoActivo.value;
-            if (!v) return false;
+            if (!v || !esEstaSemana.value) return false;
             if (v.partidoKey) return v.partidoKey === p.key;
             return normalizar(v.local?.nombre) === normalizar(p.local) && normalizar(v.visitor?.nombre) === normalizar(p.visitor);
         };
@@ -127,7 +165,7 @@ createApp({
                     finalizado: v.status === 'finalizado',
                 };
                 const t = state.torneos[p.torneoId];
-                p.resultado = p.finalizado && t ? buscarResultadoPartido(t.games, p.local, p.visitor, desde) : null;
+                p.resultado = p.finalizado && t ? buscarResultadoPartido(t.games, p.local, p.visitor, desde.value, hasta.value) : null;
                 return p;
             }).filter(p => p.visitor));
 
@@ -158,9 +196,9 @@ createApp({
         };
 
         const ganadorPartido = (p) => p.resultado ? ganadorDe(p.resultado) : null;
-        const esHoy = (dia) => dia === diaDeHoy() && new Date().getDay() !== 0;
-        const fechaCorta = (dia) => fechas[dia]?.getDate();
-        const mesDe = (dia) => fechas[dia]?.toLocaleDateString('es-MX', { month: 'short' }).replace('.', '');
+        const esHoy = (dia) => esEstaSemana.value && dia === diaDeHoy() && new Date().getDay() !== 0;
+        const fechaCorta = (dia) => fechas.value[dia]?.getDate();
+        const mesDe = (dia) => fechas.value[dia]?.toLocaleDateString('es-MX', { month: 'short' }).replace('.', '');
 
         // ---------- Detalle de un partido ----------
 
@@ -173,9 +211,13 @@ createApp({
         };
         const abrirJugador = (id) => { if (id && state.jugadores[id]) state.detalle = { tipo: 'jugador', id }; };
         const abrirVivo = () => { state.detalle = { tipo: 'vivo' }; };
-        const cerrarDetalle = () => { state.detalle = null; };
+        const cerrarDetalle = () => {
+            if (!state.detalle) return;
+            // Si el detalle se abrió desde la web, "atrás" lo cierra y deja el historial limpio
+            if (history.state?.detalle) history.back();
+            else state.detalle = null;
+        };
 
-        watch(() => state.detalle, (d) => { document.body.style.overflow = d ? 'hidden' : ''; });
         window.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarDetalle(); });
 
         /** Jugadores de un equipo en un partido: del marcador en vivo, del resultado o de la plantilla. */
@@ -236,7 +278,7 @@ createApp({
         const resultadosRecientes = computed(() =>
             [...(torneoActual.value?.games || [])].sort((a, b) => new Date(b.timestamp || 0) - new Date(a.timestamp || 0)).slice(0, 12));
         const proximosDelTorneo = computed(() =>
-            partidos.value.filter(p => p.torneoId === state.torneoSel && !p.finalizado)
+            (esEstaSemana.value ? partidos.value : []).filter(p => p.torneoId === state.torneoSel && !p.finalizado)
                 .sort((a, b) => DIAS.indexOf(a.dia) - DIAS.indexOf(b.dia) || a.hora.localeCompare(b.hora)));
 
         // ---------- Jugadores ----------
@@ -266,13 +308,144 @@ createApp({
 
         const promedioGoles = (j) => j.partidos ? (j.goles / j.partidos).toFixed(2) : '0.00';
 
-        const irATorneo = (id) => { state.torneoSel = id; state.seccion = 'torneos'; cerrarDetalle(); window.scrollTo({ top: 0 }); };
+        const irATorneo = (id) => { state.torneoSel = id; state.seccion = 'torneos'; state.detalle = null; window.scrollTo({ top: 0 }); };
+
+        // ---------- Enlaces (la URL refleja lo que se ve, para compartir) ----------
+        // ?s=torneos&t=<torneo>  ·  ?s=jugadores  ·  &p=<partido>  ·  &j=<jugador>  ·  &vivo
+
+        let aplicandoURL = false;
+
+        /** Solo se muestra la hoja cuando su contenido ya cargó (un enlace puede llegar antes que los datos). */
+        const detalleVisible = computed(() => !!(partidoAbierto.value || jugadorAbierto.value || (state.detalle?.tipo === 'vivo' && vivoActivo.value)));
+        watch(detalleVisible, (v) => { document.body.style.overflow = v ? 'hidden' : ''; });
+
+        function leerURL() {
+            const q = new URLSearchParams(location.search);
+            aplicandoURL = true;
+            state.seccion = ['partidos', 'torneos', 'jugadores'].includes(q.get('s')) ? q.get('s') : 'partidos';
+            if (q.get('t')) state.torneoSel = q.get('t');
+            state.semanaOffset = offsetDe(q.get('sem'));
+            if (q.get('p')) state.detalle = { tipo: 'partido', key: q.get('p') };
+            else if (q.get('j')) state.detalle = { tipo: 'jugador', id: q.get('j') };
+            else if (q.has('vivo')) state.detalle = { tipo: 'vivo' };
+            else state.detalle = null;
+            if (state.detalle?.tipo === 'partido') {
+                const dia = state.detalle.key.split('-')[0];
+                if (DIAS.includes(dia)) state.dia = dia;
+            }
+            queueMicrotask(() => { aplicandoURL = false; });
+        }
+
+        const isoDe = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+        /** Semanas entre la de [sem] (domingo, YYYY-MM-DD) y la actual; 0 si no viene o es inválida. */
+        function offsetDe(sem) {
+            const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(sem || '');
+            if (!m) return 0;
+            const domingo = Date.UTC(+m[1], +m[2] - 1, +m[3]);
+            const hoy = inicioDeSemana();
+            const semanas = Math.round((Date.UTC(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()) - domingo) / (7 * 86400000));
+            return semanas > 0 ? -semanas : 0;
+        }
+
+        function urlDe({ seccion = state.seccion, torneo = state.torneoSel, detalle = state.detalle } = {}) {
+            const q = new URLSearchParams();
+            if (seccion !== 'partidos') q.set('s', seccion);
+            if (state.semanaOffset !== 0 && (seccion === 'partidos' || detalle?.tipo === 'partido')) q.set('sem', isoDe(desde.value));
+            if (seccion === 'torneos' && torneo) q.set('t', torneo);
+            if (detalle?.tipo === 'partido') q.set('p', detalle.key);
+            if (detalle?.tipo === 'jugador') q.set('j', detalle.id);
+            if (detalle?.tipo === 'vivo') q.set('vivo', '');
+            const texto = q.toString().replace(/vivo=(&|$)/, 'vivo$1');
+            return location.pathname + (texto ? '?' + texto : '');
+        }
+
+        leerURL();
+        window.addEventListener('popstate', leerURL);
+
+        watch(() => [state.seccion, state.torneoSel, state.detalle, state.semanaOffset], ([, , detalle], [, , antes]) => {
+            if (aplicandoURL) return;
+            const url = urlDe();
+            if (url === location.pathname + location.search) return;
+            // Abrir un detalle agrega una entrada al historial (el botón atrás lo cierra); lo demás la reemplaza
+            if (detalle && !antes) history.pushState({ detalle: true }, '', url);
+            else history.replaceState(history.state, '', url);
+        });
+
+        // Un enlace a algo que ya no existe (partido de otra semana, jugador borrado) no deja la hoja vacía abierta
+        watch(() => [state.cargandoJornada, state.cargandoJugadores, state.detalle, state.cargandoVivo, vivoActivo.value, partidos.value.length], () => {
+            const d = state.detalle;
+            if (!d) return;
+            const falta = (d.tipo === 'partido' && !state.cargandoJornada && !partidoAbierto.value)
+                || (d.tipo === 'jugador' && !state.cargandoJugadores && !state.jugadores[d.id])
+                || (d.tipo === 'vivo' && !state.cargandoVivo && !vivoActivo.value);
+            if (falta) { state.detalle = null; history.replaceState(null, '', urlDe({ detalle: null })); }
+        });
+
+        let temporizadorAviso = null;
+        const avisar = (texto) => {
+            state.aviso = texto;
+            clearTimeout(temporizadorAviso);
+            temporizadorAviso = setTimeout(() => { state.aviso = null; }, 2500);
+        };
+
+        /** Comparte con el menú del teléfono o, si no hay, copia el enlace. */
+        async function compartir(titulo, opciones) {
+            const url = location.origin + urlDe(opciones);
+            if (navigator.share) {
+                try { await navigator.share({ title: titulo, url }); return; }
+                catch (e) { if (e.name === 'AbortError') return; }
+            }
+            try { await navigator.clipboard.writeText(url); avisar('Enlace copiado'); }
+            catch { prompt('Copia este enlace:', url); }
+        }
+
+        const compartirPartido = (p) => compartir(`${p.local} vs ${p.visitor} · Cantera Indoor`, { detalle: { tipo: 'partido', key: p.key } });
+        const compartirJugador = (j) => compartir(`${j.nombre} · Cantera Indoor`, { seccion: 'jugadores', detalle: { tipo: 'jugador', id: j.id } });
+        const compartirTorneo = (t) => compartir(`${t.nombre} · Cantera Indoor`, { seccion: 'torneos', torneo: t.id, detalle: null });
+
+        /** Imagen del resultado (1080×1350) para compartir; si el navegador no comparte archivos, se descarga. */
+        async function compartirImagen(p) {
+            const m = marcador(p);
+            if (!m || state.generandoImagen) return;
+            state.generandoImagen = true;
+            try {
+                const blob = await imagenResultado({
+                    torneo: p.torneo.split(' - ')[0] || 'Cantera Indoor',
+                    color: colorTorneo(p.torneoId),
+                    fecha: `${p.dia} ${fechaCorta(p.dia)} ${mesDe(p.dia)} · ${p.hora}`,
+                    local: p.local,
+                    visitor: p.visitor,
+                    marcador: m,
+                    ganadorShootouts: p.resultado?.ganadorShootouts || null,
+                    anotadoresLocal: anotadores(p, 'local'),
+                    anotadoresVisitor: anotadores(p, 'visitor'),
+                });
+                const nombre = `${p.local} vs ${p.visitor}.jpg`.replace(/[\\/:*?"<>|]/g, '');
+                const archivo = new File([blob], nombre, { type: 'image/jpeg' });
+                if (navigator.canShare?.({ files: [archivo] })) {
+                    try { await navigator.share({ files: [archivo], title: `${p.local} ${m[0]}-${m[1]} ${p.visitor}` }); return; }
+                    catch (e) { if (e.name === 'AbortError') return; }
+                }
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = nombre;
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+                avisar('Imagen descargada');
+            } catch (e) {
+                console.error(e);
+                avisar('No se pudo crear la imagen');
+            } finally {
+                state.generandoImagen = false;
+            }
+        }
 
         const fechaPartido = (ts) => ts ? new Date(ts).toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric', month: 'short' }) : '';
 
         return {
             ...toRefs(state),
-            DIAS, semana, iniciales, edad, golesDe, ganadorDe, normalizar,
+            DIAS, semana, iniciales, esEstaSemana, rangoSemana, cambiarSemana, irAEstaSemana, edad, golesDe, ganadorDe, normalizar,
             cambiarTema, oscuroActivo,
             colorTorneo, torneosVisibles, statsPorTorneo,
             vivoActivo, esEnVivo,
@@ -282,6 +455,12 @@ createApp({
             torneoActual, statsActual, cuadroActual, resultadosRecientes, proximosDelTorneo,
             listaJugadores, jugadoresFiltrados, lideres, jugadorAbierto, equiposDeJugador, promedioGoles,
             irATorneo, fechaPartido,
+            detalleVisible, compartirPartido, compartirJugador, compartirTorneo, compartirImagen,
         };
     }
 }).mount('#app');
+
+// Permite instalar la web como app y abrirla sin conexión (ver sw.js)
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(e => console.warn('Service worker:', e)));
+}

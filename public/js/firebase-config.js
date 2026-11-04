@@ -1,5 +1,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
-import { getFirestore } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+import {
+    initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
+} from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 
 // Misma configuración que FirebaseConfig.kt de la app Android.
 const firebaseConfig = {
@@ -16,4 +18,8 @@ const app = initializeApp(firebaseConfig);
 
 // Firestore: torneos, jornadas, jugadores y el marcador en vivo (en_vivo/partido).
 // (El marcador vivía antes en Realtime Database, que ya no se usa.)
-export const db = getFirestore(app);
+// Guarda una copia de los datos en el navegador: la web abre al instante con lo último que vio
+// y sigue mostrando partidos y tablas sin conexión (al volver la conexión se actualiza sola).
+export const db = initializeFirestore(app, {
+    localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+});

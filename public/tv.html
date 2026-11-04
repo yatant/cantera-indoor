@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Cantera Indoor TV</title>
+  <link rel="icon" href="/icons/icono.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;0,900;1,800;1,900&family=Inter:wght@500;700;800&display=swap" rel="stylesheet">
@@ -115,6 +116,7 @@
 
     .offline { position: fixed; top: 1.5vh; left: 50%; transform: translateX(-50%); background: #7f1d1d; color: #fecaca; padding: .8vh 1.6vw; border-radius: 999px; font-size: 1.1vw; font-weight: 700; z-index: 60; }
     .fs-hint { position: fixed; right: 2vw; bottom: 2vh; font-size: .9vw; color: #475569; }
+    .sound-btn { position: fixed; left: 2vw; bottom: 2vh; z-index: 45; display: inline-flex; align-items: center; gap: .6vw; padding: .8vh 1.2vw; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .15); background: rgba(15, 22, 38, .9); color: #cbd5e1; font: inherit; font-size: 1vw; font-weight: 700; cursor: pointer; }
   </style>
 </head>
 <body>
@@ -220,6 +222,7 @@
   </div>
 
   <div v-if="sinConexion" class="offline"><i class="fa-solid fa-wifi"></i> Sin conexión con el marcador · reintentando…</div>
+  <button v-if="!sonido" class="sound-btn" @click.stop="activarSonido"><i class="fa-solid fa-volume-xmark"></i> Activar sonido de goles</button>
   <div class="fs-hint" v-if="!esPantallaCompleta">Doble clic para pantalla completa</div>
 </div>
 <script type="module" src="js/tv.js"></script>

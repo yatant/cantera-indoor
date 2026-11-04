@@ -1,0 +1,58 @@
+/**
+ * Service worker de Cantera Indoor: permite instalar la web como app y abrirla sin conexión.
+ *
+ * - Archivos propios (HTML, JS, CSS, íconos): primero la red, así siempre se ve la última versión;
+ *   si no hay conexión se usa la copia guardada.
+ * - Librerías externas con versión fija (Vue, Firebase, fuentes, íconos): primero la copia guardada.
+ * - Firestore no pasa por aquí: sus datos sin conexión los guarda el propio SDK (firebase-config.js).
+ *
+ * Cambia VERSION para borrar las copias guardadas de versiones anteriores.
+ */
+const VERSION = 'cantera-v1';
+const ESENCIALES = ['/', '/css/cantera.css', '/js/public-app.js', '/js/tv.js', '/js/firebase-config.js',
+    '/js/public-index/utils.js', '/js/public-index/stats-engine.js', '/js/public-index/imagen-resultado.js', '/manifest.webmanifest', '/icons/icono-192.png'];
+const EXTERNOS = ['unpkg.com', 'cdnjs.cloudflare.com', 'fonts.googleapis.com', 'fonts.gstatic.com', 'www.gstatic.com'];
+
+self.addEventListener('install', (e) => {
+    e.waitUntil(caches.open(VERSION).then(c => c.addAll(ESENCIALES)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', (e) => {
+    e.waitUntil(caches.keys()
+        .then(claves => Promise.all(claves.filter(k => k !== VERSION).map(k => caches.delete(k))))
+        .then(() => self.clients.claim()));
+});
+
+self.addEventListener('fetch', (e) => {
+    const req = e.request;
+    if (req.method !== 'GET') return;
+    const url = new URL(req.url);
+
+    if (url.origin === location.origin) {
+        e.respondWith(redPrimero(req));
+    } else if (EXTERNOS.includes(url.hostname)) {
+        e.respondWith(copiaPrimero(req));
+    }
+});
+
+async function redPrimero(req) {
+    const cache = await caches.open(VERSION);
+    try {
+        const res = await fetch(req);
+        if (res.ok) cache.put(req, res.clone());
+        return res;
+    } catch {
+        const guardada = await cache.match(req, { ignoreSearch: req.mode === 'navigate' });
+        // Cualquier página de la web (con ?s=…, ?p=…) abre con la copia de la portada
+        return guardada || (req.mode === 'navigate' && await cache.match('/')) || Response.error();
+    }
+}
+
+async function copiaPrimero(req) {
+    const cache = await caches.open(VERSION);
+    const guardada = await cache.match(req);
+    if (guardada) return guardada;
+    const res = await fetch(req);
+    if (res.ok || res.type === 'opaque') cache.put(req, res.clone());
+    return res;
+}

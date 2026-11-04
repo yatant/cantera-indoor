@@ -6,6 +6,11 @@
   <title>Cantera Indoor</title>
   <meta name="description" content="Partidos de la semana, resultados, tablas y estadísticas de jugadores de Cantera Indoor.">
   <meta name="theme-color" content="#4f46e5">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/icono.svg" type="image/svg+xml">
+  <link rel="icon" href="/icons/icono-192.png" type="image/png" sizes="192x192">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-title" content="Cantera">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -64,6 +69,11 @@
     .live-banner .right { text-align: right; }
 
     /* ---------- Selector de días ---------- */
+    .week-nav { display: flex; align-items: center; gap: 6px; margin-top: 12px; font-weight: 700; font-size: 14px; color: var(--text-2); }
+    .week-nav button { width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text-2); }
+    .week-nav button:disabled { opacity: .35; cursor: default; }
+    .week-nav span { min-width: 118px; text-align: center; font-variant-numeric: tabular-nums; }
+    .week-nav .week-today { width: auto; padding: 0 12px; color: var(--primary); }
     .days { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
     .day { padding: 10px 4px 9px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); display: flex; flex-direction: column; align-items: center; gap: 2px; transition: transform .15s, background .2s, border-color .2s; position: relative; }
     .day:hover { transform: translateY(-1px); }
@@ -189,7 +199,11 @@
     }
     .sheet-head { position: relative; padding: 18px 20px 20px; color: #fff; background: linear-gradient(135deg, var(--tc), color-mix(in srgb, var(--tc) 45%, #0b1020)); }
     .sheet-head .close { position: absolute; top: 12px; right: 12px; width: 38px; height: 38px; border-radius: 12px; background: rgba(255, 255, 255, .16); color: #fff; }
-    .sheet-head .meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; font-weight: 600; opacity: .9; padding-right: 46px; }
+    .sheet-head .meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; font-weight: 600; opacity: .9; padding-right: 96px; }
+    .sheet-head .share { position: absolute; top: 12px; right: 58px; width: 38px; height: 38px; border-radius: 12px; background: rgba(255, 255, 255, .16); color: #fff; }
+    .share-btn { display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text-2); font-weight: 700; font-size: 14px; }
+    .img-btn { justify-content: center; width: 100%; padding: 12px 14px; color: var(--primary); }
+    .aviso { position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 80; padding: 10px 16px; border-radius: 12px; background: #0f172a; color: #fff; font-weight: 700; font-size: 14px; box-shadow: var(--shadow-lg); }
     .score-line { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; margin-top: 18px; }
     .score-line .team { font-size: clamp(20px, 5vw, 32px); }
     .score-line .r { text-align: right; }
@@ -267,8 +281,14 @@
     <section v-if="seccion === 'partidos'">
       <div class="page-head">
         <div>
-          <h1>Partidos de la semana</h1>
+          <h1>{{ esEstaSemana ? 'Partidos de la semana' : 'Semana del ' + rangoSemana }}</h1>
           <p>Toca un partido para ver goles, plantillas y la tabla del torneo.</p>
+          <div class="week-nav">
+            <button @click="cambiarSemana(-1)" aria-label="Semana anterior"><i class="fa-solid fa-chevron-left"></i></button>
+            <span>{{ rangoSemana }}</span>
+            <button @click="cambiarSemana(1)" :disabled="esEstaSemana" aria-label="Semana siguiente"><i class="fa-solid fa-chevron-right"></i></button>
+            <button v-if="!esEstaSemana" class="week-today" @click="irAEstaSemana">Esta semana</button>
+          </div>
         </div>
         <label class="search">
           <i class="fa-solid fa-magnifying-glass"></i>
@@ -284,7 +304,7 @@
           <span class="d-count">{{ cuentaPorDia[d] ? cuentaPorDia[d] + (cuentaPorDia[d] === 1 ? ' partido' : ' partidos') : '—' }}</span>
         </button>
       </div>
-      <p v-else class="muted" style="margin: 0">Resultados de toda la semana para “{{ busqueda }}”</p>
+      <p v-else class="muted" style="margin: 0">Resultados de {{ esEstaSemana ? 'toda la semana' : 'la semana del ' + rangoSemana }} para “{{ busqueda }}”</p>
 
       <div v-if="cargandoJornada" class="spinner"></div>
       <div v-else-if="partidosDelDia.length === 0" class="empty">
@@ -330,6 +350,7 @@
           <h1>Torneos</h1>
           <p>Tabla de posiciones, goleadores, liguilla y resultados.</p>
         </div>
+        <button v-if="torneoActual" class="share-btn" @click="compartirTorneo(torneoActual)"><i class="fa-solid fa-share-nodes"></i> Compartir</button>
       </div>
 
       <div v-if="cargandoTorneos" class="spinner"></div>
@@ -531,11 +552,12 @@
 
   <!-- =========================== DETALLE =========================== -->
   <transition name="fade">
-    <div v-if="detalle" class="scrim" @click.self="cerrarDetalle">
+    <div v-if="detalleVisible" class="scrim" @click.self="cerrarDetalle">
 
       <!-- Partido de la jornada -->
       <div v-if="partidoAbierto" class="sheet" role="dialog" aria-modal="true" :style="{ '--tc': colorTorneo(partidoAbierto.torneoId) }">
         <div class="sheet-head">
+          <button class="share" @click="compartirPartido(partidoAbierto)" aria-label="Compartir partido"><i class="fa-solid fa-share-nodes"></i></button>
           <button class="close" @click="cerrarDetalle" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button>
           <div class="meta">
             <span v-if="esEnVivo(partidoAbierto)" class="badge-live" style="background: rgba(255,255,255,.18); color: #fff"><span class="live-dot" style="background: #fff"></span> En vivo</span>
@@ -570,7 +592,10 @@
               <i class="fa-regular fa-clock" style="font-size: 24px; display: block; margin-bottom: 8px"></i>
               Este partido aún no se juega. Aquí verás los goles en cuanto empiece.
             </div>
-            <div v-else class="two-col">
+            <button v-if="partidoAbierto.resultado" class="share-btn img-btn" :disabled="generandoImagen" @click="compartirImagen(partidoAbierto)">
+              <i class="fa-solid" :class="generandoImagen ? 'fa-spinner fa-spin' : 'fa-image'"></i> Compartir imagen del resultado
+            </button>
+            <div v-if="marcador(partidoAbierto)" class="two-col">
               <div v-for="lado in ['local', 'visitor']" :key="lado" class="card">
                 <div class="side-title"><span class="team">{{ partidoAbierto[lado] }}</span></div>
                 <component :is="j.jugadorId && jugadores[j.jugadorId] ? 'button' : 'div'" v-for="j in jugadoresDelPartido(partidoAbierto, lado)" :key="j.nombre" class="pl-row" @click="abrirJugador(j.jugadorId)">
@@ -659,8 +684,9 @@
       <!-- Ficha de jugador -->
       <div v-else-if="jugadorAbierto" class="sheet" role="dialog" aria-modal="true" style="--tc: #4f46e5">
         <div class="sheet-head">
+          <button class="share" @click="compartirJugador(jugadorAbierto)" aria-label="Compartir jugador"><i class="fa-solid fa-share-nodes"></i></button>
           <button class="close" @click="cerrarDetalle" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button>
-          <div style="display: flex; align-items: center; gap: 14px; padding-right: 46px">
+          <div style="display: flex; align-items: center; gap: 14px; padding-right: 96px">
             <div class="p-avatar" style="width: 60px; height: 60px; font-size: 24px; background: rgba(255,255,255,.18); color: #fff">{{ iniciales(jugadorAbierto.nombre) }}</div>
             <div style="min-width: 0">
               <div class="team" style="font-size: clamp(24px, 6vw, 34px)">{{ jugadorAbierto.nombre }}</div>
@@ -699,6 +725,8 @@
 
     </div>
   </transition>
+
+  <transition name="fade"><div v-if="aviso" class="aviso">{{ aviso }}</div></transition>
 </div>
 
 <script type="module" src="js/public-app.js"></script>
