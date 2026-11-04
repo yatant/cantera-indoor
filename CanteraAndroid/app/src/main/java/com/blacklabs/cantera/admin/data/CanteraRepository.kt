@@ -1,6 +1,8 @@
 package com.blacklabs.cantera.admin.data
 
+import com.blacklabs.cantera.admin.domain.MezclarEquipos
 import com.blacklabs.cantera.admin.domain.RenombrarEquipos
+import com.blacklabs.cantera.admin.domain.TamanoTorneo
 import com.google.firebase.Firebase
 import com.google.firebase.FirebaseApp
 import com.google.firebase.app
@@ -11,6 +13,7 @@ import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FieldPath
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.Transaction
 import com.google.firebase.firestore.firestore
@@ -55,6 +58,9 @@ class CanteraRepository(
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val torneosRef get() = db.collection("torneos")
     private val jugadoresRef get() = db.collection("jugadores")
+
+    /** Un solo documento con lo que la web muestra de todos los jugadores (ver [Jugador.resumenWeb]). */
+    private val resumenJugadoresRef get() = db.collection("resumen").document("jugadores")
     private val usuariosRef get() = db.collection("usuarios")
     private val configRef get() = db.collection("sistema").document("config")
     private fun liveRef(cancha: Cancha) = db.collection("en_vivo").document(cancha.enVivoId)
@@ -221,39 +227,51 @@ class CanteraRepository(
         return ref.id
     }
 
+    /**
+     * Guarda los cambios del editor en una transacción y devuelve los equipos que quedaron guardados.
+     *
+     * [base] son los equipos como estaban al abrir el editor: con ellos se conservan los refuerzos y
+     * equipos que se agregaron desde otro dispositivo mientras se editaba (ver MezclarEquipos), en vez
+     * de sobrescribirlos con la copia del borrador.
+     *
+     * Si hay equipos renombrados, también se cambia el nombre en los partidos jugados, la liguilla y la
+     * jornada de esta semana (de su cancha), para que el equipo no pierda su historial.
+     */
     suspend fun actualizarTorneo(
         id: String,
         nombre: String,
         status: TorneoStatus,
+        base: List<Equipo>,
         equipos: List<Equipo>,
         horarios: List<String>,
         renombres: Map<String, String> = emptyMap(),
-    ) {
+    ): TorneoGuardado {
         val cascada = RenombrarEquipos(renombres)
-        if (cascada.vacio) {
-            torneosRef.document(id).update(torneoCampos(nombre, status, equipos, horarios)).await()
-            return
-        }
-        // Equipos renombrados: en una transacción se cambia también el nombre en los partidos jugados,
-        // la liguilla y la jornada de esta semana (de su cancha), para que el equipo no pierda su historial.
         val torneoDoc = torneosRef.document(id)
         val semanaId = Horarios.semanaId()
-        db.runTransaction { tx ->
-            val torneo = tx.get(torneoDoc)
-            if (!torneo.exists()) error("No se encontró el torneo")
-            val jornadaDoc = jornadaRef(semanaId, torneoFrom(torneo.id, torneo.data.orEmpty()).cancha)
-            val jornada = tx.get(jornadaDoc)
+        return db.runTransaction { tx ->
+            val torneoSnap = tx.get(torneoDoc)
+            if (!torneoSnap.exists()) error("No se encontró el torneo")
+            val torneo = torneoFrom(torneoSnap.id, torneoSnap.data.orEmpty())
+            val jornada = if (cascada.vacio) null else tx.get(jornadaRef(semanaId, torneo.cancha))
 
-            val campos = torneoCampos(nombre, status, equipos, horarios).toMutableMap<String, Any?>()
-            torneo.get("games")?.let { campos["games"] = cascada.games(it) }
-            torneo.get("configLiguilla")?.let { campos["configLiguilla"] = cascada.configLiguilla(it) }
+            val mezclados = MezclarEquipos.mezclar(base, equipos, torneo.equipos, cascada)
+            val campos = torneoCampos(nombre, status, mezclados, horarios).toMutableMap<String, Any?>()
+            if (!cascada.vacio) {
+                torneoSnap.get("games")?.let { campos["games"] = cascada.games(it) }
+                torneoSnap.get("configLiguilla")?.let { campos["configLiguilla"] = cascada.configLiguilla(it) }
+            }
             tx.update(torneoDoc, campos)
 
-            jornada.get("partidos")?.let { partidos ->
-                tx.update(jornadaDoc, "partidos", cascada.partidosJornada(partidos, id))
+            jornada?.get("partidos")?.let { partidos ->
+                tx.update(jornada.reference, "partidos", cascada.partidosJornada(partidos, id))
             }
+            TorneoGuardado(mezclados, TamanoTorneo.estimar(torneoSnap.data.orEmpty() + campos, id))
         }.await()
     }
+
+    /** Equipos como quedaron guardados y tamaño aproximado del documento del torneo. */
+    data class TorneoGuardado(val equipos: List<Equipo>, val bytes: Int)
 
     private fun torneoCampos(nombre: String, status: TorneoStatus, equipos: List<Equipo>, horarios: List<String>) =
         mapOf(
@@ -300,8 +318,13 @@ class CanteraRepository(
     // ---------- Jugadores ----------
 
     /** Todos los jugadores, ordenados por nombre. La búsqueda tipo LIKE se hace sobre esta lista (Firestore no la soporta). */
-    fun jugadores(): Flow<List<Jugador>> = callbackFlow {
-        val registration = jugadoresRef.addSnapshotListener { snap, error ->
+    /** [delServidor] es false mientras la lista viene de la copia local (puede estar desactualizada). */
+    data class ListaJugadores(val jugadores: List<Jugador>, val delServidor: Boolean)
+
+    fun jugadores(): Flow<ListaJugadores> = callbackFlow {
+        // Con MetadataChanges.INCLUDE también llega el aviso de "ya vino del servidor" aunque los datos
+        // sean iguales a la copia local (sin esto, delServidor podría no llegar nunca a true).
+        val registration = jugadoresRef.addSnapshotListener(MetadataChanges.INCLUDE) { snap, error ->
             if (error != null) {
                 close(error)
                 return@addSnapshotListener
@@ -309,38 +332,62 @@ class CanteraRepository(
             val lista = snap?.documents.orEmpty()
                 .map { jugadorFrom(it.id, it.data.orEmpty()) }
                 .sortedBy { it.busqueda }
-            trySend(lista)
+            trySend(ListaJugadores(lista, delServidor = snap?.metadata?.isFromCache == false))
         }
         awaitClose { registration.remove() }
     }
 
     suspend fun crearJugador(nombre: String, fechaNacimiento: String): Jugador {
         val ref = jugadoresRef.document()
-        ref.set(
-            mapOf(
-                "nombre" to nombre,
-                "nombreBusqueda" to normalizarNombre(nombre),
-                "fechaNacimiento" to fechaNacimiento,
-                "partidos" to 0, "goles" to 0, "faltas" to 0,
-                "torneos" to 0, "campeonatos" to 0, "campeonGoleador" to 0,
-                "creado" to Instant.now().toString(),
+        val jugador = Jugador(ref.id, nombre, fechaNacimiento)
+        db.runBatch { batch ->
+            batch.set(
+                ref,
+                mapOf(
+                    "nombre" to nombre,
+                    "nombreBusqueda" to normalizarNombre(nombre),
+                    "fechaNacimiento" to fechaNacimiento,
+                    "partidos" to 0, "goles" to 0, "faltas" to 0,
+                    "torneos" to 0, "campeonatos" to 0, "campeonGoleador" to 0,
+                    "creado" to Instant.now().toString(),
+                )
             )
-        ).await()
-        return Jugador(ref.id, nombre, fechaNacimiento)
+            batch.set(resumenJugadoresRef, mapOf("jugadores" to mapOf(ref.id to jugador.resumenWeb())), SetOptions.merge())
+        }.await()
+        return jugador
     }
 
-    /** Suma estadísticas a los jugadores con FieldValue.increment, dentro de una transacción. */
+    /**
+     * Suma estadísticas a los jugadores con FieldValue.increment, dentro de una transacción.
+     * Las mismas sumas se aplican al resumen de la web, así ambos quedan iguales.
+     */
     private fun sumarStats(tx: Transaction, stats: Map<String, SumaStats>) {
+        val resumen = mutableMapOf<String, Map<String, FieldValue>>()
         stats.forEach { (jugadorId, suma) ->
-            val campos = suma.campos()
-            if (campos.isNotEmpty()) {
-                tx.set(
-                    jugadoresRef.document(jugadorId),
-                    campos.mapValues { FieldValue.increment(it.value.toLong()) },
-                    SetOptions.merge(),
-                )
+            val incrementos = suma.campos().mapValues { FieldValue.increment(it.value.toLong()) }
+            if (incrementos.isNotEmpty()) {
+                tx.set(jugadoresRef.document(jugadorId), incrementos, SetOptions.merge())
+                resumen[jugadorId] = incrementos
             }
         }
+        if (resumen.isNotEmpty()) {
+            tx.set(resumenJugadoresRef, mapOf("jugadores" to resumen), SetOptions.merge())
+        }
+    }
+
+    /**
+     * Revisa que el resumen de la web coincida con la colección de jugadores ([jugadores] recién
+     * leídos) y, si no, lo vuelve a escribir completo. Cuesta 1 lectura; la escritura solo si hace
+     * falta (la primera vez, o si algo se desfasó). Devuelve true si tuvo que reescribirlo.
+     */
+    suspend fun sincronizarResumenJugadores(jugadores: List<Jugador>): Boolean {
+        val esperado = jugadores.associate { it.id to it.resumenWeb() }
+        val actual = resumenJugadoresRef.get().await().get("jugadores")
+        if (actual == esperado) return false
+        resumenJugadoresRef.set(
+            mapOf("jugadores" to esperado, "actualizado" to Instant.now().toString())
+        ).await()
+        return true
     }
 
     // ---------- Jornada semanal ----------
@@ -385,10 +432,10 @@ class CanteraRepository(
         game: Game,
         stats: Map<String, SumaStats>,
         actualizarEquipos: (List<Equipo>) -> List<Equipo>,
-    ) {
+    ): Int {
         val torneoDoc = torneosRef.document(partido.torneoId)
         val jornadaDoc = jornadaRef(semanaId, cancha)
-        db.runTransaction { tx ->
+        return db.runTransaction { tx ->
             // Lecturas primero (Firestore exige leer antes de escribir en una transacción)
             val jornadaSnap = tx.get(jornadaDoc)
             val torneoSnap = tx.get(torneoDoc)
@@ -408,6 +455,16 @@ class CanteraRepository(
             )
             tx.update(jornadaDoc, FieldPath.of("partidos", partido.key, "status"), "finalizado")
             sumarStats(tx, stats)
+
+            // Tamaño del torneo ya con este partido, para avisar si se acerca al límite de 1 MiB
+            val datos = torneoSnap.data.orEmpty()
+            TamanoTorneo.estimar(
+                datos + mapOf(
+                    "games" to ((datos["games"] as? List<*>).orEmpty() + game.toMap()),
+                    "equipos" to equipos.map { it.toMap() },
+                ),
+                torneoSnap.id,
+            )
         }.await()
     }
 

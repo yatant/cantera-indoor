@@ -2,6 +2,7 @@ rules_version = '2';
 
 // Cantera Indoor
 // - Lectura pública: la web (public/index.html) y la TV (public/tv.html) leen sin iniciar sesión.
+//   Excepción: las fichas de `jugadores` (con fecha de nacimiento) solo las leen admin y árbitro.
 // - Escritura según el rol del usuario en `usuarios/{uid}` (campo `rol`: "admin" | "arbitro", y `activo`):
 //   · admin: todo.
 //   · arbitro: solo lo que hace el marcador de un partido (resultado, estadísticas, refuerzos y TV).
@@ -62,11 +63,22 @@ service cloud.firestore {
       allow update: if esAdmin() || (puedeArbitrar() && soloCambia(['partidos']));
     }
 
-    // Fichas y estadísticas acumuladas de los jugadores.
+    // Fichas y estadísticas acumuladas de los jugadores. Tienen la fecha de nacimiento completa, así
+    // que solo las leen administradores y árbitros; la web lee `resumen/jugadores`.
     // El árbitro crea jugadores (refuerzos) y suma estadísticas al finalizar un partido.
     match /jugadores/{jugadorId} {
-      allow read: if true;
+      allow read: if puedeArbitrar();
       allow create, update: if puedeArbitrar();
+      allow delete: if esAdmin();
+    }
+
+    // Lo que la web muestra de todos los jugadores, en un solo documento (1 lectura en vez de una por
+    // jugador): nombre, año de nacimiento y estadísticas. La app lo actualiza junto con `jugadores`.
+    match /resumen/jugadores {
+      allow read: if true;
+      allow create, update: if puedeArbitrar()
+        && request.resource.data.keys().hasOnly(['jugadores', 'actualizado'])
+        && request.resource.data.jugadores is map;
       allow delete: if esAdmin();
     }
 

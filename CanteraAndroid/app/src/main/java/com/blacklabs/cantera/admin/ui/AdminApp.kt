@@ -55,6 +55,7 @@ import kotlinx.coroutines.flow.catch
 import com.blacklabs.cantera.admin.data.CanteraRepository
 import com.blacklabs.cantera.admin.ui.jornada.JornadaScreen
 import com.blacklabs.cantera.admin.ui.jugadores.JugadoresScreen
+import com.blacklabs.cantera.admin.ui.jugadores.JugadoresViewModel
 import com.blacklabs.cantera.admin.ui.login.LoginScreen
 import com.blacklabs.cantera.admin.ui.partidos.MatchScreen
 import com.blacklabs.cantera.admin.ui.partidos.PartidosScreen
@@ -62,6 +63,7 @@ import com.blacklabs.cantera.admin.ui.torneos.TorneosScreen
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.outlined.AccountCircle
 import com.blacklabs.cantera.admin.data.Rol
+import com.blacklabs.cantera.admin.data.TorneoStatus
 import com.blacklabs.cantera.admin.data.Usuario
 import com.blacklabs.cantera.admin.ui.components.LoadingBox
 import com.blacklabs.cantera.admin.ui.cuenta.CuentaScreen
@@ -141,7 +143,14 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
     val jornada by jornadaVm.state.collectAsStateWithLifecycle()
     val torneosFlow = remember { CanteraRepository.instance.torneos().catch { emit(emptyList()) } }
     val torneos by torneosFlow.collectAsStateWithLifecycle(initialValue = emptyList())
-    val colores = remember(torneos) { coloresDeTorneos(torneos.map { it.id }) }
+    val colores = remember(torneos) {
+        // Igual que la web, que solo descarga los torneos activos y en liguilla
+        coloresDeTorneos(torneos.filter { it.status != TorneoStatus.Inactivo }.map { it.id })
+    }
+    // Se crea al entrar (no hasta abrir la pestaña Jugadores): así revisa en cuanto abre la app que el
+    // resumen de jugadores de la web (resumen/jugadores) esté al día. Es la misma instancia que usan
+    // las demás pantallas, así que la lista se descarga una sola vez.
+    viewModel<JugadoresViewModel>()
     val cambiosSinPublicar = if (esAdmin) jornada.slotsCambiados.size else 0
     val programadosPorTorneo = remember(jornada.locales) {
         jornada.locales.values.groupingBy { it.torneoId }.eachCount()

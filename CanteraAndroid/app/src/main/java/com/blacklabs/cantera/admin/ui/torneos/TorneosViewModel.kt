@@ -14,6 +14,7 @@ import com.blacklabs.cantera.admin.data.TorneoStatus
 import com.blacklabs.cantera.admin.domain.EstadisticasTorneo
 import com.blacklabs.cantera.admin.domain.Liguilla
 import com.blacklabs.cantera.admin.domain.RenombrarEquipos
+import com.blacklabs.cantera.admin.domain.TamanoTorneo
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -58,6 +59,9 @@ data class TorneosUiState(
     val visibles get() = if (mostrarInactivos) torneos else torneos.filter { it.status != TorneoStatus.Inactivo }
     val hayCambios get() = draft != null && draft != original
     val torneoEditado get() = draft?.id?.let { id -> torneos.firstOrNull { it.id == id } }
+
+    /** Aviso si el documento del torneo abierto se acerca al límite de Firestore (ver TamanoTorneo). */
+    val avisoTamano get() = torneoEditado?.let { TamanoTorneo.aviso(it.nombre, TamanoTorneo.estimar(it)) }
 }
 
 /** Torneos de una cancha; hay una instancia por cancha. */
@@ -246,20 +250,23 @@ class TorneosViewModel(
             _mensajes.tryEmit("El torneo necesita un nombre")
             return
         }
+        val base = _state.value.original?.equipos.orEmpty()
         viewModelScope.launch {
             _state.update { it.copy(guardando = true) }
             runCatching {
                 val horarios = d.horarios.sorted()
                 if (d.id == null) {
-                    repo.crearTorneo(d.nombre.trim(), d.status, d.equipos, horarios, d.cancha)
+                    val id = repo.crearTorneo(d.nombre.trim(), d.status, d.equipos, horarios, d.cancha)
+                    id to CanteraRepository.TorneoGuardado(d.equipos, 0)
                 } else {
-                    repo.actualizarTorneo(d.id, d.nombre.trim(), d.status, d.equipos, horarios, d.renombres)
-                    d.id
+                    // Los equipos guardados pueden traer refuerzos agregados mientras se editaba
+                    d.id to repo.actualizarTorneo(d.id, d.nombre.trim(), d.status, base, d.equipos, horarios, d.renombres)
                 }
-            }.onSuccess { id ->
-                val guardado = d.copy(id = id, renombres = emptyMap())
+            }.onSuccess { (id, resultado) ->
+                val guardado = d.copy(id = id, equipos = resultado.equipos, renombres = emptyMap())
                 _state.update { it.copy(guardando = false, draft = guardado, original = guardado) }
-                _mensajes.emit("Cambios guardados")
+                val aviso = TamanoTorneo.aviso(guardado.nombre.trim(), resultado.bytes)
+                _mensajes.emit(aviso?.let { "Cambios guardados. $it" } ?: "Cambios guardados")
                 onSaved(id)
             }.onFailure { e ->
                 _state.update { it.copy(guardando = false) }

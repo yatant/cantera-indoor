@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.blacklabs.cantera.admin.data.Cancha
 import com.blacklabs.cantera.admin.data.CanteraRepository
+import com.blacklabs.cantera.admin.domain.TamanoTorneo
 import com.blacklabs.cantera.admin.data.Canchas
 import com.blacklabs.cantera.admin.data.Game
 import com.blacklabs.cantera.admin.data.GamePlayer
@@ -297,7 +298,7 @@ class MatchViewModel(private val repo: CanteraRepository = CanteraRepository.ins
 
                 // Los refuerzos se agregan sobre los equipos leídos dentro de la transacción,
                 // para no pisar cambios hechos desde otro dispositivo
-                repo.guardarResultado(p.copy(torneoId = torneo.id), s.cancha, semanaId, game, stats) { equipos ->
+                val bytes = repo.guardarResultado(p.copy(torneoId = torneo.id), s.cancha, semanaId, game, stats) { equipos ->
                     equipos.map { eq ->
                         when {
                             mismoNombre(eq.nombre, p.local) -> eq.copy(jugadores = eq.jugadores + refuerzosL)
@@ -319,9 +320,10 @@ class MatchViewModel(private val repo: CanteraRepository = CanteraRepository.ins
                         }
                     }
                 }
-            }.onSuccess {
+                TamanoTorneo.aviso(torneo.nombre, bytes)
+            }.onSuccess { aviso ->
                 _state.update { it.copy(guardando = false, terminado = true) }
-                _mensajes.emit("Resultado guardado")
+                _mensajes.emit(aviso?.let { "Resultado guardado. $it" } ?: "Resultado guardado")
             }.onFailure { e ->
                 if (e is CanteraRepository.PartidoYaFinalizado) {
                     // Ya estaba guardado: se sale del marcador sin volver a sumar nada

@@ -52,6 +52,22 @@ data class Jugador(
     }
 }
 
+/**
+ * Lo que la web pública muestra de un jugador (documento `resumen/jugadores`, un solo documento con
+ * todos). Solo lleva el año de nacimiento: la fecha completa queda en `jugadores/{id}`, que solo leen
+ * administradores y árbitros. Los números van como Long, igual que los devuelve Firestore.
+ */
+fun Jugador.resumenWeb(): Map<String, Any?> = buildMap {
+    put("nombre", nombre)
+    fechaNacimiento?.take(4)?.toLongOrNull()?.let { put("anioNacimiento", it) }
+    put("partidos", partidos.toLong())
+    put("goles", goles.toLong())
+    put("faltas", faltas.toLong())
+    put("torneos", torneos.toLong())
+    put("campeonatos", campeonatos.toLong())
+    put("campeonGoleador", campeonGoleador.toLong())
+}
+
 /** Cuánto sumar a las estadísticas de un jugador. */
 data class SumaStats(
     val partidos: Int = 0,

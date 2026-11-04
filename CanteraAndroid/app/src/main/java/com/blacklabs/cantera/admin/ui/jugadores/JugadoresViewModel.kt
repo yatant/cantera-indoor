@@ -44,7 +44,25 @@ class JugadoresViewModel(private val repo: CanteraRepository = CanteraRepository
                     _state.update { it.copy(cargando = false) }
                     _mensajes.emit("Error al cargar jugadores: ${e.message}")
                 }
-                .collect { lista -> _state.update { it.copy(cargando = false, jugadores = lista) } }
+                .collect { (lista, delServidor) ->
+                    _state.update { it.copy(cargando = false, jugadores = lista) }
+                    // Solo con datos del servidor: la copia local podría traer estadísticas viejas
+                    if (!resumenRevisado && delServidor && lista.isNotEmpty()) {
+                        resumenRevisado = true
+                        sincronizarResumen(lista)
+                    }
+                }
+        }
+    }
+
+    /** Se revisa una vez por sesión de la app, con la primera lista que llega del servidor. */
+    private var resumenRevisado = false
+
+    /** La web lee `resumen/jugadores` en lugar de toda la colección; aquí se corrige si se desfasó. */
+    private fun sincronizarResumen(lista: List<Jugador>) {
+        viewModelScope.launch {
+            runCatching { repo.sincronizarResumenJugadores(lista) }
+                .onFailure { e -> android.util.Log.w("Jugadores", "No se pudo sincronizar el resumen de la web", e) }
         }
     }
 

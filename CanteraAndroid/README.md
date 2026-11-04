@@ -59,7 +59,11 @@ El marcador en vivo se publica en Firestore `en_vivo/partido` (lo leen `public/t
 
 Sin `google-services.json`, la app usa la misma configuración web de `FirebaseConfig.kt`. Para usar una app Android registrada en Firebase, descarga `google-services.json` y colócalo en `app/`; se detecta automáticamente.
 
-**Permisos (`firestore.rules`):** cualquiera puede leer; solo escriben las cuentas cuyo UID tenga un documento en la colección `admins` (`admins/{UID}`, creado a mano en la consola de Firebase). Si la app muestra "permission denied" al guardar, falta ese documento para tu cuenta. Las reglas se publican con `firebase deploy --only firestore:rules` desde la raíz del proyecto.
+**Permisos (`firestore.rules`):** cualquiera puede leer torneos, jornadas, marcador en vivo y `resumen/jugadores`. Las fichas de `jugadores` (con fecha de nacimiento) solo las leen administradores y árbitros. Escriben solo las cuentas con perfil activo en `usuarios/{uid}` (`rol`: `admin` o `arbitro`); el primer usuario que entra se vuelve administrador y da de alta a los demás desde la pestaña Cuenta. Las reglas se publican con `firebase deploy --only firestore:rules` desde la raíz del proyecto (pruebas: `cd pruebas-reglas && npm test`).
+
+**Lecturas:** la web solo descarga los torneos activos y en liguilla, y lee todos los jugadores de un solo documento, `resumen/jugadores` (nombre, año de nacimiento y estadísticas). La app lo actualiza junto con cada jugador nuevo y cada suma de estadísticas, y al abrirse lo compara con la colección y lo reescribe si se desfasó.
+
+**Tamaño de los torneos:** cada torneo guarda todos sus partidos en un documento (1 lectura), y Firestore limita un documento a 1 MiB (unos 700 partidos). Desde ~700 KB la app avisa al guardar un resultado o el torneo, y en el editor (`domain/TamanoTorneo.kt`).
 
 ## Jugadores
 

@@ -1,5 +1,5 @@
 import { db } from './firebase-config.js';
-import { collection, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+import { collection, doc, onSnapshot, query, where } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 import { obtenerIdSemana, diaDeHoy, iniciales } from './public-index/utils.js';
 import { golesDe, ganadorDe } from './public-index/stats-engine.js';
 import { CANCHAS, canchaDe, canchaDeTorneo, jornadaId, enVivoId } from './public-index/canchas.js';
@@ -79,7 +79,8 @@ createApp({
                 state.jornada = snap.data()?.partidos || {};
             }, e => console.error("Jornada:", e));
 
-            onSnapshot(collection(db, "torneos"), snap => {
+            // Solo torneos activos y en liguilla (los de temporadas pasadas no gastan lecturas)
+            onSnapshot(query(collection(db, "torneos"), where("status", "in", ["activo", "liguilla"])), snap => {
                 state.torneos = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(t => canchaDeTorneo(t) === CANCHA.id);
             }, e => console.error("Torneos:", e));
 

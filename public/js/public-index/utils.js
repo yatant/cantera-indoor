@@ -58,14 +58,49 @@ export function coincide(texto, ...campos) {
 export const nombreDe = (j) => (typeof j === "string" ? j : j?.nombre) || "";
 export const idDe = (j) => (typeof j === "string" ? null : j?.jugadorId) || null;
 
-export function edad(fechaNacimiento) {
-    if (!fechaNacimiento) return null;
-    const [y, m, d] = fechaNacimiento.split("-").map(Number);
-    if (!y) return null;
-    const hoy = new Date();
-    let e = hoy.getFullYear() - y;
-    if (hoy.getMonth() + 1 < m || (hoy.getMonth() + 1 === m && hoy.getDate() < d)) e--;
-    return e;
+/**
+ * Edad a partir del año de nacimiento (la web solo recibe el año, no la fecha completa):
+ * los años que cumple el jugador este año, como en las categorías por año.
+ */
+export function edad(anioNacimiento) {
+    const anio = Number(anioNacimiento);
+    if (!anio) return null;
+    return new Date().getFullYear() - anio;
+}
+
+/** Distancia de edición (cuántas letras hay que cambiar, quitar o poner para pasar de a a b). */
+function distancia(a, b) {
+    let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) {
+        const fila = [i];
+        for (let j = 1; j <= b.length; j++) {
+            fila[j] = Math.min(prev[j] + 1, fila[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        }
+        prev = fila;
+    }
+    return prev[b.length];
+}
+
+/**
+ * Qué tan cerca está un nombre de lo buscado (0 = nada que ver). Sin importar acentos ni mayúsculas:
+ * nombre idéntico > empieza igual > cada palabra coincide, empieza o está contenida > palabra con
+ * una o dos letras mal escritas. Así "jose perz" todavía encuentra a "JOSÉ PÉREZ".
+ */
+export function cercania(busqueda, nombre) {
+    const q = normalizar(busqueda), n = normalizar(nombre);
+    if (!q || !n) return 0;
+    if (n === q) return 10;
+    const palabrasN = n.split(" ");
+    const porPalabra = q.split(" ").map(w => Math.max(0, ...palabrasN.map(v => {
+        if (v === w) return 3;
+        if (v.startsWith(w)) return 2 + w.length / v.length * 0.5;
+        if (v.includes(w)) return 1.5;
+        const parecido = 1 - distancia(w, v) / Math.max(w.length, v.length);
+        return parecido >= 0.6 ? parecido : 0;
+    })));
+    if (porPalabra.every(p => p === 0)) return 0;
+    const promedio = porPalabra.reduce((s, p) => s + p, 0) / porPalabra.length;
+    return promedio + (n.startsWith(q) ? 1 : 0);
 }
 
 /** Mismos colores por torneo que la app Android (TorneoColors.kt): por orden de id. */

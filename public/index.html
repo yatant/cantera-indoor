@@ -523,9 +523,9 @@
           </div>
         </template>
 
-        <h2 class="sec">{{ busquedaJugador ? jugadoresFiltrados.length + ' resultados' : 'Todos · ' + listaJugadores.length }}</h2>
+        <h2 class="sec">{{ busquedaJugador ? 'Más parecidos' : 'Al azar · ' + jugadoresFiltrados.length + ' de ' + listaJugadores.length }}</h2>
         <div v-if="jugadoresFiltrados.length === 0" class="empty" style="padding-top: 20px">
-          <div><i class="fa-solid fa-user-slash"></i></div><h3>Sin coincidencias</h3><p>Revisa cómo está escrito el nombre.</p>
+          <div><i class="fa-solid fa-user-slash"></i></div><h3>Sin coincidencias</h3><p>{{ busquedaJugador ? 'Revisa cómo está escrito el nombre.' : 'Todavía no hay jugadores registrados.' }}</p>
         </div>
         <div class="players">
           <button v-for="j in jugadoresFiltrados" :key="j.id" class="card player" @click="abrirJugador(j.id)">
@@ -533,7 +533,7 @@
               <div class="p-avatar">{{ iniciales(j.nombre) }}</div>
               <div style="min-width: 0">
                 <div class="team truncate">{{ j.nombre }}</div>
-                <div class="faint" style="font-size: 13px">{{ edad(j.fechaNacimiento) != null ? edad(j.fechaNacimiento) + ' años' : '' }}{{ equiposDeJugador(j.id)[0] ? ' · ' + equiposDeJugador(j.id)[0].equipo : '' }}</div>
+                <div class="faint" style="font-size: 13px">{{ edad(j.anioNacimiento) != null ? edad(j.anioNacimiento) + ' años' : '' }}{{ equiposDeJugador(j.id)[0] ? ' · ' + equiposDeJugador(j.id)[0].equipo : '' }}</div>
               </div>
             </div>
             <div class="p-stats">
@@ -703,7 +703,7 @@
             <div style="min-width: 0">
               <div class="team" style="font-size: clamp(24px, 6vw, 34px)">{{ jugadorAbierto.nombre }}</div>
               <div style="opacity: .85; font-size: 14px; margin-top: 4px">
-                {{ edad(jugadorAbierto.fechaNacimiento) != null ? edad(jugadorAbierto.fechaNacimiento) + ' años' : 'Edad no registrada' }}
+                {{ edad(jugadorAbierto.anioNacimiento) != null ? edad(jugadorAbierto.anioNacimiento) + ' años' : 'Edad no registrada' }}
               </div>
             </div>
           </div>

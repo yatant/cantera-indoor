@@ -35,6 +35,9 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Card
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.Undo
@@ -173,6 +176,7 @@ fun TorneoEditor(
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding).imePadding()) {
             val ancho = maxWidth >= 720.dp
             val izquierda: @Composable () -> Unit = {
+                state.avisoTamano?.let { AvisoTamano(it) }
                 EncabezadoTorneo(draft, vm)
                 EstadoSection(draft, vm)
                 HorariosSection(draft, vm, otrosTorneos)
@@ -1087,6 +1091,23 @@ private fun JugadoresSheet(equipoIndex: Int, draft: TorneoDraft, vm: TorneosView
                 confirmButton = {},
                 dismissButton = { TextButton(onClick = { vincular = null }) { Text("Cancelar") } },
             )
+        }
+    }
+}
+
+/** El torneo se acerca al límite de tamaño de un documento de Firestore (ver TamanoTorneo). */
+@Composable
+private fun AvisoTamano(texto: String) {
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.errorContainer,
+            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        ),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(Icons.Default.Warning, contentDescription = null)
+            Text(texto, style = MaterialTheme.typography.bodyMedium)
         }
     }
 }

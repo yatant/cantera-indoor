@@ -1,14 +1,17 @@
 import { db } from './firebase-config.js';
-import { collection, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+import { collection, doc, getDocs, onSnapshot, query, where } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 import {
     DIAS, obtenerIdSemana, diaDeHoy, fechasDeLaSemana, inicioDeSemana,
-    normalizar, coincide, nombreDe, idDe, edad, coloresDeTorneos, iniciales,
+    normalizar, coincide, cercania, nombreDe, idDe, edad, coloresDeTorneos, iniciales,
 } from './public-index/utils.js';
 import { imagenResultado } from './public-index/imagen-resultado.js';
 import { CANCHAS, RAPIDO, canchaDe, canchaDeTorneo, jornadaId, enVivoId } from './public-index/canchas.js';
 import { procesarEstadisticas, buscarResultadoPartido, cuadroLiguilla, golesDe, ganadorDe } from './public-index/stats-engine.js';
 
 const { createApp, reactive, computed, watch, onMounted, toRefs } = Vue;
+
+/** Jugadores que se muestran en la sección Jugadores (al azar sin búsqueda, los más cercanos con búsqueda). */
+const MAX_JUGADORES = 5;
 
 /** Un marcador en vivo sin actualizarse en tantas horas se considera abandonado. */
 const VIVO_CADUCA_MS = 3 * 60 * 60 * 1000;
@@ -26,7 +29,8 @@ createApp({
             cargandoJugadores: true,
             cargandoVivo: true,
             jornada: {},
-            torneos: {},
+            torneos: {},             // solo activos y en liguilla (los inactivos no se descargan en cada visita)
+            torneosInactivos: {},    // se descargan una vez, al abrir la ficha de un jugador (su historial)
             jugadores: {},
             vivo: null,
             torneoSel: null,
@@ -100,7 +104,8 @@ createApp({
             watch(() => [semana.value, state.cancha], escucharJornada, { immediate: true });
             watch(() => state.cancha, escucharVivo, { immediate: true });
 
-            onSnapshot(collection(db, "torneos"), snap => {
+            // Solo torneos activos y en liguilla: los de temporadas pasadas no gastan lecturas en cada visita
+            onSnapshot(query(collection(db, "torneos"), where("status", "in", ["activo", "liguilla"])), snap => {
                 const t = {};
                 snap.forEach(d => { t[d.id] = { id: d.id, ...d.data() }; });
                 // Un enlace a un torneo abre la cancha de ese torneo
@@ -109,9 +114,13 @@ createApp({
                 state.cargandoTorneos = false;
             }, e => { console.error(e); state.cargandoTorneos = false; });
 
-            onSnapshot(collection(db, "jugadores"), snap => {
+            // Un solo documento con todos los jugadores (1 lectura en vez de una por jugador).
+            // Lo mantiene la app; solo trae el año de nacimiento, no la fecha completa.
+            onSnapshot(doc(db, "resumen", "jugadores"), snap => {
                 const j = {};
-                snap.forEach(d => { j[d.id] = { id: d.id, ...d.data() }; });
+                Object.entries(snap.data()?.jugadores || {}).forEach(([id, datos]) => {
+                    if (datos?.nombre) j[id] = { id, ...datos };
+                });
                 state.jugadores = j;
                 state.cargandoJugadores = false;
             }, e => { console.error(e); state.cargandoJugadores = false; });
@@ -268,7 +277,7 @@ createApp({
                 const nombre = nombreDe(j);
                 const g = goleadores.find(x => (id && x.jugadorId === id) || normalizar(x.nombre) === normalizar(nombre));
                 const ficha = id ? state.jugadores[id] : null;
-                return { nombre, id, golesTorneo: g?.goles || 0, edad: edad(ficha?.fechaNacimiento), ficha };
+                return { nombre, id, golesTorneo: g?.goles || 0, edad: edad(ficha?.anioNacimiento), ficha };
             }).sort((a, b) => b.golesTorneo - a.golesTorneo || a.nombre.localeCompare(b.nombre));
         };
 
@@ -302,7 +311,21 @@ createApp({
         // ---------- Jugadores ----------
 
         const listaJugadores = computed(() => Object.values(state.jugadores).sort((a, b) => (a.nombre || '').localeCompare(b.nombre || '')));
-        const jugadoresFiltrados = computed(() => listaJugadores.value.filter(j => coincide(state.busquedaJugador, j.nombre)));
+        /** Orden al azar, fijo durante la visita (no cambia cada vez que se actualiza una estadística). */
+        const semilla = Math.random().toString(36).slice(2);
+        const azar = (id) => { let h = 0; for (const c of semilla + id) h = Math.imul(h ^ c.charCodeAt(0), 2654435761); return h >>> 0; };
+
+        /** Sin búsqueda: 5 jugadores al azar. Con búsqueda: los 5 nombres más cercanos a lo escrito. */
+        const jugadoresFiltrados = computed(() => {
+            const q = state.busquedaJugador.trim();
+            if (!q) return [...listaJugadores.value].sort((a, b) => azar(a.id) - azar(b.id)).slice(0, MAX_JUGADORES);
+            return listaJugadores.value
+                .map(j => ({ j, p: cercania(q, j.nombre) }))
+                .filter(x => x.p > 0)
+                .sort((a, b) => b.p - a.p || a.j.nombre.localeCompare(b.j.nombre))
+                .slice(0, MAX_JUGADORES)
+                .map(x => x.j);
+        });
 
         const lideres = computed(() => {
             const top = (campo) => listaJugadores.value.filter(j => (j[campo] || 0) > 0)
@@ -317,9 +340,22 @@ createApp({
 
         const jugadorAbierto = computed(() => state.detalle?.tipo === 'jugador' ? state.jugadores[state.detalle.id] : null);
 
+        // El historial de la ficha incluye torneos de temporadas pasadas: se descargan una sola vez,
+        // la primera vez que alguien abre una ficha (no en cada visita a la web).
+        let inactivosPedidos = false;
+        watch(jugadorAbierto, (j) => {
+            if (!j || inactivosPedidos) return;
+            inactivosPedidos = true;
+            getDocs(query(collection(db, "torneos"), where("status", "==", "inactivo"))).then(snap => {
+                const t = {};
+                snap.forEach(d => { t[d.id] = { id: d.id, ...d.data() }; });
+                state.torneosInactivos = t;
+            }).catch(e => { console.error(e); inactivosPedidos = false; });
+        });
+
         /** Equipos donde está inscrito un jugador (torneos activos primero). */
         const equiposDeJugador = (id) =>
-            Object.values(state.torneos).flatMap(t => (t.equipos || [])
+            [...Object.values(state.torneos), ...Object.values(state.torneosInactivos)].flatMap(t => (t.equipos || [])
                 .filter(eq => (eq.jugadores || []).some(j => idDe(j) === id))
                 .map(eq => ({ torneo: t.nombre, torneoId: t.id, equipo: eq.nombre, activo: t.status !== 'inactivo' })))
                 .sort((a, b) => Number(b.activo) - Number(a.activo));

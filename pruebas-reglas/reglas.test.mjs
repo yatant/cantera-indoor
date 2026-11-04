@@ -86,6 +86,24 @@ await caso('el árbitro no publica jornada nueva', () => assertFails(setDoc(doc(
 await caso('el árbitro suma estadísticas', () => assertSucceeds(updateDoc(doc(db('rafa'), 'jugadores/j1'), { goles: increment(2) })));
 await caso('el árbitro crea un jugador', () => assertSucceeds(setDoc(doc(db('rafa'), 'jugadores/j2'), { nombre: 'Nuevo' })));
 await caso('el árbitro no borra jugadores', () => assertFails(deleteDoc(doc(db('rafa'), 'jugadores/j1'))));
+await caso('sin sesión no se leen las fichas de jugadores', () => assertFails(getDoc(doc(db(null), 'jugadores/j1'))));
+await caso('un usuario sin perfil no lee las fichas', () => assertFails(getDoc(doc(db('zoe'), 'jugadores/j1'))));
+await caso('el árbitro lee las fichas', () => assertSucceeds(getDoc(doc(db('rafa'), 'jugadores/j1'))));
+await caso('el árbitro crea un jugador y su resumen juntos', async () => {
+  const d = db('rafa'); const b = writeBatch(d);
+  b.set(doc(d, 'jugadores/j3'), { nombre: 'Tres' });
+  b.set(doc(d, 'resumen/jugadores'), { jugadores: { j3: { nombre: 'Tres', goles: 0 } } }, { merge: true });
+  await assertSucceeds(b.commit());
+});
+await caso('el árbitro suma estadísticas en el resumen', () =>
+  assertSucceeds(setDoc(doc(db('rafa'), 'resumen/jugadores'), { jugadores: { j3: { goles: increment(1) } } }, { merge: true })));
+await caso('sin sesión se lee el resumen', () => assertSucceeds(getDoc(doc(db(null), 'resumen/jugadores'))));
+await caso('sin sesión no se escribe el resumen', () =>
+  assertFails(setDoc(doc(db(null), 'resumen/jugadores'), { jugadores: {} })));
+await caso('el resumen no acepta otros campos', () =>
+  assertFails(setDoc(doc(db('rafa'), 'resumen/jugadores'), { jugadores: {}, otro: 1 }, { merge: true })));
+await caso('el árbitro no borra el resumen', () => assertFails(deleteDoc(doc(db('rafa'), 'resumen/jugadores'))));
+await caso('otros documentos de resumen quedan cerrados', () => assertFails(setDoc(doc(db('ana'), 'resumen/otro'), { a: 1 })));
 await caso('el árbitro publica el marcador en vivo', () => assertSucceeds(setDoc(doc(db('rafa'), 'en_vivo/f7'), { status: 'live' })));
 await caso('el admin edita torneos', () => assertSucceeds(updateDoc(doc(db('ana'), 'torneos/t1'), { nombre: 'Nuevo nombre' })));
 await caso('un usuario sin perfil no escribe', () => assertFails(setDoc(doc(db('zoe'), 'en_vivo/partido'), { status: 'live' })));
