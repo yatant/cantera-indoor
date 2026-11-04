@@ -6,14 +6,21 @@
 export const DIAS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
 
 /**
- * Genera un ID de semana basado en la fecha actual (Formato: YYYY-W#).
- * Debe coincidir con Horarios.semanaId() de la app Android. Ejemplo: 2026-W8
+ * ID de la semana (domingo a sábado) en formato YYYY-W#. Ejemplo: 2026-W8.
+ * Debe coincidir con Horarios.semanaId() de la app Android.
+ *
+ * Se calcula a partir del domingo con que empieza la semana, así toda la semana tiene el mismo id
+ * aunque cruce el Año Nuevo (p. ej. dom 27/12/2026 a sáb 2/1/2027 es 2026-W53 completa; el año
+ * siguiente empieza entonces en W2). Para las demás semanas da el mismo id que la fórmula anterior.
+ * Se cuenta en días de calendario (UTC) para que un cambio de horario no mueva el resultado.
  */
 export function obtenerIdSemana(ahora = new Date()) {
-    const primeroDEnero = new Date(ahora.getFullYear(), 0, 1);
-    const diasPasados = Math.floor((ahora - primeroDEnero) / 86400000);
-    const semana = Math.ceil((diasPasados + primeroDEnero.getDay() + 1) / 7);
-    return `${ahora.getFullYear()}-W${semana}`;
+    const domingo = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate() - ahora.getDay());
+    const anio = domingo.getFullYear();
+    const diasPasados = Math.round((Date.UTC(anio, domingo.getMonth(), domingo.getDate()) - Date.UTC(anio, 0, 1)) / 86400000);
+    const diaSemanaEnero = new Date(anio, 0, 1).getDay();
+    const semana = Math.floor((diasPasados + diaSemanaEnero) / 7) + 1;
+    return `${anio}-W${semana}`;
 }
 
 /** Día de hoy dentro de DIAS (el domingo muestra el lunes, igual que la app). */

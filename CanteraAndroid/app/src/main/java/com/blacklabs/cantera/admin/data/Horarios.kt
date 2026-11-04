@@ -1,9 +1,8 @@
 package com.blacklabs.cantera.admin.data
 
 import java.time.DayOfWeek
-import java.time.Duration
 import java.time.ZonedDateTime
-import kotlin.math.ceil
+import java.time.temporal.ChronoUnit
 
 /** Días y horarios de la cancha. Edita aquí para cambiar los slots disponibles. */
 object Horarios {
@@ -31,12 +30,20 @@ object Horarios {
     fun diaDeHoy(now: ZonedDateTime = ZonedDateTime.now()): String =
         if (now.dayOfWeek == DayOfWeek.SUNDAY) dias.first() else dias[now.dayOfWeek.value - 1]
 
-    /** Réplica exacta de obtenerIdSemana() de la web, p. ej. "2026-W45". */
+    /**
+     * Réplica exacta de obtenerIdSemana() de la web, p. ej. "2026-W45".
+     *
+     * Se calcula a partir del domingo con que empieza la semana (domingo a sábado), así toda la
+     * semana tiene el mismo id aunque cruce el Año Nuevo: dom 27/12/2026 a sáb 2/1/2027 es
+     * 2026-W53 completa y el año siguiente empieza en W2. Las demás semanas conservan su id de siempre.
+     */
     fun semanaId(now: ZonedDateTime = ZonedDateTime.now()): String {
-        val primeroDeEnero = now.toLocalDate().withDayOfYear(1).atStartOfDay(now.zone)
-        val diasPasados = Math.floorDiv(Duration.between(primeroDeEnero, now).toMillis(), 86_400_000L)
-        val diaSemanaEnero = primeroDeEnero.dayOfWeek.value % 7 // domingo = 0, como JS
-        val semana = ceil((diasPasados + diaSemanaEnero + 1) / 7.0).toInt()
-        return "${now.year}-W$semana"
+        val hoy = now.toLocalDate()
+        val domingo = hoy.minusDays((hoy.dayOfWeek.value % 7).toLong()) // domingo = 0, como JS
+        val primeroDeEnero = domingo.withDayOfYear(1)
+        val diasPasados = ChronoUnit.DAYS.between(primeroDeEnero, domingo)
+        val diaSemanaEnero = primeroDeEnero.dayOfWeek.value % 7
+        val semana = Math.floorDiv(diasPasados + diaSemanaEnero, 7L) + 1
+        return "${domingo.year}-W$semana"
     }
 }

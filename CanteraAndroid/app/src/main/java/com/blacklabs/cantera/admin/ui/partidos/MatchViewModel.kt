@@ -74,7 +74,8 @@ class MatchViewModel(private val repo: CanteraRepository = CanteraRepository.ins
     private val _mensajes = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val mensajes = _mensajes.asSharedFlow()
 
-    private val semanaId get() = Horarios.semanaId()
+    /** Semana del partido abierto; se fija al abrirlo para que no cambie si se finaliza pasada la medianoche del sábado. */
+    private var semanaId = Horarios.semanaId()
 
     /** Estados anteriores de las plantillas para el botón Deshacer. */
     private val historial = ArrayDeque<Pair<List<JugadorPartido>, List<JugadorPartido>>>()
@@ -99,6 +100,7 @@ class MatchViewModel(private val repo: CanteraRepository = CanteraRepository.ins
     fun abrir(key: String) {
         if (_state.value.partidoKey == key) return
         historial.clear()
+        semanaId = Horarios.semanaId()
         _state.value = MatchUiState(partidoKey = key)
         viewModelScope.launch {
             runCatching {
