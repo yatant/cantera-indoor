@@ -117,7 +117,7 @@ createApp({
         // ---------- Colores y estadísticas por torneo ----------
 
         const colores = computed(() => coloresDeTorneos(Object.keys(state.torneos)));
-        const colorTorneo = (id) => colores.value[id] || '#64748B';
+        const colorTorneo = (id) => colores.value[id] || '#737373';
 
         const statsPorTorneo = computed(() => {
             const r = {};

@@ -1,5 +1,6 @@
 package com.blacklabs.cantera.admin.ui.login
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,7 +23,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.SportsSoccer
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
@@ -31,7 +31,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -42,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.ImeAction
@@ -54,11 +54,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.blacklabs.cantera.admin.R
 import com.blacklabs.cantera.admin.data.CanteraRepository
-import com.blacklabs.cantera.admin.ui.theme.Indigo500
-import com.blacklabs.cantera.admin.ui.theme.Indigo900
-import com.blacklabs.cantera.admin.ui.theme.Slate400
-import com.blacklabs.cantera.admin.ui.theme.Slate900
+import com.blacklabs.cantera.admin.ui.theme.Rojo500
+import com.blacklabs.cantera.admin.ui.theme.Rojo900
+import com.blacklabs.cantera.admin.ui.theme.Neutral400
+import com.blacklabs.cantera.admin.ui.theme.Neutral900
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -113,30 +114,28 @@ fun LoginScreen(vm: LoginViewModel = viewModel()) {
 @Composable
 private fun BrandPanel(modifier: Modifier) {
     Box(
-        modifier.background(Brush.linearGradient(listOf(Slate900, Indigo900))),
+        modifier.background(Brush.linearGradient(listOf(Neutral900, Rojo900))),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
-            Surface(shape = MaterialTheme.shapes.large, color = Indigo500.copy(alpha = 0.2f)) {
-                Icon(
-                    Icons.Default.SportsSoccer, null,
-                    tint = androidx.compose.ui.graphics.Color.White,
-                    modifier = Modifier.padding(16.dp).size(40.dp),
-                )
-            }
+            Image(
+                painterResource(R.drawable.logo_cantera),
+                contentDescription = "La Cantera Indoor",
+                modifier = Modifier.size(104.dp),
+            )
             Text(
                 buildAnnotatedString {
                     append("CANTERA")
-                    withStyle(SpanStyle(color = Indigo500)) { append("ADMIN") }
+                    withStyle(SpanStyle(color = Rojo500)) { append("ADMIN") }
                 },
                 style = MaterialTheme.typography.displaySmall,
                 color = androidx.compose.ui.graphics.Color.White,
-                modifier = Modifier.padding(top = 16.dp),
+                modifier = Modifier.padding(top = 12.dp),
             )
             Text(
                 "PANEL DE CONTROL · CANTERA INDOOR",
                 style = MaterialTheme.typography.labelSmall,
-                color = Slate400,
+                color = Neutral400,
                 modifier = Modifier.padding(top = 4.dp),
             )
         }

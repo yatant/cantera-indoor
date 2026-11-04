@@ -2,24 +2,30 @@ package com.blacklabs.cantera.admin.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Paleta de la web (Tailwind slate / indigo). Cambia aquí los colores de marca.
-val Slate50 = Color(0xFFF8FAFC)
-val Slate100 = Color(0xFFF1F5F9)
-val Slate200 = Color(0xFFE2E8F0)
-val Slate300 = Color(0xFFCBD5E1)
-val Slate400 = Color(0xFF94A3B8)
-val Slate500 = Color(0xFF64748B)
-val Slate700 = Color(0xFF334155)
-val Slate800 = Color(0xFF1E293B)
-val Slate900 = Color(0xFF0F172A)
-val Slate950 = Color(0xFF020617)
+// Paleta de marca, tomada del logo de La Cantera Indoor: grises neutros y el rojo del escudo.
+// Es la misma que usa la web (public/css/cantera.css). Cambia aquí los colores de marca.
+val Neutral50 = Color(0xFFFAFAF9)
+val Neutral100 = Color(0xFFF3F2F1)
+val Neutral200 = Color(0xFFE7E4E2)
+val Neutral300 = Color(0xFFD4D2D0)
+val Neutral400 = Color(0xFFA3A19F)
+val Neutral500 = Color(0xFF737170)
+val Neutral700 = Color(0xFF3F3E3D)
+val Neutral800 = Color(0xFF262626)
+val Neutral900 = Color(0xFF171717)
+val Neutral950 = Color(0xFF0A0A0A)
 
-val Indigo100 = Color(0xFFE0E7FF)
-val Indigo200 = Color(0xFFC7D2FE)
-val Indigo300 = Color(0xFFA5B4FC)
-val Indigo500 = Color(0xFF6366F1)
-val Indigo600 = Color(0xFF4F46E5)
-val Indigo900 = Color(0xFF312E81)
+val Rojo100 = Color(0xFFFDE3E3)
+val Rojo200 = Color(0xFFFBC5C6)
+val Rojo300 = Color(0xFFF59A9C)
+val Rojo500 = Color(0xFFF0484C)
+/** Rojo del logo. */
+val Rojo600 = Color(0xFFD22A2D)
+val Rojo900 = Color(0xFF5C0F11)
+
+// Errores: un rojo más oscuro / más pálido que el de marca, para no confundirse con los botones.
+val ErrorClaro = Color(0xFFA51D1D)
+val ErrorOscuro = Color(0xFFFFB4AB)
 
 val Emerald500 = Color(0xFF10B981)
 val Emerald100 = Color(0xFFD1FAE5)

@@ -51,8 +51,8 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import com.blacklabs.cantera.admin.ui.theme.Slate700
-import com.blacklabs.cantera.admin.ui.theme.Slate300
+import com.blacklabs.cantera.admin.ui.theme.Neutral700
+import com.blacklabs.cantera.admin.ui.theme.Neutral300
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -85,10 +85,10 @@ import com.blacklabs.cantera.admin.ui.components.LoadingBox
 import com.blacklabs.cantera.admin.ui.jugadores.BuscadorJugadores
 import com.blacklabs.cantera.admin.ui.theme.CanteraTheme
 import com.blacklabs.cantera.admin.ui.theme.Emerald500
-import com.blacklabs.cantera.admin.ui.theme.Indigo900
+import com.blacklabs.cantera.admin.ui.theme.Rojo900
 import com.blacklabs.cantera.admin.ui.theme.Red500
-import com.blacklabs.cantera.admin.ui.theme.Slate900
-import com.blacklabs.cantera.admin.ui.theme.Slate950
+import com.blacklabs.cantera.admin.ui.theme.Neutral900
+import com.blacklabs.cantera.admin.ui.theme.Neutral950
 import com.blacklabs.cantera.admin.ui.theme.TeamNameStyle
 import com.blacklabs.cantera.admin.ui.theme.Yellow400
 
@@ -127,7 +127,7 @@ fun MatchScreen(partidoKey: String, onClose: () -> Unit, vm: MatchViewModel = vi
             val dosColumnas = maxWidth >= 700.dp
 
             Scaffold(
-                containerColor = Slate950,
+                containerColor = Neutral950,
                 snackbarHost = { SnackbarHost(snackbar) },
                 topBar = {
                     Scoreboard(
@@ -278,7 +278,7 @@ private fun Scoreboard(
     Column(
         Modifier
             .fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(Indigo900, Slate900)))
+            .background(Brush.verticalGradient(listOf(Rojo900, Neutral900)))
             .statusBarsPadding()
             .padding(start = 4.dp, end = 4.dp, bottom = 8.dp),
     ) {
@@ -527,9 +527,9 @@ private fun JugadorFila(
                             checkedThumbColor = Color.White,
                             checkedTrackColor = color,
                             checkedBorderColor = color,
-                            uncheckedThumbColor = Slate300,
-                            uncheckedTrackColor = Slate700,
-                            uncheckedBorderColor = Slate300,
+                            uncheckedThumbColor = Neutral300,
+                            uncheckedTrackColor = Neutral700,
+                            uncheckedBorderColor = Neutral300,
                         ),
                         modifier = Modifier.scale(0.85f).size(width = 46.dp, height = 28.dp),
                     )
@@ -613,7 +613,7 @@ private fun JugadorSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Slate900,
+        containerColor = Neutral900,
     ) {
         Column(
             Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 16.dp),
@@ -769,7 +769,7 @@ private fun AgregarJugadorDialog(
 
 @Composable
 private fun BottomActions(state: MatchUiState, onTV: () -> Unit, onFinalizar: () -> Unit) {
-    Surface(color = Slate900) {
+    Surface(color = Neutral900) {
         Column {
             HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
             Row(

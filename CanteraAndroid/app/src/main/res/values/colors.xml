@@ -1,5 +1,5 @@
 <resources>
-    <color name="brand_slate">#0F172A</color>
-    <color name="brand_indigo">#4F46E5</color>
-    <color name="brand_background">#F8FAFC</color>
+    <color name="brand_black">#0A0A0A</color>
+    <color name="brand_red">#D22A2D</color>
+    <color name="brand_background">#FAFAF9</color>
 </resources>

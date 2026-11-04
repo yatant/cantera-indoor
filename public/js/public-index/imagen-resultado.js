@@ -33,11 +33,11 @@ export async function imagenResultado(d) {
     c.height = ALTO;
     const g = c.getContext('2d');
 
-    // Fondo: color del torneo hacia azul noche
+    // Fondo: color del torneo hacia negro
     const fondo = g.createLinearGradient(0, 0, ANCHO, ALTO);
     fondo.addColorStop(0, d.color);
-    fondo.addColorStop(0.55, mezclar(d.color, '#0b1020', 0.7));
-    fondo.addColorStop(1, '#070b16');
+    fondo.addColorStop(0.55, mezclar(d.color, '#0a0a0a', 0.7));
+    fondo.addColorStop(1, '#0a0a0a');
     g.fillStyle = fondo;
     g.fillRect(0, 0, ANCHO, ALTO);
     // Brillo suave arriba a la derecha

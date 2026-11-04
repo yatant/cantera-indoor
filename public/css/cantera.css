@@ -4,17 +4,17 @@
    ========================================================= */
 
 :root {
-  --bg: #f4f6fb;
+  --bg: #f6f5f4;
   --surface: #ffffff;
-  --surface-2: #f1f4f9;
-  --border: #e3e8f0;
-  --text: #0f172a;
-  --text-2: #475569;
-  --text-3: #8391a7;
-  --primary: #4f46e5;
-  --primary-soft: #eef0ff;
+  --surface-2: #f2f1f0;
+  --border: #e7e4e2;
+  --text: #121212;
+  --text-2: #4a4a4a;
+  --text-3: #8c8a88;
+  --primary: #d22a2d;
+  --primary-soft: #fdecec;
   --on-primary: #ffffff;
-  --live: #e11d48;
+  --live: #e5172f;
   --live-soft: #ffe4ea;
   --win: #059669;
   --win-soft: #dcfce7;
@@ -24,8 +24,8 @@
   --red-card: #ef4444;
   --local: #0ea5e9;
   --visitor: #d946ef;
-  --shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 4px 16px rgba(15, 23, 42, .06);
-  --shadow-lg: 0 12px 40px rgba(15, 23, 42, .18);
+  --shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 4px 16px rgba(0, 0, 0, .06);
+  --shadow-lg: 0 12px 40px rgba(0, 0, 0, .18);
   --radius: 18px;
   --radius-sm: 12px;
   --font: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -35,16 +35,16 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #070b16;
-    --surface: #0f1626;
-    --surface-2: #162036;
-    --border: #1f2a42;
-    --text: #f1f5f9;
-    --text-2: #a7b3c7;
-    --text-3: #6b7a93;
-    --primary: #818cf8;
-    --primary-soft: #1d2147;
-    --on-primary: #0b1020;
+    --bg: #0a0a0a;
+    --surface: #151515;
+    --surface-2: #1e1e1e;
+    --border: #2b2b2b;
+    --text: #f5f5f4;
+    --text-2: #b5b3b1;
+    --text-3: #7c7a78;
+    --primary: #f0484c;
+    --primary-soft: #3a1315;
+    --on-primary: #ffffff;
     --live: #fb7185;
     --live-soft: #3a1420;
     --win: #34d399;
@@ -57,16 +57,16 @@
 }
 
 :root[data-theme="dark"] {
-  --bg: #070b16;
-  --surface: #0f1626;
-  --surface-2: #162036;
-  --border: #1f2a42;
-  --text: #f1f5f9;
-  --text-2: #a7b3c7;
-  --text-3: #6b7a93;
-  --primary: #818cf8;
-  --primary-soft: #1d2147;
-  --on-primary: #0b1020;
+  --bg: #0a0a0a;
+  --surface: #151515;
+  --surface-2: #1e1e1e;
+  --border: #2b2b2b;
+  --text: #f5f5f4;
+  --text-2: #b5b3b1;
+  --text-3: #7c7a78;
+  --primary: #f0484c;
+  --primary-soft: #3a1315;
+  --on-primary: #ffffff;
   --live: #fb7185;
   --live-soft: #3a1420;
   --win: #34d399;

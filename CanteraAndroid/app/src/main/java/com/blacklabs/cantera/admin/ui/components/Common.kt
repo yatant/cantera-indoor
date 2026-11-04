@@ -45,8 +45,8 @@ import com.blacklabs.cantera.admin.data.TorneoStatus
 import com.blacklabs.cantera.admin.ui.theme.Amber100
 import com.blacklabs.cantera.admin.ui.theme.Amber900
 import com.blacklabs.cantera.admin.ui.theme.Emerald100
-import com.blacklabs.cantera.admin.ui.theme.Slate200
-import com.blacklabs.cantera.admin.ui.theme.Slate700
+import com.blacklabs.cantera.admin.ui.theme.Neutral200
+import com.blacklabs.cantera.admin.ui.theme.Neutral700
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 
@@ -64,7 +64,7 @@ fun StatusChip(status: TorneoStatus, modifier: Modifier = Modifier) {
     val (bg, fg) = when (status) {
         TorneoStatus.Liguilla -> Amber100 to Amber900
         TorneoStatus.Activo -> Emerald100 to Color(0xFF047857)
-        TorneoStatus.Inactivo -> Slate200 to Slate700
+        TorneoStatus.Inactivo -> Neutral200 to Neutral700
     }
     Pill(text = status.label, background = bg, content = fg, modifier = modifier)
 }
