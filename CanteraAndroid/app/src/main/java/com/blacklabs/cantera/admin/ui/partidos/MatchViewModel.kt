@@ -1,0 +1,325 @@
+package com.blacklabs.cantera.admin.ui.partidos
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.blacklabs.cantera.admin.data.CanteraRepository
+import com.blacklabs.cantera.admin.data.Game
+import com.blacklabs.cantera.admin.data.GamePlayer
+import com.blacklabs.cantera.admin.data.GameTeam
+import com.blacklabs.cantera.admin.data.Horarios
+import com.blacklabs.cantera.admin.data.Jugador
+import com.blacklabs.cantera.admin.data.JugadorEquipo
+import com.blacklabs.cantera.admin.data.LivePlayer
+import com.blacklabs.cantera.admin.data.PartidoSemana
+import com.blacklabs.cantera.admin.data.SumaStats
+import com.blacklabs.cantera.admin.data.Torneo
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import java.time.Instant
+
+enum class Lado { Local, Visitor }
+enum class Stat { Goles, Faltas }
+enum class Tarjeta { Amarilla, Roja }
+
+data class JugadorPartido(
+    val nombre: String,
+    val goles: Int = 0,
+    val faltas: Int = 0,
+    val amarillas: Int = 0,
+    val rojas: Int = 0,
+    val asistencia: Boolean = true,
+    /** Agregado durante el partido; se guarda en la plantilla al finalizar. */
+    val refuerzo: Boolean = false,
+    /** Registro en la colección `jugadores`; null en plantillas viejas (no acumula estadísticas). */
+    val jugadorId: String? = null,
+) {
+    fun toLive() = LivePlayer(nombre, goles, faltas, amarillas, rojas, jugadorId)
+}
+
+data class MatchUiState(
+    val partidoKey: String? = null,
+    val cargando: Boolean = true,
+    val partido: PartidoSemana? = null,
+    val local: List<JugadorPartido> = emptyList(),
+    val visitor: List<JugadorPartido> = emptyList(),
+    val enVivo: Boolean = false,
+    val guardando: Boolean = false,
+    val mostrarShootout: Boolean = false,
+    val terminado: Boolean = false,
+    val error: String? = null,
+    val puedeDeshacer: Boolean = false,
+) {
+    val golesLocal get() = local.sumOf { it.goles }
+    val golesVisitor get() = visitor.sumOf { it.goles }
+    val hayDatos get() = (local + visitor).any { it.goles > 0 || it.faltas > 0 || it.amarillas > 0 || it.rojas > 0 || it.refuerzo || it.asistencia }
+    fun jugadores(lado: Lado) = if (lado == Lado.Local) local else visitor
+    fun faltasEquipo(lado: Lado) = jugadores(lado).sumOf { it.faltas }
+}
+
+/**
+ * Marcador de un partido. Reglas portadas de components/Games.js:
+ * 3 faltas → amarilla, 6 faltas → roja, 2 amarillas → roja.
+ */
+class MatchViewModel(private val repo: CanteraRepository = CanteraRepository.instance) : ViewModel() {
+
+    private val _state = MutableStateFlow(MatchUiState())
+    val state = _state.asStateFlow()
+
+    private val _mensajes = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    val mensajes = _mensajes.asSharedFlow()
+
+    private val semanaId get() = Horarios.semanaId()
+
+    /** Estados anteriores de las plantillas para el botón Deshacer. */
+    private val historial = ArrayDeque<Pair<List<JugadorPartido>, List<JugadorPartido>>>()
+
+    private fun recordar() {
+        val s = _state.value
+        historial.addLast(s.local to s.visitor)
+        if (historial.size > 50) historial.removeFirst()
+    }
+
+    fun deshacer() {
+        val (local, visitor) = historial.removeLastOrNull() ?: return
+        _state.update { it.copy(local = local, visitor = visitor, puedeDeshacer = historial.isNotEmpty()) }
+        sincronizarTV()
+    }
+
+    private companion object {
+        const val TIEMPO_MAXIMO = 15_000L
+    }
+
+    /** Carga el partido; si ya está cargado (p. ej. tras rotar la pantalla) no hace nada. */
+    fun abrir(key: String) {
+        if (_state.value.partidoKey == key) return
+        historial.clear()
+        _state.value = MatchUiState(partidoKey = key)
+        viewModelScope.launch {
+            runCatching {
+                val jornada = withTimeoutOrNull(TIEMPO_MAXIMO) { repo.jornada(semanaId).first() }
+                    ?: error("No se pudo leer la jornada. Revisa tu conexión.")
+                val partido = jornada[key] ?: error("El partido ya no existe en la jornada")
+                val torneo = withTimeoutOrNull(TIEMPO_MAXIMO) { buscarTorneo(partido) }
+                    ?: error("No se encontró el torneo de este partido")
+                // Nadie cuenta como presente hasta que se marca (o anota/comete falta)
+                fun plantilla(nombre: String?) =
+                    torneo.equipos.firstOrNull { mismoNombre(it.nombre, nombre) }?.jugadores.orEmpty()
+                        .map { JugadorPartido(it.nombre, asistencia = false, jugadorId = it.jugadorId) }
+                _state.update {
+                    it.copy(
+                        cargando = false,
+                        partido = partido,
+                        local = plantilla(partido.local),
+                        visitor = plantilla(partido.visitor),
+                    )
+                }
+                // La TV (en_vivo/partido) se consulta aparte: si tarda o falla, el marcador ya está listo.
+                launch {
+                    val local = withTimeoutOrNull(5_000) { runCatching { repo.localEnVivo() }.getOrNull() }
+                    if (local != null && mismoNombre(local, partido.local) && _state.value.partidoKey == key) {
+                        _state.update { it.copy(enVivo = true) }
+                    }
+                }
+            }.onFailure { e -> _state.update { it.copy(cargando = false, error = e.message) } }
+        }
+    }
+
+    /** Por id; si el partido no lo trae (jornadas viejas), por nombre del torneo o de los equipos. */
+    private suspend fun buscarTorneo(p: PartidoSemana): Torneo? {
+        if (p.torneoId.isNotBlank()) repo.obtenerTorneo(p.torneoId)?.let { return it }
+        val torneos = repo.torneos().first()
+        return torneos.firstOrNull { mismoNombre(it.nombre, p.nombreTorneo.substringBefore(" - ")) }
+            ?: torneos.firstOrNull { t ->
+                t.equipos.any { mismoNombre(it.nombre, p.local) } && t.equipos.any { mismoNombre(it.nombre, p.visitor) }
+            }
+    }
+
+    private fun mismoNombre(a: String?, b: String?) =
+        a != null && b != null && a.trim().equals(b.trim(), ignoreCase = true)
+
+    /** Olvida el partido actual (al salir del marcador). */
+    fun cerrar() {
+        historial.clear()
+        _state.value = MatchUiState()
+    }
+
+    // ---------- Edición de jugadores ----------
+
+    private fun editar(lado: Lado, index: Int, block: (JugadorPartido) -> JugadorPartido) {
+        val antes = _state.value.jugadores(lado).getOrNull(index) ?: return
+        if (block(antes) == antes) return
+        recordar()
+        _state.update { s ->
+            val lista = s.jugadores(lado).mapIndexed { i, j -> if (i == index) block(j) else j }
+            if (lado == Lado.Local) s.copy(local = lista, puedeDeshacer = true) else s.copy(visitor = lista, puedeDeshacer = true)
+        }
+        sincronizarTV()
+    }
+
+    fun cambiarStat(lado: Lado, index: Int, stat: Stat, delta: Int) = editar(lado, index) { j0 ->
+        var j = if (!j0.asistencia && delta > 0) j0.copy(asistencia = true) else j0
+        j = when (stat) {
+            Stat.Goles -> j.copy(goles = (j.goles + delta).coerceAtLeast(0))
+            Stat.Faltas -> j.copy(faltas = (j.faltas + delta).coerceAtLeast(0))
+        }
+        if (stat == Stat.Faltas) {
+            if (j.faltas == 3 && j.amarillas < 1) j = j.copy(amarillas = 1)
+            if (j.faltas >= 6) j = j.copy(rojas = 1)
+        }
+        j
+    }
+
+    fun agregarTarjeta(lado: Lado, index: Int, tarjeta: Tarjeta) = editar(lado, index) { j ->
+        when {
+            !j.asistencia -> j
+            tarjeta == Tarjeta.Roja -> j.copy(rojas = 1)
+            j.amarillas + 1 >= 2 -> j.copy(amarillas = 0, rojas = 1)
+            else -> j.copy(amarillas = j.amarillas + 1)
+        }
+    }
+
+    fun quitarTarjeta(lado: Lado, index: Int, tarjeta: Tarjeta) = editar(lado, index) { j ->
+        when (tarjeta) {
+            Tarjeta.Amarilla -> j.copy(amarillas = (j.amarillas - 1).coerceAtLeast(0))
+            Tarjeta.Roja -> j.copy(rojas = 0)
+        }
+    }
+
+    fun toggleAsistencia(lado: Lado, index: Int) = editar(lado, index) { j ->
+        if (j.asistencia) j.copy(asistencia = false, goles = 0, faltas = 0, amarillas = 0, rojas = 0)
+        else j.copy(asistencia = true)
+    }
+
+    /** Jugadores de la colección que ya están en la cancha, con su equipo (para no elegirlos dos veces). */
+    fun ocupados(): Map<String, String> {
+        val s = _state.value
+        val p = s.partido ?: return emptyMap()
+        return Lado.entries.flatMap { lado ->
+            val equipo = if (lado == Lado.Local) p.local else p.visitor.orEmpty()
+            s.jugadores(lado).mapNotNull { j -> j.jugadorId?.let { it to equipo } }
+        }.toMap()
+    }
+
+    fun agregarRefuerzo(lado: Lado, jugador: Jugador): Boolean {
+        ocupados()[jugador.id]?.let {
+            _mensajes.tryEmit("${jugador.nombre} ya juega con $it")
+            return false
+        }
+        recordar()
+        _state.update { s ->
+            // Llega presente: si lo agregan durante el partido es porque está jugando
+            val nuevo = JugadorPartido(jugador.nombre, refuerzo = true, jugadorId = jugador.id)
+            if (lado == Lado.Local) s.copy(local = s.local + nuevo, puedeDeshacer = true)
+            else s.copy(visitor = s.visitor + nuevo, puedeDeshacer = true)
+        }
+        sincronizarTV()
+        return true
+    }
+
+    // ---------- TV ----------
+
+    fun iniciarTV() {
+        _state.update { it.copy(enVivo = true) }
+        sincronizarTV()
+    }
+
+    private fun sincronizarTV() {
+        val s = _state.value
+        val p = s.partido ?: return
+        if (!s.enVivo) return
+        viewModelScope.launch {
+            runCatching {
+                repo.publicarEnVivo(
+                    partidoKey = p.key,
+                    torneoId = p.torneoId,
+                    torneo = p.nombreTorneo,
+                    local = p.local,
+                    golesLocal = s.golesLocal,
+                    jugadoresLocal = s.local.filter { it.asistencia }.map { it.toLive() },
+                    visitor = p.visitor.orEmpty(),
+                    golesVisitor = s.golesVisitor,
+                    jugadoresVisitor = s.visitor.filter { it.asistencia }.map { it.toLive() },
+                )
+            }.onFailure { _mensajes.emit("No se pudo actualizar la TV: ${it.message}") }
+        }
+    }
+
+    // ---------- Finalizar ----------
+
+    /** Devuelve false si hay empate y hace falta elegir ganador por shootouts. */
+    fun necesitaShootout(): Boolean {
+        val s = _state.value
+        return s.golesLocal == s.golesVisitor
+    }
+
+    fun pedirShootout(mostrar: Boolean) = _state.update { it.copy(mostrarShootout = mostrar) }
+
+    fun finalizar(ganadorShootout: String? = null) {
+        val s = _state.value
+        val p = s.partido ?: return
+        val visitor = p.visitor ?: return
+        // Se marca antes de lanzar la corrutina para que un doble toque no guarde dos veces
+        if (s.guardando || s.terminado) return
+        _state.update { it.copy(guardando = true, mostrarShootout = false) }
+        viewModelScope.launch {
+            runCatching {
+                fun procesar(lista: List<JugadorPartido>) =
+                    lista.filter { it.asistencia || it.goles > 0 }.map { GamePlayer(it.nombre, it.goles, it.faltas, it.jugadorId) }
+
+                val game = Game(
+                    local = GameTeam(p.local, procesar(s.local)),
+                    visitor = GameTeam(visitor, procesar(s.visitor)),
+                    ganadorShootouts = ganadorShootout,
+                    timestamp = Instant.now().toString(),
+                )
+
+                val torneo = buscarTorneo(p) ?: error("No se encontró el torneo")
+                val refuerzosL = s.local.filter { it.refuerzo }.map { JugadorEquipo(it.nombre, it.jugadorId) }
+                val refuerzosV = s.visitor.filter { it.refuerzo }.map { JugadorEquipo(it.nombre, it.jugadorId) }
+
+                // Cada jugador presente suma 1 partido más sus goles y faltas
+                val stats = (s.local + s.visitor)
+                    .filter { it.asistencia && it.jugadorId != null }
+                    .associate { it.jugadorId!! to SumaStats(partidos = 1, goles = it.goles, faltas = it.faltas) }
+
+                // Los refuerzos se agregan sobre los equipos leídos dentro de la transacción,
+                // para no pisar cambios hechos desde otro dispositivo
+                repo.guardarResultado(p.copy(torneoId = torneo.id), semanaId, game, stats) { equipos ->
+                    equipos.map { eq ->
+                        when {
+                            mismoNombre(eq.nombre, p.local) -> eq.copy(jugadores = eq.jugadores + refuerzosL)
+                            mismoNombre(eq.nombre, visitor) -> eq.copy(jugadores = eq.jugadores + refuerzosV)
+                            else -> eq
+                        }
+                    }
+                }
+
+                if (s.enVivo) {
+                    val ganador = ganadorShootout ?: if (s.golesLocal > s.golesVisitor) p.local else visitor
+                    // El resultado ya quedó guardado; si la TV no responde no se bloquea la pantalla
+                    withTimeoutOrNull(5_000) {
+                        runCatching { repo.finalizarEnVivo(ganador, p.local, s.golesLocal, visitor, s.golesVisitor) }
+                    }
+                }
+            }.onSuccess {
+                _state.update { it.copy(guardando = false, terminado = true) }
+                _mensajes.emit("Resultado guardado")
+            }.onFailure { e ->
+                if (e is CanteraRepository.PartidoYaFinalizado) {
+                    // Ya estaba guardado: se sale del marcador sin volver a sumar nada
+                    _state.update { it.copy(guardando = false, terminado = true) }
+                    _mensajes.emit(e.message.orEmpty())
+                } else {
+                    _state.update { it.copy(guardando = false) }
+                    _mensajes.emit("No se pudo guardar: ${e.message}")
+                }
+            }
+        }
+    }
+}

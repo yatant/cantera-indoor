@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Balón estilizado + barra índigo: icono de Cantera Admin -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,32a22,22 0,1 1,0 44a22,22 0,1 1,0 -44z" />
+    <path
+        android:fillColor="#0F172A"
+        android:pathData="M54,44l7.6,5.5l-2.9,8.9h-9.4l-2.9,-8.9z" />
+    <path
+        android:fillColor="#0F172A"
+        android:pathData="M54,34.5l4,2.4l-1.3,4.3h-5.4l-1.3,-4.3zM35.4,49.2l3.2,-3.4l3.9,2.2l-0.6,5.4l-4.4,1.6zM72.6,49.2l-2.1,5.8l-4.4,-1.6l-0.6,-5.4l3.9,-2.2zM42.4,70.1l0.4,-4.6l5,-1.1l3,4.5l-2.4,3.4zM65.6,70.1l-6,2.2l-2.4,-3.4l3,-4.5l5,1.1z" />
+    <path
+        android:fillColor="#6366F1"
+        android:pathData="M38,80h32v4h-32z" />
+</vector>

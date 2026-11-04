@@ -1,0 +1,161 @@
+package com.blacklabs.cantera.admin.ui.jornada
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.blacklabs.cantera.admin.data.CanteraRepository
+import com.blacklabs.cantera.admin.data.Horarios
+import com.blacklabs.cantera.admin.data.PartidoSemana
+import com.blacklabs.cantera.admin.data.Torneo
+import com.blacklabs.cantera.admin.data.TorneoStatus
+import com.blacklabs.cantera.admin.domain.JornadaGenerator
+import com.blacklabs.cantera.admin.ui.components.DiaResumen
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class EquipoJornada(
+    val nombre: String,
+    val torneoId: String,
+    val nombreTorneo: String,
+    val juegos: Int,
+)
+
+data class JornadaUiState(
+    val semanaId: String = Horarios.semanaId(),
+    val cargandoTorneos: Boolean = true,
+    val cargandoJornada: Boolean = true,
+    val torneos: List<Torneo> = emptyList(),
+    /** Lo que está publicado en Firestore. */
+    val remotos: Map<String, PartidoSemana> = emptyMap(),
+    /** Lo que se está editando en el tablero (se publica con el botón). */
+    val locales: Map<String, PartidoSemana> = emptyMap(),
+    val publicando: Boolean = false,
+) {
+    val cargando get() = cargandoTorneos || cargandoJornada
+    val hayCambios get() = locales != remotos
+
+    /** Horarios cuyo partido difiere de lo publicado (nuevos, editados o quitados). */
+    val slotsCambiados: Set<String>
+        get() = (locales.keys + remotos.keys).filterTo(mutableSetOf()) { locales[it] != remotos[it] }
+
+    val totalSlots get() = Horarios.esquema.values.sumOf { it.size }
+
+    /** Ocupados / total por día, con aviso si algún partido no tiene rival. */
+    val resumenDias: Map<String, DiaResumen>
+        get() = Horarios.dias.associateWith { dia ->
+            val delDia = locales.values.filter { it.dia == dia }
+            DiaResumen(delDia.size, Horarios.esquema[dia].orEmpty().size, alerta = delDia.any { it.visitor == null })
+        }
+
+    /** Torneos que tienen permitido cada horario, para mostrarlos en los horarios libres. */
+    val permitidosPorSlot: Map<String, List<Torneo>>
+        get() = buildMap<String, MutableList<Torneo>> {
+            torneos.forEach { t -> t.horariosPermitidos.forEach { getOrPut(it) { mutableListOf() }.add(t) } }
+        }
+
+    /** Todos los equipos de torneos activos con su número de partidos esta semana. */
+    val equipos: List<EquipoJornada>
+        get() {
+            val conteo = mutableMapOf<String, Int>()
+            locales.values.forEach { p ->
+                conteo[p.local] = (conteo[p.local] ?: 0) + 1
+                p.visitor?.let { conteo[it] = (conteo[it] ?: 0) + 1 }
+            }
+            return torneos.flatMap { t ->
+                t.equipos.map { EquipoJornada(it.nombre, t.id, t.nombre, conteo[it.nombre] ?: 0) }
+            }
+        }
+}
+
+class JornadaViewModel(private val repo: CanteraRepository = CanteraRepository.instance) : ViewModel() {
+
+    private val _state = MutableStateFlow(JornadaUiState())
+    val state = _state.asStateFlow()
+
+    private val _mensajes = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    val mensajes = _mensajes.asSharedFlow()
+
+    init {
+        viewModelScope.launch {
+            repo.torneos()
+                .catch { e -> _mensajes.emit("Error al cargar torneos: ${e.message}") }
+                .collect { lista ->
+                    _state.update {
+                        it.copy(cargandoTorneos = false, torneos = lista.filter { t -> t.status != TorneoStatus.Inactivo })
+                    }
+                }
+        }
+        viewModelScope.launch {
+            repo.jornada(_state.value.semanaId)
+                .catch { e -> _mensajes.emit("Error al cargar la jornada: ${e.message}") }
+                .collect { remotos ->
+                    _state.update { s ->
+                        // Si no hay ediciones locales, el tablero sigue a Firestore
+                        val locales = if (s.locales == s.remotos) remotos else s.locales
+                        s.copy(cargandoJornada = false, remotos = remotos, locales = locales)
+                    }
+                }
+        }
+    }
+
+    /** Guarda el partido en [slotKey]. Si venía de otro horario ([origen]), lo mueve. */
+    fun asignar(slotKey: String, torneo: Torneo, local: String, visitor: String?, origen: String = slotKey) {
+        _state.update { s ->
+            val anterior = s.locales[origen]
+            val mismoPartido = anterior?.local == local && anterior.visitor == visitor && anterior.torneoId == torneo.id
+            val partido = PartidoSemana(
+                key = slotKey,
+                local = local,
+                visitor = visitor,
+                torneoId = torneo.id,
+                nombreTorneo = if (mismoPartido) anterior.nombreTorneo else torneo.nombre,
+                status = if (mismoPartido) anterior.status else null,
+            )
+            s.copy(locales = s.locales - origen + (slotKey to partido))
+        }
+    }
+
+    fun quitar(slotKey: String) = _state.update { it.copy(locales = it.locales - slotKey) }
+
+    fun autogenerar() {
+        val s = _state.value
+        if (s.torneos.isEmpty()) {
+            _mensajes.tryEmit("No hay torneos cargados.")
+            return
+        }
+        val r = JornadaGenerator.generar(s.torneos, s.locales)
+        _state.update { it.copy(locales = r.partidos) }
+        val base = if (r.agregados > 0) "Se agregaron ${r.agregados} partidos." else "No hay más cruces posibles."
+        val faltan = when (r.sinPartido.size) {
+            0 -> ""
+            1 -> " Sin partido: ${r.sinPartido.single()}."
+            in 2..4 -> " Sin partido: ${r.sinPartido.joinToString(", ")}."
+            else -> " ${r.sinPartido.size} equipos sin partido (faltan horarios o rival)."
+        }
+        _mensajes.tryEmit(base + faltan + if (r.agregados > 0) " Revisa y publica." else "")
+    }
+
+    fun limpiar() = _state.update { it.copy(locales = emptyMap()) }
+
+    fun descartarCambios() = _state.update { it.copy(locales = it.remotos) }
+
+    fun publicar() {
+        val s = _state.value
+        viewModelScope.launch {
+            _state.update { it.copy(publicando = true) }
+            runCatching { repo.publicarJornada(s.semanaId, s.locales) }
+                .onSuccess {
+                    _state.update { it.copy(publicando = false, remotos = s.locales) }
+                    _mensajes.emit("¡Jornada publicada!")
+                }
+                .onFailure { e ->
+                    _state.update { it.copy(publicando = false) }
+                    _mensajes.emit("No se pudo publicar: ${e.message}")
+                }
+        }
+    }
+}

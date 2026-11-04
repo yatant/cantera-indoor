@@ -1,0 +1,313 @@
+package com.blacklabs.cantera.admin.data
+
+import java.text.Normalizer
+import java.time.LocalDate
+import java.time.Period
+
+/*
+ * Modelos de la app. Se leen y escriben a mano desde/hacia Map<String, Any?>
+ * para respetar exactamente el formato que ya usa la web en Firestore.
+ */
+
+enum class TorneoStatus(val value: String, val label: String) {
+    Activo("activo", "Activo"),
+    Inactivo("inactivo", "Inactivo"),
+    Liguilla("liguilla", "Liguilla");
+
+    companion object {
+        fun from(value: String?) = entries.firstOrNull { it.value == value } ?: Activo
+    }
+}
+
+// ---------- Jugadores (colección jugadores) ----------
+
+/**
+ * Jugador registrado. Las estadísticas se acumulan solas:
+ * partidos, goles y faltas al finalizar cada partido; torneos, campeonatos y
+ * veces campeón goleador al cerrar la final de un torneo.
+ */
+data class Jugador(
+    val id: String,
+    val nombre: String,
+    /** yyyy-MM-dd */
+    val fechaNacimiento: String? = null,
+    val partidos: Int = 0,
+    val goles: Int = 0,
+    val faltas: Int = 0,
+    val torneos: Int = 0,
+    val campeonatos: Int = 0,
+    val campeonGoleador: Int = 0,
+) {
+    val busqueda = normalizarNombre(nombre)
+
+    val edad: Int?
+        get() = fechaNacimiento
+            ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+            ?.let { Period.between(it, LocalDate.now()).years }
+
+    /** Como `LIKE '%texto%'` de SQL: cada palabra buscada debe aparecer en el nombre, sin importar acentos. */
+    fun coincide(texto: String): Boolean {
+        val palabras = normalizarNombre(texto).split(' ').filter { it.isNotEmpty() }
+        return palabras.all { it in busqueda }
+    }
+}
+
+/** Cuánto sumar a las estadísticas de un jugador. */
+data class SumaStats(
+    val partidos: Int = 0,
+    val goles: Int = 0,
+    val faltas: Int = 0,
+    val torneos: Int = 0,
+    val campeonatos: Int = 0,
+    val campeonGoleador: Int = 0,
+) {
+    operator fun plus(o: SumaStats) = SumaStats(
+        partidos + o.partidos, goles + o.goles, faltas + o.faltas,
+        torneos + o.torneos, campeonatos + o.campeonatos, campeonGoleador + o.campeonGoleador,
+    )
+
+    /** Solo los campos que cambian. */
+    fun campos(): Map<String, Int> = mapOf(
+        "partidos" to partidos, "goles" to goles, "faltas" to faltas,
+        "torneos" to torneos, "campeonatos" to campeonatos, "campeonGoleador" to campeonGoleador,
+    ).filterValues { it != 0 }
+}
+
+/** Mayúsculas, sin acentos y con un solo espacio entre palabras ("José  pérez" → "JOSE PEREZ"). */
+fun normalizarNombre(texto: String): String =
+    Normalizer.normalize(texto.trim().uppercase(), Normalizer.Form.NFD)
+        .replace(Regex("\\p{M}"), "")
+        .replace(Regex("\\s+"), " ")
+
+/** Jugador dentro de la plantilla de un equipo. Las plantillas viejas solo traen el nombre (sin [jugadorId]). */
+data class JugadorEquipo(val nombre: String, val jugadorId: String? = null) {
+    fun toMap(): Map<String, Any?> = buildMap {
+        put("nombre", nombre)
+        if (jugadorId != null) put("jugadorId", jugadorId)
+    }
+}
+
+data class Equipo(
+    val nombre: String,
+    val jugadores: List<JugadorEquipo> = emptyList(),
+) {
+    fun toMap(): Map<String, Any?> = mapOf("nombre" to nombre, "jugadores" to jugadores.map { it.toMap() })
+}
+
+data class Torneo(
+    val id: String,
+    val nombre: String,
+    val status: TorneoStatus,
+    val equipos: List<Equipo>,
+    val horariosPermitidos: List<String>,
+    val games: List<Game>,
+    val configLiguilla: ConfigLiguilla?,
+)
+
+// ---------- Partidos jugados (torneos/{id}.games) ----------
+
+data class GamePlayer(val nombre: String, val goles: Int = 0, val faltas: Int = 0, val jugadorId: String? = null) {
+    fun toMap(): Map<String, Any?> = buildMap {
+        put("nombre", nombre)
+        if (goles > 0) put("goles", goles)
+        if (faltas > 0) put("faltas", faltas)
+        if (jugadorId != null) put("jugadorId", jugadorId)
+    }
+}
+
+data class GameTeam(val nombre: String, val jugadores: List<GamePlayer>) {
+    val goles get() = jugadores.sumOf { it.goles }
+    fun toMap(): Map<String, Any?> = mapOf("nombre" to nombre, "jugadores" to jugadores.map { it.toMap() })
+}
+
+data class Game(
+    val local: GameTeam,
+    val visitor: GameTeam,
+    val ganadorShootouts: String? = null,
+    val timestamp: String? = null,
+) {
+    /** Ganador por goles o, si hubo empate, por shootouts. */
+    val ganador: String?
+        get() = when {
+            local.goles > visitor.goles -> local.nombre
+            visitor.goles > local.goles -> visitor.nombre
+            else -> ganadorShootouts
+        }
+
+    fun involucra(a: String, b: String) =
+        (local.nombre == a && visitor.nombre == b) || (local.nombre == b && visitor.nombre == a)
+
+    fun toMap(): Map<String, Any?> = buildMap {
+        put("timestamp", timestamp)
+        put("local", local.toMap())
+        put("visitor", visitor.toMap())
+        if (ganadorShootouts != null) put("ganadorShootouts", ganadorShootouts)
+    }
+}
+
+// ---------- Liguilla (torneos/{id}.configLiguilla) ----------
+
+data class Cruce(val local: String, val visitante: String, val ganador: String? = null) {
+    fun toMap(): Map<String, Any?> = mapOf("local" to local, "visitante" to visitante, "ganador" to ganador)
+}
+
+/** Una ronda es una lista de cruces, o equipos esperando (bye) a que termine la ronda anterior. */
+data class Ronda(val partidos: List<Cruce> = emptyList(), val equiposEsperando: List<String> = emptyList()) {
+    fun toFirestore(): Any =
+        if (equiposEsperando.isEmpty()) partidos.map { it.toMap() }
+        else mapOf("equiposEsperando" to equiposEsperando, "partidos" to partidos.map { it.toMap() })
+}
+
+data class ConfigLiguilla(
+    val rondaActual: String,
+    val equiposEnJuego: List<String>,
+    val equiposClasificados: List<String>,
+    val rondas: Map<String, Ronda>,
+    val fechaInicio: String? = null,
+    /** Se llena al cerrar la final. */
+    val campeon: String? = null,
+) {
+    fun toMap(): Map<String, Any?> = mapOf(
+        "rondaActual" to rondaActual,
+        "equiposEnJuego" to equiposEnJuego,
+        "equiposClasificados" to equiposClasificados,
+        "rondas" to rondas.mapValues { it.value.toFirestore() },
+        "fechaInicio" to fechaInicio,
+        "campeon" to campeon,
+    )
+}
+
+// ---------- Jornada semanal (jornadas_semanales/{semana}.partidos) ----------
+
+data class PartidoSemana(
+    val key: String,
+    val local: String,
+    val visitor: String?,
+    val torneoId: String,
+    val nombreTorneo: String,
+    val status: String? = null,
+) {
+    val dia get() = Horarios.diaDe(key)
+    val hora get() = Horarios.horaDe(key)
+    val finalizado get() = status == "finalizado"
+
+    fun toMap(): Map<String, Any?> = buildMap {
+        put("local", mapOf("nombre" to local))
+        put("visitor", visitor?.let { mapOf("nombre" to it) })
+        put("torneoId", torneoId)
+        put("nombreTorneo", nombreTorneo)
+        if (status != null) put("status", status)
+    }
+}
+
+// ---------- Lectura desde Firestore ----------
+
+@Suppress("UNCHECKED_CAST")
+private fun Any?.asMap(): Map<String, Any?>? = this as? Map<String, Any?>
+private fun Any?.asList(): List<Any?> = this as? List<Any?> ?: emptyList()
+private fun Any?.asInt(): Int = (this as? Number)?.toInt() ?: 0
+
+/** Los jugadores pueden venir como "NOMBRE" o como { nombre: "NOMBRE" }. */
+private fun Any?.nombre(): String? = when (this) {
+    is String -> this
+    else -> asMap()?.get("nombre") as? String
+}
+
+fun torneoFrom(id: String, data: Map<String, Any?>): Torneo = Torneo(
+    id = id,
+    nombre = data["nombre"] as? String ?: "",
+    status = TorneoStatus.from(data["status"] as? String),
+    equipos = data["equipos"].asList().mapNotNull { eq ->
+        val m = eq.asMap() ?: return@mapNotNull null
+        Equipo(
+            nombre = m["nombre"] as? String ?: return@mapNotNull null,
+            jugadores = m["jugadores"].asList().mapNotNull { j ->
+                JugadorEquipo(j.nombre() ?: return@mapNotNull null, j.asMap()?.get("jugadorId") as? String)
+            },
+        )
+    },
+    horariosPermitidos = data["horariosPermitidos"].asList().filterIsInstance<String>(),
+    games = data["games"].asList().mapNotNull { gameFrom(it.asMap()) },
+    configLiguilla = configLiguillaFrom(data["configLiguilla"].asMap()),
+)
+
+private fun gameTeamFrom(m: Map<String, Any?>?): GameTeam? {
+    m ?: return null
+    return GameTeam(
+        nombre = m["nombre"] as? String ?: return null,
+        jugadores = m["jugadores"].asList().mapNotNull { j ->
+            val jm = j.asMap()
+            val nombre = j.nombre() ?: return@mapNotNull null
+            GamePlayer(nombre, jm?.get("goles").asInt(), jm?.get("faltas").asInt(), jm?.get("jugadorId") as? String)
+        },
+    )
+}
+
+private fun gameFrom(m: Map<String, Any?>?): Game? {
+    m ?: return null
+    return Game(
+        local = gameTeamFrom(m["local"].asMap()) ?: return null,
+        visitor = gameTeamFrom(m["visitor"].asMap()) ?: return null,
+        ganadorShootouts = m["ganadorShootouts"] as? String,
+        timestamp = m["timestamp"] as? String,
+    )
+}
+
+private fun cruceFrom(m: Map<String, Any?>?): Cruce? {
+    m ?: return null
+    return Cruce(
+        local = m["local"] as? String ?: return null,
+        visitante = m["visitante"] as? String ?: return null,
+        ganador = m["ganador"] as? String,
+    )
+}
+
+private fun configLiguillaFrom(m: Map<String, Any?>?): ConfigLiguilla? {
+    m ?: return null
+    val rondas = m["rondas"].asMap().orEmpty().mapValues { (_, v) ->
+        when (v) {
+            is List<*> -> Ronda(partidos = v.mapNotNull { cruceFrom(it.asMap()) })
+            else -> {
+                val rm = v.asMap().orEmpty()
+                Ronda(
+                    partidos = rm["partidos"].asList().mapNotNull { cruceFrom(it.asMap()) },
+                    equiposEsperando = rm["equiposEsperando"].asList().filterIsInstance<String>(),
+                )
+            }
+        }
+    }
+    return ConfigLiguilla(
+        rondaActual = m["rondaActual"] as? String ?: "",
+        equiposEnJuego = m["equiposEnJuego"].asList().filterIsInstance<String>(),
+        equiposClasificados = m["equiposClasificados"].asList().filterIsInstance<String>(),
+        rondas = rondas,
+        fechaInicio = m["fechaInicio"] as? String,
+        campeon = m["campeon"] as? String,
+    )
+}
+
+fun partidosSemanaFrom(data: Map<String, Any?>?): Map<String, PartidoSemana> =
+    data?.get("partidos").asMap().orEmpty().mapNotNull { (key, value) ->
+        val m = value.asMap() ?: return@mapNotNull null
+        val local = m["local"].nombre() ?: return@mapNotNull null
+        key to PartidoSemana(
+            key = key,
+            local = local,
+            visitor = m["visitor"].nombre(),
+            torneoId = m["torneoId"] as? String ?: "",
+            nombreTorneo = m["nombreTorneo"] as? String ?: "",
+            status = m["status"] as? String,
+        )
+    }.toMap()
+
+fun jugadorFrom(id: String, data: Map<String, Any?>): Jugador = Jugador(
+    id = id,
+    nombre = data["nombre"] as? String ?: "",
+    fechaNacimiento = data["fechaNacimiento"] as? String,
+    partidos = data["partidos"].asInt(),
+    goles = data["goles"].asInt(),
+    faltas = data["faltas"].asInt(),
+    torneos = data["torneos"].asInt(),
+    campeonatos = data["campeonatos"].asInt(),
+    campeonGoleador = data["campeonGoleador"].asInt(),
+)

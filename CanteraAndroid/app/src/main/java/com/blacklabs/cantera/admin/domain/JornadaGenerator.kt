@@ -1,0 +1,186 @@
+package com.blacklabs.cantera.admin.domain
+
+import com.blacklabs.cantera.admin.data.Horarios
+import com.blacklabs.cantera.admin.data.PartidoSemana
+import com.blacklabs.cantera.admin.data.Torneo
+import com.blacklabs.cantera.admin.data.TorneoStatus
+
+/**
+ * Autogenerador de la jornada semanal. Reglas, en orden de importancia:
+ * 1. Los partidos que ya están en el tablero (puestos a mano) no se tocan.
+ * 2. Solo se cruzan equipos del mismo torneo.
+ * 3. Cada torneo solo usa sus horarios permitidos.
+ * 4. Los equipos con menos partidos jugados tienen prioridad.
+ * 5. Se prefieren los cruces que menos se han repetido.
+ * 6. Que jueguen la mayor cantidad de equipos y ninguno más de una vez por semana.
+ *
+ * En liguilla solo se programan los cruces pendientes de la ronda actual.
+ */
+object JornadaGenerator {
+
+    data class Resultado(
+        val partidos: Map<String, PartidoSemana>,
+        val agregados: Int,
+        /** Equipos que se quedaron sin partido por falta de horarios o de rival. */
+        val sinPartido: List<String>,
+    )
+
+    /** Un equipo se identifica por su torneo, por si dos torneos repiten nombre. */
+    private data class EquipoId(val torneoId: String, val nombre: String)
+
+    /** Un partido por colocar: en liguilla ya trae los equipos, en temporada regular se definen después. */
+    private data class Hueco(val torneo: Torneo, val cruce: Pair<String, String>?)
+
+    private val ordenSlots: Map<String, Int> = Horarios.dias
+        .flatMap { dia -> Horarios.esquema[dia].orEmpty().map { Horarios.slotKey(dia, it) } }
+        .withIndex()
+        .associate { (i, key) -> key to i }
+
+    fun generar(torneos: List<Torneo>, actuales: Map<String, PartidoSemana>): Resultado {
+        val activos = torneos.filter { it.status != TorneoStatus.Inactivo }
+
+        // Regla 6: quien ya está en el tablero no vuelve a jugar esta semana
+        val ocupados = actuales.values
+            .flatMap { p -> listOfNotNull(p.local, p.visitor).map { EquipoId(p.torneoId, it) } }
+            .toSet()
+        val libresPorTorneo = activos.associate { t ->
+            t.id to t.equipos.map { it.nombre }.filter { EquipoId(t.id, it) !in ocupados }
+        }
+
+        // ---- Qué partidos hacen falta ----
+        val huecosLiguilla = mutableListOf<Hueco>()
+        val huecosRegulares = mutableMapOf<String, MutableList<Hueco>>()
+        for (t in activos) {
+            if (t.status == TorneoStatus.Liguilla && t.configLiguilla != null) {
+                val libres = libresPorTorneo[t.id].orEmpty().toSet()
+                Liguilla.crucesPendientes(t)
+                    .filter { it.local in libres && it.visitante in libres }
+                    .forEach { huecosLiguilla += Hueco(t, it.local to it.visitante) }
+            } else {
+                val n = libresPorTorneo[t.id].orEmpty().size / 2
+                huecosRegulares[t.id] = MutableList(n) { Hueco(t, null) }
+            }
+        }
+
+        // Prioridad para conseguir horario: liguilla primero; luego un partido de cada torneo por turno
+        val huecos = huecosLiguilla.toMutableList()
+        var ronda = 0
+        while (huecosRegulares.values.any { it.size > ronda }) {
+            activos.forEach { t -> huecosRegulares[t.id]?.getOrNull(ronda)?.let { huecos += it } }
+            ronda++
+        }
+
+        // ---- Reglas 3 y 6: asignar horarios maximizando partidos (emparejamiento bipartito) ----
+        val opciones = huecos.map { h ->
+            h.torneo.horariosPermitidos
+                .filter { it in ordenSlots && it !in actuales }
+                .distinct()
+                .sortedBy { ordenSlots[it] }
+        }
+        val duenoDelSlot = mutableMapOf<String, Int>()
+        fun intentar(i: Int, visitados: MutableSet<String>): Boolean {
+            for (slot in opciones[i]) {
+                if (!visitados.add(slot)) continue
+                val actual = duenoDelSlot[slot]
+                if (actual == null || intentar(actual, visitados)) {
+                    duenoDelSlot[slot] = i
+                    return true
+                }
+            }
+            return false
+        }
+        huecos.indices.forEach { intentar(it, mutableSetOf()) }
+
+        val slotsPorTorneo = duenoDelSlot.entries
+            .groupBy({ huecos[it.value].torneo.id }, { it.key to huecos[it.value] })
+            .mapValues { (_, l) -> l.sortedBy { ordenSlots[it.first] } }
+
+        // ---- Reglas 2, 4 y 5: decidir los cruces de cada torneo ----
+        val resultado = actuales.toMutableMap()
+        val juegan = mutableSetOf<EquipoId>()
+        for (t in activos) {
+            val asignados = slotsPorTorneo[t.id].orEmpty()
+            if (asignados.isEmpty()) continue
+            val esLiguilla = t.status == TorneoStatus.Liguilla && t.configLiguilla != null
+            val nombreTorneo = if (esLiguilla) "${t.nombre} - ${t.configLiguilla!!.rondaActual}" else t.nombre
+
+            val cruces = if (esLiguilla) {
+                asignados.mapNotNull { it.second.cruce }
+            } else {
+                crucesRegulares(t, libresPorTorneo[t.id].orEmpty(), asignados.size)
+            }
+            asignados.zip(cruces).forEach { (asignado, cruce) ->
+                val slot = asignado.first
+                resultado[slot] = PartidoSemana(
+                    key = slot,
+                    local = cruce.first,
+                    visitor = cruce.second,
+                    torneoId = t.id,
+                    nombreTorneo = nombreTorneo,
+                )
+                juegan += EquipoId(t.id, cruce.first)
+                juegan += EquipoId(t.id, cruce.second)
+            }
+        }
+
+        val sinPartido = activos.flatMap { t ->
+            val libres = libresPorTorneo[t.id].orEmpty()
+            val enLiguilla = if (t.status == TorneoStatus.Liguilla && t.configLiguilla != null) {
+                Liguilla.crucesPendientes(t).flatMap { listOf(it.local, it.visitante) }.toSet()
+            } else null
+            libres
+                .filter { enLiguilla == null || it in enLiguilla } // eliminados de liguilla no cuentan
+                .filter { EquipoId(t.id, it) !in juegan }
+        }
+        return Resultado(resultado, resultado.size - actuales.size, sinPartido)
+    }
+
+    /** Elige [cantidad] cruces entre los equipos [libres] del torneo. */
+    private fun crucesRegulares(torneo: Torneo, libres: List<String>, cantidad: Int): List<Pair<String, String>> {
+        val jugados = mutableMapOf<String, Int>()
+        val enfrentamientos = mutableMapOf<Pair<String, String>, Int>()
+        fun par(a: String, b: String) = if (a < b) a to b else b to a
+        torneo.games.forEach { g ->
+            val a = g.local.nombre
+            val b = g.visitor.nombre
+            jugados[a] = (jugados[a] ?: 0) + 1
+            jugados[b] = (jugados[b] ?: 0) + 1
+            enfrentamientos[par(a, b)] = (enfrentamientos[par(a, b)] ?: 0) + 1
+        }
+        fun pj(e: String) = jugados[e] ?: 0
+        fun veces(a: String, b: String) = enfrentamientos[par(a, b)] ?: 0
+
+        // Regla 4: juegan los que menos partidos llevan (empate: orden de la lista del torneo)
+        val elegidos = libres.sortedBy(::pj).take(cantidad * 2).toMutableList()
+
+        // Regla 5: armar parejas con el rival menos enfrentado (y de ritmo parecido)
+        val parejas = mutableListOf<Pair<String, String>>()
+        while (elegidos.size >= 2) {
+            val a = elegidos.removeAt(0)
+            val b = elegidos.minWith(compareBy({ veces(a, it) }, { pj(it) }))
+            elegidos.remove(b)
+            parejas += a to b
+        }
+
+        // Mejora: intercambiar rivales entre dos parejas si así se repiten menos cruces
+        fun costo(p: Pair<String, String>) = veces(p.first, p.second)
+        var mejoro = true
+        while (mejoro) {
+            mejoro = false
+            for (i in parejas.indices) for (j in i + 1 until parejas.size) {
+                val (a, b) = parejas[i]
+                val (c, d) = parejas[j]
+                val antes = costo(a to b) + costo(c to d)
+                val opcion1 = costo(a to c) + costo(b to d)
+                val opcion2 = costo(a to d) + costo(b to c)
+                when {
+                    opcion1 < antes && opcion1 <= opcion2 -> { parejas[i] = a to c; parejas[j] = b to d; mejoro = true }
+                    opcion2 < antes -> { parejas[i] = a to d; parejas[j] = b to c; mejoro = true }
+                }
+            }
+        }
+
+        // Los que menos han jugado van primero (y así toman los primeros horarios)
+        return parejas.sortedBy { minOf(pj(it.first), pj(it.second)) }
+    }
+}

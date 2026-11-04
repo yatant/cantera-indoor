@@ -1,0 +1,321 @@
+package com.blacklabs.cantera.admin.data
+
+import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.auth.auth
+import com.google.firebase.firestore.FieldPath
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.SetOptions
+import com.google.firebase.firestore.Transaction
+import com.google.firebase.firestore.firestore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
+import java.time.Instant
+
+/** Jugador del marcador en vivo que leen tv.html y la web desde Firestore (`en_vivo/partido`). */
+data class LivePlayer(
+    val nombre: String,
+    val goles: Int,
+    val faltas: Int,
+    val amarillas: Int,
+    val rojas: Int,
+    val jugadorId: String? = null,
+) {
+    fun toMap(): Map<String, Any?> = mapOf(
+        "nombre" to nombre, "goles" to goles, "faltas" to faltas,
+        "amarillas" to amarillas, "rojas" to rojas, "asistencia" to true, "jugadorId" to jugadorId,
+    )
+}
+
+/**
+ * Único punto de acceso a Firebase. Las colecciones y rutas son las mismas que usa la web:
+ * Firestore `torneos`, `jornadas_semanales`, `jugadores` y `en_vivo/partido` (marcador de la TV).
+ *
+ * El marcador en vivo antes vivía en Realtime Database (`live_match`), pero esa base quedó
+ * desactivada en Firebase; Firestore también es en tiempo real y ya está activo.
+ */
+class CanteraRepository(
+    private val auth: FirebaseAuth = Firebase.auth,
+    private val db: FirebaseFirestore = Firebase.firestore,
+) {
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val torneosRef get() = db.collection("torneos")
+    private val jugadoresRef get() = db.collection("jugadores")
+    private val liveRef get() = db.collection("en_vivo").document("partido")
+    private fun jornadaRef(semanaId: String) = db.collection("jornadas_semanales").document(semanaId)
+
+    // ---------- Auth ----------
+
+    val usuario: Flow<FirebaseUser?> = callbackFlow {
+        val listener = FirebaseAuth.AuthStateListener { trySend(it.currentUser) }
+        auth.addAuthStateListener(listener)
+        awaitClose { auth.removeAuthStateListener(listener) }
+    }
+
+    suspend fun iniciarSesion(email: String, password: String) {
+        auth.signInWithEmailAndPassword(email, password).await()
+    }
+
+    fun cerrarSesion() = auth.signOut()
+
+    // ---------- Torneos ----------
+
+    /** Todos los torneos (incluidos inactivos), ordenados por nombre. */
+    fun torneos(): Flow<List<Torneo>> = callbackFlow {
+        val registration = torneosRef.addSnapshotListener { snap, error ->
+            if (error != null) {
+                close(error)
+                return@addSnapshotListener
+            }
+            val lista = snap?.documents.orEmpty()
+                .map { torneoFrom(it.id, it.data.orEmpty()) }
+                .sortedBy { it.nombre.lowercase() }
+            trySend(lista)
+        }
+        awaitClose { registration.remove() }
+    }
+
+    suspend fun obtenerTorneo(id: String): Torneo? {
+        val snap = torneosRef.document(id).get().await()
+        return snap.data?.let { torneoFrom(snap.id, it) }
+    }
+
+    suspend fun crearTorneo(
+        nombre: String,
+        status: TorneoStatus,
+        equipos: List<Equipo>,
+        horarios: List<String>,
+    ): String {
+        val ref = torneosRef.add(torneoCampos(nombre, status, equipos, horarios)).await()
+        return ref.id
+    }
+
+    suspend fun actualizarTorneo(
+        id: String,
+        nombre: String,
+        status: TorneoStatus,
+        equipos: List<Equipo>,
+        horarios: List<String>,
+    ) {
+        torneosRef.document(id).update(torneoCampos(nombre, status, equipos, horarios)).await()
+    }
+
+    private fun torneoCampos(nombre: String, status: TorneoStatus, equipos: List<Equipo>, horarios: List<String>) =
+        mapOf(
+            "nombre" to nombre,
+            "status" to status.value,
+            "equipos" to equipos.map { it.toMap() },
+            "horariosPermitidos" to horarios,
+        )
+
+    suspend fun eliminarTorneo(id: String) {
+        torneosRef.document(id).delete().await()
+    }
+
+    suspend fun iniciarLiguilla(id: String, config: ConfigLiguilla) {
+        torneosRef.document(id).update(
+            mapOf("status" to TorneoStatus.Liguilla.value, "configLiguilla" to config.toMap())
+        ).await()
+    }
+
+    suspend fun actualizarLiguilla(id: String, config: ConfigLiguilla) {
+        torneosRef.document(id).update("configLiguilla", config.toMap()).await()
+    }
+
+    /** La final ya se había cerrado (desde este u otro dispositivo); no se vuelve a sumar nada. */
+    class LiguillaYaCerrada(campeon: String) :
+        RuntimeException("La liguilla ya estaba cerrada (campeón: $campeon); no se volvió a guardar")
+
+    /**
+     * Cierra la final y suma torneos, campeonatos y títulos de goleo a los jugadores en una transacción.
+     * Si el torneo ya tiene campeón, lanza [LiguillaYaCerrada] sin escribir nada, para no sumar dos veces.
+     */
+    suspend fun cerrarLiguilla(id: String, config: ConfigLiguilla, stats: Map<String, SumaStats>) {
+        val torneoDoc = torneosRef.document(id)
+        db.runTransaction { tx ->
+            val snap = tx.get(torneoDoc)
+            if (!snap.exists()) error("No se encontró el torneo")
+            torneoFrom(snap.id, snap.data.orEmpty()).configLiguilla?.campeon?.let { throw LiguillaYaCerrada(it) }
+
+            tx.update(torneoDoc, "configLiguilla", config.toMap())
+            sumarStats(tx, stats)
+        }.await()
+    }
+
+    // ---------- Jugadores ----------
+
+    /** Todos los jugadores, ordenados por nombre. La búsqueda tipo LIKE se hace sobre esta lista (Firestore no la soporta). */
+    fun jugadores(): Flow<List<Jugador>> = callbackFlow {
+        val registration = jugadoresRef.addSnapshotListener { snap, error ->
+            if (error != null) {
+                close(error)
+                return@addSnapshotListener
+            }
+            val lista = snap?.documents.orEmpty()
+                .map { jugadorFrom(it.id, it.data.orEmpty()) }
+                .sortedBy { it.busqueda }
+            trySend(lista)
+        }
+        awaitClose { registration.remove() }
+    }
+
+    suspend fun crearJugador(nombre: String, fechaNacimiento: String): Jugador {
+        val ref = jugadoresRef.document()
+        ref.set(
+            mapOf(
+                "nombre" to nombre,
+                "nombreBusqueda" to normalizarNombre(nombre),
+                "fechaNacimiento" to fechaNacimiento,
+                "partidos" to 0, "goles" to 0, "faltas" to 0,
+                "torneos" to 0, "campeonatos" to 0, "campeonGoleador" to 0,
+                "creado" to Instant.now().toString(),
+            )
+        ).await()
+        return Jugador(ref.id, nombre, fechaNacimiento)
+    }
+
+    /** Suma estadísticas a los jugadores con FieldValue.increment, dentro de una transacción. */
+    private fun sumarStats(tx: Transaction, stats: Map<String, SumaStats>) {
+        stats.forEach { (jugadorId, suma) ->
+            val campos = suma.campos()
+            if (campos.isNotEmpty()) {
+                tx.set(
+                    jugadoresRef.document(jugadorId),
+                    campos.mapValues { FieldValue.increment(it.value.toLong()) },
+                    SetOptions.merge(),
+                )
+            }
+        }
+    }
+
+    // ---------- Jornada semanal ----------
+
+    fun jornada(semanaId: String): Flow<Map<String, PartidoSemana>> = callbackFlow {
+        val registration = jornadaRef(semanaId).addSnapshotListener { snap, error ->
+            if (error != null) {
+                close(error)
+                return@addSnapshotListener
+            }
+            trySend(partidosSemanaFrom(snap?.data))
+        }
+        awaitClose { registration.remove() }
+    }
+
+    suspend fun publicarJornada(semanaId: String, partidos: Map<String, PartidoSemana>) {
+        jornadaRef(semanaId).set(
+            mapOf(
+                "partidos" to partidos.mapValues { it.value.toMap() },
+                "ultimaActualizacion" to Instant.now().toString(),
+            )
+        ).await()
+    }
+
+    // ---------- Resultado de un partido ----------
+
+    /** El partido ya se había guardado (desde este u otro dispositivo); no se vuelve a sumar nada. */
+    class PartidoYaFinalizado : RuntimeException("Este partido ya estaba finalizado; no se volvió a guardar")
+
+    /**
+     * Guarda el resultado, marca el partido como finalizado y suma las estadísticas en una transacción.
+     * Si el partido ya está finalizado en la jornada, lanza [PartidoYaFinalizado] sin escribir nada,
+     * para que un doble toque, un reintento o dos dispositivos no sumen goles y partidos dos veces.
+     *
+     * [actualizarEquipos] recibe los equipos leídos dentro de la transacción (p. ej. para agregar
+     * refuerzos), así no se pisan cambios hechos a las plantillas desde otro dispositivo.
+     */
+    suspend fun guardarResultado(
+        partido: PartidoSemana,
+        semanaId: String,
+        game: Game,
+        stats: Map<String, SumaStats>,
+        actualizarEquipos: (List<Equipo>) -> List<Equipo>,
+    ) {
+        val torneoDoc = torneosRef.document(partido.torneoId)
+        val jornadaDoc = jornadaRef(semanaId)
+        db.runTransaction { tx ->
+            // Lecturas primero (Firestore exige leer antes de escribir en una transacción)
+            val jornadaSnap = tx.get(jornadaDoc)
+            val torneoSnap = tx.get(torneoDoc)
+
+            val status = jornadaSnap.get(FieldPath.of("partidos", partido.key, "status")) as? String
+            if (status == "finalizado") throw PartidoYaFinalizado()
+            if (!jornadaSnap.exists()) error("No existe la jornada $semanaId")
+            if (!torneoSnap.exists()) error("No se encontró el torneo")
+
+            val equipos = actualizarEquipos(torneoFrom(torneoSnap.id, torneoSnap.data.orEmpty()).equipos)
+            tx.update(
+                torneoDoc,
+                mapOf(
+                    "games" to FieldValue.arrayUnion(game.toMap()),
+                    "equipos" to equipos.map { it.toMap() },
+                ),
+            )
+            tx.update(jornadaDoc, FieldPath.of("partidos", partido.key, "status"), "finalizado")
+            sumarStats(tx, stats)
+        }.await()
+    }
+
+    // ---------- Marcador en vivo (TV) ----------
+
+    /** Nombre del equipo local del partido que se está transmitiendo, si hay uno. */
+    suspend fun localEnVivo(): String? {
+        val snap = liveRef.get().await()
+        if (snap.getString("status") != "live") return null
+        return snap.getString("local.nombre")
+    }
+
+    suspend fun publicarEnVivo(
+        partidoKey: String,
+        torneoId: String,
+        torneo: String,
+        local: String,
+        golesLocal: Int,
+        jugadoresLocal: List<LivePlayer>,
+        visitor: String,
+        golesVisitor: Int,
+        jugadoresVisitor: List<LivePlayer>,
+    ) {
+        liveRef.set(
+            mapOf(
+                "status" to "live",
+                "partidoKey" to partidoKey,
+                "torneoId" to torneoId,
+                "torneo" to torneo,
+                "actualizado" to Instant.now().toString(),
+                "local" to mapOf("nombre" to local, "goles" to golesLocal, "jugadores" to jugadoresLocal.map { it.toMap() }),
+                "visitor" to mapOf("nombre" to visitor, "goles" to golesVisitor, "jugadores" to jugadoresVisitor.map { it.toMap() }),
+            )
+        ).await()
+    }
+
+    /** Muestra el resultado final en la TV y lo borra 20 s después. */
+    suspend fun finalizarEnVivo(winner: String, local: String, golesLocal: Int, visitor: String, golesVisitor: Int) {
+        liveRef.set(
+            mapOf(
+                "status" to "finished",
+                "actualizado" to Instant.now().toString(),
+                "winner" to winner,
+                "local" to mapOf("nombre" to local, "goles" to golesLocal),
+                "visitor" to mapOf("nombre" to visitor, "goles" to golesVisitor),
+            )
+        ).await()
+        appScope.launch {
+            delay(20_000)
+            liveRef.delete()
+        }
+    }
+
+    companion object {
+        /** Instancia compartida; la app es pequeña y no necesita un framework de DI. */
+        val instance: CanteraRepository by lazy { CanteraRepository() }
+    }
+}

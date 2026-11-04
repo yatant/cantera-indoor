@@ -1,0 +1,49 @@
+rules_version = '2';
+
+// Cantera Indoor
+// - Lectura pública: la web (public/index.html) y la TV (public/tv.html) leen sin iniciar sesión.
+// - Escritura solo para administradores: la app Android, con una cuenta cuyo UID tenga un
+//   documento en la colección `admins` (créalo a mano en la consola de Firebase:
+//   admins/{UID} con cualquier campo, p. ej. { nombre: "..." }).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function esAdmin() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    // Torneos: equipos, plantillas, partidos (games) y liguilla.
+    match /torneos/{torneoId} {
+      allow read: if true;
+      allow write: if esAdmin();
+    }
+
+    // Programación semanal, un documento por semana (p. ej. 2026-W45).
+    match /jornadas_semanales/{semanaId} {
+      allow read: if true;
+      allow write: if esAdmin();
+    }
+
+    // Fichas y estadísticas acumuladas de los jugadores.
+    match /jugadores/{jugadorId} {
+      allow read: if true;
+      allow write: if esAdmin();
+    }
+
+    // Marcador en vivo que muestran la TV y el banner de la web (documento en_vivo/partido).
+    match /en_vivo/{docId} {
+      allow read: if true;
+      allow write: if esAdmin();
+    }
+
+    // Lista de administradores. Cada quien puede ver solo si su propia cuenta es admin;
+    // nadie puede modificarla desde una app (solo desde la consola de Firebase).
+    match /admins/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    // Cualquier otra colección queda cerrada.
+  }
+}

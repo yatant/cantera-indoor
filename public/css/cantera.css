@@ -1,0 +1,147 @@
+/* =========================================================
+   Cantera Indoor · estilos compartidos (web pública y TV)
+   Misma paleta que la app Android (slate / indigo).
+   ========================================================= */
+
+:root {
+  --bg: #f4f6fb;
+  --surface: #ffffff;
+  --surface-2: #f1f4f9;
+  --border: #e3e8f0;
+  --text: #0f172a;
+  --text-2: #475569;
+  --text-3: #8391a7;
+  --primary: #4f46e5;
+  --primary-soft: #eef0ff;
+  --on-primary: #ffffff;
+  --live: #e11d48;
+  --live-soft: #ffe4ea;
+  --win: #059669;
+  --win-soft: #dcfce7;
+  --gold: #d97706;
+  --gold-soft: #fef3c7;
+  --yellow-card: #facc15;
+  --red-card: #ef4444;
+  --local: #0ea5e9;
+  --visitor: #d946ef;
+  --shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 4px 16px rgba(15, 23, 42, .06);
+  --shadow-lg: 0 12px 40px rgba(15, 23, 42, .18);
+  --radius: 18px;
+  --radius-sm: 12px;
+  --font: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --display: 'Barlow Condensed', 'Inter', sans-serif;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #070b16;
+    --surface: #0f1626;
+    --surface-2: #162036;
+    --border: #1f2a42;
+    --text: #f1f5f9;
+    --text-2: #a7b3c7;
+    --text-3: #6b7a93;
+    --primary: #818cf8;
+    --primary-soft: #1d2147;
+    --on-primary: #0b1020;
+    --live: #fb7185;
+    --live-soft: #3a1420;
+    --win: #34d399;
+    --win-soft: #0f2e24;
+    --gold: #fbbf24;
+    --gold-soft: #33260a;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 4px 16px rgba(0, 0, 0, .25);
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #070b16;
+  --surface: #0f1626;
+  --surface-2: #162036;
+  --border: #1f2a42;
+  --text: #f1f5f9;
+  --text-2: #a7b3c7;
+  --text-3: #6b7a93;
+  --primary: #818cf8;
+  --primary-soft: #1d2147;
+  --on-primary: #0b1020;
+  --live: #fb7185;
+  --live-soft: #3a1420;
+  --win: #34d399;
+  --win-soft: #0f2e24;
+  --gold: #fbbf24;
+  --gold-soft: #33260a;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 4px 16px rgba(0, 0, 0, .25);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+[v-cloak] { display: none !important; }
+
+html, body { margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; padding: 0; }
+input { font: inherit; color: inherit; }
+
+/* ---------- Tipografía ---------- */
+.team { font-family: var(--display); font-weight: 800; font-style: italic; text-transform: uppercase; letter-spacing: .01em; line-height: 1; }
+.num { font-family: var(--display); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
+.label { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); }
+.muted { color: var(--text-2); }
+.faint { color: var(--text-3); }
+.truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+
+/* ---------- Piezas ---------- */
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+
+.chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 10px; border-radius: 999px;
+  font-size: 12px; font-weight: 700; white-space: nowrap;
+  background: var(--surface-2); color: var(--text-2);
+}
+.chip .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+
+.live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--live); position: relative; flex: none; }
+.live-dot::after {
+  content: ""; position: absolute; inset: -4px; border-radius: 50%;
+  border: 2px solid var(--live); opacity: 0; animation: ping 1.6s ease-out infinite;
+}
+@keyframes ping { 0% { transform: scale(.5); opacity: .8; } 100% { transform: scale(1.6); opacity: 0; } }
+
+.badge-live {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 4px 10px; border-radius: 999px;
+  background: var(--live-soft); color: var(--live);
+  font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
+}
+
+.card-y, .card-r { display: inline-block; width: 9px; height: 13px; border-radius: 2px; vertical-align: middle; }
+.card-y { background: var(--yellow-card); }
+.card-r { background: var(--red-card); }
+
+.empty { text-align: center; padding: 56px 16px; color: var(--text-3); }
+.empty i { font-size: 40px; margin-bottom: 12px; opacity: .6; }
+.empty h3 { margin: 0 0 4px; color: var(--text-2); font-size: 16px; }
+.empty p { margin: 0; font-size: 14px; }
+
+.spinner {
+  width: 28px; height: 28px; border-radius: 50%;
+  border: 3px solid var(--border); border-top-color: var(--primary);
+  animation: spin .8s linear infinite; margin: 48px auto;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
