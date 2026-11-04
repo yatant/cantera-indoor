@@ -63,13 +63,16 @@ data class JornadaUiState(
     /** Todos los equipos de torneos activos con su número de partidos esta semana. */
     val equipos: List<EquipoJornada>
         get() {
-            val conteo = mutableMapOf<String, Int>()
+            // Por torneo: dos torneos pueden tener un equipo con el mismo nombre
+            val conteo = mutableMapOf<Pair<String, String>, Int>()
             locales.values.forEach { p ->
-                conteo[p.local] = (conteo[p.local] ?: 0) + 1
-                p.visitor?.let { conteo[it] = (conteo[it] ?: 0) + 1 }
+                listOfNotNull(p.local, p.visitor).forEach { n ->
+                    val k = p.torneoId to n.trim().lowercase()
+                    conteo[k] = (conteo[k] ?: 0) + 1
+                }
             }
             return torneos.flatMap { t ->
-                t.equipos.map { EquipoJornada(it.nombre, t.id, t.nombre, conteo[it.nombre] ?: 0) }
+                t.equipos.map { EquipoJornada(it.nombre, t.id, t.nombre, conteo[t.id to it.nombre.trim().lowercase()] ?: 0) }
             }
         }
 }

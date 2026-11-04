@@ -35,6 +35,9 @@ object JornadaGenerator {
     /** Un partido por colocar: en liguilla ya trae los equipos, en temporada regular se definen después. */
     private data class Hueco(val torneo: Torneo, val cruce: Pair<String, String>?, val extra: Boolean = false)
 
+    /** Nombre normalizado para comparar equipos ("Tigres " = "tigres"). */
+    private fun clave(nombre: String) = nombre.trim().lowercase()
+
     /** Máximo de partidos por equipo en una semana (el segundo solo para que nadie se quede sin jugar). */
     private const val MAX_POR_SEMANA = 2
 
@@ -49,13 +52,23 @@ object JornadaGenerator {
         val ordenSlots = ordenSlots(cancha)
         val activos = torneos.filter { it.status != TorneoStatus.Inactivo }
 
-        // Regla 6: quien ya está en el tablero no vuelve a jugar esta semana (salvo el partido extra de la regla 7)
-        val vecesEnTablero = actuales.values
-            .flatMap { p -> listOfNotNull(p.local, p.visitor).map { EquipoId(p.torneoId, it) } }
-            .groupingBy { it }.eachCount()
-        val ocupados = vecesEnTablero.keys
+        // Regla 6: quien ya está en el tablero no vuelve a jugar esta semana (salvo el partido extra de la regla 7).
+        // Los nombres se comparan sin mayúsculas ni espacios de más, y si el partido no trae un torneo
+        // conocido (datos viejos o torneo recreado) se cuenta en el torneo que tenga a esos equipos.
+        val vecesEnTablero = mutableMapOf<EquipoId, Int>()
+        for (p in actuales.values) {
+            val nombres = listOfNotNull(p.local, p.visitor).map(::clave)
+            val torneosDelPartido = activos.filter { it.id == p.torneoId }.ifEmpty {
+                activos.filter { t -> t.equipos.map { clave(it.nombre) }.containsAll(nombres) }
+            }
+            for (t in torneosDelPartido) for (n in nombres) {
+                val id = EquipoId(t.id, n)
+                vecesEnTablero[id] = (vecesEnTablero[id] ?: 0) + 1
+            }
+        }
+        fun enTablero(t: Torneo, nombre: String) = vecesEnTablero[EquipoId(t.id, clave(nombre))] ?: 0
         val libresPorTorneo = activos.associate { t ->
-            t.id to t.equipos.map { it.nombre }.filter { EquipoId(t.id, it) !in ocupados }
+            t.id to t.equipos.map { it.nombre }.filter { enTablero(t, it) == 0 }
         }
 
         // ---- Qué partidos hacen falta ----
@@ -123,10 +136,16 @@ object JornadaGenerator {
             val cruces = if (esLiguilla) {
                 asignados.mapNotNull { it.second.cruce }
             } else {
-                val vecesTorneo = vecesEnTablero.filterKeys { it.torneoId == t.id }.mapKeys { it.key.nombre }
+                val vecesTorneo = t.equipos.associate { it.nombre to enTablero(t, it.nombre) }
                 crucesRegulares(t, libresPorTorneo[t.id].orEmpty(), asignados.size, vecesTorneo)
             }
+            val vecesSemana = t.equipos.associateTo(mutableMapOf()) { it.nombre to enTablero(t, it.nombre) }
             asignados.zip(cruces).forEach { (asignado, cruce) ->
+                // Red de seguridad: nunca más de MAX_POR_SEMANA partidos por equipo
+                val enSemana = listOf(cruce.first, cruce.second).map { vecesSemana[it] ?: 0 }
+                if (enSemana.any { it >= MAX_POR_SEMANA }) return@forEach
+                vecesSemana[cruce.first] = enSemana[0] + 1
+                vecesSemana[cruce.second] = enSemana[1] + 1
                 val slot = asignado.first
                 resultado[slot] = PartidoSemana(
                     key = slot,

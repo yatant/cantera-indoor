@@ -73,4 +73,27 @@ class JornadaGeneratorTest {
         assertTrue(nuevo.visitor in setOf("A", "B"))
         assertTrue(vecesPorEquipo(r.partidos.values).values.all { it <= 2 })
     }
+
+    @Test
+    fun `cuenta los partidos del tablero aunque no traigan torneo o cambien mayusculas`() {
+        // Tablero viejo: A y B ya jugaron 2 veces, guardados sin torneoId y con otro formato de nombre
+        val actuales = mapOf(
+            "Lunes-15:00" to PartidoSemana("Lunes-15:00", "a ", "b", "", ""),
+            "Lunes-15:50" to PartidoSemana("Lunes-15:50", "A", "B ", "", ""),
+        )
+        val r = JornadaGenerator.generar(listOf(torneo(listOf("A", "B", "C", "D"))), actuales)
+        val nuevos = r.partidos.values.filter { it.key !in actuales }
+        assertEquals(1, nuevos.size)
+        assertEquals(setOf("C", "D"), setOf(nuevos.single().local, nuevos.single().visitor))
+    }
+
+    @Test
+    fun `generar varias veces seguidas nunca pasa de 2 partidos por equipo`() {
+        val torneos = listOf(torneo(listOf("A", "B", "C", "D", "E")), torneo(listOf("X", "Y", "Z"), id = "t2"))
+        var tablero = emptyMap<String, PartidoSemana>()
+        repeat(4) { tablero = JornadaGenerator.generar(torneos, tablero).partidos }
+        val veces = tablero.values.flatMap { p -> listOfNotNull(p.local, p.visitor).map { p.torneoId to it } }
+            .groupingBy { it }.eachCount()
+        assertTrue(veces.toString(), veces.values.all { it <= 2 })
+    }
 }
