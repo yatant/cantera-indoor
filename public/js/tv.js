@@ -10,6 +10,11 @@ const { createApp, reactive, computed, onMounted, toRefs } = Vue;
  * { status: 'live' | 'finished', torneo, local: { nombre, goles, jugadores[] }, visitor: {…}, winner, actualizado }
  */
 const VIVO_CADUCA_MS = 3 * 60 * 60 * 1000;
+/**
+ * La app borra el resultado final 20 s después de mostrarlo; si se cerró antes de borrarlo,
+ * la TV vuelve sola a la pantalla de espera pasado este tiempo (con margen por relojes desfasados).
+ */
+const FINAL_CADUCA_MS = 90 * 1000;
 const DURACION_GOL = 4500;
 
 createApp({
@@ -34,8 +39,10 @@ createApp({
         const estado = computed(() => {
             const p = state.partido;
             if (!p) return 'waiting';
-            if (p.actualizado && state.ahora - new Date(p.actualizado) > VIVO_CADUCA_MS) return 'waiting';
-            return p.status === 'live' || p.status === 'finished' ? p.status : 'waiting';
+            const edad = p.actualizado ? state.ahora - new Date(p.actualizado) : 0;
+            if (p.status === 'live') return edad > VIVO_CADUCA_MS ? 'waiting' : 'live';
+            if (p.status === 'finished') return edad > FINAL_CADUCA_MS ? 'waiting' : 'finished';
+            return 'waiting';
         });
 
         onMounted(() => {

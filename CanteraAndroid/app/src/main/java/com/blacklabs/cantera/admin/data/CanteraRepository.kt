@@ -1,5 +1,6 @@
 package com.blacklabs.cantera.admin.data
 
+import com.blacklabs.cantera.admin.domain.RenombrarEquipos
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
@@ -105,8 +106,31 @@ class CanteraRepository(
         status: TorneoStatus,
         equipos: List<Equipo>,
         horarios: List<String>,
+        renombres: Map<String, String> = emptyMap(),
     ) {
-        torneosRef.document(id).update(torneoCampos(nombre, status, equipos, horarios)).await()
+        val cascada = RenombrarEquipos(renombres)
+        if (cascada.vacio) {
+            torneosRef.document(id).update(torneoCampos(nombre, status, equipos, horarios)).await()
+            return
+        }
+        // Equipos renombrados: en una transacción se cambia también el nombre en los partidos jugados,
+        // la liguilla y la jornada de esta semana, para que el equipo no pierda su historial.
+        val torneoDoc = torneosRef.document(id)
+        val jornadaDoc = jornadaRef(Horarios.semanaId())
+        db.runTransaction { tx ->
+            val torneo = tx.get(torneoDoc)
+            val jornada = tx.get(jornadaDoc)
+            if (!torneo.exists()) error("No se encontró el torneo")
+
+            val campos = torneoCampos(nombre, status, equipos, horarios).toMutableMap<String, Any?>()
+            torneo.get("games")?.let { campos["games"] = cascada.games(it) }
+            torneo.get("configLiguilla")?.let { campos["configLiguilla"] = cascada.configLiguilla(it) }
+            tx.update(torneoDoc, campos)
+
+            jornada.get("partidos")?.let { partidos ->
+                tx.update(jornadaDoc, "partidos", cascada.partidosJornada(partidos, id))
+            }
+        }.await()
     }
 
     private fun torneoCampos(nombre: String, status: TorneoStatus, equipos: List<Equipo>, horarios: List<String>) =

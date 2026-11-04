@@ -15,6 +15,7 @@ Desde la terminal:
 ```bash
 ./gradlew :app:assembleDebug   # APK en app/build/outputs/apk/debug/
 ./gradlew :app:installDebug    # instala en el dispositivo conectado
+./gradlew :app:testDebugUnitTest   # pruebas: id de semana, liguilla y estadísticas al cerrar
 ```
 
 ## Teléfono y tablet
@@ -79,5 +80,6 @@ La búsqueda tipo `LIKE '%texto%'` se hace en el dispositivo sobre la colección
 - La jornada se asigna tocando un horario (en vez de arrastrar), lo cual funciona mejor en pantallas táctiles.
 - Se pueden ver/editar torneos inactivos (filtro "Mostrar inactivos").
 - Se pueden reordenar equipos (el orden define la siembra de la liguilla).
+- Renombrar un equipo cambia también su nombre en los partidos jugados, la liguilla y la jornada de esta semana (`domain/RenombrarEquipos.kt`), así no pierde su historial ni su lugar en la tabla. Los torneos de otras temporadas conservan el nombre anterior.
 - Avisos antes de salir con cambios sin guardar; la jornada no se sobrescribe con datos remotos mientras la editas.
 - Un partido se puede finalizar sin haberlo transmitido en la TV.

@@ -11,6 +11,7 @@ import com.blacklabs.cantera.admin.data.Torneo
 import com.blacklabs.cantera.admin.data.TorneoStatus
 import com.blacklabs.cantera.admin.domain.EstadisticasTorneo
 import com.blacklabs.cantera.admin.domain.Liguilla
+import com.blacklabs.cantera.admin.domain.RenombrarEquipos
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -26,6 +27,11 @@ data class TorneoDraft(
     val status: TorneoStatus = TorneoStatus.Activo,
     val equipos: List<Equipo> = emptyList(),
     val horarios: Set<String> = emptySet(),
+    /**
+     * Equipos guardados que se renombraron en este borrador: nombre guardado → nombre nuevo.
+     * Al guardar, el nombre se cambia también en partidos, liguilla y jornada (ver RenombrarEquipos).
+     */
+    val renombres: Map<String, String> = emptyMap(),
 ) {
     val esNuevo get() = id == null
 
@@ -129,9 +135,23 @@ class TorneosViewModel(private val repo: CanteraRepository = CanteraRepository.i
             _mensajes.tryEmit("Ya existe un equipo llamado $limpio")
             return false
         }
-        editar { d -> d.copy(equipos = d.equipos.mapIndexed { i, eq -> if (i == index) eq.copy(nombre = limpio) else eq }) }
+        editar { d ->
+            val actual = d.equipos.getOrNull(index)?.nombre ?: return@editar d
+            d.copy(
+                equipos = d.equipos.mapIndexed { i, eq -> if (i == index) eq.copy(nombre = limpio) else eq },
+                renombres = registrarRenombre(d, actual, limpio),
+            )
+        }
         return true
     }
+
+    private fun registrarRenombre(d: TorneoDraft, actual: String, nuevo: String): Map<String, String> =
+        RenombrarEquipos.registrar(
+            renombres = d.renombres,
+            guardados = _state.value.original?.equipos.orEmpty().map { it.nombre }.toSet(),
+            actual = actual,
+            nuevo = nuevo,
+        )
 
     /** Reemplaza los horarios (atajos como "Toda la semana" o copiar de otro torneo). */
     fun setHorarios(horarios: Set<String>) = editar { it.copy(horarios = horarios) }
@@ -144,7 +164,13 @@ class TorneosViewModel(private val repo: CanteraRepository = CanteraRepository.i
 
     fun descartar() = _state.update { it.copy(draft = it.original) }
 
-    fun eliminarEquipo(index: Int) = editar { it.copy(equipos = it.equipos.filterIndexed { i, _ -> i != index }) }
+    fun eliminarEquipo(index: Int) = editar { d ->
+        val nombre = d.equipos.getOrNull(index)?.nombre
+        d.copy(
+            equipos = d.equipos.filterIndexed { i, _ -> i != index },
+            renombres = d.renombres.filterValues { it != nombre },
+        )
+    }
 
     fun moverEquipo(index: Int, delta: Int) = editar { d ->
         val destino = index + delta
@@ -214,11 +240,11 @@ class TorneosViewModel(private val repo: CanteraRepository = CanteraRepository.i
                 if (d.id == null) {
                     repo.crearTorneo(d.nombre.trim(), d.status, d.equipos, horarios)
                 } else {
-                    repo.actualizarTorneo(d.id, d.nombre.trim(), d.status, d.equipos, horarios)
+                    repo.actualizarTorneo(d.id, d.nombre.trim(), d.status, d.equipos, horarios, d.renombres)
                     d.id
                 }
             }.onSuccess { id ->
-                val guardado = d.copy(id = id)
+                val guardado = d.copy(id = id, renombres = emptyMap())
                 _state.update { it.copy(guardando = false, draft = guardado, original = guardado) }
                 _mensajes.emit("Cambios guardados")
                 onSaved(id)
