@@ -214,6 +214,27 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // ---------------- Escuelita de fútbol ----------------
+    // Datos de menores: solo los ve y edita el admin. Ver ESCUELA.md.
+
+    // Alumnos: nombre, año de nacimiento, tutor y teléfono (opcionales), mes de alta, activo.
+    match /escuela_alumnos/{alumnoId} {
+      allow read, write: if esAdmin();
+    }
+
+    // Un documento por mes (2026-11) con el mapa `pagos.{alumnoId}` de quién ya pagó.
+    match /escuela_pagos/{mes} {
+      allow read, delete: if esAdmin();
+      allow create, update: if esAdmin() && mes.matches('^[0-9]{4}-[0-9]{2}$')
+        && request.resource.data.keys().hasOnly(['pagos'])
+        && request.resource.data.pagos is map;
+    }
+
+    // Cuota mensual y día límite de pago.
+    match /escuela_config/general {
+      allow read, write: if esAdmin();
+    }
+
     // Cualquier otra colección (incluida la antigua `admins`) queda cerrada.
   }
 }

@@ -180,6 +180,25 @@ await caso('el admin registra una entrada de inventario', () =>
 await caso('el cajero no registra movimientos', () =>
   assertFails(setDoc(doc(db('caja'), 'pos_movimientos/m2'), { productoId: 'coca', tipo: 'entrada', cantidad: 24 })));
 
+console.log('Escuelita');
+await caso('el admin registra un alumno', () =>
+  assertSucceeds(setDoc(doc(db('ana'), 'escuela_alumnos/a1'), { nombre: 'Sofía', anioNacimiento: 2016, mesAlta: '2026-09', activo: true })));
+await caso('el admin registra un pago del mes', () =>
+  assertSucceeds(setDoc(doc(db('ana'), 'escuela_pagos/2026-11'), { pagos: { a1: { montoCent: 50000 } } }, { merge: true })));
+await caso('el admin lee pagos y alumnos', async () => {
+  await assertSucceeds(getDoc(doc(db('ana'), 'escuela_pagos/2026-11')));
+  await assertSucceeds(getDoc(doc(db('ana'), 'escuela_alumnos/a1')));
+});
+await caso('el admin guarda la cuota', () => assertSucceeds(setDoc(doc(db('ana'), 'escuela_config/general'), { cuotaCent: 50000, diaLimite: 10 })));
+await caso('un mes con id inválido se rechaza', () => assertFails(setDoc(doc(db('ana'), 'escuela_pagos/noviembre'), { pagos: {} })));
+await caso('el documento de pagos no acepta otros campos', () =>
+  assertFails(setDoc(doc(db('ana'), 'escuela_pagos/2026-12'), { pagos: {}, otro: 1 })));
+await caso('sin sesión no se leen alumnos', () => assertFails(getDoc(doc(db(null), 'escuela_alumnos/a1'))));
+await caso('el árbitro no lee alumnos', () => assertFails(getDoc(doc(db('rafa'), 'escuela_alumnos/a1'))));
+await caso('el cajero no lee pagos', () => assertFails(getDoc(doc(db('caja'), 'escuela_pagos/2026-11'))));
+await caso('el cajero no registra pagos', () =>
+  assertFails(setDoc(doc(db('caja'), 'escuela_pagos/2026-11'), { pagos: { a1: { montoCent: 1 } } }, { merge: true })));
+
 console.log('Cuenta desactivada');
 await caso('el admin desactiva al árbitro', () => assertSucceeds(updateDoc(doc(db('ana'), 'usuarios/rafa'), { activo: false })));
 await caso('el árbitro desactivado ya no escribe', () => assertFails(setDoc(doc(db('rafa'), 'en_vivo/partido'), { status: 'live' })));

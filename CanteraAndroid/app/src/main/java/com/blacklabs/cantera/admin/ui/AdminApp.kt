@@ -65,6 +65,9 @@ import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.filled.PointOfSale
 import androidx.compose.material.icons.outlined.PointOfSale
 import com.blacklabs.cantera.admin.ui.tienda.TiendaScreen
+import com.blacklabs.cantera.admin.ui.escuela.EscuelaScreen
+import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ListItem
@@ -114,12 +117,14 @@ enum class Seccion(
     Partidos("Partidos", Icons.Outlined.SportsSoccer, Icons.Filled.SportsSoccer, setOf(Rol.Admin, Rol.Arbitro)),
     /** Punto de venta. Para el cajero es solo la caja (y se llama así). */
     Tienda("Tienda", Icons.Outlined.PointOfSale, Icons.Filled.PointOfSale, setOf(Rol.Admin, Rol.Cajero)),
+    /** Escuelita de fútbol: alumnos y pagos mensuales. */
+    Escuela("Escuela", Icons.Outlined.School, Icons.Filled.School),
     Jugadores("Jugadores", Icons.Outlined.Groups, Icons.Filled.Groups),
     Cuenta("Cuenta", Icons.Outlined.AccountCircle, Icons.Filled.AccountCircle, Rol.entries.toSet()),
     ;
 
-    /** Jugadores, Tienda y Cuenta son de todas las canchas: ahí no va el selector. */
-    val conCancha get() = this != Jugadores && this != Tienda && this != Cuenta
+    /** Solo Torneos, Jornada y Partidos son de una cancha: en las demás no va el selector. */
+    val conCancha get() = this == Torneos || this == Jornada || this == Partidos
 
     fun etiqueta(rol: Rol) = if (this == Tienda && rol == Rol.Cajero) "Caja" else label
 
@@ -270,6 +275,7 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
                                 vm = viewModel(key = "partidos-${cancha.id}") { PartidosViewModel(cancha) },
                             )
                             Seccion.Jugadores -> JugadoresScreen(onLogout = onLogout)
+                            Seccion.Escuela -> EscuelaScreen(usuario = usuario, onLogout = onLogout)
                             Seccion.Tienda -> TiendaScreen(usuario = usuario, onLogout = onLogout)
                             Seccion.Cuenta -> CuentaScreen(usuario = usuario, onLogout = onLogout)
                         }

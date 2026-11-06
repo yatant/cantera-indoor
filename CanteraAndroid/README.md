@@ -52,6 +52,7 @@ app/src/main/java/com/blacklabs/cantera/admin/
     ├── partidos/              ← partidos del día y marcador en vivo (TV)
     ├── caja/                  ← caja del punto de venta (cobrar); ver POS.md en la raíz
     ├── tienda/                ← sección Tienda: caja, estadísticas, ventas, catálogo e inventario
+    ├── escuela/               ← escuelita: alumnos y pagos mensuales (ver ESCUELA.md en la raíz)
     └── jugadores/             ← colección de jugadores, buscador y alta con fecha de nacimiento
 ```
 
