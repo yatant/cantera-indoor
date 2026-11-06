@@ -85,6 +85,7 @@ fun CuentaScreen(usuario: Usuario, onLogout: () -> Unit, vm: CuentaViewModel = v
     val usuariosState = usuariosVm?.state?.collectAsStateWithLifecycle()?.value
     var nuevoUsuario by remember { mutableStateOf(false) }
     var editando by remember { mutableStateOf<Usuario?>(null) }
+    var verBitacora by remember { mutableStateOf(false) }
 
     LaunchedEffect(usuariosVm) {
         merge(vm.mensajes, usuariosVm?.mensajes ?: kotlinx.coroutines.flow.emptyFlow()).collect { snackbar.showSnackbar(it) }
@@ -159,6 +160,18 @@ fun CuentaScreen(usuario: Usuario, onLogout: () -> Unit, vm: CuentaViewModel = v
                         }
                     }
                 }
+                if (usuario.esAdmin) {
+                    item {
+                        SectionCard(title = "Bitácora") {
+                            Text(
+                                "Quién canceló ventas, gastos, cobros o rentas, ajustó inventario, cambió usuarios o cuotas, o autorizó jugadores fuera de regla.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            FilledTonalButton(onClick = { verBitacora = true }, modifier = Modifier.fillMaxWidth()) { Text("Ver bitácora") }
+                        }
+                    }
+                }
                 if (usuariosVm != null && usuariosState != null) {
                     item {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
@@ -187,6 +200,7 @@ fun CuentaScreen(usuario: Usuario, onLogout: () -> Unit, vm: CuentaViewModel = v
         }
     }
 
+    if (verBitacora) BitacoraDialog(onDismiss = { verBitacora = false })
     if (editarNombre) {
         NombreDialog(
             actual = usuario.nombre,

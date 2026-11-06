@@ -75,9 +75,17 @@ Definidas en `public/js/public-index/canchas.js` y `CanteraAndroid/…/data/Canc
 - **Tienda** (admin): estadísticas, ventas, catálogo e inventario en la app y en `/pos`.
 - Importes en centavos, resúmenes diarios y mensuales precalculados. Detalles en [`POS.md`](POS.md).
 
+### Cobros, rentas y resultados (app)
+- **Cuotas de equipos** (cajero y admin): cada torneo tiene inscripción y arbitraje por partido; la app calcula lo que debe cada equipo a partir de los partidos jugados y permite cobrar, mandar adeudos por WhatsApp y enviar el recibo.
+- **Rentas de cancha** por hora con fecha exacta: avisa y no deja apartar si choca con un partido de liga u otra renta; anticipo y resto como cobros.
+- Lo cobrado en efectivo con turno abierto **entra al corte de caja**.
+- **Estado de resultados** (Tienda → Resultados, admin): tienda + cuotas + rentas + escuelita − costo − gastos.
+- **Elegibilidad**: un jugador no puede estar en dos equipos del torneo ni entrar después de la fecha límite de refuerzos, salvo que el admin lo autorice.
+- **Bitácora** (Cuenta → Bitácora, admin): cancelaciones, mermas y ajustes, cambios de usuarios y cuotas, autorizaciones. Detalles en [`COBROS.md`](COBROS.md).
+
 ### Escuelita (app, solo admin)
 - Alumnos, cuota mensual, día límite y estado de pago (pagado / pendiente / vencido).
-- Compartir lista de pendientes por WhatsApp. Detalles en [`ESCUELA.md`](ESCUELA.md).
+- Compartir lista de pendientes por WhatsApp y enviar el recibo de cada pago. Detalles en [`ESCUELA.md`](ESCUELA.md).
 
 ### Usuarios
 - El primer usuario que entra se vuelve administrador; luego el admin da de alta a los demás en **Cuenta → Usuarios**.
@@ -99,6 +107,7 @@ cantera/
 ├── BEST_PRACTICES.md         ← convenciones y buenas prácticas
 ├── POS.md                    ← punto de venta: colecciones, resúmenes, reglas
 ├── ESCUELA.md                ← escuelita: colecciones y cobranza
+├── COBROS.md                 ← cuotas de equipos, rentas, resultados, elegibilidad y bitácora
 ├── firebase.json             ← hosting, reglas, índices y emuladores
 ├── .firebaserc               ← proyecto por defecto: cantera-indoor
 ├── firestore.rules           ← permisos por rol
@@ -145,6 +154,9 @@ Los roles viven en `usuarios/{uid}` (`rol` y `activo`). Las reglas están en [`f
 | Cobrar en caja | — | — | ✅ | ✅ |
 | Estadísticas, catálogo, inventario, cancelar ventas | — | — | — | ✅ |
 | Escuelita | — | — | — | ✅ |
+| Cobrar cuotas y rentas, apartar rentas | — | — | ✅ (con turno abierto) | ✅ |
+| Cancelar cobros, cuotas del torneo, estado de resultados | — | — | — | ✅ |
+| Leer la bitácora (todos escriben a su nombre) | — | — | — | ✅ |
 | Dar de alta usuarios | — | — | — | ✅ |
 
 Detalles importantes:
@@ -168,6 +180,8 @@ Detalles importantes:
 | `sistema/config` | Marca de que ya existe el primer admin | Pública |
 | `pos_productos`, `pos_ventas`, `pos_resumen_diario`, `pos_resumen_mensual`, `pos_movimientos`, `pos_turnos`, `pos_gastos`, `pos_personal` | Punto de venta ([POS.md](POS.md)) | Admin (el cajero lee el catálogo, sus ventas y sus turnos) |
 | `escuela_alumnos`, `escuela_pagos`, `escuela_config` | Escuelita ([ESCUELA.md](ESCUELA.md)) | Admin |
+| `cobros`, `rentas`, `rentas_config` | Cuotas de equipos y rentas ([COBROS.md](COBROS.md)) | Admin y cajero |
+| `bitacora` | Acciones sensibles: quién, qué y cuándo ([COBROS.md](COBROS.md)) | Admin |
 
 Decisiones de diseño:
 - **Documentos agregados** (torneo completo, `resumen/jugadores`, pagos por mes, resúmenes POS) para que cada pantalla cueste pocas lecturas.
@@ -303,4 +317,5 @@ Luego abre un Pull Request hacia `main`. Convenciones en [`BEST_PRACTICES.md`](B
 - [`CanteraAndroid/README.md`](CanteraAndroid/README.md): app Android, pantallas, dónde editar cada cosa.
 - [`POS.md`](POS.md): punto de venta.
 - [`ESCUELA.md`](ESCUELA.md): escuelita.
+- [`COBROS.md`](COBROS.md): cuotas de equipos, rentas, estado de resultados, elegibilidad y bitácora.
 - [`BEST_PRACTICES.md`](BEST_PRACTICES.md): convenciones de código, datos, seguridad y despliegue.

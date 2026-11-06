@@ -28,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteOutline
@@ -129,6 +130,7 @@ fun TorneoEditor(
                 state.avisoTamano?.let { AvisoTamano(it) }
                 EncabezadoTorneo(draft, vm)
                 EstadoSection(draft, vm)
+                CobranzaSection(draft, vm)
                 HorariosSection(draft, vm, otrosTorneos)
                 state.torneoEditado?.let { LiguillaSection(it, state.hayCambios, vm) }
             }
@@ -182,6 +184,18 @@ fun TorneoEditor(
             destructive = true,
             onConfirm = { vm.eliminar(draft.id, onDeleted) },
             onDismiss = { confirmarBorrado = false },
+        )
+    }
+
+    // Jugador que no cumple la elegibilidad: solo se agrega si el admin lo autoriza (queda en la bitácora)
+    state.pendienteForzar?.let { p ->
+        ConfirmDialog(
+            title = "¿Autorizar de todos modos?",
+            text = "${p.texto}. Si lo autorizas, quedará registrado en la bitácora con tu nombre.",
+            confirmLabel = "Autorizar",
+            icon = Icons.Default.Gavel,
+            onConfirm = vm::forzar,
+            onDismiss = vm::descartarForzar,
         )
     }
 }

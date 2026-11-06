@@ -22,4 +22,6 @@ Para el mes elegido, cada alumno activo e inscrito queda como:
 
 Además, cada alumno muestra los otros meses vencidos que debe (desde su mes de alta, de los últimos 12). El filtro **Faltan** ordena primero a quien más meses debe. El botón de compartir manda la lista de pendientes por WhatsApp u otra app. Dar de baja a un alumno (desmarcar "Inscrito") hace que ya no se le cobre.
 
+En el detalle de un alumno que ya pagó, **Enviar recibo** comparte una imagen del recibo (folio `E{mes}-{alumno}`). **Quitar pago** queda en la bitácora con el monto ([COBROS.md](COBROS.md)). Los pagos del mes cuentan en el estado de resultados (Tienda → Resultados).
+
 El cálculo está en `Cobranza` (`data/Escuela.kt`), con pruebas en `CobranzaTest`.

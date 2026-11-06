@@ -225,13 +225,22 @@ class PosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
     }
 
     /** Los gastos no se borran: se cancelan (si se registró mal), igual que las ventas. */
-    suspend fun cancelarGasto(id: String, motivo: String, usuario: Usuario) {
-        gastosRef.document(id).update(
-            mapOf(
-                "estado" to "cancelado", "canceladoPor" to usuario.uid,
-                "canceladoEn" to FieldValue.serverTimestamp(), "motivoCancelacion" to motivo.trim(),
+    suspend fun cancelarGasto(g: Gasto, motivo: String, usuario: Usuario) {
+        db.runBatch { b ->
+            b.update(
+                gastosRef.document(g.id),
+                mapOf(
+                    "estado" to "cancelado", "canceladoPor" to usuario.uid,
+                    "canceladoEn" to FieldValue.serverTimestamp(), "motivoCancelacion" to motivo.trim(),
+                ),
             )
-        ).await()
+            Bitacora.en(
+                b, db, usuario, AccionBitacora.GastoCancelado,
+                "${g.descripcion.ifBlank { g.categoria.label }} por ${dinero(g.montoCent)} (${g.dia}, registró ${g.registradoNombre})" +
+                    motivo.trim().takeIf { it.isNotEmpty() }?.let { ". Motivo: $it" }.orEmpty(),
+                "pos_gastos/${g.id}",
+            )
+        }.await()
     }
 
     fun personal(): Flow<List<Personal>> = callbackFlow {
@@ -314,7 +323,16 @@ class PosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
             val cambios = mutableMapOf<String, Any>("stock" to FieldValue.increment(delta), "actualizado" to FieldValue.serverTimestamp())
             if (tipo == TipoMovimiento.Entrada && costoCent != null) cambios["costoCent"] = costoCent
             tx.update(ref, cambios)
-            tx.set(movimientosRef.document(), movimientoCampos(productoId, snap.getString("nombre").orEmpty(), tipo, delta, antes, antes + delta, nota, usuario, costoCent))
+            val nombre = snap.getString("nombre").orEmpty()
+            tx.set(movimientosRef.document(), movimientoCampos(productoId, nombre, tipo, delta, antes, antes + delta, nota, usuario, costoCent))
+            // Las entradas (compras) son normales; mermas y ajustes son lo que conviene revisar
+            if (tipo == TipoMovimiento.Merma || tipo == TipoMovimiento.Ajuste) {
+                Bitacora.en(
+                    tx, db, usuario, AccionBitacora.Inventario,
+                    "${tipo.label} de $nombre: $antes → ${antes + delta}" + nota.trim().takeIf { it.isNotEmpty() }?.let { ". $it" }.orEmpty(),
+                    "pos_productos/$productoId",
+                )
+            }
         }.await()
     }
 
@@ -371,6 +389,12 @@ class PosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
             v.items.groupBy { it.productoId }.forEach { (id, items) ->
                 tx.update(productosRef.document(id), "stock", FieldValue.increment(items.sumOf { it.cantidad }))
             }
+            Bitacora.en(
+                tx, db, usuario, AccionBitacora.VentaCancelada,
+                "Ticket ${v.id.take(8)} de ${v.cajeroNombre} por ${dinero(v.totalCent)} (${v.dia} ${v.horaTexto})" +
+                    motivo.trim().takeIf { it.isNotEmpty() }?.let { ". Motivo: $it" }.orEmpty(),
+                "pos_ventas/${v.id}",
+            )
         }.await()
     }
 

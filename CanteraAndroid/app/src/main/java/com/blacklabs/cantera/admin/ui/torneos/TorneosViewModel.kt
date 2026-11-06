@@ -11,6 +11,13 @@ import com.blacklabs.cantera.admin.data.Jugador
 import com.blacklabs.cantera.admin.data.JugadorEquipo
 import com.blacklabs.cantera.admin.data.Torneo
 import com.blacklabs.cantera.admin.data.TorneoStatus
+import com.blacklabs.cantera.admin.data.AccionBitacora
+import com.blacklabs.cantera.admin.data.CobrosRepository
+import com.blacklabs.cantera.admin.data.CuotasTorneo
+import com.blacklabs.cantera.admin.data.Usuario
+import com.blacklabs.cantera.admin.data.dinero
+import com.blacklabs.cantera.admin.domain.Elegibilidad
+import java.time.LocalDate
 import com.blacklabs.cantera.admin.domain.EstadisticasTorneo
 import com.blacklabs.cantera.admin.domain.Liguilla
 import com.blacklabs.cantera.admin.domain.RenombrarEquipos
@@ -37,13 +44,31 @@ data class TorneoDraft(
      * Al guardar, el nombre se cambia también en partidos, liguilla y jornada (ver RenombrarEquipos).
      */
     val renombres: Map<String, String> = emptyMap(),
+    /** Inscripción y arbitraje por partido (ver COBROS.md). */
+    val cuotas: CuotasTorneo = CuotasTorneo(),
+    /** "2026-12-01": después de ese día ya no se agregan jugadores (salvo que el admin lo autorice). */
+    val limiteRefuerzos: String? = null,
 ) {
     val esNuevo get() = id == null
     val cancha get() = Canchas.de(canchaId)
 
     companion object {
-        fun from(t: Torneo) = TorneoDraft(t.id, t.nombre, t.status, t.equipos, t.horariosPermitidos.toSet(), t.canchaId)
+        fun from(t: Torneo) = TorneoDraft(
+            t.id, t.nombre, t.status, t.equipos, t.horariosPermitidos.toSet(), t.canchaId,
+            cuotas = t.cuotas, limiteRefuerzos = t.limiteRefuerzos,
+        )
     }
+}
+
+/** Jugador que no cumple la elegibilidad, esperando a que el admin lo autorice o no. */
+data class PendienteForzar(
+    val equipoIndex: Int,
+    val jugador: Jugador,
+    val motivos: List<Elegibilidad.Motivo>,
+    /** null = agregar; si no, posición del jugador viejo que se vincula. */
+    val vincularIndex: Int? = null,
+) {
+    val texto get() = Elegibilidad.texto(jugador.nombre, motivos)
 }
 
 data class TorneosUiState(
@@ -55,6 +80,7 @@ data class TorneosUiState(
     val draft: TorneoDraft? = null,
     val original: TorneoDraft? = null,
     val guardando: Boolean = false,
+    val pendienteForzar: PendienteForzar? = null,
 ) {
     val visibles get() = if (mostrarInactivos) torneos else torneos.filter { it.status != TorneoStatus.Inactivo }
     val hayCambios get() = draft != null && draft != original
@@ -67,7 +93,10 @@ data class TorneosUiState(
 /** Torneos de una cancha; hay una instancia por cancha. */
 class TorneosViewModel(
     cancha: Cancha = Canchas.rapido,
+    /** Quien edita: para la bitácora (autorizaciones, cuotas, torneos eliminados). */
+    private val usuario: Usuario? = null,
     private val repo: CanteraRepository = CanteraRepository.instance,
+    private val cobrosRepo: CobrosRepository = CobrosRepository.instance,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(TorneosUiState(cancha = cancha))
@@ -113,6 +142,8 @@ class TorneosViewModel(
         _state.update { s -> s.copy(draft = s.draft?.let(block)) }
 
     fun setNombre(nombre: String) = editar { it.copy(nombre = nombre) }
+    fun setCuotas(cuotas: CuotasTorneo) = editar { it.copy(cuotas = cuotas) }
+    fun setLimiteRefuerzos(dia: String?) = editar { it.copy(limiteRefuerzos = dia) }
     fun setStatus(status: TorneoStatus) = editar { it.copy(status = status) }
 
     fun toggleHorario(slotKey: String) = editar {
@@ -201,26 +232,71 @@ class TorneosViewModel(
     fun equipoDe(jugadorId: String): String? =
         _state.value.draft?.equipos?.firstOrNull { eq -> eq.jugadores.any { it.jugadorId == jugadorId } }?.nombre
 
-    /** Agrega a la plantilla un jugador de la colección. Un jugador solo puede estar en un equipo del torneo. */
-    fun agregarJugador(equipoIndex: Int, jugador: Jugador): Boolean {
-        equipoDe(jugador.id)?.let {
-            _mensajes.tryEmit("${jugador.nombre} ya está en $it")
-            return false
+    /**
+     * Motivos por los que [jugador] no puede entrar a ese equipo (ver Elegibilidad). Si hay alguno, no se
+     * agrega: queda pendiente para que el admin lo autorice (o no) en un diálogo.
+     */
+    private fun bloqueado(equipoIndex: Int, jugador: Jugador, vincularIndex: Int? = null): Boolean {
+        val d = _state.value.draft ?: return true
+        val destino = d.equipos.getOrNull(equipoIndex)?.nombre ?: return true
+        if (d.equipos[equipoIndex].jugadores.any { it.jugadorId == jugador.id }) {
+            _mensajes.tryEmit("${jugador.nombre} ya está en $destino")
+            return true
         }
+        // Al vincular, el jugador viejo (solo nombre) ya está en este equipo: no cuenta como refuerzo nuevo
+        val equipos = if (vincularIndex == null) d.equipos else d.equipos.mapIndexed { i, eq ->
+            if (i == equipoIndex) eq.copy(jugadores = eq.jugadores.filterIndexed { j, _ -> j != vincularIndex }) else eq
+        }
+        val motivos = Elegibilidad.revisar(
+            equipos, destino, jugador.id, jugador.nombre,
+            d.limiteRefuerzos.takeIf { vincularIndex == null && !d.esNuevo }, LocalDate.now(),
+        )
+        if (motivos.isEmpty()) return false
+        _state.update { it.copy(pendienteForzar = PendienteForzar(equipoIndex, jugador, motivos, vincularIndex)) }
+        return true
+    }
+
+    fun descartarForzar() = _state.update { it.copy(pendienteForzar = null) }
+
+    /** El admin autoriza al jugador pese a la regla; queda en la bitácora. */
+    fun forzar() {
+        val p = _state.value.pendienteForzar ?: return
+        val d = _state.value.draft ?: return
+        _state.update { it.copy(pendienteForzar = null) }
+        if (p.vincularIndex == null) agregarSinRevisar(p.equipoIndex, p.jugador)
+        else vincularSinRevisar(p.equipoIndex, p.vincularIndex, p.jugador)
+        val equipo = d.equipos.getOrNull(p.equipoIndex)?.nombre.orEmpty()
+        val u = usuario ?: return
+        viewModelScope.launch {
+            runCatching {
+                cobrosRepo.registrarEnBitacora(u, AccionBitacora.ElegibilidadForzada, "${d.nombre} · $equipo: ${p.texto}", d.id?.let { "torneos/$it" }.orEmpty())
+            }
+        }
+    }
+
+    /** Agrega a la plantilla un jugador de la colección, si cumple la elegibilidad (ver [bloqueado]). */
+    fun agregarJugador(equipoIndex: Int, jugador: Jugador): Boolean {
+        if (bloqueado(equipoIndex, jugador)) return false
+        agregarSinRevisar(equipoIndex, jugador)
+        return true
+    }
+
+    private fun agregarSinRevisar(equipoIndex: Int, jugador: Jugador) {
         editar { d ->
             d.copy(equipos = d.equipos.mapIndexed { i, eq ->
                 if (i == equipoIndex) eq.copy(jugadores = eq.jugadores + JugadorEquipo(jugador.nombre, jugador.id)) else eq
             })
         }
-        return true
     }
 
     /** Liga un jugador viejo (solo nombre) con su registro en la colección para que acumule estadísticas. */
     fun vincularJugador(equipoIndex: Int, jugadorIndex: Int, jugador: Jugador): Boolean {
-        equipoDe(jugador.id)?.let {
-            _mensajes.tryEmit("${jugador.nombre} ya está en $it")
-            return false
-        }
+        if (bloqueado(equipoIndex, jugador, jugadorIndex)) return false
+        vincularSinRevisar(equipoIndex, jugadorIndex, jugador)
+        return true
+    }
+
+    private fun vincularSinRevisar(equipoIndex: Int, jugadorIndex: Int, jugador: Jugador) {
         editar { d ->
             d.copy(equipos = d.equipos.mapIndexed { i, eq ->
                 if (i != equipoIndex) eq
@@ -229,7 +305,6 @@ class TorneosViewModel(
                 })
             })
         }
-        return true
     }
 
     private fun separarNombres(texto: String) =
@@ -251,16 +326,29 @@ class TorneosViewModel(
             return
         }
         val base = _state.value.original?.equipos.orEmpty()
+        val cuotasAntes = _state.value.original?.cuotas
         viewModelScope.launch {
             _state.update { it.copy(guardando = true) }
             runCatching {
                 val horarios = d.horarios.sorted()
                 if (d.id == null) {
-                    val id = repo.crearTorneo(d.nombre.trim(), d.status, d.equipos, horarios, d.cancha)
+                    val id = repo.crearTorneo(d.nombre.trim(), d.status, d.equipos, horarios, d.cancha, d.cuotas, d.limiteRefuerzos)
                     id to CanteraRepository.TorneoGuardado(d.equipos, 0)
                 } else {
                     // Los equipos guardados pueden traer refuerzos agregados mientras se editaba
-                    d.id to repo.actualizarTorneo(d.id, d.nombre.trim(), d.status, base, d.equipos, horarios, d.renombres)
+                    d.id to repo.actualizarTorneo(d.id, d.nombre.trim(), d.status, base, d.equipos, horarios, d.renombres, d.cuotas, d.limiteRefuerzos)
+                }.also {
+                    // Cambiar las cuotas cambia lo que deben todos los equipos: que quede registrado
+                    if (d.id != null && cuotasAntes != null && cuotasAntes != d.cuotas && usuario != null) {
+                        runCatching {
+                            cobrosRepo.registrarEnBitacora(
+                                usuario, AccionBitacora.CuotasCambiadas,
+                                "${d.nombre.trim()}: inscripción ${dinero(cuotasAntes.inscripcionCent)} → ${dinero(d.cuotas.inscripcionCent)}, " +
+                                    "arbitraje ${dinero(cuotasAntes.arbitrajeCent)} → ${dinero(d.cuotas.arbitrajeCent)}",
+                                "torneos/${d.id}",
+                            )
+                        }
+                    }
                 }
             }.onSuccess { (id, resultado) ->
                 val guardado = d.copy(id = id, equipos = resultado.equipos, renombres = emptyMap())
@@ -277,7 +365,8 @@ class TorneosViewModel(
 
     fun eliminar(id: String, onDone: () -> Unit) {
         viewModelScope.launch {
-            runCatching { repo.eliminarTorneo(id) }
+            val nombre = _state.value.torneos.firstOrNull { it.id == id }?.nombre.orEmpty()
+            runCatching { repo.eliminarTorneo(id, nombre, usuario) }
                 .onSuccess { cerrar(); _mensajes.emit("Torneo eliminado"); onDone() }
                 .onFailure { _mensajes.emit("No se pudo eliminar: ${it.message}") }
         }

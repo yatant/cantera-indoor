@@ -130,7 +130,7 @@ class GastosViewModel(
     }
 
     fun cancelar(g: Gasto, motivo: String, onDone: () -> Unit) =
-        ejecutar("Gasto cancelado", onDone) { repo.cancelarGasto(g.id, motivo, usuario) }
+        ejecutar("Gasto cancelado", onDone) { repo.cancelarGasto(g, motivo, usuario) }
 
     fun guardarPersonal(p: Personal, onDone: () -> Unit) {
         if (p.nombre.isBlank()) return fallo("Escribe el nombre.")

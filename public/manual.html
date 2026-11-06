@@ -591,13 +591,62 @@
           <li>Elige el mes con las flechas.</li>
           <li>Cada alumno aparece como <b>Pagado</b>, <b>Pendiente</b> (aún no pasa el día límite) o <b>Vencido</b>. En «TAMBIÉN DEBE» ves otros meses atrasados.</li>
           <li>Toca al alumno → <span class="ui">Registrar pago</span>: monto, forma de pago y nota.</li>
-          <li>Si te equivocaste, <span class="ui">Quitar pago (si fue un error)</span>.</li>
+          <li>Con el pago registrado, <span class="ui">Enviar recibo</span> lo manda como imagen por WhatsApp.</li>
+          <li>Si te equivocaste, <span class="ui">Quitar pago (si fue un error)</span> (queda en la bitácora).</li>
         </ol>
         <ul>
           <li>Filtro <span class="ui">Faltan</span>: primero quien debe más meses.</li>
           <li><span class="ui">Compartir pendientes</span>: manda la lista por WhatsApp u otra app.</li>
         </ul>
         <div class="ojo"><i class="fa-solid fa-shield-halved"></i><span>Son datos de menores: solo los administradores los pueden ver. Captura tutor y teléfono solo si los vas a usar.</span></div>
+      </section>
+
+      <!-- ================= Cobros y rentas (admin y cajero) ================= -->
+      <section class="card sec" id="cobros" data-roles="admin cajero" data-titulo="Cobros y rentas">
+        <h2><i class="fa-solid fa-file-invoice-dollar"></i> Cobros y rentas</h2>
+        <p class="donde" data-roles="cajero">App → Cobros</p>
+        <p class="donde" data-roles="admin">App → Cobros (en teléfonos, en «Más»)</p>
+        <figure class="demo">
+          <div class="tel">
+            <div class="estado"><span>20:10</span><span><i class="fa-solid fa-wifi"></i> <i class="fa-solid fa-battery-three-quarters"></i></span></div>
+            <div class="cuerpo">
+              <div class="a-top"><h4>Cobros</h4></div>
+              <div class="a-chips"><span class="a-chip on">Equipos</span><span class="a-chip">Rentas</span><span class="a-chip">Historial</span></div>
+              <div class="a-card"><div class="a-s">Por cobrar · Liga Otoño</div><b style="color:var(--a-primary)">$2,700.00</b></div>
+              <div class="a-card a-row"><div class="crece"><div class="a-t">Tigres</div><div class="a-s">4 partidos · pagó $1,500</div></div><span class="a-badge venc">$1,200</span></div>
+              <div class="a-card a-row"><div class="crece"><div class="a-t">Leones</div><div class="a-s">4 partidos · pagó $2,100</div></div><span class="a-badge pend">$600</span></div>
+              <div class="a-card a-row"><div class="crece"><div class="a-t">Pumas</div><div class="a-s">3 partidos · pagó $2,400</div></div><span class="a-badge ok">Al corriente</span></div>
+            </div>
+            <nav class="a-nav" data-activa="Cobros"></nav>
+          </div>
+          <figcaption><i class="fa-solid fa-mobile-screen"></i> Lo que debe cada equipo</figcaption>
+        </figure>
+        <div class="ojo" data-roles="cajero"><i class="fa-solid fa-triangle-exclamation"></i><span>Para cobrar necesitas tu <b>turno de caja abierto</b>: lo que cobres en efectivo se suma a lo que debe haber en tu corte.</span></div>
+        <h3>Cobrar a un equipo</h3>
+        <ol>
+          <li>En <span class="ui">Equipos</span> elige el torneo. Cada equipo muestra lo que debe: inscripción + arbitraje de cada partido jugado − lo que ya pagó.</li>
+          <li>Toca <span class="ui">Cobrar</span>: elige el concepto (inscripción, arbitraje o abono), revisa el monto y la forma de pago.</li>
+          <li>Al guardar, toca <span class="ui">Enviar recibo</span> para mandarlo por WhatsApp.</li>
+        </ol>
+        <p>El botón compartir de <b>Por cobrar</b> manda la lista de equipos que deben.</p>
+        <h3>Rentas de cancha</h3>
+        <ol>
+          <li>En <span class="ui">Rentas</span> toca <span class="ui">Apartar renta</span>: cancha, fecha, hora, duración, a nombre de quién y teléfono.</li>
+          <li>La app muestra lo que ya está ocupado ese día (partidos de liga y otras rentas) y <b>no deja apartar si choca</b>.</li>
+          <li>Cobra el anticipo y luego el resto con <span class="ui">Cobrar</span> en la renta. Cada renta muestra cuánto falta.</li>
+          <li><span class="ui">Cambiar</span> y <span class="ui">Cancelar</span> quedan registrados en la bitácora.</li>
+        </ol>
+        <div data-roles="admin">
+          <h3>Solo administradores</h3>
+          <ul>
+            <li><b>Cuotas:</b> en Torneos → editar → <span class="ui">Cobranza y refuerzos</span> pones la inscripción, el arbitraje por partido y la <b>fecha límite de refuerzos</b>.</li>
+            <li><b>Precio por hora</b> de cada cancha: botón de etiqueta en Rentas; se sugiere al apartar.</li>
+            <li><b>Cancelar un cobro</b> (si se registró mal o se devolvió): Historial → <span class="ui">Cancelar</span>. Queda en la bitácora.</li>
+            <li><b>Tienda → Resultados:</b> todo lo que entró en el mes (tienda, cuotas, rentas, escuelita) menos costo y gastos.</li>
+            <li><b>Cuenta → Bitácora:</b> quién canceló, ajustó, cambió usuarios o cuotas, o autorizó a un jugador fuera de regla.</li>
+            <li><b>Jugadores fuera de regla:</b> si un jugador ya está en otro equipo del torneo o pasó la fecha límite, la app no lo deja agregar. Tú puedes <span class="ui">Autorizar</span>; el árbitro no.</li>
+          </ul>
+        </div>
       </section>
 
       <!-- ================= Cuenta (todos los staff) ================= -->
@@ -713,6 +762,8 @@
         <details data-roles="admin cajero"><summary>Un producto no aparece en la caja</summary><p>Puede estar inactivo o no existir en el catálogo. El administrador lo da de alta o lo activa en Tienda → Catálogo.</p></details>
         <details data-roles="admin cajero"><summary>Cobré mal una venta</summary><p>No la repitas. El administrador la cancela en Tienda → Ventas (o en la web /pos) y se regresa el stock.</p></details>
         <details data-roles="admin"><summary>El stock no cuadra</summary><p>Haz un conteo físico y registra un «Ajuste de stock» en Inventario. Las mermas (roto, caducado) regístralas como «Merma» para que se vean en el historial.</p></details>
+        <details data-roles="admin arbitro"><summary>No me deja agregar un refuerzo</summary><p>El jugador ya está en otro equipo del torneo o ya pasó la fecha límite de refuerzos. Solo un administrador puede autorizarlo (queda en la bitácora).</p></details>
+        <details data-roles="admin cajero"><summary>No me deja cobrar una cuota o renta</summary><p>El cajero necesita su turno de caja abierto (Caja → Abrir turno). Así lo cobrado en efectivo entra a su corte.</p></details>
         <details data-roles="admin"><summary>¿Cómo agrego a un nuevo árbitro o cajero?</summary><p>Cuenta → Usuarios → Nuevo usuario, con el rol correspondiente.</p></details>
         <details data-roles="publico admin arbitro cajero"><summary>La web no muestra lo último</summary><p>Recarga la página. Si estás sin internet, la web muestra la última información guardada y se actualiza sola al volver la conexión.</p></details>
         <details data-roles="publico"><summary>Mis estadísticas están mal o no aparezco</summary><p>Avisa a la administración de la cancha: ellos corrigen las plantillas y estadísticas desde la app.</p></details>

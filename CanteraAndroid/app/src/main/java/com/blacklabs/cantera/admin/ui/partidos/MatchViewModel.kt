@@ -64,12 +64,28 @@ data class MatchUiState(
     val terminado: Boolean = false,
     val error: String? = null,
     val puedeDeshacer: Boolean = false,
+    /** Plantillas de todo el torneo y fecha límite de refuerzos, para revisar la elegibilidad. */
+    val equiposTorneo: List<com.blacklabs.cantera.admin.data.Equipo> = emptyList(),
+    val nombreTorneo: String = "",
+    val torneoId: String = "",
+    val limiteRefuerzos: String? = null,
+    /** Refuerzo que no cumple la elegibilidad, esperando a que el admin lo autorice. */
+    val refuerzoBloqueado: RefuerzoBloqueado? = null,
 ) {
     val golesLocal get() = local.sumOf { it.goles }
     val golesVisitor get() = visitor.sumOf { it.goles }
     val hayDatos get() = (local + visitor).any { it.goles > 0 || it.faltas > 0 || it.amarillas > 0 || it.rojas > 0 || it.refuerzo || it.asistencia }
     fun jugadores(lado: Lado) = if (lado == Lado.Local) local else visitor
     fun faltasEquipo(lado: Lado) = jugadores(lado).sumOf { it.faltas }
+}
+
+/** Refuerzo que la elegibilidad no deja agregar (ver domain/Elegibilidad.kt). */
+data class RefuerzoBloqueado(
+    val lado: Lado,
+    val jugador: Jugador,
+    val motivos: List<com.blacklabs.cantera.admin.domain.Elegibilidad.Motivo>,
+) {
+    val texto get() = com.blacklabs.cantera.admin.domain.Elegibilidad.texto(jugador.nombre, motivos)
 }
 
 /** Jugador elegido como MVP: su lado y su posición en la lista de ese lado. */
@@ -92,7 +108,13 @@ internal fun statsDelPartido(jugadores: List<JugadorPartido>, mvpId: String?): M
  * Marcador de un partido. Reglas portadas de components/Games.js:
  * 3 faltas → amarilla, 6 faltas → roja, 2 amarillas → roja.
  */
-class MatchViewModel(private val repo: CanteraRepository = CanteraRepository.instance) : ViewModel() {
+class MatchViewModel(
+    private val repo: CanteraRepository = CanteraRepository.instance,
+    private val cobrosRepo: com.blacklabs.cantera.admin.data.CobrosRepository = com.blacklabs.cantera.admin.data.CobrosRepository.instance,
+) : ViewModel() {
+
+    /** Quien lleva el marcador (para autorizar refuerzos y la bitácora). Lo fija MatchScreen. */
+    var usuario: com.blacklabs.cantera.admin.data.Usuario? = null
 
     private val _state = MutableStateFlow(MatchUiState())
     val state = _state.asStateFlow()
@@ -145,6 +167,10 @@ class MatchViewModel(private val repo: CanteraRepository = CanteraRepository.ins
                         partido = partido,
                         local = plantilla(partido.local),
                         visitor = plantilla(partido.visitor),
+                        equiposTorneo = torneo.equipos,
+                        nombreTorneo = torneo.nombre,
+                        torneoId = torneo.id,
+                        limiteRefuerzos = torneo.limiteRefuerzos,
                     )
                 }
                 // La TV (en_vivo de la cancha) se consulta aparte: si tarda o falla, el marcador ya está listo.
@@ -239,6 +265,40 @@ class MatchViewModel(private val repo: CanteraRepository = CanteraRepository.ins
             _mensajes.tryEmit("${jugador.nombre} ya juega con $it")
             return false
         }
+        val s = _state.value
+        val equipo = s.partido?.let { if (lado == Lado.Local) it.local else it.visitor }.orEmpty()
+        val motivos = com.blacklabs.cantera.admin.domain.Elegibilidad.revisar(
+            s.equiposTorneo, equipo, jugador.id, jugador.nombre, s.limiteRefuerzos, java.time.LocalDate.now(),
+        ).filterNot { it is com.blacklabs.cantera.admin.domain.Elegibilidad.Motivo.EnOtroEquipo && mismoNombre(it.equipo, equipo) }
+        if (motivos.isNotEmpty()) {
+            _state.update { it.copy(refuerzoBloqueado = RefuerzoBloqueado(lado, jugador, motivos)) }
+            return false
+        }
+        agregarSinRevisar(lado, jugador)
+        return true
+    }
+
+    fun descartarRefuerzo() = _state.update { it.copy(refuerzoBloqueado = null) }
+
+    /** Solo admin: agrega el refuerzo pese a la regla y lo deja en la bitácora. */
+    fun forzarRefuerzo() {
+        val b = _state.value.refuerzoBloqueado ?: return
+        val u = usuario?.takeIf { it.esAdmin } ?: return descartarRefuerzo()
+        _state.update { it.copy(refuerzoBloqueado = null) }
+        agregarSinRevisar(b.lado, b.jugador)
+        val s = _state.value
+        val equipo = s.partido?.let { if (b.lado == Lado.Local) it.local else it.visitor }.orEmpty()
+        viewModelScope.launch {
+            runCatching {
+                cobrosRepo.registrarEnBitacora(
+                    u, com.blacklabs.cantera.admin.data.AccionBitacora.ElegibilidadForzada,
+                    "${s.nombreTorneo} · $equipo (refuerzo en partido): ${b.texto}", "torneos/${s.torneoId}",
+                )
+            }
+        }
+    }
+
+    private fun agregarSinRevisar(lado: Lado, jugador: Jugador) {
         recordar()
         _state.update { s ->
             // Llega presente: si lo agregan durante el partido es porque está jugando
@@ -247,7 +307,6 @@ class MatchViewModel(private val repo: CanteraRepository = CanteraRepository.ins
             else s.copy(visitor = s.visitor + nuevo, puedeDeshacer = true)
         }
         sincronizarTV()
-        return true
     }
 
     // ---------- TV ----------

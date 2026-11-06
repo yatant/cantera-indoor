@@ -73,7 +73,13 @@ internal fun colorDe(lado: Lado) = if (lado == Lado.Local) ColorLocal else Color
  * Teléfono: se cambia de equipo tocando su lado del marcador. Tablet: ambos equipos lado a lado.
  */
 @Composable
-fun MatchScreen(partidoKey: String, cancha: Cancha, onClose: () -> Unit, vm: MatchViewModel = viewModel()) {
+fun MatchScreen(
+    partidoKey: String,
+    cancha: Cancha,
+    usuario: com.blacklabs.cantera.admin.data.Usuario,
+    onClose: () -> Unit,
+    vm: MatchViewModel = viewModel(),
+) {
     val state by vm.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var confirmarSalir by remember { mutableStateOf(false) }
@@ -82,6 +88,7 @@ fun MatchScreen(partidoKey: String, cancha: Cancha, onClose: () -> Unit, vm: Mat
     var jugadorAbierto by remember { mutableStateOf<Pair<Lado, Int>?>(null) }
     var agregarEn by remember { mutableStateOf<Lado?>(null) }
 
+    LaunchedEffect(usuario.uid) { vm.usuario = usuario }
     LaunchedEffect(partidoKey, cancha) { vm.abrir(partidoKey, cancha) }
     LaunchedEffect(Unit) { vm.mensajes.collect { snackbar.showSnackbar(it) } }
 
@@ -170,6 +177,26 @@ fun MatchScreen(partidoKey: String, cancha: Cancha, onClose: () -> Unit, vm: Mat
                 onAgregar = { vm.agregarRefuerzo(lado, it) },
                 onDismiss = { agregarEn = null },
             )
+        }
+
+        // Refuerzo que no cumple la elegibilidad: el admin puede autorizarlo; el árbitro no
+        state.refuerzoBloqueado?.let { b ->
+            if (usuario.esAdmin) {
+                com.blacklabs.cantera.admin.ui.components.ConfirmDialog(
+                    title = "¿Autorizar refuerzo?",
+                    text = "${b.texto}. Si lo autorizas, quedará registrado en la bitácora con tu nombre.",
+                    confirmLabel = "Autorizar",
+                    onConfirm = vm::forzarRefuerzo,
+                    onDismiss = vm::descartarRefuerzo,
+                )
+            } else {
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = vm::descartarRefuerzo,
+                    title = { Text("No se puede agregar") },
+                    text = { Text("${b.texto}. Solo un administrador puede autorizarlo.") },
+                    confirmButton = { androidx.compose.material3.TextButton(onClick = vm::descartarRefuerzo) { Text("Entendido") } },
+                )
+            }
         }
 
         if (confirmarSalir) {

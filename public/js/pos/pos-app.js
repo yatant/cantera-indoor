@@ -354,7 +354,7 @@ createApp({
             const c = s.gastos.cancelar;
             c.enviando = true;
             try {
-                await cancelarGasto(c.gasto.id, c.motivo, s.usuario);
+                await cancelarGasto(c.gasto, c.motivo, s.usuario);
                 s.gastos.cancelar = null;
                 avisar('Gasto cancelado');
                 cargarStats();

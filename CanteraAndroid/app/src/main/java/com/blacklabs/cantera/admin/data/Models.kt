@@ -124,6 +124,10 @@ data class Torneo(
     val configLiguilla: ConfigLiguilla?,
     /** Campo `cancha` en Firestore; los torneos viejos no lo traen y son de fútbol rápido. */
     val canchaId: String = Cancha.RAPIDO,
+    /** Inscripción y arbitraje por partido (campo `cuotas`; ver COBROS.md). */
+    val cuotas: CuotasTorneo = CuotasTorneo(),
+    /** Último día ("2026-12-01") para agregar jugadores a las plantillas; null = sin límite. */
+    val limiteRefuerzos: String? = null,
 ) {
     val cancha get() = Canchas.de(canchaId)
 }
@@ -265,6 +269,8 @@ fun torneoFrom(id: String, data: Map<String, Any?>): Torneo = Torneo(
     games = data["games"].asList().mapNotNull { gameFrom(it.asMap()) },
     configLiguilla = configLiguillaFrom(data["configLiguilla"].asMap()),
     canchaId = Canchas.de(data["cancha"] as? String).id,
+    cuotas = cuotasFrom(data["cuotas"] as? Map<*, *>),
+    limiteRefuerzos = (data["limiteRefuerzos"] as? String)?.takeIf { it.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) },
 )
 
 private fun gameTeamFrom(m: Map<String, Any?>?): GameTeam? {

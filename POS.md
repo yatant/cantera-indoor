@@ -51,7 +51,7 @@ Sumar 30 contadores en el mismo documento cuesta **1 escritura**. Cada venta cue
 
 `firestore.indexes.json` excluye de los índices los mapas de contadores y los `items` de cada venta: nunca se buscan por ahí, y así ocupan menos espacio.
 
-**Cancelar** (web → Ventas, solo admin): en una transacción marca el ticket como `cancelada`, resta del resumen de su día y su mes exactamente lo que sumó, cuenta la cancelación y regresa el stock. El cálculo de lo que suma una venta está duplicado en `data/Pos.kt` (`ResumenPos`, y las estadísticas en `domain/EstadisticasPos.kt`) y `public/js/pos/pos-resumen.js` (`deltasVenta`): si cambias uno, cambia el otro.
+**Cancelar** (app o web → Ventas, solo admin; queda en la [bitácora](COBROS.md#bitácora-bitacoraid)): en una transacción marca el ticket como `cancelada`, resta del resumen de su día y su mes exactamente lo que sumó, cuenta la cancelación y regresa el stock. El cálculo de lo que suma una venta está duplicado en `data/Pos.kt` (`ResumenPos`, y las estadísticas en `domain/EstadisticasPos.kt`) y `public/js/pos/pos-resumen.js` (`deltasVenta`): si cambias uno, cambia el otro.
 
 Si un resumen se desajusta, las ventas de ese día son la fuente de verdad y se puede recalcular a partir de ellas.
 
@@ -65,7 +65,7 @@ Si un resumen se desajusta, las ventas de ese día son la fuente de verdad y se 
    - ventas con tarjeta y transferencia, y canceladas aparte.
 4. **Cerrar turno:** guarda el corte en el turno y ya no se puede modificar. El admin lo ve en **Tienda → Cortes**.
 
-Las **salidas de efectivo** (gastos pagados con el dinero de la caja) se restan: *debe haber = fondo + ventas en efectivo − salidas*. Por eso lo esperado puede quedar por debajo del fondo.
+Las **salidas de efectivo** (gastos pagados con el dinero de la caja) se restan y las **cuotas de equipos y rentas** cobradas en efectivo durante el turno se suman: *debe haber = fondo + ventas en efectivo + cuotas/rentas en efectivo − salidas*. Por eso lo esperado puede quedar por debajo del fondo. Los cobros se guardan en `cobros` ([COBROS.md](COBROS.md)) y el corte guarda `cobros`, `cobrosCent` y `cobrosEfectivoCent` dentro de `ventas`.
 
 El cálculo está en `data/Pos.kt` (`CorteCaja`) con pruebas en `CorteCajaTest.kt`. Leer las ventas del turno cuesta 1 lectura por ticket, solo al hacer el corte.
 

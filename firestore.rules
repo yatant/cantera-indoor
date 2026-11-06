@@ -311,6 +311,104 @@ service cloud.firestore {
       allow read, write: if esAdmin();
     }
 
+    // ---------------- Cobros de cuotas y rentas de cancha ----------------
+    // Ver COBROS.md. Los cobra el cajero o el admin; si quien cobra tiene un turno de caja abierto, el
+    // cobro va ligado a ese turno (y el efectivo se suma en su corte). Nadie los borra: el admin los cancela.
+
+    function cobroValido(d) {
+      return d.keys().hasAll(['tipo', 'concepto', 'montoCent', 'metodo', 'fecha', 'fechaLocal', 'dia', 'mes',
+                              'registradoPor', 'registradoNombre', 'estado'])
+        && d.tipo in ['equipo', 'renta']
+        && d.concepto in ['inscripcion', 'arbitraje', 'abono', 'renta']
+        && (d.tipo == 'renta') == (d.concepto == 'renta')
+        && d.montoCent is int && d.montoCent > 0 && d.montoCent <= 10000000
+        && d.metodo in ['efectivo', 'tarjeta', 'transferencia']
+        && d.fecha == request.time
+        && d.fechaLocal is string
+        && d.dia is string && d.dia.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && d.mes == d.dia[0:7]
+        && d.registradoPor == request.auth.uid
+        && d.registradoNombre is string && d.registradoNombre.size() <= 60
+        && d.estado == 'ok'
+        && (!('nota' in d) || (d.nota is string && d.nota.size() <= 200))
+        && (d.tipo != 'equipo' || (d.torneoId is string && exists(/databases/$(database)/documents/torneos/$(d.torneoId))
+                                   && d.equipo is string && d.equipo.size() > 0 && d.equipo.size() <= 60))
+        && (d.tipo != 'renta' || (d.rentaId is string && exists(/databases/$(database)/documents/rentas/$(d.rentaId))
+                                  && d.rentaFecha is string))
+        // Con turno: debe ser un turno abierto de quien cobra
+        && ('turnoId' in d) == ('cajeroId' in d)
+        && (!('turnoId' in d) || (d.cajeroId == request.auth.uid
+            && get(rutaPos('pos_turnos', d.turnoId)).data.estado == 'abierto'
+            && get(rutaPos('pos_turnos', d.turnoId)).data.cajeroId == request.auth.uid));
+    }
+
+    match /cobros/{cobroId} {
+      allow read: if puedeVender();
+      // El cajero solo cobra dentro de su turno abierto (para que el dinero cuadre en el corte)
+      allow create: if puedeVender() && cobroValido(request.resource.data)
+        && (esAdmin() || 'turnoId' in request.resource.data);
+      // Solo el admin: cancelar, o seguir el nombre de un equipo renombrado
+      allow update: if esAdmin() && (
+        (soloCambia(['estado', 'canceladoPor', 'canceladoEn', 'motivoCancelacion'])
+          && resource.data.estado == 'ok' && request.resource.data.estado == 'cancelado')
+        || (soloCambia(['equipo']) && resource.data.tipo == 'equipo'
+          && request.resource.data.equipo is string && request.resource.data.equipo.size() > 0)
+      );
+      allow delete: if false;
+    }
+
+    function rentaValida(d) {
+      return d.keys().hasAll(['canchaId', 'fecha', 'inicio', 'minutos', 'cliente', 'telefono', 'precioCent', 'nota', 'estado'])
+        && d.canchaId in ['rapido', 'mini6', 'f7']
+        && d.fecha is string && d.fecha.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && d.inicio is string && d.inicio.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+        && d.minutos is int && d.minutos >= 30 && d.minutos <= 360
+        && d.cliente is string && d.cliente.size() > 0 && d.cliente.size() <= 60
+        && d.telefono is string && d.telefono.size() <= 20
+        && d.precioCent is int && d.precioCent >= 0 && d.precioCent <= 10000000
+        && d.nota is string && d.nota.size() <= 200;
+    }
+
+    // Rentas de cancha por hora. Las apartan y cobran el cajero y el admin; no se borran, se cancelan.
+    match /rentas/{rentaId} {
+      allow read: if puedeVender();
+      allow create: if puedeVender() && rentaValida(request.resource.data)
+        && request.resource.data.estado == 'apartada'
+        && request.resource.data.creadoPor == request.auth.uid
+        && request.resource.data.creado == request.time;
+      allow update: if puedeVender() && resource.data.estado == 'apartada'
+        && rentaValida(request.resource.data)
+        && request.resource.data.creadoPor == resource.data.creadoPor
+        && request.resource.data.creado == resource.data.creado
+        && (request.resource.data.estado == 'apartada'
+            || (request.resource.data.estado == 'cancelada'
+                && request.resource.data.canceladoPor == request.auth.uid
+                && request.resource.data.canceladoEn == request.time));
+      allow delete: if false;
+    }
+
+    // Precio por hora de cada cancha (lo sugiere la app al apartar).
+    match /rentas_config/general {
+      allow read: if puedeVender();
+      allow write: if esAdmin();
+    }
+
+    // ---------------- Bitácora ----------------
+    // Quién canceló, ajustó o autorizó algo. Cualquier usuario activo escribe a su nombre (con la hora
+    // del servidor), solo el admin la lee y nadie la cambia ni la borra.
+    match /bitacora/{entradaId} {
+      allow read: if esAdmin();
+      allow create: if tieneRol(['admin', 'arbitro', 'cajero'])
+        && request.resource.data.keys().hasOnly(['fecha', 'uid', 'nombre', 'accion', 'detalle', 'ref'])
+        && request.resource.data.fecha == request.time
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() <= 60
+        && request.resource.data.accion is string && request.resource.data.accion.size() <= 40
+        && request.resource.data.detalle is string && request.resource.data.detalle.size() <= 500
+        && request.resource.data.ref is string && request.resource.data.ref.size() <= 200;
+      allow update, delete: if false;
+    }
+
     // Cualquier otra colección (incluida la antigua `admins`) queda cerrada.
   }
 }

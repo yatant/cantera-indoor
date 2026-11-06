@@ -297,13 +297,16 @@ fun turnoFrom(id: String, d: Map<String, Any?>): Turno {
                 canceladasCent = it["canceladasCent"].aLong(),
                 salidas = it["salidas"].aLong().toInt(),
                 salidasCent = it["salidasCent"].aLong(),
+                cobros = it["cobros"].aLong().toInt(),
+                cobrosCent = it["cobrosCent"].aLong(),
+                cobrosEfectivoCent = it["cobrosEfectivoCent"].aLong(),
             )
         },
         nota = d["nota"] as? String ?: "",
     )
 }
 
-/** Cálculo del corte de caja a partir de las ventas del turno. */
+/** Cálculo del corte de caja a partir de las ventas, los cobros (cuotas y rentas) y las salidas del turno. */
 object CorteCaja {
 
     data class Corte(
@@ -318,9 +321,14 @@ object CorteCaja {
         /** Gastos pagados con el efectivo de la caja durante el turno. */
         val salidas: Int = 0,
         val salidasCent: Long = 0,
+        /** Cuotas de equipos y rentas cobradas en el turno (todas las formas de pago). */
+        val cobros: Int = 0,
+        val cobrosCent: Long = 0,
+        /** De esos cobros, lo que se recibió en efectivo (entra al cajón). */
+        val cobrosEfectivoCent: Long = 0,
     ) {
         /** Lo que debe haber en el cajón: el fondo más lo cobrado en efectivo, menos lo que se pagó de ahí. */
-        val esperadoEfectivoCent get() = fondoCent + efectivoCent - salidasCent
+        val esperadoEfectivoCent get() = fondoCent + efectivoCent + cobrosEfectivoCent - salidasCent
 
         /** Positivo: sobra dinero. Negativo: falta. */
         fun diferencia(contadoCent: Long) = contadoCent - esperadoEfectivoCent
@@ -330,14 +338,22 @@ object CorteCaja {
             "efectivoCent" to efectivoCent, "tarjetaCent" to tarjetaCent, "transferenciaCent" to transferenciaCent,
             "canceladas" to canceladas, "canceladasCent" to canceladasCent,
             "salidas" to salidas, "salidasCent" to salidasCent,
+            "cobros" to cobros, "cobrosCent" to cobrosCent, "cobrosEfectivoCent" to cobrosEfectivoCent,
         )
     }
 
     /**
      * Las ventas canceladas no cuentan (el dinero se regresó); se informan aparte.
      * [gastos]: los del turno; solo restan los pagados del cajón que no estén cancelados.
+     * [cobros]: cuotas y rentas del turno; los cancelados no cuentan, los de efectivo suman al cajón.
      */
-    fun calcular(fondoCent: Long, ventas: List<VentaGuardada>, gastos: List<Gasto> = emptyList()): Corte {
+    fun calcular(
+        fondoCent: Long,
+        ventas: List<VentaGuardada>,
+        gastos: List<Gasto> = emptyList(),
+        cobros: List<Cobro> = emptyList(),
+    ): Corte {
+        val cobrosOk = cobros.filterNot { it.cancelado }
         val ok = ventas.filterNot { it.cancelada }
         val salidas = gastos.filter { !it.cancelado && it.pago == PagoGasto.Caja }
         val canceladas = ventas.filter { it.cancelada }
@@ -353,6 +369,9 @@ object CorteCaja {
             canceladasCent = canceladas.sumOf { it.totalCent },
             salidas = salidas.size,
             salidasCent = salidas.sumOf { it.montoCent },
+            cobros = cobrosOk.size,
+            cobrosCent = cobrosOk.sumOf { it.montoCent },
+            cobrosEfectivoCent = cobrosOk.filter { it.metodo == MetodoPago.Efectivo.value }.sumOf { it.montoCent },
         )
     }
 

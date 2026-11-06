@@ -69,6 +69,9 @@ import com.blacklabs.cantera.admin.ui.escuela.EscuelaScreen
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.RequestQuote
+import androidx.compose.material.icons.outlined.RequestQuote
+import com.blacklabs.cantera.admin.ui.cobros.CobrosScreen
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ModalBottomSheet
@@ -117,6 +120,8 @@ enum class Seccion(
     Partidos("Partidos", Icons.Outlined.SportsSoccer, Icons.Filled.SportsSoccer, setOf(Rol.Admin, Rol.Arbitro)),
     /** Punto de venta. Para el cajero es solo la caja (y se llama así). */
     Tienda("Tienda", Icons.Outlined.PointOfSale, Icons.Filled.PointOfSale, setOf(Rol.Admin, Rol.Cajero)),
+    /** Cuotas de los equipos de liga y rentas de cancha (ver COBROS.md). */
+    Cobros("Cobros", Icons.Outlined.RequestQuote, Icons.Filled.RequestQuote, setOf(Rol.Admin, Rol.Cajero)),
     /** Escuelita de fútbol: alumnos y pagos mensuales. */
     Escuela("Escuela", Icons.Outlined.School, Icons.Filled.School),
     Jugadores("Jugadores", Icons.Outlined.Groups, Icons.Filled.Groups),
@@ -188,7 +193,7 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
     CompositionLocalProvider(LocalTorneoColores provides colores, LocalCancha provides cancha) {
         val partidoKey = partidoAbierto
         if (partidoKey != null) {
-            MatchScreen(partidoKey = partidoKey, cancha = cancha, onClose = { partidoAbierto = null })
+            MatchScreen(partidoKey = partidoKey, cancha = cancha, usuario = usuario, onClose = { partidoAbierto = null })
             return@CompositionLocalProvider
         }
 
@@ -243,7 +248,7 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
                         when (seccion) {
                             Seccion.Torneos -> TorneosScreen(
                                 onLogout = onLogout,
-                                vm = viewModel(key = "torneos-${cancha.id}") { TorneosViewModel(cancha) },
+                                vm = viewModel(key = "torneos-${cancha.id}") { TorneosViewModel(cancha, usuario) },
                                 programadosPorTorneo = programadosPorTorneo,
                                 onVerJornada = { id ->
                                     torneoFiltro = id
@@ -277,6 +282,7 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
                             Seccion.Jugadores -> JugadoresScreen(onLogout = onLogout)
                             Seccion.Escuela -> EscuelaScreen(usuario = usuario, onLogout = onLogout)
                             Seccion.Tienda -> TiendaScreen(usuario = usuario, onLogout = onLogout)
+                            Seccion.Cobros -> CobrosScreen(usuario = usuario, onLogout = onLogout)
                             Seccion.Cuenta -> CuentaScreen(usuario = usuario, onLogout = onLogout)
                         }
                     }

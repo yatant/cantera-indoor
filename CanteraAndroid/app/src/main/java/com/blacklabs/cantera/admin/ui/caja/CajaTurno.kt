@@ -171,6 +171,7 @@ internal fun CorteDialog(
                         )
                         Fila("Fondo inicial", dinero(corte.fondoCent))
                         Fila("+ Ventas en efectivo", dinero(corte.efectivoCent))
+                        if (corte.cobrosEfectivoCent > 0) Fila("+ Cuotas y rentas en efectivo", dinero(corte.cobrosEfectivoCent))
                         if (corte.salidas > 0) Fila("− Salidas de efectivo (${corte.salidas})", dinero(corte.salidasCent))
                         Fila("= Debe haber", dinero(corte.esperadoEfectivoCent), fuerte = true)
                         Fila("Contado", dinero(contadoCent), fuerte = true)
@@ -179,6 +180,7 @@ internal fun CorteDialog(
                         Fila("Tarjeta", dinero(corte.tarjetaCent))
                         Fila("Transferencia", dinero(corte.transferenciaCent))
                         if (corte.canceladas > 0) Fila("Canceladas (${corte.canceladas}, no cuentan)", dinero(corte.canceladasCent))
+                        if (corte.cobros > 0) Fila("Cuotas y rentas (${corte.cobros}, todas las formas)", dinero(corte.cobrosCent))
                         OutlinedTextField(
                             value = nota,
                             onValueChange = { nota = it.take(300) },

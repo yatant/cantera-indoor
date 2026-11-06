@@ -93,6 +93,9 @@ private fun TurnoCard(t: Turno) {
                         Dato("Efectivo", dinero(v.efectivoCent), Modifier.weight(1f))
                         Dato("Tarjeta / transf.", dinero(v.tarjetaCent + v.transferenciaCent), Modifier.weight(1f))
                     }
+                    if (v.cobros > 0) {
+                        Text("${v.cobros} cobros de cuotas y rentas por ${dinero(v.cobrosCent)} (${dinero(v.cobrosEfectivoCent)} en efectivo, ya sumados a lo que debía haber)", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                    }
                     if (v.salidas > 0) {
                         Text("${v.salidas} salidas de efectivo por ${dinero(v.salidasCent)} (ya restadas de lo que debía haber)", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
                     }

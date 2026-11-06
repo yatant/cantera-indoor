@@ -26,6 +26,21 @@ const movimientosRef = collection(db, 'pos_movimientos');
 const turnosRef = collection(db, 'pos_turnos');
 const gastosRef = collection(db, 'pos_gastos');
 const personalRef = collection(db, 'pos_personal');
+const bitacoraRef = collection(db, 'bitacora');
+const dineroTxt = (c) => '$' + (c / 100).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/**
+ * Entrada de la bitácora (`bitacora/{id}`) dentro de la misma transacción o batch que la acción.
+ * Mismos campos que Bitacora.kt de la app; las reglas exigen exactamente estos.
+ */
+function bitacora(escritor, usuario, accion, detalle, ref = '') {
+    escritor.set(doc(bitacoraRef), {
+        fecha: serverTimestamp(), uid: usuario.uid, nombre: (usuario.nombre || '').slice(0, 60),
+        accion, detalle: String(detalle).trim().slice(0, 500), ref: ref.slice(0, 200),
+    });
+}
+const conMotivo = (m) => (m || '').trim() ? '. Motivo: ' + m.trim() : '';
+
 const resumenRef = (tipo, id) => doc(db, tipo === 'diario' ? 'pos_resumen_diario' : 'pos_resumen_mensual', id);
 
 // ---------- Sesión ----------
@@ -103,6 +118,11 @@ export async function moverInventario(productoId, tipo, cantidad, nota, usuario,
         if (tipo === 'entrada' && costoCent != null) cambios.costoCent = costoCent;
         tx.update(ref, cambios);
         tx.set(doc(movimientosRef), movimiento(productoId, p.nombre, tipo, delta, antes, antes + delta, nota, usuario, costoCent));
+        // Mermas y ajustes quedan en la bitácora (las entradas son compras normales)
+        if (tipo === 'merma' || tipo === 'ajuste') {
+            const etiqueta = tipo === 'merma' ? 'Merma' : 'Ajuste';
+            bitacora(tx, usuario, 'inventario', `${etiqueta} de ${p.nombre}: ${antes} → ${antes + delta}${(nota || '').trim() ? '. ' + nota.trim() : ''}`, 'pos_productos/' + productoId);
+        }
     });
 }
 
@@ -142,6 +162,9 @@ export async function cancelarVenta(ventaId, motivo, usuario) {
         const porProducto = {};
         for (const it of v.items) porProducto[it.productoId] = (porProducto[it.productoId] || 0) + it.cantidad;
         for (const [id, cant] of Object.entries(porProducto)) tx.update(doc(productosRef, id), { stock: increment(cant) });
+        const hora = (v.fechaLocal || '').slice(11, 16);
+        bitacora(tx, usuario, 'venta_cancelada',
+            `Ticket ${ventaId.slice(0, 8)} de ${v.cajeroNombre} por ${dineroTxt(v.totalCent)} (${v.dia} ${hora})${conMotivo(motivo)}`, 'pos_ventas/' + ventaId);
     });
 }
 
@@ -217,10 +240,16 @@ export async function registrarGasto(g, usuario) {
     await setDoc(doc(gastosRef), datos);
 }
 
-/** Los gastos no se borran: se cancelan y dejan de contar. */
-export const cancelarGasto = (id, motivo, usuario) => updateDoc(doc(gastosRef, id), {
-    estado: 'cancelado', canceladoPor: usuario.uid, canceladoEn: serverTimestamp(), motivoCancelacion: (motivo || '').trim(),
-});
+/** Los gastos no se borran: se cancelan y dejan de contar (queda en la bitácora). [g]: el gasto con su id. */
+export async function cancelarGasto(g, motivo, usuario) {
+    const batch = writeBatch(db);
+    batch.update(doc(gastosRef, g.id), {
+        estado: 'cancelado', canceladoPor: usuario.uid, canceladoEn: serverTimestamp(), motivoCancelacion: (motivo || '').trim(),
+    });
+    bitacora(batch, usuario, 'gasto_cancelado',
+        `${g.descripcion || g.categoria} por ${dineroTxt(g.montoCent)} (${g.dia}, registró ${g.registradoNombre || '—'})${conMotivo(motivo)}`, 'pos_gastos/' + g.id);
+    await batch.commit();
+}
 
 export function escucharPersonal(cb, onError) {
     return onSnapshot(personalRef, (snap) => cb(conId(snap).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))), onError);

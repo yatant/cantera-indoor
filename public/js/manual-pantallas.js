@@ -6,12 +6,12 @@
 
 const SECCIONES = {
     Torneos: 'fa-trophy', Jornada: 'fa-calendar-days', Partidos: 'fa-futbol', Tienda: 'fa-cash-register',
-    Caja: 'fa-cash-register', Escuela: 'fa-graduation-cap', Jugadores: 'fa-users', Cuenta: 'fa-circle-user', Más: 'fa-ellipsis',
+    Caja: 'fa-cash-register', Cobros: 'fa-file-invoice-dollar', Escuela: 'fa-graduation-cap', Jugadores: 'fa-users', Cuenta: 'fa-circle-user', Más: 'fa-ellipsis',
 };
 const BARRA = {
     admin: ['Torneos', 'Jornada', 'Partidos', 'Tienda', 'Más'],
     arbitro: ['Partidos', 'Cuenta'],
-    cajero: ['Caja', 'Cuenta'],
+    cajero: ['Caja', 'Cobros', 'Cuenta'],
 };
 const NOMBRE_ROL = { admin: 'Administrador', arbitro: 'Árbitro', cajero: 'Cajero' };
 

@@ -370,6 +370,27 @@ private fun DetalleAlumno(
                         (if (s.pago.nota.isNotBlank()) "\n${s.pago.nota}" else ""),
                     style = MaterialTheme.typography.bodyMedium,
                 )
+                val context = androidx.compose.ui.platform.LocalContext.current
+                OutlinedButton(
+                    onClick = {
+                        val p = s.pago
+                        com.blacklabs.cantera.admin.ui.components.compartirRecibo(
+                            context,
+                            com.blacklabs.cantera.admin.ui.components.Recibo(
+                                // Folio estable: mes + alumno (un pago por alumno y mes)
+                                folio = "E${mes.toString().replace("-", "")}-${a.id.take(4).uppercase()}",
+                                dia = p.fecha, hora = "",
+                                deQuien = a.tutor.ifBlank { a.nombre },
+                                concepto = "Escuelita · ${nombreMes(mes)}",
+                                detalle = if (a.tutor.isNotBlank()) "Alumno: ${a.nombre}" else "",
+                                montoCent = p.montoCent,
+                                metodo = MetodoPago.etiqueta(p.metodo),
+                                recibio = p.registradoPor.ifBlank { "La Cantera Indoor" },
+                            ),
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("Enviar recibo") }
                 if (confirmarQuitar) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("¿Quitar este pago?", modifier = Modifier.weight(1f))

@@ -54,6 +54,7 @@ app/src/main/java/com/blacklabs/cantera/admin/
     ├── caja/                  ← caja del punto de venta (cobrar); ver POS.md en la raíz
     ├── tienda/                ← sección Tienda: caja, estadísticas, ventas, catálogo e inventario
     ├── escuela/               ← escuelita: alumnos y pagos mensuales (ver ESCUELA.md en la raíz)
+    ├── cobros/                ← cuotas de equipos, rentas e historial de cobros (ver COBROS.md en la raíz)
     └── jugadores/             ← colección de jugadores, buscador y alta con año de nacimiento
 ```
 
@@ -91,6 +92,10 @@ Si la app se cierra sola, el reporte llega a **Firebase Console → Crashlytics*
 ## Punto de venta
 
 La sección **Tienda** tiene la caja para cobrar y, para administradores, estadísticas, ventas, catálogo e inventario (lo mismo que la web `/pos`). El rol `cajero` solo ve la caja y Cuenta. Detalles, colecciones y resúmenes en [`POS.md`](../POS.md).
+
+## Cobros, rentas y bitácora
+
+Sección **Cobros** (admin y cajero): estado de cuenta de cada equipo, rentas de cancha e historial. **Tienda → Resultados** (admin) muestra el estado de resultados del mes y **Cuenta → Bitácora** (admin) las acciones sensibles. Lógica en `domain/CobranzaEquipos.kt`, `AgendaRentas.kt`, `Elegibilidad.kt` y `EstadoResultados.kt`; datos en `data/Cobros.kt`, `Rentas.kt`, `Bitacora.kt` y `CobrosRepository.kt`. Recibos: `ui/components/Recibo.kt` (imagen compartida con FileProvider). Detalles en [`COBROS.md`](../COBROS.md).
 
 ## Jugadores
 
