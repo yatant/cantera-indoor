@@ -2,10 +2,10 @@
 
 | Parte | Dónde | Quién la usa |
 |---|---|---|
-| **Caja** (cobrar) | App Android, sección **Caja** (`CanteraAndroid/…/ui/caja/`) | Cajero y admin |
-| **Estadísticas, ventas, catálogo, inventario** | Web `/pos` (`public/pos/`, `public/js/pos/`) | Solo admin |
+| **Caja** (cobrar) | App Android, sección **Tienda → Caja** (`CanteraAndroid/…/ui/caja/`) | Cajero y admin |
+| **Estadísticas, ventas, catálogo, inventario** | App Android, sección **Tienda** (`…/ui/tienda/`), y web `/pos` (`public/pos/`, `public/js/pos/`) | Solo admin |
 
-**Rol nuevo: `cajero`.** Se da de alta desde la app: Cuenta → Usuarios → Nuevo → Cajero. En la app solo ve Caja y Cuenta, y no descarga torneos, jornada ni jugadores. En la web `/pos` no entra: esa página es solo para administradores.
+**Rol nuevo: `cajero`.** Se da de alta desde la app: Cuenta → Usuarios → Nuevo → Cajero. En la app solo ve Caja (sin las demás pestañas de la Tienda) y Cuenta, y no descarga torneos, jornada ni jugadores. En la web `/pos` no entra: esa página es solo para administradores.
 
 ## Colecciones de Firestore
 
@@ -48,7 +48,7 @@ Sumar 30 contadores en el mismo documento cuesta **1 escritura**. Cada venta cue
 
 `firestore.indexes.json` excluye de los índices los mapas de contadores y los `items` de cada venta: nunca se buscan por ahí, y así ocupan menos espacio.
 
-**Cancelar** (web → Ventas, solo admin): en una transacción marca el ticket como `cancelada`, resta del resumen de su día y su mes exactamente lo que sumó, cuenta la cancelación y regresa el stock. El cálculo de lo que suma una venta está duplicado en `data/Pos.kt` (`ResumenPos`) y `public/js/pos/pos-resumen.js` (`deltasVenta`): si cambias uno, cambia el otro.
+**Cancelar** (web → Ventas, solo admin): en una transacción marca el ticket como `cancelada`, resta del resumen de su día y su mes exactamente lo que sumó, cuenta la cancelación y regresa el stock. El cálculo de lo que suma una venta está duplicado en `data/Pos.kt` (`ResumenPos`, y las estadísticas en `domain/EstadisticasPos.kt`) y `public/js/pos/pos-resumen.js` (`deltasVenta`): si cambias uno, cambia el otro.
 
 Si un resumen se desajusta, las ventas de ese día son la fuente de verdad y se puede recalcular a partir de ellas.
 

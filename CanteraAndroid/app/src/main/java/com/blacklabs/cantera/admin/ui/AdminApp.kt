@@ -64,7 +64,15 @@ import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.filled.PointOfSale
 import androidx.compose.material.icons.outlined.PointOfSale
-import com.blacklabs.cantera.admin.ui.caja.CajaScreen
+import com.blacklabs.cantera.admin.ui.tienda.TiendaScreen
+import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import com.blacklabs.cantera.admin.data.Rol
 import com.blacklabs.cantera.admin.data.TorneoStatus
 import com.blacklabs.cantera.admin.data.Usuario
@@ -104,16 +112,22 @@ enum class Seccion(
     Torneos("Torneos", Icons.Outlined.EmojiEvents, Icons.Filled.EmojiEvents),
     Jornada("Jornada", Icons.Outlined.CalendarMonth, Icons.Filled.CalendarMonth),
     Partidos("Partidos", Icons.Outlined.SportsSoccer, Icons.Filled.SportsSoccer, setOf(Rol.Admin, Rol.Arbitro)),
+    /** Punto de venta. Para el cajero es solo la caja (y se llama así). */
+    Tienda("Tienda", Icons.Outlined.PointOfSale, Icons.Filled.PointOfSale, setOf(Rol.Admin, Rol.Cajero)),
     Jugadores("Jugadores", Icons.Outlined.Groups, Icons.Filled.Groups),
-    Caja("Caja", Icons.Outlined.PointOfSale, Icons.Filled.PointOfSale, setOf(Rol.Admin, Rol.Cajero)),
     Cuenta("Cuenta", Icons.Outlined.AccountCircle, Icons.Filled.AccountCircle, Rol.entries.toSet()),
     ;
 
-    /** Jugadores, Caja y Cuenta son de todas las canchas: ahí no va el selector. */
-    val conCancha get() = this != Jugadores && this != Caja && this != Cuenta
+    /** Jugadores, Tienda y Cuenta son de todas las canchas: ahí no va el selector. */
+    val conCancha get() = this != Jugadores && this != Tienda && this != Cuenta
+
+    fun etiqueta(rol: Rol) = if (this == Tienda && rol == Rol.Cajero) "Caja" else label
 
     companion object {
         fun para(rol: Rol) = entries.filter { rol in it.roles }
+
+        /** En teléfonos la barra inferior muestra a lo más 5 botones; si hay más, los últimos van en "Más". */
+        const val MAX_BARRA = 5
     }
 }
 
@@ -124,6 +138,7 @@ enum class Seccion(
  * Aquí vive el estado que comparten las pestañas para que todo se mueva junto:
  * el día elegido (Jornada y Partidos), el torneo resaltado en Jornada y los colores de cada torneo.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
     val secciones = Seccion.para(usuario.rol)
@@ -131,6 +146,7 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
     // Si le cambian el rol con la app abierta, cae en una pestaña que sí puede ver
     val seccion = seccionGuardada.takeIf { it in secciones } ?: secciones.first()
     val esAdmin = usuario.esAdmin
+    var verMas by remember { mutableStateOf(false) }
     // El cajero solo ve la caja: no se descargan torneos, jornada ni jugadores
     val veLiga = usuario.rol != Rol.Cajero
     // Clave del partido abierto en el marcador ("Lunes-15:00"); sobrevive a la rotación.
@@ -173,10 +189,15 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
 
         val layoutType = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(currentWindowAdaptiveInfo())
 
+        // Teléfono: barra inferior con 4 secciones + "Más" (el resto, en una hoja). Tablet: riel con todas.
+        val conMas = layoutType == NavigationSuiteType.NavigationBar && secciones.size > Seccion.MAX_BARRA
+        val enBarra = if (conMas) secciones.take(Seccion.MAX_BARRA - 1) else secciones
+        val enMas = secciones - enBarra.toSet()
+
         NavigationSuiteScaffold(
             layoutType = layoutType,
             navigationSuiteItems = {
-                secciones.forEach { s ->
+                enBarra.forEach { s ->
                     item(
                         selected = s == seccion,
                         onClick = { seccionGuardada = s },
@@ -189,7 +210,17 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
                                 Icon(if (s == seccion) s.iconSelected else s.icon, contentDescription = null)
                             }
                         },
-                        label = { Text(s.label) },
+                        label = { Text(s.etiqueta(usuario.rol), maxLines = 1) },
+                    )
+                }
+                if (enMas.isNotEmpty()) {
+                    val dentro = seccion in enMas
+                    item(
+                        selected = dentro,
+                        onClick = { verMas = true },
+                        icon = { Icon(if (dentro) seccion.iconSelected else Icons.Filled.MoreHoriz, contentDescription = null) },
+                        // Si la sección abierta está en "Más", el botón muestra su nombre
+                        label = { Text(if (dentro) seccion.etiqueta(usuario.rol) else "Más", maxLines = 1) },
                     )
                 }
             },
@@ -239,9 +270,26 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
                                 vm = viewModel(key = "partidos-${cancha.id}") { PartidosViewModel(cancha) },
                             )
                             Seccion.Jugadores -> JugadoresScreen(onLogout = onLogout)
-                            Seccion.Caja -> CajaScreen(usuario = usuario, onLogout = onLogout)
+                            Seccion.Tienda -> TiendaScreen(usuario = usuario, onLogout = onLogout)
                             Seccion.Cuenta -> CuentaScreen(usuario = usuario, onLogout = onLogout)
                         }
+                    }
+                }
+            }
+        }
+
+        if (verMas && enMas.isNotEmpty()) {
+            ModalBottomSheet(onDismissRequest = { verMas = false }) {
+                Column(Modifier.navigationBarsPadding().padding(bottom = 16.dp)) {
+                    enMas.forEach { s ->
+                        ListItem(
+                            headlineContent = { Text(s.etiqueta(usuario.rol)) },
+                            leadingContent = { Icon(if (s == seccion) s.iconSelected else s.icon, contentDescription = null) },
+                            modifier = Modifier.clickable {
+                                seccionGuardada = s
+                                verMas = false
+                            },
+                        )
                     }
                 }
             }

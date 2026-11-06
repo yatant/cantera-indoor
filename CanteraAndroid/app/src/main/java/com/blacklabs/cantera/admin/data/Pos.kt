@@ -42,6 +42,25 @@ enum class MetodoPago(val value: String, val label: String) {
     Efectivo("efectivo", "Efectivo"),
     Tarjeta("tarjeta", "Tarjeta"),
     Transferencia("transferencia", "Transferencia"),
+    ;
+
+    companion object {
+        fun etiqueta(value: String) = entries.firstOrNull { it.value == value }?.label ?: value
+    }
+}
+
+/** Lo que necesitan los resúmenes de una venta, sea nueva (por cobrar) o ya guardada (al cancelarla). */
+interface DatosVenta {
+    val items: List<ItemVenta>
+    val metodoValue: String
+    val cajeroId: String
+    val cajeroNombre: String
+    val dia: String
+    val hora: Int
+    val diaSemana: Int
+    val totalCent: Long
+    val costoCent: Long
+    val unidades: Long
 }
 
 /** Renglón del ticket. Guarda nombre, precio y costo del momento de la venta (pueden cambiar después). */
@@ -64,28 +83,29 @@ data class ItemVenta(
 
 /** Venta por registrar. [momento] es la hora del dispositivo: define el día, la hora y el mes de las estadísticas. */
 data class VentaNueva(
-    val items: List<ItemVenta>,
+    override val items: List<ItemVenta>,
     val metodo: MetodoPago,
-    val cajeroId: String,
-    val cajeroNombre: String,
+    override val cajeroId: String,
+    override val cajeroNombre: String,
     val momento: LocalDateTime,
     /** Con cuánto pagó el cliente (solo efectivo). */
     val pagoConCent: Long? = null,
-) {
-    val totalCent get() = items.sumOf { it.subtotalCent }
-    val costoCent get() = items.sumOf { it.costoTotalCent }
-    val unidades get() = items.sumOf { it.cantidad }
+) : DatosVenta {
+    override val metodoValue get() = metodo.value
+    override val totalCent get() = items.sumOf { it.subtotalCent }
+    override val costoCent get() = items.sumOf { it.costoTotalCent }
+    override val unidades get() = items.sumOf { it.cantidad }
     val cambioCent get() = pagoConCent?.let { (it - totalCent).coerceAtLeast(0) }
 
     /** "2026-11-06": id del resumen diario. */
-    val dia: String get() = momento.format(DateTimeFormatter.ISO_LOCAL_DATE)
+    override val dia: String get() = momento.format(DateTimeFormatter.ISO_LOCAL_DATE)
 
     /** "2026-11": id del resumen mensual. */
     val mes: String get() = dia.substring(0, 7)
-    val hora get() = momento.hour
+    override val hora get() = momento.hour
 
     /** 0 = domingo … 6 = sábado (igual que `Date.getDay()` en la web). */
-    val diaSemana get() = momento.dayOfWeek.value % 7
+    override val diaSemana get() = momento.dayOfWeek.value % 7
 
     /** Documento `pos_ventas/{id}` (sin `fecha`, que pone el servidor). */
     fun toMap(): Map<String, Any?> = buildMap {
@@ -118,9 +138,9 @@ data class VentaNueva(
  */
 object ResumenPos {
 
-    fun diario(v: VentaNueva, signo: Int = 1): Map<String, Any> = comunes(v, signo)
+    fun diario(v: DatosVenta, signo: Int = 1): Map<String, Any> = comunes(v, signo)
 
-    fun mensual(v: VentaNueva, signo: Int = 1): Map<String, Any> {
+    fun mensual(v: DatosVenta, signo: Int = 1): Map<String, Any> {
         val s = signo.toLong()
         val par = mapOf("cent" to s * v.totalCent, "tickets" to s)
         return comunes(v, signo) + mapOf(
@@ -130,7 +150,7 @@ object ResumenPos {
         )
     }
 
-    private fun comunes(v: VentaNueva, signo: Int): Map<String, Any> {
+    private fun comunes(v: DatosVenta, signo: Int): Map<String, Any> {
         val s = signo.toLong()
         val par = mapOf("cent" to s * v.totalCent, "tickets" to s)
         val productos = v.items.groupBy { it.productoId }.mapValues { (_, items) ->
@@ -150,7 +170,7 @@ object ResumenPos {
             "ventasCent" to s * v.totalCent,
             "costoCent" to s * v.costoCent,
             "unidades" to s * v.unidades,
-            "metodos" to mapOf(v.metodo.value to par),
+            "metodos" to mapOf(v.metodoValue to par),
             "horas" to mapOf("${v.hora}" to par),
             "productos" to productos,
             "categorias" to categorias,
@@ -158,6 +178,101 @@ object ResumenPos {
         )
     }
 }
+
+/** Venta ya guardada (`pos_ventas/{id}`), para la lista de ventas y para cancelarla. */
+data class VentaGuardada(
+    val id: String,
+    override val items: List<ItemVenta>,
+    override val metodoValue: String,
+    override val cajeroId: String,
+    override val cajeroNombre: String,
+    override val dia: String,
+    val mes: String,
+    override val hora: Int,
+    override val diaSemana: Int,
+    override val totalCent: Long,
+    override val costoCent: Long,
+    override val unidades: Long,
+    val estado: String,
+    /** "13:40" (hora del dispositivo que cobró). */
+    val horaTexto: String,
+    val pagoConCent: Long? = null,
+    val cambioCent: Long? = null,
+    val motivoCancelacion: String = "",
+) : DatosVenta {
+    val cancelada get() = estado != "ok"
+}
+
+private fun Any?.aLong() = (this as? Number)?.toLong() ?: 0L
+
+fun ventaFrom(id: String, d: Map<String, Any?>): VentaGuardada {
+    val fechaLocal = d["fechaLocal"] as? String ?: ""
+    return VentaGuardada(
+        id = id,
+        items = (d["items"] as? List<*>).orEmpty().mapNotNull { it as? Map<*, *> }.map { m ->
+            ItemVenta(
+                productoId = m["productoId"] as? String ?: "",
+                nombre = m["nombre"] as? String ?: "",
+                categoria = (m["categoria"] as? String)?.takeIf { it.isNotBlank() } ?: SIN_CATEGORIA,
+                cantidad = m["cantidad"].aLong(),
+                precioCent = m["precioCent"].aLong(),
+                costoCent = m["costoCent"].aLong(),
+            )
+        },
+        metodoValue = d["metodo"] as? String ?: "",
+        cajeroId = d["cajeroId"] as? String ?: "",
+        cajeroNombre = d["cajeroNombre"] as? String ?: "",
+        dia = d["dia"] as? String ?: "",
+        mes = d["mes"] as? String ?: "",
+        hora = d["hora"].aLong().toInt(),
+        diaSemana = d["diaSemana"].aLong().toInt(),
+        totalCent = d["totalCent"].aLong(),
+        costoCent = d["costoCent"].aLong(),
+        unidades = d["unidades"].aLong(),
+        estado = d["estado"] as? String ?: "ok",
+        horaTexto = fechaLocal.substringAfter('T', "").take(5),
+        pagoConCent = (d["pagoConCent"] as? Number)?.toLong(),
+        cambioCent = (d["cambioCent"] as? Number)?.toLong(),
+        motivoCancelacion = d["motivoCancelacion"] as? String ?: "",
+    )
+}
+
+enum class TipoMovimiento(val value: String, val label: String) {
+    Entrada("entrada", "Entrada"),
+    Merma("merma", "Merma"),
+    Ajuste("ajuste", "Ajuste"),
+    Inicial("inicial", "Inicial"),
+    ;
+
+    companion object {
+        fun etiqueta(value: String) = entries.firstOrNull { it.value == value }?.label ?: value
+    }
+}
+
+/** Entrada, merma o ajuste de inventario (`pos_movimientos/{id}`). [cantidad] es el cambio (+/−). */
+data class Movimiento(
+    val id: String,
+    val nombre: String,
+    val tipo: String,
+    val cantidad: Long,
+    val stockAntes: Long,
+    val stockDespues: Long,
+    val nota: String,
+    val usuarioNombre: String,
+    val fecha: java.util.Date?,
+)
+
+fun movimientoFrom(id: String, d: Map<String, Any?>) = Movimiento(
+    id = id,
+    nombre = d["nombre"] as? String ?: "",
+    tipo = d["tipo"] as? String ?: "",
+    cantidad = d["cantidad"].aLong(),
+    stockAntes = d["stockAntes"].aLong(),
+    stockDespues = d["stockDespues"].aLong(),
+    nota = d["nota"] as? String ?: "",
+    usuarioNombre = d["usuarioNombre"] as? String ?: "",
+    fecha = (d["fecha"] as? com.google.firebase.Timestamp)?.toDate(),
+)
 
 private val formatoDinero: NumberFormat = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("es-MX"))
 

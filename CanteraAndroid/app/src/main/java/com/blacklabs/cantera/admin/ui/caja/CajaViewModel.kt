@@ -61,7 +61,7 @@ class CajaViewModel(
 
     init {
         viewModelScope.launch {
-            repo.catalogo()
+            repo.catalogo
                 .catch { e ->
                     _state.update { it.copy(cargando = false) }
                     _mensajes.emit("No se pudo cargar el catálogo: ${mensajeDeError(e)}")
@@ -69,11 +69,12 @@ class CajaViewModel(
                 .collect { cat ->
                     _state.update { s ->
                         // Si cambia un precio en la web, el carrito usa el nuevo; si se desactiva un producto, sale del carrito
-                        val porId = cat.productos.associateBy { it.id }
+                        val activos = cat.productos.filter { it.activo }
+                        val porId = activos.associateBy { it.id }
                         s.copy(
                             cargando = false,
                             sinConexion = !cat.delServidor,
-                            productos = cat.productos,
+                            productos = activos,
                             carrito = s.carrito.mapNotNull { l -> porId[l.producto.id]?.let { l.copy(producto = it) } },
                         )
                     }

@@ -46,16 +46,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -81,26 +78,25 @@ import com.blacklabs.cantera.admin.data.Producto
 import com.blacklabs.cantera.admin.data.Usuario
 import com.blacklabs.cantera.admin.data.dinero
 import com.blacklabs.cantera.admin.data.parseCentavos
-import com.blacklabs.cantera.admin.ui.components.AccountMenu
 import com.blacklabs.cantera.admin.ui.components.EmptyState
 import com.blacklabs.cantera.admin.ui.components.LoadingBox
 import com.blacklabs.cantera.admin.ui.components.WidthClass
 import com.blacklabs.cantera.admin.ui.components.widthClassOf
-import com.blacklabs.cantera.admin.ui.theme.TeamNameStyle
 
 /**
- * Caja del punto de venta: buscar o escanear productos, armar el carrito y cobrar.
- * Tablet: catálogo y carrito lado a lado. Teléfono: catálogo con barra del carrito abajo.
+ * Caja del punto de venta: buscar o escanear productos, armar el ticket y cobrar.
+ * Tablet: catálogo y ticket lado a lado. Teléfono: catálogo con barra del ticket abajo.
+ * Va dentro de la sección Tienda (que pone la barra superior y los avisos en [snackbar]).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CajaScreen(
+fun CajaContenido(
     usuario: Usuario,
-    onLogout: () -> Unit,
+    snackbar: SnackbarHostState,
+    modifier: Modifier = Modifier,
     vm: CajaViewModel = viewModel(key = "caja-${usuario.uid}") { CajaViewModel(usuario) },
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
-    val snackbar = remember { SnackbarHostState() }
     var texto by rememberSaveable { mutableStateOf("") }
     var categoria by rememberSaveable { mutableStateOf<String?>(null) }
     var cobrar by remember { mutableStateOf(false) }
@@ -109,59 +105,38 @@ fun CajaScreen(
 
     LaunchedEffect(Unit) { vm.mensajes.collect { snackbar.showSnackbar(it) } }
 
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbar) },
-        topBar = {
-            TopAppBar(
-                title = { Text("CAJA", style = MaterialTheme.typography.titleLarge.merge(TeamNameStyle)) },
-                actions = {
-                    if (state.sinConexion && !state.cargando) {
-                        Icon(Icons.Default.CloudOff, "Sin conexión", tint = MaterialTheme.colorScheme.error)
-                    }
-                    if (state.turnoTickets > 0) {
-                        Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(horizontal = 12.dp)) {
-                            Text("${state.turnoTickets} VENTAS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(dinero(state.turnoCent), style = MaterialTheme.typography.titleSmall)
-                        }
-                    }
-                    AccountMenu(onLogout)
-                },
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val ancho = widthClassOf(maxWidth) != WidthClass.Compact
+        val panelAncho = if (maxWidth > 1000.dp) 400.dp else 340.dp
+        val catalogo = @Composable { mod: Modifier ->
+            Catalogo(
+                state = state,
+                texto = texto,
+                onTexto = { texto = it },
+                categoria = categoria,
+                onCategoria = { categoria = it },
+                onEnter = { if (vm.enter(texto, categoria)) texto = "" },
+                onAgregar = vm::agregar,
+                buscador = buscador,
+                modifier = mod,
             )
-        },
-    ) { padding ->
-        BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
-            val ancho = widthClassOf(maxWidth) != WidthClass.Compact
-            val panelAncho = if (maxWidth > 1000.dp) 400.dp else 340.dp
-            val catalogo = @Composable { mod: Modifier ->
-                Catalogo(
+        }
+        when {
+            state.cargando -> LoadingBox(message = "Cargando catálogo…")
+            ancho -> Row(Modifier.fillMaxSize()) {
+                catalogo(Modifier.weight(1f).fillMaxHeight())
+                VerticalDivider()
+                PanelCarrito(
                     state = state,
-                    texto = texto,
-                    onTexto = { texto = it },
-                    categoria = categoria,
-                    onCategoria = { categoria = it },
-                    onEnter = { if (vm.enter(texto, categoria)) texto = "" },
-                    onAgregar = vm::agregar,
-                    buscador = buscador,
-                    modifier = mod,
+                    onCantidad = vm::cambiarCantidad,
+                    onVaciar = vm::vaciar,
+                    onCobrar = { cobrar = true },
+                    modifier = Modifier.width(panelAncho).fillMaxHeight(),
                 )
             }
-            when {
-                state.cargando -> LoadingBox(message = "Cargando catálogo…")
-                ancho -> Row(Modifier.fillMaxSize()) {
-                    catalogo(Modifier.weight(1f).fillMaxHeight())
-                    VerticalDivider()
-                    PanelCarrito(
-                        state = state,
-                        onCantidad = vm::cambiarCantidad,
-                        onVaciar = vm::vaciar,
-                        onCobrar = { cobrar = true },
-                        modifier = Modifier.width(panelAncho).fillMaxHeight(),
-                    )
-                }
-                else -> Column(Modifier.fillMaxSize()) {
-                    catalogo(Modifier.weight(1f))
-                    BarraCarrito(state, onVer = { verCarrito = true }, onCobrar = { cobrar = true })
-                }
+            else -> Column(Modifier.fillMaxSize()) {
+                catalogo(Modifier.weight(1f))
+                BarraCarrito(state, onVer = { verCarrito = true }, onCobrar = { cobrar = true })
             }
         }
     }
@@ -207,6 +182,26 @@ private fun Catalogo(
 ) {
     val lista = remember(state.productos, texto, categoria) { state.filtrar(texto, categoria) }
     Column(modifier) {
+        if (state.sinConexion || state.turnoTickets > 0) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (state.sinConexion) {
+                    Icon(Icons.Default.CloudOff, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error)
+                    Text(
+                        "SIN CONEXIÓN · LAS VENTAS SE SUBEN SOLAS",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(start = 6.dp).weight(1f),
+                    )
+                } else Spacer(Modifier.weight(1f))
+                if (state.turnoTickets > 0) {
+                    Text(
+                        "TURNO: ${state.turnoTickets} VENTAS · ${dinero(state.turnoCent)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
         OutlinedTextField(
             value = texto,
             onValueChange = onTexto,

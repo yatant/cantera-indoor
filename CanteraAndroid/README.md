@@ -22,7 +22,7 @@ Desde la terminal:
 
 | Pantalla | Teléfono | Tablet / plegable |
 |---|---|---|
-| Navegación | Barra inferior | Riel lateral |
+| Navegación | Barra inferior (4 secciones + "Más" con el resto) | Riel lateral con todas |
 | Torneos | Lista → editor | Lista y editor lado a lado; editor en 2 columnas |
 | Jornada | Pestañas por día | Tablero con todos los días + panel de equipos |
 | Marcador | Pestañas Local / Visitante | Ambos equipos lado a lado |
@@ -51,6 +51,7 @@ app/src/main/java/com/blacklabs/cantera/admin/
     ├── jornada/               ← programación semanal
     ├── partidos/              ← partidos del día y marcador en vivo (TV)
     ├── caja/                  ← caja del punto de venta (cobrar); ver POS.md en la raíz
+    ├── tienda/                ← sección Tienda: caja, estadísticas, ventas, catálogo e inventario
     └── jugadores/             ← colección de jugadores, buscador y alta con fecha de nacimiento
 ```
 
@@ -70,7 +71,7 @@ Sin `google-services.json`, la app usa la misma configuración web de `FirebaseC
 
 ## Punto de venta
 
-La sección **Caja** cobra ventas (la ven el admin y el rol `cajero`; el cajero solo ve Caja y Cuenta). Catálogo, inventario y estadísticas se manejan en la web `/pos`. Detalles, colecciones y resúmenes en [`POS.md`](../POS.md).
+La sección **Tienda** tiene la caja para cobrar y, para administradores, estadísticas, ventas, catálogo e inventario (lo mismo que la web `/pos`). El rol `cajero` solo ve la caja y Cuenta. Detalles, colecciones y resúmenes en [`POS.md`](../POS.md).
 
 ## Jugadores
 
