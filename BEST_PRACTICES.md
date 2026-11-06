@@ -89,7 +89,7 @@ domain/         Lógica pura sin Firebase ni Android → fácil de probar
 
 - Vue 3 por CDN, sin build: **fija versiones exactas** de las librerías (`vue@3.5.13`, Font Awesome `6.5.1`, Firebase `10.7.1`). Actualízalas a propósito, no por accidente.
 - Módulos ES compartidos en `public/js/public-index/` y `public/js/pos/`. Evita duplicar entre páginas dentro de la web.
-- **Lógica espejo con Android** (`canchas.js` ↔ `Canchas.kt`, `pos-resumen.js` ↔ `Pos.kt`, `stats-engine.js` ↔ estadísticas): cambia ambos lados en el mismo commit y deja un comentario que apunte al otro archivo.
+- **Lógica espejo con Android** (`canchas.js` ↔ `Canchas.kt`, `pos-resumen.js` ↔ `Pos.kt`, `stats-engine.js` ↔ `TablaPosiciones.kt` y estadísticas): cambia ambos lados en el mismo commit y deja un comentario que apunte al otro archivo.
 - Service worker: si cambias archivos esenciales, sube `VERSION` en `sw.js` para invalidar la caché.
 - La web pública es de **solo lectura**; cualquier escritura nueva desde la web debe pasar por roles y reglas.
 - Prueba en teléfono: la mayoría del público entra desde el celular.

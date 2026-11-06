@@ -13,7 +13,8 @@ import com.blacklabs.cantera.admin.data.TorneoStatus
  * 2. Solo se cruzan equipos del mismo torneo.
  * 3. Cada torneo solo usa sus horarios permitidos.
  * 4. Los equipos con menos partidos jugados tienen prioridad.
- * 5. Se prefieren los cruces que menos se han repetido.
+ * 5. Se prefieren los cruces que menos se han repetido: si alcanzan los horarios se usa una jornada del
+ *    calendario "todos contra todos" (con 12 equipos, 11 jornadas sin repetir rival).
  * 6. Que jueguen la mayor cantidad de equipos, de preferencia una sola vez por semana.
  * 7. Si un equipo se quedaría sin jugar (número impar de equipos), se le da un partido extra contra
  *    un rival que ya juega, siempre que sobre horario. Nadie juega más de 2 veces por semana.
@@ -199,13 +200,14 @@ object JornadaGenerator {
         val elegidos = libres.sortedBy(::pj).take(cantidad * 2).toMutableList()
 
         // Regla 5: armar parejas con el rival menos enfrentado (y de ritmo parecido)
-        val parejas = mutableListOf<Pair<String, String>>()
+        var parejas = mutableListOf<Pair<String, String>>()
         while (elegidos.size >= 2) {
             val a = elegidos.removeAt(0)
             val b = elegidos.minWith(compareBy({ veces(a, it) }, { pj(it) }))
             elegidos.remove(b)
             parejas += a to b
         }
+        var sobrante = elegidos.singleOrNull()
 
         // Mejora: intercambiar rivales entre dos parejas si así se repiten menos cruces
         fun costo(p: Pair<String, String>) = veces(p.first, p.second)
@@ -225,12 +227,21 @@ object JornadaGenerator {
             }
         }
 
+        // Regla 5 (calendario): una jornada del "todos contra todos" evita que, al final de la vuelta,
+        // queden cruces repetidos. Se usa si repite menos cruces que lo anterior (o igual).
+        jornadaRoundRobin(torneo, libres, cantidad, ::veces)?.let { (rr, descansa) ->
+            if (rr.sumOf { veces(it.first, it.second) } <= parejas.sumOf { costo(it) }) {
+                parejas = rr.toMutableList()
+                sobrante = descansa
+            }
+        }
+
         // Los que menos han jugado van primero (y así toman los primeros horarios)
         val ordenadas = parejas.sortedBy { minOf(pj(it.first), pj(it.second)) }
 
         // Regla 7: el que sobró juega contra el rival menos enfrentado que aún no llegue al máximo.
         // Va al último horario del torneo para que el rival descanse entre sus dos partidos.
-        val sobrante = elegidos.singleOrNull() ?: return ordenadas
+        sobrante ?: return ordenadas
         if (ordenadas.size >= cantidad) return ordenadas
         val vecesSemana = vecesEnTablero.toMutableMap()
         ordenadas.forEach { (a, b) ->
@@ -242,5 +253,32 @@ object JornadaGenerator {
             .minWithOrNull(compareBy({ vecesSemana[it] ?: 0 }, { veces(sobrante, it) }, { pj(it) }))
             ?: return ordenadas
         return ordenadas + (sobrante to rival)
+    }
+
+    /**
+     * La jornada del calendario "todos contra todos" (método del círculo, sobre el orden de la lista
+     * del torneo) que menos cruces repite. Con 12 equipos son 11 jornadas en que todos se enfrentan
+     * una vez. Solo aplica si todos los equipos están libres y alcanzan los horarios para la jornada
+     * completa; si no, devuelve null. El segundo valor es el equipo que descansa (número impar).
+     */
+    private fun jornadaRoundRobin(
+        torneo: Torneo,
+        libres: List<String>,
+        cantidad: Int,
+        veces: (String, String) -> Int,
+    ): Pair<List<Pair<String, String>>, String?>? {
+        val equipos = torneo.equipos.map { it.nombre }.distinct()
+        if (equipos.size < 2 || libres.toSet() != equipos.toSet() || cantidad < equipos.size / 2) return null
+        val lista: List<String?> = if (equipos.size % 2 == 0) equipos else equipos + null
+        val n = lista.size
+        val jornadas = (0 until n - 1).map { r ->
+            // El primero se queda fijo y los demás giran r lugares
+            val giro = listOf(lista[0]) + (1 until n).map { lista[1 + (it - 1 + r) % (n - 1)] }
+            val cruces = (0 until n / 2).map { giro[it] to giro[n - 1 - it] }
+            val parejas = cruces.mapNotNull { (a, b) -> if (a != null && b != null) a to b else null }
+            val descansa = cruces.firstNotNullOfOrNull { (a, b) -> if (a == null) b else if (b == null) a else null }
+            parejas to descansa
+        }
+        return jornadas.minBy { (parejas, _) -> parejas.sumOf { veces(it.first, it.second) } }
     }
 }

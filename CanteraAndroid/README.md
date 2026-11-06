@@ -40,6 +40,7 @@ app/src/main/java/com/blacklabs/cantera/admin/
 │   └── PosRepository.kt       ← catálogo y registro de ventas del punto de venta
 ├── domain/
 │   ├── Liguilla.kt            ← iniciar liguilla / avanzar ronda
+│   ├── TablaPosiciones.kt     ← tabla (espejo de stats-engine.js), siembra de la liguilla
 │   ├── EstadisticasTorneo.kt  ← torneos, campeonatos y campeón goleador al cerrar la final
 │   └── JornadaGenerator.kt    ← autogenerador de la jornada
 └── ui/
@@ -109,7 +110,7 @@ La búsqueda tipo `LIKE '%texto%'` se hace en el dispositivo sobre la colección
 
 - La jornada se asigna tocando un horario (en vez de arrastrar), lo cual funciona mejor en pantallas táctiles.
 - Se pueden ver/editar torneos inactivos (filtro "Mostrar inactivos").
-- Se pueden reordenar equipos (el orden define la siembra de la liguilla).
+- Se pueden reordenar equipos; la siembra de la liguilla sale de la tabla de posiciones (`domain/TablaPosiciones.kt`, mismas reglas que la web), no del orden de la lista.
 - Renombrar un equipo cambia también su nombre en los partidos jugados, la liguilla y la jornada de esta semana (`domain/RenombrarEquipos.kt`), así no pierde su historial ni su lugar en la tabla. Los torneos de otras temporadas conservan el nombre anterior.
 - Avisos antes de salir con cambios sin guardar; la jornada no se sobrescribe con datos remotos mientras la editas.
 - Un partido se puede finalizar sin haberlo transmitido en la TV.

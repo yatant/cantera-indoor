@@ -47,14 +47,14 @@ Definidas en `public/js/public-index/canchas.js` y `CanteraAndroid/…/data/Canc
 
 ### Torneos (app)
 - Equipos, plantillas vinculadas a la colección de jugadores, calendario de partidos.
-- Tabla de posiciones, goleadores y liguilla (`domain/Liguilla.kt`): iniciar y avanzar rondas.
+- Tabla de posiciones, goleadores y liguilla (`domain/Liguilla.kt`): iniciar y avanzar rondas. Los clasificados salen de la tabla (`domain/TablaPosiciones.kt`, mismas reglas que la web).
 - Al cerrar la final se suman torneos, campeonatos y campeón goleador a cada jugador (`domain/EstadisticasTorneo.kt`).
 - Renombrar un equipo actualiza partidos, liguilla y jornada (`domain/RenombrarEquipos.kt`).
 - Aviso de tamaño cerca del límite de 1 MiB por documento (`domain/TamanoTorneo.kt`).
 
 ### Jornada semanal (app)
 - Un documento por semana y cancha (`2026-W45`, `2026-W45_f7`).
-- Autogenerador (`domain/JornadaGenerator.kt`): nunca más de 2 partidos por equipo y sin dejar equipos sin jugar.
+- Autogenerador (`domain/JornadaGenerator.kt`): arma un calendario "todos contra todos" (con 12 equipos, 11 jornadas sin repetir rival), nunca más de 2 partidos por equipo y sin dejar equipos sin jugar.
 
 ### Marcador en vivo (app → TV y web)
 - El árbitro lleva goles, faltas y asistencia desde la sección **Partidos**.

@@ -13,6 +13,7 @@ export function ganadorDe(g) {
 
 /**
  * Tabla (3 pts victoria, 2 victoria en shootouts, 1 derrota en shootouts, 0 derrota),
+ * espejo de TablaPosiciones.kt en la app (que la usa para sembrar la liguilla): cambia ambos juntos.
  * goleadores y rachas de un torneo.
  * Los goleadores se agrupan por jugadorId (jugadores de la colección) o por nombre en partidos viejos.
  */
