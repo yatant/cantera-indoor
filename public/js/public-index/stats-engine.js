@@ -13,6 +13,7 @@ export function ganadorDe(g) {
 
 /**
  * Tabla (3 pts victoria, 2 victoria en shootouts, 1 derrota en shootouts, 0 derrota),
+ * espejo de TablaPosiciones.kt en la app (que la usa para sembrar la liguilla): cambia ambos juntos.
  * goleadores y rachas de un torneo.
  * Los goleadores se agrupan por jugadorId (jugadores de la colección) o por nombre en partidos viejos.
  */
@@ -122,4 +123,96 @@ export function cuadroLiguilla(torneo) {
                 }),
             };
         });
+}
+
+// ---------- Historial de un jugador ----------
+
+/** "G", "GS", "PS" o "P" desde el punto de vista de [equipo] (mismas letras que la racha de la tabla). */
+function resultadoPara(g, equipo) {
+    const esLocal = norm(g.local.nombre) === norm(equipo);
+    const pro = golesDe(esLocal ? g.local : g.visitor), contra = golesDe(esLocal ? g.visitor : g.local);
+    if (pro > contra) return 'G';
+    if (pro < contra) return 'P';
+    return norm(g.ganadorShootouts) === norm(equipo) ? 'GS' : 'PS';
+}
+
+/**
+ * Historial de un jugador de la colección en los torneos dados (activos e inactivos):
+ * - porTorneo: equipo, partidos, goles, MVP y si fue campeón o campeón goleador en cada torneo.
+ * - partidos: cada partido que jugó, del más reciente al más viejo.
+ * Los partidos viejos no traen jugadorId: se le reconoce por su nombre en la plantilla del torneo.
+ */
+export function historialJugador(jugadorId, torneos) {
+    const porTorneo = [];
+    const partidos = [];
+    (torneos || []).forEach(t => {
+        const idPorNombre = {};
+        let equipo = null;
+        (t.equipos || []).forEach(eq => (eq.jugadores || []).forEach(j => {
+            if (!idDe(j)) return;
+            idPorNombre[norm(nombreDe(j))] = idDe(j);
+            if (idDe(j) === jugadorId) equipo = eq.nombre;
+        }));
+        const esEl = (j) => j && (j.jugadorId ? j.jugadorId === jugadorId : idPorNombre[norm(j.nombre)] === jugadorId);
+
+        const resumen = { torneoId: t.id, torneo: t.nombre, status: t.status, equipo, pj: 0, goles: 0, mvp: 0, campeon: false, goleador: false, ultimo: null };
+        (t.games || []).forEach(g => {
+            if (!g?.local || !g?.visitor) return;
+            for (const [lado, rival] of [[g.local, g.visitor], [g.visitor, g.local]]) {
+                const j = (lado.jugadores || []).find(esEl);
+                if (!j) continue;
+                const mvp = !!g.mvp && (g.mvp.jugadorId ? g.mvp.jugadorId === jugadorId : norm(g.mvp.nombre) === norm(j.nombre) && norm(g.mvp.equipo) === norm(lado.nombre));
+                resumen.pj++;
+                resumen.goles += j.goles || 0;
+                if (mvp) resumen.mvp++;
+                resumen.equipo ??= lado.nombre;
+                if (!resumen.ultimo || (g.timestamp || '') > resumen.ultimo) resumen.ultimo = g.timestamp || resumen.ultimo;
+                partidos.push({
+                    torneoId: t.id, torneo: t.nombre, timestamp: g.timestamp || null,
+                    equipo: lado.nombre, rival: rival.nombre,
+                    pro: golesDe(lado), contra: golesDe(rival),
+                    resultado: resultadoPara(g, lado.nombre),
+                    goles: j.goles || 0, faltas: j.faltas || 0, mvp,
+                });
+                break;
+            }
+        });
+        if (!resumen.equipo) return; // no jugó ni está inscrito en este torneo
+
+        const campeon = t.configLiguilla?.campeon;
+        resumen.campeon = !!campeon && norm(campeon) === norm(resumen.equipo);
+        // Campeón goleador: solo cuando el torneo ya terminó (como lo suma la app al cerrar la final)
+        if (campeon) {
+            const top = procesarEstadisticas(t.games || [], t.equipos || []).topGoleadores;
+            const max = top[0]?.goles || 0;
+            resumen.goleador = max > 0 && top.some(x => x.goles === max && x.jugadorId === jugadorId);
+        }
+        porTorneo.push(resumen);
+    });
+
+    const activo = (r) => r.status === 'inactivo' ? 0 : 1;
+    porTorneo.sort((a, b) => activo(b) - activo(a) || (b.ultimo || '').localeCompare(a.ultimo || '') || (a.torneo || '').localeCompare(b.torneo || ''));
+    partidos.sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || ''));
+    return { porTorneo, partidos };
+}
+
+/**
+ * Veces que cada jugador fue MVP, contadas desde los partidos guardados ({ jugadorId: n }).
+ * La app solo suma `mvp` a jugadores vinculados en la plantilla; si el MVP jugó con un nombre
+ * sin vincular, aquí se le reconoce por su nombre en las plantillas del torneo (como en su historial).
+ */
+export function mvpPorJugador(torneos) {
+    const cuenta = {};
+    (torneos || []).forEach(t => {
+        const idPorNombre = {};
+        (t.equipos || []).forEach(eq => (eq.jugadores || []).forEach(j => {
+            if (idDe(j)) idPorNombre[norm(nombreDe(j))] = idDe(j);
+        }));
+        (t.games || []).forEach(g => {
+            if (!g?.mvp?.nombre) return;
+            const id = g.mvp.jugadorId || idPorNombre[norm(g.mvp.nombre)];
+            if (id) cuenta[id] = (cuenta[id] || 0) + 1;
+        });
+    });
+    return cuenta;
 }

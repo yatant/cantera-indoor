@@ -89,7 +89,7 @@ domain/         Lógica pura sin Firebase ni Android → fácil de probar
 
 - Vue 3 por CDN, sin build: **fija versiones exactas** de las librerías (`vue@3.5.13`, Font Awesome `6.5.1`, Firebase `10.7.1`). Actualízalas a propósito, no por accidente.
 - Módulos ES compartidos en `public/js/public-index/` y `public/js/pos/`. Evita duplicar entre páginas dentro de la web.
-- **Lógica espejo con Android** (`canchas.js` ↔ `Canchas.kt`, `pos-resumen.js` ↔ `Pos.kt`, `stats-engine.js` ↔ estadísticas): cambia ambos lados en el mismo commit y deja un comentario que apunte al otro archivo.
+- **Lógica espejo con Android** (`canchas.js` ↔ `Canchas.kt`, `pos-resumen.js` ↔ `Pos.kt`, `stats-engine.js` ↔ `TablaPosiciones.kt` y estadísticas): cambia ambos lados en el mismo commit y deja un comentario que apunte al otro archivo.
 - Service worker: si cambias archivos esenciales, sube `VERSION` en `sw.js` para invalidar la caché.
 - La web pública es de **solo lectura**; cualquier escritura nueva desde la web debe pasar por roles y reglas.
 - Prueba en teléfono: la mayoría del público entra desde el celular.
@@ -145,7 +145,12 @@ Después de desplegar, abre la web, la TV y la app y verifica el flujo tocado.
 - **Código:** todo cambio termina en GitHub (`git push`), no solo en la computadora.
 - **Alerta de presupuesto** en Google Cloud Billing para enterarte de cualquier pico.
 - **Monitoreo de uso:** Firebase Console → Firestore → Uso; Google Cloud → Monitoring para detalle por operación.
-- **App Check** (Play Integrity + reCAPTCHA) recomendado para limitar lecturas públicas a la app y al sitio oficiales.
+- **App Check**: cada petición lleva un "pase" que prueba que viene de la app o la web oficiales.
+  - Web: reCAPTCHA Enterprise, clave en `RECAPTCHA_SITE_KEY` (`public/js/firebase-config.js`). Vacía = apagado.
+  - App: Play Integrity en release; token de depuración por teléfono en el APK de prueba (`src/debug/.../AppCheckProveedor.kt`).
+  - La clave incluye `localhost`, así que en local se prueba con reCAPTCHA real (sin token de depuración). **Antes de cambiar la clave, pruébala en localhost**: con reCAPTCHA real un pase fallido no bloquea Firestore, pero el modo depuración de Firebase JS 10.7.1 sí lo deja sin conexión.
+  - Requiere la API de reCAPTCHA Enterprise habilitada en el proyecto `cantera-indoor` (gratis hasta 10,000 verificaciones al mes sin cuenta de pago).
+  - Pasa al modo obligatorio solo cuando las métricas de App Check muestren casi todo verificado y todos los teléfonos tengan la app nueva.
 - Revisa periódicamente quién tiene cuenta activa en **Cuenta → Usuarios** y desactiva a quien ya no trabaja ahí.
 
 ---

@@ -3,6 +3,7 @@ package com.blacklabs.cantera.admin.ui.tienda
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.blacklabs.cantera.admin.data.Movimiento
+import com.blacklabs.cantera.admin.data.ResumenGastos
 import com.blacklabs.cantera.admin.data.PosRepository
 import com.blacklabs.cantera.admin.data.Producto
 import com.blacklabs.cantera.admin.data.TipoMovimiento
@@ -13,6 +14,7 @@ import com.blacklabs.cantera.admin.data.mensajeDeError
 import com.blacklabs.cantera.admin.domain.EstadisticasPos
 import com.blacklabs.cantera.admin.domain.Periodo
 import com.blacklabs.cantera.admin.domain.TipoPeriodo
+import com.blacklabs.cantera.admin.domain.sumarResumenes
 import com.blacklabs.cantera.admin.ui.cuenta.Operacion
 import com.google.firebase.firestore.DocumentSnapshot
 import kotlinx.coroutines.Job
@@ -39,6 +41,9 @@ data class EstadisticasUiState(
     val cargando: Boolean = true,
     val error: String? = null,
     val stats: EstadisticasPos? = null,
+    /** Gastos del periodo y ganancia real (ventas − costo − gastos); null si no se pudieron leer. */
+    val gastos: ResumenGastos.Resumen? = null,
+    val gananciaNetaCent: Long = 0,
 ) {
     val periodo get() = Periodo.de(tipo, fecha)
     val esActual get() = periodo.contiene(LocalDate.now())
@@ -89,11 +94,22 @@ class EstadisticasViewModel(private val repo: PosRepository = PosRepository.inst
             runCatching {
                 val a = async { repo.leerResumenes(p.mensual, p.desde, p.hasta) }
                 val b = async { repo.leerResumenes(p.mensual, p.antDesde, p.antHasta) }
-                a.await() to b.await()
-            }.onSuccess { (a, b) ->
+                // Los gastos son pocos al mes: se leen sueltos. Si fallan, las ventas se muestran igual.
+                val g = async { runCatching { repo.gastosEntre(p.mensual, p.desde, p.hasta) }.getOrNull() }
+                Triple(a.await(), b.await(), g.await())
+            }.onSuccess { (a, b, g) ->
                 docs = a.map { it.id to it.datos }
                 ant = b.map { it.id to it.datos }
-                _state.update { it.copy(cargando = false) }
+                val total = sumarResumenes(docs.map { it.second })
+                val n = { k: String -> (total[k] as? Number)?.toLong() ?: 0L }
+                val gastos = g?.let { ResumenGastos.de(it) }
+                _state.update {
+                    it.copy(
+                        cargando = false,
+                        gastos = gastos,
+                        gananciaNetaCent = ResumenGastos.gananciaNeta(n("ventasCent"), n("costoCent"), gastos?.totalCent ?: 0),
+                    )
+                }
                 recalcular()
             }.onFailure { e ->
                 _state.update { it.copy(cargando = false, error = mensajeDeError(e), stats = null) }

@@ -1,12 +1,15 @@
-// Punto de venta · web de administración (public/pos/): estadísticas, ventas, catálogo e inventario.
+// Punto de venta · web de administración (public/pos/): estadísticas, ventas, cortes, gastos, catálogo e inventario.
 // La caja (cobrar) está en la app Android, sección Caja.
 import {
     enEmulador, escucharSesion, entrar, salir, restablecer, escucharProductos, crearProducto, guardarProducto,
     moverInventario, escucharMovimientos, ventasDelDia, cancelarVenta, leerResumenes,
+    escucharTurnos, escucharTurnosAbiertos, escucharGastosMes, gastosEntre, registrarGasto, cancelarGasto,
+    escucharPersonal, guardarPersonal,
 } from './pos-datos.js';
 import {
     DIAS_SEMANA, MESES, METODOS, SIN_CATEGORIA, dinero, dineroCorto, parseCentavos, centavosATexto,
     isoDia, deIso, sumarDias, periodo, moverPeriodo, sumarResumenes, variacion, aLista,
+    CATEGORIAS_GASTO, PAGOS_GASTO, PERIODICIDADES, resumenGastos,
 } from './pos-resumen.js';
 
 const { createApp, reactive, computed, watch, onMounted } = Vue;
@@ -36,7 +39,9 @@ createApp({
             productos: [],
             cargandoProductos: true,
 
-            stats: { tipo: guardado('pos-periodo', 'dia'), fecha: hoy, cargando: false, docs: [], ant: [], orden: 'unidades', error: '' },
+            stats: { tipo: guardado('pos-periodo', 'dia'), fecha: hoy, cargando: false, docs: [], ant: [], orden: 'unidades', error: '', gastos: null },
+            cortes: { lista: [], cargando: true },
+            gastos: { mes: hoy.slice(0, 7), lista: null, abiertos: [], personal: [], nuevo: null, cancelar: null, verPersonal: false, persona: null },
             ventas: { dia: hoy, lista: [], ultimo: null, hayMas: false, cargando: false, abierta: null, cancelar: null },
             catalogo: { busqueda: '', inactivos: false, editor: null },
             inventario: { busqueda: '', soloBajo: false, movimientos: [], dialogo: null },
@@ -93,6 +98,11 @@ createApp({
                 s.cargandoProductos = false;
             }, (e) => { s.cargandoProductos = false; avisar(msj(e), true); }));
             quitar.push(escucharMovimientos((m) => (s.inventario.movimientos = m), (e) => avisar(msj(e), true)));
+            quitar.push(escucharTurnos((l) => { s.cortes.lista = l; s.cortes.cargando = false; }, (e) => { s.cortes.cargando = false; avisar(msj(e), true); }));
+            quitar.push(escucharTurnosAbiertos((l) => (s.gastos.abiertos = l.sort((a, b) => (a.cajeroNombre || '').localeCompare(b.cajeroNombre || '', 'es'))), () => {}));
+            quitar.push(escucharPersonal((l) => (s.gastos.personal = l), (e) => avisar(msj(e), true)));
+            escucharGastos();
+            quitar.push(() => { quitarGastos?.(); quitarGastos = null; });
             cargarStats();
         }
 
@@ -110,11 +120,14 @@ createApp({
             const p = per.value;
             s.stats.cargando = true; s.stats.error = '';
             try {
-                const [docs, ant] = await Promise.all([
+                const [docs, ant, gastos] = await Promise.all([
                     leerResumenes(p.coleccion, p.desde, p.hasta),
                     leerResumenes(p.coleccion, p.antDesde, p.antHasta),
+                    // Los gastos son pocos al mes: se leen sueltos. Si fallan, las ventas se muestran igual.
+                    gastosEntre(p.coleccion === 'mensual', p.desde, p.hasta).catch(() => null),
                 ]);
                 s.stats.docs = docs; s.stats.ant = ant;
+                s.stats.gastos = gastos ? resumenGastos(gastos) : null;
             } catch (e) { s.stats.error = msj(e); s.stats.docs = []; s.stats.ant = []; }
             finally { s.stats.cargando = false; }
         }
@@ -145,6 +158,10 @@ createApp({
                     label: 'Cancelaciones', valor: (a.cancelaciones?.tickets || 0).toLocaleString('es-MX'),
                     nota: a.cancelaciones?.cent ? dinero(a.cancelaciones.cent) : '', sinVs: true,
                 },
+                ...(s.stats.gastos ? [
+                    { label: 'Gastos', valor: dinero(s.stats.gastos.totalCent), nota: 'Sueldos, renta, compras…', sinVs: true },
+                    { label: 'Ganancia real', valor: dinero(ganancia(a) - s.stats.gastos.totalCent), nota: 'Ventas − costo − gastos', sinVs: true },
+                ] : []),
             ];
         });
 
@@ -267,6 +284,101 @@ createApp({
             finally { if (s.ventas.cancelar) s.ventas.cancelar.enviando = false; }
         }
 
+        // ---------- Cortes de caja ----------
+
+        /** "cuadra" | "sobra" | "falta" | "abierto" según la diferencia del corte. */
+        const estadoCorte = (t) => t.estado === 'abierto' ? 'abierto' : !t.diferenciaCent ? 'cuadra' : t.diferenciaCent > 0 ? 'sobra' : 'falta';
+        const horaDe = (local) => (local || '').slice(11, 16);
+        const diaDe = (local) => {
+            const d = local ? new Date(local.slice(0, 10) + 'T12:00') : null;
+            return d ? d.toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, '') : '';
+        };
+        const totalesCortes = computed(() => {
+            const cerrados = s.cortes.lista.filter(t => t.estado === 'cerrado');
+            return {
+                cerrados: cerrados.length,
+                faltante: cerrados.filter(t => t.diferenciaCent < 0).reduce((x, t) => x + t.diferenciaCent, 0),
+                sobrante: cerrados.filter(t => t.diferenciaCent > 0).reduce((x, t) => x + t.diferenciaCent, 0),
+            };
+        });
+
+        // ---------- Gastos y sueldos ----------
+
+        let quitarGastos = null;
+        function escucharGastos() {
+            quitarGastos?.();
+            s.gastos.lista = null;
+            quitarGastos = escucharGastosMes(s.gastos.mes, (l) => (s.gastos.lista = l), (e) => { s.gastos.lista = []; avisar(msj(e), true); });
+        }
+        watch(() => s.gastos.mes, (m) => { if (s.sesion === 'ok' && m) escucharGastos(); });
+        const resumenMes = computed(() => resumenGastos(s.gastos.lista || []));
+        const personalActivo = computed(() => s.gastos.personal.filter(p => p.activo !== false));
+
+        function abrirGasto() {
+            s.gastos.nuevo = {
+                categoria: 'insumos', monto: '', descripcion: '', dia: hoy, pago: 'transferencia',
+                turnoId: s.gastos.abiertos.length === 1 ? s.gastos.abiertos[0].id : '', personaId: '', periodo: '', error: '', enviando: false,
+            };
+        }
+        function elegirPersona(id) {
+            const g = s.gastos.nuevo, p = s.gastos.personal.find(x => x.id === id);
+            g.personaId = id;
+            if (p?.sueldoCent) g.monto = centavosATexto(p.sueldoCent);
+        }
+        async function guardarGasto() {
+            const g = s.gastos.nuevo;
+            const montoCent = parseCentavos(g.monto);
+            const sueldo = g.categoria === 'sueldos';
+            const persona = sueldo ? s.gastos.personal.find(p => p.id === g.personaId) : null;
+            const turno = g.pago === 'caja' ? s.gastos.abiertos.find(t => t.id === g.turnoId) : null;
+            g.error = !montoCent ? 'Escribe el monto.'
+                : !g.dia || g.dia > hoy ? 'Elige una fecha que no sea futura.'
+                : sueldo && !persona ? 'Elige a quién se le paga el sueldo.'
+                : !sueldo && !g.descripcion.trim() ? 'Escribe en qué se gastó.'
+                : g.pago === 'caja' && !turno ? 'Elige de qué caja (turno abierto) salió el dinero.'
+                : '';
+            if (g.error) return;
+            g.enviando = true;
+            try {
+                await registrarGasto({
+                    dia: g.dia, montoCent, categoria: g.categoria, pago: g.pago, turno, persona, periodo: sueldo ? g.periodo : '',
+                    descripcion: g.descripcion.trim() || (sueldo ? `Sueldo ${persona.nombre}` : ''),
+                }, s.usuario);
+                avisar(`Gasto de ${dinero(montoCent)} registrado`);
+                s.gastos.nuevo = null;
+                if (g.dia.slice(0, 7) !== s.gastos.mes) s.gastos.mes = g.dia.slice(0, 7);
+                cargarStats();
+            } catch (e) { g.error = msj(e); g.enviando = false; }
+        }
+        async function confirmarCancelarGasto() {
+            const c = s.gastos.cancelar;
+            c.enviando = true;
+            try {
+                await cancelarGasto(c.gasto, c.motivo, s.usuario);
+                s.gastos.cancelar = null;
+                avisar('Gasto cancelado');
+                cargarStats();
+            } catch (e) { c.error = msj(e); c.enviando = false; }
+        }
+        function editarPersona(p = null) {
+            s.gastos.persona = p
+                ? { id: p.id, nombre: p.nombre, puesto: p.puesto || '', sueldo: p.sueldoCent ? centavosATexto(p.sueldoCent) : '', periodicidad: p.periodicidad || 'semanal', activo: p.activo !== false, error: '', enviando: false }
+                : { id: null, nombre: '', puesto: '', sueldo: '', periodicidad: 'semanal', activo: true, error: '', enviando: false };
+        }
+        async function guardarPersona() {
+            const p = s.gastos.persona;
+            const sueldoCent = p.sueldo.trim() ? parseCentavos(p.sueldo) : 0;
+            p.error = !p.nombre.trim() ? 'Escribe el nombre.' : sueldoCent == null ? 'El sueldo no es válido.' : '';
+            if (p.error) return;
+            p.enviando = true;
+            try {
+                await guardarPersonal({ id: p.id, nombre: p.nombre.trim(), puesto: p.puesto.trim(), sueldoCent, periodicidad: p.periodicidad, activo: p.activo });
+                avisar(p.id ? 'Datos guardados' : `${p.nombre.trim()} agregado`);
+                s.gastos.persona = null;
+            } catch (e) { p.error = msj(e); p.enviando = false; }
+        }
+        const fechaGasto = (g) => diaDe(g.dia ? g.dia + 'T12:00' : '');
+
         // ---------- Catálogo ----------
 
         const categoriasCatalogo = computed(() =>
@@ -355,6 +467,9 @@ createApp({
             cargarVentas, confirmarCancelacion, categoriasCatalogo, productosFiltrados, abrirEditor, guardarEditor,
             inventarioFiltrado, stockBajo, valorInventario, abrirMovimiento, guardarMovimiento,
             dinero, pct, fechaHora, METODOS, hoy,
+            estadoCorte, horaDe, diaDe, totalesCortes,
+            resumenMes, personalActivo, abrirGasto, elegirPersona, guardarGasto, confirmarCancelarGasto, editarPersona, guardarPersona, fechaGasto,
+            CATEGORIAS_GASTO, PAGOS_GASTO, PERIODICIDADES, mesActual: hoy.slice(0, 7),
             irAHoy: () => (s.stats.fecha = hoy),
         };
     },

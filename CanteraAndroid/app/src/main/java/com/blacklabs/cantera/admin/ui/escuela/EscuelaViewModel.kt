@@ -139,7 +139,7 @@ class EscuelaViewModel(
     }
 
     fun quitarPago(a: Alumno, mes: YearMonth) =
-        ejecutar("Se quitó el pago de ${a.nombre} (${nombreMes(mes)})", {}) { repo.quitarPago(mes, a.id) }
+        ejecutar("Se quitó el pago de ${a.nombre} (${nombreMes(mes)})", {}) { repo.quitarPago(mes, a, _state.value.pagosMes[a.id], usuario) }
 
     fun guardarConfig(cuotaCent: Long?, diaLimite: Int?, onDone: () -> Unit) {
         if (cuotaCent == null || cuotaCent < 0) return fallo("Escribe la cuota mensual.")

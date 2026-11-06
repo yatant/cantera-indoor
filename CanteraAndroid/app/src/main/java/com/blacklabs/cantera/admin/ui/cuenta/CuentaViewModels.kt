@@ -1,5 +1,7 @@
 package com.blacklabs.cantera.admin.ui.cuenta
 
+import com.google.firebase.auth.auth
+
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.blacklabs.cantera.admin.data.CanteraRepository
@@ -141,7 +143,9 @@ class UsuariosViewModel(private val repo: CanteraRepository = CanteraRepository.
             _state.update { it.copy(op = Operacion(error = "Escribe el nombre.")) }
             return
         }
-        ejecutar("Cambios guardados", onDone) { repo.actualizarUsuario(u) }
+        val usuarios = _state.value.usuarios
+        val actor = usuarios.firstOrNull { it.uid == com.google.firebase.Firebase.auth.currentUser?.uid }
+        ejecutar("Cambios guardados", onDone) { repo.actualizarUsuario(u, usuarios.firstOrNull { it.uid == u.uid }, actor) }
     }
 
     fun enviarRestablecer(u: Usuario) {

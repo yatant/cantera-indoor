@@ -1,0 +1,99 @@
+# Cobros, rentas, resultados y bitácora
+
+| Parte | Dónde | Quién la usa |
+|---|---|---|
+| **Cobros → Equipos**: estado de cuenta y cobro de inscripción/arbitraje | App, sección **Cobros** (`ui/cobros/EquiposCobros.kt`) | Cajero y admin |
+| **Cobros → Rentas**: apartar, cambiar, cancelar y cobrar rentas de cancha | App, **Cobros → Rentas** (`ui/cobros/RentasCobros.kt`) | Cajero y admin |
+| **Cobros → Historial**: cobros del mes, recibos y cancelación | App, **Cobros → Historial** | Cajero (solo ve) y admin (cancela) |
+| **Cuotas y fecha límite de refuerzos** de cada torneo | App, **Torneos → editar → Cobranza y refuerzos** (`ui/torneos/TorneoCobranza.kt`) | Admin |
+| **Estado de resultados** del mes | App, **Tienda → Resultados** (`ui/tienda/ResultadosScreen.kt`) | Admin |
+| **Bitácora** | App, **Cuenta → Bitácora** (`ui/cuenta/BitacoraScreen.kt`) | Admin |
+| **Recibos** (imagen para WhatsApp) | Al cobrar, en cada cobro y en la escuelita (`ui/components/Recibo.kt`) | Cajero y admin |
+
+## Cuotas de los equipos
+
+Cada torneo guarda `cuotas: { inscripcionCent, arbitrajeCent }`. **Los cargos no se guardan**, se calculan (`domain/CobranzaEquipos.kt`):
+
+- cargos = inscripción + arbitraje × partidos jugados (los `games` del torneo donde aparece el equipo, sin importar mayúsculas ni espacios);
+- pagado = suma de sus `cobros` no cancelados;
+- saldo = cargos − pagado (negativo = saldo a favor).
+
+Así el estado de cuenta siempre cuadra con los partidos reales. Si un equipo no se presentó y no se le debe cobrar el arbitraje, se registra un **abono** o se ajusta la cuota. Cambiar las cuotas recalcula a todos los equipos y queda en la bitácora.
+
+Al **renombrar** un equipo, la app actualiza también el nombre en sus cobros (`CanteraRepository.renombrarEnCobros`).
+
+El botón compartir de **Por cobrar** manda por WhatsApp la lista de equipos que deben.
+
+## Rentas de cancha
+
+`rentas/{id}`: `canchaId`, `fecha` ("2026-11-14"), `inicio` ("18:00"), `minutos` (30–360), `cliente`, `telefono`, `precioCent`, `nota`, `estado` (`apartada`/`cancelada`), `creadoPor`, `creadoNombre`, `creado`.
+
+- Al apartar, la app lee la jornada de esa semana y cancha y las demás rentas del día (`domain/AgendaRentas.kt`). **No deja guardar si choca.** Un partido de liga dura hasta el siguiente horario del esquema de la cancha (el último del día, 50 minutos).
+- El precio se sugiere con `rentas_config/general.precioHoraCent.{cancha}` (botón de etiqueta en Rentas, solo admin) y se puede cambiar.
+- Se cobra con uno o varios cobros (anticipo y resto). Lo pagado se busca por `rentaFecha`, así una renta pagada días antes aparece en su semana.
+- Cancelar o cambiar una renta queda en la bitácora. Si ya había pagado y se le regresa el dinero, el admin cancela ese cobro en Historial.
+- **Pendiente:** la pantalla de Jornada todavía no avisa si se programa un partido encima de una renta ya apartada. Antes de publicar la jornada, revisa Cobros → Rentas.
+
+## Cobros (`cobros/{id}`)
+
+| Campo | Contenido |
+|---|---|
+| `tipo` | `equipo` o `renta` |
+| `concepto` | `inscripcion`, `arbitraje`, `abono` (equipos) o `renta` |
+| `montoCent`, `metodo` | importe en centavos; `efectivo`, `tarjeta` o `transferencia` |
+| `fecha` (servidor), `fechaLocal`, `dia`, `mes` | cuándo se cobró |
+| `registradoPor`, `registradoNombre` | quién cobró |
+| `turnoId`, `cajeroId` | si quien cobró tenía turno de caja abierto (es suyo) |
+| equipos: `torneoId`, `torneoNombre`, `equipo` | a quién se le abona |
+| rentas: `rentaId`, `rentaFecha`, `cliente` | qué renta se paga |
+| `estado`, `nota`, `motivoCancelacion` | `ok`/`cancelado` |
+
+**Dinero y corte de caja:** si quien cobra tiene un turno abierto, el cobro va a ese turno. En el corte, *debe haber = fondo + ventas en efectivo + cuotas/rentas en efectivo − salidas* (`CorteCaja` en `data/Pos.kt`). El **cajero solo puede cobrar con su turno abierto**; el admin sin turno cobra "fuera de caja" (p. ej. transferencias).
+
+Folio del recibo: los primeros 8 caracteres del id del cobro.
+
+## Estado de resultados
+
+`domain/EstadoResultados.kt`. Para el mes elegido:
+
+| Ingreso | De dónde sale |
+|---|---|
+| Tienda | `pos_resumen_mensual/{mes}.ventasCent` (ya sin canceladas) |
+| Inscripciones / Arbitrajes y abonos / Rentas | `cobros` con `mes` = ese mes, no cancelados |
+| Escuelita | `escuela_pagos/{mes}` (las cuotas **de ese mes**, aunque se hayan pagado en otro) |
+
+Menos el **costo de lo vendido** (`pos_resumen_mensual.costoCent`) y los **gastos** del mes (`pos_gastos`, sin cancelados). Cuesta 1 + cobros del mes + gastos del mes + 1 lecturas. Por ahora solo está en la app; la web `/pos` sigue mostrando la ganancia de la tienda.
+
+## Elegibilidad de jugadores
+
+`domain/Elegibilidad.kt`. Un jugador no entra a la plantilla de un equipo si:
+
+1. ya está en **otro equipo del mismo torneo** (por `jugadorId`, o por nombre en plantillas viejas), o
+2. ya pasó la **fecha límite de refuerzos** del torneo (`limiteRefuerzos`, inclusiva; no aplica al crear el torneo ni al vincular un jugador viejo).
+
+Aplica en el editor de plantillas y en los refuerzos del marcador. El **árbitro** no puede saltarse la regla; el **admin** puede autorizarlo y queda en la bitácora (`elegibilidad_forzada`).
+
+> Las reglas de Firestore no validan la elegibilidad (las plantillas son listas dentro del torneo): es control de la app + registro en bitácora.
+
+## Bitácora (`bitacora/{id}`)
+
+Campos exactos: `fecha` (servidor), `uid`, `nombre`, `accion`, `detalle`, `ref`. Cualquier usuario activo escribe a su nombre; **solo el admin la lee; nadie la edita ni la borra.** Se escribe en el mismo batch o transacción que la acción cuando se puede.
+
+| `accion` | Cuándo |
+|---|---|
+| `venta_cancelada` | Cancelar una venta (app y web `/pos`) |
+| `gasto_cancelado` | Cancelar un gasto (app y web) |
+| `cobro_cancelado` | Cancelar un cobro |
+| `renta_cancelada`, `renta_modificada` | Cancelar o cambiar una renta |
+| `inventario` | Merma o ajuste de inventario (app y web) |
+| `pago_escuela_quitado` | Quitar un pago de la escuelita |
+| `usuario_modificado` | Cambiar rol o activar/desactivar un usuario |
+| `cuotas_cambiadas` | Cambiar inscripción o arbitraje de un torneo |
+| `elegibilidad_forzada` | El admin autoriza a un jugador fuera de regla |
+| `torneo_eliminado` | Eliminar un torneo |
+
+Los textos están en `AccionBitacora` (`data/Bitacora.kt`) y en `bitacora()` de `public/js/pos/pos-datos.js`: si agregas una acción, agrégala en los dos lados.
+
+## Reglas y pruebas
+
+Reglas en `firestore.rules` (secciones *Cobros*, *rentas*, *rentas_config* y *Bitácora*); pruebas en `pruebas-reglas/reglas.test.mjs`. Lógica pura con pruebas en `CobranzaEquiposTest`, `AgendaRentasTest`, `ElegibilidadTest`, `EstadoResultadosTest` y `CobrosTest`.

@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Cantera POS</title>
-  <meta name="description" content="Punto de venta de La Cantera Indoor: estadísticas de ventas, tickets, catálogo e inventario.">
+  <meta name="description" content="Punto de venta de La Cantera Indoor: estadísticas de ventas, tickets, cortes de caja, gastos, catálogo e inventario.">
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#000000">
   <link rel="icon" href="/icons/icono.svg" type="image/svg+xml">
@@ -145,6 +145,19 @@
     .link { color: var(--primary); font-weight: 700; font-size: 14px; }
     .dev { background: var(--gold-soft); color: var(--gold); font-weight: 700; font-size: 12px; text-align: center; padding: 4px; }
 
+    /* Cortes y gastos */
+    .estado-corte { font-weight: 800; white-space: nowrap; }
+    .estado-corte.cuadra { color: var(--win); }
+    .estado-corte.sobra { color: var(--gold); }
+    .estado-corte.falta { color: var(--live); }
+    .resumen-cortes { display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 14px; color: var(--text-2); margin-bottom: 16px; }
+    .resumen-cortes b { color: var(--text); }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chips button { padding: 7px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); font-weight: 600; font-size: 13px; color: var(--text-2); }
+    .chips button.on { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+    .nota-corte { font-size: 12px; color: var(--text-3); margin-top: 2px; }
+    @media (max-width: 760px) { .bottom-nav button { font-size: 10px; padding: 8px 2px; } }
+
     .toast { position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 70; background: var(--text); color: var(--bg); padding: 12px 18px; border-radius: 14px; font-weight: 600; font-size: 14px; box-shadow: var(--shadow-lg); max-width: calc(100% - 32px); }
     .toast.error { background: var(--live); color: #fff; }
     @media (min-width: 761px) { .toast { bottom: 24px; } }
@@ -162,7 +175,7 @@
     <div class="card login">
       <img src="/icons/logo.svg" alt="" width="56" height="56">
       <h1>Punto de venta</h1>
-      <p class="muted" style="margin:0">Estadísticas, ventas, catálogo e inventario. Entra con tu cuenta de administrador.</p>
+      <p class="muted" style="margin:0">Estadísticas, ventas, cortes, gastos, catálogo e inventario. Entra con tu cuenta de administrador.</p>
       <form @submit.prevent="hacerLogin">
         <label class="field">Correo<input v-model="s.login.email" type="email" autocomplete="username" required></label>
         <label class="field">Contraseña<input v-model="s.login.password" type="password" autocomplete="current-password" required></label>
@@ -190,7 +203,7 @@
       <div class="wrap">
         <a class="brand" href="/pos/"><img src="/icons/logo.svg" alt=""><span class="brand-name">Cantera <span>POS</span></span></a>
         <nav class="tabs">
-          <button v-for="t in [['estadisticas','fa-chart-column','Estadísticas'],['ventas','fa-receipt','Ventas'],['catalogo','fa-tags','Catálogo'],['inventario','fa-boxes-stacked','Inventario']]"
+          <button v-for="t in [['estadisticas','fa-chart-column','Estadísticas'],['ventas','fa-receipt','Ventas'],['cortes','fa-calculator','Cortes'],['gastos','fa-money-bill-wave','Gastos'],['catalogo','fa-tags','Catálogo'],['inventario','fa-boxes-stacked','Inventario']]"
                   :key="t[0]" :class="{ on: s.seccion === t[0] }" @click="s.seccion = t[0]"><i class="fa-solid" :class="t[1]"></i>{{ t[2] }}</button>
         </nav>
         <button class="icon-btn salir" :title="'Cerrar sesión (' + s.usuario.email + ')'" @click="salir"><i class="fa-solid fa-right-from-bracket"></i></button>
@@ -316,6 +329,22 @@
                 </div>
               </template>
             </div>
+
+            <div v-if="s.stats.gastos?.totalCent" class="card panel">
+              <h2 class="sec">Gastos por categoría</h2>
+              <div v-for="g in s.stats.gastos.porCategoria" :key="g.id" class="hbar">
+                <span class="nombre truncate">{{ g.etiqueta }}</span>
+                <span class="val">{{ dinero(g.cent) }} <span class="sub">{{ Math.round(g.pct * 100) }}%</span></span>
+                <div class="track"><div class="fill" :style="{ width: g.pct * 100 + '%' }"></div></div>
+              </div>
+              <template v-if="s.stats.gastos.porPersona.length">
+                <h2 class="sec" style="margin-top:22px">Sueldos por persona</h2>
+                <div v-for="p in s.stats.gastos.porPersona" :key="p.nombre" class="hbar">
+                  <span class="nombre truncate">{{ p.nombre }} <span class="sub">{{ p.pagos }} {{ p.pagos === 1 ? 'pago' : 'pagos' }}</span></span>
+                  <span class="val">{{ dinero(p.cent) }}</span>
+                </div>
+              </template>
+            </div>
           </div>
         </template>
       </section>
@@ -356,6 +385,96 @@
           </table>
         </div>
         <div v-if="s.ventas.hayMas" style="text-align:center;margin-top:16px"><button class="btn" :disabled="s.ventas.cargando" @click="cargarVentas(true)">Cargar más</button></div>
+      </section>
+
+      <!-- ===== Cortes de caja ===== -->
+      <section v-else-if="s.seccion === 'cortes'">
+        <div class="page-head">
+          <div><h1>Cortes de caja</h1><p>Turnos de los cajeros: lo que debía haber, lo contado y la diferencia. Los turnos se abren y cierran en la app (Caja).</p></div>
+        </div>
+        <div v-if="totalesCortes.cerrados" class="resumen-cortes">
+          <span>Últimos <b>{{ totalesCortes.cerrados }}</b> cortes</span>
+          <span>Faltantes: <b class="estado-corte falta">{{ dinero(-totalesCortes.faltante) }}</b></span>
+          <span>Sobrantes: <b class="estado-corte sobra">{{ dinero(totalesCortes.sobrante) }}</b></span>
+        </div>
+        <div class="card tabla-wrap">
+          <div v-if="s.cortes.cargando" class="spinner"></div>
+          <div v-else-if="!s.cortes.lista.length" class="empty"><i class="fa-solid fa-calculator"></i><h3>Aún no hay turnos</h3><p>Cada cajero abre su turno en la Caja de la app y al terminar hace el corte.</p></div>
+          <table v-else class="tabla">
+            <thead><tr><th>Turno</th><th>Cajero</th><th class="r opc">Fondo</th><th class="r opc">Ventas</th><th class="r opc">Salidas</th><th class="r">Debía haber</th><th class="r">Contado</th><th class="r">Resultado</th></tr></thead>
+            <tbody>
+              <tr v-for="t in s.cortes.lista" :key="t.id">
+                <td style="white-space:nowrap">{{ diaDe(t.aperturaLocal) }}<div class="faint" style="font-size:12px">{{ horaDe(t.aperturaLocal) }}<template v-if="t.cierreLocal"> – {{ horaDe(t.cierreLocal) }}</template></div></td>
+                <td>{{ t.cajeroNombre }}<div v-if="t.nota" class="nota-corte">“{{ t.nota }}”</div></td>
+                <td class="r opc">{{ dinero(t.fondoCent) }}</td>
+                <td class="r opc">
+                  <template v-if="t.ventas">{{ dinero(t.ventas.ventasCent) }}<div class="faint" style="font-size:12px">{{ t.ventas.tickets }} tickets · efvo {{ dinero(t.ventas.efectivoCent) }}</div><div v-if="t.ventas.cobros" class="faint" style="font-size:12px">+ cuotas/rentas {{ dinero(t.ventas.cobrosCent) }} (efvo {{ dinero(t.ventas.cobrosEfectivoCent) }})</div></template>
+                  <span v-else class="faint">—</span>
+                </td>
+                <td class="r opc">{{ t.ventas?.salidasCent ? dinero(t.ventas.salidasCent) : '—' }}</td>
+                <td class="r">{{ t.estado === 'abierto' ? '—' : dinero(t.esperadoEfectivoCent) }}</td>
+                <td class="r">{{ t.estado === 'abierto' ? '—' : dinero(t.contadoCent) }}</td>
+                <td class="r">
+                  <span v-if="estadoCorte(t) === 'abierto'" class="chip">En curso</span>
+                  <span v-else class="estado-corte" :class="estadoCorte(t)">{{ { cuadra: 'Cuadra', sobra: 'Sobran ' + dinero(t.diferenciaCent), falta: 'Faltan ' + dinero(-t.diferenciaCent) }[estadoCorte(t)] }}</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ===== Gastos y sueldos ===== -->
+      <section v-else-if="s.seccion === 'gastos'">
+        <div class="page-head">
+          <div><h1>Gastos</h1><p>Renta, servicios, compras y sueldos. Las salidas de efectivo de la caja aparecen aquí solas.</p></div>
+          <div class="toolbar" style="margin:0">
+            <label class="field" style="flex:0 0 170px">Mes<input type="month" v-model="s.gastos.mes" :max="mesActual"></label>
+            <button class="btn" style="align-self:flex-end" @click="s.gastos.verPersonal = true"><i class="fa-solid fa-users"></i> Personal</button>
+            <button class="btn primary" style="align-self:flex-end" @click="abrirGasto"><i class="fa-solid fa-plus"></i> Nuevo gasto</button>
+          </div>
+        </div>
+        <div v-if="s.gastos.lista === null" class="spinner"></div>
+        <template v-else>
+          <div v-if="!s.gastos.lista.length" class="card empty"><i class="fa-solid fa-money-bill-wave"></i><h3>Sin gastos este mes</h3><p>Registra renta, servicios, sueldos o compras con «Nuevo gasto».</p></div>
+          <div v-else class="grid2" style="margin-top:0">
+            <div class="card panel">
+              <h2 class="sec">Total del mes</h2>
+              <div class="kpi" style="padding:0"><div class="valor">{{ dinero(resumenMes.totalCent) }}</div>
+                <div v-if="resumenMes.delCajonCent" class="vs">{{ dinero(resumenMes.delCajonCent) }} salieron de la caja</div></div>
+              <div v-for="g in resumenMes.porCategoria" :key="g.id" class="hbar" style="margin-top:6px">
+                <span class="nombre truncate">{{ g.etiqueta }}</span>
+                <span class="val">{{ dinero(g.cent) }} <span class="sub">{{ Math.round(g.pct * 100) }}%</span></span>
+                <div class="track"><div class="fill" :style="{ width: g.pct * 100 + '%' }"></div></div>
+              </div>
+            </div>
+            <div class="card panel">
+              <h2 class="sec">Sueldos por persona</h2>
+              <p v-if="!resumenMes.porPersona.length" class="faint" style="margin:0">No se han pagado sueldos este mes.</p>
+              <div v-for="p in resumenMes.porPersona" :key="p.nombre" class="hbar">
+                <span class="nombre truncate">{{ p.nombre }} <span class="sub">{{ p.pagos }} {{ p.pagos === 1 ? 'pago' : 'pagos' }}</span></span>
+                <span class="val">{{ dinero(p.cent) }}</span>
+              </div>
+            </div>
+            <div class="card panel full tabla-wrap" style="padding:0">
+              <table class="tabla">
+                <thead><tr><th>Fecha</th><th>Concepto</th><th class="opc">Categoría</th><th class="opc">Pago</th><th class="r">Monto</th><th></th></tr></thead>
+                <tbody>
+                  <tr v-for="g in s.gastos.lista" :key="g.id" :class="{ cancelada: g.estado !== 'ok' }">
+                    <td style="white-space:nowrap">{{ fechaGasto(g) }}</td>
+                    <td>{{ g.descripcion || CATEGORIAS_GASTO[g.categoria] }}
+                      <div class="faint" style="font-size:12px">{{ [g.personalNombre, g.periodo, 'registró ' + g.registradoNombre].filter(Boolean).join(' · ') }}</div>
+                      <div v-if="g.estado !== 'ok'" class="faint" style="font-size:12px">Cancelado{{ g.motivoCancelacion ? ': ' + g.motivoCancelacion : '' }}</div></td>
+                    <td class="opc">{{ CATEGORIAS_GASTO[g.categoria] || g.categoria }}</td>
+                    <td class="opc">{{ PAGOS_GASTO[g.pago] || g.pago }}</td>
+                    <td class="r total"><b>{{ dinero(g.montoCent) }}</b></td>
+                    <td class="r"><button v-if="g.estado === 'ok'" class="btn sm danger" title="Cancelar gasto" @click="s.gastos.cancelar = { gasto: g, motivo: '', error: '', enviando: false }"><i class="fa-solid fa-ban"></i></button></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </template>
       </section>
 
       <!-- ===== Catálogo ===== -->
@@ -437,7 +556,7 @@
     </main>
 
     <nav class="bottom-nav">
-      <button v-for="t in [['estadisticas','fa-chart-column','Estadísticas'],['ventas','fa-receipt','Ventas'],['catalogo','fa-tags','Catálogo'],['inventario','fa-boxes-stacked','Inventario']]"
+      <button v-for="t in [['estadisticas','fa-chart-column','Estadísticas'],['ventas','fa-receipt','Ventas'],['cortes','fa-calculator','Cortes'],['gastos','fa-money-bill-wave','Gastos'],['catalogo','fa-tags','Catálogo'],['inventario','fa-boxes-stacked','Inventario']]"
               :key="t[0]" :class="{ on: s.seccion === t[0] }" @click="s.seccion = t[0]"><i class="fa-solid" :class="t[1]"></i>{{ t[2] }}</button>
     </nav>
 
@@ -480,6 +599,92 @@
         <div class="acciones">
           <button type="button" class="btn" @click="s.inventario.dialogo = null">Cancelar</button>
           <button class="btn primary" :disabled="s.inventario.dialogo.enviando">{{ s.inventario.dialogo.enviando ? 'Guardando…' : 'Guardar' }}</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Nuevo gasto -->
+    <div v-if="s.gastos.nuevo" class="modal-bg" @click.self="s.gastos.nuevo = null">
+      <form class="card modal" @submit.prevent="guardarGasto">
+        <h3>Nuevo gasto</h3>
+        <div class="form">
+          <div class="field full">Categoría
+            <div class="chips"><button type="button" v-for="(nom, id) in CATEGORIAS_GASTO" :key="id" :class="{ on: s.gastos.nuevo.categoria === id }" @click="s.gastos.nuevo.categoria = id">{{ nom }}</button></div>
+          </div>
+          <template v-if="s.gastos.nuevo.categoria === 'sueldos'">
+            <div class="field full">¿A quién?
+              <div v-if="!personalActivo.length" class="error" style="margin:0">Primero da de alta al personal con el botón «Personal».</div>
+              <div class="chips"><button type="button" v-for="p in personalActivo" :key="p.id" :class="{ on: s.gastos.nuevo.personaId === p.id }" @click="elegirPersona(p.id)">{{ p.nombre }}<template v-if="p.puesto"> · {{ p.puesto }}</template></button></div>
+            </div>
+            <label class="field full">Periodo que cubre<input v-model="s.gastos.nuevo.periodo" maxlength="60" placeholder="Ej. Semana 2–7 nov"></label>
+          </template>
+          <label class="field">Monto<input v-model="s.gastos.nuevo.monto" inputmode="decimal" placeholder="0.00" required></label>
+          <label class="field">Fecha<input type="date" v-model="s.gastos.nuevo.dia" :max="hoy" required></label>
+          <label class="field full">{{ s.gastos.nuevo.categoria === 'sueldos' ? 'Nota (opcional)' : 'Descripción' }}<input v-model="s.gastos.nuevo.descripcion" maxlength="200" :placeholder="s.gastos.nuevo.categoria === 'sueldos' ? '' : 'Ej. Recibo de luz de octubre'"></label>
+          <div class="field full">¿Cómo se pagó?
+            <div class="chips"><button type="button" v-for="(nom, id) in PAGOS_GASTO" :key="id" :class="{ on: s.gastos.nuevo.pago === id }" @click="s.gastos.nuevo.pago = id">{{ nom }}</button></div>
+          </div>
+          <div v-if="s.gastos.nuevo.pago === 'caja'" class="field full">¿De qué caja? Se resta en el corte de ese turno.
+            <div v-if="!s.gastos.abiertos.length" class="error" style="margin:0">No hay ningún turno de caja abierto.</div>
+            <div class="chips"><button type="button" v-for="t in s.gastos.abiertos" :key="t.id" :class="{ on: s.gastos.nuevo.turnoId === t.id }" @click="s.gastos.nuevo.turnoId = t.id">{{ t.cajeroNombre }} · desde {{ horaDe(t.aperturaLocal) }}</button></div>
+          </div>
+        </div>
+        <div v-if="s.gastos.nuevo.error" class="error">{{ s.gastos.nuevo.error }}</div>
+        <div class="acciones">
+          <button type="button" class="btn" @click="s.gastos.nuevo = null">Cancelar</button>
+          <button class="btn primary" :disabled="s.gastos.nuevo.enviando">{{ s.gastos.nuevo.enviando ? 'Guardando…' : 'Registrar' }}</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Cancelar gasto -->
+    <div v-if="s.gastos.cancelar" class="modal-bg" @click.self="s.gastos.cancelar = null">
+      <form class="card modal" @submit.prevent="confirmarCancelarGasto">
+        <h3>Cancelar gasto</h3>
+        <p class="muted" style="margin-top:-6px">{{ dinero(s.gastos.cancelar.gasto.montoCent) }} · {{ s.gastos.cancelar.gasto.descripcion }}. Deja de contar en los gastos y las estadísticas.<template v-if="s.gastos.cancelar.gasto.pago === 'caja'"> Si el turno ya hizo su corte, ese corte no cambia.</template></p>
+        <label class="field">Motivo<input v-model="s.gastos.cancelar.motivo" maxlength="120" placeholder="Opcional"></label>
+        <div v-if="s.gastos.cancelar.error" class="error">{{ s.gastos.cancelar.error }}</div>
+        <div class="acciones">
+          <button type="button" class="btn" @click="s.gastos.cancelar = null">Volver</button>
+          <button class="btn primary" :disabled="s.gastos.cancelar.enviando">{{ s.gastos.cancelar.enviando ? 'Cancelando…' : 'Cancelar gasto' }}</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Personal -->
+    <div v-if="s.gastos.verPersonal && !s.gastos.persona" class="modal-bg" @click.self="s.gastos.verPersonal = false">
+      <div class="card modal">
+        <h3>Personal</h3>
+        <p class="muted" style="margin-top:-6px">Personas a las que se les paga sueldo. El sueldo de referencia se sugiere al registrar el pago.</p>
+        <div v-if="!s.gastos.personal.length" class="faint">Aún no hay nadie dado de alta.</div>
+        <table v-else class="tabla">
+          <tbody>
+            <tr v-for="p in s.gastos.personal" :key="p.id" class="click" :class="{ cancelada: p.activo === false }" @click="editarPersona(p)">
+              <td><b>{{ p.nombre }}</b><div class="faint" style="font-size:12px">{{ [p.puesto, p.activo === false ? 'inactivo' : ''].filter(Boolean).join(' · ') }}</div></td>
+              <td class="r">{{ p.sueldoCent ? dinero(p.sueldoCent) : '' }}<div class="faint" style="font-size:12px">{{ p.sueldoCent ? (PERIODICIDADES[p.periodicidad] || '').toLowerCase() : '' }}</div></td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="acciones">
+          <button type="button" class="btn" @click="s.gastos.verPersonal = false">Cerrar</button>
+          <button type="button" class="btn primary" @click="editarPersona()"><i class="fa-solid fa-plus"></i> Agregar persona</button>
+        </div>
+      </div>
+    </div>
+    <div v-if="s.gastos.persona" class="modal-bg" @click.self="s.gastos.persona = null">
+      <form class="card modal" @submit.prevent="guardarPersona">
+        <h3>{{ s.gastos.persona.id ? 'Editar persona' : 'Agregar persona' }}</h3>
+        <div class="form">
+          <label class="field full">Nombre<input v-model="s.gastos.persona.nombre" maxlength="60" required></label>
+          <label class="field full">Puesto<input v-model="s.gastos.persona.puesto" maxlength="40" placeholder="Ej. Cajero, Árbitro, Mantenimiento"></label>
+          <label class="field">Sueldo de referencia<input v-model="s.gastos.persona.sueldo" inputmode="decimal" placeholder="Opcional"></label>
+          <label class="field">Periodicidad<select v-model="s.gastos.persona.periodicidad"><option v-for="(nom, id) in PERIODICIDADES" :key="id" :value="id">{{ nom }}</option></select></label>
+          <label class="check full"><input type="checkbox" v-model="s.gastos.persona.activo"> Activo (aparece al pagar sueldos)</label>
+        </div>
+        <div v-if="s.gastos.persona.error" class="error">{{ s.gastos.persona.error }}</div>
+        <div class="acciones">
+          <button type="button" class="btn" @click="s.gastos.persona = null">Volver</button>
+          <button class="btn primary" :disabled="s.gastos.persona.enviando">{{ s.gastos.persona.enviando ? 'Guardando…' : 'Guardar' }}</button>
         </div>
       </form>
     </div>

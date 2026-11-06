@@ -1,6 +1,8 @@
 package com.blacklabs.cantera.admin.domain
 
 import com.blacklabs.cantera.admin.data.Equipo
+import com.blacklabs.cantera.admin.data.Game
+import com.blacklabs.cantera.admin.data.GameTeam
 import com.blacklabs.cantera.admin.data.PartidoSemana
 import com.blacklabs.cantera.admin.data.Torneo
 import com.blacklabs.cantera.admin.data.TorneoStatus
@@ -95,5 +97,33 @@ class JornadaGeneratorTest {
         val veces = tablero.values.flatMap { p -> listOfNotNull(p.local, p.visitor).map { p.torneoId to it } }
             .groupingBy { it }.eachCount()
         assertTrue(veces.toString(), veces.values.all { it <= 2 })
+    }
+    /** Juega [semanas] jornadas seguidas (cada partido generado se registra como jugado). */
+    private fun temporada(equipos: List<String>, semanas: Int): Torneo {
+        val horarios = lunes + listOf("15:00", "15:50", "16:40", "17:30").map { "Viernes-$it" }
+        var t = torneo(equipos, horarios)
+        repeat(semanas) {
+            val r = JornadaGenerator.generar(listOf(t), emptyMap())
+            t = t.copy(games = t.games + r.partidos.values.map { Game(GameTeam(it.local, emptyList()), GameTeam(it.visitor!!, emptyList())) })
+        }
+        return t
+    }
+
+    private fun cruces(t: Torneo) = t.games.groupingBy { setOf(it.local.nombre, it.visitor.nombre) }.eachCount()
+
+    @Test
+    fun `con 12 equipos en 11 jornadas todos se enfrentan una sola vez`() {
+        val t = temporada(('A'..'L').map { "$it" }, 11)
+        val c = cruces(t)
+        assertEquals(66, t.games.size)
+        assertEquals(66, c.size)
+        assertTrue(c.values.all { it == 1 })
+    }
+
+    @Test
+    fun `con 7 equipos en 7 jornadas no hay cruces repetidos fuera del partido extra`() {
+        val t = temporada(('A'..'G').map { "$it" }, 7)
+        // 21 cruces posibles: todos se juegan; los repetidos solo vienen del partido extra (regla 7)
+        assertEquals(21, cruces(t).size)
     }
 }

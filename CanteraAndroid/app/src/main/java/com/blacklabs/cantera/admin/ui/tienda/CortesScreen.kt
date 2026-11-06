@@ -1,0 +1,118 @@
+package com.blacklabs.cantera.admin.ui.tienda
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Calculate
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.blacklabs.cantera.admin.data.PosRepository
+import com.blacklabs.cantera.admin.data.Turno
+import com.blacklabs.cantera.admin.data.dinero
+import com.blacklabs.cantera.admin.ui.components.EmptyState
+import com.blacklabs.cantera.admin.ui.components.LoadingBox
+import com.blacklabs.cantera.admin.ui.theme.Emerald500
+import kotlinx.coroutines.flow.catch
+
+private val Ambar = Color(0xFFF59E0B)
+
+/** Turnos de caja de todos los cajeros con su corte: lo esperado, lo contado y la diferencia. */
+@Composable
+fun CortesContenido(modifier: Modifier = Modifier, repo: PosRepository = PosRepository.instance) {
+    val flujo = remember { repo.turnos(60).catch { emit(emptyList()) } }
+    val turnos by flujo.collectAsStateWithLifecycle(initialValue = null)
+    val lista = turnos
+    when {
+        lista == null -> LoadingBox(modifier, message = "Cargando cortes…")
+        lista.isEmpty() -> EmptyState(
+            Icons.Default.Calculate, "Aún no hay turnos", modifier,
+            subtitle = "Cada cajero abre su turno en la Caja y al terminar hace el corte.",
+        )
+        else -> LazyColumn(
+            modifier,
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            items(lista, key = { it.id }) { TurnoCard(it) }
+        }
+    }
+}
+
+@Composable
+private fun TurnoCard(t: Turno) {
+    val c = MaterialTheme.colorScheme
+    ElevatedCard(Modifier.widthIn(max = 720.dp).fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(t.cajeroNombre, style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "${t.diaApertura} · ${t.horaApertura}" + if (t.abierto) " · abierto" else " a ${t.horaCierre}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = c.onSurfaceVariant,
+                    )
+                }
+                val dif = t.diferenciaCent
+                when {
+                    t.abierto -> AssistChip(onClick = {}, label = { Text("En curso") })
+                    dif == null -> Unit
+                    dif == 0L -> Text("Cuadra", style = MaterialTheme.typography.titleMedium, color = Emerald500)
+                    dif > 0 -> Text("Sobran ${dinero(dif)}", style = MaterialTheme.typography.titleMedium, color = Ambar)
+                    else -> Text("Faltan ${dinero(-dif)}", style = MaterialTheme.typography.titleMedium, color = c.error)
+                }
+            }
+            if (t.abierto) {
+                Dato("Fondo inicial", dinero(t.fondoCent))
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Dato("Debía haber", dinero(t.esperadoEfectivoCent ?: 0), Modifier.weight(1f))
+                    Dato("Contado", dinero(t.contadoCent ?: 0), Modifier.weight(1f))
+                    Dato("Fondo", dinero(t.fondoCent), Modifier.weight(1f))
+                }
+                t.corte?.let { v ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Dato("Ventas (${v.tickets})", dinero(v.ventasCent), Modifier.weight(1f))
+                        Dato("Efectivo", dinero(v.efectivoCent), Modifier.weight(1f))
+                        Dato("Tarjeta / transf.", dinero(v.tarjetaCent + v.transferenciaCent), Modifier.weight(1f))
+                    }
+                    if (v.cobros > 0) {
+                        Text("${v.cobros} cobros de cuotas y rentas por ${dinero(v.cobrosCent)} (${dinero(v.cobrosEfectivoCent)} en efectivo, ya sumados a lo que debía haber)", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                    }
+                    if (v.salidas > 0) {
+                        Text("${v.salidas} salidas de efectivo por ${dinero(v.salidasCent)} (ya restadas de lo que debía haber)", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                    }
+                    if (v.canceladas > 0) {
+                        Text("${v.canceladas} canceladas (${dinero(v.canceladasCent)}) no cuentan", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                    }
+                }
+                if (t.nota.isNotBlank()) Text("“${t.nota}”", style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Dato(etiqueta: String, valor: String, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(etiqueta.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(valor, style = MaterialTheme.typography.titleSmall)
+    }
+}

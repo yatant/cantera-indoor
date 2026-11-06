@@ -36,6 +36,8 @@ data class Jugador(
     val torneos: Int = 0,
     val campeonatos: Int = 0,
     val campeonGoleador: Int = 0,
+    /** Veces elegido jugador del partido (MVP) por el árbitro. */
+    val mvp: Int = 0,
     /** El documento aún trae la fecha completa (formato anterior): la app la borra al sincronizar. */
     val tieneFechaCompleta: Boolean = false,
 ) {
@@ -65,6 +67,7 @@ fun Jugador.resumenWeb(): Map<String, Any?> = buildMap {
     put("torneos", torneos.toLong())
     put("campeonatos", campeonatos.toLong())
     put("campeonGoleador", campeonGoleador.toLong())
+    put("mvp", mvp.toLong())
 }
 
 /** Cuánto sumar a las estadísticas de un jugador. */
@@ -75,16 +78,18 @@ data class SumaStats(
     val torneos: Int = 0,
     val campeonatos: Int = 0,
     val campeonGoleador: Int = 0,
+    val mvp: Int = 0,
 ) {
     operator fun plus(o: SumaStats) = SumaStats(
         partidos + o.partidos, goles + o.goles, faltas + o.faltas,
         torneos + o.torneos, campeonatos + o.campeonatos, campeonGoleador + o.campeonGoleador,
+        mvp + o.mvp,
     )
 
     /** Solo los campos que cambian. */
     fun campos(): Map<String, Int> = mapOf(
         "partidos" to partidos, "goles" to goles, "faltas" to faltas,
-        "torneos" to torneos, "campeonatos" to campeonatos, "campeonGoleador" to campeonGoleador,
+        "torneos" to torneos, "campeonatos" to campeonatos, "campeonGoleador" to campeonGoleador, "mvp" to mvp,
     ).filterValues { it != 0 }
 }
 
@@ -119,6 +124,10 @@ data class Torneo(
     val configLiguilla: ConfigLiguilla?,
     /** Campo `cancha` en Firestore; los torneos viejos no lo traen y son de fútbol rápido. */
     val canchaId: String = Cancha.RAPIDO,
+    /** Inscripción y arbitraje por partido (campo `cuotas`; ver COBROS.md). */
+    val cuotas: CuotasTorneo = CuotasTorneo(),
+    /** Último día ("2026-12-01") para agregar jugadores a las plantillas; null = sin límite. */
+    val limiteRefuerzos: String? = null,
 ) {
     val cancha get() = Canchas.de(canchaId)
 }
@@ -139,11 +148,21 @@ data class GameTeam(val nombre: String, val jugadores: List<GamePlayer>) {
     fun toMap(): Map<String, Any?> = mapOf("nombre" to nombre, "jugadores" to jugadores.map { it.toMap() })
 }
 
+/** Jugador del partido (MVP) que elige el árbitro al finalizar. */
+data class GameMvp(val nombre: String, val equipo: String, val jugadorId: String? = null) {
+    fun toMap(): Map<String, Any?> = buildMap {
+        put("nombre", nombre)
+        put("equipo", equipo)
+        if (jugadorId != null) put("jugadorId", jugadorId)
+    }
+}
+
 data class Game(
     val local: GameTeam,
     val visitor: GameTeam,
     val ganadorShootouts: String? = null,
     val timestamp: String? = null,
+    val mvp: GameMvp? = null,
 ) {
     /** Ganador por goles o, si hubo empate, por el desempate de la cancha (shootouts o penales). */
     val ganador: String?
@@ -161,6 +180,7 @@ data class Game(
         put("local", local.toMap())
         put("visitor", visitor.toMap())
         if (ganadorShootouts != null) put("ganadorShootouts", ganadorShootouts)
+        if (mvp != null) put("mvp", mvp.toMap())
     }
 }
 
@@ -249,6 +269,8 @@ fun torneoFrom(id: String, data: Map<String, Any?>): Torneo = Torneo(
     games = data["games"].asList().mapNotNull { gameFrom(it.asMap()) },
     configLiguilla = configLiguillaFrom(data["configLiguilla"].asMap()),
     canchaId = Canchas.de(data["cancha"] as? String).id,
+    cuotas = cuotasFrom(data["cuotas"] as? Map<*, *>),
+    limiteRefuerzos = (data["limiteRefuerzos"] as? String)?.takeIf { it.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) },
 )
 
 private fun gameTeamFrom(m: Map<String, Any?>?): GameTeam? {
@@ -270,6 +292,10 @@ private fun gameFrom(m: Map<String, Any?>?): Game? {
         visitor = gameTeamFrom(m["visitor"].asMap()) ?: return null,
         ganadorShootouts = m["ganadorShootouts"] as? String,
         timestamp = m["timestamp"] as? String,
+        mvp = m["mvp"].asMap()?.let { mm ->
+            val nombre = mm["nombre"] as? String ?: return@let null
+            GameMvp(nombre, mm["equipo"] as? String ?: "", mm["jugadorId"] as? String)
+        },
     )
 }
 
@@ -333,4 +359,5 @@ fun jugadorFrom(id: String, data: Map<String, Any?>): Jugador = Jugador(
     torneos = data["torneos"].asInt(),
     campeonatos = data["campeonatos"].asInt(),
     campeonGoleador = data["campeonGoleador"].asInt(),
+    mvp = data["mvp"].asInt(),
 )

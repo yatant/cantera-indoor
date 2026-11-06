@@ -6,7 +6,7 @@ Sistema de la cancha **La Cantera Indoor**: torneos, jornada semanal, marcador e
 |---|---|---|---|
 | **Web pública** | Jugadores y público | `public/index.html` → `/` | Vue 3 (CDN) + Firestore |
 | **TV** | Pantalla de la cancha | `public/tv.html` → `/tv` | Vue 3 + Firestore |
-| **POS web** | Administradores | `public/pos/` → `/pos` | Vue 3 + Firebase Auth + Firestore |
+| **POS web** | Administradores (estadísticas, ventas, cortes, gastos, catálogo, inventario) | `public/pos/` → `/pos` | Vue 3 + Firebase Auth + Firestore |
 | **Manual de usuario** | Todos (según su rol) | `public/manual.html` → `/manual` | HTML + Firebase Auth |
 | **Aviso de privacidad** | Público, padres y tutores | `public/privacidad.html` → `/privacidad` | HTML (incluye hoja de inscripción para imprimir) |
 | **App admin** | Admin, árbitro, cajero | `CanteraAndroid/` | Kotlin + Jetpack Compose + Firebase |
@@ -47,14 +47,15 @@ Definidas en `public/js/public-index/canchas.js` y `CanteraAndroid/…/data/Canc
 
 ### Torneos (app)
 - Equipos, plantillas vinculadas a la colección de jugadores, calendario de partidos.
-- Tabla de posiciones, goleadores y liguilla (`domain/Liguilla.kt`): iniciar y avanzar rondas.
+- Tabla de posiciones, goleadores y liguilla (`domain/Liguilla.kt`): iniciar y avanzar rondas. Los clasificados salen de la tabla (`domain/TablaPosiciones.kt`, mismas reglas que la web).
 - Al cerrar la final se suman torneos, campeonatos y campeón goleador a cada jugador (`domain/EstadisticasTorneo.kt`).
+- Al finalizar un partido el árbitro elige al **jugador del partido (MVP)** (opcional, `ui/partidos/MatchMvp.kt`): se guarda en el partido (`games[].mvp`), suma 1 a `mvp` del jugador y aparece en la TV, la web y la imagen del resultado.
 - Renombrar un equipo actualiza partidos, liguilla y jornada (`domain/RenombrarEquipos.kt`).
 - Aviso de tamaño cerca del límite de 1 MiB por documento (`domain/TamanoTorneo.kt`).
 
 ### Jornada semanal (app)
 - Un documento por semana y cancha (`2026-W45`, `2026-W45_f7`).
-- Autogenerador (`domain/JornadaGenerator.kt`): nunca más de 2 partidos por equipo y sin dejar equipos sin jugar.
+- Autogenerador (`domain/JornadaGenerator.kt`): arma un calendario "todos contra todos" (con 12 equipos, 11 jornadas sin repetir rival), nunca más de 2 partidos por equipo y sin dejar equipos sin jugar.
 
 ### Marcador en vivo (app → TV y web)
 - El árbitro lleva goles, faltas y asistencia desde la sección **Partidos**.
@@ -64,16 +65,27 @@ Definidas en `public/js/public-index/canchas.js` y `CanteraAndroid/…/data/Canc
 - Torneos activos: tabla, resultados, goleadores, plantillas, liguilla e historial.
 - Jornada de la semana y semanas anteriores; líderes de jugadores.
 - Enlaces para compartir e imagen del resultado (`imagen-resultado.js`).
+- Ficha de cada jugador con enlace propio `/jugador/{id}` (el hosting reescribe todo a `index.html`): estadísticas, torneos con títulos y MVP, y todos sus partidos (`historialJugador` en `stats-engine.js`). Los enlaces viejos `?s=jugadores&j={id}` siguen sirviendo.
+- **Mi equipo**: cada visitante elige un equipo (se guarda en `localStorage`, sin cuenta) y la portada muestra primero su próximo partido, su lugar en la tabla y su último resultado.
 - PWA con service worker (`public/sw.js`) y caché offline de Firestore.
 
 ### Punto de venta (POS)
-- **Caja** en la app (cajero y admin), también sin conexión.
+- **Caja** en la app (cajero y admin), también sin conexión. Se cobra dentro de un **turno** y al cerrarlo se hace el **corte de caja**: el cajero cuenta el efectivo y la app le dice si cuadra con el fondo + ventas en efectivo. El admin ve los cortes en Tienda → Cortes.
+- **Gastos y sueldos** (Tienda → Gastos, admin): renta, servicios, compras, sueldos por persona; las salidas de efectivo de la caja se restan en el corte. Estadísticas muestra la ganancia real (ventas − costo − gastos).
 - **Tienda** (admin): estadísticas, ventas, catálogo e inventario en la app y en `/pos`.
 - Importes en centavos, resúmenes diarios y mensuales precalculados. Detalles en [`POS.md`](POS.md).
 
+### Cobros, rentas y resultados (app)
+- **Cuotas de equipos** (cajero y admin): cada torneo tiene inscripción y arbitraje por partido; la app calcula lo que debe cada equipo a partir de los partidos jugados y permite cobrar, mandar adeudos por WhatsApp y enviar el recibo.
+- **Rentas de cancha** por hora con fecha exacta: avisa y no deja apartar si choca con un partido de liga u otra renta; anticipo y resto como cobros.
+- Lo cobrado en efectivo con turno abierto **entra al corte de caja**.
+- **Estado de resultados** (Tienda → Resultados, admin): tienda + cuotas + rentas + escuelita − costo − gastos.
+- **Elegibilidad**: un jugador no puede estar en dos equipos del torneo ni entrar después de la fecha límite de refuerzos, salvo que el admin lo autorice.
+- **Bitácora** (Cuenta → Bitácora, admin): cancelaciones, mermas y ajustes, cambios de usuarios y cuotas, autorizaciones. Detalles en [`COBROS.md`](COBROS.md).
+
 ### Escuelita (app, solo admin)
 - Alumnos, cuota mensual, día límite y estado de pago (pagado / pendiente / vencido).
-- Compartir lista de pendientes por WhatsApp. Detalles en [`ESCUELA.md`](ESCUELA.md).
+- Compartir lista de pendientes por WhatsApp y enviar el recibo de cada pago. Detalles en [`ESCUELA.md`](ESCUELA.md).
 
 ### Usuarios
 - El primer usuario que entra se vuelve administrador; luego el admin da de alta a los demás en **Cuenta → Usuarios**.
@@ -95,6 +107,7 @@ cantera/
 ├── BEST_PRACTICES.md         ← convenciones y buenas prácticas
 ├── POS.md                    ← punto de venta: colecciones, resúmenes, reglas
 ├── ESCUELA.md                ← escuelita: colecciones y cobranza
+├── COBROS.md                 ← cuotas de equipos, rentas, resultados, elegibilidad y bitácora
 ├── firebase.json             ← hosting, reglas, índices y emuladores
 ├── .firebaserc               ← proyecto por defecto: cantera-indoor
 ├── firestore.rules           ← permisos por rol
@@ -141,6 +154,9 @@ Los roles viven en `usuarios/{uid}` (`rol` y `activo`). Las reglas están en [`f
 | Cobrar en caja | — | — | ✅ | ✅ |
 | Estadísticas, catálogo, inventario, cancelar ventas | — | — | — | ✅ |
 | Escuelita | — | — | — | ✅ |
+| Cobrar cuotas y rentas, apartar rentas | — | — | ✅ (con turno abierto) | ✅ |
+| Cancelar cobros, cuotas del torneo, estado de resultados | — | — | — | ✅ |
+| Leer la bitácora (todos escriben a su nombre) | — | — | — | ✅ |
 | Dar de alta usuarios | — | — | — | ✅ |
 
 Detalles importantes:
@@ -155,15 +171,17 @@ Detalles importantes:
 
 | Colección / documento | Contenido | Lectura |
 |---|---|---|
-| `torneos/{id}` | Equipos, plantillas, partidos (`games`) y liguilla en un documento | Pública |
+| `torneos/{id}` | Equipos, plantillas, partidos (`games`, cada uno con `mvp` opcional: `nombre`, `equipo`, `jugadorId`) y liguilla en un documento | Pública |
 | `jornadas_semanales/{semana[_cancha]}` | Partidos programados de la semana | Pública |
 | `en_vivo/{partido\|mini6\|f7}` | Marcador en vivo | Pública |
-| `jugadores/{id}` | Nombre, año de nacimiento, estadísticas acumuladas | Admin, árbitro |
+| `jugadores/{id}` | Nombre, año de nacimiento, estadísticas acumuladas (incluye `mvp`) | Admin, árbitro |
 | `resumen/jugadores` | Todos los jugadores en 1 documento | Pública |
 | `usuarios/{uid}` | `email`, `nombre`, `rol`, `activo` | El propio usuario, admin |
 | `sistema/config` | Marca de que ya existe el primer admin | Pública |
-| `pos_productos`, `pos_ventas`, `pos_resumen_diario`, `pos_resumen_mensual`, `pos_movimientos` | Punto de venta ([POS.md](POS.md)) | Admin (catálogo también cajero) |
+| `pos_productos`, `pos_ventas`, `pos_resumen_diario`, `pos_resumen_mensual`, `pos_movimientos`, `pos_turnos`, `pos_gastos`, `pos_personal` | Punto de venta ([POS.md](POS.md)) | Admin (el cajero lee el catálogo, sus ventas y sus turnos) |
 | `escuela_alumnos`, `escuela_pagos`, `escuela_config` | Escuelita ([ESCUELA.md](ESCUELA.md)) | Admin |
+| `cobros`, `rentas`, `rentas_config` | Cuotas de equipos y rentas ([COBROS.md](COBROS.md)) | Admin y cajero |
+| `bitacora` | Acciones sensibles: quién, qué y cuándo ([COBROS.md](COBROS.md)) | Admin |
 
 Decisiones de diseño:
 - **Documentos agregados** (torneo completo, `resumen/jugadores`, pagos por mes, resúmenes POS) para que cada pantalla cueste pocas lecturas.
@@ -299,4 +317,5 @@ Luego abre un Pull Request hacia `main`. Convenciones en [`BEST_PRACTICES.md`](B
 - [`CanteraAndroid/README.md`](CanteraAndroid/README.md): app Android, pantallas, dónde editar cada cosa.
 - [`POS.md`](POS.md): punto de venta.
 - [`ESCUELA.md`](ESCUELA.md): escuelita.
+- [`COBROS.md`](COBROS.md): cuotas de equipos, rentas, estado de resultados, elegibilidad y bitácora.
 - [`BEST_PRACTICES.md`](BEST_PRACTICES.md): convenciones de código, datos, seguridad y despliegue.

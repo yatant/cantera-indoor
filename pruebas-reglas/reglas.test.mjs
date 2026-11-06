@@ -2,7 +2,7 @@
 // Uso, desde la raíz del repo:  cd pruebas-reglas && npm install && npm test
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, updateDoc, deleteDoc, writeBatch, arrayUnion, increment, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, writeBatch, arrayUnion, increment, serverTimestamp, collection, query, where } from 'firebase/firestore';
 
 const env = await initializeTestEnvironment({
   projectId: 'demo-cantera',
@@ -157,7 +157,14 @@ await caso('venta ya cancelada se rechaza', () => assertFails(batchVenta('caja',
 await caso('venta con fecha inventada se rechaza', () => assertFails(batchVenta('caja', 'v10', { v: venta({ fecha: new Date(2020, 0, 1) }) })));
 await caso('venta con mes que no corresponde al día se rechaza', () => assertFails(batchVenta('caja', 'v11', { v: venta({ mes: '2026-10' }) })));
 await caso('el árbitro no registra ventas', () => assertFails(batchVenta('rafa', 'v12', { v: venta({ cajeroId: 'rafa' }) })));
-await caso('el cajero no lee ventas', () => assertFails(getDoc(doc(db('caja'), 'pos_ventas/v1'))));
+await caso('el cajero lee sus propias ventas', () => assertSucceeds(getDoc(doc(db('caja'), 'pos_ventas/v1'))));
+await caso('el cajero no lee ventas de otro', () => assertFails(getDoc(doc(db('caja'), 'pos_ventas/v3'))));
+await caso('el cajero consulta las ventas de su turno', () =>
+  assertSucceeds(getDocs(query(collection(db('caja'), 'pos_ventas'), where('turnoId', '==', 't1'), where('cajeroId', '==', 'caja')))));
+await caso('el cajero no consulta ventas sin filtrar por su id', () =>
+  assertFails(getDocs(query(collection(db('caja'), 'pos_ventas'), where('turnoId', '==', 't1')))));
+await caso('venta con turnoId se registra', () => assertSucceeds(batchVenta('caja', 'v13', { v: venta({ turnoId: 'turno1' }) })));
+await caso('turnoId que no es texto se rechaza', () => assertFails(batchVenta('caja', 'v14', { v: venta({ turnoId: 5 }) })));
 await caso('el cajero no lee resúmenes', () => assertFails(getDoc(doc(db('caja'), 'pos_resumen_diario/2026-11-06'))));
 await caso('el admin lee ventas y resúmenes', async () => {
   await assertSucceeds(getDoc(doc(db('ana'), 'pos_ventas/v1')));
@@ -198,6 +205,165 @@ await caso('el árbitro no lee alumnos', () => assertFails(getDoc(doc(db('rafa')
 await caso('el cajero no lee pagos', () => assertFails(getDoc(doc(db('caja'), 'escuela_pagos/2026-11'))));
 await caso('el cajero no registra pagos', () =>
   assertFails(setDoc(doc(db('caja'), 'escuela_pagos/2026-11'), { pagos: { a1: { montoCent: 1 } } }, { merge: true })));
+
+console.log('Turnos y corte de caja');
+const turno = (extra = {}) => ({ cajeroId: 'caja', cajeroNombre: 'Caja 1', fondoCent: 50000, estado: 'abierto', apertura: serverTimestamp(), aperturaLocal: '2026-11-06T09:00:00', ...extra });
+const cierre = (extra = {}) => ({
+  estado: 'cerrado', cierre: serverTimestamp(), cierreLocal: '2026-11-06T18:00:00', cerradoPor: 'caja',
+  contadoCent: 53500, esperadoEfectivoCent: 54000, diferenciaCent: -500,
+  ventas: { tickets: 1, efectivoCent: 4000 }, conteo: { '50000': 1, '2000': 1, '1000': 1, '500': 1 }, nota: 'faltan 5', ...extra,
+});
+await caso('el cajero abre su turno', () => assertSucceeds(setDoc(doc(db('caja'), 'pos_turnos/t1'), turno())));
+await caso('no abre un turno a nombre de otro', () => assertFails(setDoc(doc(db('caja'), 'pos_turnos/t2'), turno({ cajeroId: 'ana' }))));
+await caso('no abre un turno ya cerrado', () => assertFails(setDoc(doc(db('caja'), 'pos_turnos/t3'), turno({ estado: 'cerrado' }))));
+await caso('no abre con fondo negativo', () => assertFails(setDoc(doc(db('caja'), 'pos_turnos/t4'), turno({ fondoCent: -1 }))));
+await caso('no abre con fecha inventada', () => assertFails(setDoc(doc(db('caja'), 'pos_turnos/t5'), turno({ apertura: new Date(2020, 0, 1) }))));
+await caso('el árbitro no abre turnos', () => assertFails(setDoc(doc(db('rafa'), 'pos_turnos/t6'), turno({ cajeroId: 'rafa' }))));
+await caso('el cajero lee su turno', () => assertSucceeds(getDoc(doc(db('caja'), 'pos_turnos/t1'))));
+await caso('el cajero busca su turno abierto', () =>
+  assertSucceeds(getDocs(query(collection(db('caja'), 'pos_turnos'), where('cajeroId', '==', 'caja'), where('estado', '==', 'abierto')))));
+await caso('el admin abre su propio turno', () => assertSucceeds(setDoc(doc(db('ana'), 'pos_turnos/ta'), turno({ cajeroId: 'ana', cajeroNombre: 'Ana' }))));
+await caso('el cajero no lee el turno de otro', () => assertFails(getDoc(doc(db('caja'), 'pos_turnos/ta'))));
+await caso('el cajero no cierra el turno de otro', () => assertFails(updateDoc(doc(db('caja'), 'pos_turnos/ta'), cierre())));
+await caso('no cierra con una diferencia mal calculada', () => assertFails(updateDoc(doc(db('caja'), 'pos_turnos/t1'), cierre({ diferenciaCent: 0 }))));
+await caso('no cierra cambiando el fondo', () => assertFails(updateDoc(doc(db('caja'), 'pos_turnos/t1'), cierre({ fondoCent: 0 }))));
+// Gastos (antes de cerrar t1, que sigue abierto)
+const gasto = (extra = {}) => ({
+  fecha: serverTimestamp(), fechaLocal: '2026-11-06T12:00:00', dia: '2026-11-06', mes: '2026-11', montoCent: 5000,
+  categoria: 'insumos', descripcion: 'Hielo', pago: 'caja', turnoId: 't1', cajeroId: 'caja',
+  registradoPor: 'caja', registradoNombre: 'Caja 1', estado: 'ok', ...extra,
+});
+const sinCajon = { pago: 'transferencia', turnoId: undefined, cajeroId: undefined };
+const limpio = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
+await caso('el cajero registra una salida de su turno', () => assertSucceeds(setDoc(doc(db('caja'), 'pos_gastos/g1'), gasto())));
+await caso('el cajero paga arbitraje del cajón', () => assertSucceeds(setDoc(doc(db('caja'), 'pos_gastos/g2'), gasto({ categoria: 'arbitraje' }))));
+await caso('el cajero no registra sueldos', () => assertFails(setDoc(doc(db('caja'), 'pos_gastos/g3'), gasto({ categoria: 'sueldos' }))));
+await caso('el cajero no registra renta', () => assertFails(setDoc(doc(db('caja'), 'pos_gastos/g4'), gasto({ categoria: 'renta' }))));
+await caso('el cajero no registra gastos fuera del cajón', () =>
+  assertFails(setDoc(doc(db('caja'), 'pos_gastos/g5'), limpio(gasto(sinCajon)))));
+await caso('el cajero no usa el turno de otro', () =>
+  assertFails(setDoc(doc(db('caja'), 'pos_gastos/g6'), gasto({ turnoId: 'ta', cajeroId: 'ana' }))));
+await caso('salida con monto cero se rechaza', () => assertFails(setDoc(doc(db('caja'), 'pos_gastos/g7'), gasto({ montoCent: 0 }))));
+await caso('salida a nombre de otro se rechaza', () => assertFails(setDoc(doc(db('caja'), 'pos_gastos/g8'), gasto({ registradoPor: 'ana' }))));
+await caso('salida con fecha inventada se rechaza', () => assertFails(setDoc(doc(db('caja'), 'pos_gastos/g9'), gasto({ fecha: new Date(2020, 0, 1) }))));
+await caso('salida de un turno que no existe se rechaza', () => assertFails(setDoc(doc(db('caja'), 'pos_gastos/g10'), gasto({ turnoId: 'nada' }))));
+await caso('el cajero lee las salidas de su turno', () =>
+  assertSucceeds(getDocs(query(collection(db('caja'), 'pos_gastos'), where('turnoId', '==', 't1'), where('cajeroId', '==', 'caja')))));
+await caso('el admin paga un sueldo por transferencia', () =>
+  assertSucceeds(setDoc(doc(db('ana'), 'pos_gastos/g11'), limpio(gasto({ ...sinCajon, categoria: 'sueldos', personalId: 'p1', personalNombre: 'Luis', registradoPor: 'ana' })))));
+await caso('el admin paga un sueldo del cajón del cajero', () =>
+  assertSucceeds(setDoc(doc(db('ana'), 'pos_gastos/g12'), gasto({ categoria: 'sueldos', personalId: 'p1', registradoPor: 'ana' }))));
+await caso('el admin no liga el gasto a un cajero que no es el del turno', () =>
+  assertFails(setDoc(doc(db('ana'), 'pos_gastos/g13'), gasto({ cajeroId: 'ana', registradoPor: 'ana' }))));
+await caso('gasto fuera del cajón con turno se rechaza', () =>
+  assertFails(setDoc(doc(db('ana'), 'pos_gastos/g14'), gasto({ pago: 'transferencia', registradoPor: 'ana' }))));
+await caso('el cajero no lee gastos del negocio', () => assertFails(getDoc(doc(db('caja'), 'pos_gastos/g11'))));
+await caso('el cajero no cancela gastos', () => assertFails(updateDoc(doc(db('caja'), 'pos_gastos/g1'), { estado: 'cancelado' })));
+await caso('el admin cancela un gasto', () =>
+  assertSucceeds(updateDoc(doc(db('ana'), 'pos_gastos/g1'), { estado: 'cancelado', canceladoPor: 'ana', canceladoEn: serverTimestamp(), motivoCancelacion: 'duplicado' })));
+await caso('el admin no cambia el monto de un gasto', () => assertFails(updateDoc(doc(db('ana'), 'pos_gastos/g2'), { montoCent: 1 })));
+await caso('nadie borra gastos', () => assertFails(deleteDoc(doc(db('ana'), 'pos_gastos/g2'))));
+await caso('el admin da de alta personal', () =>
+  assertSucceeds(setDoc(doc(db('ana'), 'pos_personal/p1'), { nombre: 'Luis', puesto: 'Árbitro', sueldoCent: 80000, periodicidad: 'semanal', activo: true })));
+await caso('el cajero no ve al personal', () => assertFails(getDoc(doc(db('caja'), 'pos_personal/p1'))));
+await caso('corte con salidas: lo esperado puede quedar debajo del fondo', () =>
+  assertSucceeds(setDoc(doc(db('caja'), 'pos_turnos/t7'), turno())));
+await caso('cierra un turno cuyo esperado es menor que el fondo', () =>
+  assertSucceeds(updateDoc(doc(db('caja'), 'pos_turnos/t7'), cierre({ esperadoEfectivoCent: 30000, contadoCent: 30000, diferenciaCent: 0 }))));
+await caso('el cajero hace el corte y cierra su turno', () => assertSucceeds(updateDoc(doc(db('caja'), 'pos_turnos/t1'), cierre())));
+await caso('ya no se registran salidas en un turno cerrado', () => assertFails(setDoc(doc(db('caja'), 'pos_gastos/g15'), gasto())));
+await caso('un turno cerrado ya no cambia', () => assertFails(updateDoc(doc(db('caja'), 'pos_turnos/t1'), cierre({ nota: 'otra' }))));
+await caso('el admin lee todos los turnos', () => assertSucceeds(getDoc(doc(db('ana'), 'pos_turnos/t1'))));
+await caso('nadie borra turnos', () => assertFails(deleteDoc(doc(db('ana'), 'pos_turnos/t1'))));
+
+console.log('Cobros de cuotas y rentas');
+await caso('el cajero abre otro turno', () => assertSucceeds(setDoc(doc(db('caja'), 'pos_turnos/t8'), turno())));
+const cobro = (extra = {}) => limpio({
+  tipo: 'equipo', concepto: 'arbitraje', montoCent: 30000, metodo: 'efectivo', fecha: serverTimestamp(),
+  fechaLocal: '2026-11-06T20:00:00', dia: '2026-11-06', mes: '2026-11', registradoPor: 'caja', registradoNombre: 'Caja 1',
+  estado: 'ok', torneoId: 't1', torneoNombre: 'T1', equipo: 'Tigres', turnoId: 't8', cajeroId: 'caja', ...extra,
+});
+await caso('el cajero cobra un arbitraje en su turno', () => assertSucceeds(setDoc(doc(db('caja'), 'cobros/c1'), cobro())));
+await caso('el cajero no cobra sin turno', () =>
+  assertFails(setDoc(doc(db('caja'), 'cobros/c2'), cobro({ turnoId: undefined, cajeroId: undefined }))));
+await caso('el cajero no cobra en un turno cerrado', () => assertFails(setDoc(doc(db('caja'), 'cobros/c3'), cobro({ turnoId: 't1' }))));
+await caso('el cajero no cobra a nombre de otro', () => assertFails(setDoc(doc(db('caja'), 'cobros/c4'), cobro({ registradoPor: 'ana' }))));
+await caso('cobro de un torneo que no existe se rechaza', () => assertFails(setDoc(doc(db('caja'), 'cobros/c5'), cobro({ torneoId: 'nada' }))));
+await caso('cobro con monto cero se rechaza', () => assertFails(setDoc(doc(db('caja'), 'cobros/c6'), cobro({ montoCent: 0 }))));
+await caso('cobro con fecha inventada se rechaza', () => assertFails(setDoc(doc(db('caja'), 'cobros/c7'), cobro({ fecha: new Date(2020, 0, 1) }))));
+await caso('concepto renta en un cobro de equipo se rechaza', () => assertFails(setDoc(doc(db('caja'), 'cobros/c8'), cobro({ concepto: 'renta' }))));
+await caso('el admin cobra fuera de caja (transferencia)', () =>
+  assertSucceeds(setDoc(doc(db('ana'), 'cobros/c9'), cobro({ registradoPor: 'ana', metodo: 'transferencia', concepto: 'inscripcion', turnoId: undefined, cajeroId: undefined }))));
+await caso('el admin no liga su cobro al turno del cajero', () =>
+  assertFails(setDoc(doc(db('ana'), 'cobros/c10'), cobro({ registradoPor: 'ana', cajeroId: 'ana' }))));
+await caso('el árbitro no cobra', () => assertFails(setDoc(doc(db('luis'), 'cobros/c11'), cobro({ registradoPor: 'luis', turnoId: undefined, cajeroId: undefined }))));
+await caso('el cajero lee los cobros de un torneo', () =>
+  assertSucceeds(getDocs(query(collection(db('caja'), 'cobros'), where('torneoId', '==', 't1')))));
+await caso('sin sesión no se leen cobros', () => assertFails(getDoc(doc(db(null), 'cobros/c1'))));
+await caso('el cajero no cancela cobros', () => assertFails(updateDoc(doc(db('caja'), 'cobros/c1'), { estado: 'cancelado' })));
+await caso('el admin no cambia el monto de un cobro', () => assertFails(updateDoc(doc(db('ana'), 'cobros/c1'), { montoCent: 1 })));
+await caso('el admin sigue el renombre de un equipo', () => assertSucceeds(updateDoc(doc(db('ana'), 'cobros/c1'), { equipo: 'Tigres FC' })));
+await caso('el admin cancela un cobro', () =>
+  assertSucceeds(updateDoc(doc(db('ana'), 'cobros/c9'), { estado: 'cancelado', canceladoPor: 'ana', canceladoEn: serverTimestamp(), motivoCancelacion: 'doble' })));
+await caso('un cobro cancelado no se vuelve a cancelar', () =>
+  assertFails(updateDoc(doc(db('ana'), 'cobros/c9'), { estado: 'cancelado', motivoCancelacion: 'otra vez' })));
+await caso('nadie borra cobros', () => assertFails(deleteDoc(doc(db('ana'), 'cobros/c1'))));
+
+const renta = (extra = {}) => limpio({
+  canchaId: 'f7', fecha: '2026-11-14', inicio: '18:00', minutos: 90, cliente: 'Cumpleaños Pérez', telefono: '5512345678',
+  precioCent: 120000, nota: '', estado: 'apartada', creadoPor: 'caja', creadoNombre: 'Caja 1', creado: serverTimestamp(), ...extra,
+});
+await caso('el cajero aparta una renta', () => assertSucceeds(setDoc(doc(db('caja'), 'rentas/r1'), renta())));
+await caso('renta con hora inválida se rechaza', () => assertFails(setDoc(doc(db('caja'), 'rentas/r2'), renta({ inicio: '25:00' }))));
+await caso('renta de 10 minutos se rechaza', () => assertFails(setDoc(doc(db('caja'), 'rentas/r3'), renta({ minutos: 10 }))));
+await caso('renta de una cancha que no existe se rechaza', () => assertFails(setDoc(doc(db('caja'), 'rentas/r4'), renta({ canchaId: 'luna' }))));
+await caso('renta a nombre de otro se rechaza', () => assertFails(setDoc(doc(db('caja'), 'rentas/r5'), renta({ creadoPor: 'ana' }))));
+await caso('el árbitro no aparta rentas', () => assertFails(setDoc(doc(db('luis'), 'rentas/r6'), renta({ creadoPor: 'luis' }))));
+await caso('el cajero cobra el anticipo de la renta', () =>
+  assertSucceeds(setDoc(doc(db('caja'), 'cobros/c12'), cobro({
+    tipo: 'renta', concepto: 'renta', torneoId: undefined, torneoNombre: undefined, equipo: undefined,
+    rentaId: 'r1', rentaFecha: '2026-11-14', cliente: 'Cumpleaños Pérez', montoCent: 50000,
+  }))));
+await caso('cobro de una renta que no existe se rechaza', () =>
+  assertFails(setDoc(doc(db('caja'), 'cobros/c13'), cobro({
+    tipo: 'renta', concepto: 'renta', torneoId: undefined, equipo: undefined, rentaId: 'nada', rentaFecha: '2026-11-14',
+  }))));
+await caso('el cajero cambia la hora de la renta', () => assertSucceeds(updateDoc(doc(db('caja'), 'rentas/r1'), { inicio: '19:00' })));
+await caso('nadie cambia quién apartó la renta', () => assertFails(updateDoc(doc(db('caja'), 'rentas/r1'), { creadoPor: 'ana' })));
+await caso('el cajero cancela la renta', () =>
+  assertSucceeds(updateDoc(doc(db('caja'), 'rentas/r1'), { estado: 'cancelada', canceladoPor: 'caja', canceladoEn: serverTimestamp(), motivoCancelacion: 'llovió' })));
+await caso('una renta cancelada ya no cambia', () => assertFails(updateDoc(doc(db('caja'), 'rentas/r1'), { estado: 'apartada' })));
+await caso('nadie borra rentas', () => assertFails(deleteDoc(doc(db('ana'), 'rentas/r1'))));
+await caso('el admin pone el precio por hora', () =>
+  assertSucceeds(setDoc(doc(db('ana'), 'rentas_config/general'), { precioHoraCent: { rapido: 60000, mini6: 70000, f7: 80000 } })));
+await caso('el cajero lee el precio por hora', () => assertSucceeds(getDoc(doc(db('caja'), 'rentas_config/general'))));
+await caso('el cajero no cambia el precio por hora', () =>
+  assertFails(setDoc(doc(db('caja'), 'rentas_config/general'), { precioHoraCent: { rapido: 1 } })));
+
+console.log('Bitácora');
+const entrada = (uid, extra = {}) => limpio({
+  fecha: serverTimestamp(), uid, nombre: uid, accion: 'venta_cancelada', detalle: 'Ticket abc', ref: 'pos_ventas/abc', ...extra,
+});
+await caso('el admin escribe en la bitácora junto con la cancelación', async () => {
+  const d = db('ana'); const b = writeBatch(d);
+  b.update(doc(d, 'cobros/c12'), { estado: 'cancelado', canceladoPor: 'ana', canceladoEn: serverTimestamp(), motivoCancelacion: '' });
+  b.set(doc(d, 'bitacora/b1'), entrada('ana', { accion: 'cobro_cancelado' }));
+  await assertSucceeds(b.commit());
+});
+await caso('el cajero escribe en la bitácora a su nombre', () => assertSucceeds(setDoc(doc(db('caja'), 'bitacora/b2'), entrada('caja'))));
+await caso('nadie escribe en la bitácora a nombre de otro', () => assertFails(setDoc(doc(db('caja'), 'bitacora/b3'), entrada('ana'))));
+await caso('la bitácora exige la hora del servidor', () =>
+  assertFails(setDoc(doc(db('ana'), 'bitacora/b4'), entrada('ana', { fecha: new Date(2020, 0, 1) }))));
+await caso('la bitácora no acepta otros campos', () => assertFails(setDoc(doc(db('ana'), 'bitacora/b5'), entrada('ana', { extra: 1 }))));
+await caso('sin sesión no se escribe en la bitácora', () => assertFails(setDoc(doc(db(null), 'bitacora/b6'), entrada('x'))));
+await caso('el admin lee la bitácora', () => assertSucceeds(getDoc(doc(db('ana'), 'bitacora/b1'))));
+await caso('el cajero no lee la bitácora', () => assertFails(getDoc(doc(db('caja'), 'bitacora/b1'))));
+await caso('nadie edita la bitácora', () => assertFails(updateDoc(doc(db('ana'), 'bitacora/b1'), { detalle: 'otro' })));
+await caso('nadie borra la bitácora', () => assertFails(deleteDoc(doc(db('ana'), 'bitacora/b1'))));
+await caso('el admin agrega cuotas y límite de refuerzos al torneo', () =>
+  assertSucceeds(updateDoc(doc(db('ana'), 'torneos/t1'), { cuotas: { inscripcionCent: 150000, arbitrajeCent: 30000 }, limiteRefuerzos: '2026-12-01' })));
+await caso('el árbitro no cambia las cuotas', () =>
+  assertFails(updateDoc(doc(db('rafa'), 'torneos/t1'), { cuotas: { inscripcionCent: 0, arbitrajeCent: 0 } })));
 
 console.log('Cuenta desactivada');
 await caso('el admin desactiva al árbitro', () => assertSucceeds(updateDoc(doc(db('ana'), 'usuarios/rafa'), { activo: false })));

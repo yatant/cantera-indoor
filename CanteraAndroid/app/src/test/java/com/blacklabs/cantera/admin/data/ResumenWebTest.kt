@@ -14,7 +14,7 @@ class ResumenWebTest {
         val esperado = mapOf(
             "nombre" to "ANA", "anioNacimiento" to 2010L,
             "partidos" to 3L, "goles" to 5L, "faltas" to 1L,
-            "torneos" to 1L, "campeonatos" to 0L, "campeonGoleador" to 1L,
+            "torneos" to 1L, "campeonatos" to 0L, "campeonGoleador" to 1L, "mvp" to 0L,
         )
         assertEquals(esperado, j.resumenWeb())
     }

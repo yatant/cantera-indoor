@@ -1,5 +1,8 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
 import {
+    initializeAppCheck, ReCaptchaEnterpriseProvider,
+} from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app-check.js";
+import {
     initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 
@@ -15,6 +18,20 @@ const firebaseConfig = {
 };
 
 export const app = initializeApp(firebaseConfig);
+
+// App Check: cada petición a Firebase lleva un "pase" de reCAPTCHA Enterprise (invisible para
+// el público) que demuestra que viene de esta web y no de un programa que copió la configuración.
+// Clave del sitio: Google Cloud → Seguridad → reCAPTCHA ("Cantera web"). Vacía = App Check apagado.
+// Sus dominios: cantera-indoor.web.app, cantera-indoor.firebaseapp.com y localhost (pruebas locales).
+const RECAPTCHA_SITE_KEY = "6LfGxxMuAAAAAP8bb5B16bxkdGgmi9GErO_QsvXX";
+const conEmulador = ['localhost', '127.0.0.1'].includes(location.hostname)
+    && new URLSearchParams(location.search).has('emulador');
+if (RECAPTCHA_SITE_KEY && !conEmulador) {
+    initializeAppCheck(app, {
+        provider: new ReCaptchaEnterpriseProvider(RECAPTCHA_SITE_KEY),
+        isTokenAutoRefreshEnabled: true,
+    });
+}
 
 // Firestore: torneos, jornadas, jugadores y el marcador en vivo (en_vivo/partido).
 // (El marcador vivía antes en Realtime Database, que ya no se usa.)

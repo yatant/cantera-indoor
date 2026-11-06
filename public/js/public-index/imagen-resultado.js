@@ -20,6 +20,7 @@ const TEXTO = 'Inter, system-ui, sans-serif';
  * @param {string} [d.desempate]  'shootouts' (fútbol rápido) o 'penales'
  * @param {{nombre: string, goles: number}[]} d.anotadoresLocal
  * @param {{nombre: string, goles: number}[]} d.anotadoresVisitor
+ * @param {{nombre: string, equipo: string}|null} [d.mvp]  jugador del partido
  * @returns {Promise<Blob>} JPEG
  */
 export async function imagenResultado(d) {
@@ -115,9 +116,32 @@ export async function imagenResultado(d) {
         g.letterSpacing = '5px';
         g.fillText('GOLES', ANCHO / 2, y + 60);
         g.letterSpacing = '0px';
-        const max = Math.min(filas, 6);
+        // Con MVP quedan menos filas para que quepa su recuadro abajo
+        const max = Math.min(filas, d.mvp ? 4 : 6);
         anotadores(g, d.anotadoresLocal.slice(0, max), 100, y + 130, 'left');
         anotadores(g, d.anotadoresVisitor.slice(0, max), ANCHO - 100, y + 130, 'right');
+    }
+
+    // Jugador del partido
+    if (d.mvp?.nombre) {
+        const yM = 1122, alto = 110;
+        redondeado(g, 80, yM, ANCHO - 160, alto, 28);
+        g.fillStyle = 'rgba(251,191,36,.14)';
+        g.fill();
+        g.strokeStyle = 'rgba(251,191,36,.45)';
+        g.lineWidth = 2;
+        g.stroke();
+        estrella(g, 150, yM + alto / 2, 30, '#fbbf24');
+        g.textAlign = 'left';
+        g.fillStyle = '#fbbf24';
+        g.font = `700 24px ${TEXTO}`;
+        g.letterSpacing = '4px';
+        g.fillText('JUGADOR DEL PARTIDO', 205, yM + 42);
+        g.letterSpacing = '0px';
+        g.fillStyle = '#fff';
+        g.font = `900 italic 48px ${DISPLAY}`;
+        const equipoTxt = d.mvp.equipo ? `  ·  ${d.mvp.equipo.toUpperCase()}` : '';
+        g.fillText(recortar(g, d.mvp.nombre.toUpperCase() + equipoTxt, ANCHO - 160 - 150), 205, yM + 90);
     }
 
     // Pie
@@ -149,6 +173,19 @@ function equipo(g, nombre, x, y, gano, color) {
 
     g.font = `900 italic 50px ${DISPLAY}`;
     lineas(g, nombre.toUpperCase(), 300, 2).forEach((linea, i) => g.fillText(linea, x, y + r + 66 + i * 50));
+}
+
+/** Estrella de 5 puntas centrada en (x, y). */
+function estrella(g, x, y, r, color) {
+    g.beginPath();
+    for (let i = 0; i < 10; i++) {
+        const radio = i % 2 === 0 ? r : r * 0.45;
+        const a = -Math.PI / 2 + i * Math.PI / 5;
+        g.lineTo(x + radio * Math.cos(a), y + radio * Math.sin(a));
+    }
+    g.closePath();
+    g.fillStyle = color;
+    g.fill();
 }
 
 function anotadores(g, lista, x, y, alinear) {

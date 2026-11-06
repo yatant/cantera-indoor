@@ -3,7 +3,7 @@
 import { app, db } from '../firebase-config.js';
 import {
     collection, doc, getDoc, getDocs, onSnapshot, query, where, orderBy, limit, startAfter,
-    documentId, runTransaction, writeBatch, updateDoc, increment, serverTimestamp, connectFirestoreEmulator,
+    documentId, runTransaction, writeBatch, updateDoc, setDoc, increment, serverTimestamp, connectFirestoreEmulator,
 } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
 import {
     getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail, connectAuthEmulator,
@@ -23,6 +23,24 @@ if (enEmulador) {
 const productosRef = collection(db, 'pos_productos');
 const ventasRef = collection(db, 'pos_ventas');
 const movimientosRef = collection(db, 'pos_movimientos');
+const turnosRef = collection(db, 'pos_turnos');
+const gastosRef = collection(db, 'pos_gastos');
+const personalRef = collection(db, 'pos_personal');
+const bitacoraRef = collection(db, 'bitacora');
+const dineroTxt = (c) => '$' + (c / 100).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/**
+ * Entrada de la bitácora (`bitacora/{id}`) dentro de la misma transacción o batch que la acción.
+ * Mismos campos que Bitacora.kt de la app; las reglas exigen exactamente estos.
+ */
+function bitacora(escritor, usuario, accion, detalle, ref = '') {
+    escritor.set(doc(bitacoraRef), {
+        fecha: serverTimestamp(), uid: usuario.uid, nombre: (usuario.nombre || '').slice(0, 60),
+        accion, detalle: String(detalle).trim().slice(0, 500), ref: ref.slice(0, 200),
+    });
+}
+const conMotivo = (m) => (m || '').trim() ? '. Motivo: ' + m.trim() : '';
+
 const resumenRef = (tipo, id) => doc(db, tipo === 'diario' ? 'pos_resumen_diario' : 'pos_resumen_mensual', id);
 
 // ---------- Sesión ----------
@@ -100,6 +118,11 @@ export async function moverInventario(productoId, tipo, cantidad, nota, usuario,
         if (tipo === 'entrada' && costoCent != null) cambios.costoCent = costoCent;
         tx.update(ref, cambios);
         tx.set(doc(movimientosRef), movimiento(productoId, p.nombre, tipo, delta, antes, antes + delta, nota, usuario, costoCent));
+        // Mermas y ajustes quedan en la bitácora (las entradas son compras normales)
+        if (tipo === 'merma' || tipo === 'ajuste') {
+            const etiqueta = tipo === 'merma' ? 'Merma' : 'Ajuste';
+            bitacora(tx, usuario, 'inventario', `${etiqueta} de ${p.nombre}: ${antes} → ${antes + delta}${(nota || '').trim() ? '. ' + nota.trim() : ''}`, 'pos_productos/' + productoId);
+        }
     });
 }
 
@@ -139,6 +162,9 @@ export async function cancelarVenta(ventaId, motivo, usuario) {
         const porProducto = {};
         for (const it of v.items) porProducto[it.productoId] = (porProducto[it.productoId] || 0) + it.cantidad;
         for (const [id, cant] of Object.entries(porProducto)) tx.update(doc(productosRef, id), { stock: increment(cant) });
+        const hora = (v.fechaLocal || '').slice(11, 16);
+        bitacora(tx, usuario, 'venta_cancelada',
+            `Ticket ${ventaId.slice(0, 8)} de ${v.cajeroNombre} por ${dineroTxt(v.totalCent)} (${v.dia} ${hora})${conMotivo(motivo)}`, 'pos_ventas/' + ventaId);
     });
 }
 
@@ -165,4 +191,72 @@ export async function leerResumenes(tipo, desde, hasta) {
     const col = collection(db, tipo === 'diario' ? 'pos_resumen_diario' : 'pos_resumen_mensual');
     const snap = await getDocs(query(col, where(documentId(), '>=', desde), where(documentId(), '<=', hasta)));
     return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+}
+
+// ---------- Turnos y cortes de caja ----------
+// Los abre y cierra el cajero en la app (Caja). Aquí solo se consultan. Ver POS.md.
+
+const conId = (snap) => snap.docs.map(d => ({ id: d.id, ...d.data() }));
+
+/** Últimos [n] turnos de todos los cajeros, del más reciente al más viejo. */
+export function escucharTurnos(cb, onError, n = 60) {
+    return onSnapshot(query(turnosRef, orderBy('aperturaLocal', 'desc'), limit(n)), (snap) => cb(conId(snap)), onError);
+}
+
+/** Turnos abiertos (para pagar un gasto "del cajón" de uno de ellos). */
+export function escucharTurnosAbiertos(cb, onError) {
+    return onSnapshot(query(turnosRef, where('estado', '==', 'abierto')), (snap) => cb(conId(snap)), onError);
+}
+
+// ---------- Gastos y sueldos ----------
+
+/** Gastos de un mes ("2026-11"), en vivo, del más reciente al más viejo. */
+export function escucharGastosMes(mes, cb, onError) {
+    return onSnapshot(query(gastosRef, where('mes', '==', mes)),
+        (snap) => cb(conId(snap).sort((a, b) => (b.fechaLocal || '').localeCompare(a.fechaLocal || ''))), onError);
+}
+
+/** Gastos entre dos días ("2026-11-02") o dos meses ("2026-11"), para las estadísticas. */
+export async function gastosEntre(mensual, desde, hasta) {
+    const campo = mensual ? 'mes' : 'dia';
+    return conId(await getDocs(query(gastosRef, where(campo, '>=', desde), where(campo, '<=', hasta))));
+}
+
+/**
+ * Registra un gasto. [g]: { dia, montoCent, categoria, descripcion, pago, turno?, persona?, periodo? }.
+ * Si se pagó del cajón, va ligado al turno abierto y a su cajero (así se resta en su corte).
+ */
+export async function registrarGasto(g, usuario) {
+    const ahora = new Date();
+    const local = new Date(ahora.getTime() - ahora.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
+    const datos = {
+        fecha: serverTimestamp(), fechaLocal: local, dia: g.dia, mes: g.dia.slice(0, 7),
+        montoCent: g.montoCent, categoria: g.categoria, descripcion: (g.descripcion || '').trim(), pago: g.pago,
+        registradoPor: usuario.uid, registradoNombre: usuario.nombre, estado: 'ok',
+    };
+    if (g.pago === 'caja') { datos.turnoId = g.turno.id; datos.cajeroId = g.turno.cajeroId; }
+    if (g.persona) { datos.personalId = g.persona.id; datos.personalNombre = g.persona.nombre; }
+    if (g.periodo?.trim()) datos.periodo = g.periodo.trim();
+    await setDoc(doc(gastosRef), datos);
+}
+
+/** Los gastos no se borran: se cancelan y dejan de contar (queda en la bitácora). [g]: el gasto con su id. */
+export async function cancelarGasto(g, motivo, usuario) {
+    const batch = writeBatch(db);
+    batch.update(doc(gastosRef, g.id), {
+        estado: 'cancelado', canceladoPor: usuario.uid, canceladoEn: serverTimestamp(), motivoCancelacion: (motivo || '').trim(),
+    });
+    bitacora(batch, usuario, 'gasto_cancelado',
+        `${g.descripcion || g.categoria} por ${dineroTxt(g.montoCent)} (${g.dia}, registró ${g.registradoNombre || '—'})${conMotivo(motivo)}`, 'pos_gastos/' + g.id);
+    await batch.commit();
+}
+
+export function escucharPersonal(cb, onError) {
+    return onSnapshot(personalRef, (snap) => cb(conId(snap).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))), onError);
+}
+
+/** [p] sin id = persona nueva. */
+export async function guardarPersonal(p) {
+    const { id, ...datos } = p;
+    await setDoc(id ? doc(personalRef, id) : doc(personalRef), datos);
 }

@@ -69,6 +69,10 @@ dependencies {
     implementation(libs.firebase.auth)
     implementation(libs.firebase.firestore)
     implementation(libs.firebase.crashlytics)
+    // App Check: release usa Play Integrity; debug usa un token que se registra a mano
+    // (ver src/debug y src/release → AppCheckProveedor.kt).
+    implementation(libs.firebase.appcheck.playintegrity)
+    debugImplementation(libs.firebase.appcheck.debug)
     implementation(libs.kotlinx.coroutines.play.services)
 
     testImplementation(libs.junit)

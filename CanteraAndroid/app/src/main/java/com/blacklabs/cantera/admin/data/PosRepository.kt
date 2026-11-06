@@ -31,6 +31,9 @@ class PosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
     private val productosRef get() = db.collection("pos_productos")
     private val ventasRef get() = db.collection("pos_ventas")
     private val movimientosRef get() = db.collection("pos_movimientos")
+    private val turnosRef get() = db.collection("pos_turnos")
+    private val gastosRef get() = db.collection("pos_gastos")
+    private val personalRef get() = db.collection("pos_personal")
     private fun resumenDiarioRef(dia: String) = db.collection("pos_resumen_diario").document(dia)
     private fun resumenMensualRef(mes: String) = db.collection("pos_resumen_mensual").document(mes)
 
@@ -89,6 +92,172 @@ class PosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
         val confirmada = withTimeoutOrNull(CONFIRMACION_MS) { task.await(); true } ?: false
         if (!confirmada) task.addOnFailureListener(onRechazoTardio)
         return confirmada
+    }
+
+    // ---------- Turnos y corte de caja ----------
+
+    /**
+     * Turno abierto del cajero, en vivo (sirve en cualquier dispositivo y sin conexión, desde la copia local).
+     * Si por error hubiera dos abiertos, se usa el más reciente.
+     */
+    fun turnoAbierto(cajeroId: String): Flow<Turno?> = callbackFlow {
+        val registration = turnosRef.whereEqualTo("cajeroId", cajeroId).whereEqualTo("estado", "abierto")
+            .addSnapshotListener { snap, error ->
+                if (error != null) {
+                    close(error)
+                    return@addSnapshotListener
+                }
+                trySend(snap?.documents.orEmpty().map { turnoFrom(it.id, it.data.orEmpty()) }.maxByOrNull { it.aperturaLocal })
+            }
+        awaitClose { registration.remove() }
+    }
+
+    /** Abre un turno con [fondoCent] en la caja. Sin conexión queda guardado y se sube después. */
+    suspend fun abrirTurno(usuario: Usuario, fondoCent: Long, momento: java.time.LocalDateTime) {
+        val task = turnosRef.document().set(
+            mapOf(
+                "cajeroId" to usuario.uid,
+                "cajeroNombre" to usuario.nombreVisible,
+                "fondoCent" to fondoCent,
+                "estado" to "abierto",
+                "apertura" to FieldValue.serverTimestamp(),
+                "aperturaLocal" to momento.withNano(0).toString(),
+            )
+        )
+        withTimeoutOrNull(CONFIRMACION_MS) { task.await() }
+    }
+
+    /**
+     * Ventas del turno (las del propio cajero: las reglas solo le dejan leer las suyas).
+     * Incluye las cobradas sin conexión que aún no se suben (vienen de la copia local).
+     */
+    suspend fun ventasDelTurno(turnoId: String, cajeroId: String): List<VentaGuardada> =
+        ventasRef.whereEqualTo("turnoId", turnoId).whereEqualTo("cajeroId", cajeroId).get().await()
+            .documents.map { ventaFrom(it.id, it.data.orEmpty()) }
+
+    /** Cierra el turno con el corte: lo contado, lo esperado, la diferencia y el resumen de ventas. */
+    suspend fun cerrarTurno(
+        turno: Turno,
+        corte: CorteCaja.Corte,
+        contadoCent: Long,
+        conteo: Map<Long, Long>,
+        nota: String,
+        usuario: Usuario,
+        momento: java.time.LocalDateTime,
+    ) {
+        val task = turnosRef.document(turno.id).update(
+            mapOf(
+                "estado" to "cerrado",
+                "cierre" to FieldValue.serverTimestamp(),
+                "cierreLocal" to momento.withNano(0).toString(),
+                "cerradoPor" to usuario.uid,
+                "contadoCent" to contadoCent,
+                "esperadoEfectivoCent" to corte.esperadoEfectivoCent,
+                "diferenciaCent" to corte.diferencia(contadoCent),
+                "ventas" to corte.toMap(),
+                "conteo" to conteo.filterValues { it > 0 }.mapKeys { it.key.toString() },
+                "nota" to nota.trim(),
+            )
+        )
+        withTimeoutOrNull(CONFIRMACION_MS) { task.await() }
+    }
+
+    /** Últimos turnos de todos los cajeros (admin), del más reciente al más viejo. */
+    fun turnos(n: Long = 40): Flow<List<Turno>> = callbackFlow {
+        val registration = turnosRef.orderBy("aperturaLocal", Query.Direction.DESCENDING).limit(n)
+            .addSnapshotListener { snap, error ->
+                if (error != null) {
+                    close(error)
+                    return@addSnapshotListener
+                }
+                trySend(snap?.documents.orEmpty().map { turnoFrom(it.id, it.data.orEmpty()) })
+            }
+        awaitClose { registration.remove() }
+    }
+
+    /** Turnos abiertos de todos los cajeros (admin): para pagar un gasto "del cajón" de uno de ellos. */
+    fun turnosAbiertos(): Flow<List<Turno>> = callbackFlow {
+        val registration = turnosRef.whereEqualTo("estado", "abierto").addSnapshotListener { snap, error ->
+            if (error != null) {
+                close(error)
+                return@addSnapshotListener
+            }
+            trySend(snap?.documents.orEmpty().map { turnoFrom(it.id, it.data.orEmpty()) }.sortedBy { it.cajeroNombre })
+        }
+        awaitClose { registration.remove() }
+    }
+
+    // ---------- Gastos y sueldos ----------
+
+    /** Registra un gasto. Sin conexión queda guardado y se sube después. */
+    suspend fun registrarGasto(g: GastoNuevo) {
+        val task = gastosRef.document().set(g.toMap() + ("fecha" to FieldValue.serverTimestamp()))
+        withTimeoutOrNull(CONFIRMACION_MS) { task.await() }
+    }
+
+    private fun Query.comoGastos(): Flow<List<Gasto>> = callbackFlow {
+        val registration = addSnapshotListener { snap, error ->
+            if (error != null) {
+                close(error)
+                return@addSnapshotListener
+            }
+            trySend(snap?.documents.orEmpty().map { gastoFrom(it.id, it.data.orEmpty()) }.sortedByDescending { it.fechaLocal })
+        }
+        awaitClose { registration.remove() }
+    }
+
+    /** Gastos pagados del cajón en un turno, en vivo. El cajero solo puede leer los de sus turnos. */
+    fun salidasDelTurno(turnoId: String, cajeroId: String): Flow<List<Gasto>> =
+        gastosRef.whereEqualTo("turnoId", turnoId).whereEqualTo("cajeroId", cajeroId).comoGastos()
+
+    suspend fun leerSalidasDelTurno(turnoId: String, cajeroId: String): List<Gasto> =
+        gastosRef.whereEqualTo("turnoId", turnoId).whereEqualTo("cajeroId", cajeroId).get().await()
+            .documents.map { gastoFrom(it.id, it.data.orEmpty()) }
+
+    /** Gastos de un mes ("2026-11"), en vivo (admin). */
+    fun gastosDelMes(mes: String): Flow<List<Gasto>> = gastosRef.whereEqualTo("mes", mes).comoGastos()
+
+    /** Gastos entre dos días o dos meses (inclusive), para las estadísticas (admin). */
+    suspend fun gastosEntre(mensual: Boolean, desde: String, hasta: String): List<Gasto> {
+        val campo = if (mensual) "mes" else "dia"
+        return gastosRef.whereGreaterThanOrEqualTo(campo, desde).whereLessThanOrEqualTo(campo, hasta).get().await()
+            .documents.map { gastoFrom(it.id, it.data.orEmpty()) }
+    }
+
+    /** Los gastos no se borran: se cancelan (si se registró mal), igual que las ventas. */
+    suspend fun cancelarGasto(g: Gasto, motivo: String, usuario: Usuario) {
+        db.runBatch { b ->
+            b.update(
+                gastosRef.document(g.id),
+                mapOf(
+                    "estado" to "cancelado", "canceladoPor" to usuario.uid,
+                    "canceladoEn" to FieldValue.serverTimestamp(), "motivoCancelacion" to motivo.trim(),
+                ),
+            )
+            Bitacora.en(
+                b, db, usuario, AccionBitacora.GastoCancelado,
+                "${g.descripcion.ifBlank { g.categoria.label }} por ${dinero(g.montoCent)} (${g.dia}, registró ${g.registradoNombre})" +
+                    motivo.trim().takeIf { it.isNotEmpty() }?.let { ". Motivo: $it" }.orEmpty(),
+                "pos_gastos/${g.id}",
+            )
+        }.await()
+    }
+
+    fun personal(): Flow<List<Personal>> = callbackFlow {
+        val registration = personalRef.addSnapshotListener { snap, error ->
+            if (error != null) {
+                close(error)
+                return@addSnapshotListener
+            }
+            trySend(snap?.documents.orEmpty().map { personalFrom(it.id, it.data.orEmpty()) }.sortedBy { it.nombre.lowercase() })
+        }
+        awaitClose { registration.remove() }
+    }
+
+    /** [p] con id vacío = persona nueva. */
+    suspend fun guardarPersonal(p: Personal) {
+        val ref = if (p.id.isEmpty()) personalRef.document() else personalRef.document(p.id)
+        ref.set(p.toMap()).await()
     }
 
     // ---------- Catálogo (admin) ----------
@@ -154,7 +323,16 @@ class PosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
             val cambios = mutableMapOf<String, Any>("stock" to FieldValue.increment(delta), "actualizado" to FieldValue.serverTimestamp())
             if (tipo == TipoMovimiento.Entrada && costoCent != null) cambios["costoCent"] = costoCent
             tx.update(ref, cambios)
-            tx.set(movimientosRef.document(), movimientoCampos(productoId, snap.getString("nombre").orEmpty(), tipo, delta, antes, antes + delta, nota, usuario, costoCent))
+            val nombre = snap.getString("nombre").orEmpty()
+            tx.set(movimientosRef.document(), movimientoCampos(productoId, nombre, tipo, delta, antes, antes + delta, nota, usuario, costoCent))
+            // Las entradas (compras) son normales; mermas y ajustes son lo que conviene revisar
+            if (tipo == TipoMovimiento.Merma || tipo == TipoMovimiento.Ajuste) {
+                Bitacora.en(
+                    tx, db, usuario, AccionBitacora.Inventario,
+                    "${tipo.label} de $nombre: $antes → ${antes + delta}" + nota.trim().takeIf { it.isNotEmpty() }?.let { ". $it" }.orEmpty(),
+                    "pos_productos/$productoId",
+                )
+            }
         }.await()
     }
 
@@ -211,6 +389,12 @@ class PosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
             v.items.groupBy { it.productoId }.forEach { (id, items) ->
                 tx.update(productosRef.document(id), "stock", FieldValue.increment(items.sumOf { it.cantidad }))
             }
+            Bitacora.en(
+                tx, db, usuario, AccionBitacora.VentaCancelada,
+                "Ticket ${v.id.take(8)} de ${v.cajeroNombre} por ${dinero(v.totalCent)} (${v.dia} ${v.horaTexto})" +
+                    motivo.trim().takeIf { it.isNotEmpty() }?.let { ". Motivo: $it" }.orEmpty(),
+                "pos_ventas/${v.id}",
+            )
         }.await()
     }
 

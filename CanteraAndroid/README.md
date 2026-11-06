@@ -40,6 +40,7 @@ app/src/main/java/com/blacklabs/cantera/admin/
 │   └── PosRepository.kt       ← catálogo y registro de ventas del punto de venta
 ├── domain/
 │   ├── Liguilla.kt            ← iniciar liguilla / avanzar ronda
+│   ├── TablaPosiciones.kt     ← tabla (espejo de stats-engine.js), siembra de la liguilla
 │   ├── EstadisticasTorneo.kt  ← torneos, campeonatos y campeón goleador al cerrar la final
 │   └── JornadaGenerator.kt    ← autogenerador de la jornada
 └── ui/
@@ -53,6 +54,7 @@ app/src/main/java/com/blacklabs/cantera/admin/
     ├── caja/                  ← caja del punto de venta (cobrar); ver POS.md en la raíz
     ├── tienda/                ← sección Tienda: caja, estadísticas, ventas, catálogo e inventario
     ├── escuela/               ← escuelita: alumnos y pagos mensuales (ver ESCUELA.md en la raíz)
+    ├── cobros/                ← cuotas de equipos, rentas e historial de cobros (ver COBROS.md en la raíz)
     └── jugadores/             ← colección de jugadores, buscador y alta con año de nacimiento
 ```
 
@@ -63,6 +65,19 @@ Cada pantalla tiene su `ViewModel` (estado + acciones) y su `Screen` (solo UI). 
 El marcador en vivo se publica en Firestore `en_vivo/partido` (lo leen `public/tv.html` y el banner "En vivo" de la web). Antes usaba Realtime Database (`live_match`), que llegó a quedar desactivada por Firebase y dejaba la TV sin señal.
 
 La app está registrada en Firebase como app Android (**Cantera Admin**, `1:671705256156:android:3d5bb68409cd7f64c8e419`). Sin `google-services.json`, usa `FirebaseConfig.kt`: mismo proyecto y clave que la web, pero con el id de la app Android. Si descargas `google-services.json` y lo pones en `app/`, se detecta automáticamente.
+
+### App Check
+
+Cada petición a Firebase lleva un pase que demuestra que viene de esta app (`AppCheckProveedor.kt`):
+
+- **Release (firmada):** Play Integrity. Requiere registrar la huella SHA-256 de la llave de firma en Firebase Console → App Check → Cantera Admin.
+- **Debug (APK instalado a mano):** token de depuración. Cada teléfono genera el suyo la primera vez que abre la app; con el teléfono por cable:
+
+  ```bash
+  adb logcat -d | grep "App Check debug token"
+  ```
+
+  y se agrega en Firebase Console → App Check → Cantera Admin → ⋮ → Administrar tokens de depuración. Si se reinstala la app desde cero o se borran sus datos, el token cambia.
 
 ### Crashlytics
 
@@ -77,6 +92,10 @@ Si la app se cierra sola, el reporte llega a **Firebase Console → Crashlytics*
 ## Punto de venta
 
 La sección **Tienda** tiene la caja para cobrar y, para administradores, estadísticas, ventas, catálogo e inventario (lo mismo que la web `/pos`). El rol `cajero` solo ve la caja y Cuenta. Detalles, colecciones y resúmenes en [`POS.md`](../POS.md).
+
+## Cobros, rentas y bitácora
+
+Sección **Cobros** (admin y cajero): estado de cuenta de cada equipo, rentas de cancha e historial. **Tienda → Resultados** (admin) muestra el estado de resultados del mes y **Cuenta → Bitácora** (admin) las acciones sensibles. Lógica en `domain/CobranzaEquipos.kt`, `AgendaRentas.kt`, `Elegibilidad.kt` y `EstadoResultados.kt`; datos en `data/Cobros.kt`, `Rentas.kt`, `Bitacora.kt` y `CobrosRepository.kt`. Recibos: `ui/components/Recibo.kt` (imagen compartida con FileProvider). Detalles en [`COBROS.md`](../COBROS.md).
 
 ## Jugadores
 
@@ -96,7 +115,7 @@ La búsqueda tipo `LIKE '%texto%'` se hace en el dispositivo sobre la colección
 
 - La jornada se asigna tocando un horario (en vez de arrastrar), lo cual funciona mejor en pantallas táctiles.
 - Se pueden ver/editar torneos inactivos (filtro "Mostrar inactivos").
-- Se pueden reordenar equipos (el orden define la siembra de la liguilla).
+- Se pueden reordenar equipos; la siembra de la liguilla sale de la tabla de posiciones (`domain/TablaPosiciones.kt`, mismas reglas que la web), no del orden de la lista.
 - Renombrar un equipo cambia también su nombre en los partidos jugados, la liguilla y la jornada de esta semana (`domain/RenombrarEquipos.kt`), así no pierde su historial ni su lugar en la tabla. Los torneos de otras temporadas conservan el nombre anterior.
 - Avisos antes de salir con cambios sin guardar; la jornada no se sobrescribe con datos remotos mientras la editas.
 - Un partido se puede finalizar sin haberlo transmitido en la TV.

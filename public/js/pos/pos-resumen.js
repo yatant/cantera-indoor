@@ -158,3 +158,36 @@ export const variacion = (actual, anterior) => (anterior ? (actual - anterior) /
 export const aLista = (mapa, orden) =>
     Object.entries(mapa || {}).map(([id, v]) => ({ id, ...v })).filter(x => (x.tickets ?? x.unidades ?? 1) > 0)
         .sort((a, b) => (b[orden] || 0) - (a[orden] || 0));
+
+// ---------- Gastos (mismas categorías que data/Gastos.kt en la app) ----------
+
+export const CATEGORIAS_GASTO = {
+    insumos: 'Insumos y compras', arbitraje: 'Arbitraje', limpieza: 'Limpieza', mantenimiento: 'Mantenimiento',
+    servicios: 'Luz, agua e internet', sueldos: 'Sueldos', renta: 'Renta', otros: 'Otros',
+};
+export const PAGOS_GASTO = { transferencia: 'Transferencia', efectivo: 'Efectivo aparte', tarjeta: 'Tarjeta', caja: 'Del cajón' };
+export const PERIODICIDADES = { semanal: 'Semanal', quincenal: 'Quincenal', mensual: 'Mensual', jornada: 'Por jornada' };
+
+/** Totales de una lista de gastos, sin los cancelados (igual que ResumenGastos en la app). */
+export function resumenGastos(gastos) {
+    const ok = (gastos || []).filter(g => g.estado === 'ok');
+    const porCat = {}, porPersona = {};
+    let delCajon = 0;
+    for (const g of ok) {
+        porCat[g.categoria] = (porCat[g.categoria] || 0) + g.montoCent;
+        if (g.pago === 'caja') delCajon += g.montoCent;
+        if (g.categoria === 'sueldos') {
+            const k = g.personalId || 'n:' + (g.personalNombre || '');
+            porPersona[k] ??= { nombre: g.personalNombre || 'Sin nombre', cent: 0, pagos: 0 };
+            porPersona[k].cent += g.montoCent; porPersona[k].pagos++;
+        }
+    }
+    const total = ok.reduce((t, g) => t + g.montoCent, 0);
+    return {
+        totalCent: total,
+        delCajonCent: delCajon,
+        porCategoria: Object.entries(porCat).map(([id, cent]) => ({ id, etiqueta: CATEGORIAS_GASTO[id] || id, cent, pct: total ? cent / total : 0 }))
+            .sort((a, b) => b.cent - a.cent),
+        porPersona: Object.values(porPersona).sort((a, b) => b.cent - a.cent),
+    };
+}

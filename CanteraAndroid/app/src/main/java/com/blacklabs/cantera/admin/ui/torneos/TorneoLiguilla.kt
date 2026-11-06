@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.EmojiEvents
@@ -33,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.blacklabs.cantera.admin.data.Torneo
 import com.blacklabs.cantera.admin.data.TorneoStatus
 import com.blacklabs.cantera.admin.domain.Liguilla
+import com.blacklabs.cantera.admin.domain.TablaPosiciones
 import com.blacklabs.cantera.admin.ui.components.ConfirmDialog
 import com.blacklabs.cantera.admin.ui.components.SectionCard
 import com.blacklabs.cantera.admin.ui.components.StatusChip
@@ -81,7 +84,7 @@ internal fun LiguillaSection(torneo: Torneo, hayCambios: Boolean, vm: TorneosVie
             }
         } else {
             Text(
-                "Cuando termine la temporada regular, inicia la liguilla con los primeros equipos de la lista.",
+                "Cuando termine la temporada regular, inicia la liguilla: clasifican los primeros de la tabla de posiciones.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -156,12 +159,13 @@ internal fun IniciarLiguillaDialog(torneo: Torneo, onConfirm: (Int) -> Unit, onD
     val maximo = minOf(torneo.equipos.size, Liguilla.MAX_EQUIPOS)
     var cantidad by remember { mutableIntStateOf(minOf(8, maximo)) }
     val posible = maximo >= Liguilla.MIN_EQUIPOS
+    val tabla = remember(torneo) { TablaPosiciones.calcular(torneo) }
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Default.EmojiEvents, null, tint = MaterialTheme.colorScheme.tertiary) },
         title = { Text("Iniciar liguilla") },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
                     "${torneo.nombre} · ${torneo.equipos.size} equipos",
                     style = MaterialTheme.typography.labelLarge,
@@ -186,10 +190,34 @@ internal fun IniciarLiguillaDialog(torneo: Torneo, onConfirm: (Int) -> Unit, onD
                         }
                     }
                     Text(
-                        "Del 1º al ${cantidad}º de la lista. ${Liguilla.descripcion(cantidad)}.",
+                        "Del 1º al ${cantidad}º de la tabla. ${Liguilla.descripcion(cantidad)}.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    Spacer(Modifier.height(12.dp))
+                    // Quiénes clasifican, para revisarlo contra la tabla antes de confirmar
+                    tabla.forEachIndexed { i, fila ->
+                        val clasifica = i < cantidad
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "${i + 1}.",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.width(28.dp),
+                            )
+                            Text(
+                                fila.nombre,
+                                style = MaterialTheme.typography.bodyMedium.merge(TeamNameStyle),
+                                color = if (clasifica) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                "${fila.pts} pts · ${if (fila.dg > 0) "+" else ""}${fila.dg}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (clasifica) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.outline,
+                            )
+                        }
+                    }
                 }
             }
         },

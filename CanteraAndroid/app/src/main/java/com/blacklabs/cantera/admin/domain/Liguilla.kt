@@ -76,6 +76,9 @@ object Liguilla {
         return Triple(ronda, juegan, rondas)
     }
 
+    /** Los [cantidad] mejores de la tabla de posiciones (la misma que muestra la web), en orden de siembra. */
+    fun clasificados(torneo: Torneo, cantidad: Int): List<String> = TablaPosiciones.orden(torneo).take(cantidad)
+
     fun iniciar(torneo: Torneo, cantidad: Int): Result<ConfigLiguilla> {
         if (cantidad !in MIN_EQUIPOS..MAX_EQUIPOS) {
             return Result.failure(IllegalArgumentException("La liguilla admite de $MIN_EQUIPOS a $MAX_EQUIPOS equipos."))
@@ -83,7 +86,7 @@ object Liguilla {
         if (torneo.equipos.size < cantidad) {
             return Result.failure(IllegalStateException("El torneo solo tiene ${torneo.equipos.size} equipos."))
         }
-        val clasificados = torneo.equipos.take(cantidad).map { it.nombre }
+        val clasificados = clasificados(torneo, cantidad)
         val (ronda, juegan, rondas) = armarRonda(clasificados)
         return Result.success(
             ConfigLiguilla(

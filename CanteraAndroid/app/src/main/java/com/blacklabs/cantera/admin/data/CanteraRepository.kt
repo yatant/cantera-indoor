@@ -154,10 +154,18 @@ class CanteraRepository(
         }
     }
 
-    suspend fun actualizarUsuario(u: Usuario) {
-        usuariosRef.document(u.uid).update(
-            mapOf("nombre" to u.nombre.trim(), "rol" to u.rol.value, "activo" to u.activo)
-        ).await()
+    /** Si cambia el rol o si está activo, queda en la bitácora a nombre de [actor]. */
+    suspend fun actualizarUsuario(u: Usuario, antes: Usuario?, actor: Usuario?) {
+        db.runBatch { b ->
+            b.update(usuariosRef.document(u.uid), mapOf("nombre" to u.nombre.trim(), "rol" to u.rol.value, "activo" to u.activo))
+            if (actor != null && antes != null && (antes.rol != u.rol || antes.activo != u.activo)) {
+                val cambios = buildList {
+                    if (antes.rol != u.rol) add("rol ${antes.rol.label} → ${u.rol.label}")
+                    if (antes.activo != u.activo) add(if (u.activo) "reactivado" else "desactivado")
+                }
+                Bitacora.en(b, db, actor, AccionBitacora.UsuarioModificado, "${u.nombreVisible} (${u.email}): ${cambios.joinToString(", ")}", "usuarios/${u.uid}")
+            }
+        }.await()
     }
 
     /** Firebase envía al correo un enlace para elegir una contraseña nueva. */
@@ -222,8 +230,14 @@ class CanteraRepository(
         equipos: List<Equipo>,
         horarios: List<String>,
         cancha: Cancha,
+        cuotas: CuotasTorneo = CuotasTorneo(),
+        limiteRefuerzos: String? = null,
     ): String {
-        val ref = torneosRef.add(torneoCampos(nombre, status, equipos, horarios) + ("cancha" to cancha.id)).await()
+        val ref = torneosRef.add(
+            torneoCampos(nombre, status, equipos, horarios) + mapOf(
+                "cancha" to cancha.id, "cuotas" to cuotas.toMap(), "limiteRefuerzos" to limiteRefuerzos,
+            )
+        ).await()
         return ref.id
     }
 
@@ -245,6 +259,8 @@ class CanteraRepository(
         equipos: List<Equipo>,
         horarios: List<String>,
         renombres: Map<String, String> = emptyMap(),
+        cuotas: CuotasTorneo = CuotasTorneo(),
+        limiteRefuerzos: String? = null,
     ): TorneoGuardado {
         val cascada = RenombrarEquipos(renombres)
         val torneoDoc = torneosRef.document(id)
@@ -257,6 +273,8 @@ class CanteraRepository(
 
             val mezclados = MezclarEquipos.mezclar(base, equipos, torneo.equipos, cascada)
             val campos = torneoCampos(nombre, status, mezclados, horarios).toMutableMap<String, Any?>()
+            campos["cuotas"] = cuotas.toMap()
+            campos["limiteRefuerzos"] = limiteRefuerzos
             if (!cascada.vacio) {
                 torneoSnap.get("games")?.let { campos["games"] = cascada.games(it) }
                 torneoSnap.get("configLiguilla")?.let { campos["configLiguilla"] = cascada.configLiguilla(it) }
@@ -267,7 +285,20 @@ class CanteraRepository(
                 tx.update(jornada.reference, "partidos", cascada.partidosJornada(partidos, id))
             }
             TorneoGuardado(mezclados, TamanoTorneo.estimar(torneoSnap.data.orEmpty() + campos, id))
-        }.await()
+        }.await().also { if (!cascada.vacio) renombrarEnCobros(id, renombres) }
+    }
+
+    /**
+     * Los cobros guardan el nombre del equipo: al renombrarlo se actualizan para que su estado de
+     * cuenta no se pierda. Va después de la transacción del torneo (son documentos aparte).
+     */
+    private suspend fun renombrarEnCobros(torneoId: String, renombres: Map<String, String>) {
+        val porNombre = renombres.mapKeys { normalizarNombre(it.key) }
+        val docs = db.collection("cobros").whereEqualTo("torneoId", torneoId).get().await().documents
+        val cambios = docs.mapNotNull { d -> porNombre[normalizarNombre(d.getString("equipo").orEmpty())]?.let { d.reference to it } }
+        cambios.chunked(400).forEach { grupo ->
+            db.runBatch { b -> grupo.forEach { (ref, nuevo) -> b.update(ref, "equipo", nuevo) } }.await()
+        }
     }
 
     /** Equipos como quedaron guardados y tamaño aproximado del documento del torneo. */
@@ -281,8 +312,11 @@ class CanteraRepository(
             "horariosPermitidos" to horarios,
         )
 
-    suspend fun eliminarTorneo(id: String) {
-        torneosRef.document(id).delete().await()
+    suspend fun eliminarTorneo(id: String, nombre: String, usuario: Usuario?) {
+        db.runBatch { b ->
+            b.delete(torneosRef.document(id))
+            if (usuario != null) Bitacora.en(b, db, usuario, AccionBitacora.TorneoEliminado, nombre, "torneos/$id")
+        }.await()
     }
 
     suspend fun iniciarLiguilla(id: String, config: ConfigLiguilla) {
@@ -348,7 +382,7 @@ class CanteraRepository(
                     "nombreBusqueda" to normalizarNombre(nombre),
                     "anioNacimiento" to anioNacimiento,
                     "partidos" to 0, "goles" to 0, "faltas" to 0,
-                    "torneos" to 0, "campeonatos" to 0, "campeonGoleador" to 0,
+                    "torneos" to 0, "campeonatos" to 0, "campeonGoleador" to 0, "mvp" to 0,
                     "creado" to Instant.now().toString(),
                 )
             )
@@ -536,6 +570,8 @@ class CanteraRepository(
         golesVisitor: Int,
         /** Hubo empate y se decidió por shootouts o penales. */
         porDesempate: Boolean = false,
+        /** Jugador del partido, si el árbitro eligió uno. */
+        mvp: GameMvp? = null,
     ) {
         val ref = liveRef(cancha)
         ref.set(
@@ -547,6 +583,7 @@ class CanteraRepository(
                 "winner" to winner,
                 "local" to mapOf("nombre" to local, "goles" to golesLocal),
                 "visitor" to mapOf("nombre" to visitor, "goles" to golesVisitor),
+                "mvp" to mvp?.toMap(),
             )
         ).await()
         appScope.launch {

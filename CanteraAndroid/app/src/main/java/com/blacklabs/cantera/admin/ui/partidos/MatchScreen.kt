@@ -73,16 +73,22 @@ internal fun colorDe(lado: Lado) = if (lado == Lado.Local) ColorLocal else Color
  * Teléfono: se cambia de equipo tocando su lado del marcador. Tablet: ambos equipos lado a lado.
  */
 @Composable
-fun MatchScreen(partidoKey: String, cancha: Cancha, onClose: () -> Unit, vm: MatchViewModel = viewModel()) {
+fun MatchScreen(
+    partidoKey: String,
+    cancha: Cancha,
+    usuario: com.blacklabs.cantera.admin.data.Usuario,
+    onClose: () -> Unit,
+    vm: MatchViewModel = viewModel(),
+) {
     val state by vm.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var confirmarSalir by remember { mutableStateOf(false) }
     var confirmarTV by remember { mutableStateOf(false) }
-    var confirmarFin by remember { mutableStateOf(false) }
     var ladoVisible by rememberSaveable { mutableStateOf(Lado.Local) }
     var jugadorAbierto by remember { mutableStateOf<Pair<Lado, Int>?>(null) }
     var agregarEn by remember { mutableStateOf<Lado?>(null) }
 
+    LaunchedEffect(usuario.uid) { vm.usuario = usuario }
     LaunchedEffect(partidoKey, cancha) { vm.abrir(partidoKey, cancha) }
     LaunchedEffect(Unit) { vm.mensajes.collect { snackbar.showSnackbar(it) } }
 
@@ -113,9 +119,7 @@ fun MatchScreen(partidoKey: String, cancha: Cancha, onClose: () -> Unit, vm: Mat
                         BottomActions(
                             state = state,
                             onTV = { confirmarTV = true },
-                            onFinalizar = {
-                                if (vm.necesitaShootout()) vm.pedirShootout(true) else confirmarFin = true
-                            },
+                            onFinalizar = vm::empezarFinalizar,
                         )
                     }
                 },
@@ -175,6 +179,26 @@ fun MatchScreen(partidoKey: String, cancha: Cancha, onClose: () -> Unit, vm: Mat
             )
         }
 
+        // Refuerzo que no cumple la elegibilidad: el admin puede autorizarlo; el árbitro no
+        state.refuerzoBloqueado?.let { b ->
+            if (usuario.esAdmin) {
+                com.blacklabs.cantera.admin.ui.components.ConfirmDialog(
+                    title = "¿Autorizar refuerzo?",
+                    text = "${b.texto}. Si lo autorizas, quedará registrado en la bitácora con tu nombre.",
+                    confirmLabel = "Autorizar",
+                    onConfirm = vm::forzarRefuerzo,
+                    onDismiss = vm::descartarRefuerzo,
+                )
+            } else {
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = vm::descartarRefuerzo,
+                    title = { Text("No se puede agregar") },
+                    text = { Text("${b.texto}. Solo un administrador puede autorizarlo.") },
+                    confirmButton = { androidx.compose.material3.TextButton(onClick = vm::descartarRefuerzo) { Text("Entendido") } },
+                )
+            }
+        }
+
         if (confirmarSalir) {
             ConfirmDialog(
                 title = "¿Salir del marcador?",
@@ -196,20 +220,17 @@ fun MatchScreen(partidoKey: String, cancha: Cancha, onClose: () -> Unit, vm: Mat
                 onDismiss = { confirmarTV = false },
             )
         }
-        if (confirmarFin) {
-            ConfirmDialog(
-                title = "¿Finalizar partido?",
-                text = "Se guardará el resultado ${state.golesLocal} - ${state.golesVisitor} y el partido quedará cerrado.",
-                confirmLabel = "Guardar y finalizar",
-                icon = Icons.Default.Flag,
-                onConfirm = { vm.finalizar() },
-                onDismiss = { confirmarFin = false },
+        val partido = state.partido
+        if (state.elegirMvp && partido != null) {
+            MvpDialog(
+                state = state,
+                onConfirmar = vm::finalizar,
+                onDismiss = vm::cancelarFinalizar,
             )
         }
-        val partido = state.partido
         if (state.mostrarShootout && partido != null) {
             AlertDialog(
-                onDismissRequest = { vm.pedirShootout(false) },
+                onDismissRequest = vm::cancelarFinalizar,
                 icon = { Icon(Icons.Default.EmojiEvents, null, tint = MaterialTheme.colorScheme.tertiary) },
                 title = { Text("¡Empate! Define al ganador") },
                 text = {
@@ -217,7 +238,7 @@ fun MatchScreen(partidoKey: String, cancha: Cancha, onClose: () -> Unit, vm: Mat
                         Text(state.cancha.desempate.pregunta)
                         listOfNotNull(partido.local to Lado.Local, partido.visitor?.let { it to Lado.Visitor }).forEach { (equipo, lado) ->
                             FilledTonalButton(
-                                onClick = { vm.finalizar(ganadorShootout = equipo) },
+                                onClick = { vm.elegirGanadorDesempate(equipo) },
                                 colors = ButtonDefaults.filledTonalButtonColors(
                                     containerColor = colorDe(lado).copy(alpha = 0.18f),
                                     contentColor = colorDe(lado),
@@ -228,7 +249,7 @@ fun MatchScreen(partidoKey: String, cancha: Cancha, onClose: () -> Unit, vm: Mat
                     }
                 },
                 confirmButton = {},
-                dismissButton = { TextButton(onClick = { vm.pedirShootout(false) }) { Text("Cancelar") } },
+                dismissButton = { TextButton(onClick = vm::cancelarFinalizar) { Text("Cancelar") } },
             )
         }
     }

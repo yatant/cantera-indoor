@@ -41,6 +41,9 @@ class EscuelaRepository(private val db: FirebaseFirestore = Firebase.firestore) 
         awaitClose { reg.remove() }
     }
 
+    /** Pagos de un mes (1 lectura), para el estado de resultados. */
+    suspend fun leerPagos(mes: YearMonth): Map<String, PagoMes> = pagosFrom(pagosRef.document(mes.toString()).get().await().data)
+
     fun config(): Flow<ConfigEscuela> = callbackFlow {
         val reg = configRef.addSnapshotListener { snap, e ->
             if (e != null) { close(e); return@addSnapshotListener }
@@ -72,8 +75,16 @@ class EscuelaRepository(private val db: FirebaseFirestore = Firebase.firestore) 
         pagosRef.document(mes.toString()).set(mapOf("pagos" to mapOf(alumnoId to pago.toMap())), SetOptions.merge()).await()
     }
 
-    suspend fun quitarPago(mes: YearMonth, alumnoId: String) {
-        pagosRef.document(mes.toString()).update(FieldPath.of("pagos", alumnoId), FieldValue.delete()).await()
+    /** Quita un pago registrado por error; queda en la bitácora con el monto y el alumno. */
+    suspend fun quitarPago(mes: YearMonth, alumno: Alumno, pago: PagoMes?, usuario: Usuario) {
+        db.runBatch { b ->
+            b.update(pagosRef.document(mes.toString()), FieldPath.of("pagos", alumno.id), FieldValue.delete())
+            Bitacora.en(
+                b, db, usuario, AccionBitacora.PagoEscuelaQuitado,
+                "${alumno.nombre}, mes $mes" + pago?.let { " (${dinero(it.montoCent)}, ${it.fecha})" }.orEmpty(),
+                "escuela_pagos/$mes",
+            )
+        }.await()
     }
 
     companion object {
