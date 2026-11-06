@@ -3,14 +3,14 @@ package com.blacklabs.cantera.admin.data
 import com.google.firebase.FirebaseOptions
 
 /**
- * Misma configuración que public/js/firebase-config.js.
- * Si registras la app Android en la consola de Firebase, puedes poner
- * google-services.json en app/ y esta configuración dejará de usarse.
+ * Mismo proyecto que public/js/firebase-config.js, pero con el id de la app Android
+ * registrada ("Cantera Admin"): Crashlytics necesita un id de Android, no el de la web.
+ * Si pones google-services.json en app/, esta configuración deja de usarse.
  */
 object FirebaseConfig {
     val options: FirebaseOptions = FirebaseOptions.Builder()
         .setApiKey("AIzaSyAHGDLrxRd4OxWk-ixOyN-wwvOra40mPMQ")
-        .setApplicationId("1:671705256156:web:7a2a499fe19f39c0c8e419")
+        .setApplicationId("1:671705256156:android:3d5bb68409cd7f64c8e419")
         .setProjectId("cantera-indoor")
         .setStorageBucket("cantera-indoor.firebasestorage.app")
         .setGcmSenderId("671705256156")

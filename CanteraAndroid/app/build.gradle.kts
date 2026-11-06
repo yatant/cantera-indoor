@@ -1,6 +1,8 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    // Crashlytics: reporta a Firebase cuando la app se cierra sola (consola → Crashlytics).
+    alias(libs.plugins.firebase.crashlytics)
 }
 
 // Si colocas tu google-services.json (descargado de la consola de Firebase) en esta carpeta,
@@ -66,6 +68,7 @@ dependencies {
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.auth)
     implementation(libs.firebase.firestore)
+    implementation(libs.firebase.crashlytics)
     implementation(libs.kotlinx.coroutines.play.services)
 
     testImplementation(libs.junit)

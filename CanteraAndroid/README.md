@@ -62,7 +62,11 @@ Cada pantalla tiene su `ViewModel` (estado + acciones) y su `Screen` (solo UI). 
 
 El marcador en vivo se publica en Firestore `en_vivo/partido` (lo leen `public/tv.html` y el banner "En vivo" de la web). Antes usaba Realtime Database (`live_match`), que llegó a quedar desactivada por Firebase y dejaba la TV sin señal.
 
-Sin `google-services.json`, la app usa la misma configuración web de `FirebaseConfig.kt`. Para usar una app Android registrada en Firebase, descarga `google-services.json` y colócalo en `app/`; se detecta automáticamente.
+La app está registrada en Firebase como app Android (**Cantera Admin**, `1:671705256156:android:3d5bb68409cd7f64c8e419`). Sin `google-services.json`, usa `FirebaseConfig.kt`: mismo proyecto y clave que la web, pero con el id de la app Android. Si descargas `google-services.json` y lo pones en `app/`, se detecta automáticamente.
+
+### Crashlytics
+
+Si la app se cierra sola, el reporte llega a **Firebase Console → Crashlytics** con la pantalla, el modelo de teléfono, la versión y el `uid` de la cuenta (no se manda correo ni nombre). Los reportes se suben la siguiente vez que se abre la app con internet.
 
 **Permisos (`firestore.rules`):** cualquiera puede leer torneos, jornadas, marcador en vivo y `resumen/jugadores`. Las fichas de `jugadores` solo las leen administradores y árbitros. Escriben solo las cuentas con perfil activo en `usuarios/{uid}` (`rol`: `admin`, `arbitro` o `cajero`); el primer usuario que entra se vuelve administrador y da de alta a los demás desde la pestaña Cuenta. Las reglas se publican con `firebase deploy --only firestore:rules` desde la raíz del proyecto (pruebas: `cd pruebas-reglas && npm test`).
 
