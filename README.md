@@ -1,0 +1,292 @@
+# La Cantera Indoor
+
+Sistema de la cancha **La Cantera Indoor**: torneos, jornada semanal, marcador en vivo, punto de venta y escuelita de fútbol. Todo usa un solo proyecto de **Firebase** (`cantera-indoor`).
+
+| Parte | Para quién | Dónde | Tecnología |
+|---|---|---|---|
+| **Web pública** | Jugadores y público | `public/index.html` → `/` | Vue 3 (CDN) + Firestore |
+| **TV** | Pantalla de la cancha | `public/tv.html` → `/tv` | Vue 3 + Firestore |
+| **POS web** | Administradores | `public/pos/` → `/pos` | Vue 3 + Firebase Auth + Firestore |
+| **App admin** | Admin, árbitro, cajero | `CanteraAndroid/` | Kotlin + Jetpack Compose + Firebase |
+| **Reglas** | — | `firestore.rules` | Firestore Security Rules |
+
+La administración se hace desde la app Android; la web es de solo lectura (salvo `/pos`).
+
+---
+
+## Índice
+
+1. [Funcionalidades](#funcionalidades)
+2. [Estructura del repositorio](#estructura-del-repositorio)
+3. [Roles y permisos](#roles-y-permisos)
+4. [Modelo de datos (Firestore)](#modelo-de-datos-firestore)
+5. [Requisitos](#requisitos)
+6. [Puesta en marcha local](#puesta-en-marcha-local)
+7. [Pruebas](#pruebas)
+8. [Despliegue](#despliegue)
+9. [Flujo de trabajo con Git](#flujo-de-trabajo-con-git)
+10. [Costos de Firestore](#costos-de-firestore)
+11. [Documentación relacionada](#documentación-relacionada)
+
+---
+
+## Funcionalidades
+
+### Canchas
+Cada cancha tiene sus propios torneos, jornada y marcador en vivo:
+
+| Id | Nombre | Desempate |
+|---|---|---|
+| `rapido` | Fútbol rápido | shootouts |
+| `mini6` | Minifútbol 6 vs 6 | penales |
+| `f7` | Fútbol 7 vs 7 | penales |
+
+Definidas en `public/js/public-index/canchas.js` y `CanteraAndroid/…/data/Canchas.kt`. **Deben coincidir.** Fútbol rápido conserva las rutas históricas (sin sufijo) para no migrar datos.
+
+### Torneos (app)
+- Equipos, plantillas vinculadas a la colección de jugadores, calendario de partidos.
+- Tabla de posiciones, goleadores y liguilla (`domain/Liguilla.kt`): iniciar y avanzar rondas.
+- Al cerrar la final se suman torneos, campeonatos y campeón goleador a cada jugador (`domain/EstadisticasTorneo.kt`).
+- Renombrar un equipo actualiza partidos, liguilla y jornada (`domain/RenombrarEquipos.kt`).
+- Aviso de tamaño cerca del límite de 1 MiB por documento (`domain/TamanoTorneo.kt`).
+
+### Jornada semanal (app)
+- Un documento por semana y cancha (`2026-W45`, `2026-W45_f7`).
+- Autogenerador (`domain/JornadaGenerator.kt`): nunca más de 2 partidos por equipo y sin dejar equipos sin jugar.
+
+### Marcador en vivo (app → TV y web)
+- El árbitro lleva goles, faltas y asistencia desde la sección **Partidos**.
+- Se publica en `en_vivo/{partido|mini6|f7}`; la TV (`/tv`) y el banner "En vivo" de la web lo leen en tiempo real.
+
+### Web pública
+- Torneos activos: tabla, resultados, goleadores, plantillas, liguilla e historial.
+- Jornada de la semana y semanas anteriores; líderes de jugadores.
+- Enlaces para compartir e imagen del resultado (`imagen-resultado.js`).
+- PWA con service worker (`public/sw.js`) y caché offline de Firestore.
+
+### Punto de venta (POS)
+- **Caja** en la app (cajero y admin), también sin conexión.
+- **Tienda** (admin): estadísticas, ventas, catálogo e inventario en la app y en `/pos`.
+- Importes en centavos, resúmenes diarios y mensuales precalculados. Detalles en [`POS.md`](POS.md).
+
+### Escuelita (app, solo admin)
+- Alumnos, cuota mensual, día límite y estado de pago (pagado / pendiente / vencido).
+- Compartir lista de pendientes por WhatsApp. Detalles en [`ESCUELA.md`](ESCUELA.md).
+
+### Usuarios
+- El primer usuario que entra se vuelve administrador; luego el admin da de alta a los demás en **Cuenta → Usuarios**.
+
+---
+
+## Estructura del repositorio
+
+```
+cantera/
+├── README.md                 ← este archivo
+├── BEST_PRACTICES.md         ← convenciones y buenas prácticas
+├── POS.md                    ← punto de venta: colecciones, resúmenes, reglas
+├── ESCUELA.md                ← escuelita: colecciones y cobranza
+├── firebase.json             ← hosting, reglas, índices y emuladores
+├── .firebaserc               ← proyecto por defecto: cantera-indoor
+├── firestore.rules           ← permisos por rol
+├── firestore.indexes.json    ← índices y exclusiones de índices
+├── pruebas-reglas/           ← pruebas de las reglas contra el emulador
+│   ├── package.json
+│   └── reglas.test.mjs
+├── public/                   ← sitio de Firebase Hosting
+│   ├── index.html            ← web pública
+│   ├── tv.html               ← pantalla de TV
+│   ├── pos/index.html        ← POS web (admin)
+│   ├── sw.js                 ← service worker (PWA)
+│   ├── manifest.webmanifest
+│   ├── css/cantera.css
+│   ├── icons/
+│   └── js/
+│       ├── firebase-config.js   ← configuración web de Firebase
+│       ├── public-app.js        ← app Vue de la web pública
+│       ├── tv.js                ← app Vue de la TV
+│       ├── public-index/        ← canchas, estadísticas, utilidades, imagen de resultado
+│       └── pos/                 ← app, datos y resúmenes del POS
+└── CanteraAndroid/           ← app admin (ver su README)
+    └── app/src/
+        ├── main/java/com/blacklabs/cantera/admin/
+        │   ├── data/         ← modelos y repositorios de Firestore
+        │   ├── domain/       ← lógica pura (liguilla, jornada, estadísticas…)
+        │   └── ui/           ← pantallas Compose + ViewModels por sección
+        └── test/             ← pruebas unitarias de dominio y datos
+```
+
+---
+
+## Roles y permisos
+
+Los roles viven en `usuarios/{uid}` (`rol` y `activo`). Las reglas están en [`firestore.rules`](firestore.rules).
+
+| Acción | Público | Árbitro | Cajero | Admin |
+|---|:-:|:-:|:-:|:-:|
+| Ver torneos, jornadas, marcador, `resumen/jugadores` | ✅ | ✅ | ✅ | ✅ |
+| Ver fichas de `jugadores` (fecha de nacimiento) | — | ✅ | — | ✅ |
+| Llevar el marcador y finalizar partidos | — | ✅ | — | ✅ |
+| Crear/editar torneos y jornada | — | — | — | ✅ |
+| Cobrar en caja | — | — | ✅ | ✅ |
+| Estadísticas, catálogo, inventario, cancelar ventas | — | — | — | ✅ |
+| Escuelita | — | — | — | ✅ |
+| Dar de alta usuarios | — | — | — | ✅ |
+
+Detalles importantes:
+- El admin no puede quitarse su propio rol ni desactivarse (siempre queda al menos uno).
+- Nadie borra ventas; solo se cancelan.
+- La caja solo puede **bajar** stock, y cada venta debe ir en el mismo batch que sus dos resúmenes.
+- Cualquier colección no listada está cerrada.
+
+---
+
+## Modelo de datos (Firestore)
+
+| Colección / documento | Contenido | Lectura |
+|---|---|---|
+| `torneos/{id}` | Equipos, plantillas, partidos (`games`) y liguilla en un documento | Pública |
+| `jornadas_semanales/{semana[_cancha]}` | Partidos programados de la semana | Pública |
+| `en_vivo/{partido\|mini6\|f7}` | Marcador en vivo | Pública |
+| `jugadores/{id}` | Nombre, fecha de nacimiento, estadísticas acumuladas | Admin, árbitro |
+| `resumen/jugadores` | Todos los jugadores (sin fecha completa) en 1 documento | Pública |
+| `usuarios/{uid}` | `email`, `nombre`, `rol`, `activo` | El propio usuario, admin |
+| `sistema/config` | Marca de que ya existe el primer admin | Pública |
+| `pos_productos`, `pos_ventas`, `pos_resumen_diario`, `pos_resumen_mensual`, `pos_movimientos` | Punto de venta ([POS.md](POS.md)) | Admin (catálogo también cajero) |
+| `escuela_alumnos`, `escuela_pagos`, `escuela_config` | Escuelita ([ESCUELA.md](ESCUELA.md)) | Admin |
+
+Decisiones de diseño:
+- **Documentos agregados** (torneo completo, `resumen/jugadores`, pagos por mes, resúmenes POS) para que cada pantalla cueste pocas lecturas.
+- **Dinero en centavos** (enteros).
+- **Lógica duplicada a propósito** entre Kotlin y JS donde web y app calculan lo mismo (canchas, resúmenes POS, estadísticas). Si cambias una, cambia la otra.
+
+---
+
+## Requisitos
+
+| Herramienta | Versión | Para |
+|---|---|---|
+| [Firebase CLI](https://firebase.google.com/docs/cli) | reciente | emuladores y despliegue |
+| Node.js | 18+ | Firebase CLI y pruebas de reglas |
+| Java (JDK) | 21+ | emulador de Firestore |
+| Android Studio | reciente (AGP 9.4, Kotlin 2.4) | app Android, minSdk 26 |
+
+```bash
+npm install -g firebase-tools
+firebase login
+```
+
+---
+
+## Puesta en marcha local
+
+### Web (con emuladores, sin tocar la base real)
+
+```bash
+firebase emulators:start --only auth,firestore,hosting --project cantera-indoor
+```
+
+| Servicio | Puerto |
+|---|---|
+| Hosting | http://localhost:5050 |
+| Firestore | 8080 |
+| Auth | 9099 |
+
+En el POS, agrega `?emulador` a la URL (`http://localhost:5050/pos/?emulador`) para que use los emuladores. La web pública y la TV siempre leen la base real (solo lectura).
+
+### App Android
+
+1. Abre `CanteraAndroid/` en Android Studio.
+2. Ejecuta la configuración `app` en un teléfono, tablet o emulador.
+3. Entra con una cuenta de administrador.
+
+Sin `google-services.json`, la app usa la configuración de `data/FirebaseConfig.kt`. Más en [`CanteraAndroid/README.md`](CanteraAndroid/README.md).
+
+```bash
+cd CanteraAndroid
+./gradlew :app:assembleDebug     # APK de depuración
+./gradlew :app:installDebug      # instalar en el dispositivo conectado
+```
+
+---
+
+## Pruebas
+
+### Reglas de Firestore
+
+```bash
+cd pruebas-reglas
+npm install      # solo la primera vez
+npm test         # levanta el emulador y corre reglas.test.mjs
+```
+
+Cubre los roles admin, árbitro y cajero, el POS y la escuelita. **Córrelas antes de cada `firebase deploy --only firestore:rules`.**
+
+### Unitarias (Android)
+
+```bash
+cd CanteraAndroid
+./gradlew :app:testDebugUnitTest
+```
+
+Incluye liguilla, generador de jornada, estadísticas de torneo y del POS, resúmenes, cobranza de la escuelita, canchas, horarios, tamaño de torneo y renombrado de equipos.
+
+---
+
+## Despliegue
+
+```bash
+# Solo la web (public/)
+firebase deploy --only hosting
+
+# Solo reglas (después de npm test en pruebas-reglas)
+firebase deploy --only firestore:rules
+
+# Índices
+firebase deploy --only firestore:indexes
+
+# Todo
+firebase deploy
+```
+
+Sitio por defecto: `https://cantera-indoor.web.app`.
+
+**Caché:** HTML, JS, CSS y manifest se sirven con `Cache-Control: no-cache`. Si cambias la lista de archivos esenciales del service worker, sube `VERSION` en `public/sw.js`.
+
+**App Android:** sube `versionCode`/`versionName` en `CanteraAndroid/app/build.gradle.kts` y genera el APK/AAB firmado desde Android Studio (*Build → Generate Signed Bundle / APK*). El keystore **no** va en el repo: respáldalo aparte.
+
+---
+
+## Flujo de trabajo con Git
+
+Repositorio privado: https://github.com/yatant/cantera-indoor
+
+```bash
+git checkout main && git pull
+git checkout -b nombre-del-cambio
+# ... cambios + pruebas ...
+git add <archivos>
+git commit -m "Qué cambia y por qué"
+git push -u origin nombre-del-cambio
+```
+
+Luego abre un Pull Request hacia `main`. Convenciones en [`BEST_PRACTICES.md`](BEST_PRACTICES.md).
+
+**Nunca subas:** `google-services.json`, keystores (`*.jks`, `*.keystore`), `.env`, logs de emuladores. Ya están en `.gitignore`.
+
+---
+
+## Costos de Firestore
+
+- Consulta lecturas, escrituras y almacenamiento en **Firebase Console → Firestore → Uso**, o con más detalle en **Google Cloud → Monitoring → Metrics Explorer**.
+- Configura una **alerta de presupuesto** en Google Cloud Billing.
+- La app ya está pensada para gastar poco: web con 1 lectura para todos los jugadores, estadísticas POS desde resúmenes (1 lectura por día/mes), pagos de la escuelita en 1 documento por mes.
+
+---
+
+## Documentación relacionada
+
+- [`CanteraAndroid/README.md`](CanteraAndroid/README.md): app Android, pantallas, dónde editar cada cosa.
+- [`POS.md`](POS.md): punto de venta.
+- [`ESCUELA.md`](ESCUELA.md): escuelita.
+- [`BEST_PRACTICES.md`](BEST_PRACTICES.md): convenciones de código, datos, seguridad y despliegue.
