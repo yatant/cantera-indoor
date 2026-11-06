@@ -84,6 +84,7 @@ function pintarManual(rol, usuario) {
         $('usuario-nombre').textContent = usuario.nombre;
         $('usuario-rol').innerHTML = `<i class="fa-solid ${info.icono}"></i> ${info.nombre}`;
     }
+    document.dispatchEvent(new CustomEvent('manual:rol', { detail: { rol, usuario } }));
     mostrarVista('vista-manual');
     if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
 }

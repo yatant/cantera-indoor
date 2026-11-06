@@ -80,6 +80,7 @@ Definidas en `public/js/public-index/canchas.js` y `CanteraAndroid/…/data/Canc
 ### Manual de usuario (`/manual`)
 - El usuario entra con su cuenta de la app y ve el manual de su rol (administrador, árbitro o cajero), que cubre la app Android y la web. Sin cuenta, o con `/manual?publico`, se ve la guía para jugadores y público.
 - Cada bloque de `public/manual.html` lleva `data-roles="admin arbitro cajero publico"`; `public/js/manual.js` muestra solo los del rol y arma el índice. Se puede imprimir o guardar en PDF.
+- Cada sección trae una **pantalla simulada** en HTML dentro de un marco de teléfono (`css/manual-pantallas.css`, `js/manual-pantallas.js`). La barra inferior cambia según el rol, y el marcador y la caja se pueden probar. Son ilustraciones: no leen ni escriben en Firebase.
 - Ocultar secciones no es seguridad: el manual no contiene datos privados.
 - **Si cambias una pantalla de la app, actualiza su sección del manual.**
 

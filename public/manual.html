@@ -13,6 +13,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <link rel="stylesheet" href="/css/cantera.css">
+  <link rel="stylesheet" href="/css/manual-pantallas.css">
   <style>
     body { background: var(--bg); color: var(--text); font-family: var(--font); margin: 0; }
     [hidden] { display: none !important; }
@@ -159,6 +160,23 @@
       <section class="card sec" id="inicio" data-roles="admin arbitro cajero" data-titulo="Primeros pasos">
         <h2><i class="fa-solid fa-rocket"></i> Primeros pasos</h2>
         <p class="donde">App Android «Cantera Admin»</p>
+        <figure class="demo">
+          <div class="tel">
+            <div class="estado"><span>18:30</span><span><i class="fa-solid fa-wifi"></i> <i class="fa-solid fa-battery-three-quarters"></i></span></div>
+            <div class="cuerpo">
+              <img class="a-logo" src="/icons/logo.svg" alt="">
+              <div class="a-centro" style="font-size:9px;font-weight:800;letter-spacing:.1em;color:var(--a-text-3)">PANEL DE CONTROL · CANTERA INDOOR</div>
+              <h4 class="a-centro" style="font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:900;font-size:24px;margin:14px 0 4px;text-transform:uppercase">Iniciar sesión</h4>
+              <div class="a-centro a-s" style="margin-bottom:16px">Si no tienes cuenta, pídela a un administrador.</div>
+              <div class="a-label">Correo</div>
+              <div class="a-input"><i class="fa-regular fa-envelope"></i> tu@correo.com</div>
+              <div class="a-label">Contraseña</div>
+              <div class="a-input"><i class="fa-solid fa-lock"></i> ••••••••<i class="fa-regular fa-eye" style="margin-left:auto"></i></div>
+              <button class="a-btn" style="margin-top:14px">ENTRAR</button>
+            </div>
+          </div>
+          <figcaption><i class="fa-solid fa-mobile-screen"></i> Pantalla de inicio de la app</figcaption>
+        </figure>
         <h3>Instalar y entrar</h3>
         <ol>
           <li>Instala la app <b>Cantera Admin</b> en tu teléfono o tablet Android. El administrador te da el archivo de instalación.</li>
@@ -192,6 +210,26 @@
       <section class="card sec" id="torneos" data-roles="admin" data-titulo="Torneos">
         <h2><i class="fa-solid fa-trophy"></i> Torneos</h2>
         <p class="donde">App → Torneos · por cancha</p>
+        <figure class="demo">
+          <div class="tel">
+            <div class="estado"><span>18:30</span><span><i class="fa-solid fa-wifi"></i> <i class="fa-solid fa-battery-three-quarters"></i></span></div>
+            <div class="cuerpo">
+              <div class="a-top"><span class="ico"><i class="fa-solid fa-arrow-left"></i></span><h4>Editar torneo</h4></div>
+              <div class="a-chips"><span class="a-chip on">Fútbol rápido</span><span class="a-chip">6 vs 6</span><span class="a-chip">7 vs 7</span></div>
+              <div class="a-label">Nombre del torneo</div>
+              <div class="a-input" style="color:var(--a-text);font-weight:700">Liga Infantil 2026</div>
+              <div class="a-tabs"><div class="on">Equipos</div><div>Horarios</div><div>Liguilla</div></div>
+              <div class="a-input"><i class="fa-solid fa-plus"></i> Nombre del equipo…</div>
+              <div class="a-card a-row"><span class="a-avatar">1</span><div class="crece"><div class="a-t">Tigres</div><div class="a-s">9 jugadores</div></div><i class="fa-solid fa-ellipsis-vertical" style="color:var(--a-text-3)"></i></div>
+              <div class="a-card a-row"><span class="a-avatar">2</span><div class="crece"><div class="a-t">Halcones</div><div class="a-s">8 jugadores</div></div><i class="fa-solid fa-ellipsis-vertical" style="color:var(--a-text-3)"></i></div>
+              <div class="a-card a-row"><span class="a-avatar">3</span><div class="crece"><div class="a-t">Pumas FC</div><div class="a-s">10 jugadores · 1 sin vincular</div></div><i class="fa-solid fa-ellipsis-vertical" style="color:var(--a-text-3)"></i></div>
+              <div class="a-s" style="margin:6px 0 10px"><i class="fa-solid fa-list"></i> Agregar varios a la vez</div>
+              <button class="a-btn"><i class="fa-solid fa-floppy-disk"></i> Guardar cambios</button>
+            </div>
+            <nav class="a-nav" data-activa="Torneos"></nav>
+          </div>
+          <figcaption><i class="fa-solid fa-mobile-screen"></i> Editor de torneo</figcaption>
+        </figure>
         <h3>Crear un torneo</h3>
         <ol>
           <li>Elige la cancha arriba y toca <span class="ui">Nuevo torneo</span>.</li>
@@ -229,6 +267,24 @@
       <section class="card sec" id="jornada" data-roles="admin" data-titulo="Jornada semanal">
         <h2><i class="fa-solid fa-calendar-week"></i> Jornada semanal</h2>
         <p class="donde">App → Jornada · por cancha y por semana</p>
+        <figure class="demo">
+          <div class="tel">
+            <div class="estado"><span>18:30</span><span><i class="fa-solid fa-wifi"></i> <i class="fa-solid fa-battery-three-quarters"></i></span></div>
+            <div class="cuerpo">
+              <div class="a-top"><h4>Jornada</h4><span class="a-badge pend">Sin publicar</span><span class="ico"><i class="fa-solid fa-ellipsis-vertical"></i></span></div>
+              <div class="a-sub">Semana 45 · Fútbol rápido</div>
+              <div class="a-tabs"><div>Lun</div><div class="on">Mar</div><div>Mié</div><div>Jue</div><div>Vie</div></div>
+              <div class="a-slot"><span class="hora">18:00</span><div class="a-card"><div class="a-t">Tigres vs Halcones</div><div class="a-s">Liga Infantil 2026</div></div></div>
+              <div class="a-slot"><span class="hora">19:00</span><div class="a-card"><div class="a-t">Pumas FC vs <span style="color:var(--a-primary)">Elegir…</span></div><div class="a-s">Liga Libre · falta rival</div></div></div>
+              <div class="a-slot"><span class="hora">20:00</span><div class="libre"><span><i class="fa-solid fa-plus"></i> Libre</span></div></div>
+              <div class="a-slot"><span class="hora">21:00</span><div class="a-card"><div class="a-t">Leones vs Lobos</div><div class="a-s">Liga Libre</div></div></div>
+              <div class="a-slot"><span class="hora">22:00</span><div class="libre"><span><i class="fa-solid fa-plus"></i> Libre</span></div></div>
+              <div style="display:flex;gap:6px;margin-top:10px"><button class="a-btn sec"><i class="fa-solid fa-wand-magic-sparkles"></i> Autogenerar</button><button class="a-btn"><i class="fa-solid fa-upload"></i> Publicar</button></div>
+            </div>
+            <nav class="a-nav" data-activa="Jornada"></nav>
+          </div>
+          <figcaption><i class="fa-solid fa-mobile-screen"></i> Jornada de la semana</figcaption>
+        </figure>
         <p>Aquí programas qué equipos juegan cada día y a qué hora. La web y la TV muestran la jornada publicada.</p>
         <h3>Programar a mano</h3>
         <ol>
@@ -255,6 +311,30 @@
       <section class="card sec" id="partidos" data-roles="admin arbitro" data-titulo="Partidos y marcador">
         <h2><i class="fa-solid fa-futbol"></i> Partidos y marcador</h2>
         <p class="donde">App → Partidos · por cancha</p>
+        <figure class="demo">
+          <div class="tel" id="demo-marcador">
+            <div class="estado"><span>18:30</span><span><i class="fa-solid fa-wifi"></i> <i class="fa-solid fa-battery-three-quarters"></i></span></div>
+            <div class="cuerpo">
+              <div class="mc-head">
+                <div class="meta">Liga Infantil 2026 · Mar · 18:00</div>
+                <div class="mc-marc">
+                  <div class="eq" style="color:#38bdf8">TIGRES</div>
+                  <div class="goles"><span data-goles="L">0</span> – <span data-goles="V">0</span></div>
+                  <div class="eq" style="color:#e879f9">HALCONES</div>
+                </div>
+                <div style="text-align:center"><span class="mc-vivo" data-vivo hidden><i class="fa-solid fa-circle" style="font-size:6px"></i> EN VIVO EN TV</span></div>
+              </div>
+              <div class="a-tabs" data-mc-tabs><div class="on" data-eq="L">LOCAL</div><div data-eq="V">VISITANTE</div></div>
+              <div data-mc-lista></div>
+              <div class="a-s" style="margin-top:8px;text-align:center">Automático: 3 faltas = amarilla · 6 faltas o 2 amarillas = roja</div>
+            </div>
+            <div class="mc-pie">
+              <button class="a-btn sec" data-mc-tv><i class="fa-solid fa-tv"></i> Pasar a TV</button>
+              <button class="a-btn" data-mc-fin>Finalizar 0–0</button>
+            </div>
+          </div>
+          <figcaption><span class="prueba"><i class="fa-solid fa-hand-pointer"></i> Pruébalo:</span> toca + Gol, + Falta o el nombre (asistencia)</figcaption>
+        </figure>
         <h3>Encontrar el partido</h3>
         <ol>
           <li>Elige la cancha arriba y el día en las pestañas.</li>
@@ -295,6 +375,22 @@
       <section class="card sec" id="jugadores" data-roles="admin" data-titulo="Jugadores">
         <h2><i class="fa-solid fa-users"></i> Jugadores</h2>
         <p class="donde">App → Jugadores (en teléfonos puede estar en «Más»)</p>
+        <figure class="demo">
+          <div class="tel">
+            <div class="estado"><span>18:30</span><span><i class="fa-solid fa-wifi"></i> <i class="fa-solid fa-battery-three-quarters"></i></span></div>
+            <div class="cuerpo">
+              <div class="a-top"><h4>Jugadores</h4></div>
+              <div class="a-input"><i class="fa-solid fa-magnifying-glass"></i> Buscar jugador…</div>
+              <div class="a-card a-row"><span class="a-avatar">JL</span><div class="crece"><div class="a-t">José Luis Ramírez</div><div class="a-s">2012 · En TIGRES</div></div><div style="text-align:right"><div class="a-t">14 <i class="fa-solid fa-futbol" style="font-size:9px"></i></div><div class="a-s"><i class="fa-solid fa-trophy" style="color:var(--a-amber)"></i> Campeón</div></div></div>
+              <div class="a-card a-row"><span class="a-avatar">MA</span><div class="crece"><div class="a-t">Miguel Ángel Soto</div><div class="a-s">2011 · En HALCONES</div></div><div style="text-align:right"><div class="a-t">11 <i class="fa-solid fa-futbol" style="font-size:9px"></i></div><div class="a-s"><i class="fa-solid fa-medal" style="color:var(--a-amber)"></i> Goleador</div></div></div>
+              <div class="a-card a-row"><span class="a-avatar">DH</span><div class="crece"><div class="a-t">Diego Hernández</div><div class="a-s">2012 · En PUMAS FC</div></div><div style="text-align:right"><div class="a-t">6 <i class="fa-solid fa-futbol" style="font-size:9px"></i></div><div class="a-s">2 torneos</div></div></div>
+              <div class="a-card a-row"><span class="a-avatar">AR</span><div class="crece"><div class="a-t">Andrés Ruiz</div><div class="a-s">2013 · En LEONES</div></div><div style="text-align:right"><div class="a-t">3 <i class="fa-solid fa-futbol" style="font-size:9px"></i></div><div class="a-s">1 torneo</div></div></div>
+            </div>
+            <span class="a-fab"><i class="fa-solid fa-plus"></i> Nuevo</span>
+            <nav class="a-nav" data-activa="Jugadores"></nav>
+          </div>
+          <figcaption><i class="fa-solid fa-mobile-screen"></i> Lista de jugadores</figcaption>
+        </figure>
         <ul>
           <li>Lista de todos los jugadores con sus estadísticas: partidos, goles, faltas, torneos, campeonatos y veces campeón goleador.</li>
           <li><span class="ui">Buscar jugador…</span> encuentra por cualquier parte del nombre, sin importar acentos ni mayúsculas.</li>
@@ -308,6 +404,39 @@
         <h2><i class="fa-solid fa-cash-register"></i> Caja: cobrar</h2>
         <p class="donde" data-roles="cajero">App → Caja</p>
         <p class="donde" data-roles="admin">App → Tienda → Caja</p>
+        <figure class="demo">
+          <div class="tel" id="demo-caja">
+            <div class="estado"><span>18:30</span><span><i class="fa-solid fa-wifi"></i> <i class="fa-solid fa-battery-three-quarters"></i></span></div>
+            <div class="cuerpo">
+              <div class="a-top"><h4>Caja</h4></div>
+              <div class="a-input"><i class="fa-solid fa-barcode"></i> Buscar o escanear código…</div>
+              <div class="a-chips"><span class="a-chip on">Todos</span><span class="a-chip">Bebidas</span><span class="a-chip">Botanas</span></div>
+              <div class="cj-prods" data-cj-prods></div>
+            </div>
+            <div class="cj-ticket">
+              <div class="a-label" style="margin-top:0">Ticket</div>
+              <div class="cj-lineas" data-cj-lineas></div>
+              <div class="cj-total"><span class="a-s">Total</span><b data-cj-total>$0.00</b></div>
+              <button class="a-btn" data-cj-cobrar disabled>COBRAR</button>
+            </div>
+            <div class="a-dlg" data-cj-dlg hidden>
+              <div class="hoja">
+                <div class="cj-total"><span class="a-t">Cobrar</span><b data-cj-total2></b></div>
+                <div class="cj-metodos" data-cj-metodos>
+                  <button class="on" data-m="efectivo">Efectivo</button><button data-m="tarjeta">Tarjeta</button><button data-m="transferencia">Transferencia</button>
+                </div>
+                <div data-cj-efectivo>
+                  <div class="a-label">Pagó con</div>
+                  <div class="cj-pago" data-cj-pago></div>
+                  <div class="cj-cambio" data-cj-cambio><span>CAMBIO</span><span data-cj-cambio-v>—</span></div>
+                </div>
+                <div style="display:flex;gap:6px"><button class="a-btn sec" data-cj-cancelar>Cancelar</button><button class="a-btn" data-cj-confirmar>Confirmar</button></div>
+              </div>
+            </div>
+            <div class="a-toast" data-cj-toast hidden><i class="fa-solid fa-circle-check"></i> Venta registrada</div>
+          </div>
+          <figcaption><span class="prueba"><i class="fa-solid fa-hand-pointer"></i> Pruébalo:</span> toca productos y luego COBRAR</figcaption>
+        </figure>
         <h3>Hacer una venta</h3>
         <ol>
           <li>Toca un producto de la lista o escríbelo en <span class="ui">Buscar o escanear código…</span>. Con un lector de código de barras (USB o Bluetooth) basta con escanear.</li>
@@ -331,6 +460,34 @@
       <section class="card sec" id="tienda" data-roles="admin" data-titulo="Tienda: ventas e inventario">
         <h2><i class="fa-solid fa-store"></i> Tienda: estadísticas, ventas e inventario</h2>
         <p class="donde">App → Tienda · también en la web <span class="ui">/pos</span></p>
+        <figure class="demo">
+          <div class="tel">
+            <div class="estado"><span>18:30</span><span><i class="fa-solid fa-wifi"></i> <i class="fa-solid fa-battery-three-quarters"></i></span></div>
+            <div class="cuerpo">
+              <div class="a-top"><h4>Tienda</h4></div>
+              <div class="a-tabs"><div>Caja</div><div class="on">Estadísticas</div><div>Ventas</div><div>Catálogo</div></div>
+              <div class="a-chips"><span class="a-chip">Día</span><span class="a-chip">Semana</span><span class="a-chip on">Mes</span><span class="a-chip">Año</span></div>
+              <div class="a-row" style="margin-bottom:8px"><i class="fa-solid fa-chevron-left"></i><div class="crece a-centro a-t">Noviembre 2026</div><i class="fa-solid fa-chevron-right"></i></div>
+              <div class="a-kpis">
+                <div class="a-card"><div class="a-s">Ventas</div><b>$18,420</b><span class="a-up">▲ 12%</span></div>
+                <div class="a-card"><div class="a-s">Ganancia bruta</div><b>$7,310</b><span class="a-up">▲ 9%</span></div>
+                <div class="a-card"><div class="a-s">Tickets</div><b>412</b><span class="a-up">▲ 5%</span></div>
+                <div class="a-card"><div class="a-s">Ticket promedio</div><b>$44.70</b><span class="a-up">▲ 7%</span></div>
+              </div>
+              <div class="a-card"><div class="a-t" style="margin-bottom:8px">Ventas por hora</div>
+                <div class="a-barras"><span style="height:15%"></span><span style="height:25%"></span><span style="height:35%"></span><span style="height:55%"></span><span style="height:80%"></span><span style="height:100%"></span><span style="height:70%"></span><span style="height:40%"></span></div>
+                <div class="a-row a-s" style="justify-content:space-between;margin-top:4px"><span>16 h</span><span>23 h</span></div>
+              </div>
+              <div class="a-card"><div class="a-t" style="margin-bottom:6px">Productos más vendidos</div>
+                <div class="a-row a-s"><span class="crece">Agua 1 L</span><b>128 pzas</b></div>
+                <div class="a-row a-s"><span class="crece">Bebida isotónica</span><b>96 pzas</b></div>
+                <div class="a-row a-s"><span class="crece">Papas</span><b>71 pzas</b></div>
+              </div>
+            </div>
+            <nav class="a-nav" data-activa="Tienda"></nav>
+          </div>
+          <figcaption><i class="fa-solid fa-mobile-screen"></i> Estadísticas de la tienda</figcaption>
+        </figure>
         <h3>Estadísticas</h3>
         <ul>
           <li>Elige el periodo (día, semana, mes o año) y muévete con las flechas.</li>
@@ -362,6 +519,27 @@
       <section class="card sec" id="escuela" data-roles="admin" data-titulo="Escuelita">
         <h2><i class="fa-solid fa-graduation-cap"></i> Escuelita</h2>
         <p class="donde">App → Escuela (en teléfonos, en «Más»)</p>
+        <figure class="demo">
+          <div class="tel">
+            <div class="estado"><span>18:30</span><span><i class="fa-solid fa-wifi"></i> <i class="fa-solid fa-battery-three-quarters"></i></span></div>
+            <div class="cuerpo">
+              <div class="a-top"><h4>Escuela</h4><span class="ico"><i class="fa-solid fa-share-nodes"></i></span><span class="ico"><i class="fa-solid fa-gear"></i></span></div>
+              <div class="a-row" style="margin-bottom:8px"><i class="fa-solid fa-chevron-left"></i><div class="crece a-centro a-t">Noviembre 2026</div><i class="fa-solid fa-chevron-right"></i></div>
+              <div class="a-kpis">
+                <div class="a-card"><div class="a-s">Pagaron</div><b style="color:#047857">14</b></div>
+                <div class="a-card"><div class="a-s">Faltan</div><b style="color:var(--a-primary)">4</b></div>
+              </div>
+              <div class="a-chips"><span class="a-chip">Todos</span><span class="a-chip on">Faltan</span><span class="a-chip">Pagaron</span><span class="a-chip">Bajas</span></div>
+              <div class="a-card a-row"><span class="a-avatar">SR</span><div class="crece"><div class="a-t">Santiago Reyes</div><div class="a-s">2016 · también debe Oct, Sep</div></div><span class="a-badge venc">Vencido</span></div>
+              <div class="a-card a-row"><span class="a-avatar">EM</span><div class="crece"><div class="a-t">Emiliano Mora</div><div class="a-s">2017 · también debe Oct</div></div><span class="a-badge venc">Vencido</span></div>
+              <div class="a-card a-row"><span class="a-avatar">LG</span><div class="crece"><div class="a-t">Leonardo García</div><div class="a-s">2015</div></div><span class="a-badge pend">Pendiente</span></div>
+              <div class="a-card a-row"><span class="a-avatar">MT</span><div class="crece"><div class="a-t">Mateo Torres</div><div class="a-s">2016</div></div><span class="a-badge ok">Pagado</span></div>
+            </div>
+            <span class="a-fab"><i class="fa-solid fa-plus"></i> Inscribir</span>
+            <nav class="a-nav" data-activa="Escuela"></nav>
+          </div>
+          <figcaption><i class="fa-solid fa-mobile-screen"></i> Cobranza del mes</figcaption>
+        </figure>
         <h3>Configurar la cuota</h3>
         <ol>
           <li>Toca el engrane de arriba (<b>Cuota y día límite</b>).</li>
@@ -390,6 +568,29 @@
       <section class="card sec" id="cuenta" data-roles="admin arbitro cajero" data-titulo="Tu cuenta">
         <h2><i class="fa-solid fa-circle-user"></i> Tu cuenta</h2>
         <p class="donde">App → Cuenta</p>
+        <figure class="demo">
+          <div class="tel">
+            <div class="estado"><span>18:30</span><span><i class="fa-solid fa-wifi"></i> <i class="fa-solid fa-battery-three-quarters"></i></span></div>
+            <div class="cuerpo">
+              <div class="a-top"><h4>Cuenta</h4></div>
+              <div class="a-label">Mi perfil</div>
+              <div class="a-card a-row"><span class="a-avatar"><i class="fa-solid fa-user"></i></span><div class="crece"><div class="a-t" data-demo-nombre>Tu nombre</div><div class="a-s" data-demo-rol>Tu rol</div></div></div>
+              <div class="a-card a-row"><i class="fa-solid fa-pen" style="color:var(--a-text-3)"></i><div class="crece a-t">Cambiar nombre</div><i class="fa-solid fa-chevron-right" style="color:var(--a-text-3)"></i></div>
+              <div class="a-label">Seguridad</div>
+              <div class="a-card a-row"><i class="fa-solid fa-key" style="color:var(--a-text-3)"></i><div class="crece a-t">Cambiar contraseña</div><i class="fa-solid fa-chevron-right" style="color:var(--a-text-3)"></i></div>
+              <div data-roles="admin">
+                <div class="a-label">Usuarios</div>
+                <div class="a-card a-row"><span class="a-avatar">CR</span><div class="crece"><div class="a-t">Carlos Ruiz</div><div class="a-s">Árbitro</div></div><span class="a-switch"></span></div>
+                <div class="a-card a-row"><span class="a-avatar">LP</span><div class="crece"><div class="a-t">Laura Pérez</div><div class="a-s">Cajero</div></div><span class="a-switch"></span></div>
+                <div class="a-card a-row"><span class="a-avatar">JM</span><div class="crece"><div class="a-t">Jorge Méndez</div><div class="a-s">Árbitro · Desactivado</div></div><span class="a-switch off"></span></div>
+                <button class="a-btn sec" style="margin-bottom:8px"><i class="fa-solid fa-user-plus"></i> Nuevo usuario</button>
+              </div>
+              <button class="a-btn sec" style="color:var(--a-primary)"><i class="fa-solid fa-right-from-bracket"></i> Cerrar sesión</button>
+            </div>
+            <nav class="a-nav" data-activa="Cuenta"></nav>
+          </div>
+          <figcaption><i class="fa-solid fa-mobile-screen"></i> Tu cuenta<span data-roles="admin"> y usuarios</span></figcaption>
+        </figure>
         <ul>
           <li><span class="ui">Cambiar nombre</span>: el nombre que aparece en ventas y registros.</li>
           <li><span class="ui">Cambiar contraseña</span>: escribe la actual y la nueva dos veces.</li>
@@ -421,6 +622,27 @@
       <section class="card sec" id="web" data-roles="admin arbitro cajero publico" data-titulo="Web y TV">
         <h2><i class="fa-solid fa-globe"></i> Web y pantalla de TV</h2>
         <p class="donde">cantera-indoor.web.app · sin iniciar sesión</p>
+        <figure class="demo">
+          <div class="nav-web">
+            <div class="barra"><i></i><i></i><i></i><span>cantera-indoor.web.app</span></div>
+            <div class="pag">
+              <div style="background:#e5172f;color:#fff;border-radius:8px;padding:6px 8px;font-weight:800;font-size:10px;margin-bottom:8px"><i class="fa-solid fa-circle" style="font-size:6px"></i> EN VIVO · Tigres 2 – 1 Halcones</div>
+              <div class="a-chips" style="--a-border:#e7e4e2;--a-surface:#fff;--a-primary-soft:#fde3e3;--a-primary:#d22a2d;--a-text-2:#3f3e3d"><span class="a-chip on">Rápido</span><span class="a-chip">6 vs 6</span><span class="a-chip">7 vs 7</span></div>
+              <div style="font-family:'Barlow Condensed',sans-serif;font-weight:900;font-style:italic;font-size:18px;text-transform:uppercase;margin-bottom:6px">Liga Infantil 2026</div>
+              <div style="background:#fff;border:1px solid #e7e4e2;border-radius:10px;padding:6px 8px">
+                <div style="font-weight:800;font-size:10px;color:#737170;margin-bottom:4px">TABLA DE POSICIONES</div>
+                <table style="margin:0;font-size:10px">
+                  <tr><th style="padding:3px;color:#171717">#</th><th style="padding:3px;color:#171717">Equipo</th><th style="padding:3px;color:#171717">PJ</th><th style="padding:3px;color:#171717">Pts</th></tr>
+                  <tr><td style="padding:3px">1</td><td style="padding:3px;color:#171717;font-weight:700">Tigres</td><td style="padding:3px">8</td><td style="padding:3px;font-weight:800;color:#171717">19</td></tr>
+                  <tr><td style="padding:3px">2</td><td style="padding:3px;color:#171717;font-weight:700">Halcones</td><td style="padding:3px">8</td><td style="padding:3px;font-weight:800;color:#171717">16</td></tr>
+                  <tr><td style="padding:3px">3</td><td style="padding:3px;color:#171717;font-weight:700">Pumas FC</td><td style="padding:3px">8</td><td style="padding:3px;font-weight:800;color:#171717">12</td></tr>
+                  <tr><td style="padding:3px;border:0">4</td><td style="padding:3px;color:#171717;font-weight:700;border:0">Leones</td><td style="padding:3px;border:0">8</td><td style="padding:3px;font-weight:800;color:#171717;border:0">9</td></tr>
+                </table>
+              </div>
+            </div>
+          </div>
+          <figcaption><i class="fa-solid fa-globe"></i> Web pública con partido en vivo</figcaption>
+        </figure>
         <h3>Web pública</h3>
         <ul>
           <li>Elige la cancha (Fútbol rápido, 6 vs 6 o 7 vs 7) y el torneo.</li>
@@ -464,6 +686,7 @@
   <div class="footer">La Cantera Indoor · <a href="/">Ir a la web</a></div>
 </div>
 
+<script type="module" src="/js/manual-pantallas.js"></script>
 <script type="module" src="/js/manual.js"></script>
 </body>
 </html>
