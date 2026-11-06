@@ -8,6 +8,7 @@ Sistema de la cancha **La Cantera Indoor**: torneos, jornada semanal, marcador e
 | **TV** | Pantalla de la cancha | `public/tv.html` → `/tv` | Vue 3 + Firestore |
 | **POS web** | Administradores | `public/pos/` → `/pos` | Vue 3 + Firebase Auth + Firestore |
 | **Manual de usuario** | Todos (según su rol) | `public/manual.html` → `/manual` | HTML + Firebase Auth |
+| **Aviso de privacidad** | Público, padres y tutores | `public/privacidad.html` → `/privacidad` | HTML (incluye hoja de inscripción para imprimir) |
 | **App admin** | Admin, árbitro, cajero | `CanteraAndroid/` | Kotlin + Jetpack Compose + Firebase |
 | **Reglas** | — | `firestore.rules` | Firestore Security Rules |
 

@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Aviso de privacidad</title>
+  <meta name="description" content="Aviso de privacidad de La Cantera Indoor: qué datos guardamos de jugadores y alumnos, para qué, qué se publica y cómo pedir cambios.">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="/icons/icono.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="/css/cantera.css">
+  <style>
+    body { background: var(--bg); color: var(--text); font-family: var(--font); margin: 0; }
+    .wrap { max-width: 820px; margin: 0 auto; padding: 0 16px; }
+    .topbar { position: sticky; top: 0; z-index: 40; background: color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--border); }
+    .topbar .wrap { display: flex; align-items: center; gap: 12px; height: 64px; }
+    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: inherit; }
+    .brand img { width: 40px; height: 40px; object-fit: contain; }
+    .brand-name { font-family: var(--display); font-weight: 900; font-style: italic; font-size: 22px; text-transform: uppercase; line-height: 1; }
+    .brand-name span { color: var(--primary); }
+    .btn { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px; border-radius: 12px; font-weight: 700; font-size: 14px; background: var(--surface); border: 1px solid var(--border); color: var(--text); cursor: pointer; text-decoration: none; font-family: inherit; margin-left: auto; }
+    .btn:hover { background: var(--surface-2); }
+
+    .hero { margin: 32px 0 18px; }
+    .hero h1 { margin: 0; font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: clamp(34px, 7vw, 48px); line-height: .95; }
+    .hero p { color: var(--text-2); margin: 10px 0 0; line-height: 1.6; }
+    .fecha { font-size: 13px; color: var(--text-3); font-weight: 600; }
+
+    .resumen { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 22px 0; }
+    .resumen .card { padding: 16px; }
+    .resumen i { color: var(--primary); font-size: 20px; }
+    .resumen b { display: block; margin: 8px 0 4px; }
+    .resumen p { margin: 0; color: var(--text-2); font-size: 14px; line-height: 1.5; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+
+    .sec { padding: 22px 24px; margin-bottom: 14px; }
+    .sec h2 { margin: 0 0 10px; font-size: 19px; display: flex; gap: 10px; align-items: center; }
+    .sec h2 .n { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--primary-soft); color: var(--primary); display: grid; place-items: center; font-size: 14px; font-weight: 800; }
+    .sec p, .sec li { color: var(--text-2); line-height: 1.65; font-size: 15px; }
+    .sec ul { padding-left: 22px; margin: 8px 0; }
+    .sec b { color: var(--text); }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 10px 0; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; color: var(--text-2); }
+    th { color: var(--text); font-size: 13px; }
+    .tabla { overflow-x: auto; }
+    .si { color: var(--win); font-weight: 700; }
+    .no { color: var(--text-3); font-weight: 700; }
+    .dato { background: var(--gold-soft); color: var(--text); border-radius: 6px; padding: 1px 6px; font-weight: 700; }
+
+    /* Hoja de consentimiento */
+    .hoja { padding: 26px; margin: 26px 0 14px; border: 2px dashed var(--border); }
+    .hoja h2 { margin: 0 0 4px; font-family: var(--display); font-style: italic; font-weight: 900; text-transform: uppercase; font-size: 28px; }
+    .hoja .sub { color: var(--text-3); font-size: 13px; margin-bottom: 18px; }
+    .campos { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 20px; margin: 16px 0; }
+    .campo { border-bottom: 1px solid var(--text-3); padding: 18px 0 4px; font-size: 12px; color: var(--text-3); font-weight: 600; }
+    .campo.ancho { grid-column: 1 / -1; }
+    .opcion { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0; color: var(--text-2); font-size: 14px; line-height: 1.5; }
+    .opcion .caja { flex: none; width: 16px; height: 16px; border: 2px solid var(--text-2); border-radius: 3px; margin-top: 2px; }
+    .firmas { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-top: 36px; }
+    .firmas div { border-top: 1px solid var(--text-2); padding-top: 6px; text-align: center; font-size: 12px; color: var(--text-3); font-weight: 600; }
+    @media (max-width: 600px) { .campos, .firmas { grid-template-columns: 1fr; } .sec { padding: 18px; } .largo { display: none; } }
+
+    .footer { text-align: center; color: var(--text-3); font-size: 13px; padding: 10px 0 40px; }
+    .footer a { color: var(--primary); font-weight: 700; text-decoration: none; }
+
+    @media print {
+      .topbar, .footer, .no-print { display: none !important; }
+      body { background: #fff; }
+      .card { box-shadow: none; }
+      .solo-hoja .contenido { display: none; }
+      .hoja { break-before: page; border: 0; }
+      .solo-hoja .hoja { break-before: auto; }
+      .dato { background: none; }
+    }
+  </style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap">
+    <a class="brand" href="/">
+      <img src="/icons/logo.svg" alt="">
+      <span class="brand-name">Cantera <span>Indoor</span></span>
+    </a>
+    <button class="btn no-print" onclick="document.body.classList.add('solo-hoja'); addEventListener('afterprint', () => document.body.classList.remove('solo-hoja'), { once: true }); window.print();"><i class="fa-solid fa-print"></i> Imprimir hoja<span class="largo"> de inscripción</span></button>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="contenido">
+    <div class="hero">
+      <h1>Aviso de privacidad</h1>
+      <p>En La Cantera Indoor cuidamos los datos de jugadores, alumnos de la escuelita y sus familias. Aquí te explicamos, en palabras sencillas, qué guardamos, para qué y cómo puedes pedir cambios.</p>
+      <p class="fecha">Última actualización: 6 de noviembre de 2026</p>
+    </div>
+
+    <div class="resumen">
+      <div class="card"><i class="fa-solid fa-database"></i><b>Guardamos poco</b><p>Nombre, año o fecha de nacimiento, estadísticas deportivas y, en la escuelita, tutor, teléfono y pagos.</p></div>
+      <div class="card"><i class="fa-solid fa-globe"></i><b>Publicamos solo lo deportivo</b><p>En la web aparece nombre, año de nacimiento, equipo y estadísticas. Nunca teléfonos ni pagos.</p></div>
+      <div class="card"><i class="fa-solid fa-hand"></i><b>Tú decides</b><p>Puedes pedir ver, corregir o borrar tus datos, o los de tu hijo o hija, cuando quieras.</p></div>
+    </div>
+
+    <section class="card sec">
+      <h2><span class="n">1</span> Quién es responsable de tus datos</h2>
+      <p><b>La Cantera Indoor</b>, con domicilio en <span class="dato">[DOMICILIO DE LA CANCHA]</span>, es responsable de tus datos personales.</p>
+      <p>Contacto para cualquier tema de privacidad: <span class="dato">[CORREO DE CONTACTO]</span> · WhatsApp <span class="dato">[TELÉFONO]</span> · mensaje en nuestra <a href="https://www.facebook.com/profile.php?id=100057419080349" target="_blank" rel="noopener" style="color:var(--primary);font-weight:700">página de Facebook</a>.</p>
+    </section>
+
+    <section class="card sec">
+      <h2><span class="n">2</span> Qué datos guardamos</h2>
+      <div class="tabla">
+      <table>
+        <tr><th>De quién</th><th>Datos</th></tr>
+        <tr><td><b>Jugadores de torneos</b></td><td>Nombre completo, fecha de nacimiento, equipo y estadísticas (partidos, goles, faltas, tarjetas, torneos y campeonatos).</td></tr>
+        <tr><td><b>Alumnos de la escuelita</b></td><td>Nombre completo, año de nacimiento, mes de inscripción y pagos mensuales (monto, fecha y forma de pago).</td></tr>
+        <tr><td><b>Mamá, papá o tutor</b> <span class="no">(opcional)</span></td><td>Nombre y teléfono, solo si nos los das.</td></tr>
+        <tr><td><b>Personal de la cancha</b></td><td>Nombre y correo para entrar a la app, y las ventas que registra en la tienda.</td></tr>
+      </table>
+      </div>
+      <p>No pedimos datos sensibles (salud, religión, origen, etc.) ni datos bancarios.</p>
+    </section>
+
+    <section class="card sec">
+      <h2><span class="n">3</span> Para qué los usamos</h2>
+      <ul>
+        <li>Organizar torneos, jornadas y partidos, y armar las plantillas de los equipos.</li>
+        <li>Llevar resultados y estadísticas, y verificar categorías por edad.</li>
+        <li>Publicar tablas, resultados y estadísticas en nuestra web y en la pantalla de la cancha.</li>
+        <li>Cobrar la mensualidad de la escuelita y avisar al tutor sobre pagos o actividades.</li>
+      </ul>
+      <p>No usamos tus datos para publicidad, no los vendemos y no los compartimos con otras empresas.</p>
+    </section>
+
+    <section class="card sec">
+      <h2><span class="n">4</span> Qué se ve en la web y qué no</h2>
+      <div class="tabla">
+      <table>
+        <tr><th>Dato</th><th>¿Público?</th></tr>
+        <tr><td>Nombre, equipo y estadísticas deportivas</td><td class="si">Sí</td></tr>
+        <tr><td>Año de nacimiento</td><td class="si">Sí</td></tr>
+        <tr><td>Fecha de nacimiento completa</td><td class="no">No · solo administración y árbitros</td></tr>
+        <tr><td>Alumnos de la escuelita, tutores, teléfonos y pagos</td><td class="no">No · solo administración</td></tr>
+      </table>
+      </div>
+      <p>Si no quieres que el nombre de tu hijo o hija aparezca completo en la web, avísanos y lo mostramos abreviado o lo quitamos.</p>
+    </section>
+
+    <section class="card sec">
+      <h2><span class="n">5</span> Menores de edad</h2>
+      <p>Los datos de niñas, niños y adolescentes los proporciona y autoriza su <b>mamá, papá o tutor</b> al inscribirlos, firmando la hoja de inscripción de abajo. El tutor puede cambiar o retirar esa autorización cuando quiera.</p>
+    </section>
+
+    <section class="card sec">
+      <h2><span class="n">6</span> Dónde se guardan y quién los ve</h2>
+      <p>Los datos se guardan en <b>Google Firebase</b>, un servicio de Google en la nube que nos presta el almacenamiento y los trata solo para dar ese servicio.</p>
+      <p>Dentro de la cancha, cada persona ve solo lo que necesita: los árbitros ven las fichas de jugadores para los partidos, los cajeros solo la caja, y los datos de la escuelita los ve únicamente la administración. El acceso está protegido con usuario y contraseña.</p>
+    </section>
+
+    <section class="card sec">
+      <h2><span class="n">7</span> Cómo pedir cambios (derechos ARCO)</h2>
+      <p>Puedes pedirnos en cualquier momento:</p>
+      <ul>
+        <li><b>Acceso:</b> saber qué datos tuyos o de tu hijo o hija tenemos.</li>
+        <li><b>Rectificación:</b> corregir un dato equivocado.</li>
+        <li><b>Cancelación:</b> borrar los datos. Los resultados de partidos ya jugados se conservan con el nombre abreviado.</li>
+        <li><b>Oposición:</b> que dejemos de usar un dato, por ejemplo que no aparezca en la web.</li>
+      </ul>
+      <p>Escríbenos a <span class="dato">[CORREO DE CONTACTO]</span> o por WhatsApp a <span class="dato">[TELÉFONO]</span> con tu nombre y qué necesitas. Te respondemos en un máximo de 20 días hábiles.</p>
+    </section>
+
+    <section class="card sec">
+      <h2><span class="n">8</span> Cuánto tiempo los guardamos</h2>
+      <p>Mientras participes en torneos o en la escuelita. Si dejas de venir, conservamos las estadísticas históricas de los torneos; los datos de contacto del tutor se borran cuando el alumno se da de baja y lo solicitan.</p>
+    </section>
+
+    <section class="card sec">
+      <h2><span class="n">9</span> Cambios a este aviso</h2>
+      <p>Si cambiamos este aviso, publicaremos la nueva versión en esta misma página con su fecha de actualización.</p>
+    </section>
+  </div>
+
+  <!-- ===== Hoja para imprimir al inscribir ===== -->
+  <section class="card hoja" id="hoja">
+    <h2>Hoja de inscripción y autorización</h2>
+    <div class="sub">La Cantera Indoor · Torneos y escuelita · Se firma una por jugador o alumno menor de edad</div>
+
+    <div class="campos">
+      <div class="campo ancho">Nombre completo del jugador o alumno</div>
+      <div class="campo">Fecha de nacimiento</div>
+      <div class="campo">Equipo / grupo de la escuelita</div>
+      <div class="campo ancho">Nombre de mamá, papá o tutor</div>
+      <div class="campo">Teléfono del tutor (opcional)</div>
+      <div class="campo">Fecha</div>
+    </div>
+
+    <p style="font-size:14px;color:var(--text-2);line-height:1.6">Declaro que soy la mamá, el papá o el tutor del menor y que leí el aviso de privacidad de La Cantera Indoor (cantera-indoor.web.app/privacidad). Autorizo:</p>
+    <div class="opcion"><span class="caja"></span><span>Que se guarden sus datos para organizar torneos, la escuelita y los cobros.</span></div>
+    <div class="opcion"><span class="caja"></span><span>Que su <b>nombre, año de nacimiento, equipo y estadísticas</b> aparezcan en la web y en la pantalla de la cancha.</span></div>
+    <div class="opcion"><span class="caja"></span><span>Prefiero que en la web aparezca <b>solo su nombre y primer apellido</b>.</span></div>
+    <div class="opcion"><span class="caja"></span><span>Que me contacten por teléfono o WhatsApp sobre pagos y actividades.</span></div>
+
+    <div class="firmas">
+      <div>Nombre y firma de mamá, papá o tutor</div>
+      <div>Recibió por La Cantera Indoor</div>
+    </div>
+  </section>
+</main>
+
+<div class="footer"><a href="/">Ir a la web</a> · <a href="/manual">Manual</a> · <a href="https://www.facebook.com/profile.php?id=100057419080349" target="_blank" rel="noopener"><i class="fa-brands fa-facebook"></i> Facebook</a></div>
+</body>
+</html>

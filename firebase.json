@@ -41,6 +41,15 @@
         ]
       },
       {
+        "source": "/privacidad",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          }
+        ]
+      },
+      {
         "source": "/manual",
         "headers": [
           {
