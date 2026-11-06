@@ -145,7 +145,11 @@ Después de desplegar, abre la web, la TV y la app y verifica el flujo tocado.
 - **Código:** todo cambio termina en GitHub (`git push`), no solo en la computadora.
 - **Alerta de presupuesto** en Google Cloud Billing para enterarte de cualquier pico.
 - **Monitoreo de uso:** Firebase Console → Firestore → Uso; Google Cloud → Monitoring para detalle por operación.
-- **App Check** (Play Integrity + reCAPTCHA) recomendado para limitar lecturas públicas a la app y al sitio oficiales.
+- **App Check**: cada petición lleva un "pase" que prueba que viene de la app o la web oficiales.
+  - Web: reCAPTCHA Enterprise, clave en `RECAPTCHA_SITE_KEY` (`public/js/firebase-config.js`). Vacía = apagado.
+  - App: Play Integrity en release; token de depuración por teléfono en el APK de prueba (`src/debug/.../AppCheckProveedor.kt`).
+  - **Antes de poner o cambiar la clave web, pruébala en localhost** con el token de depuración registrado: con Firebase JS 10.7.1, si el pase falla en modo depuración, Firestore no carga nada.
+  - Pasa al modo obligatorio solo cuando las métricas de App Check muestren casi todo verificado y todos los teléfonos tengan la app nueva.
 - Revisa periódicamente quién tiene cuenta activa en **Cuenta → Usuarios** y desactiva a quien ya no trabaja ahí.
 
 ---

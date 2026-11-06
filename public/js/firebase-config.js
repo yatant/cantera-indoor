@@ -1,5 +1,8 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
 import {
+    initializeAppCheck, ReCaptchaEnterpriseProvider,
+} from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app-check.js";
+import {
     initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 
@@ -15,6 +18,22 @@ const firebaseConfig = {
 };
 
 export const app = initializeApp(firebaseConfig);
+
+// App Check: cada petición a Firebase lleva un "pase" de reCAPTCHA Enterprise (invisible para
+// el público) que demuestra que viene de esta web y no de un programa que copió la configuración.
+// Clave del sitio: Google Cloud → Seguridad → reCAPTCHA. Vacía = App Check apagado.
+const RECAPTCHA_SITE_KEY = "";
+const enLocal = ['localhost', '127.0.0.1'].includes(location.hostname);
+const conEmulador = enLocal && new URLSearchParams(location.search).has('emulador');
+if (RECAPTCHA_SITE_KEY && !conEmulador) {
+    // En localhost reCAPTCHA no sirve: se usa un token de depuración que se imprime en la
+    // consola del navegador y se registra en Firebase Console → App Check → Administrar tokens.
+    if (enLocal) self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
+    initializeAppCheck(app, {
+        provider: new ReCaptchaEnterpriseProvider(RECAPTCHA_SITE_KEY),
+        isTokenAutoRefreshEnabled: true,
+    });
+}
 
 // Firestore: torneos, jornadas, jugadores y el marcador en vivo (en_vivo/partido).
 // (El marcador vivía antes en Realtime Database, que ya no se usa.)

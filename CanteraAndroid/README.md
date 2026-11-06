@@ -64,6 +64,19 @@ El marcador en vivo se publica en Firestore `en_vivo/partido` (lo leen `public/t
 
 La app está registrada en Firebase como app Android (**Cantera Admin**, `1:671705256156:android:3d5bb68409cd7f64c8e419`). Sin `google-services.json`, usa `FirebaseConfig.kt`: mismo proyecto y clave que la web, pero con el id de la app Android. Si descargas `google-services.json` y lo pones en `app/`, se detecta automáticamente.
 
+### App Check
+
+Cada petición a Firebase lleva un pase que demuestra que viene de esta app (`AppCheckProveedor.kt`):
+
+- **Release (firmada):** Play Integrity. Requiere registrar la huella SHA-256 de la llave de firma en Firebase Console → App Check → Cantera Admin.
+- **Debug (APK instalado a mano):** token de depuración. Cada teléfono genera el suyo la primera vez que abre la app; con el teléfono por cable:
+
+  ```bash
+  adb logcat -d | grep "App Check debug token"
+  ```
+
+  y se agrega en Firebase Console → App Check → Cantera Admin → ⋮ → Administrar tokens de depuración. Si se reinstala la app desde cero o se borran sus datos, el token cambia.
+
 ### Crashlytics
 
 Si la app se cierra sola, el reporte llega a **Firebase Console → Crashlytics** con la pantalla, el modelo de teléfono, la versión y el `uid` de la cuenta (no se manda correo ni nombre). Los reportes se suben la siguiente vez que se abre la app con internet.
