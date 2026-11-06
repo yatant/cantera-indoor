@@ -41,6 +41,15 @@
         ]
       },
       {
+        "source": "/manual",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          }
+        ]
+      },
+      {
         "source": "/pos",
         "headers": [
           {

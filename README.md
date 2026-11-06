@@ -7,6 +7,7 @@ Sistema de la cancha **La Cantera Indoor**: torneos, jornada semanal, marcador e
 | **Web pública** | Jugadores y público | `public/index.html` → `/` | Vue 3 (CDN) + Firestore |
 | **TV** | Pantalla de la cancha | `public/tv.html` → `/tv` | Vue 3 + Firestore |
 | **POS web** | Administradores | `public/pos/` → `/pos` | Vue 3 + Firebase Auth + Firestore |
+| **Manual de usuario** | Todos (según su rol) | `public/manual.html` → `/manual` | HTML + Firebase Auth |
 | **App admin** | Admin, árbitro, cajero | `CanteraAndroid/` | Kotlin + Jetpack Compose + Firebase |
 | **Reglas** | — | `firestore.rules` | Firestore Security Rules |
 
@@ -76,6 +77,12 @@ Definidas en `public/js/public-index/canchas.js` y `CanteraAndroid/…/data/Canc
 ### Usuarios
 - El primer usuario que entra se vuelve administrador; luego el admin da de alta a los demás en **Cuenta → Usuarios**.
 
+### Manual de usuario (`/manual`)
+- El usuario entra con su cuenta de la app y ve el manual de su rol (administrador, árbitro o cajero), que cubre la app Android y la web. Sin cuenta, o con `/manual?publico`, se ve la guía para jugadores y público.
+- Cada bloque de `public/manual.html` lleva `data-roles="admin arbitro cajero publico"`; `public/js/manual.js` muestra solo los del rol y arma el índice. Se puede imprimir o guardar en PDF.
+- Ocultar secciones no es seguridad: el manual no contiene datos privados.
+- **Si cambias una pantalla de la app, actualiza su sección del manual.**
+
 ---
 
 ## Estructura del repositorio
@@ -97,6 +104,7 @@ cantera/
 │   ├── index.html            ← web pública
 │   ├── tv.html               ← pantalla de TV
 │   ├── pos/index.html        ← POS web (admin)
+│   ├── manual.html           ← manual de usuario por rol (js/manual.js)
 │   ├── sw.js                 ← service worker (PWA)
 │   ├── manifest.webmanifest
 │   ├── css/cantera.css

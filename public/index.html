@@ -551,7 +551,7 @@
     </section>
 
     <footer class="footer">
-      Cantera Indoor · Semana {{ semana.split('-W')[1] }} · <a :href="'tv?cancha=' + cancha" target="_blank" rel="noopener"><i class="fa-solid fa-tv"></i> Modo TV<template v-if="cancha !== 'rapido'"> · {{ canchaActual.corto }}</template></a>
+      Cantera Indoor · Semana {{ semana.split('-W')[1] }} · <a :href="'tv?cancha=' + cancha" target="_blank" rel="noopener"><i class="fa-solid fa-tv"></i> Modo TV<template v-if="cancha !== 'rapido'"> · {{ canchaActual.corto }}</template></a> · <a href="manual"><i class="fa-solid fa-book"></i> Manual</a>
     </footer>
   </main>
 

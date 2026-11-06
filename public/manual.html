@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Manual Cantera</title>
+  <meta name="description" content="Manual de usuario de La Cantera Indoor: app Android y web, según tu rol (administrador, árbitro, cajero o público).">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="/icons/icono.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="/css/cantera.css">
+  <style>
+    body { background: var(--bg); color: var(--text); font-family: var(--font); margin: 0; }
+    [hidden] { display: none !important; }
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 0 16px; }
+
+    .topbar { position: sticky; top: 0; z-index: 40; background: color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--border); }
+    .topbar .wrap { display: flex; align-items: center; gap: 12px; height: 64px; }
+    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: inherit; flex: none; }
+    .brand img { width: 40px; height: 40px; object-fit: contain; }
+    .brand-name { font-family: var(--display); font-weight: 900; font-style: italic; font-size: 22px; text-transform: uppercase; line-height: 1; }
+    .brand-name span { color: var(--primary); }
+    .usuario { margin-left: auto; display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .usuario .nombre { font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 30vw; }
+    .badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; background: var(--primary-soft); color: var(--primary); white-space: nowrap; }
+
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 12px; font-weight: 700; font-size: 14px; background: var(--surface); border: 1px solid var(--border); color: var(--text); cursor: pointer; text-decoration: none; white-space: nowrap; font-family: inherit; }
+    .btn:hover { background: var(--surface-2); }
+    .btn.primary { background: var(--primary); color: var(--on-primary); border-color: transparent; }
+    .btn:disabled { opacity: .5; cursor: default; }
+    .btn.sm { height: 34px; padding: 0 12px; font-size: 13px; }
+    .link { background: none; border: 0; color: var(--primary); font-weight: 700; cursor: pointer; font-size: 14px; padding: 4px; font-family: inherit; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+
+    /* Login */
+    .login { max-width: 420px; margin: 8vh auto 40px; padding: 28px; }
+    .login h1 { font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: 34px; margin: 12px 0 4px; }
+    .login p { color: var(--text-2); margin: 0; }
+    .login form { display: grid; gap: 14px; margin-top: 20px; }
+    .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 700; color: var(--text-2); }
+    .field input { height: 44px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text); padding: 0 12px; outline: none; font-size: 15px; font-family: inherit; }
+    .field input:focus { border-color: var(--primary); box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 18%, transparent); }
+    .msg { font-size: 14px; font-weight: 600; padding: 10px 12px; border-radius: 12px; }
+    .msg.error { background: var(--live-soft); color: var(--live); }
+    .msg.ok { background: var(--win-soft); color: var(--win); }
+    .separador { display: flex; align-items: center; gap: 12px; color: var(--text-3); font-size: 13px; margin: 18px 0 12px; }
+    .separador::before, .separador::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+
+    /* Manual */
+    .hero { margin: 28px 0 8px; }
+    .hero h1 { margin: 0; font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: clamp(32px, 7vw, 46px); line-height: .95; }
+    .hero p { margin: 8px 0 0; color: var(--text-2); max-width: 680px; }
+    .layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 28px; align-items: start; margin: 20px 0 60px; }
+    .toc { position: sticky; top: 84px; padding: 14px; }
+    .toc h2 { font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); margin: 4px 6px 10px; }
+    .toc a { display: block; padding: 7px 10px; border-radius: 10px; color: var(--text-2); text-decoration: none; font-size: 14px; font-weight: 600; }
+    .toc a:hover { background: var(--surface-2); color: var(--text); }
+    @media (max-width: 820px) {
+      .layout { grid-template-columns: 1fr; }
+      .toc { position: static; }
+      .toc nav { display: flex; flex-wrap: wrap; gap: 4px; }
+      .toc a { background: var(--surface-2); font-size: 13px; }
+      .usuario .nombre { display: none; }
+    }
+
+    .sec { padding: 22px 24px; margin-bottom: 18px; scroll-margin-top: 84px; }
+    .sec h2 { margin: 0 0 4px; font-family: var(--display); font-weight: 800; font-style: italic; text-transform: uppercase; font-size: 28px; display: flex; align-items: center; gap: 10px; }
+    .sec h2 i { color: var(--primary); font-size: 22px; }
+    .sec .donde { font-size: 13px; color: var(--text-3); font-weight: 600; margin: 0 0 14px; }
+    .sec h3 { font-size: 16px; margin: 20px 0 8px; }
+    .sec p, .sec li { color: var(--text-2); line-height: 1.6; font-size: 15px; }
+    .sec ol, .sec ul { padding-left: 22px; margin: 8px 0; }
+    .sec li { margin: 4px 0; }
+    .sec b, .sec strong { color: var(--text); }
+    .tip, .ojo { border-radius: 12px; padding: 12px 14px; margin: 14px 0; font-size: 14px; line-height: 1.55; display: flex; gap: 10px; }
+    .tip { background: var(--win-soft); color: var(--text); }
+    .tip i { color: var(--win); margin-top: 3px; }
+    .ojo { background: var(--gold-soft); color: var(--text); }
+    .ojo i { color: var(--gold); margin-top: 3px; }
+    .plat { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); margin-left: 4px; vertical-align: middle; }
+    kbd, .ui { font-family: inherit; font-size: 13px; font-weight: 700; background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 1px 6px; color: var(--text); white-space: nowrap; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 10px 0; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; color: var(--text-2); }
+    th { color: var(--text); font-weight: 800; font-size: 13px; }
+    .tabla-scroll { overflow-x: auto; }
+    details { border-top: 1px solid var(--border); padding: 12px 0; }
+    details summary { cursor: pointer; font-weight: 700; color: var(--text); }
+    details p { margin: 8px 0 0; }
+    .footer { text-align: center; color: var(--text-3); font-size: 13px; padding: 10px 0 40px; }
+    .footer a { color: var(--primary); font-weight: 700; text-decoration: none; }
+    .cargando { text-align: center; padding: 20vh 0; color: var(--text-3); }
+
+    @media print {
+      .topbar, .toc, .footer, .no-print { display: none !important; }
+      .layout { grid-template-columns: 1fr; }
+      .sec { box-shadow: none; break-inside: avoid-page; }
+    }
+  </style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap">
+    <a class="brand" href="/">
+      <img src="/icons/logo.svg" alt="">
+      <span class="brand-name">Cantera <span>Manual</span></span>
+    </a>
+    <div class="usuario" id="barra-usuario" hidden>
+      <span class="nombre" id="usuario-nombre"></span>
+      <span class="badge" id="usuario-rol"></span>
+      <button class="btn sm no-print" id="btn-imprimir" title="Imprimir o guardar en PDF"><i class="fa-solid fa-print"></i></button>
+      <button class="btn sm" id="btn-salir" title="Cerrar sesión"><i class="fa-solid fa-right-from-bracket"></i></button>
+    </div>
+    <div class="usuario" id="barra-publico" hidden>
+      <button class="btn sm" id="btn-ir-login"><i class="fa-solid fa-user"></i> Entrar</button>
+    </div>
+  </div>
+</header>
+
+<!-- ===== Cargando ===== -->
+<div id="vista-cargando" class="cargando"><i class="fa-solid fa-spinner fa-spin"></i> Cargando…</div>
+
+<!-- ===== Login ===== -->
+<div id="vista-login" class="wrap" hidden>
+  <div class="card login">
+    <img src="/icons/logo.svg" alt="" width="56" height="56">
+    <h1>Manual de usuario</h1>
+    <p>Entra con la misma cuenta de la app y te mostramos el manual de tu rol.</p>
+    <form id="form-login">
+      <label class="field">Correo<input id="login-email" type="email" autocomplete="username" required></label>
+      <label class="field">Contraseña<input id="login-password" type="password" autocomplete="current-password" required></label>
+      <button class="btn primary" id="btn-entrar">Entrar</button>
+      <button type="button" class="link" id="btn-olvide">Olvidé mi contraseña</button>
+      <div id="login-msg" class="msg" hidden></div>
+    </form>
+    <div class="separador">o</div>
+    <button class="btn" style="width:100%" id="btn-publico"><i class="fa-solid fa-futbol"></i> Ver la guía para jugadores y público</button>
+  </div>
+</div>
+
+<!-- ===== Manual ===== -->
+<div id="vista-manual" class="wrap" hidden>
+  <div class="hero">
+    <h1 id="manual-titulo">Manual</h1>
+    <p id="manual-intro"></p>
+    <div id="aviso-sin-acceso" class="ojo" hidden><i class="fa-solid fa-lock"></i><span>Tu cuenta no tiene un rol activo en la app. Pídele a un administrador que te dé acceso. Mientras tanto, te mostramos la guía para el público.</span></div>
+  </div>
+
+  <div class="layout">
+    <aside class="card toc"><h2>Contenido</h2><nav id="toc"></nav></aside>
+
+    <main id="contenido">
+
+      <!-- ================= Primeros pasos (staff) ================= -->
+      <section class="card sec" id="inicio" data-roles="admin arbitro cajero" data-titulo="Primeros pasos">
+        <h2><i class="fa-solid fa-rocket"></i> Primeros pasos</h2>
+        <p class="donde">App Android «Cantera Admin»</p>
+        <h3>Instalar y entrar</h3>
+        <ol>
+          <li>Instala la app <b>Cantera Admin</b> en tu teléfono o tablet Android. El administrador te da el archivo de instalación.</li>
+          <li>Abre la app. En <span class="ui">Iniciar sesión</span> escribe el <b>correo</b> y la <b>contraseña</b> que te dio el administrador.</li>
+          <li>Toca <span class="ui">ENTRAR</span>. La app te muestra solo las secciones de tu rol.</li>
+        </ol>
+        <div class="tip"><i class="fa-solid fa-lightbulb"></i><span>Si no tienes cuenta, pídela a un administrador. Nadie puede registrarse por su cuenta.</span></div>
+        <div class="ojo"><i class="fa-solid fa-triangle-exclamation"></i><span>Si al entrar ves <b>SIN ACCESO</b>, tu cuenta existe pero está desactivada o no tiene rol. Pídele al administrador que la active y toca <span class="ui">Reintentar</span>.</span></div>
+
+        <h3>Cómo moverte en la app</h3>
+        <ul>
+          <li><b>Teléfono:</b> barra de botones abajo. Si tu rol tiene más de 5 secciones, las demás están en <span class="ui">Más</span>.</li>
+          <li><b>Tablet o plegable:</b> menú lateral con todas las secciones; muchas pantallas muestran lista y detalle lado a lado.</li>
+          <li data-roles="admin arbitro"><b>Selector de cancha:</b> en Torneos, Jornada y Partidos eliges arriba la cancha (<b>Fútbol rápido</b>, <b>6 vs 6</b> o <b>7 vs 7</b>). Cada cancha tiene sus propios torneos, jornada y marcador de TV.</li>
+        </ul>
+
+        <h3>Qué ve cada rol</h3>
+        <div class="tabla-scroll">
+        <table>
+          <tr><th>Sección</th><th>Administrador</th><th>Árbitro</th><th>Cajero</th></tr>
+          <tr><td>Torneos, Jornada, Jugadores, Escuela</td><td>✅</td><td>—</td><td>—</td></tr>
+          <tr><td>Partidos (marcador)</td><td>✅</td><td>✅</td><td>—</td></tr>
+          <tr><td>Tienda</td><td>✅ completa</td><td>—</td><td>✅ solo «Caja»</td></tr>
+          <tr><td>Cuenta</td><td>✅ + usuarios</td><td>✅</td><td>✅</td></tr>
+          <tr><td>Web <span class="ui">/pos</span></td><td>✅</td><td>—</td><td>—</td></tr>
+        </table>
+        </div>
+      </section>
+
+      <!-- ================= Torneos (admin) ================= -->
+      <section class="card sec" id="torneos" data-roles="admin" data-titulo="Torneos">
+        <h2><i class="fa-solid fa-trophy"></i> Torneos</h2>
+        <p class="donde">App → Torneos · por cancha</p>
+        <h3>Crear un torneo</h3>
+        <ol>
+          <li>Elige la cancha arriba y toca <span class="ui">Nuevo torneo</span>.</li>
+          <li>Escribe el <b>nombre</b> (por ejemplo «Liga Infantil 2026»).</li>
+          <li>En <b>Equipos</b> escribe uno y toca <span class="ui">Agregar</span>, o usa <span class="ui">Agregar varios a la vez</span> y pega la lista (uno por línea o separados por comas).</li>
+          <li>En <b>Horarios permitidos</b> marca los días y horas en que puede jugar el torneo (por ejemplo «Lun a Vie», «Desde 18:00»). La jornada solo programa partidos ahí.</li>
+          <li>Toca <span class="ui">Guardar cambios</span>.</li>
+        </ol>
+        <h3>Editar</h3>
+        <ul>
+          <li><b>Estado:</b> un torneo pausado u oculto no se programa ni aparece en la web. Activa <span class="ui">Mostrar inactivos</span> para verlos.</li>
+          <li><b>Opciones del equipo</b> (toca el equipo): <span class="ui">Renombrar</span>, <span class="ui">Editar plantilla</span>, subir/bajar o <span class="ui">Quitar equipo</span>.</li>
+          <li><b>Orden de los equipos:</b> define la siembra de la liguilla.</li>
+          <li><b>Renombrar</b> cambia también el nombre en los partidos jugados, la liguilla y la jornada de la semana, así el equipo no pierde su historial.</li>
+          <li>Si sales con <b>cambios sin guardar</b>, la app te pregunta si quieres descartarlos.</li>
+        </ul>
+        <h3>Plantillas (jugadores de cada equipo)</h3>
+        <ol>
+          <li>Abre <span class="ui">Editar plantilla</span> del equipo.</li>
+          <li>En <span class="ui">Buscar o crear jugador…</span> escribe el nombre. Si ya existe, tócalo; si no, toca <span class="ui">Crear y agregar</span> y captura su fecha de nacimiento.</li>
+          <li>Puedes usar <span class="ui">Copiar de…</span> para traer la plantilla de otro torneo.</li>
+        </ol>
+        <div class="tip"><i class="fa-solid fa-lightbulb"></i><span>Un jugador marcado <b>«Sin vincular»</b> viene de una plantilla vieja: tócalo para buscarlo o crearlo en la base de jugadores, así empieza a acumular estadísticas.</span></div>
+        <h3>Liguilla</h3>
+        <ol>
+          <li>Al terminar la temporada regular, abre la sección <b>Liguilla</b> del torneo y elige cuántos <b>Equipos clasificados</b> entran (los primeros de la tabla).</li>
+          <li>Toca <span class="ui">Iniciar liguilla</span>. Los partidos de eliminación se programan en Jornada y se juegan en Partidos como cualquier otro.</li>
+          <li>Cuando termine cada ronda, toca <span class="ui">Avanzar ronda</span>.</li>
+          <li>Al cerrar la final se suman automáticamente a cada jugador: torneos jugados, campeonatos (equipo campeón) y campeón goleador.</li>
+        </ol>
+        <div class="ojo"><i class="fa-solid fa-triangle-exclamation"></i><span>Guarda los cambios del torneo antes de operar la liguilla. Si ves un aviso de <b>tamaño</b>, el torneo está cerca del límite de partidos que caben: conviene cerrar la temporada y empezar uno nuevo.</span></div>
+      </section>
+
+      <!-- ================= Jornada (admin) ================= -->
+      <section class="card sec" id="jornada" data-roles="admin" data-titulo="Jornada semanal">
+        <h2><i class="fa-solid fa-calendar-week"></i> Jornada semanal</h2>
+        <p class="donde">App → Jornada · por cancha y por semana</p>
+        <p>Aquí programas qué equipos juegan cada día y a qué hora. La web y la TV muestran la jornada publicada.</p>
+        <h3>Programar a mano</h3>
+        <ol>
+          <li>Toca un horario libre del día. Elige el <b>Torneo</b>, el equipo <b>LOCAL</b> y el <b>VISITANTE</b>, y toca <span class="ui">Guardar</span>.</li>
+          <li>Si aún no sabes el rival, usa <span class="ui">Guardar sin rival</span> y después <span class="ui">Asignar rival</span>.</li>
+          <li>Para cambiar un partido de hora, ábrelo y usa <span class="ui">Mover</span>.</li>
+        </ol>
+        <p>En tablet ves todos los días y el panel <b>EQUIPOS</b> con quién ya tiene partido («Ya juega 1 vez») y quién está <b>Libre esta semana</b>.</p>
+        <h3>Autogenerar</h3>
+        <ol>
+          <li>Toca <span class="ui">Autogenerar partidos</span>. La app arma los cruces respetando los horarios del torneo.</li>
+          <li>Nunca pone más de 2 partidos por equipo y procura que nadie se quede sin jugar.</li>
+          <li>Revisa y ajusta lo que quieras a mano.</li>
+        </ol>
+        <h3>Publicar</h3>
+        <ol>
+          <li>Mientras editas, la jornada dice <b>Sin publicar</b>.</li>
+          <li>Toca <span class="ui">Publicar</span> y confirma. Ya aparece en la web y en Partidos para el árbitro.</li>
+        </ol>
+        <div class="tip"><i class="fa-solid fa-lightbulb"></i><span><span class="ui">Limpiar tablero</span> borra toda la jornada de la semana (pide confirmación). Mientras editas, los cambios que llegan de otros dispositivos no te sobrescriben.</span></div>
+      </section>
+
+      <!-- ================= Partidos / marcador (admin + árbitro) ================= -->
+      <section class="card sec" id="partidos" data-roles="admin arbitro" data-titulo="Partidos y marcador">
+        <h2><i class="fa-solid fa-futbol"></i> Partidos y marcador</h2>
+        <p class="donde">App → Partidos · por cancha</p>
+        <h3>Encontrar el partido</h3>
+        <ol>
+          <li>Elige la cancha arriba y el día en las pestañas.</li>
+          <li>Verás los partidos <b>Por jugar</b> y los <b>Jugados</b>. Toca <span class="ui">Abrir marcador</span>.</li>
+        </ol>
+        <p data-roles="arbitro">Si el día está vacío o falta el rival («Falta asignar rival»), avisa al administrador: él programa la jornada.</p>
+        <p data-roles="admin">Si falta el rival, toca <span class="ui">Asignar rival en Jornada</span>.</p>
+
+        <h3>Durante el partido</h3>
+        <ul>
+          <li><b>Asistencia:</b> marca <span class="ui">Vino al partido</span> a cada jugador presente. Solo los presentes suman partidos jugados.</li>
+          <li><b>Gol</b> y <b>falta</b>: un toque en los botones del jugador.</li>
+          <li><b>Tarjetas automáticas:</b> 3 faltas = amarilla; 6 faltas o 2 amarillas = roja (expulsado). También puedes marcar <span class="ui">Amarilla</span> o <span class="ui">Roja</span> a mano desde las opciones del jugador (toca su nombre).</li>
+          <li><span class="ui">Deshacer</span> revierte el último cambio.</li>
+          <li>En teléfono cambias entre <b>LOCAL</b> y <b>VISITANTE</b> con pestañas; en tablet ves ambos lados.</li>
+        </ul>
+        <h3>Refuerzos</h3>
+        <ol>
+          <li>Toca <span class="ui">Agregar jugador</span> en el equipo.</li>
+          <li>Búscalo por nombre. Si no existe, créalo con nombre completo y fecha de nacimiento.</li>
+          <li>Queda en la plantilla del equipo como refuerzo y acumula sus estadísticas.</li>
+        </ol>
+        <h3>Transmitir en la TV</h3>
+        <ol>
+          <li>Toca <span class="ui">Pasar a TV</span> / <span class="ui">Transmitir</span> y confirma. La pantalla de la cancha y el banner «En vivo» de la web muestran el marcador en tiempo real.</li>
+          <li>Se puede finalizar un partido sin haberlo transmitido.</li>
+        </ol>
+        <h3>Finalizar</h3>
+        <ol>
+          <li>Toca <span class="ui">Guardar y finalizar</span> y confirma.</li>
+          <li>Si hay <b>empate</b> y el torneo lo requiere, la app pide <b>«¡Empate! Define al ganador»</b>: elige quién ganó los shootouts (fútbol rápido) o penales (6 vs 6 y 7 vs 7).</li>
+          <li>El resultado aparece en la tabla de la web y se suman goles, faltas y partidos a cada jugador.</li>
+        </ol>
+        <div class="ojo"><i class="fa-solid fa-triangle-exclamation"></i><span>Si sales del marcador sin finalizar, <b>las estadísticas que no hayas guardado se perderán</b>. La app te pregunta antes de salir.</span></div>
+      </section>
+
+      <!-- ================= Jugadores (admin) ================= -->
+      <section class="card sec" id="jugadores" data-roles="admin" data-titulo="Jugadores">
+        <h2><i class="fa-solid fa-users"></i> Jugadores</h2>
+        <p class="donde">App → Jugadores (en teléfonos puede estar en «Más»)</p>
+        <ul>
+          <li>Lista de todos los jugadores con sus estadísticas: partidos, goles, faltas, torneos, campeonatos y veces campeón goleador.</li>
+          <li><span class="ui">Buscar jugador…</span> encuentra por cualquier parte del nombre, sin importar acentos ni mayúsculas.</li>
+          <li><span class="ui">Nuevo</span> da de alta un jugador con nombre completo y <b>fecha de nacimiento</b>.</li>
+        </ul>
+        <div class="tip"><i class="fa-solid fa-shield-halved"></i><span>La fecha de nacimiento completa solo la ven administradores y árbitros. La web pública muestra únicamente el año.</span></div>
+      </section>
+
+      <!-- ================= Caja (admin + cajero) ================= -->
+      <section class="card sec" id="caja" data-roles="admin cajero" data-titulo="Caja: cobrar">
+        <h2><i class="fa-solid fa-cash-register"></i> Caja: cobrar</h2>
+        <p class="donde" data-roles="cajero">App → Caja</p>
+        <p class="donde" data-roles="admin">App → Tienda → Caja</p>
+        <h3>Hacer una venta</h3>
+        <ol>
+          <li>Toca un producto de la lista o escríbelo en <span class="ui">Buscar o escanear código…</span>. Con un lector de código de barras (USB o Bluetooth) basta con escanear.</li>
+          <li>Se agrega al <b>TICKET</b>. Usa <span class="ui">+</span> / <span class="ui">−</span> para cambiar la cantidad o <span class="ui">Vaciar</span> para empezar de nuevo.</li>
+          <li>Toca <span class="ui">COBRAR</span>.</li>
+          <li>Elige la forma de pago: <b>Efectivo</b>, <b>Tarjeta</b> o <b>Transferencia</b>.</li>
+          <li>En efectivo escribe <b>Pagó con</b>: la app calcula el <b>CAMBIO</b>.</li>
+          <li>Toca <span class="ui">Confirmar</span>. La venta se registra y el stock baja solo.</li>
+        </ol>
+        <ul>
+          <li>Los productos <b>SIN STOCK</b> aparecen marcados.</li>
+          <li>Puedes filtrar por categoría con los chips de arriba (<span class="ui">Todos</span>, Bebidas, Botanas…).</li>
+        </ul>
+        <h3>Sin internet</h3>
+        <p>Si ves <b>SIN CONEXIÓN · LAS VENTAS SE SUBEN SOLAS</b>, sigue cobrando normal: las ventas se guardan en el dispositivo y se suben al volver la conexión. No cierres sesión mientras tanto.</p>
+        <div class="ojo" data-roles="cajero"><i class="fa-solid fa-triangle-exclamation"></i><span>Si te equivocaste en una venta ya cobrada, <b>no la vuelvas a hacer</b>: avisa al administrador, que es el único que puede cancelarla.</span></div>
+        <p class="donde">La impresión de ticket todavía no está configurada.</p>
+      </section>
+
+      <!-- ================= Tienda admin ================= -->
+      <section class="card sec" id="tienda" data-roles="admin" data-titulo="Tienda: ventas e inventario">
+        <h2><i class="fa-solid fa-store"></i> Tienda: estadísticas, ventas e inventario</h2>
+        <p class="donde">App → Tienda · también en la web <span class="ui">/pos</span></p>
+        <h3>Estadísticas</h3>
+        <ul>
+          <li>Elige el periodo (día, semana, mes o año) y muévete con las flechas.</li>
+          <li>Ves ventas, tickets, ticket promedio, piezas vendidas, <b>ganancia bruta</b> y margen, comparados con el periodo anterior.</li>
+          <li>Gráficas de ventas por hora, formas de pago, categorías, <b>productos más vendidos</b> (por piezas, dinero o ganancia) y ventas <b>por cajero</b>. En el mes, horas y días más fuertes y más flojos.</li>
+        </ul>
+        <h3>Ventas</h3>
+        <ul>
+          <li>Lista de tickets del día con hora, productos, total, forma de pago y cajero.</li>
+          <li><span class="ui">Cancelar venta</span>: marca el ticket como cancelado, resta de las estadísticas y regresa el stock. Las ventas nunca se borran.</li>
+        </ul>
+        <h3>Catálogo</h3>
+        <ol>
+          <li><span class="ui">Nuevo producto</span>: nombre, precio, categoría y opcionalmente código de barras, costo por pieza, stock inicial y stock mínimo.</li>
+          <li>Desmarca <span class="ui">Activo (se vende en la caja)</span> para dejar de venderlo sin borrarlo.</li>
+        </ol>
+        <h3>Inventario</h3>
+        <ul>
+          <li><b>Entrada:</b> piezas que llegan (proveedor, factura…).</li>
+          <li><b>Merma:</b> piezas perdidas (caducado, roto…).</li>
+          <li><b>Ajuste de stock:</b> corrige al contar físicamente (conteo de fin de mes).</li>
+          <li><span class="ui">Solo stock bajo</span> muestra lo que está por debajo del mínimo.</li>
+        </ul>
+        <div class="tip"><i class="fa-solid fa-laptop"></i><span><b>Web /pos</b> <span class="plat"><i class="fa-solid fa-globe"></i> web</span>: entra a <b>cantera-indoor.web.app/pos</b> desde una computadora con tu cuenta de administrador. Tiene las mismas pestañas: Estadísticas, Ventas, Catálogo e Inventario. Cómoda para capturar productos y revisar números en pantalla grande.</span></div>
+        <p>Para dar de alta a un cajero, ve a <a href="#cuenta">Cuenta → Usuarios</a>.</p>
+      </section>
+
+      <!-- ================= Escuela (admin) ================= -->
+      <section class="card sec" id="escuela" data-roles="admin" data-titulo="Escuelita">
+        <h2><i class="fa-solid fa-graduation-cap"></i> Escuelita</h2>
+        <p class="donde">App → Escuela (en teléfonos, en «Más»)</p>
+        <h3>Configurar la cuota</h3>
+        <ol>
+          <li>Toca el engrane de arriba (<b>Cuota y día límite</b>).</li>
+          <li>Escribe la <b>Cuota mensual</b> y el <b>Día límite de pago</b> (1 a 28). Después de ese día, quien no ha pagado aparece como vencido.</li>
+        </ol>
+        <h3>Inscribir alumnos</h3>
+        <ol>
+          <li>Toca <span class="ui">Inscribir</span>: nombre completo, año de nacimiento, desde qué mes se le cobra, y opcionalmente tutor y teléfono.</li>
+          <li>Para dar de baja, edita al alumno y desmarca <span class="ui">Inscrito</span>: ya no se le cobra.</li>
+        </ol>
+        <h3>Cobrar</h3>
+        <ol>
+          <li>Elige el mes con las flechas.</li>
+          <li>Cada alumno aparece como <b>Pagado</b>, <b>Pendiente</b> (aún no pasa el día límite) o <b>Vencido</b>. En «TAMBIÉN DEBE» ves otros meses atrasados.</li>
+          <li>Toca al alumno → <span class="ui">Registrar pago</span>: monto, forma de pago y nota.</li>
+          <li>Si te equivocaste, <span class="ui">Quitar pago (si fue un error)</span>.</li>
+        </ol>
+        <ul>
+          <li>Filtro <span class="ui">Faltan</span>: primero quien debe más meses.</li>
+          <li><span class="ui">Compartir pendientes</span>: manda la lista por WhatsApp u otra app.</li>
+        </ul>
+        <div class="ojo"><i class="fa-solid fa-shield-halved"></i><span>Son datos de menores: solo los administradores los pueden ver. Captura tutor y teléfono solo si los vas a usar.</span></div>
+      </section>
+
+      <!-- ================= Cuenta (todos los staff) ================= -->
+      <section class="card sec" id="cuenta" data-roles="admin arbitro cajero" data-titulo="Tu cuenta">
+        <h2><i class="fa-solid fa-circle-user"></i> Tu cuenta</h2>
+        <p class="donde">App → Cuenta</p>
+        <ul>
+          <li><span class="ui">Cambiar nombre</span>: el nombre que aparece en ventas y registros.</li>
+          <li><span class="ui">Cambiar contraseña</span>: escribe la actual y la nueva dos veces.</li>
+          <li>¿Olvidaste tu contraseña? En la app toca <span class="ui">¿Olvidaste tu contraseña? Envíame un correo</span>, o en esta página «Olvidé mi contraseña».</li>
+          <li><span class="ui">Cerrar sesión</span> al terminar si el dispositivo es compartido.</li>
+        </ul>
+        <div data-roles="admin">
+          <h3>Usuarios (solo administrador)</h3>
+          <ol>
+            <li>En Cuenta → <b>Usuarios</b> toca <span class="ui">Nuevo usuario</span>.</li>
+            <li>Escribe correo, nombre, contraseña inicial y elige el rol:
+              <ul>
+                <li><b>Administrador:</b> todo.</li>
+                <li><b>Árbitro:</b> solo partidos: marcador, goles, faltas, tarjetas y refuerzos.</li>
+                <li><b>Cajero:</b> solo la caja de la tienda.</li>
+              </ul>
+            </li>
+            <li>Toca <span class="ui">Crear</span> y entrégale sus datos de acceso.</li>
+          </ol>
+          <ul>
+            <li>Para quitarle el acceso a alguien, desmarca <span class="ui">Puede entrar a la app</span> (queda <b>Desactivado</b>).</li>
+            <li><span class="ui">Enviarle correo para cambiar contraseña</span> si la olvidó.</li>
+            <li>No puedes quitarte tu propio rol de administrador ni desactivarte: siempre queda al menos un admin.</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- ================= Web pública y TV ================= -->
+      <section class="card sec" id="web" data-roles="admin arbitro cajero publico" data-titulo="Web y TV">
+        <h2><i class="fa-solid fa-globe"></i> Web y pantalla de TV</h2>
+        <p class="donde">cantera-indoor.web.app · sin iniciar sesión</p>
+        <h3>Web pública</h3>
+        <ul>
+          <li>Elige la cancha (Fútbol rápido, 6 vs 6 o 7 vs 7) y el torneo.</li>
+          <li><b>Esta semana:</b> partidos programados y resultados. También puedes ver semanas anteriores.</li>
+          <li><b>Tabla de posiciones</b>, <b>Últimos resultados</b>, <b>Goleadores</b>, <b>Plantillas</b>, <b>Liguilla</b> e <b>Historial</b>.</li>
+          <li><b>Jugadores y líderes:</b> busca a cualquier jugador y ve sus estadísticas.</li>
+          <li>Cuando hay un partido transmitiéndose, aparece el banner <b>En vivo</b>.</li>
+          <li>Comparte un torneo o resultado con el botón de compartir; puedes descargar la imagen del resultado.</li>
+        </ul>
+        <h3>Instalar como app</h3>
+        <ul>
+          <li><b>Android (Chrome):</b> menú ⋮ → <span class="ui">Instalar app</span> / <span class="ui">Agregar a pantalla principal</span>.</li>
+          <li><b>iPhone (Safari):</b> botón compartir → <span class="ui">Agregar a inicio</span>.</li>
+          <li>Abre al instante y muestra lo último que viste aunque no haya internet.</li>
+        </ul>
+        <h3>Modo TV</h3>
+        <ul>
+          <li>Abre <b>cantera-indoor.web.app/tv</b> en la pantalla de la cancha (o el enlace <span class="ui">Modo TV</span> al pie de la web). Para otra cancha: <span class="ui">/tv?cancha=mini6</span> o <span class="ui">/tv?cancha=f7</span>.</li>
+          <li>Muestra el marcador en vivo cuando el árbitro transmite, con sonido en los goles.</li>
+          <li>Pon el navegador en pantalla completa (F11 en computadora).</li>
+        </ul>
+      </section>
+
+      <!-- ================= Preguntas frecuentes ================= -->
+      <section class="card sec" id="faq" data-roles="admin arbitro cajero publico" data-titulo="Preguntas frecuentes">
+        <h2><i class="fa-solid fa-circle-question"></i> Preguntas frecuentes</h2>
+        <details data-roles="admin arbitro cajero"><summary>No puedo entrar a la app</summary><p>Revisa correo y contraseña. Si dice «Credenciales incorrectas», usa «Olvidé mi contraseña». Si dice «SIN ACCESO», tu cuenta está desactivada: pide al administrador que la active.</p></details>
+        <details data-roles="admin arbitro"><summary>No aparece el partido en «Partidos»</summary><p>Revisa que estés en la cancha y el día correctos. El partido tiene que estar en la jornada publicada de esa semana.</p></details>
+        <details data-roles="admin arbitro"><summary>La TV no muestra el marcador</summary><p>En el marcador toca «Pasar a TV». Revisa que la TV tenga abierta la cancha correcta (<span class="ui">/tv?cancha=…</span>) y conexión a internet; recarga la página si es necesario.</p></details>
+        <details data-roles="admin arbitro"><summary>Me equivoqué en un gol o falta</summary><p>Usa «Deshacer» mientras el partido sigue abierto. Si ya lo finalizaste, avisa al administrador.</p></details>
+        <details data-roles="admin cajero"><summary>Un producto no aparece en la caja</summary><p>Puede estar inactivo o no existir en el catálogo. El administrador lo da de alta o lo activa en Tienda → Catálogo.</p></details>
+        <details data-roles="admin cajero"><summary>Cobré mal una venta</summary><p>No la repitas. El administrador la cancela en Tienda → Ventas (o en la web /pos) y se regresa el stock.</p></details>
+        <details data-roles="admin"><summary>El stock no cuadra</summary><p>Haz un conteo físico y registra un «Ajuste de stock» en Inventario. Las mermas (roto, caducado) regístralas como «Merma» para que se vean en el historial.</p></details>
+        <details data-roles="admin"><summary>¿Cómo agrego a un nuevo árbitro o cajero?</summary><p>Cuenta → Usuarios → Nuevo usuario, con el rol correspondiente.</p></details>
+        <details data-roles="publico admin arbitro cajero"><summary>La web no muestra lo último</summary><p>Recarga la página. Si estás sin internet, la web muestra la última información guardada y se actualiza sola al volver la conexión.</p></details>
+        <details data-roles="publico"><summary>Mis estadísticas están mal o no aparezco</summary><p>Avisa a la administración de la cancha: ellos corrigen las plantillas y estadísticas desde la app.</p></details>
+      </section>
+
+    </main>
+  </div>
+  <div class="footer">La Cantera Indoor · <a href="/">Ir a la web</a></div>
+</div>
+
+<script type="module" src="/js/manual.js"></script>
+</body>
+</html>
