@@ -1,0 +1,235 @@
+package com.blacklabs.cantera.admin.ui.jornada
+
+import com.blacklabs.cantera.admin.ui.components.LocalCancha
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Badge
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.blacklabs.cantera.admin.data.Horarios
+import com.blacklabs.cantera.admin.data.PartidoSemana
+import com.blacklabs.cantera.admin.data.Torneo
+import com.blacklabs.cantera.admin.ui.components.Enfrentamiento
+import com.blacklabs.cantera.admin.ui.components.FranjaTorneo
+import com.blacklabs.cantera.admin.ui.components.Pill
+import com.blacklabs.cantera.admin.ui.components.TorneoDot
+import com.blacklabs.cantera.admin.ui.components.TorneoEtiqueta
+import com.blacklabs.cantera.admin.ui.theme.TeamNameStyle
+import com.blacklabs.cantera.admin.ui.theme.torneoColor
+
+/** Tablero completo con una columna por día (tablets grandes). */
+@Composable
+internal fun Tablero(
+    partidos: Map<String, PartidoSemana>,
+    cambiados: Set<String>,
+    permitidos: Map<String, List<Torneo>>,
+    filtro: String?,
+    diaSeleccionado: String,
+    onDiaClick: (String) -> Unit,
+    onSlotClick: (String) -> Unit,
+) {
+    val esquema = LocalCancha.current.esquema
+    val colores = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxSize().horizontalScroll(rememberScrollState()).padding(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Horarios.dias.forEach { dia ->
+            val seleccionado = dia == diaSeleccionado
+            val delDia = esquema[dia].orEmpty()
+            Surface(
+                shape = MaterialTheme.shapes.large,
+                color = colores.surfaceContainer,
+                border = if (seleccionado) BorderStroke(2.dp, colores.primary) else null,
+                modifier = Modifier.width(240.dp).fillMaxHeight(),
+            ) {
+                Column(Modifier.verticalScroll(rememberScrollState()).padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Surface(
+                        onClick = { onDiaClick(dia) },
+                        color = if (seleccionado) colores.primary else colores.surfaceContainer,
+                        contentColor = if (seleccionado) colores.onPrimary else colores.onSurface,
+                        shape = MaterialTheme.shapes.small,
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(dia.uppercase(), style = MaterialTheme.typography.titleMedium.merge(TeamNameStyle))
+                            Text(
+                                "${delDia.count { Horarios.slotKey(dia, it) in partidos }}/${delDia.size}",
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                        }
+                    }
+                    delDia.forEach { hora ->
+                        val key = Horarios.slotKey(dia, hora)
+                        SlotCard(
+                            hora = hora,
+                            partido = partidos[key],
+                            cambiado = key in cambiados,
+                            permitidos = permitidos[key].orEmpty(),
+                            filtro = filtro,
+                            onClick = { onSlotClick(key) },
+                        )
+                    }
+                    Spacer(Modifier.height(72.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SlotCard(
+    hora: String,
+    partido: PartidoSemana?,
+    cambiado: Boolean,
+    permitidos: List<Torneo>,
+    filtro: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colores = MaterialTheme.colorScheme
+    if (partido == null) {
+        val torneoFiltrado = permitidos.firstOrNull { it.id == filtro }
+        val atenuado = filtro != null && torneoFiltrado == null
+        val acento = torneoFiltrado?.let { torneoColor(it.id) }
+        OutlinedCard(
+            onClick = onClick,
+            border = BorderStroke(if (acento != null) 1.5.dp else 1.dp, acento ?: colores.outlineVariant),
+            colors = CardDefaults.outlinedCardColors(containerColor = acento?.copy(alpha = 0.06f) ?: colores.surface),
+            modifier = modifier.fillMaxWidth().heightIn(min = 56.dp).alpha(if (atenuado) 0.4f else 1f),
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(hora, style = MaterialTheme.typography.titleMedium, color = colores.onSurfaceVariant)
+                Text(
+                    if (torneoFiltrado != null) "Libre para ${torneoFiltrado.nombre}" else "Libre",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = acento ?: colores.outline,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(start = 10.dp).weight(1f),
+                )
+                // Qué torneos pueden jugar aquí
+                if (filtro == null) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.padding(end = 8.dp)) {
+                        permitidos.take(5).forEach { TorneoDot(it.id, size = 7.dp) }
+                    }
+                }
+                Icon(Icons.Default.Add, "Asignar", tint = acento ?: colores.outline)
+            }
+        }
+        return
+    }
+    val atenuado = filtro != null && partido.torneoId != filtro
+    Card(
+        onClick = onClick,
+        colors = CardDefaults.cardColors(containerColor = colores.surfaceContainerLow),
+        border = if (cambiado) BorderStroke(1.5.dp, colores.tertiary) else BorderStroke(1.dp, colores.outlineVariant),
+        modifier = modifier.fillMaxWidth().heightIn(min = 88.dp).alpha(
+            when {
+                atenuado -> 0.35f
+                partido.finalizado -> 0.6f
+                else -> 1f
+            },
+        ),
+    ) {
+        Row(Modifier.height(IntrinsicSize.Min)) {
+            FranjaTorneo(partido.torneoId, Modifier.fillMaxHeight())
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(hora, style = MaterialTheme.typography.titleMedium)
+                    TorneoEtiqueta(
+                        partido.torneoId,
+                        partido.nombreTorneo,
+                        Modifier.padding(start = 10.dp).weight(1f),
+                    )
+                    when {
+                        partido.finalizado -> Icon(Icons.Default.CheckCircle, "Finalizado", Modifier.size(18.dp), tint = colores.primary)
+                        cambiado -> Pill("Sin publicar", background = colores.tertiaryContainer, content = colores.onTertiaryContainer)
+                    }
+                }
+                Enfrentamiento(partido.local, partido.visitor)
+            }
+        }
+    }
+}
+
+/** Lista de equipos con cuántos partidos tienen esta semana; primero los que aún no juegan. */
+@Composable
+internal fun EquiposPanel(equipos: List<EquipoJornada>, modifier: Modifier = Modifier) {
+    var filtro by rememberSaveable { mutableStateOf("") }
+    val filtrados = equipos
+        .filter { it.nombre.contains(filtro, ignoreCase = true) || it.nombreTorneo.contains(filtro, ignoreCase = true) }
+        .sortedBy { it.juegos > 0 }
+    val sinPartido = equipos.count { it.juegos == 0 }
+
+    Column(modifier.padding(12.dp)) {
+        Text("EQUIPOS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            if (sinPartido == 0) "Todos tienen partido esta semana" else "$sinPartido sin partido esta semana",
+            style = MaterialTheme.typography.bodySmall,
+            color = if (sinPartido == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary,
+        )
+        OutlinedTextField(
+            value = filtro,
+            onValueChange = { filtro = it },
+            placeholder = { Text("Filtrar…") },
+            leadingIcon = { Icon(Icons.Default.Search, null) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        )
+        LazyColumn(Modifier.weight(1f)) {
+            items(filtrados, key = { "${it.torneoId}-${it.nombre}" }) { eq ->
+                ListItem(
+                    modifier = Modifier.alpha(if (eq.juegos > 0) 0.5f else 1f).animateItem(),
+                    leadingContent = { TorneoDot(eq.torneoId, size = 10.dp) },
+                    headlineContent = { Text(eq.nombre, style = MaterialTheme.typography.titleSmall.merge(TeamNameStyle)) },
+                    supportingContent = { Text(eq.nombreTorneo, color = torneoColor(eq.torneoId)) },
+                    trailingContent = {
+                        if (eq.juegos > 0) Badge(containerColor = MaterialTheme.colorScheme.primary) { Text("${eq.juegos}") }
+                        else Text("LIBRE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
+                    },
+                )
+            }
+        }
+    }
+}
