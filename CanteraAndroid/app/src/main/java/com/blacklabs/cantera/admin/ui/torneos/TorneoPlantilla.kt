@@ -91,7 +91,7 @@ internal fun JugadoresSheet(equipoIndex: Int, draft: TorneoDraft, vm: TorneosVie
                 if (equipo.jugadores.isEmpty()) {
                     item {
                         Text(
-                            "Sin jugadores registrados. Busca por nombre; si no existe, créalo con su fecha de nacimiento.",
+                            "Sin jugadores registrados. Busca por nombre; si no existe, créalo con su año de nacimiento.",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(vertical = 24.dp),
                         )

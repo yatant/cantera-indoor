@@ -58,27 +58,32 @@ class JugadoresViewModel(private val repo: CanteraRepository = CanteraRepository
     /** Se revisa una vez por sesión de la app, con la primera lista que llega del servidor. */
     private var resumenRevisado = false
 
-    /** La web lee `resumen/jugadores` en lugar de toda la colección; aquí se corrige si se desfasó. */
+    /**
+     * La web lee `resumen/jugadores` en lugar de toda la colección; aquí se corrige si se desfasó.
+     * También borra la fecha de nacimiento completa de los jugadores del formato anterior.
+     */
     private fun sincronizarResumen(lista: List<Jugador>) {
         viewModelScope.launch {
             runCatching { repo.sincronizarResumenJugadores(lista) }
                 .onFailure { e -> android.util.Log.w("Jugadores", "No se pudo sincronizar el resumen de la web", e) }
+            runCatching { repo.quitarFechasCompletas(lista) }
+                .onFailure { e -> android.util.Log.w("Jugadores", "No se pudieron quitar las fechas completas", e) }
         }
     }
 
     /**
      * Crea el jugador y lo entrega en [onCreado]. Si ya existe uno con el mismo nombre
-     * y fecha de nacimiento, entrega ese en lugar de duplicarlo.
+     * y año de nacimiento, entrega ese en lugar de duplicarlo.
      */
-    fun crear(nombre: String, fechaNacimiento: String, onCreado: (Jugador) -> Unit) {
+    fun crear(nombre: String, anioNacimiento: Int, onCreado: (Jugador) -> Unit) {
         val limpio = nombre.trim().replace(Regex("\\s+"), " ").uppercase()
         if (limpio.isEmpty() || _state.value.creando) return
         _state.value.jugadores
-            .firstOrNull { it.busqueda == normalizarNombre(limpio) && it.fechaNacimiento == fechaNacimiento }
+            .firstOrNull { it.busqueda == normalizarNombre(limpio) && it.anioNacimiento == anioNacimiento }
             ?.let { return onCreado(it) }
         viewModelScope.launch {
             _state.update { it.copy(creando = true) }
-            runCatching { repo.crearJugador(limpio, fechaNacimiento) }
+            runCatching { repo.crearJugador(limpio, anioNacimiento) }
                 .onSuccess { jugador ->
                     _state.update { it.copy(creando = false) }
                     onCreado(jugador)

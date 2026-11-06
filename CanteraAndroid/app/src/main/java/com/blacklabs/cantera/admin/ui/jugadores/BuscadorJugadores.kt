@@ -14,19 +14,14 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DisplayMode
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,32 +35,33 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.blacklabs.cantera.admin.data.Jugador
 import com.blacklabs.cantera.admin.data.normalizarNombre
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
 
 private const val MAX_RESULTADOS = 6
-private val formatoFecha = DateTimeFormatter.ofPattern("dd/MM/yyyy")
 
-/** "14/03/1998 · 27 años", o vacío si no tiene fecha. */
+/** "2012 · 14 años", o vacío si no tiene año de nacimiento. */
 fun Jugador.textoNacimiento(): String {
-    val fecha = fechaNacimiento?.let { runCatching { LocalDate.parse(it).format(formatoFecha) }.getOrNull() } ?: return ""
-    return edad?.let { "$fecha · $it años" } ?: fecha
+    val anio = anioNacimiento ?: return ""
+    return edad?.let { "$anio · $it años" } ?: "$anio"
 }
+
+/** Año de nacimiento válido para un jugador: de 1930 al año actual. */
+fun anioNacimientoValido(texto: String): Int? =
+    texto.toIntOrNull()?.takeIf { it in 1930..LocalDate.now().year }
 
 /** "12 PJ · 8 goles · 3 faltas" */
 fun Jugador.resumenPartidos() = "$partidos PJ · $goles goles · $faltas faltas"
 
 /**
  * Buscador de la colección `jugadores`: busca coincidencias como `LIKE '%texto%'` mientras se escribe.
- * Si el jugador no existe, ofrece crearlo pidiendo su fecha de nacimiento.
+ * Si el jugador no existe, ofrece crearlo pidiendo su año de nacimiento.
  *
  * @param ocupados jugadores que no se pueden elegir, con el motivo ("Ya está en la plantilla", "En TIGRES"…).
  */
@@ -164,33 +160,25 @@ fun BuscadorJugadores(
         CrearJugadorDialog(
             nombreInicial = nombre,
             creando = state.creando,
-            onCrear = { n, fecha -> vm.crear(n, fecha) { j -> crear = null; elegir(j) } },
+            onCrear = { n, anio -> vm.crear(n, anio) { j -> crear = null; elegir(j) } },
             onDismiss = { crear = null },
         )
     }
 }
 
-/** Alta de un jugador: nombre completo y fecha de nacimiento (obligatoria). */
-@OptIn(ExperimentalMaterial3Api::class)
+/** Alta de un jugador: nombre completo y año de nacimiento (obligatorio; no se guarda la fecha completa). */
 @Composable
 fun CrearJugadorDialog(
     nombreInicial: String,
     creando: Boolean,
-    onCrear: (nombre: String, fechaNacimiento: String) -> Unit,
+    onCrear: (nombre: String, anioNacimiento: Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var nombre by rememberSaveable { mutableStateOf(nombreInicial.trim().uppercase()) }
-    val hoy = remember { System.currentTimeMillis() }
-    val fecha = rememberDatePickerState(
-        initialDisplayMode = DisplayMode.Input,
-        yearRange = 1930..LocalDate.now().year,
-        selectableDates = object : SelectableDates {
-            override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis <= hoy
-        },
-    )
-    // El DatePicker entrega medianoche UTC del día elegido
-    val fechaIso = fecha.selectedDateMillis?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString() }
-    val puedeCrear = nombre.isNotBlank() && fechaIso != null && !creando
+    var anioTexto by rememberSaveable { mutableStateOf("") }
+    val anio = anioNacimientoValido(anioTexto)
+    val anioMal = anioTexto.length == 4 && anio == null
+    val puedeCrear = nombre.isNotBlank() && anio != null && !creando
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -206,16 +194,24 @@ fun CrearJugadorDialog(
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Next),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                DatePicker(
-                    state = fecha,
-                    title = { Text("Fecha de nacimiento", style = MaterialTheme.typography.labelLarge) },
-                    headline = null,
-                    showModeToggle = false,
+                OutlinedTextField(
+                    value = anioTexto,
+                    onValueChange = { anioTexto = it.filter(Char::isDigit).take(4) },
+                    label = { Text("Año de nacimiento") },
+                    placeholder = { Text("Por ejemplo 2012") },
+                    isError = anioMal,
+                    supportingText = {
+                        Text(if (anioMal) "Escribe un año entre 1930 y ${LocalDate.now().year}." else "Solo el año: no guardamos la fecha completa.")
+                    },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { if (puedeCrear) onCrear(nombre, anio!!) }),
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         },
         confirmButton = {
-            TextButton(onClick = { fechaIso?.let { onCrear(nombre, it) } }, enabled = puedeCrear) {
+            TextButton(onClick = { anio?.let { onCrear(nombre, it) } }, enabled = puedeCrear) {
                 Text(if (creando) "Creando…" else "Crear y agregar")
             }
         },

@@ -337,16 +337,16 @@ class CanteraRepository(
         awaitClose { registration.remove() }
     }
 
-    suspend fun crearJugador(nombre: String, fechaNacimiento: String): Jugador {
+    suspend fun crearJugador(nombre: String, anioNacimiento: Int): Jugador {
         val ref = jugadoresRef.document()
-        val jugador = Jugador(ref.id, nombre, fechaNacimiento)
+        val jugador = Jugador(ref.id, nombre, anioNacimiento)
         db.runBatch { batch ->
             batch.set(
                 ref,
                 mapOf(
                     "nombre" to nombre,
                     "nombreBusqueda" to normalizarNombre(nombre),
-                    "fechaNacimiento" to fechaNacimiento,
+                    "anioNacimiento" to anioNacimiento,
                     "partidos" to 0, "goles" to 0, "faltas" to 0,
                     "torneos" to 0, "campeonatos" to 0, "campeonGoleador" to 0,
                     "creado" to Instant.now().toString(),
@@ -388,6 +388,28 @@ class CanteraRepository(
             mapOf("jugadores" to esperado, "actualizado" to Instant.now().toString())
         ).await()
         return true
+    }
+
+    /**
+     * Por privacidad solo se guarda el año de nacimiento: a los jugadores del formato anterior les
+     * deja `anioNacimiento` y borra `fechaNacimiento`. Devuelve cuántos cambió.
+     */
+    suspend fun quitarFechasCompletas(jugadores: List<Jugador>): Int {
+        val pendientes = jugadores.filter { it.tieneFechaCompleta }
+        pendientes.chunked(400).forEach { grupo ->
+            db.runBatch { batch ->
+                grupo.forEach { j ->
+                    batch.update(
+                        jugadoresRef.document(j.id),
+                        mapOf(
+                            "anioNacimiento" to (j.anioNacimiento ?: FieldValue.delete()),
+                            "fechaNacimiento" to FieldValue.delete(),
+                        ),
+                    )
+                }
+            }.await()
+        }
+        return pendientes.size
     }
 
     // ---------- Jornada semanal ----------

@@ -2,7 +2,6 @@ package com.blacklabs.cantera.admin.data
 
 import java.text.Normalizer
 import java.time.LocalDate
-import java.time.Period
 
 /*
  * Modelos de la app. Se leen y escriben a mano desde/hacia Map<String, Any?>
@@ -29,21 +28,22 @@ enum class TorneoStatus(val value: String, val label: String) {
 data class Jugador(
     val id: String,
     val nombre: String,
-    /** yyyy-MM-dd */
-    val fechaNacimiento: String? = null,
+    /** Solo el año: por privacidad no se guarda la fecha completa. */
+    val anioNacimiento: Int? = null,
     val partidos: Int = 0,
     val goles: Int = 0,
     val faltas: Int = 0,
     val torneos: Int = 0,
     val campeonatos: Int = 0,
     val campeonGoleador: Int = 0,
+    /** El documento aún trae la fecha completa (formato anterior): la app la borra al sincronizar. */
+    val tieneFechaCompleta: Boolean = false,
 ) {
     val busqueda = normalizarNombre(nombre)
 
+    /** Edad que cumple este año (con solo el año no se sabe si ya pasó su cumpleaños). */
     val edad: Int?
-        get() = fechaNacimiento
-            ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-            ?.let { Period.between(it, LocalDate.now()).years }
+        get() = anioNacimiento?.let { LocalDate.now().year - it }
 
     /** Como `LIKE '%texto%'` de SQL: cada palabra buscada debe aparecer en el nombre, sin importar acentos. */
     fun coincide(texto: String): Boolean {
@@ -54,12 +54,11 @@ data class Jugador(
 
 /**
  * Lo que la web pública muestra de un jugador (documento `resumen/jugadores`, un solo documento con
- * todos). Solo lleva el año de nacimiento: la fecha completa queda en `jugadores/{id}`, que solo leen
- * administradores y árbitros. Los números van como Long, igual que los devuelve Firestore.
+ * todos). Los números van como Long, igual que los devuelve Firestore.
  */
 fun Jugador.resumenWeb(): Map<String, Any?> = buildMap {
     put("nombre", nombre)
-    fechaNacimiento?.take(4)?.toLongOrNull()?.let { put("anioNacimiento", it) }
+    anioNacimiento?.let { put("anioNacimiento", it.toLong()) }
     put("partidos", partidos.toLong())
     put("goles", goles.toLong())
     put("faltas", faltas.toLong())
@@ -321,10 +320,13 @@ fun partidosSemanaFrom(data: Map<String, Any?>?): Map<String, PartidoSemana> =
         )
     }.toMap()
 
+/** Lee `anioNacimiento`; los jugadores del formato anterior traen `fechaNacimiento` (yyyy-MM-dd). */
 fun jugadorFrom(id: String, data: Map<String, Any?>): Jugador = Jugador(
     id = id,
     nombre = data["nombre"] as? String ?: "",
-    fechaNacimiento = data["fechaNacimiento"] as? String,
+    anioNacimiento = (data["anioNacimiento"] as? Number)?.toInt()
+        ?: (data["fechaNacimiento"] as? String)?.take(4)?.toIntOrNull(),
+    tieneFechaCompleta = data["fechaNacimiento"] != null,
     partidos = data["partidos"].asInt(),
     goles = data["goles"].asInt(),
     faltas = data["faltas"].asInt(),

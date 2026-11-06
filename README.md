@@ -135,7 +135,7 @@ Los roles viven en `usuarios/{uid}` (`rol` y `activo`). Las reglas están en [`f
 | Acción | Público | Árbitro | Cajero | Admin |
 |---|:-:|:-:|:-:|:-:|
 | Ver torneos, jornadas, marcador, `resumen/jugadores` | ✅ | ✅ | ✅ | ✅ |
-| Ver fichas de `jugadores` (fecha de nacimiento) | — | ✅ | — | ✅ |
+| Ver fichas de `jugadores` | — | ✅ | — | ✅ |
 | Llevar el marcador y finalizar partidos | — | ✅ | — | ✅ |
 | Crear/editar torneos y jornada | — | — | — | ✅ |
 | Cobrar en caja | — | — | ✅ | ✅ |
@@ -158,8 +158,8 @@ Detalles importantes:
 | `torneos/{id}` | Equipos, plantillas, partidos (`games`) y liguilla en un documento | Pública |
 | `jornadas_semanales/{semana[_cancha]}` | Partidos programados de la semana | Pública |
 | `en_vivo/{partido\|mini6\|f7}` | Marcador en vivo | Pública |
-| `jugadores/{id}` | Nombre, fecha de nacimiento, estadísticas acumuladas | Admin, árbitro |
-| `resumen/jugadores` | Todos los jugadores (sin fecha completa) en 1 documento | Pública |
+| `jugadores/{id}` | Nombre, año de nacimiento, estadísticas acumuladas | Admin, árbitro |
+| `resumen/jugadores` | Todos los jugadores en 1 documento | Pública |
 | `usuarios/{uid}` | `email`, `nombre`, `rol`, `activo` | El propio usuario, admin |
 | `sistema/config` | Marca de que ya existe el primer admin | Pública |
 | `pos_productos`, `pos_ventas`, `pos_resumen_diario`, `pos_resumen_mensual`, `pos_movimientos` | Punto de venta ([POS.md](POS.md)) | Admin (catálogo también cajero) |

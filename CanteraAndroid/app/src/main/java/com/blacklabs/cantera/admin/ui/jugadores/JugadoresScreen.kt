@@ -118,7 +118,7 @@ fun JugadoresScreen(onLogout: () -> Unit, vm: JugadoresViewModel = viewModel()) 
         CrearJugadorDialog(
             nombreInicial = texto,
             creando = state.creando,
-            onCrear = { nombre, fecha -> vm.crear(nombre, fecha) { crear = false; texto = "" } },
+            onCrear = { nombre, anio -> vm.crear(nombre, anio) { crear = false; texto = "" } },
             onDismiss = { crear = false },
         )
     }

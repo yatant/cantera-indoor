@@ -53,7 +53,7 @@ app/src/main/java/com/blacklabs/cantera/admin/
     ├── caja/                  ← caja del punto de venta (cobrar); ver POS.md en la raíz
     ├── tienda/                ← sección Tienda: caja, estadísticas, ventas, catálogo e inventario
     ├── escuela/               ← escuelita: alumnos y pagos mensuales (ver ESCUELA.md en la raíz)
-    └── jugadores/             ← colección de jugadores, buscador y alta con fecha de nacimiento
+    └── jugadores/             ← colección de jugadores, buscador y alta con año de nacimiento
 ```
 
 Cada pantalla tiene su `ViewModel` (estado + acciones) y su `Screen` (solo UI). Los textos están directamente en los composables para encontrarlos fácil.
@@ -64,7 +64,7 @@ El marcador en vivo se publica en Firestore `en_vivo/partido` (lo leen `public/t
 
 Sin `google-services.json`, la app usa la misma configuración web de `FirebaseConfig.kt`. Para usar una app Android registrada en Firebase, descarga `google-services.json` y colócalo en `app/`; se detecta automáticamente.
 
-**Permisos (`firestore.rules`):** cualquiera puede leer torneos, jornadas, marcador en vivo y `resumen/jugadores`. Las fichas de `jugadores` (con fecha de nacimiento) solo las leen administradores y árbitros. Escriben solo las cuentas con perfil activo en `usuarios/{uid}` (`rol`: `admin`, `arbitro` o `cajero`); el primer usuario que entra se vuelve administrador y da de alta a los demás desde la pestaña Cuenta. Las reglas se publican con `firebase deploy --only firestore:rules` desde la raíz del proyecto (pruebas: `cd pruebas-reglas && npm test`).
+**Permisos (`firestore.rules`):** cualquiera puede leer torneos, jornadas, marcador en vivo y `resumen/jugadores`. Las fichas de `jugadores` solo las leen administradores y árbitros. Escriben solo las cuentas con perfil activo en `usuarios/{uid}` (`rol`: `admin`, `arbitro` o `cajero`); el primer usuario que entra se vuelve administrador y da de alta a los demás desde la pestaña Cuenta. Las reglas se publican con `firebase deploy --only firestore:rules` desde la raíz del proyecto (pruebas: `cd pruebas-reglas && npm test`).
 
 **Lecturas:** la web solo descarga los torneos activos y en liguilla, y lee todos los jugadores de un solo documento, `resumen/jugadores` (nombre, año de nacimiento y estadísticas). La app lo actualiza junto con cada jugador nuevo y cada suma de estadísticas, y al abrirse lo compara con la colección y lo reescribe si se desfasó.
 
@@ -76,7 +76,7 @@ La sección **Tienda** tiene la caja para cobrar y, para administradores, estad�
 
 ## Jugadores
 
-Colección `jugadores` en Firestore: `nombre`, `fechaNacimiento` (yyyy-MM-dd) y estadísticas acumuladas.
+Colección `jugadores` en Firestore: `nombre`, `anioNacimiento` y estadísticas acumuladas. Por privacidad solo se guarda el año. Los jugadores del formato anterior (`fechaNacimiento` yyyy-MM-dd) se leen tomando el año, y la app les borra la fecha completa la primera vez que carga la lista desde el servidor (`quitarFechasCompletas`).
 
 | Estadística | Cuándo se suma |
 |---|---|

@@ -43,7 +43,7 @@ Convenciones del proyecto y reglas para no romper datos, permisos ni costos. Si 
 - Usa las funciones existentes: `esAdmin()`, `puedeArbitrar()`, `puedeVender()`, `soloCambia([...])`.
 - Valida **forma y tipos** en `create`/`update` (`keys().hasAll`, `is int`, `matches`, rangos), no solo el rol.
 - Para usuarios con permisos parciales (árbitro, cajero), restringe con `soloCambia` qué campos pueden tocar.
-- **Datos personales y de menores** (fecha de nacimiento, teléfonos de tutores, alumnos): solo los roles que los necesitan. La web pública lee versiones resumidas.
+- **Datos personales y de menores** (año de nacimiento, teléfonos de tutores, alumnos): solo los roles que los necesitan. La web pública lee versiones resumidas.
 - **Cada cambio en reglas lleva su prueba** en `pruebas-reglas/reglas.test.mjs`: al menos un caso que pasa y uno que falla por rol afectado.
 - Antes de publicar:
 
@@ -153,6 +153,6 @@ Después de desplegar, abre la web, la TV y la app y verifica el flujo tocado.
 ## 10. Privacidad
 
 - La escuelita guarda datos de **menores**: pide solo lo necesario (tutor y teléfono son opcionales) y mantén el acceso solo para admin.
-- La web pública muestra año de nacimiento, nunca la fecha completa.
+- De jugadores y alumnos solo se guarda el año de nacimiento, nunca la fecha completa.
 - Ten un aviso de privacidad sencillo para padres y jugadores sobre qué se guarda y para qué.
 - Al dar de baja a alguien, desactívalo; si piden borrar sus datos, hazlo a mano revisando que no rompa estadísticas (o anonimiza el nombre).
