@@ -3,7 +3,7 @@
 | Parte | Dónde | Quién la usa |
 |---|---|---|
 | **Caja** (cobrar) | App Android, sección **Tienda → Caja** (`CanteraAndroid/…/ui/caja/`) | Cajero y admin |
-| **Estadísticas, ventas, catálogo, inventario** | App Android, sección **Tienda** (`…/ui/tienda/`), y web `/pos` (`public/pos/`, `public/js/pos/`) | Solo admin |
+| **Estadísticas, ventas, cortes, gastos, catálogo, inventario** | App Android, sección **Tienda** (`…/ui/tienda/`), y web `/pos` (`public/pos/`, `public/js/pos/`) | Solo admin |
 
 **Rol nuevo: `cajero`.** Se da de alta desde la app: Cuenta → Usuarios → Nuevo → Cajero. En la app solo ve Caja (sin las demás pestañas de la Tienda) y Cuenta, y no descarga torneos, jornada ni jugadores. En la web `/pos` no entra: esa página es solo para administradores.
 
@@ -14,9 +14,12 @@ Todos los importes van en **centavos** (enteros): $25.50 se guarda como `2550`. 
 | Colección | Un documento por | Contenido |
 |---|---|---|
 | `pos_productos/{id}` | producto | `nombre`, `codigo` (barras), `categoria`, `precioCent`, `costoCent`, `stock`, `stockMinimo`, `activo` |
-| `pos_ventas/{id}` | venta (ticket) | `fecha` (servidor), `fechaLocal`, `dia`, `mes`, `hora`, `diaSemana`, `items[]`, `totalCent`, `costoCent`, `unidades`, `metodo`, `cajeroId`, `cajeroNombre`, `estado` (`ok`/`cancelada`), `pagoConCent`, `cambioCent` |
+| `pos_ventas/{id}` | venta (ticket) | `fecha` (servidor), `fechaLocal`, `dia`, `mes`, `hora`, `diaSemana`, `items[]`, `totalCent`, `costoCent`, `unidades`, `metodo`, `cajeroId`, `cajeroNombre`, `estado` (`ok`/`cancelada`), `pagoConCent`, `cambioCent`, `turnoId` |
 | `pos_resumen_diario/{2026-11-06}` | día | totales del día (ver abajo) |
 | `pos_resumen_mensual/{2026-11}` | mes | totales del mes, más `dias`, `diasSemana` y `diaHora` |
+| `pos_turnos/{id}` | turno de un cajero | `cajeroId`, `cajeroNombre`, `fondoCent`, `estado` (`abierto`/`cerrado`), `apertura` (servidor), `aperturaLocal`; al cerrar: `cierre`, `cierreLocal`, `cerradoPor`, `contadoCent`, `esperadoEfectivoCent`, `diferenciaCent`, `ventas` (resumen por método), `conteo` (piezas por denominación), `nota` |
+| `pos_gastos/{id}` | gasto o sueldo | `fecha` (servidor), `fechaLocal`, `dia`, `mes`, `montoCent`, `categoria`, `descripcion`, `pago` (`caja`/`efectivo`/`transferencia`/`tarjeta`), `registradoPor`, `registradoNombre`, `estado` (`ok`/`cancelado`); si `pago` es `caja`: `turnoId` y `cajeroId` (el dueño del turno); sueldos: `personalId`, `personalNombre`, `periodo` |
+| `pos_personal/{id}` | persona con sueldo | `nombre`, `puesto`, `sueldoCent` (referencia), `periodicidad`, `activo` |
 | `pos_movimientos/{id}` | entrada, merma o ajuste | `productoId`, `tipo`, `cantidad` (+/−), `stockAntes`, `stockDespues`, `nota`, usuario y fecha |
 
 Los productos no se borran: se desactivan, para que las ventas viejas sigan apuntando a ellos.
@@ -52,11 +55,40 @@ Sumar 30 contadores en el mismo documento cuesta **1 escritura**. Cada venta cue
 
 Si un resumen se desajusta, las ventas de ese día son la fuente de verdad y se puede recalcular a partir de ellas.
 
+## Turnos y corte de caja
+
+1. **Abrir turno:** sin turno abierto la caja no cobra. El cajero escribe el fondo inicial (efectivo para dar cambio). El turno se busca por cajero, así que sirve en cualquier dispositivo.
+2. **Cobrar:** cada venta guarda `turnoId`.
+3. **Corte:** el cajero cuenta el efectivo (por denominación o el total) **sin ver lo esperado**. Después la app lee las ventas del turno (`turnoId` + `cajeroId`, también las que siguen sin subirse) y muestra:
+   - debe haber = fondo + ventas en efectivo (sin canceladas),
+   - diferencia = contado − debe haber (positiva sobra, negativa falta),
+   - ventas con tarjeta y transferencia, y canceladas aparte.
+4. **Cerrar turno:** guarda el corte en el turno y ya no se puede modificar. El admin lo ve en **Tienda → Cortes**.
+
+Las **salidas de efectivo** (gastos pagados con el dinero de la caja) se restan: *debe haber = fondo + ventas en efectivo − salidas*. Por eso lo esperado puede quedar por debajo del fondo.
+
+El cálculo está en `data/Pos.kt` (`CorteCaja`) con pruebas en `CorteCajaTest.kt`. Leer las ventas del turno cuesta 1 lectura por ticket, solo al hacer el corte.
+
+Si una venta del turno se cancela **después** del corte, el corte guardado no cambia (refleja lo que había en ese momento).
+
+## Gastos y sueldos
+
+- **Categorías:** insumos, arbitraje, limpieza, mantenimiento, servicios (luz, agua, internet), sueldos, renta y otros.
+- **Salida de efectivo (Caja → Salida):** el cajero registra lo que paga con el dinero de la caja durante su turno. Queda con `pago: caja` y el turno, y se resta en su corte. El cajero **no** puede registrar sueldos ni renta.
+- **Tienda → Gastos (admin):** gastos del mes con totales por categoría y sueldos por persona. Se registran con fecha (hoy, ayer u otra), categoría, monto y forma de pago. Si el pago salió de la caja, se elige el turno abierto de un cajero y se resta en el corte de ese turno.
+- **Sueldos:** se elige a la persona de `pos_personal` (botón **Personal**) y el monto se llena con su sueldo de referencia. Se anota el periodo que cubre.
+- **Cancelar:** los gastos no se borran. El admin los cancela y dejan de contar. Si era una salida de un turno ya cortado, ese corte no cambia.
+- **Estadísticas:** muestran **Gastos**, **Ganancia real** (ventas − costo de lo vendido − gastos) y **Gastos por categoría**. Los gastos del periodo se leen sueltos (son pocos al mes).
+
+Cálculos en `data/Gastos.kt` (`ResumenGastos`), con pruebas en `GastosTest.kt`. La web `/pos` tiene las mismas pestañas **Cortes** y **Gastos** (con Personal) y los mismos números en Estadísticas: `resumenGastos` en `public/js/pos/pos-resumen.js` repite el cálculo, así que si cambias uno cambia el otro. Los turnos se abren y se cierran solo en la app.
+
 ## Reglas (`firestore.rules`)
 
 - El catálogo lo leen admin y cajero; solo el admin lo edita. La caja solo puede **bajar** el stock.
 - La caja solo crea ventas a su nombre, con `fecha` del servidor y `estado: ok`. Además, cada venta tiene que ir con sus dos resúmenes en el mismo batch (`ultimaVenta` apunta a ella), y cada resumen solo puede sumar exactamente 1 ticket de una venta que exista.
-- Ventas y resúmenes los lee solo el admin. Nadie borra ventas; el admin solo las cancela.
+- Los resúmenes los lee solo el admin. Las ventas las lee el admin, y cada cajero solo las suyas (para su corte). Nadie borra ventas; el admin solo las cancela.
+- Gastos: el admin registra cualquiera. El cajero solo salidas del cajón de **su** turno abierto, nunca sueldos ni renta. Un gasto del cajón debe apuntar a un turno abierto y a su cajero. Solo el admin cancela y nadie borra. `pos_personal` es solo del admin.
+- Turnos: cada cajero abre y cierra solo los suyos, con `apertura`/`cierre` del servidor y `diferenciaCent` igual a contado − esperado. Un turno cerrado no cambia y nadie los borra.
 - Pruebas: `cd pruebas-reglas && npm test`.
 
 ## Sin conexión
@@ -67,7 +99,6 @@ La caja guarda la venta en el dispositivo aunque no haya internet y la sube sola
 
 - **Lector de código de barras:** el buscador de la caja ya acepta cualquier lector USB o Bluetooth que funcione como teclado (escribe el código y manda Enter). Falta, si se quiere, leer con la cámara.
 - **Impresión de ticket:** falta elegir la impresora. En el código está marcado con `TODO(ticket)` en `CajaViewModel.kt`.
-- Corte de caja por turno.
 
 ## Desarrollo local
 

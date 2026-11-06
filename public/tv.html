@@ -96,6 +96,11 @@
     .final .winner { font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: 8vw; line-height: .9; }
     .final .res { display: flex; gap: 3vw; align-items: center; font-family: var(--display); font-weight: 900; font-size: 4vw; margin-top: 2vh; padding: 1.4vh 3vw; border-radius: 999px; background: rgba(255, 255, 255, .05); }
     .final .res small { font-size: .45em; color: #a3a3a3; font-style: italic; text-transform: uppercase; }
+    .final .mvp { margin-top: 3vh; display: flex; align-items: center; gap: 1.6vw; padding: 1.6vh 3vw; border-radius: 2vw; background: rgba(251, 191, 36, .1); border: 1px solid rgba(251, 191, 36, .3); }
+    .final .mvp i { font-size: 3.4vw; animation: none; filter: none; }
+    .final .mvp .lbl { font-size: 1.1vw; color: #fbbf24; text-align: left; }
+    .final .mvp b { display: block; font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: 3.6vw; line-height: 1; text-align: left; }
+    .final .mvp small { display: block; font-size: 1.2vw; color: #a3a3a3; text-align: left; margin-top: .4vh; }
 
     /* ---------- Gol ---------- */
     .goal { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2vh; background: radial-gradient(circle at center, rgba(var(--gc), .55), rgba(8, 8, 8, .92) 70%); animation: goalIn .35s ease-out; }
@@ -188,6 +193,10 @@
     <div class="res">
       <small>{{ partido.local?.nombre }}</small>{{ partido.local?.goles || 0 }} – {{ partido.visitor?.goles || 0 }}<small>{{ partido.visitor?.nombre }}</small>
     </div>
+    <div v-if="partido.mvp?.nombre" class="mvp">
+      <i class="fa-solid fa-star"></i>
+      <div><div class="lbl">Jugador del partido</div><b>{{ partido.mvp.nombre }}</b><small>{{ partido.mvp.equipo }}</small></div>
+    </div>
   </section>
 
   <!-- ===== Esperando ===== -->
@@ -213,7 +222,7 @@
           <div class="rs-t r" :class="{ dim: r.ganador && r.ganador !== r.local }">{{ r.local }}</div>
           <div class="rs-s">{{ r.golesLocal }}<span>–</span>{{ r.golesVisitor }}</div>
           <div class="rs-t" :class="{ dim: r.ganador && r.ganador !== r.visitor }">{{ r.visitor }}</div>
-          <div class="rs-m">{{ r.cuando }} · {{ r.torneo }}<template v-if="r.shootouts"> · ganó {{ r.ganador }} en {{ cancha.desempate }}</template></div>
+          <div class="rs-m">{{ r.cuando }} · {{ r.torneo }}<template v-if="r.shootouts"> · ganó {{ r.ganador }} en {{ cancha.desempate }}</template><template v-if="r.mvp"> · <i class="fa-solid fa-star" style="color: #fbbf24"></i> {{ r.mvp }}</template></div>
         </div>
       </div>
     </div>

@@ -1,0 +1,290 @@
+package com.blacklabs.cantera.admin.ui.caja
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.blacklabs.cantera.admin.data.CategoriaGasto
+import com.blacklabs.cantera.admin.data.CorteCaja
+import com.blacklabs.cantera.admin.data.dinero
+import com.blacklabs.cantera.admin.data.parseCentavos
+import com.blacklabs.cantera.admin.ui.theme.Emerald500
+
+/** Sin turno abierto no se cobra: el cajero lo abre con el efectivo con que empieza la caja. */
+@Composable
+internal fun AbrirTurnoPanel(abriendo: Boolean, onAbrir: (Long) -> Unit, modifier: Modifier = Modifier) {
+    var fondo by rememberSaveable { mutableStateOf("") }
+    val fondoCent = if (fondo.isBlank()) 0L else parseCentavos(fondo)
+    Box(modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+        ElevatedCard(Modifier.widthIn(max = 420.dp).fillMaxWidth()) {
+            Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Icon(Icons.Default.LockOpen, null, Modifier.size(36.dp), tint = MaterialTheme.colorScheme.primary)
+                Text("Abre tu turno", style = MaterialTheme.typography.headlineSmall)
+                Text(
+                    "Cuenta el efectivo con el que empieza la caja (el fondo para dar cambio). Al terminar tu turno harás el corte: cuentas el efectivo y la app te dice si cuadra con lo vendido.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = fondo,
+                    onValueChange = { fondo = it },
+                    label = { Text("Fondo inicial") },
+                    placeholder = { Text("$0.00") },
+                    singleLine = true,
+                    isError = fondoCent == null,
+                    supportingText = { if (fondoCent == null) Text("Escribe un importe válido, p. ej. 500") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Button(
+                    onClick = { fondoCent?.let(onAbrir) },
+                    enabled = fondoCent != null && !abriendo,
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                ) { Text(if (abriendo) "Abriendo…" else "Abrir turno con ${dinero(fondoCent ?: 0)}") }
+            }
+        }
+    }
+}
+
+/**
+ * Corte de caja en dos pasos:
+ * 1. El cajero cuenta el efectivo (por billetes y monedas, o escribe el total) sin ver lo esperado.
+ * 2. La app muestra lo que debía haber (fondo + ventas en efectivo), la diferencia y el resto de ventas.
+ */
+@Composable
+internal fun CorteDialog(
+    state: CajaUiState,
+    onPreparar: () -> Unit,
+    onCerrar: (contadoCent: Long, conteo: Map<Long, Long>, nota: String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val turno = state.turno ?: return
+    val conteo = remember { mutableStateMapOf<Long, String>() }
+    var totalManual by rememberSaveable { mutableStateOf("") }
+    var nota by rememberSaveable { mutableStateOf("") }
+    var verResultado by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(turno.id) { onPreparar() }
+
+    val piezas = conteo.mapValues { it.value.toLongOrNull() ?: 0 }.filterValues { it > 0 }
+    val totalPiezas = CorteCaja.totalConteo(piezas)
+    val manualCent = parseCentavos(totalManual)
+    val contadoCent = if (totalManual.isNotBlank()) manualCent else totalPiezas
+    val ocupado = state.cerrandoTurno
+
+    AlertDialog(
+        onDismissRequest = { if (!ocupado) onDismiss() },
+        title = { Text(if (verResultado) "Resultado del corte" else "Corte de caja") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (!verResultado) {
+                    Text(
+                        "Turno desde las ${turno.horaApertura} · fondo ${dinero(turno.fondoCent)}. Cuenta todo el efectivo del cajón, incluido el fondo.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    CorteCaja.DENOMINACIONES.chunked(2).forEach { par ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            par.forEach { d ->
+                                OutlinedTextField(
+                                    value = conteo[d].orEmpty(),
+                                    onValueChange = { v -> conteo[d] = v.filter { it.isDigit() }.take(5) },
+                                    label = { Text(dinero(d).removeSuffix(".00")) },
+                                    placeholder = { Text("0") },
+                                    singleLine = true,
+                                    enabled = totalManual.isBlank(),
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            if (par.size == 1) Spacer(Modifier.weight(1f))
+                        }
+                    }
+                    OutlinedTextField(
+                        value = totalManual,
+                        onValueChange = { totalManual = it },
+                        label = { Text("O escribe el total contado") },
+                        singleLine = true,
+                        isError = totalManual.isNotBlank() && manualCent == null,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Fila("Efectivo contado", contadoCent?.let(::dinero) ?: "—", fuerte = true)
+                } else {
+                    val corte = state.corte
+                    if (corte == null || contadoCent == null) {
+                        Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                    } else {
+                        val dif = corte.diferencia(contadoCent)
+                        val color = when {
+                            dif == 0L -> Emerald500
+                            dif > 0 -> Color(0xFFF59E0B)
+                            else -> MaterialTheme.colorScheme.error
+                        }
+                        Text(
+                            when {
+                                dif == 0L -> "La caja cuadra"
+                                dif > 0 -> "Sobran ${dinero(dif)}"
+                                else -> "Faltan ${dinero(-dif)}"
+                            },
+                            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black),
+                            color = color,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Fila("Fondo inicial", dinero(corte.fondoCent))
+                        Fila("+ Ventas en efectivo", dinero(corte.efectivoCent))
+                        if (corte.salidas > 0) Fila("− Salidas de efectivo (${corte.salidas})", dinero(corte.salidasCent))
+                        Fila("= Debe haber", dinero(corte.esperadoEfectivoCent), fuerte = true)
+                        Fila("Contado", dinero(contadoCent), fuerte = true)
+                        HorizontalDivider()
+                        Fila("Ventas del turno (${corte.tickets})", dinero(corte.ventasCent))
+                        Fila("Tarjeta", dinero(corte.tarjetaCent))
+                        Fila("Transferencia", dinero(corte.transferenciaCent))
+                        if (corte.canceladas > 0) Fila("Canceladas (${corte.canceladas}, no cuentan)", dinero(corte.canceladasCent))
+                        OutlinedTextField(
+                            value = nota,
+                            onValueChange = { nota = it.take(300) },
+                            label = { Text(if (dif == 0L) "Nota (opcional)" else "¿Por qué no cuadra? (opcional)") },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Text(
+                            "Al cerrar, el turno queda guardado para el administrador y para cobrar de nuevo tendrás que abrir otro.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (!verResultado) {
+                Button(onClick = { verResultado = true }, enabled = contadoCent != null) { Text("Ver diferencia") }
+            } else {
+                Button(
+                    onClick = { contadoCent?.let { onCerrar(it, if (totalManual.isBlank()) piezas else emptyMap(), nota) } },
+                    enabled = state.corte != null && contadoCent != null && !ocupado,
+                ) { Text(if (ocupado) "Cerrando…" else "Cerrar turno") }
+            }
+        },
+        dismissButton = {
+            if (verResultado) TextButton(onClick = { verResultado = false }, enabled = !ocupado) { Text("Volver a contar") }
+            else TextButton(onClick = onDismiss) { Text("Cancelar") }
+        },
+    )
+}
+
+/** Gasto pagado con el efectivo de la caja. Se resta de lo que debe haber en el corte. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+internal fun SalidaDialog(
+    state: CajaUiState,
+    onRegistrar: (montoCent: Long, categoria: CategoriaGasto, descripcion: String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var monto by rememberSaveable { mutableStateOf("") }
+    var categoria by rememberSaveable { mutableStateOf(CategoriaGasto.Insumos) }
+    var descripcion by rememberSaveable { mutableStateOf("") }
+    val montoCent = parseCentavos(monto)
+    val valido = montoCent != null && montoCent > 0 && descripcion.isNotBlank()
+
+    AlertDialog(
+        onDismissRequest = { if (!state.registrandoSalida) onDismiss() },
+        title = { Text("Salida de efectivo") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    "Dinero que sacas de la caja para pagar algo. Se resta de lo que debe haber en tu corte.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = monto,
+                    onValueChange = { monto = it },
+                    label = { Text("Monto") },
+                    singleLine = true,
+                    isError = monto.isNotBlank() && (montoCent == null || montoCent <= 0),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CategoriaGasto.entries.filterNot { it.soloAdmin }.forEach { c ->
+                        androidx.compose.material3.FilterChip(selected = categoria == c, onClick = { categoria = c }, label = { Text(c.label) })
+                    }
+                }
+                OutlinedTextField(
+                    value = descripcion,
+                    onValueChange = { descripcion = it.take(200) },
+                    label = { Text("¿En qué se gastó?") },
+                    placeholder = { Text("Ej. 2 bolsas de hielo") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (state.salidas.isNotEmpty()) {
+                    HorizontalDivider()
+                    Text("Salidas de este turno", style = MaterialTheme.typography.labelMedium)
+                    state.salidas.forEach { g ->
+                        Fila("${g.hora} · ${g.descripcion}" + if (g.cancelado) " (cancelada)" else "", dinero(g.montoCent))
+                    }
+                    Fila("Total", dinero(state.salidasCent), fuerte = true)
+                }
+                Text(
+                    "Los sueldos y la renta los registra el administrador en Tienda → Gastos.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = {
+            Button(onClick = { montoCent?.let { onRegistrar(it, categoria, descripcion) } }, enabled = valido && !state.registrandoSalida) {
+                Text(if (state.registrandoSalida) "Registrando…" else "Registrar ${montoCent?.takeIf { it > 0 }?.let(::dinero).orEmpty()}")
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !state.registrandoSalida) { Text("Cancelar") } },
+    )
+}
+
+@Composable
+private fun Fila(etiqueta: String, valor: String, fuerte: Boolean = false) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(etiqueta, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        Text(valor, style = if (fuerte) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium)
+    }
+}

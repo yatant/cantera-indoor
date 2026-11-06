@@ -78,7 +78,6 @@ fun MatchScreen(partidoKey: String, cancha: Cancha, onClose: () -> Unit, vm: Mat
     val snackbar = remember { SnackbarHostState() }
     var confirmarSalir by remember { mutableStateOf(false) }
     var confirmarTV by remember { mutableStateOf(false) }
-    var confirmarFin by remember { mutableStateOf(false) }
     var ladoVisible by rememberSaveable { mutableStateOf(Lado.Local) }
     var jugadorAbierto by remember { mutableStateOf<Pair<Lado, Int>?>(null) }
     var agregarEn by remember { mutableStateOf<Lado?>(null) }
@@ -113,9 +112,7 @@ fun MatchScreen(partidoKey: String, cancha: Cancha, onClose: () -> Unit, vm: Mat
                         BottomActions(
                             state = state,
                             onTV = { confirmarTV = true },
-                            onFinalizar = {
-                                if (vm.necesitaShootout()) vm.pedirShootout(true) else confirmarFin = true
-                            },
+                            onFinalizar = vm::empezarFinalizar,
                         )
                     }
                 },
@@ -196,20 +193,17 @@ fun MatchScreen(partidoKey: String, cancha: Cancha, onClose: () -> Unit, vm: Mat
                 onDismiss = { confirmarTV = false },
             )
         }
-        if (confirmarFin) {
-            ConfirmDialog(
-                title = "¿Finalizar partido?",
-                text = "Se guardará el resultado ${state.golesLocal} - ${state.golesVisitor} y el partido quedará cerrado.",
-                confirmLabel = "Guardar y finalizar",
-                icon = Icons.Default.Flag,
-                onConfirm = { vm.finalizar() },
-                onDismiss = { confirmarFin = false },
+        val partido = state.partido
+        if (state.elegirMvp && partido != null) {
+            MvpDialog(
+                state = state,
+                onConfirmar = vm::finalizar,
+                onDismiss = vm::cancelarFinalizar,
             )
         }
-        val partido = state.partido
         if (state.mostrarShootout && partido != null) {
             AlertDialog(
-                onDismissRequest = { vm.pedirShootout(false) },
+                onDismissRequest = vm::cancelarFinalizar,
                 icon = { Icon(Icons.Default.EmojiEvents, null, tint = MaterialTheme.colorScheme.tertiary) },
                 title = { Text("¡Empate! Define al ganador") },
                 text = {
@@ -217,7 +211,7 @@ fun MatchScreen(partidoKey: String, cancha: Cancha, onClose: () -> Unit, vm: Mat
                         Text(state.cancha.desempate.pregunta)
                         listOfNotNull(partido.local to Lado.Local, partido.visitor?.let { it to Lado.Visitor }).forEach { (equipo, lado) ->
                             FilledTonalButton(
-                                onClick = { vm.finalizar(ganadorShootout = equipo) },
+                                onClick = { vm.elegirGanadorDesempate(equipo) },
                                 colors = ButtonDefaults.filledTonalButtonColors(
                                     containerColor = colorDe(lado).copy(alpha = 0.18f),
                                     contentColor = colorDe(lado),
@@ -228,7 +222,7 @@ fun MatchScreen(partidoKey: String, cancha: Cancha, onClose: () -> Unit, vm: Mat
                     }
                 },
                 confirmButton = {},
-                dismissButton = { TextButton(onClick = { vm.pedirShootout(false) }) { Text("Cancelar") } },
+                dismissButton = { TextButton(onClick = vm::cancelarFinalizar) { Text("Cancelar") } },
             )
         }
     }

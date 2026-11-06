@@ -90,6 +90,8 @@ data class VentaNueva(
     val momento: LocalDateTime,
     /** Con cuánto pagó el cliente (solo efectivo). */
     val pagoConCent: Long? = null,
+    /** Turno de caja en que se cobró (`pos_turnos/{id}`), para el corte. */
+    val turnoId: String? = null,
 ) : DatosVenta {
     override val metodoValue get() = metodo.value
     override val totalCent get() = items.sumOf { it.subtotalCent }
@@ -122,6 +124,7 @@ data class VentaNueva(
         put("cajeroId", cajeroId)
         put("cajeroNombre", cajeroNombre)
         put("estado", "ok")
+        turnoId?.let { put("turnoId", it) }
         pagoConCent?.let {
             put("pagoConCent", it)
             put("cambioCent", cambioCent)
@@ -199,6 +202,7 @@ data class VentaGuardada(
     val pagoConCent: Long? = null,
     val cambioCent: Long? = null,
     val motivoCancelacion: String = "",
+    val turnoId: String? = null,
 ) : DatosVenta {
     val cancelada get() = estado != "ok"
 }
@@ -234,7 +238,129 @@ fun ventaFrom(id: String, d: Map<String, Any?>): VentaGuardada {
         pagoConCent = (d["pagoConCent"] as? Number)?.toLong(),
         cambioCent = (d["cambioCent"] as? Number)?.toLong(),
         motivoCancelacion = d["motivoCancelacion"] as? String ?: "",
+        turnoId = d["turnoId"] as? String,
     )
+}
+
+// ---------- Turnos y corte de caja (`pos_turnos/{id}`) ----------
+
+/**
+ * Turno de un cajero: se abre con el fondo (efectivo con el que empieza la caja) y se cierra con el
+ * corte, donde el cajero cuenta el efectivo y la app lo compara con lo que debería haber.
+ */
+data class Turno(
+    val id: String,
+    val cajeroId: String,
+    val cajeroNombre: String,
+    val fondoCent: Long,
+    val abierto: Boolean,
+    val apertura: java.util.Date?,
+    /** "2026-11-06T14:05:00" (hora del dispositivo; sirve mientras `apertura` no llega del servidor). */
+    val aperturaLocal: String = "",
+    val cierre: java.util.Date? = null,
+    val cierreLocal: String = "",
+    val contadoCent: Long? = null,
+    val esperadoEfectivoCent: Long? = null,
+    val diferenciaCent: Long? = null,
+    val corte: CorteCaja.Corte? = null,
+    val nota: String = "",
+) {
+    val horaApertura get() = aperturaLocal.substringAfter('T', "").take(5)
+    val diaApertura get() = aperturaLocal.take(10)
+    val horaCierre get() = cierreLocal.substringAfter('T', "").take(5)
+}
+
+fun turnoFrom(id: String, d: Map<String, Any?>): Turno {
+    val v = d["ventas"] as? Map<*, *>
+    return Turno(
+        id = id,
+        cajeroId = d["cajeroId"] as? String ?: "",
+        cajeroNombre = d["cajeroNombre"] as? String ?: "",
+        fondoCent = d["fondoCent"].aLong(),
+        abierto = d["estado"] == "abierto",
+        apertura = (d["apertura"] as? com.google.firebase.Timestamp)?.toDate(),
+        aperturaLocal = d["aperturaLocal"] as? String ?: "",
+        cierre = (d["cierre"] as? com.google.firebase.Timestamp)?.toDate(),
+        cierreLocal = d["cierreLocal"] as? String ?: "",
+        contadoCent = (d["contadoCent"] as? Number)?.toLong(),
+        esperadoEfectivoCent = (d["esperadoEfectivoCent"] as? Number)?.toLong(),
+        diferenciaCent = (d["diferenciaCent"] as? Number)?.toLong(),
+        corte = v?.let {
+            CorteCaja.Corte(
+                fondoCent = d["fondoCent"].aLong(),
+                tickets = it["tickets"].aLong().toInt(),
+                ventasCent = it["ventasCent"].aLong(),
+                efectivoCent = it["efectivoCent"].aLong(),
+                tarjetaCent = it["tarjetaCent"].aLong(),
+                transferenciaCent = it["transferenciaCent"].aLong(),
+                canceladas = it["canceladas"].aLong().toInt(),
+                canceladasCent = it["canceladasCent"].aLong(),
+                salidas = it["salidas"].aLong().toInt(),
+                salidasCent = it["salidasCent"].aLong(),
+            )
+        },
+        nota = d["nota"] as? String ?: "",
+    )
+}
+
+/** Cálculo del corte de caja a partir de las ventas del turno. */
+object CorteCaja {
+
+    data class Corte(
+        val fondoCent: Long,
+        val tickets: Int,
+        val ventasCent: Long,
+        val efectivoCent: Long,
+        val tarjetaCent: Long,
+        val transferenciaCent: Long,
+        val canceladas: Int,
+        val canceladasCent: Long,
+        /** Gastos pagados con el efectivo de la caja durante el turno. */
+        val salidas: Int = 0,
+        val salidasCent: Long = 0,
+    ) {
+        /** Lo que debe haber en el cajón: el fondo más lo cobrado en efectivo, menos lo que se pagó de ahí. */
+        val esperadoEfectivoCent get() = fondoCent + efectivoCent - salidasCent
+
+        /** Positivo: sobra dinero. Negativo: falta. */
+        fun diferencia(contadoCent: Long) = contadoCent - esperadoEfectivoCent
+
+        fun toMap() = mapOf(
+            "tickets" to tickets, "ventasCent" to ventasCent,
+            "efectivoCent" to efectivoCent, "tarjetaCent" to tarjetaCent, "transferenciaCent" to transferenciaCent,
+            "canceladas" to canceladas, "canceladasCent" to canceladasCent,
+            "salidas" to salidas, "salidasCent" to salidasCent,
+        )
+    }
+
+    /**
+     * Las ventas canceladas no cuentan (el dinero se regresó); se informan aparte.
+     * [gastos]: los del turno; solo restan los pagados del cajón que no estén cancelados.
+     */
+    fun calcular(fondoCent: Long, ventas: List<VentaGuardada>, gastos: List<Gasto> = emptyList()): Corte {
+        val ok = ventas.filterNot { it.cancelada }
+        val salidas = gastos.filter { !it.cancelado && it.pago == PagoGasto.Caja }
+        val canceladas = ventas.filter { it.cancelada }
+        fun por(m: MetodoPago) = ok.filter { it.metodoValue == m.value }.sumOf { it.totalCent }
+        return Corte(
+            fondoCent = fondoCent,
+            tickets = ok.size,
+            ventasCent = ok.sumOf { it.totalCent },
+            efectivoCent = por(MetodoPago.Efectivo),
+            tarjetaCent = por(MetodoPago.Tarjeta),
+            transferenciaCent = por(MetodoPago.Transferencia),
+            canceladas = canceladas.size,
+            canceladasCent = canceladas.sumOf { it.totalCent },
+            salidas = salidas.size,
+            salidasCent = salidas.sumOf { it.montoCent },
+        )
+    }
+
+    /** Billetes y monedas de México, en centavos, para contar el cajón. */
+    val DENOMINACIONES: List<Long> = listOf(100_000, 50_000, 20_000, 10_000, 5_000, 2_000, 1_000, 500, 200, 100, 50)
+
+    /** Total de un conteo { denominación en centavos → piezas }. */
+    fun totalConteo(conteo: Map<Long, Long>): Long = conteo.entries.sumOf { (d, n) -> d * n.coerceAtLeast(0) }
 }
 
 enum class TipoMovimiento(val value: String, val label: String) {

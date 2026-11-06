@@ -141,6 +141,7 @@ private fun JugadorCard(j: Jugador) {
                 Stat("${j.torneos}", "Torneos")
                 Stat("${j.campeonatos}", "Campeón")
                 Stat("${j.campeonGoleador}", "Goleador")
+                Stat("${j.mvp}", "MVP")
             }
         }
     }

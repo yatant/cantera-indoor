@@ -11,7 +11,7 @@ const { createApp, reactive, computed, onMounted, toRefs } = Vue;
  * Sin `?cancha=` se abre la última cancha elegida en ese aparato (o fútbol rápido la primera vez),
  * así cada TV se configura una sola vez desde el selector en pantalla o con las teclas 1, 2 y 3.
  * La app Android publica el marcador en Firestore `en_vivo/{partido|mini6|f7}`:
- * { status: 'live' | 'finished', torneo, local: { nombre, goles, jugadores[] }, visitor: {…}, winner, desempate, actualizado }
+ * { status: 'live' | 'finished', torneo, local: { nombre, goles, jugadores[] }, visitor: {…}, winner, desempate, mvp: { nombre, equipo }, actualizado }
  */
 const CLAVE_CANCHA = 'tvCancha';
 const leerCancha = () => { try { return localStorage.getItem(CLAVE_CANCHA); } catch { return null; } };
@@ -270,6 +270,7 @@ createApp({
                     golesVisitor: golesDe(g.visitor),
                     ganador: ganadorDe(g),
                     shootouts: !!g.ganadorShootouts,
+                    mvp: g.mvp?.nombre || null,
                     torneo: g.torneo,
                     cuando: cuando(g.timestamp),
                 })));

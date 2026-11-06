@@ -364,9 +364,10 @@
         </ol>
         <h3>Finalizar</h3>
         <ol>
-          <li>Toca <span class="ui">Guardar y finalizar</span> y confirma.</li>
-          <li>Si hay <b>empate</b> y el torneo lo requiere, la app pide <b>«¡Empate! Define al ganador»</b>: elige quién ganó los shootouts (fútbol rápido) o penales (6 vs 6 y 7 vs 7).</li>
-          <li>El resultado aparece en la tabla de la web y se suman goles, faltas y partidos a cada jugador.</li>
+          <li>Toca <span class="ui">Finalizar</span>.</li>
+          <li>Si hay <b>empate</b>, la app pide <b>«¡Empate! Define al ganador»</b>: elige quién ganó los shootouts (fútbol rápido) o penales (6 vs 6 y 7 vs 7).</li>
+          <li>Elige al <b>Jugador del partido</b> (MVP) entre los presentes, o deja <span class="ui">Sin MVP</span>, y toca <span class="ui">Guardar y finalizar</span>.</li>
+          <li>El resultado aparece en la tabla de la web y se suman goles, faltas y partidos a cada jugador. El MVP sale en la TV, en la web y en la imagen del resultado, y suma 1 a su estadística de MVP.</li>
         </ol>
         <div class="ojo"><i class="fa-solid fa-triangle-exclamation"></i><span>Si sales del marcador sin finalizar, <b>las estadísticas que no hayas guardado se perderán</b>. La app te pregunta antes de salir.</span></div>
       </section>
@@ -392,7 +393,7 @@
           <figcaption><i class="fa-solid fa-mobile-screen"></i> Lista de jugadores</figcaption>
         </figure>
         <ul>
-          <li>Lista de todos los jugadores con sus estadísticas: partidos, goles, faltas, torneos, campeonatos y veces campeón goleador.</li>
+          <li>Lista de todos los jugadores con sus estadísticas: partidos, goles, faltas, torneos, campeonatos, veces campeón goleador y veces jugador del partido (MVP).</li>
           <li><span class="ui">Buscar jugador…</span> encuentra por cualquier parte del nombre, sin importar acentos ni mayúsculas.</li>
           <li><span class="ui">Nuevo</span> da de alta un jugador con nombre completo y <b>año de nacimiento</b>.</li>
         </ul>
@@ -437,6 +438,12 @@
           </div>
           <figcaption><span class="prueba"><i class="fa-solid fa-hand-pointer"></i> Pruébalo:</span> toca productos y luego COBRAR</figcaption>
         </figure>
+        <h3>Abrir tu turno</h3>
+        <ol>
+          <li>Al entrar a la caja sin turno abierto aparece <b>Abre tu turno</b>.</li>
+          <li>Cuenta el efectivo con el que empiezas (el <b>fondo</b> para dar cambio), escríbelo y toca <span class="ui">Abrir turno</span>.</li>
+          <li>Sin turno abierto no se puede cobrar. El turno es tuyo: lo ves igual en cualquier teléfono donde entres con tu cuenta.</li>
+        </ol>
         <h3>Hacer una venta</h3>
         <ol>
           <li>Toca un producto de la lista o escríbelo en <span class="ui">Buscar o escanear código…</span>. Con un lector de código de barras (USB o Bluetooth) basta con escanear.</li>
@@ -450,6 +457,22 @@
           <li>Los productos <b>SIN STOCK</b> aparecen marcados.</li>
           <li>Puedes filtrar por categoría con los chips de arriba (<span class="ui">Todos</span>, Bebidas, Botanas…).</li>
         </ul>
+        <h3>Salida de efectivo</h3>
+        <ol>
+          <li>Si pagas algo con el dinero de la caja (hielo, garrafones, el árbitro…), toca <span class="ui">Salida</span>, arriba del buscador.</li>
+          <li>Escribe el monto, elige la categoría y en qué se gastó, y toca <span class="ui">Registrar</span>.</li>
+          <li>La salida se resta de lo que debe haber en tu corte, así la caja te cuadra.</li>
+        </ol>
+        <div class="ojo"><i class="fa-solid fa-triangle-exclamation"></i><span>Los <b>sueldos</b> y la <b>renta</b> no se registran en la caja: los registra el administrador en Tienda → Gastos.</span></div>
+        <h3>Corte de caja (al terminar tu turno)</h3>
+        <ol>
+          <li>Toca <span class="ui">Corte</span>, arriba del buscador.</li>
+          <li>Cuenta <b>todo</b> el efectivo del cajón, incluido el fondo: escribe cuántos billetes y monedas hay de cada uno, o el total en <span class="ui">O escribe el total contado</span>.</li>
+          <li>Toca <span class="ui">Ver diferencia</span>. La app muestra cuánto <b>debía haber</b> (fondo + ventas en efectivo del turno − salidas) y si <b>cuadra</b>, <b>sobra</b> o <b>falta</b>. También verás lo cobrado con tarjeta y transferencia.</li>
+          <li>Si no cuadra, puedes <span class="ui">Volver a contar</span> o escribir una nota con el motivo.</li>
+          <li>Toca <span class="ui">Cerrar turno</span>. El corte queda guardado para el administrador en <span class="ui">Tienda → Cortes</span>.</li>
+        </ol>
+        <div class="tip"><i class="fa-solid fa-lightbulb"></i><span>Primero cuentas y después ves lo esperado, así el conteo es honesto. Las ventas canceladas no cuentan, porque ese dinero se regresó.</span></div>
         <h3>Sin internet</h3>
         <p>Si ves <b>SIN CONEXIÓN · LAS VENTAS SE SUBEN SOLAS</b>, sigue cobrando normal: las ventas se guardan en el dispositivo y se suben al volver la conexión. No cierres sesión mientras tanto.</p>
         <div class="ojo" data-roles="cajero"><i class="fa-solid fa-triangle-exclamation"></i><span>Si te equivocaste en una venta ya cobrada, <b>no la vuelvas a hacer</b>: avisa al administrador, que es el único que puede cancelarla.</span></div>
@@ -511,7 +534,20 @@
           <li><b>Ajuste de stock:</b> corrige al contar físicamente (conteo de fin de mes).</li>
           <li><span class="ui">Solo stock bajo</span> muestra lo que está por debajo del mínimo.</li>
         </ul>
-        <div class="tip"><i class="fa-solid fa-laptop"></i><span><b>Web /pos</b> <span class="plat"><i class="fa-solid fa-globe"></i> web</span>: entra a <b>cantera-indoor.web.app/pos</b> desde una computadora con tu cuenta de administrador. Tiene las mismas pestañas: Estadísticas, Ventas, Catálogo e Inventario. Cómoda para capturar productos y revisar números en pantalla grande.</span></div>
+        <h3>Cortes</h3>
+        <ul>
+          <li>Turnos de todos los cajeros: fondo, lo que debía haber, lo contado y si <b>cuadra</b>, <b>sobra</b> o <b>falta</b>, con las ventas por forma de pago, las salidas de efectivo y la nota del cajero.</li>
+        </ul>
+        <h3>Gastos y sueldos</h3>
+        <ul>
+          <li>Gastos del mes con el total por categoría y los <b>sueldos por persona</b>. Las salidas de efectivo de la caja aparecen aquí solas.</li>
+          <li><span class="ui">Nuevo gasto</span>: elige la categoría (insumos, arbitraje, limpieza, mantenimiento, luz/agua/internet, sueldos, renta u otros), el monto, la fecha y cómo se pagó.</li>
+          <li><b>Del cajón</b>: si el dinero salió de la caja, elige el turno abierto del cajero y se restará en su corte. Págale al cajero <b>después</b> de su corte, o regístralo como salida de su turno.</li>
+          <li><b>Sueldos</b>: da de alta a tu personal con el botón <span class="ui">Personal</span> (nombre, puesto y sueldo de referencia). Al pagar, elige a la persona, el monto se llena solo y anotas el periodo que cubre.</li>
+          <li>Un gasto mal registrado no se borra: tócalo y elige <span class="ui">Cancelar</span>.</li>
+          <li>En <b>Estadísticas</b> verás los <b>Gastos</b>, la <b>Ganancia real</b> (ventas − costo de lo vendido − gastos) y los gastos por categoría.</li>
+        </ul>
+        <div class="tip"><i class="fa-solid fa-laptop"></i><span><b>Web /pos</b> <span class="plat"><i class="fa-solid fa-globe"></i> web</span>: entra a <b>cantera-indoor.web.app/pos</b> desde una computadora con tu cuenta de administrador. Tiene las mismas pestañas: Estadísticas, Ventas, Cortes, Gastos (con Personal), Catálogo e Inventario. Cómoda para capturar productos y revisar números en pantalla grande.</span></div>
         <p>Para dar de alta a un cajero, ve a <a href="#cuenta">Cuenta → Usuarios</a>.</p>
       </section>
 
@@ -648,7 +684,8 @@
           <li>Elige la cancha (Fútbol rápido, 6 vs 6 o 7 vs 7) y el torneo.</li>
           <li><b>Esta semana:</b> partidos programados y resultados. También puedes ver semanas anteriores.</li>
           <li><b>Tabla de posiciones</b>, <b>Últimos resultados</b>, <b>Goleadores</b>, <b>Plantillas</b>, <b>Liguilla</b> e <b>Historial</b>.</li>
-          <li><b>Jugadores y líderes:</b> busca a cualquier jugador y ve sus estadísticas.</li>
+          <li><b>Mi equipo:</b> toca <span class="ui">Elige tu equipo</span> en la portada y verás primero su próximo partido, su lugar en la tabla y su último resultado. Se guarda solo en tu teléfono, sin cuenta; el lápiz lo cambia.</li>
+          <li><b>Jugadores y líderes:</b> busca a cualquier jugador y abre su ficha: estadísticas, torneos jugados (con títulos y MVP) y todos sus partidos. Cada ficha tiene su propio enlace para compartir (<code>/jugador/…</code>).</li>
           <li>Cuando hay un partido transmitiéndose, aparece el banner <b>En vivo</b>.</li>
           <li>Comparte un torneo o resultado con el botón de compartir; puedes descargar la imagen del resultado.</li>
         </ul>

@@ -348,7 +348,7 @@ class CanteraRepository(
                     "nombreBusqueda" to normalizarNombre(nombre),
                     "anioNacimiento" to anioNacimiento,
                     "partidos" to 0, "goles" to 0, "faltas" to 0,
-                    "torneos" to 0, "campeonatos" to 0, "campeonGoleador" to 0,
+                    "torneos" to 0, "campeonatos" to 0, "campeonGoleador" to 0, "mvp" to 0,
                     "creado" to Instant.now().toString(),
                 )
             )
@@ -536,6 +536,8 @@ class CanteraRepository(
         golesVisitor: Int,
         /** Hubo empate y se decidió por shootouts o penales. */
         porDesempate: Boolean = false,
+        /** Jugador del partido, si el árbitro eligió uno. */
+        mvp: GameMvp? = null,
     ) {
         val ref = liveRef(cancha)
         ref.set(
@@ -547,6 +549,7 @@ class CanteraRepository(
                 "winner" to winner,
                 "local" to mapOf("nombre" to local, "goles" to golesLocal),
                 "visitor" to mapOf("nombre" to visitor, "goles" to golesVisitor),
+                "mvp" to mvp?.toMap(),
             )
         ).await()
         appScope.launch {

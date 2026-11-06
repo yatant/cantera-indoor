@@ -109,6 +109,15 @@ fun EstadisticasContenido(modifier: Modifier = Modifier, vm: EstadisticasViewMod
                 else -> {
                     if (state.cargando) item(span = { GridItemSpan(maxLineSpan) }) { LinearProgressIndicator(Modifier.fillMaxWidth()) }
                     items(stats.kpis, key = { it.label }) { KpiCard(it, state.periodo.vsTexto) }
+                    state.gastos?.let { g ->
+                        item(key = "gastos") { KpiCard(Kpi("Gastos", dinero(g.totalCent), sinVs = true, nota = "Sueldos, renta, compras…"), state.periodo.vsTexto) }
+                        item(key = "neta") {
+                            KpiCard(
+                                Kpi("Ganancia real", dinero(state.gananciaNetaCent), sinVs = true, nota = "Ventas − costo − gastos"),
+                                state.periodo.vsTexto,
+                            )
+                        }
+                    }
                     if (stats.numTickets == 0L) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
                             EmptyState(
@@ -126,6 +135,15 @@ fun EstadisticasContenido(modifier: Modifier = Modifier, vm: EstadisticasViewMod
                         }
                         item(span = { GridItemSpan(maxLineSpan) }) {
                             SectionCard("Categorías") { stats.categorias.forEach { BarraReparto(it) } }
+                        }
+                        state.gastos?.takeIf { it.totalCent > 0 }?.let { g ->
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                SectionCard("Gastos por categoría") {
+                                    g.porCategoria.forEach { (c, cent) ->
+                                        BarraReparto(Reparto(c.label, cent, "", cent.toDouble() / g.totalCent))
+                                    }
+                                }
+                            }
                         }
                         if (stats.cajeros.size > 1) item(span = { GridItemSpan(maxLineSpan) }) {
                             SectionCard("Por cajero") { stats.cajeros.forEach { BarraReparto(it) } }

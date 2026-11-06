@@ -2,7 +2,13 @@ package com.blacklabs.cantera.admin.ui.caja
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.blacklabs.cantera.admin.data.CategoriaGasto
+import com.blacklabs.cantera.admin.data.CorteCaja
+import com.blacklabs.cantera.admin.data.Gasto
+import com.blacklabs.cantera.admin.data.GastoNuevo
+import com.blacklabs.cantera.admin.data.PagoGasto
 import com.blacklabs.cantera.admin.data.ItemVenta
+import com.blacklabs.cantera.admin.data.Turno
 import com.blacklabs.cantera.admin.data.MetodoPago
 import com.blacklabs.cantera.admin.data.PosRepository
 import com.blacklabs.cantera.admin.data.Producto
@@ -16,6 +22,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
@@ -31,10 +42,22 @@ data class CajaUiState(
     val productos: List<Producto> = emptyList(),
     val carrito: List<LineaCarrito> = emptyList(),
     val cobrando: Boolean = false,
-    /** Total y unidades de las ventas cobradas desde que se abrió la caja en este dispositivo. */
+    /** Total y unidades de las ventas cobradas en este turno desde este dispositivo. */
     val turnoCent: Long = 0,
     val turnoTickets: Int = 0,
+    /** Turno abierto del cajero; sin turno no se puede cobrar. */
+    val cargandoTurno: Boolean = true,
+    val turno: Turno? = null,
+    val abriendoTurno: Boolean = false,
+    /** Corte en curso: ventas del turno ya sumadas (null mientras se leen). */
+    val corte: CorteCaja.Corte? = null,
+    val calculandoCorte: Boolean = false,
+    val cerrandoTurno: Boolean = false,
+    /** Gastos pagados con el efectivo de la caja en este turno (se restan en el corte). */
+    val salidas: List<Gasto> = emptyList(),
+    val registrandoSalida: Boolean = false,
 ) {
+    val salidasCent get() = salidas.filterNot { it.cancelado }.sumOf { it.montoCent }
     val totalCent get() = carrito.sumOf { it.subtotalCent }
     val unidades get() = carrito.sumOf { it.cantidad }
     val categorias get() = productos.map { it.categoria }.distinct().sorted()
@@ -49,6 +72,7 @@ data class CajaUiState(
     }
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class CajaViewModel(
     private val usuario: Usuario,
     private val repo: PosRepository = PosRepository.instance,
@@ -60,6 +84,31 @@ class CajaViewModel(
     val mensajes = _mensajes.asSharedFlow()
 
     init {
+        viewModelScope.launch {
+            repo.turnoAbierto(usuario.uid)
+                .catch { e ->
+                    _state.update { it.copy(cargandoTurno = false) }
+                    _mensajes.emit("No se pudo leer tu turno: ${mensajeDeError(e)}")
+                }
+                .distinctUntilChanged()
+                .collect { t ->
+                    _state.update { s ->
+                        // Turno nuevo: los contadores de este dispositivo empiezan en cero
+                        val mismo = s.turno?.id == t?.id
+                        s.copy(
+                            cargandoTurno = false, turno = t, abriendoTurno = false,
+                            turnoCent = if (mismo) s.turnoCent else 0, turnoTickets = if (mismo) s.turnoTickets else 0,
+                        )
+                    }
+                }
+        }
+        // Salidas del turno abierto, en vivo
+        viewModelScope.launch {
+            _state.map { it.turno?.id }.distinctUntilChanged()
+                .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else repo.salidasDelTurno(id, usuario.uid) }
+                .catch { e -> _mensajes.emit("No se pudieron leer las salidas: ${mensajeDeError(e)}") }
+                .collect { lista -> _state.update { it.copy(salidas = lista) } }
+        }
         viewModelScope.launch {
             repo.catalogo
                 .catch { e ->
@@ -118,9 +167,106 @@ class CajaViewModel(
         return true
     }
 
+    // ---------- Turno y corte de caja ----------
+
+    fun abrirTurno(fondoCent: Long) {
+        if (_state.value.abriendoTurno || _state.value.turno != null) return
+        _state.update { it.copy(abriendoTurno = true) }
+        viewModelScope.launch {
+            runCatching { repo.abrirTurno(usuario, fondoCent, LocalDateTime.now()) }
+                .onSuccess { _mensajes.emit("Turno abierto con ${dinero(fondoCent)} de fondo") }
+                .onFailure { e ->
+                    _state.update { it.copy(abriendoTurno = false) }
+                    _mensajes.emit("No se pudo abrir el turno: ${mensajeDeError(e)}")
+                }
+        }
+    }
+
+    /** Lee las ventas del turno para el corte. El cajero no ve el resultado hasta que termina de contar. */
+    fun prepararCorte() {
+        val t = _state.value.turno ?: return
+        _state.update { it.copy(corte = null, calculandoCorte = true) }
+        viewModelScope.launch {
+            runCatching {
+                CorteCaja.calcular(t.fondoCent, repo.ventasDelTurno(t.id, usuario.uid), repo.leerSalidasDelTurno(t.id, usuario.uid))
+            }
+                .onSuccess { c -> _state.update { it.copy(corte = c, calculandoCorte = false) } }
+                .onFailure { e ->
+                    _state.update { it.copy(calculandoCorte = false) }
+                    _mensajes.emit("No se pudieron leer las ventas del turno: ${mensajeDeError(e)}")
+                }
+        }
+    }
+
+    /** Gasto pagado con el efectivo de la caja (hielo, garrafones, árbitro…). Sueldos y renta solo los registra el admin en Gastos. */
+    fun registrarSalida(montoCent: Long, categoria: CategoriaGasto, descripcion: String, onDone: () -> Unit) {
+        val t = _state.value.turno ?: return
+        if (_state.value.registrandoSalida) return
+        if (categoria.soloAdmin) {
+            _mensajes.tryEmit("${categoria.label} se registra en Tienda → Gastos")
+            return
+        }
+        if (descripcion.isBlank()) {
+            _mensajes.tryEmit("Escribe en qué se gastó")
+            return
+        }
+        val ahora = LocalDateTime.now()
+        val gasto = GastoNuevo(
+            dia = ahora.toLocalDate(), montoCent = montoCent, categoria = categoria, descripcion = descripcion,
+            pago = PagoGasto.Caja, registradoPor = usuario.uid, registradoNombre = usuario.nombreVisible, momento = ahora,
+            turnoId = t.id, cajeroId = usuario.uid,
+        )
+        _state.update { it.copy(registrandoSalida = true) }
+        viewModelScope.launch {
+            runCatching { repo.registrarGasto(gasto) }
+                .onSuccess {
+                    _state.update { it.copy(registrandoSalida = false) }
+                    onDone()
+                    _mensajes.emit("Salida de ${dinero(montoCent)} registrada; se restará en el corte")
+                }
+                .onFailure { e ->
+                    _state.update { it.copy(registrandoSalida = false) }
+                    _mensajes.emit("No se pudo registrar la salida: ${mensajeDeError(e)}")
+                }
+        }
+    }
+
+    fun cancelarCorte() = _state.update { it.copy(corte = null, calculandoCorte = false) }
+
+    fun cerrarTurno(contadoCent: Long, conteo: Map<Long, Long>, nota: String, onDone: () -> Unit) {
+        val s = _state.value
+        val t = s.turno ?: return
+        val corte = s.corte ?: return
+        if (s.cerrandoTurno) return
+        _state.update { it.copy(cerrandoTurno = true) }
+        viewModelScope.launch {
+            runCatching { repo.cerrarTurno(t, corte, contadoCent, conteo, nota, usuario, LocalDateTime.now()) }
+                .onSuccess {
+                    _state.update { it.copy(cerrandoTurno = false, corte = null) }
+                    onDone()
+                    val d = corte.diferencia(contadoCent)
+                    _mensajes.emit(
+                        when {
+                            d == 0L -> "Turno cerrado. La caja cuadra."
+                            d > 0 -> "Turno cerrado. Sobran ${dinero(d)}."
+                            else -> "Turno cerrado. Faltan ${dinero(-d)}."
+                        }
+                    )
+                }
+                .onFailure { e ->
+                    _state.update { it.copy(cerrandoTurno = false) }
+                    _mensajes.emit("No se pudo cerrar el turno: ${mensajeDeError(e)}")
+                }
+        }
+    }
+
     fun cobrar(metodo: MetodoPago, pagoConCent: Long?, onDone: () -> Unit) {
         val s = _state.value
         if (s.cobrando || s.carrito.isEmpty()) return
+        val turno = s.turno ?: run {
+            _mensajes.tryEmit("Abre tu turno antes de cobrar")
+            return
+        }
         if (pagoConCent != null && pagoConCent < s.totalCent) {
             _mensajes.tryEmit("El pago es menor que el total")
             return
@@ -134,6 +280,7 @@ class CajaViewModel(
             cajeroNombre = usuario.nombreVisible,
             momento = LocalDateTime.now(),
             pagoConCent = pagoConCent.takeIf { metodo == MetodoPago.Efectivo },
+            turnoId = turno.id,
         )
         viewModelScope.launch {
             _state.update { it.copy(cobrando = true) }

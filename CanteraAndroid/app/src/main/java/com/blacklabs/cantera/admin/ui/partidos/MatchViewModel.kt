@@ -7,6 +7,7 @@ import com.blacklabs.cantera.admin.data.CanteraRepository
 import com.blacklabs.cantera.admin.domain.TamanoTorneo
 import com.blacklabs.cantera.admin.data.Canchas
 import com.blacklabs.cantera.admin.data.Game
+import com.blacklabs.cantera.admin.data.GameMvp
 import com.blacklabs.cantera.admin.data.GamePlayer
 import com.blacklabs.cantera.admin.data.GameTeam
 import com.blacklabs.cantera.admin.data.Horarios
@@ -56,6 +57,10 @@ data class MatchUiState(
     val enVivo: Boolean = false,
     val guardando: Boolean = false,
     val mostrarShootout: Boolean = false,
+    /** Último paso antes de guardar: elegir al jugador del partido (MVP) y confirmar. */
+    val elegirMvp: Boolean = false,
+    /** Ganador del desempate ya elegido, mientras se escoge el MVP. */
+    val ganadorDesempate: String? = null,
     val terminado: Boolean = false,
     val error: String? = null,
     val puedeDeshacer: Boolean = false,
@@ -65,6 +70,22 @@ data class MatchUiState(
     val hayDatos get() = (local + visitor).any { it.goles > 0 || it.faltas > 0 || it.amarillas > 0 || it.rojas > 0 || it.refuerzo || it.asistencia }
     fun jugadores(lado: Lado) = if (lado == Lado.Local) local else visitor
     fun faltasEquipo(lado: Lado) = jugadores(lado).sumOf { it.faltas }
+}
+
+/** Jugador elegido como MVP: su lado y su posición en la lista de ese lado. */
+data class SeleccionMvp(val lado: Lado, val index: Int)
+
+/**
+ * Lo que suma cada jugador presente al finalizar: 1 partido, sus goles y sus faltas;
+ * el MVP además suma 1 en `mvp`. Solo cuentan los vinculados a la colección `jugadores`.
+ */
+internal fun statsDelPartido(jugadores: List<JugadorPartido>, mvpId: String?): Map<String, SumaStats> {
+    val stats = jugadores
+        .filter { it.asistencia && it.jugadorId != null }
+        .associate { it.jugadorId!! to SumaStats(partidos = 1, goles = it.goles, faltas = it.faltas) }
+        .toMutableMap()
+    if (mvpId != null) stats[mvpId]?.let { stats[mvpId] = it + SumaStats(mvp = 1) }
+    return stats
 }
 
 /**
@@ -260,21 +281,33 @@ class MatchViewModel(private val repo: CanteraRepository = CanteraRepository.ins
 
     // ---------- Finalizar ----------
 
-    /** True si hay empate y hace falta elegir ganador por el desempate de la cancha (shootouts o penales). */
-    fun necesitaShootout(): Boolean {
-        val s = _state.value
-        return s.golesLocal == s.golesVisitor
+    /** Primer paso de Finalizar: si hay empate se pide el ganador del desempate; luego el MVP. */
+    fun empezarFinalizar() = _state.update {
+        if (it.golesLocal == it.golesVisitor) it.copy(mostrarShootout = true, ganadorDesempate = null)
+        else it.copy(elegirMvp = true, ganadorDesempate = null)
     }
 
-    fun pedirShootout(mostrar: Boolean) = _state.update { it.copy(mostrarShootout = mostrar) }
+    fun elegirGanadorDesempate(equipo: String) =
+        _state.update { it.copy(mostrarShootout = false, ganadorDesempate = equipo, elegirMvp = true) }
 
-    fun finalizar(ganadorShootout: String? = null) {
+    fun cancelarFinalizar() = _state.update { it.copy(mostrarShootout = false, elegirMvp = false, ganadorDesempate = null) }
+
+    fun finalizar(mvpElegido: SeleccionMvp? = null) {
         val s = _state.value
         val p = s.partido ?: return
         val visitor = p.visitor ?: return
+        val ganadorShootout = s.ganadorDesempate
         // Se marca antes de lanzar la corrutina para que un doble toque no guarde dos veces
         if (s.guardando || s.terminado) return
-        _state.update { it.copy(guardando = true, mostrarShootout = false) }
+        if (s.golesLocal == s.golesVisitor && ganadorShootout == null) {
+            _state.update { it.copy(elegirMvp = false, mostrarShootout = true) }
+            return
+        }
+        val mvp = mvpElegido?.let { sel ->
+            val j = s.jugadores(sel.lado).getOrNull(sel.index)?.takeIf { it.asistencia } ?: return@let null
+            GameMvp(j.nombre, if (sel.lado == Lado.Local) p.local else visitor, j.jugadorId)
+        }
+        _state.update { it.copy(guardando = true, mostrarShootout = false, elegirMvp = false) }
         viewModelScope.launch {
             runCatching {
                 fun procesar(lista: List<JugadorPartido>) =
@@ -285,16 +318,14 @@ class MatchViewModel(private val repo: CanteraRepository = CanteraRepository.ins
                     visitor = GameTeam(visitor, procesar(s.visitor)),
                     ganadorShootouts = ganadorShootout,
                     timestamp = Instant.now().toString(),
+                    mvp = mvp,
                 )
 
                 val torneo = buscarTorneo(p) ?: error("No se encontró el torneo")
                 val refuerzosL = s.local.filter { it.refuerzo }.map { JugadorEquipo(it.nombre, it.jugadorId) }
                 val refuerzosV = s.visitor.filter { it.refuerzo }.map { JugadorEquipo(it.nombre, it.jugadorId) }
 
-                // Cada jugador presente suma 1 partido más sus goles y faltas
-                val stats = (s.local + s.visitor)
-                    .filter { it.asistencia && it.jugadorId != null }
-                    .associate { it.jugadorId!! to SumaStats(partidos = 1, goles = it.goles, faltas = it.faltas) }
+                val stats = statsDelPartido(s.local + s.visitor, mvp?.jugadorId)
 
                 // Los refuerzos se agregan sobre los equipos leídos dentro de la transacción,
                 // para no pisar cambios hechos desde otro dispositivo
@@ -316,6 +347,7 @@ class MatchViewModel(private val repo: CanteraRepository = CanteraRepository.ins
                             repo.finalizarEnVivo(
                                 s.cancha, ganador, p.local, s.golesLocal, visitor, s.golesVisitor,
                                 porDesempate = ganadorShootout != null,
+                                mvp = mvp,
                             )
                         }
                     }

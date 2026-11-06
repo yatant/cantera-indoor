@@ -6,7 +6,7 @@ Sistema de la cancha **La Cantera Indoor**: torneos, jornada semanal, marcador e
 |---|---|---|---|
 | **Web pública** | Jugadores y público | `public/index.html` → `/` | Vue 3 (CDN) + Firestore |
 | **TV** | Pantalla de la cancha | `public/tv.html` → `/tv` | Vue 3 + Firestore |
-| **POS web** | Administradores | `public/pos/` → `/pos` | Vue 3 + Firebase Auth + Firestore |
+| **POS web** | Administradores (estadísticas, ventas, cortes, gastos, catálogo, inventario) | `public/pos/` → `/pos` | Vue 3 + Firebase Auth + Firestore |
 | **Manual de usuario** | Todos (según su rol) | `public/manual.html` → `/manual` | HTML + Firebase Auth |
 | **Aviso de privacidad** | Público, padres y tutores | `public/privacidad.html` → `/privacidad` | HTML (incluye hoja de inscripción para imprimir) |
 | **App admin** | Admin, árbitro, cajero | `CanteraAndroid/` | Kotlin + Jetpack Compose + Firebase |
@@ -49,6 +49,7 @@ Definidas en `public/js/public-index/canchas.js` y `CanteraAndroid/…/data/Canc
 - Equipos, plantillas vinculadas a la colección de jugadores, calendario de partidos.
 - Tabla de posiciones, goleadores y liguilla (`domain/Liguilla.kt`): iniciar y avanzar rondas. Los clasificados salen de la tabla (`domain/TablaPosiciones.kt`, mismas reglas que la web).
 - Al cerrar la final se suman torneos, campeonatos y campeón goleador a cada jugador (`domain/EstadisticasTorneo.kt`).
+- Al finalizar un partido el árbitro elige al **jugador del partido (MVP)** (opcional, `ui/partidos/MatchMvp.kt`): se guarda en el partido (`games[].mvp`), suma 1 a `mvp` del jugador y aparece en la TV, la web y la imagen del resultado.
 - Renombrar un equipo actualiza partidos, liguilla y jornada (`domain/RenombrarEquipos.kt`).
 - Aviso de tamaño cerca del límite de 1 MiB por documento (`domain/TamanoTorneo.kt`).
 
@@ -64,10 +65,13 @@ Definidas en `public/js/public-index/canchas.js` y `CanteraAndroid/…/data/Canc
 - Torneos activos: tabla, resultados, goleadores, plantillas, liguilla e historial.
 - Jornada de la semana y semanas anteriores; líderes de jugadores.
 - Enlaces para compartir e imagen del resultado (`imagen-resultado.js`).
+- Ficha de cada jugador con enlace propio `/jugador/{id}` (el hosting reescribe todo a `index.html`): estadísticas, torneos con títulos y MVP, y todos sus partidos (`historialJugador` en `stats-engine.js`). Los enlaces viejos `?s=jugadores&j={id}` siguen sirviendo.
+- **Mi equipo**: cada visitante elige un equipo (se guarda en `localStorage`, sin cuenta) y la portada muestra primero su próximo partido, su lugar en la tabla y su último resultado.
 - PWA con service worker (`public/sw.js`) y caché offline de Firestore.
 
 ### Punto de venta (POS)
-- **Caja** en la app (cajero y admin), también sin conexión.
+- **Caja** en la app (cajero y admin), también sin conexión. Se cobra dentro de un **turno** y al cerrarlo se hace el **corte de caja**: el cajero cuenta el efectivo y la app le dice si cuadra con el fondo + ventas en efectivo. El admin ve los cortes en Tienda → Cortes.
+- **Gastos y sueldos** (Tienda → Gastos, admin): renta, servicios, compras, sueldos por persona; las salidas de efectivo de la caja se restan en el corte. Estadísticas muestra la ganancia real (ventas − costo − gastos).
 - **Tienda** (admin): estadísticas, ventas, catálogo e inventario en la app y en `/pos`.
 - Importes en centavos, resúmenes diarios y mensuales precalculados. Detalles en [`POS.md`](POS.md).
 
@@ -155,14 +159,14 @@ Detalles importantes:
 
 | Colección / documento | Contenido | Lectura |
 |---|---|---|
-| `torneos/{id}` | Equipos, plantillas, partidos (`games`) y liguilla en un documento | Pública |
+| `torneos/{id}` | Equipos, plantillas, partidos (`games`, cada uno con `mvp` opcional: `nombre`, `equipo`, `jugadorId`) y liguilla en un documento | Pública |
 | `jornadas_semanales/{semana[_cancha]}` | Partidos programados de la semana | Pública |
 | `en_vivo/{partido\|mini6\|f7}` | Marcador en vivo | Pública |
-| `jugadores/{id}` | Nombre, año de nacimiento, estadísticas acumuladas | Admin, árbitro |
+| `jugadores/{id}` | Nombre, año de nacimiento, estadísticas acumuladas (incluye `mvp`) | Admin, árbitro |
 | `resumen/jugadores` | Todos los jugadores en 1 documento | Pública |
 | `usuarios/{uid}` | `email`, `nombre`, `rol`, `activo` | El propio usuario, admin |
 | `sistema/config` | Marca de que ya existe el primer admin | Pública |
-| `pos_productos`, `pos_ventas`, `pos_resumen_diario`, `pos_resumen_mensual`, `pos_movimientos` | Punto de venta ([POS.md](POS.md)) | Admin (catálogo también cajero) |
+| `pos_productos`, `pos_ventas`, `pos_resumen_diario`, `pos_resumen_mensual`, `pos_movimientos`, `pos_turnos`, `pos_gastos`, `pos_personal` | Punto de venta ([POS.md](POS.md)) | Admin (el cajero lee el catálogo, sus ventas y sus turnos) |
 | `escuela_alumnos`, `escuela_pagos`, `escuela_config` | Escuelita ([ESCUELA.md](ESCUELA.md)) | Admin |
 
 Decisiones de diseño:

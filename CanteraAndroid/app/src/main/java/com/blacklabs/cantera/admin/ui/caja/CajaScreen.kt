@@ -101,6 +101,8 @@ fun CajaContenido(
     var categoria by rememberSaveable { mutableStateOf<String?>(null) }
     var cobrar by remember { mutableStateOf(false) }
     var verCarrito by remember { mutableStateOf(false) }
+    var corte by remember { mutableStateOf(false) }
+    var salida by remember { mutableStateOf(false) }
     val buscador = remember { FocusRequester() }
 
     LaunchedEffect(Unit) { vm.mensajes.collect { snackbar.showSnackbar(it) } }
@@ -117,12 +119,15 @@ fun CajaContenido(
                 onCategoria = { categoria = it },
                 onEnter = { if (vm.enter(texto, categoria)) texto = "" },
                 onAgregar = vm::agregar,
+                onCorte = { corte = true },
+                onSalida = { salida = true },
                 buscador = buscador,
                 modifier = mod,
             )
         }
         when {
-            state.cargando -> LoadingBox(message = "Cargando catálogo…")
+            state.cargando || state.cargandoTurno -> LoadingBox(message = "Cargando caja…")
+            state.turno == null -> AbrirTurnoPanel(state.abriendoTurno, onAbrir = vm::abrirTurno)
             ancho -> Row(Modifier.fillMaxSize()) {
                 catalogo(Modifier.weight(1f).fillMaxHeight())
                 VerticalDivider()
@@ -158,6 +163,23 @@ fun CajaContenido(
         }
     }
 
+    if (salida && state.turno != null) {
+        SalidaDialog(
+            state = state,
+            onRegistrar = { monto, cat, desc -> vm.registrarSalida(monto, cat, desc) { salida = false } },
+            onDismiss = { salida = false },
+        )
+    }
+
+    if (corte && state.turno != null) {
+        CorteDialog(
+            state = state,
+            onPreparar = vm::prepararCorte,
+            onCerrar = { contado, conteo, nota -> vm.cerrarTurno(contado, conteo, nota) { corte = false } },
+            onDismiss = { vm.cancelarCorte(); corte = false },
+        )
+    }
+
     if (cobrar && state.carrito.isNotEmpty()) {
         CobrarDialog(
             totalCent = state.totalCent,
@@ -177,12 +199,29 @@ private fun Catalogo(
     onCategoria: (String?) -> Unit,
     onEnter: () -> Unit,
     onAgregar: (Producto) -> Unit,
+    onCorte: () -> Unit,
+    onSalida: () -> Unit,
     buscador: FocusRequester,
     modifier: Modifier = Modifier,
 ) {
     val lista = remember(state.productos, texto, categoria) { state.filtrar(texto, categoria) }
     Column(modifier) {
-        if (state.sinConexion || state.turnoTickets > 0) {
+        state.turno?.let { t ->
+            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "TURNO DESDE ${t.horaApertura}" +
+                        (if (state.turnoTickets > 0) " · ${state.turnoTickets} VENTAS · ${dinero(state.turnoCent)}" else "") +
+                        (if (state.salidasCent > 0) " · SALIDAS ${dinero(state.salidasCent)}" else ""),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = onSalida) { Text("Salida") }
+                TextButton(onClick = onCorte) { Text("Corte") }
+            }
+        }
+        if (state.sinConexion) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (state.sinConexion) {
                     Icon(Icons.Default.CloudOff, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error)
@@ -191,13 +230,6 @@ private fun Catalogo(
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.padding(start = 6.dp).weight(1f),
-                    )
-                } else Spacer(Modifier.weight(1f))
-                if (state.turnoTickets > 0) {
-                    Text(
-                        "TURNO: ${state.turnoTickets} VENTAS · ${dinero(state.turnoCent)}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }

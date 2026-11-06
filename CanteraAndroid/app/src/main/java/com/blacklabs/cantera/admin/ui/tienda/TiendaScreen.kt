@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Calculate
+import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Inventory
 import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.PointOfSale
@@ -38,6 +40,8 @@ enum class PestanaTienda(val label: String, val icon: ImageVector) {
     Caja("Caja", Icons.Default.PointOfSale),
     Estadisticas("Estadísticas", Icons.Default.BarChart),
     Ventas("Ventas", Icons.Default.ReceiptLong),
+    Cortes("Cortes", Icons.Default.Calculate),
+    Gastos("Gastos", Icons.Default.Payments),
     Catalogo("Catálogo", Icons.Default.LocalOffer),
     Inventario("Inventario", Icons.Default.Inventory),
 }
@@ -84,6 +88,8 @@ fun TiendaScreen(usuario: Usuario, onLogout: () -> Unit) {
             PestanaTienda.Caja -> CajaContenido(usuario, snackbar, mod)
             PestanaTienda.Estadisticas -> EstadisticasContenido(mod)
             PestanaTienda.Ventas -> VentasContenido(usuario, snackbar, mod)
+            PestanaTienda.Cortes -> CortesContenido(mod)
+            PestanaTienda.Gastos -> GastosContenido(usuario, snackbar, mod)
             PestanaTienda.Catalogo -> CatalogoContenido(usuario, snackbar, mod)
             PestanaTienda.Inventario -> InventarioContenido(usuario, snackbar, mod)
         }
