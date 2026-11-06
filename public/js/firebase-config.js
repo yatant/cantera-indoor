@@ -21,14 +21,12 @@ export const app = initializeApp(firebaseConfig);
 
 // App Check: cada petición a Firebase lleva un "pase" de reCAPTCHA Enterprise (invisible para
 // el público) que demuestra que viene de esta web y no de un programa que copió la configuración.
-// Clave del sitio: Google Cloud → Seguridad → reCAPTCHA. Vacía = App Check apagado.
-const RECAPTCHA_SITE_KEY = "";
-const enLocal = ['localhost', '127.0.0.1'].includes(location.hostname);
-const conEmulador = enLocal && new URLSearchParams(location.search).has('emulador');
+// Clave del sitio: Google Cloud → Seguridad → reCAPTCHA ("Cantera web"). Vacía = App Check apagado.
+// Sus dominios: cantera-indoor.web.app, cantera-indoor.firebaseapp.com y localhost (pruebas locales).
+const RECAPTCHA_SITE_KEY = "6LfGxxMuAAAAAP8bb5B16bxkdGgmi9GErO_QsvXX";
+const conEmulador = ['localhost', '127.0.0.1'].includes(location.hostname)
+    && new URLSearchParams(location.search).has('emulador');
 if (RECAPTCHA_SITE_KEY && !conEmulador) {
-    // En localhost reCAPTCHA no sirve: se usa un token de depuración que se imprime en la
-    // consola del navegador y se registra en Firebase Console → App Check → Administrar tokens.
-    if (enLocal) self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
     initializeAppCheck(app, {
         provider: new ReCaptchaEnterpriseProvider(RECAPTCHA_SITE_KEY),
         isTokenAutoRefreshEnabled: true,

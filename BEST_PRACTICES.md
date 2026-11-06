@@ -148,7 +148,8 @@ Después de desplegar, abre la web, la TV y la app y verifica el flujo tocado.
 - **App Check**: cada petición lleva un "pase" que prueba que viene de la app o la web oficiales.
   - Web: reCAPTCHA Enterprise, clave en `RECAPTCHA_SITE_KEY` (`public/js/firebase-config.js`). Vacía = apagado.
   - App: Play Integrity en release; token de depuración por teléfono en el APK de prueba (`src/debug/.../AppCheckProveedor.kt`).
-  - **Antes de poner o cambiar la clave web, pruébala en localhost** con el token de depuración registrado: con Firebase JS 10.7.1, si el pase falla en modo depuración, Firestore no carga nada.
+  - La clave incluye `localhost`, así que en local se prueba con reCAPTCHA real (sin token de depuración). **Antes de cambiar la clave, pruébala en localhost**: con reCAPTCHA real un pase fallido no bloquea Firestore, pero el modo depuración de Firebase JS 10.7.1 sí lo deja sin conexión.
+  - Requiere la API de reCAPTCHA Enterprise habilitada en el proyecto `cantera-indoor` (gratis hasta 10,000 verificaciones al mes sin cuenta de pago).
   - Pasa al modo obligatorio solo cuando las métricas de App Check muestren casi todo verificado y todos los teléfonos tengan la app nueva.
 - Revisa periódicamente quién tiene cuenta activa en **Cuenta → Usuarios** y desactiva a quien ya no trabaja ahí.
 
