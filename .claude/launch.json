@@ -4,8 +4,26 @@
     {
       "name": "web-publica",
       "runtimeExecutable": "python3",
-      "runtimeArgs": ["-m", "http.server", "5080", "--directory", "public"],
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "5080",
+        "--directory",
+        "public"
+      ],
       "port": 5080
+    },
+    {
+      "name": "pos-emuladores",
+      "runtimeExecutable": "firebase",
+      "runtimeArgs": [
+        "emulators:start",
+        "--only",
+        "auth,firestore,hosting",
+        "--project",
+        "cantera-indoor"
+      ],
+      "port": 5050
     }
   ]
 }

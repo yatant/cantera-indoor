@@ -35,7 +35,9 @@ app/src/main/java/com/blacklabs/cantera/admin/
 │   ├── FirebaseConfig.kt      ← claves de Firebase
 │   ├── Horarios.kt            ← días, horarios de la cancha, id de semana
 │   ├── Models.kt              ← modelos y lectura/escritura del formato de Firestore
-│   └── CanteraRepository.kt   ← todas las lecturas/escrituras de Firebase
+│   ├── CanteraRepository.kt   ← lecturas/escrituras de Firebase de la liga
+│   ├── Pos.kt                 ← productos, ventas y lo que suma cada venta a los resúmenes
+│   └── PosRepository.kt       ← catálogo y registro de ventas del punto de venta
 ├── domain/
 │   ├── Liguilla.kt            ← iniciar liguilla / avanzar ronda
 │   ├── EstadisticasTorneo.kt  ← torneos, campeonatos y campeón goleador al cerrar la final
@@ -48,6 +50,7 @@ app/src/main/java/com/blacklabs/cantera/admin/
     ├── torneos/               ← lista y editor de torneos, plantillas, liguilla
     ├── jornada/               ← programación semanal
     ├── partidos/              ← partidos del día y marcador en vivo (TV)
+    ├── caja/                  ← caja del punto de venta (cobrar); ver POS.md en la raíz
     └── jugadores/             ← colección de jugadores, buscador y alta con fecha de nacimiento
 ```
 
@@ -59,11 +62,15 @@ El marcador en vivo se publica en Firestore `en_vivo/partido` (lo leen `public/t
 
 Sin `google-services.json`, la app usa la misma configuración web de `FirebaseConfig.kt`. Para usar una app Android registrada en Firebase, descarga `google-services.json` y colócalo en `app/`; se detecta automáticamente.
 
-**Permisos (`firestore.rules`):** cualquiera puede leer torneos, jornadas, marcador en vivo y `resumen/jugadores`. Las fichas de `jugadores` (con fecha de nacimiento) solo las leen administradores y árbitros. Escriben solo las cuentas con perfil activo en `usuarios/{uid}` (`rol`: `admin` o `arbitro`); el primer usuario que entra se vuelve administrador y da de alta a los demás desde la pestaña Cuenta. Las reglas se publican con `firebase deploy --only firestore:rules` desde la raíz del proyecto (pruebas: `cd pruebas-reglas && npm test`).
+**Permisos (`firestore.rules`):** cualquiera puede leer torneos, jornadas, marcador en vivo y `resumen/jugadores`. Las fichas de `jugadores` (con fecha de nacimiento) solo las leen administradores y árbitros. Escriben solo las cuentas con perfil activo en `usuarios/{uid}` (`rol`: `admin`, `arbitro` o `cajero`); el primer usuario que entra se vuelve administrador y da de alta a los demás desde la pestaña Cuenta. Las reglas se publican con `firebase deploy --only firestore:rules` desde la raíz del proyecto (pruebas: `cd pruebas-reglas && npm test`).
 
 **Lecturas:** la web solo descarga los torneos activos y en liguilla, y lee todos los jugadores de un solo documento, `resumen/jugadores` (nombre, año de nacimiento y estadísticas). La app lo actualiza junto con cada jugador nuevo y cada suma de estadísticas, y al abrirse lo compara con la colección y lo reescribe si se desfasó.
 
 **Tamaño de los torneos:** cada torneo guarda todos sus partidos en un documento (1 lectura), y Firestore limita un documento a 1 MiB (unos 700 partidos). Desde ~700 KB la app avisa al guardar un resultado o el torneo, y en el editor (`domain/TamanoTorneo.kt`).
+
+## Punto de venta
+
+La sección **Caja** cobra ventas (la ven el admin y el rol `cajero`; el cajero solo ve Caja y Cuenta). Catálogo, inventario y estadísticas se manejan en la web `/pos`. Detalles, colecciones y resúmenes en [`POS.md`](../POS.md).
 
 ## Jugadores
 

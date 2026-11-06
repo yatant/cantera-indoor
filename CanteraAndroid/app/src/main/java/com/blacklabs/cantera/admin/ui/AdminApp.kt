@@ -62,6 +62,9 @@ import com.blacklabs.cantera.admin.ui.partidos.PartidosScreen
 import com.blacklabs.cantera.admin.ui.torneos.TorneosScreen
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.filled.PointOfSale
+import androidx.compose.material.icons.outlined.PointOfSale
+import com.blacklabs.cantera.admin.ui.caja.CajaScreen
 import com.blacklabs.cantera.admin.data.Rol
 import com.blacklabs.cantera.admin.data.TorneoStatus
 import com.blacklabs.cantera.admin.data.Usuario
@@ -100,13 +103,14 @@ enum class Seccion(
 ) {
     Torneos("Torneos", Icons.Outlined.EmojiEvents, Icons.Filled.EmojiEvents),
     Jornada("Jornada", Icons.Outlined.CalendarMonth, Icons.Filled.CalendarMonth),
-    Partidos("Partidos", Icons.Outlined.SportsSoccer, Icons.Filled.SportsSoccer, Rol.entries.toSet()),
+    Partidos("Partidos", Icons.Outlined.SportsSoccer, Icons.Filled.SportsSoccer, setOf(Rol.Admin, Rol.Arbitro)),
     Jugadores("Jugadores", Icons.Outlined.Groups, Icons.Filled.Groups),
+    Caja("Caja", Icons.Outlined.PointOfSale, Icons.Filled.PointOfSale, setOf(Rol.Admin, Rol.Cajero)),
     Cuenta("Cuenta", Icons.Outlined.AccountCircle, Icons.Filled.AccountCircle, Rol.entries.toSet()),
     ;
 
-    /** Las pestañas de Cuenta y Jugadores son de todas las canchas: ahí no va el selector. */
-    val conCancha get() = this != Jugadores && this != Cuenta
+    /** Jugadores, Caja y Cuenta son de todas las canchas: ahí no va el selector. */
+    val conCancha get() = this != Jugadores && this != Caja && this != Cuenta
 
     companion object {
         fun para(rol: Rol) = entries.filter { rol in it.roles }
@@ -127,6 +131,8 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
     // Si le cambian el rol con la app abierta, cae en una pestaña que sí puede ver
     val seccion = seccionGuardada.takeIf { it in secciones } ?: secciones.first()
     val esAdmin = usuario.esAdmin
+    // El cajero solo ve la caja: no se descargan torneos, jornada ni jugadores
+    val veLiga = usuario.rol != Rol.Cajero
     // Clave del partido abierto en el marcador ("Lunes-15:00"); sobrevive a la rotación.
     var partidoAbierto by rememberSaveable { mutableStateOf<String?>(null) }
     var dia by rememberSaveable { mutableStateOf(Horarios.diaDeHoy()) }
@@ -139,9 +145,11 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
 
     // Misma instancia que usa JornadaScreen: sus cambios sin publicar se ven en las otras pestañas.
     // Una por cancha, para que cambiar de cancha no mezcle ni pierda lo que falta publicar.
-    val jornadaVm: JornadaViewModel = viewModel(key = "jornada-${cancha.id}") { JornadaViewModel(cancha) }
-    val jornada by jornadaVm.state.collectAsStateWithLifecycle()
-    val torneosFlow = remember { CanteraRepository.instance.torneos().catch { emit(emptyList()) } }
+    val jornadaVm: JornadaViewModel? = if (veLiga) viewModel(key = "jornada-${cancha.id}") { JornadaViewModel(cancha) } else null
+    val jornada = jornadaVm?.state?.collectAsStateWithLifecycle()?.value
+    val torneosFlow = remember(veLiga) {
+        if (veLiga) CanteraRepository.instance.torneos().catch { emit(emptyList()) } else kotlinx.coroutines.flow.flowOf(emptyList())
+    }
     val torneos by torneosFlow.collectAsStateWithLifecycle(initialValue = emptyList())
     val colores = remember(torneos) {
         // Igual que la web, que solo descarga los torneos activos y en liguilla
@@ -150,10 +158,10 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
     // Se crea al entrar (no hasta abrir la pestaña Jugadores): así revisa en cuanto abre la app que el
     // resumen de jugadores de la web (resumen/jugadores) esté al día. Es la misma instancia que usan
     // las demás pantallas, así que la lista se descarga una sola vez.
-    viewModel<JugadoresViewModel>()
-    val cambiosSinPublicar = if (esAdmin) jornada.slotsCambiados.size else 0
-    val programadosPorTorneo = remember(jornada.locales) {
-        jornada.locales.values.groupingBy { it.torneoId }.eachCount()
+    if (veLiga) viewModel<JugadoresViewModel>()
+    val cambiosSinPublicar = if (esAdmin) jornada?.slotsCambiados?.size ?: 0 else 0
+    val programadosPorTorneo = remember(jornada?.locales) {
+        jornada?.locales.orEmpty().values.groupingBy { it.torneoId }.eachCount()
     }
 
     CompositionLocalProvider(LocalTorneoColores provides colores, LocalCancha provides cancha) {
@@ -215,7 +223,7 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
                                 slotPedido = slotPedido,
                                 onSlotPedidoAtendido = { slotPedido = null },
                                 onOpenMatch = { partidoAbierto = it },
-                                vm = jornadaVm,
+                                vm = jornadaVm!!,
                             )
                             Seccion.Partidos -> PartidosScreen(
                                 onLogout = onLogout,
@@ -231,6 +239,7 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
                                 vm = viewModel(key = "partidos-${cancha.id}") { PartidosViewModel(cancha) },
                             )
                             Seccion.Jugadores -> JugadoresScreen(onLogout = onLogout)
+                            Seccion.Caja -> CajaScreen(usuario = usuario, onLogout = onLogout)
                             Seccion.Cuenta -> CuentaScreen(usuario = usuario, onLogout = onLogout)
                         }
                     }

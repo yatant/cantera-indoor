@@ -1,0 +1,428 @@
+package com.blacklabs.cantera.admin.ui.caja
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.outlined.DeleteSweep
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.blacklabs.cantera.admin.data.MetodoPago
+import com.blacklabs.cantera.admin.data.Producto
+import com.blacklabs.cantera.admin.data.Usuario
+import com.blacklabs.cantera.admin.data.dinero
+import com.blacklabs.cantera.admin.data.parseCentavos
+import com.blacklabs.cantera.admin.ui.components.AccountMenu
+import com.blacklabs.cantera.admin.ui.components.EmptyState
+import com.blacklabs.cantera.admin.ui.components.LoadingBox
+import com.blacklabs.cantera.admin.ui.components.WidthClass
+import com.blacklabs.cantera.admin.ui.components.widthClassOf
+import com.blacklabs.cantera.admin.ui.theme.TeamNameStyle
+
+/**
+ * Caja del punto de venta: buscar o escanear productos, armar el carrito y cobrar.
+ * Tablet: catálogo y carrito lado a lado. Teléfono: catálogo con barra del carrito abajo.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CajaScreen(
+    usuario: Usuario,
+    onLogout: () -> Unit,
+    vm: CajaViewModel = viewModel(key = "caja-${usuario.uid}") { CajaViewModel(usuario) },
+) {
+    val state by vm.state.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    var texto by rememberSaveable { mutableStateOf("") }
+    var categoria by rememberSaveable { mutableStateOf<String?>(null) }
+    var cobrar by remember { mutableStateOf(false) }
+    var verCarrito by remember { mutableStateOf(false) }
+    val buscador = remember { FocusRequester() }
+
+    LaunchedEffect(Unit) { vm.mensajes.collect { snackbar.showSnackbar(it) } }
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
+        topBar = {
+            TopAppBar(
+                title = { Text("CAJA", style = MaterialTheme.typography.titleLarge.merge(TeamNameStyle)) },
+                actions = {
+                    if (state.sinConexion && !state.cargando) {
+                        Icon(Icons.Default.CloudOff, "Sin conexión", tint = MaterialTheme.colorScheme.error)
+                    }
+                    if (state.turnoTickets > 0) {
+                        Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(horizontal = 12.dp)) {
+                            Text("${state.turnoTickets} VENTAS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(dinero(state.turnoCent), style = MaterialTheme.typography.titleSmall)
+                        }
+                    }
+                    AccountMenu(onLogout)
+                },
+            )
+        },
+    ) { padding ->
+        BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
+            val ancho = widthClassOf(maxWidth) != WidthClass.Compact
+            val panelAncho = if (maxWidth > 1000.dp) 400.dp else 340.dp
+            val catalogo = @Composable { mod: Modifier ->
+                Catalogo(
+                    state = state,
+                    texto = texto,
+                    onTexto = { texto = it },
+                    categoria = categoria,
+                    onCategoria = { categoria = it },
+                    onEnter = { if (vm.enter(texto, categoria)) texto = "" },
+                    onAgregar = vm::agregar,
+                    buscador = buscador,
+                    modifier = mod,
+                )
+            }
+            when {
+                state.cargando -> LoadingBox(message = "Cargando catálogo…")
+                ancho -> Row(Modifier.fillMaxSize()) {
+                    catalogo(Modifier.weight(1f).fillMaxHeight())
+                    VerticalDivider()
+                    PanelCarrito(
+                        state = state,
+                        onCantidad = vm::cambiarCantidad,
+                        onVaciar = vm::vaciar,
+                        onCobrar = { cobrar = true },
+                        modifier = Modifier.width(panelAncho).fillMaxHeight(),
+                    )
+                }
+                else -> Column(Modifier.fillMaxSize()) {
+                    catalogo(Modifier.weight(1f))
+                    BarraCarrito(state, onVer = { verCarrito = true }, onCobrar = { cobrar = true })
+                }
+            }
+        }
+    }
+
+    // Deja el cursor en el buscador para que el lector de códigos escriba ahí
+    LaunchedEffect(state.cargando, cobrar) {
+        if (!state.cargando && !cobrar) runCatching { buscador.requestFocus() }
+    }
+
+    if (verCarrito) {
+        ModalBottomSheet(onDismissRequest = { verCarrito = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+            PanelCarrito(
+                state = state,
+                onCantidad = vm::cambiarCantidad,
+                onVaciar = { vm.vaciar(); verCarrito = false },
+                onCobrar = { verCarrito = false; cobrar = true },
+                modifier = Modifier.fillMaxWidth().height(520.dp).navigationBarsPadding(),
+            )
+        }
+    }
+
+    if (cobrar && state.carrito.isNotEmpty()) {
+        CobrarDialog(
+            totalCent = state.totalCent,
+            cobrando = state.cobrando,
+            onCobrar = { metodo, pagoCon -> vm.cobrar(metodo, pagoCon) { cobrar = false } },
+            onDismiss = { cobrar = false },
+        )
+    }
+}
+
+@Composable
+private fun Catalogo(
+    state: CajaUiState,
+    texto: String,
+    onTexto: (String) -> Unit,
+    categoria: String?,
+    onCategoria: (String?) -> Unit,
+    onEnter: () -> Unit,
+    onAgregar: (Producto) -> Unit,
+    buscador: FocusRequester,
+    modifier: Modifier = Modifier,
+) {
+    val lista = remember(state.productos, texto, categoria) { state.filtrar(texto, categoria) }
+    Column(modifier) {
+        OutlinedTextField(
+            value = texto,
+            onValueChange = onTexto,
+            placeholder = { Text("Buscar o escanear código…") },
+            leadingIcon = { Icon(Icons.Default.QrCodeScanner, null) },
+            trailingIcon = {
+                if (texto.isNotEmpty()) IconButton(onClick = { onTexto("") }) { Icon(Icons.Default.Close, "Borrar búsqueda") }
+            },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { onEnter() }),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).focusRequester(buscador),
+        )
+        if (state.categorias.size > 1) {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                item { FilterChip(selected = categoria == null, onClick = { onCategoria(null) }, label = { Text("Todos") }) }
+                items(state.categorias) { c ->
+                    FilterChip(selected = categoria == c, onClick = { onCategoria(if (categoria == c) null else c) }, label = { Text(c) })
+                }
+            }
+        }
+        when {
+            state.productos.isEmpty() -> EmptyState(
+                Icons.Default.Inventory2,
+                "Aún no hay productos",
+                subtitle = "El administrador los da de alta en la web, en la sección POS → Catálogo.",
+            )
+            lista.isEmpty() -> EmptyState(Icons.Default.Inventory2, "Sin coincidencias")
+            else -> LazyVerticalGrid(
+                columns = GridCells.Adaptive(150.dp),
+                contentPadding = PaddingValues(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                items(lista, key = { it.id }) { p -> ProductoCard(p, onClick = { onAgregar(p) }) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProductoCard(p: Producto, onClick: () -> Unit) {
+    ElevatedCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp).height(92.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Text(p.nombre, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Column {
+                Text(dinero(p.precioCent), style = MaterialTheme.typography.titleLarge)
+                val c = MaterialTheme.colorScheme
+                Text(
+                    when {
+                        p.stock <= 0 -> "SIN STOCK"
+                        else -> "STOCK ${p.stock}"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (p.stockBajo) c.error else c.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PanelCarrito(
+    state: CajaUiState,
+    onCantidad: (String, Long) -> Unit,
+    onVaciar: () -> Unit,
+    onCobrar: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier) {
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("TICKET", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+            if (state.carrito.isNotEmpty()) {
+                TextButton(onClick = onVaciar) {
+                    Icon(Icons.Outlined.DeleteSweep, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Vaciar")
+                }
+            }
+        }
+        if (state.carrito.isEmpty()) {
+            EmptyState(Icons.Default.ShoppingCart, "Ticket vacío", Modifier.weight(1f), subtitle = "Toca un producto o escanea su código.")
+        } else {
+            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(vertical = 4.dp)) {
+                items(state.carrito, key = { it.producto.id }) { l ->
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(l.producto.nombre, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("${dinero(l.producto.precioCent)} c/u", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        FilledTonalIconButton(onClick = { onCantidad(l.producto.id, l.cantidad - 1) }, modifier = Modifier.size(36.dp)) {
+                            Icon(Icons.Default.Remove, "Quitar uno")
+                        }
+                        Text("${l.cantidad}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.width(36.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                        FilledTonalIconButton(onClick = { onCantidad(l.producto.id, l.cantidad + 1) }, modifier = Modifier.size(36.dp)) {
+                            Icon(Icons.Default.Add, "Agregar uno")
+                        }
+                        Text(
+                            dinero(l.subtotalCent),
+                            style = MaterialTheme.typography.titleSmall,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                            modifier = Modifier.width(88.dp),
+                        )
+                    }
+                }
+            }
+        }
+        HorizontalDivider()
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text("TOTAL · ${state.unidades} PZAS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                Text(dinero(state.totalCent), style = MaterialTheme.typography.headlineMedium)
+            }
+            Button(onClick = onCobrar, enabled = state.carrito.isNotEmpty() && !state.cobrando, modifier = Modifier.fillMaxWidth().height(56.dp)) {
+                Text("COBRAR", style = MaterialTheme.typography.titleMedium)
+            }
+        }
+    }
+}
+
+@Composable
+private fun BarraCarrito(state: CajaUiState, onVer: () -> Unit, onCobrar: () -> Unit) {
+    Surface(tonalElevation = 3.dp, shadowElevation = 6.dp) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedButton(onClick = onVer, enabled = state.carrito.isNotEmpty()) {
+                Icon(Icons.Default.ShoppingCart, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("${state.unidades}")
+            }
+            Text(dinero(state.totalCent), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).padding(horizontal = 16.dp))
+            Button(onClick = onCobrar, enabled = state.carrito.isNotEmpty() && !state.cobrando) { Text("COBRAR") }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun CobrarDialog(
+    totalCent: Long,
+    cobrando: Boolean,
+    onCobrar: (MetodoPago, Long?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var metodo by rememberSaveable { mutableStateOf(MetodoPago.Efectivo) }
+    var pagoCon by rememberSaveable { mutableStateOf("") }
+    val pagoCent = parseCentavos(pagoCon)
+    val efectivo = metodo == MetodoPago.Efectivo
+    // En efectivo, sin escribir nada se toma como pago exacto
+    val pagoFinal = if (efectivo) pagoCent ?: totalCent else null
+    val falta = efectivo && pagoCent != null && pagoCent < totalCent
+
+    AlertDialog(
+        onDismissRequest = { if (!cobrando) onDismiss() },
+        title = { Text("Cobrar ${dinero(totalCent)}") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    MetodoPago.entries.forEachIndexed { i, m ->
+                        SegmentedButton(
+                            selected = metodo == m,
+                            onClick = { metodo = m },
+                            shape = SegmentedButtonDefaults.itemShape(i, MetodoPago.entries.size),
+                        ) { Text(m.label, maxLines = 1) }
+                    }
+                }
+                if (efectivo) {
+                    OutlinedTextField(
+                        value = pagoCon,
+                        onValueChange = { pagoCon = it },
+                        label = { Text("Pagó con") },
+                        placeholder = { Text(dinero(totalCent)) },
+                        singleLine = true,
+                        isError = falta || (pagoCon.isNotBlank() && pagoCent == null),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        billetesSugeridos(totalCent).forEach { b ->
+                            OutlinedButton(onClick = { pagoCon = (b / 100).toString() }) { Text(dinero(b)) }
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("CAMBIO", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                        Text(
+                            if (falta) "Falta ${dinero(totalCent - pagoCent!!)}" else dinero((pagoFinal ?: totalCent) - totalCent),
+                            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Black),
+                            color = if (falta) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+                Text(
+                    "Impresión de ticket: pendiente de configurar la impresora.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onCobrar(metodo, pagoFinal) },
+                enabled = !cobrando && !falta && (!efectivo || pagoCon.isBlank() || pagoCent != null),
+            ) { Text(if (cobrando) "Registrando…" else "Confirmar") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !cobrando) { Text("Cancelar") } },
+    )
+}
+
+/** Billetes con los que probablemente pague: los siguientes múltiplos de 50, 100, 200 y 500 por encima del total. */
+internal fun billetesSugeridos(totalCent: Long): List<Long> =
+    listOf(5_000L, 10_000L, 20_000L, 50_000L)
+        .map { b -> ((totalCent + b - 1) / b) * b }
+        .filter { it > totalCent }
+        .distinct()
+        .sorted()
+        .take(4)

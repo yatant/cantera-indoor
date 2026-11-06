@@ -2,7 +2,7 @@
 // Uso, desde la raíz del repo:  cd pruebas-reglas && npm install && npm test
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, updateDoc, deleteDoc, writeBatch, arrayUnion, increment } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc, deleteDoc, writeBatch, arrayUnion, increment, serverTimestamp } from 'firebase/firestore';
 
 const env = await initializeTestEnvironment({
   projectId: 'demo-cantera',
@@ -107,6 +107,78 @@ await caso('otros documentos de resumen quedan cerrados', () => assertFails(setD
 await caso('el árbitro publica el marcador en vivo', () => assertSucceeds(setDoc(doc(db('rafa'), 'en_vivo/f7'), { status: 'live' })));
 await caso('el admin edita torneos', () => assertSucceeds(updateDoc(doc(db('ana'), 'torneos/t1'), { nombre: 'Nuevo nombre' })));
 await caso('un usuario sin perfil no escribe', () => assertFails(setDoc(doc(db('zoe'), 'en_vivo/partido'), { status: 'live' })));
+
+console.log('Punto de venta (POS)');
+await caso('el admin crea un cajero', () => assertSucceeds(setDoc(doc(db('ana'), 'usuarios/caja'), perfil('cajero'))));
+await caso('el cajero cambia su nombre', () => assertSucceeds(updateDoc(doc(db('caja'), 'usuarios/caja'), { nombre: 'Caja 1' })));
+await caso('el cajero no se sube a admin', () => assertFails(updateDoc(doc(db('caja'), 'usuarios/caja'), { rol: 'admin' })));
+await caso('el cajero no edita torneos', () => assertFails(updateDoc(doc(db('caja'), 'torneos/t1'), { games: [] })));
+await caso('el cajero no publica marcador', () => assertFails(setDoc(doc(db('caja'), 'en_vivo/partido'), { status: 'live' })));
+await caso('el cajero no lee fichas de jugadores', () => assertFails(getDoc(doc(db('caja'), 'jugadores/j1'))));
+await caso('el admin crea un producto', () =>
+  assertSucceeds(setDoc(doc(db('ana'), 'pos_productos/coca'), { nombre: 'Coca 600', precioCent: 2000, costoCent: 1200, stock: 10, activo: true })));
+await caso('el cajero lee el catálogo', () => assertSucceeds(getDoc(doc(db('caja'), 'pos_productos/coca'))));
+await caso('sin sesión no se lee el catálogo', () => assertFails(getDoc(doc(db(null), 'pos_productos/coca'))));
+await caso('el árbitro no lee el catálogo', () => assertFails(getDoc(doc(db('rafa'), 'pos_productos/coca'))));
+await caso('el cajero no crea productos', () => assertFails(setDoc(doc(db('caja'), 'pos_productos/x'), { nombre: 'x', stock: 1 })));
+await caso('el cajero no cambia precios', () => assertFails(updateDoc(doc(db('caja'), 'pos_productos/coca'), { precioCent: 1 })));
+await caso('el cajero no sube stock', () => assertFails(updateDoc(doc(db('caja'), 'pos_productos/coca'), { stock: increment(5) })));
+
+const venta = (extra = {}) => ({
+  fecha: serverTimestamp(), dia: '2026-11-06', mes: '2026-11', hora: 13, diaSemana: 5,
+  items: [{ productoId: 'coca', nombre: 'Coca 600', cantidad: 2, precioCent: 2000, costoCent: 1200 }],
+  totalCent: 4000, costoCent: 2400, unidades: 2, metodo: 'efectivo',
+  cajeroId: 'caja', cajeroNombre: 'Caja 1', estado: 'ok', ...extra,
+});
+const suma = (ventaId) => ({ numTickets: increment(1), ventasCent: increment(4000), ultimaVenta: ventaId });
+function batchVenta(uid, ventaId, { v = venta(), dia = suma(ventaId), mes = suma(ventaId), stock = true } = {}) {
+  const d = db(uid); const b = writeBatch(d);
+  b.set(doc(d, `pos_ventas/${ventaId}`), v);
+  if (dia) b.set(doc(d, 'pos_resumen_diario/2026-11-06'), dia, { merge: true });
+  if (mes) b.set(doc(d, 'pos_resumen_mensual/2026-11'), mes, { merge: true });
+  if (stock) b.update(doc(d, 'pos_productos/coca'), { stock: increment(-2) });
+  return b.commit();
+}
+await caso('el cajero registra una venta con sus resúmenes y stock', () => assertSucceeds(batchVenta('caja', 'v1')));
+await caso('una segunda venta también (los resúmenes ya existen)', () => assertSucceeds(batchVenta('caja', 'v2')));
+await caso('el admin también puede cobrar', () => assertSucceeds(batchVenta('ana', 'v3', { v: venta({ cajeroId: 'ana' }) })));
+await caso('venta sin resúmenes se rechaza', () => assertFails(batchVenta('caja', 'v4', { dia: null, mes: null })));
+await caso('venta sin resumen mensual se rechaza', () => assertFails(batchVenta('caja', 'v5', { mes: null })));
+await caso('resumen sin venta se rechaza', async () => {
+  const d = db('caja');
+  await assertFails(setDoc(doc(d, 'pos_resumen_diario/2026-11-06'), suma('fantasma'), { merge: true }));
+});
+await caso('la caja no suma dos tickets de golpe', () =>
+  assertFails(batchVenta('caja', 'v6', { dia: { ...suma('v6'), numTickets: increment(2) } })));
+await caso('la caja no resta tickets', () =>
+  assertFails(batchVenta('caja', 'v7', { dia: { ...suma('v7'), numTickets: increment(-1) } })));
+await caso('venta a nombre de otro cajero se rechaza', () => assertFails(batchVenta('caja', 'v8', { v: venta({ cajeroId: 'ana' }) })));
+await caso('venta ya cancelada se rechaza', () => assertFails(batchVenta('caja', 'v9', { v: venta({ estado: 'cancelada' }) })));
+await caso('venta con fecha inventada se rechaza', () => assertFails(batchVenta('caja', 'v10', { v: venta({ fecha: new Date(2020, 0, 1) }) })));
+await caso('venta con mes que no corresponde al día se rechaza', () => assertFails(batchVenta('caja', 'v11', { v: venta({ mes: '2026-10' }) })));
+await caso('el árbitro no registra ventas', () => assertFails(batchVenta('rafa', 'v12', { v: venta({ cajeroId: 'rafa' }) })));
+await caso('el cajero no lee ventas', () => assertFails(getDoc(doc(db('caja'), 'pos_ventas/v1'))));
+await caso('el cajero no lee resúmenes', () => assertFails(getDoc(doc(db('caja'), 'pos_resumen_diario/2026-11-06'))));
+await caso('el admin lee ventas y resúmenes', async () => {
+  await assertSucceeds(getDoc(doc(db('ana'), 'pos_ventas/v1')));
+  await assertSucceeds(getDoc(doc(db('ana'), 'pos_resumen_mensual/2026-11')));
+});
+await caso('el cajero no cancela ventas', () => assertFails(updateDoc(doc(db('caja'), 'pos_ventas/v1'), { estado: 'cancelada' })));
+await caso('nadie borra ventas', () => assertFails(deleteDoc(doc(db('ana'), 'pos_ventas/v1'))));
+await caso('el admin cancela una venta y resta del resumen', async () => {
+  const d = db('ana'); const b = writeBatch(d);
+  b.update(doc(d, 'pos_ventas/v1'), { estado: 'cancelada', canceladaPor: 'ana', canceladaEn: serverTimestamp() });
+  b.set(doc(d, 'pos_resumen_diario/2026-11-06'), { numTickets: increment(-1), ventasCent: increment(-4000) }, { merge: true });
+  b.update(doc(d, 'pos_productos/coca'), { stock: increment(2) });
+  await assertSucceeds(b.commit());
+});
+await caso('una venta cancelada no se vuelve a cancelar', () =>
+  assertFails(updateDoc(doc(db('ana'), 'pos_ventas/v1'), { estado: 'cancelada', motivoCancelacion: 'x' })));
+await caso('el admin no cambia el total de una venta', () => assertFails(updateDoc(doc(db('ana'), 'pos_ventas/v2'), { totalCent: 1 })));
+await caso('el admin registra una entrada de inventario', () =>
+  assertSucceeds(setDoc(doc(db('ana'), 'pos_movimientos/m1'), { productoId: 'coca', tipo: 'entrada', cantidad: 24 })));
+await caso('el cajero no registra movimientos', () =>
+  assertFails(setDoc(doc(db('caja'), 'pos_movimientos/m2'), { productoId: 'coca', tipo: 'entrada', cantidad: 24 })));
 
 console.log('Cuenta desactivada');
 await caso('el admin desactiva al árbitro', () => assertSucceeds(updateDoc(doc(db('ana'), 'usuarios/rafa'), { activo: false })));

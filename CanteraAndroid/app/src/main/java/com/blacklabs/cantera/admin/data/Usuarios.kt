@@ -4,6 +4,7 @@ package com.blacklabs.cantera.admin.data
 enum class Rol(val value: String, val label: String, val descripcion: String) {
     Admin("admin", "Administrador", "Todo: torneos, jornada, partidos, jugadores y usuarios."),
     Arbitro("arbitro", "Árbitro", "Solo partidos: abrir el marcador, goles, faltas, tarjetas y refuerzos."),
+    Cajero("cajero", "Cajero", "Solo la caja de la tienda: cobrar ventas. No ve torneos, inventario ni estadísticas."),
     ;
 
     companion object {

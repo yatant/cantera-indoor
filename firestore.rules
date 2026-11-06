@@ -3,9 +3,11 @@ rules_version = '2';
 // Cantera Indoor
 // - Lectura pública: la web (public/index.html) y la TV (public/tv.html) leen sin iniciar sesión.
 //   Excepción: las fichas de `jugadores` (con fecha de nacimiento) solo las leen admin y árbitro.
-// - Escritura según el rol del usuario en `usuarios/{uid}` (campo `rol`: "admin" | "arbitro", y `activo`):
+// - Escritura según el rol del usuario en `usuarios/{uid}` (campo `rol`: "admin" | "arbitro" | "cajero", y `activo`):
 //   · admin: todo.
 //   · arbitro: solo lo que hace el marcador de un partido (resultado, estadísticas, refuerzos y TV).
+//   · cajero: solo la caja del punto de venta (POS): leer el catálogo y registrar ventas.
+// - El punto de venta (colecciones `pos_*`) no es público: lo leen solo admin y cajero.
 // - El primer usuario que entra a la app se vuelve administrador: crea a la vez su perfil y
 //   `sistema/config`. Una vez que existe `sistema/config`, solo un admin puede crear usuarios.
 service cloud.firestore {
@@ -35,6 +37,10 @@ service cloud.firestore {
       return tieneRol(['admin', 'arbitro']);
     }
 
+    function puedeVender() {
+      return tieneRol(['admin', 'cajero']);
+    }
+
     function soloCambia(campos) {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(campos);
     }
@@ -43,7 +49,7 @@ service cloud.firestore {
       return d.keys().hasAll(['email', 'nombre', 'rol', 'activo'])
         && d.email is string
         && d.nombre is string && d.nombre.size() <= 60
-        && d.rol in ['admin', 'arbitro']
+        && d.rol in ['admin', 'arbitro', 'cajero']
         && d.activo is bool;
     }
 
@@ -122,10 +128,90 @@ service cloud.firestore {
         && (
           (esAdmin() && (request.auth.uid != uid
                          || (request.resource.data.rol == 'admin' && request.resource.data.activo == true)))
-          || (request.auth.uid == uid && puedeArbitrar() && soloCambia(['nombre']))
+          || (request.auth.uid == uid && tieneRol(['admin', 'arbitro', 'cajero']) && soloCambia(['nombre']))
         );
 
       allow delete: if esAdmin() && request.auth.uid != uid;
+    }
+
+    // ---------------- Punto de venta (POS) ----------------
+    // Ver POS.md. Los importes van en centavos (enteros) para que las sumas no
+    // acumulen errores de decimales.
+
+    function rutaPos(coleccion, id) {
+      return /databases/$(database)/documents/$(coleccion)/$(id);
+    }
+
+    function ventaValida(d, ventaId) {
+      return d.keys().hasAll(['fecha', 'dia', 'mes', 'hora', 'diaSemana', 'items', 'totalCent', 'costoCent',
+                              'unidades', 'metodo', 'cajeroId', 'cajeroNombre', 'estado'])
+        && d.fecha == request.time
+        && d.dia is string && d.dia.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && d.mes == d.dia[0:7]
+        && d.hora is int && d.hora >= 0 && d.hora <= 23
+        && d.diaSemana is int && d.diaSemana >= 0 && d.diaSemana <= 6
+        && d.items is list && d.items.size() > 0 && d.items.size() <= 200
+        && d.totalCent is int && d.totalCent >= 0
+        && d.costoCent is int && d.costoCent >= 0
+        && d.unidades is int && d.unidades > 0
+        && d.metodo in ['efectivo', 'tarjeta', 'transferencia']
+        && d.cajeroId == request.auth.uid
+        && d.estado == 'ok'
+        // Se registra junto con sus dos resúmenes (en el mismo batch): ambos apuntan a esta venta.
+        && getAfter(rutaPos('pos_resumen_diario', d.dia)).data.ultimaVenta == ventaId
+        && getAfter(rutaPos('pos_resumen_mensual', d.mes)).data.ultimaVenta == ventaId;
+    }
+
+    /**
+     * Lo que la caja puede hacer en un resumen: sumar exactamente un ticket, junto con la venta que
+     * lo origina (`ultimaVenta`, que debe existir al terminar el batch). El admin además resta al cancelar.
+     */
+    function cajaSumaUnTicket() {
+      return request.resource.data.numTickets == (resource == null ? 0 : resource.data.numTickets) + 1
+        && request.resource.data.ultimaVenta is string
+        && existsAfter(rutaPos('pos_ventas', request.resource.data.ultimaVenta));
+    }
+
+    // Catálogo: nombre, código de barras, categoría, precio, costo, stock.
+    // La caja solo descuenta stock al vender; el resto lo edita el admin desde la web (pos/).
+    match /pos_productos/{productoId} {
+      allow read: if puedeVender();
+      allow create, delete: if esAdmin();
+      allow update: if esAdmin()
+        || (puedeVender() && soloCambia(['stock'])
+            && request.resource.data.stock is int
+            && request.resource.data.stock < resource.data.stock);
+    }
+
+    // Una venta por documento (el ticket completo). Solo se crean; cancelar es cosa del admin
+    // (se marcan como canceladas, no se borran).
+    match /pos_ventas/{ventaId} {
+      allow read: if esAdmin();
+      allow create: if puedeVender() && ventaValida(request.resource.data, ventaId);
+      allow update: if esAdmin()
+        && soloCambia(['estado', 'canceladaPor', 'canceladaEn', 'motivoCancelacion'])
+        && resource.data.estado == 'ok'
+        && request.resource.data.estado == 'cancelada';
+      allow delete: if false;
+    }
+
+    // Resúmenes (totales ya sumados) para las estadísticas: uno por día y uno por mes.
+    match /pos_resumen_diario/{dia} {
+      allow read: if esAdmin();
+      allow create, update: if esAdmin() || (puedeVender() && cajaSumaUnTicket());
+      allow delete: if false;
+    }
+
+    match /pos_resumen_mensual/{mes} {
+      allow read: if esAdmin();
+      allow create, update: if esAdmin() || (puedeVender() && cajaSumaUnTicket());
+      allow delete: if false;
+    }
+
+    // Entradas, ajustes y mermas de inventario (historial de cambios de stock hechos por el admin).
+    match /pos_movimientos/{movId} {
+      allow read, create: if esAdmin();
+      allow update, delete: if false;
     }
 
     // Cualquier otra colección (incluida la antigua `admins`) queda cerrada.

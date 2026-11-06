@@ -14,7 +14,7 @@ const firebaseConfig = {
     measurementId: "G-JTHGYSX76M",
 };
 
-const app = initializeApp(firebaseConfig);
+export const app = initializeApp(firebaseConfig);
 
 // Firestore: torneos, jornadas, jugadores y el marcador en vivo (en_vivo/partido).
 // (El marcador vivía antes en Realtime Database, que ya no se usa.)
