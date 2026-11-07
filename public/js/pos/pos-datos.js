@@ -161,7 +161,7 @@ export async function cancelarVenta(ventaId, motivo, usuario) {
         tx.set(resumenRef('mensual', v.mes), incrementos({ ...deltasVenta(v, -1, true), ...cancelacion }), { merge: true });
         const porProducto = {};
         for (const it of v.items) porProducto[it.productoId] = (porProducto[it.productoId] || 0) + it.cantidad;
-        for (const [id, cant] of Object.entries(porProducto)) tx.update(doc(productosRef, id), { stock: increment(cant) });
+        for (const [id, cant] of Object.entries(porProducto)) tx.update(doc(productosRef, id), { stock: increment(cant), vendidos: increment(-cant) });
         const hora = (v.fechaLocal || '').slice(11, 16);
         bitacora(tx, usuario, 'venta_cancelada',
             `Ticket ${ventaId.slice(0, 8)} de ${v.cajeroNombre} por ${dineroTxt(v.totalCent)} (${v.dia} ${hora})${conMotivo(motivo)}`, 'pos_ventas/' + ventaId);

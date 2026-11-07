@@ -13,7 +13,7 @@ Todos los importes van en **centavos** (enteros): $25.50 se guarda como `2550`. 
 
 | Colección | Un documento por | Contenido |
 |---|---|---|
-| `pos_productos/{id}` | producto | `nombre`, `codigo` (barras), `categoria`, `precioCent`, `costoCent`, `stock`, `stockMinimo`, `activo` |
+| `pos_productos/{id}` | producto | `nombre`, `codigo` (barras), `categoria`, `precioCent`, `costoCent`, `stock`, `stockMinimo`, `activo`, `vendidos` (piezas vendidas en la caja, para ordenar los más vendidos) |
 | `pos_ventas/{id}` | venta (ticket) | `fecha` (servidor), `fechaLocal`, `dia`, `mes`, `hora`, `diaSemana`, `items[]`, `totalCent`, `costoCent`, `unidades`, `metodo`, `cajeroId`, `cajeroNombre`, `estado` (`ok`/`cancelada`), `pagoConCent`, `cambioCent`, `turnoId` |
 | `pos_resumen_diario/{2026-11-06}` | día | totales del día (ver abajo) |
 | `pos_resumen_mensual/{2026-11}` | mes | totales del mes, más `dias`, `diasSemana` y `diaHora` |
@@ -94,6 +94,13 @@ Cálculos en `data/Gastos.kt` (`ResumenGastos`), con pruebas en `GastosTest.kt`.
 ## Sin conexión
 
 La caja guarda la venta en el dispositivo aunque no haya internet y la sube sola al volver la conexión ("guardada sin conexión; se subirá sola"). El catálogo también se sirve de la copia local.
+
+## Más vendidos en la caja
+
+Con más de 20 productos activos, la caja abre en **Más vendidos**: los 20 con más piezas vendidas (`MasVendidos` en `data/Pos.kt`, pruebas en `MasVendidosTest`). El chip **Todos** muestra el catálogo completo y cada categoría tiene el suyo. Escribir o escanear busca siempre en todo el catálogo (o en la categoría elegida).
+
+- Cada venta suma a `vendidos` en la misma escritura que baja el stock (sin costo extra); cancelar una venta lo resta (app y web). Las reglas solo dejan a la caja subir `vendidos` exactamente lo que bajó el stock.
+- La primera vez que un **admin** abre la caja y ningún producto tiene `vendidos`, se llena con las piezas de los resúmenes de los últimos 3 meses (3 lecturas + 1 escritura por producto). El cajero no puede hacerlo porque no lee los resúmenes.
 
 ## Pendiente
 

@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudOff
@@ -247,12 +248,30 @@ private fun Catalogo(
             keyboardActions = KeyboardActions(onDone = { onEnter() }),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).focusRequester(buscador),
         )
-        if (state.categorias.size > 1) {
+        if (state.categorias.size > 1 || state.usaMasVendidos) {
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                item { FilterChip(selected = categoria == null, onClick = { onCategoria(null) }, label = { Text("Todos") }) }
+                if (state.usaMasVendidos) {
+                    item {
+                        FilterChip(
+                            selected = categoria == null,
+                            onClick = { onCategoria(null) },
+                            label = { Text("Más vendidos") },
+                            leadingIcon = { Icon(Icons.Default.Star, null, Modifier.size(18.dp)) },
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = categoria == CajaUiState.TODOS,
+                            onClick = { onCategoria(CajaUiState.TODOS) },
+                            label = { Text("Todos (${state.productos.size})") },
+                        )
+                    }
+                } else {
+                    item { FilterChip(selected = categoria == null, onClick = { onCategoria(null) }, label = { Text("Todos") }) }
+                }
                 items(state.categorias) { c ->
                     FilterChip(selected = categoria == c, onClick = { onCategoria(if (categoria == c) null else c) }, label = { Text(c) })
                 }

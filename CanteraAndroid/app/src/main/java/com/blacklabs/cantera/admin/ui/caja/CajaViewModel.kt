@@ -2,6 +2,7 @@ package com.blacklabs.cantera.admin.ui.caja
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.blacklabs.cantera.admin.data.MasVendidos
 import com.blacklabs.cantera.admin.data.CategoriaGasto
 import com.blacklabs.cantera.admin.data.CorteCaja
 import com.blacklabs.cantera.admin.data.Gasto
@@ -62,13 +63,26 @@ data class CajaUiState(
     val unidades get() = carrito.sumOf { it.cantidad }
     val categorias get() = productos.map { it.categoria }.distinct().sorted()
 
-    /** Búsqueda por nombre (sin acentos ni mayúsculas) o por código de barras. */
+    /** Con pocos productos se muestran todos; con más, la caja abre en los más vendidos. */
+    val usaMasVendidos get() = productos.size > MasVendidos.CUANTOS
+
+    /**
+     * Lo que muestra la caja. [categoria] null = más vendidos (o todos si son pocos), [TODOS] = todo el
+     * catálogo, otro = esa categoría. Al escribir o escanear se busca en todo el catálogo (o en la
+     * categoría elegida), por nombre sin acentos ni mayúsculas o por código de barras.
+     */
     fun filtrar(texto: String, categoria: String?): List<Producto> {
         val q = normalizarNombre(texto)
+        if (q.isEmpty() && categoria == null) return if (usaMasVendidos) MasVendidos.de(productos) else productos
         return productos.filter { p ->
-            (categoria == null || p.categoria == categoria) &&
+            (categoria == null || categoria == TODOS || p.categoria == categoria) &&
                 (q.isEmpty() || normalizarNombre(p.nombre).contains(q) || p.codigo.contains(texto.trim()))
         }
+    }
+
+    companion object {
+        /** Valor de categoría para "Todos" (null es "Más vendidos"). */
+        const val TODOS = "\u0000todos"
     }
 }
 
@@ -121,6 +135,16 @@ class CajaViewModel(
                         // Si cambia un precio en la web, el carrito usa el nuevo; si se desactiva un producto, sale del carrito
                         val activos = cat.productos.filter { it.activo }
                         val porId = activos.associateBy { it.id }
+                        // Primera vez con el contador: el admin lo llena con las ventas recientes (los resúmenes son suyos)
+                        if (usuario.esAdmin && cat.delServidor && !inicializandoVendidos && activos.isNotEmpty() &&
+                            activos.none { it.vendidos != null }
+                        ) {
+                            inicializandoVendidos = true
+                            viewModelScope.launch {
+                                runCatching { repo.inicializarVendidos(activos) }
+                                    .onFailure { e -> _mensajes.emit("No se pudieron ordenar los más vendidos: ${mensajeDeError(e)}") }
+                            }
+                        }
                         s.copy(
                             cargando = false,
                             sinConexion = !cat.delServidor,
@@ -131,6 +155,8 @@ class CajaViewModel(
                 }
         }
     }
+
+    private var inicializandoVendidos = false
 
     fun agregar(p: Producto) = _state.update { s ->
         val existe = s.carrito.any { it.producto.id == p.id }
