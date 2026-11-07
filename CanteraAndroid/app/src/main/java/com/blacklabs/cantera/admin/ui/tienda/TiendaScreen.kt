@@ -15,11 +15,11 @@ import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryScrollableTabRow
+import androidx.compose.material3.HorizontalDivider
+import com.blacklabs.cantera.admin.ui.components.PestanasPildora
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -72,16 +72,14 @@ fun TiendaScreen(usuario: Usuario, onLogout: () -> Unit) {
                     actions = { AccountMenu(onLogout) },
                 )
                 if (pestanas.size > 1) {
-                    PrimaryScrollableTabRow(selectedTabIndex = pestanas.indexOf(pestana), edgePadding = 8.dp) {
-                        pestanas.forEach { p ->
-                            Tab(
-                                selected = p == pestana,
-                                onClick = { guardada = p },
-                                text = { Text(p.label) },
-                                icon = { Icon(p.icon, null) },
-                            )
-                        }
-                    }
+                    PestanasPildora(
+                        opciones = pestanas,
+                        seleccionada = pestana,
+                        onSelect = { guardada = it },
+                        etiqueta = { it.label },
+                        icono = { it.icon },
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                 }
             }
         },

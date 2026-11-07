@@ -24,12 +24,12 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryTabRow
+import com.blacklabs.cantera.admin.ui.components.PestanasPildora
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -96,11 +96,14 @@ fun CobrosScreen(
                     title = { Text("COBROS", style = MaterialTheme.typography.titleLarge.merge(TeamNameStyle)) },
                     actions = { AccountMenu(onLogout) },
                 )
-                PrimaryTabRow(selectedTabIndex = pestana.ordinal) {
-                    PestanaCobros.entries.forEach { p ->
-                        Tab(selected = p == pestana, onClick = { pestana = p }, text = { Text(p.label) }, icon = { Icon(p.icon, null) })
-                    }
-                }
+                PestanasPildora(
+                    opciones = PestanaCobros.entries,
+                    seleccionada = pestana,
+                    onSelect = { pestana = it },
+                    etiqueta = { it.label },
+                    icono = { it.icon },
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                 AvisoTurno(state, usuario)
             }
         },
