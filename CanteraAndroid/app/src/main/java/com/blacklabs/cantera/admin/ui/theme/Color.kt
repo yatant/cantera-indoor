@@ -29,6 +29,8 @@ val ErrorOscuro = Color(0xFFFFB4AB)
 
 val Emerald500 = Color(0xFF10B981)
 val Emerald100 = Color(0xFFD1FAE5)
+/** Texto sobre Emerald100 (estado "pagado" / "activo"). */
+val Emerald700 = Color(0xFF047857)
 val Amber400 = Color(0xFFFBBF24)
 val Amber500 = Color(0xFFF59E0B)
 val Amber100 = Color(0xFFFEF3C7)

@@ -30,8 +30,6 @@ import com.blacklabs.cantera.admin.ui.theme.Neutral300
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
@@ -44,6 +42,9 @@ import androidx.compose.ui.unit.dp
 import com.blacklabs.cantera.admin.ui.theme.Red500
 import com.blacklabs.cantera.admin.ui.theme.TeamNameStyle
 import com.blacklabs.cantera.admin.ui.theme.Yellow400
+import com.blacklabs.cantera.admin.ui.components.AltoBotonGrande
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 @Composable
 internal fun ListaJugadores(
@@ -96,7 +97,7 @@ internal fun ListaJugadores(
         item {
             OutlinedButton(
                 onClick = onAgregar,
-                modifier = Modifier.fillMaxWidth().height(56.dp).padding(top = 4.dp),
+                modifier = Modifier.fillMaxWidth().height(AltoBotonGrande).padding(top = 4.dp),
             ) {
                 Icon(Icons.Default.PersonAdd, null, Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))

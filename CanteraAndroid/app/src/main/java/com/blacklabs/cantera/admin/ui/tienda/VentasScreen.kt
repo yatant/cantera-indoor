@@ -12,15 +12,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.ChevronLeft
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -34,11 +31,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextDecoration
@@ -59,6 +54,9 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import com.blacklabs.cantera.admin.ui.components.NavegadorPeriodo
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 /** Tickets de un día: detalle y cancelación. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -79,19 +77,17 @@ fun VentasContenido(
 
     MaxWidth(max = 900.dp, modifier = modifier) {
         Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                FilledTonalIconButton(onClick = { vm.elegirDia(state.dia.minusDays(1)) }) { Icon(Icons.Default.ChevronLeft, "Día anterior") }
-                TextButton(onClick = { calendario = true }, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Default.CalendarMonth, null)
-                    Text(
-                        "  " + state.dia.format(DateTimeFormatter.ofPattern("EEE d 'de' MMMM", Locale.forLanguageTag("es-MX"))).replaceFirstChar { it.uppercase() },
-                        maxLines = 1,
-                    )
-                }
-                FilledTonalIconButton(onClick = { vm.elegirDia(state.dia.plusDays(1)) }, enabled = state.dia < hoy) {
-                    Icon(Icons.Default.ChevronRight, "Día siguiente")
-                }
-            }
+            NavegadorPeriodo(
+                etiqueta = state.dia.format(DateTimeFormatter.ofPattern("EEE d 'de' MMMM", Locale.forLanguageTag("es-MX"))).replaceFirstChar { it.uppercase() },
+                onAnterior = { vm.elegirDia(state.dia.minusDays(1)) },
+                onSiguiente = { vm.elegirDia(state.dia.plusDays(1)) },
+                siguienteHabilitado = state.dia < hoy,
+                descripcionAnterior = "Día anterior",
+                descripcionSiguiente = "Día siguiente",
+                onEtiqueta = { calendario = true },
+                iconoEtiqueta = Icons.Default.CalendarMonth,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
             if (state.ventas.isNotEmpty()) {
                 Text(
                     "${state.ventas.count { !it.cancelada }} TICKETS${if (state.hayMas) "+" else ""} · ${dinero(state.totalDia)}",

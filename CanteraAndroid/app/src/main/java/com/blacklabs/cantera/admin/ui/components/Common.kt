@@ -24,16 +24,12 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -45,10 +41,13 @@ import com.blacklabs.cantera.admin.data.TorneoStatus
 import com.blacklabs.cantera.admin.ui.theme.Amber100
 import com.blacklabs.cantera.admin.ui.theme.Amber900
 import com.blacklabs.cantera.admin.ui.theme.Emerald100
+import com.blacklabs.cantera.admin.ui.theme.Emerald700
 import com.blacklabs.cantera.admin.ui.theme.Neutral200
 import com.blacklabs.cantera.admin.ui.theme.Neutral700
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 /** Tamaño de ancho disponible. Se calcula con BoxWithConstraints para que funcione también dentro de paneles. */
 enum class WidthClass { Compact, Medium, Expanded }
@@ -63,7 +62,7 @@ fun widthClassOf(width: Dp): WidthClass = when {
 fun StatusChip(status: TorneoStatus, modifier: Modifier = Modifier) {
     val (bg, fg) = when (status) {
         TorneoStatus.Liguilla -> Amber100 to Amber900
-        TorneoStatus.Activo -> Emerald100 to Color(0xFF047857)
+        TorneoStatus.Activo -> Emerald100 to Emerald700
         TorneoStatus.Inactivo -> Neutral200 to Neutral700
     }
     Pill(text = status.label, background = bg, content = fg, modifier = modifier)
@@ -145,25 +144,6 @@ fun LoadingBox(modifier: Modifier = Modifier, message: String = "Sincronizando b
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 16.dp),
         )
-    }
-}
-
-/** Pestañas de días de la semana (Lunes … Sábado). */
-@Composable
-fun DayTabs(dias: List<String>, seleccionado: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
-    PrimaryScrollableTabRow(
-        selectedTabIndex = dias.indexOf(seleccionado).coerceAtLeast(0),
-        edgePadding = 16.dp,
-        modifier = modifier.fillMaxWidth(),
-        containerColor = MaterialTheme.colorScheme.surface,
-    ) {
-        dias.forEach { dia ->
-            Tab(
-                selected = dia == seleccionado,
-                onClick = { onSelect(dia) },
-                text = { Text(dia.uppercase(), style = MaterialTheme.typography.labelLarge) },
-            )
-        }
     }
 }
 

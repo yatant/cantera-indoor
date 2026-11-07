@@ -38,15 +38,12 @@ import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.layout.AnimatedPane
@@ -56,14 +53,11 @@ import androidx.compose.material3.adaptive.navigation.NavigableListDetailPaneSca
 import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -78,6 +72,11 @@ import com.blacklabs.cantera.admin.ui.components.LoadingBox
 import com.blacklabs.cantera.admin.ui.components.StatusChip
 import com.blacklabs.cantera.admin.ui.theme.TeamNameStyle
 import kotlinx.coroutines.launch
+import com.blacklabs.cantera.admin.ui.components.ChipFiltro
+import com.blacklabs.cantera.admin.ui.components.BotonFlotante
+import com.blacklabs.cantera.admin.ui.components.BarraSuperior
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 private const val NUEVO = "__nuevo__"
 
@@ -207,23 +206,14 @@ private fun TorneosList(
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text("TORNEOS", style = MaterialTheme.typography.headlineSmall)
-                        Text(
-                            "Categorías y plantillas",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                },
-                actions = { AccountMenu(onLogout) },
+            BarraSuperior(
+                titulo = "Torneos",
+                subtitulo = "Categorías y plantillas",
                 scrollBehavior = scrollBehavior,
-            )
+            ) { AccountMenu(onLogout) }
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
+            BotonFlotante(
                 onClick = onNew,
                 icon = { Icon(Icons.Default.Add, null) },
                 text = { Text("Nuevo torneo") },
@@ -245,7 +235,7 @@ private fun TorneosList(
             ) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
+                        ChipFiltro(
                             selected = state.mostrarInactivos,
                             onClick = onToggleInactivos,
                             label = { Text("Mostrar inactivos") },

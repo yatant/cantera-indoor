@@ -28,15 +28,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -46,6 +43,11 @@ import com.blacklabs.cantera.admin.data.CorteCaja
 import com.blacklabs.cantera.admin.data.dinero
 import com.blacklabs.cantera.admin.data.parseCentavos
 import com.blacklabs.cantera.admin.ui.theme.Emerald500
+import com.blacklabs.cantera.admin.ui.components.ChipFiltro
+import com.blacklabs.cantera.admin.ui.components.AltoBotonGrande
+import com.blacklabs.cantera.admin.ui.theme.Amber500
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 /** Sin turno abierto no se cobra: el cajero lo abre con el efectivo con que empieza la caja. */
 @Composable
@@ -76,7 +78,7 @@ internal fun AbrirTurnoPanel(abriendo: Boolean, onAbrir: (Long) -> Unit, modifie
                 Button(
                     onClick = { fondoCent?.let(onAbrir) },
                     enabled = fondoCent != null && !abriendo,
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    modifier = Modifier.fillMaxWidth().height(AltoBotonGrande),
                 ) { Text(if (abriendo) "Abriendo…" else "Abrir turno con ${dinero(fondoCent ?: 0)}") }
             }
         }
@@ -155,7 +157,7 @@ internal fun CorteDialog(
                         val dif = corte.diferencia(contadoCent)
                         val color = when {
                             dif == 0L -> Emerald500
-                            dif > 0 -> Color(0xFFF59E0B)
+                            dif > 0 -> Amber500
                             else -> MaterialTheme.colorScheme.error
                         }
                         Text(
@@ -248,7 +250,7 @@ internal fun SalidaDialog(
                 )
                 androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     CategoriaGasto.entries.filterNot { it.soloAdmin }.forEach { c ->
-                        androidx.compose.material3.FilterChip(selected = categoria == c, onClick = { categoria = c }, label = { Text(c.label) })
+                        ChipFiltro(selected = categoria == c, onClick = { categoria = c }, label = { Text(c.label) })
                     }
                 }
                 OutlinedTextField(

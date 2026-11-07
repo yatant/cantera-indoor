@@ -73,6 +73,7 @@ domain/         Lógica pura sin Firebase ni Android → fácil de probar
 - **Archivos de menos de ~500 líneas.** Si una pantalla crece, pártela en sub-composables por sección en archivos aparte (hoy `TorneoEditor.kt`, `JornadaScreen.kt` y `MatchScreen.kt` son candidatos).
 - Soporta teléfono y tablet (Material 3 Adaptive): prueba ambos tamaños al cambiar una pantalla.
 - Reutiliza `ui/components/Common.kt` y el tema (`ui/theme/`); no pongas colores en duro.
+- Controles comunes en `ui/components/Diseno.kt`: `BarraSuperior`, `PestanasPildora`, `ControlSegmentado` (1 de 2–4 opciones), `ChipFiltro`, `ChipAccion`, `NavegadorPeriodo`, `BotonFlotante` y `AltoBotonGrande`. No uses `TopAppBar`, `FilterChip`, `SegmentedButton` ni `ExtendedFloatingActionButton` directamente. Lo elegido va en `inverseSurface`; el rojo de marca es solo para acciones.
 - Avisa antes de salir con cambios sin guardar en editores.
 
 ### Roles en la UI

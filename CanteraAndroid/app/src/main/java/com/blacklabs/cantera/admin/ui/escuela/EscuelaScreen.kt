@@ -3,7 +3,6 @@ package com.blacklabs.cantera.admin.ui.escuela
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -20,8 +19,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.ChevronLeft
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PersonAdd
@@ -34,9 +31,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -46,21 +40,15 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -86,10 +74,17 @@ import com.blacklabs.cantera.admin.ui.theme.Amber100
 import com.blacklabs.cantera.admin.ui.theme.Amber900
 import com.blacklabs.cantera.admin.ui.theme.Emerald100
 import com.blacklabs.cantera.admin.ui.theme.TeamNameStyle
-import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import com.blacklabs.cantera.admin.ui.components.ChipFiltro
+import com.blacklabs.cantera.admin.ui.components.BotonFlotante
+import com.blacklabs.cantera.admin.ui.theme.Emerald700
+import com.blacklabs.cantera.admin.ui.components.BarraSuperior
+import com.blacklabs.cantera.admin.ui.components.NavegadorPeriodo
+import com.blacklabs.cantera.admin.ui.components.ControlSegmentado
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 private val ES = Locale.forLanguageTag("es-MX")
 
@@ -135,17 +130,14 @@ fun EscuelaScreen(
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            TopAppBar(
-                title = { Text("ESCUELA", style = MaterialTheme.typography.titleLarge.merge(TeamNameStyle)) },
-                actions = {
-                    IconButton(onClick = ::compartirPendientes, enabled = state.faltan.isNotEmpty()) { Icon(Icons.Default.Share, "Compartir lista de pendientes") }
-                    IconButton(onClick = { vm.limpiarError(); config = true }) { Icon(Icons.Default.Settings, "Cuota y día límite") }
-                    AccountMenu(onLogout)
-                },
-            )
+            BarraSuperior(titulo = "Escuela") {
+                IconButton(onClick = ::compartirPendientes, enabled = state.faltan.isNotEmpty()) { Icon(Icons.Default.Share, "Compartir lista de pendientes") }
+                IconButton(onClick = { vm.limpiarError(); config = true }) { Icon(Icons.Default.Settings, "Cuota y día límite") }
+                AccountMenu(onLogout)
+            }
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
+            BotonFlotante(
                 onClick = { vm.limpiarError(); editar = Alumno("", "", 0, YearMonth.now().toString()) },
                 icon = { Icon(Icons.Default.PersonAdd, null) },
                 text = { Text("Inscribir") },
@@ -159,16 +151,14 @@ fun EscuelaScreen(
             }
             LazyColumn(contentPadding = PaddingValues(bottom = 96.dp), modifier = Modifier.fillMaxSize()) {
                 item {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        FilledTonalIconButton(onClick = { vm.moverMes(-1) }) { Icon(Icons.Default.ChevronLeft, "Mes anterior") }
-                        Text(
-                            nombreMes(state.mes).replaceFirstChar { it.uppercase() },
-                            style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier.weight(1f),
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                        )
-                        FilledTonalIconButton(onClick = { vm.moverMes(1) }) { Icon(Icons.Default.ChevronRight, "Mes siguiente") }
-                    }
+                    NavegadorPeriodo(
+                        etiqueta = nombreMes(state.mes).replaceFirstChar { it.uppercase() },
+                        onAnterior = { vm.moverMes(-1) },
+                        onSiguiente = { vm.moverMes(1) },
+                        descripcionAnterior = "Mes anterior",
+                        descripcionSiguiente = "Mes siguiente",
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
                 }
                 item { Resumen(state) }
                 item {
@@ -180,7 +170,7 @@ fun EscuelaScreen(
                                 FiltroEscuela.Todos -> state.inscritos.size
                                 FiltroEscuela.Bajas -> state.alumnos.count { !it.activo }
                             }
-                            FilterChip(selected = filtro == f, onClick = { filtro = f }, label = { Text("${f.label} ($n)") })
+                            ChipFiltro(selected = filtro == f, onClick = { filtro = f }, label = { Text("${f.label} ($n)") })
                         }
                     }
                 }
@@ -289,7 +279,7 @@ private fun Resumen(state: EscuelaUiState) {
 private fun EstadoPill(estado: EstadoPago) {
     val c = MaterialTheme.colorScheme
     when (estado) {
-        EstadoPago.Pagado -> Pill("Pagado", Emerald100, androidx.compose.ui.graphics.Color(0xFF047857))
+        EstadoPago.Pagado -> Pill("Pagado", Emerald100, Emerald700)
         EstadoPago.Pendiente -> Pill("Pendiente", Amber100, Amber900)
         EstadoPago.Vencido -> Pill("Vencido", c.errorContainer, c.onErrorContainer)
         EstadoPago.NoAplica -> Pill("Baja", c.surfaceContainerHighest, c.onSurfaceVariant)
@@ -438,13 +428,7 @@ private fun PagoDialog(
                     monto, { monto = it }, label = { Text("Monto") }, prefix = { Text("$") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth(),
                 )
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    MetodoPago.entries.forEachIndexed { i, m ->
-                        SegmentedButton(selected = m == metodo, onClick = { metodo = m }, shape = SegmentedButtonDefaults.itemShape(i, MetodoPago.entries.size)) {
-                            Text(m.label, maxLines = 1)
-                        }
-                    }
-                }
+                ControlSegmentado(MetodoPago.entries, metodo, { metodo = it }, { it.label })
                 OutlinedTextField(nota, { nota = it }, label = { Text("Nota (opcional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
@@ -494,7 +478,7 @@ private fun AlumnoDialog(alumno: Alumno, guardando: Boolean, error: String?, onG
                 Text("SE LE COBRA DESDE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val opciones = (listOf(alta) + (-2L..1L).map { actual.plusMonths(it).toString() }).distinct().sorted()
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(opciones) { m -> FilterChip(selected = alta == m, onClick = { alta = m }, label = { Text(mesCorto(m)) }) }
+                    items(opciones) { m -> ChipFiltro(selected = alta == m, onClick = { alta = m }, label = { Text(mesCorto(m)) }) }
                 }
                 if (!nuevo) {
                     Row(verticalAlignment = Alignment.CenterVertically) {

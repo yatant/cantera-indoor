@@ -10,20 +10,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronLeft
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -47,6 +41,8 @@ import kotlinx.coroutines.launch
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import com.blacklabs.cantera.admin.ui.components.NavegadorPeriodo
+import androidx.compose.runtime.getValue
 
 data class ResultadosUiState(
     val mes: YearMonth = YearMonth.now(),
@@ -112,14 +108,15 @@ fun ResultadosContenido(modifier: Modifier = Modifier, vm: ResultadosViewModel =
         modifier = modifier.fillMaxSize(),
     ) {
         item {
-            Row(Modifier.widthIn(max = 720.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                FilledTonalIconButton(onClick = { vm.moverMes(-1) }) { Icon(Icons.Default.ChevronLeft, "Mes anterior") }
-                Text(
-                    state.mes.format(DateTimeFormatter.ofPattern("MMMM yyyy", ES)).replaceFirstChar { it.uppercase() },
-                    style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center, modifier = Modifier.weight(1f),
-                )
-                FilledTonalIconButton(onClick = { vm.moverMes(1) }, enabled = state.mes != YearMonth.now()) { Icon(Icons.Default.ChevronRight, "Mes siguiente") }
-            }
+            NavegadorPeriodo(
+                etiqueta = state.mes.format(DateTimeFormatter.ofPattern("MMMM yyyy", ES)).replaceFirstChar { it.uppercase() },
+                onAnterior = { vm.moverMes(-1) },
+                onSiguiente = { vm.moverMes(1) },
+                siguienteHabilitado = state.mes != YearMonth.now(),
+                descripcionAnterior = "Mes anterior",
+                descripcionSiguiente = "Mes siguiente",
+                modifier = Modifier.widthIn(max = 720.dp),
+            )
         }
         val r = state.resultado
         when {

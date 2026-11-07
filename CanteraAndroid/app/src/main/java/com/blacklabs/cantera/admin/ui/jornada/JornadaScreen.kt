@@ -35,9 +35,6 @@ import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -48,18 +45,14 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -77,6 +70,11 @@ import com.blacklabs.cantera.admin.ui.components.TorneoDot
 import com.blacklabs.cantera.admin.ui.components.WidthClass
 import com.blacklabs.cantera.admin.ui.components.widthClassOf
 import com.blacklabs.cantera.admin.ui.theme.torneoColor
+import com.blacklabs.cantera.admin.ui.components.ChipFiltro
+import com.blacklabs.cantera.admin.ui.components.BotonFlotante
+import com.blacklabs.cantera.admin.ui.components.BarraSuperior
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 /**
  * Programación de la semana.
@@ -134,55 +132,44 @@ fun JornadaScreen(
         Scaffold(
             snackbarHost = { SnackbarHost(snackbar) },
             topBar = {
-                TopAppBar(
-                    title = {
-                        Column {
-                            Text("JORNADA", style = MaterialTheme.typography.headlineSmall)
-                            Text(
-                                "Semana ${state.semanaId}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                BarraSuperior(
+                    titulo = "Jornada",
+                    subtitulo = "Semana ${state.semanaId}",
+                ) {
+                    if (widthClass != WidthClass.Expanded) {
+                        IconButton(onClick = { verEquipos = true }) { Icon(Icons.Default.Groups, "Equipos") }
+                    }
+                    IconButton(onClick = vm::autogenerar) { Icon(Icons.Default.AutoAwesome, "Autogenerar") }
+                    Box {
+                        IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Más opciones") }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(
+                                text = { Text("Autogenerar partidos") },
+                                leadingIcon = { Icon(Icons.Default.AutoAwesome, null) },
+                                onClick = { menu = false; vm.autogenerar() },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Descartar cambios") },
+                                leadingIcon = { Icon(Icons.AutoMirrored.Filled.Undo, null) },
+                                enabled = state.hayCambios,
+                                onClick = { menu = false; vm.descartarCambios() },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Limpiar tablero") },
+                                leadingIcon = { Icon(Icons.Default.DeleteSweep, null) },
+                                onClick = { menu = false; confirmarLimpiar = true },
                             )
                         }
-                    },
-                    actions = {
-                        if (widthClass != WidthClass.Expanded) {
-                            IconButton(onClick = { verEquipos = true }) { Icon(Icons.Default.Groups, "Equipos") }
-                        }
-                        IconButton(onClick = vm::autogenerar) { Icon(Icons.Default.AutoAwesome, "Autogenerar") }
-                        Box {
-                            IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Más opciones") }
-                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                DropdownMenuItem(
-                                    text = { Text("Autogenerar partidos") },
-                                    leadingIcon = { Icon(Icons.Default.AutoAwesome, null) },
-                                    onClick = { menu = false; vm.autogenerar() },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Descartar cambios") },
-                                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.Undo, null) },
-                                    enabled = state.hayCambios,
-                                    onClick = { menu = false; vm.descartarCambios() },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Limpiar tablero") },
-                                    leadingIcon = { Icon(Icons.Default.DeleteSweep, null) },
-                                    onClick = { menu = false; confirmarLimpiar = true },
-                                )
-                            }
-                        }
-                        AccountMenu(onLogout)
-                    },
-                )
+                    }
+                    AccountMenu(onLogout)
+                }
             },
             floatingActionButton = {
                 AnimatedVisibility(visible = state.hayCambios, enter = scaleIn(), exit = scaleOut()) {
-                    ExtendedFloatingActionButton(
+                    BotonFlotante(
                         onClick = { if (!state.publicando) confirmarPublicar = true },
                         icon = { Icon(Icons.Default.CloudUpload, null) },
                         text = { Text(if (state.publicando) "Publicando…" else "Publicar (${cambiados.size})") },
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
                     )
                 }
             },
@@ -398,28 +385,19 @@ private fun FiltroTorneos(torneos: List<Torneo>, seleccionado: String?, onSelect
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        FilterChip(
+        ChipFiltro(
             selected = seleccionado == null,
             onClick = { onSelect(null) },
             label = { Text("Todos") },
         )
         torneos.forEach { t ->
             val color = torneoColor(t.id)
-            FilterChip(
+            ChipFiltro(
                 selected = t.id == seleccionado,
                 onClick = { onSelect(if (t.id == seleccionado) null else t.id) },
                 label = { Text(t.nombre) },
                 leadingIcon = { TorneoDot(t.id, size = 10.dp) },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = color.copy(alpha = 0.18f),
-                    selectedLabelColor = MaterialTheme.colorScheme.onSurface,
-                ),
-                border = FilterChipDefaults.filterChipBorder(
-                    enabled = true,
-                    selected = t.id == seleccionado,
-                    selectedBorderColor = color,
-                    selectedBorderWidth = 1.5.dp,
-                ),
+                colorTorneo = color,
             )
         }
     }

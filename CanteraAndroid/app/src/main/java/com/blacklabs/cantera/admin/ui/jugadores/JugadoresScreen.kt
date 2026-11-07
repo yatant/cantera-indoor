@@ -17,7 +17,6 @@ import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -26,14 +25,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -47,6 +43,10 @@ import com.blacklabs.cantera.admin.ui.components.EmptyState
 import com.blacklabs.cantera.admin.ui.components.LoadingBox
 import com.blacklabs.cantera.admin.ui.components.MaxWidth
 import com.blacklabs.cantera.admin.ui.theme.TeamNameStyle
+import com.blacklabs.cantera.admin.ui.components.BotonFlotante
+import com.blacklabs.cantera.admin.ui.components.BarraSuperior
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 /** Base de jugadores con sus estadísticas acumuladas. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -63,13 +63,10 @@ fun JugadoresScreen(onLogout: () -> Unit, vm: JugadoresViewModel = viewModel()) 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            TopAppBar(
-                title = { Text("JUGADORES", style = MaterialTheme.typography.titleLarge.merge(TeamNameStyle)) },
-                actions = { AccountMenu(onLogout) },
-            )
+            BarraSuperior(titulo = "Jugadores") { AccountMenu(onLogout) }
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
+            BotonFlotante(
                 onClick = { crear = true },
                 icon = { Icon(Icons.Default.PersonAdd, null) },
                 text = { Text("Nuevo") },

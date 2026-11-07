@@ -34,8 +34,6 @@ import androidx.compose.material.icons.filled.Scoreboard
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -47,10 +45,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -67,6 +63,10 @@ import com.blacklabs.cantera.admin.ui.components.Pill
 import com.blacklabs.cantera.admin.ui.components.TorneoDot
 import com.blacklabs.cantera.admin.ui.theme.TeamNameStyle
 import com.blacklabs.cantera.admin.ui.theme.torneoColor
+import com.blacklabs.cantera.admin.ui.components.ChipFiltro
+import com.blacklabs.cantera.admin.ui.components.AltoBotonGrande
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 internal enum class LadoSlot { Local, Visitante }
 
@@ -288,7 +288,7 @@ internal fun SlotEditorSheet(
             if (puedeAbrirMarcador && destino == slotKey) {
                 FilledTonalButton(
                     onClick = { onDismiss(); onOpenMatch() },
-                    modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp).height(48.dp),
+                    modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp).height(AltoBotonGrande),
                 ) {
                     Icon(Icons.Default.Scoreboard, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
@@ -304,7 +304,7 @@ internal fun SlotEditorSheet(
                     OutlinedButton(
                         onClick = { onRemove(); onDismiss() },
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f)),
-                        modifier = Modifier.weight(1f).height(52.dp),
+                        modifier = Modifier.weight(1f).height(AltoBotonGrande),
                     ) {
                         Icon(Icons.Default.DeleteOutline, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
                         Spacer(Modifier.width(6.dp))
@@ -356,7 +356,7 @@ internal fun SelectorHorario(destino: String, origen: String, ocupados: Set<Stri
                             val key = Horarios.slotKey(dia, hora)
                             val libre = key == origen || key !in ocupados
                             val torneoPermitido = torneo?.takeIf { key in it.horariosPermitidos }?.id
-                            FilterChip(
+                            ChipFiltro(
                                 selected = key == destino,
                                 onClick = { onSelect(key) },
                                 enabled = libre,
@@ -416,7 +416,7 @@ internal fun LadoCard(titulo: String, equipo: String?, activo: Boolean, onClick:
 @Composable
 internal fun TorneoChip(torneo: Torneo, seleccionado: Boolean, permitido: Boolean, onClick: () -> Unit) {
     val color = torneoColor(torneo.id)
-    FilterChip(
+    ChipFiltro(
         selected = seleccionado,
         onClick = onClick,
         label = { Text(torneo.nombre) },
@@ -425,13 +425,7 @@ internal fun TorneoChip(torneo: Torneo, seleccionado: Boolean, permitido: Boolea
             !permitido -> { { Icon(Icons.Default.Schedule, "Fuera de horario", Modifier.size(18.dp)) } }
             else -> { { TorneoDot(torneo.id, size = 10.dp) } }
         },
-        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = color.copy(alpha = 0.18f)),
-        border = FilterChipDefaults.filterChipBorder(
-            enabled = true,
-            selected = seleccionado,
-            selectedBorderColor = color,
-            selectedBorderWidth = 1.5.dp,
-        ),
+        colorTorneo = color,
         modifier = Modifier.alpha(if (permitido || seleccionado) 1f else 0.6f),
     )
 }
