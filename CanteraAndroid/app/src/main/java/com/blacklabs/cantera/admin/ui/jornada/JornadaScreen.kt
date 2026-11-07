@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -65,6 +66,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.blacklabs.cantera.admin.data.Horarios
 import com.blacklabs.cantera.admin.data.Torneo
+import com.blacklabs.cantera.admin.domain.AgendaRentas
 import com.blacklabs.cantera.admin.ui.components.AccountMenu
 import com.blacklabs.cantera.admin.ui.components.ConfirmDialog
 import com.blacklabs.cantera.admin.ui.components.DayStrip
@@ -123,6 +125,8 @@ fun JornadaScreen(
 
     val cambiados = state.slotsCambiados
     val permitidos = state.permitidosPorSlot
+    val rentas = state.rentasPorSlot
+    val choques = rentas.filterKeys { it in state.locales && state.locales[it]?.finalizado != true }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val widthClass = widthClassOf(maxWidth)
@@ -191,6 +195,7 @@ fun JornadaScreen(
                 ResumenSemana(
                     state = state,
                     cambios = cambiados.size,
+                    choques = choques.size,
                     onVerEquipos = { verEquipos = true },
                     mostrarEquipos = widthClass != WidthClass.Expanded,
                 )
@@ -208,6 +213,7 @@ fun JornadaScreen(
                             partidos = state.locales,
                             cambiados = cambiados,
                             permitidos = permitidos,
+                            rentas = rentas,
                             filtro = torneoFiltro,
                             diaSeleccionado = dia,
                             onDiaClick = onDiaChange,
@@ -235,6 +241,7 @@ fun JornadaScreen(
                                     filtro = torneoFiltro,
                                     onClick = { slotAbierto = key },
                                     modifier = Modifier.animateItem(),
+                                    rentas = rentas[key].orEmpty(),
                                 )
                             }
                         }
@@ -252,6 +259,7 @@ fun JornadaScreen(
             torneos = state.torneos,
             equipos = state.equipos,
             ocupados = state.locales.keys,
+            rentasPorSlot = rentas,
             torneoInicial = torneoFiltro,
             // Solo se puede abrir el marcador de un partido ya publicado tal cual, con rival y sin jugar
             puedeAbrirMarcador = actual != null && actual.visitor != null && !actual.finalizado && key !in cambiados,
@@ -280,12 +288,21 @@ fun JornadaScreen(
     }
 
     if (confirmarPublicar) {
+        val base = "Se guardarán ${state.locales.size} partidos para la semana ${state.semanaId} " +
+            "(${cambiados.size} cambios). La página pública y la pestaña Partidos se actualizarán al instante."
+        val avisoRentas = if (choques.isEmpty()) "" else {
+            val lista = choques.entries
+                .sortedBy { (k, _) -> Horarios.dias.indexOf(Horarios.diaDe(k)) * 10_000 + AgendaRentas.intervaloSlot(Horarios.diaDe(k), Horarios.horaDe(k), esquema).first }
+                .joinToString("\n") { (k, r) -> "• ${Horarios.diaDe(k)} ${Horarios.horaDe(k)}: renta ${r.joinToString(", ", transform = AgendaRentas::textoRenta)}" }
+            "\n\n⚠ ${if (choques.size == 1) "1 partido choca" else "${choques.size} partidos chocan"} con rentas apartadas:\n$lista\n\n" +
+                "Mueve el partido o cambia la renta en Cobros → Rentas antes de publicar."
+        }
         ConfirmDialog(
-            title = "¿Publicar jornada?",
-            text = "Se guardarán ${state.locales.size} partidos para la semana ${state.semanaId} " +
-                "(${cambiados.size} cambios). La página pública y la pestaña Partidos se actualizarán al instante.",
-            confirmLabel = "Publicar",
-            icon = Icons.Default.CloudUpload,
+            title = if (choques.isEmpty()) "¿Publicar jornada?" else "¿Publicar con choques?",
+            text = base + avisoRentas,
+            confirmLabel = if (choques.isEmpty()) "Publicar" else "Publicar de todos modos",
+            destructive = choques.isNotEmpty(),
+            icon = if (choques.isEmpty()) Icons.Default.CloudUpload else Icons.Default.Warning,
             onConfirm = vm::publicar,
             onDismiss = { confirmarPublicar = false },
         )
@@ -294,7 +311,7 @@ fun JornadaScreen(
 
 /** Avance de la semana y estado de publicación, siempre visibles arriba. */
 @Composable
-private fun ResumenSemana(state: JornadaUiState, cambios: Int, onVerEquipos: () -> Unit, mostrarEquipos: Boolean) {
+private fun ResumenSemana(state: JornadaUiState, cambios: Int, choques: Int, onVerEquipos: () -> Unit, mostrarEquipos: Boolean) {
     val colores = MaterialTheme.colorScheme
     val ocupados = state.locales.size
     val total = state.totalSlots
@@ -336,6 +353,17 @@ private fun ResumenSemana(state: JornadaUiState, cambios: Int, onVerEquipos: () 
                 trackColor = colores.outlineVariant,
                 modifier = Modifier.fillMaxWidth().height(6.dp),
             )
+            if (choques > 0) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Warning, null, Modifier.size(16.dp), tint = colores.error)
+                    Text(
+                        if (choques == 1) "1 partido choca con una renta" else "$choques partidos chocan con rentas",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colores.error,
+                        modifier = Modifier.padding(start = 6.dp),
+                    )
+                }
+            }
             if (sinPartido > 0) {
                 Surface(
                     onClick = onVerEquipos,

@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.EditCalendar
+import androidx.compose.material.icons.filled.EventBusy
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Scoreboard
 import androidx.compose.material3.Button
@@ -59,6 +60,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.blacklabs.cantera.admin.data.Horarios
 import com.blacklabs.cantera.admin.data.PartidoSemana
+import com.blacklabs.cantera.admin.data.Renta
+import com.blacklabs.cantera.admin.domain.AgendaRentas
 import com.blacklabs.cantera.admin.data.Torneo
 import com.blacklabs.cantera.admin.ui.components.Pill
 import com.blacklabs.cantera.admin.ui.components.TorneoDot
@@ -75,6 +78,7 @@ internal fun SlotEditorSheet(
     torneos: List<Torneo>,
     equipos: List<EquipoJornada>,
     ocupados: Set<String>,
+    rentasPorSlot: Map<String, List<Renta>>,
     torneoInicial: String?,
     puedeAbrirMarcador: Boolean,
     onSave: (destino: String, Torneo, String, String?) -> Unit,
@@ -147,6 +151,26 @@ internal fun SlotEditorSheet(
                             Icon(Icons.Default.EditCalendar, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(if (cambiandoHorario) "Listo" else if (actual == null) "Horario" else "Mover")
+                        }
+                    }
+                }
+
+                // ---- Renta apartada en este horario ----
+                rentasPorSlot[destino]?.takeIf { it.isNotEmpty() && actual?.finalizado != true }?.let { rentas ->
+                    Surface(
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                        shape = MaterialTheme.shapes.medium,
+                    ) {
+                        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.EventBusy, null, Modifier.size(20.dp))
+                            Text(
+                                "Este horario tiene renta apartada: " +
+                                    rentas.joinToString(", ", transform = AgendaRentas::textoRenta) +
+                                    ". Elige otro horario o cambia la renta en Cobros → Rentas.",
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.padding(start = 10.dp),
+                            )
                         }
                     }
                 }

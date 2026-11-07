@@ -49,7 +49,13 @@ object JornadaGenerator {
         .associate { (i, key) -> key to i }
 
     /** [torneos] deben ser todos de [cancha]: cada cancha tiene su propia jornada. */
-    fun generar(torneos: List<Torneo>, actuales: Map<String, PartidoSemana>, cancha: Cancha = Canchas.rapido): Resultado {
+    fun generar(
+        torneos: List<Torneo>,
+        actuales: Map<String, PartidoSemana>,
+        cancha: Cancha = Canchas.rapido,
+        /** Horarios que no se pueden usar (p. ej. tienen una renta apartada). */
+        bloqueados: Set<String> = emptySet(),
+    ): Resultado {
         val ordenSlots = ordenSlots(cancha)
         val activos = torneos.filter { it.status != TorneoStatus.Inactivo }
 
@@ -103,7 +109,7 @@ object JornadaGenerator {
         // ---- Reglas 3 y 6: asignar horarios maximizando partidos (emparejamiento bipartito) ----
         val opciones = huecos.map { h ->
             h.torneo.horariosPermitidos
-                .filter { it in ordenSlots && it !in actuales }
+                .filter { it in ordenSlots && it !in actuales && it !in bloqueados }
                 .distinct()
                 .sortedBy { ordenSlots[it] }
         }

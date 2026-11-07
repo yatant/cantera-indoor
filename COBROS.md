@@ -32,7 +32,7 @@ El botón compartir de **Por cobrar** manda por WhatsApp la lista de equipos que
 - El precio se sugiere con `rentas_config/general.precioHoraCent.{cancha}` (botón de etiqueta en Rentas, solo admin) y se puede cambiar.
 - Se cobra con uno o varios cobros (anticipo y resto). Lo pagado se busca por `rentaFecha`, así una renta pagada días antes aparece en su semana.
 - Cancelar o cambiar una renta queda en la bitácora. Si ya había pagado y se le regresa el dinero, el admin cancela ese cobro en Historial.
-- **Pendiente:** la pantalla de Jornada todavía no avisa si se programa un partido encima de una renta ya apartada. Antes de publicar la jornada, revisa Cobros → Rentas.
+- **En la Jornada** (solo el admin, que es quien puede leer las rentas): los horarios con renta apartada aparecen como **Rentada** con el cliente y la hora; un partido puesto encima de una renta se marca en rojo, el resumen de la semana cuenta los choques, el editor del horario avisa y al publicar se pide confirmar ("Publicar de todos modos") con la lista. El autogenerador no usa horarios rentados. Cálculo en `AgendaRentas.rentasPorSlot`; el árbitro no ve estos avisos.
 
 ## Cobros (`cobros/{id}`)
 

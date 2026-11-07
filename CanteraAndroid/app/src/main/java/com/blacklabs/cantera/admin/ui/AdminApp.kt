@@ -171,7 +171,7 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
 
     // Misma instancia que usa JornadaScreen: sus cambios sin publicar se ven en las otras pestañas.
     // Una por cancha, para que cambiar de cancha no mezcle ni pierda lo que falta publicar.
-    val jornadaVm: JornadaViewModel? = if (veLiga) viewModel(key = "jornada-${cancha.id}") { JornadaViewModel(cancha) } else null
+    val jornadaVm: JornadaViewModel? = if (veLiga) viewModel(key = "jornada-${cancha.id}") { JornadaViewModel(cancha, conRentas = esAdmin) } else null
     val jornada = jornadaVm?.state?.collectAsStateWithLifecycle()?.value
     val torneosFlow = remember(veLiga) {
         if (veLiga) CanteraRepository.instance.torneos().catch { emit(emptyList()) } else kotlinx.coroutines.flow.flowOf(emptyList())
