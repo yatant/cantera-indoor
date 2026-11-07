@@ -1,5 +1,9 @@
 package com.blacklabs.cantera.admin.ui.torneos
 
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -201,16 +205,21 @@ internal fun EquipoFila(
                 Text(nombre, style = MaterialTheme.typography.titleMedium.merge(TeamNameStyle), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
                     when (jugadores) {
-                        0 -> "Sin jugadores · toca para agregar"
+                        0 -> "Sin jugadores"
                         1 -> "1 jugador"
                         else -> "$jugadores jugadores"
                     },
                     style = MaterialTheme.typography.labelMedium,
                     color = if (jugadores == 0) colores.tertiary else colores.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
-            IconButton(onClick = onSubir, enabled = puedeSubir) { Icon(Icons.Default.KeyboardArrowUp, "Subir") }
-            IconButton(onClick = onBajar, enabled = puedeBajar) { Icon(Icons.Default.KeyboardArrowDown, "Bajar") }
+            // Subir y bajar apilados: dejan más espacio para el nombre del equipo
+            Column(Modifier.padding(start = 4.dp)) {
+                FlechaOrden(Icons.Default.KeyboardArrowUp, "Subir", puedeSubir, onSubir)
+                FlechaOrden(Icons.Default.KeyboardArrowDown, "Bajar", puedeBajar, onBajar)
+            }
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Opciones del equipo") }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -232,6 +241,20 @@ internal fun EquipoFila(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun FlechaOrden(icono: ImageVector, descripcion: String, habilitada: Boolean, onClick: () -> Unit) {
+    val colores = MaterialTheme.colorScheme
+    Box(
+        Modifier
+            .size(width = 40.dp, height = 26.dp)
+            .clip(CircleShape)
+            .clickable(enabled = habilitada, role = Role.Button, onClickLabel = descripcion, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icono, descripcion, Modifier.size(22.dp), tint = if (habilitada) colores.onSurfaceVariant else colores.outlineVariant)
     }
 }
 

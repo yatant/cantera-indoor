@@ -1,11 +1,11 @@
 package com.blacklabs.cantera.admin.ui.torneos
 
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -323,7 +323,8 @@ private fun EncabezadoTorneo(draft: TorneoDraft, vm: TorneosViewModel) {
                     drawStopIndicator = {},
                     modifier = Modifier.fillMaxWidth().height(6.dp),
                 )
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                // Si no caben en una línea, bajan a la siguiente (antes se cortaba "Plantillas")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     pasos.forEach { (nombre, ok) ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
