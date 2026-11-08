@@ -392,7 +392,7 @@ private fun BarraCarrito(state: CajaUiState, onVer: () -> Unit, onCobrar: () -> 
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun CobrarDialog(
+internal fun CobrarDialog(
     totalCent: Long,
     cobrando: Boolean,
     onCobrar: (MetodoPago, Long?) -> Unit,

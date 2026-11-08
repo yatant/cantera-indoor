@@ -53,7 +53,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.blacklabs.cantera.admin.R
-import com.blacklabs.cantera.admin.data.CanteraRepository
+import com.blacklabs.cantera.admin.data.CuentasRepository
 import com.blacklabs.cantera.admin.ui.theme.Rojo500
 import com.blacklabs.cantera.admin.ui.theme.Rojo900
 import com.blacklabs.cantera.admin.ui.theme.Neutral400
@@ -68,7 +68,7 @@ import androidx.compose.runtime.setValue
 
 data class LoginUiState(val cargando: Boolean = false, val error: String? = null)
 
-class LoginViewModel(private val repo: CanteraRepository = CanteraRepository.instance) : ViewModel() {
+class LoginViewModel(private val repo: CuentasRepository = CuentasRepository.instance) : ViewModel() {
     private val _state = MutableStateFlow(LoginUiState())
     val state = _state.asStateFlow()
 

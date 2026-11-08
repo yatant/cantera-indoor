@@ -4,12 +4,6 @@ import com.blacklabs.cantera.admin.domain.MezclarEquipos
 import com.blacklabs.cantera.admin.domain.RenombrarEquipos
 import com.blacklabs.cantera.admin.domain.TamanoTorneo
 import com.google.firebase.Firebase
-import com.google.firebase.FirebaseApp
-import com.google.firebase.app
-import com.google.firebase.auth.EmailAuthProvider
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.FirebaseUser
-import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FieldPath
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
@@ -17,190 +11,27 @@ import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.Transaction
 import com.google.firebase.firestore.firestore
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.awaitClose
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import java.time.Instant
 
-/** Jugador del marcador en vivo que leen tv.html y la web desde Firestore (`en_vivo/{cancha}`). */
-data class LivePlayer(
-    val nombre: String,
-    val goles: Int,
-    val faltas: Int,
-    val amarillas: Int,
-    val rojas: Int,
-    val jugadorId: String? = null,
-) {
-    fun toMap(): Map<String, Any?> = mapOf(
-        "nombre" to nombre, "goles" to goles, "faltas" to faltas,
-        "amarillas" to amarillas, "rojas" to rojas, "asistencia" to true, "jugadorId" to jugadorId,
-    )
-}
-
 /**
- * Único punto de acceso a Firebase. Las colecciones y rutas son las mismas que usa la web:
- * Firestore `torneos`, `jornadas_semanales`, `jugadores` y `en_vivo` (marcador de la TV).
- * Cada cancha tiene su propio documento de jornada y de marcador en vivo (ver [Cancha]).
+ * Torneos, jugadores, jornada semanal y resultados. Las colecciones y rutas son las mismas que usa
+ * la web: `torneos`, `jornadas_semanales`, `jugadores` y `resumen/jugadores`. Cada cancha tiene su
+ * propio documento de jornada (ver [Cancha]).
  *
- * El marcador en vivo antes vivía en Realtime Database (`live_match`), pero esa base quedó
- * desactivada en Firebase; Firestore también es en tiempo real y ya está activo.
+ * Sesión y usuarios están en [CuentasRepository]; el marcador de la TV, en [EnVivoRepository].
  */
-class CanteraRepository(
-    private val auth: FirebaseAuth = Firebase.auth,
-    private val db: FirebaseFirestore = Firebase.firestore,
-) {
-    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) {
     private val torneosRef get() = db.collection("torneos")
     private val jugadoresRef get() = db.collection("jugadores")
 
     /** Un solo documento con lo que la web muestra de todos los jugadores (ver [Jugador.resumenWeb]). */
     private val resumenJugadoresRef get() = db.collection("resumen").document("jugadores")
-    private val usuariosRef get() = db.collection("usuarios")
-    private val configRef get() = db.collection("sistema").document("config")
-    private fun liveRef(cancha: Cancha) = db.collection("en_vivo").document(cancha.enVivoId)
     private fun jornadaRef(semanaId: String, cancha: Cancha) =
         db.collection("jornadas_semanales").document(cancha.jornadaId(semanaId))
-
-    // ---------- Auth ----------
-
-    val usuario: Flow<FirebaseUser?> = callbackFlow {
-        val listener = FirebaseAuth.AuthStateListener { trySend(it.currentUser) }
-        auth.addAuthStateListener(listener)
-        awaitClose { auth.removeAuthStateListener(listener) }
-    }
-
-    suspend fun iniciarSesion(email: String, password: String) {
-        auth.signInWithEmailAndPassword(email, password).await()
-    }
-
-    fun cerrarSesion() = auth.signOut()
-
-    // ---------- Usuarios y roles ----------
-
-    /** Perfil del usuario (`usuarios/{uid}`); null si no tiene o no trae un rol válido. */
-    fun perfil(uid: String): Flow<Usuario?> = callbackFlow {
-        val registration = usuariosRef.document(uid).addSnapshotListener { snap, error ->
-            if (error != null) {
-                close(error)
-                return@addSnapshotListener
-            }
-            trySend(snap?.data?.let { usuarioFrom(uid, it) })
-        }
-        awaitClose { registration.remove() }
-    }
-
-    /** true cuando ya existe un administrador (documento `sistema/config`). Se puede leer sin sesión. */
-    suspend fun sistemaInicializado(): Boolean = configRef.get().await().exists()
-
-    /**
-     * Convierte al usuario con sesión en el primer administrador: crea su perfil y `sistema/config`
-     * en una sola escritura. Las reglas solo lo permiten mientras `sistema/config` no existe.
-     */
-    suspend fun reclamarAdministracion() {
-        val user = auth.currentUser ?: error("No hay sesión")
-        val ahora = Instant.now().toString()
-        db.runBatch { batch ->
-            batch.set(
-                usuariosRef.document(user.uid),
-                perfilCampos(user.email.orEmpty(), user.displayName.orEmpty(), Rol.Admin, activo = true) + ("creado" to ahora),
-            )
-            batch.set(configRef, mapOf("primerAdmin" to user.uid, "inicializado" to ahora))
-        }.await()
-    }
-
-    /** Todos los usuarios, ordenados por nombre (solo un admin puede leerlos). */
-    fun usuarios(): Flow<List<Usuario>> = callbackFlow {
-        val registration = usuariosRef.addSnapshotListener { snap, error ->
-            if (error != null) {
-                close(error)
-                return@addSnapshotListener
-            }
-            trySend(
-                snap?.documents.orEmpty()
-                    .mapNotNull { d -> d.data?.let { usuarioFrom(d.id, it) } }
-                    .sortedBy { it.nombreVisible.lowercase() }
-            )
-        }
-        awaitClose { registration.remove() }
-    }
-
-    /**
-     * Da de alta un usuario con correo y contraseña. La cuenta se crea en una instancia aparte de
-     * Firebase para no cerrar la sesión del administrador; si el perfil no se puede guardar, la
-     * cuenta recién creada se borra para poder intentarlo de nuevo con el mismo correo.
-     */
-    suspend fun crearUsuario(email: String, password: String, nombre: String, rol: Rol) {
-        val authAlta = Firebase.auth(appAlta())
-        val nuevo = authAlta.createUserWithEmailAndPassword(email, password).await().user
-            ?: error("No se pudo crear la cuenta")
-        try {
-            usuariosRef.document(nuevo.uid).set(
-                perfilCampos(email, nombre, rol, activo = true) + mapOf(
-                    "creado" to Instant.now().toString(),
-                    "creadoPor" to auth.currentUser?.uid,
-                )
-            ).await()
-        } catch (e: Exception) {
-            runCatching { nuevo.delete().await() }
-            throw e
-        } finally {
-            authAlta.signOut()
-        }
-    }
-
-    /** Si cambia el rol o si está activo, queda en la bitácora a nombre de [actor]. */
-    suspend fun actualizarUsuario(u: Usuario, antes: Usuario?, actor: Usuario?) {
-        db.runBatch { b ->
-            b.update(usuariosRef.document(u.uid), mapOf("nombre" to u.nombre.trim(), "rol" to u.rol.value, "activo" to u.activo))
-            if (actor != null && antes != null && (antes.rol != u.rol || antes.activo != u.activo)) {
-                val cambios = buildList {
-                    if (antes.rol != u.rol) add("rol ${antes.rol.label} → ${u.rol.label}")
-                    if (antes.activo != u.activo) add(if (u.activo) "reactivado" else "desactivado")
-                }
-                Bitacora.en(b, db, actor, AccionBitacora.UsuarioModificado, "${u.nombreVisible} (${u.email}): ${cambios.joinToString(", ")}", "usuarios/${u.uid}")
-            }
-        }.await()
-    }
-
-    /** Firebase envía al correo un enlace para elegir una contraseña nueva. */
-    suspend fun enviarRestablecerPassword(email: String) {
-        auth.sendPasswordResetEmail(email).await()
-    }
-
-    // ---------- Mi cuenta ----------
-
-    suspend fun cambiarMiNombre(nombre: String) {
-        val uid = auth.currentUser?.uid ?: error("No hay sesión")
-        usuariosRef.document(uid).update("nombre", nombre.trim()).await()
-    }
-
-    /** Firebase pide confirmar la contraseña actual antes de cambiarla. */
-    suspend fun cambiarPassword(actual: String, nueva: String) {
-        val user = auth.currentUser ?: error("No hay sesión")
-        val email = user.email ?: error("La cuenta no tiene correo")
-        user.reauthenticate(EmailAuthProvider.getCredential(email, actual)).await()
-        user.updatePassword(nueva).await()
-    }
-
-    private fun perfilCampos(email: String, nombre: String, rol: Rol, activo: Boolean) = mapOf(
-        "email" to email.trim().lowercase(),
-        "nombre" to nombre.trim(),
-        "rol" to rol.value,
-        "activo" to activo,
-    )
-
-    /** Instancia secundaria de Firebase, solo para crear cuentas sin tocar la sesión actual. */
-    private fun appAlta(): FirebaseApp {
-        val principal = Firebase.app
-        return FirebaseApp.getApps(principal.applicationContext).firstOrNull { it.name == APP_ALTA }
-            ?: FirebaseApp.initializeApp(principal.applicationContext, principal.options, APP_ALTA)
-    }
 
     // ---------- Torneos ----------
 
@@ -524,77 +355,7 @@ class CanteraRepository(
         }.await()
     }
 
-    // ---------- Marcador en vivo (TV) ----------
-
-    /** Nombre del equipo local del partido que se está transmitiendo, si hay uno. */
-    suspend fun localEnVivo(cancha: Cancha): String? {
-        val snap = liveRef(cancha).get().await()
-        if (snap.getString("status") != "live") return null
-        return snap.getString("local.nombre")
-    }
-
-    suspend fun publicarEnVivo(
-        cancha: Cancha,
-        partidoKey: String,
-        torneoId: String,
-        torneo: String,
-        local: String,
-        golesLocal: Int,
-        jugadoresLocal: List<LivePlayer>,
-        visitor: String,
-        golesVisitor: Int,
-        jugadoresVisitor: List<LivePlayer>,
-    ) {
-        liveRef(cancha).set(
-            mapOf(
-                "status" to "live",
-                "cancha" to cancha.id,
-                "desempate" to cancha.desempate.nombre,
-                "partidoKey" to partidoKey,
-                "torneoId" to torneoId,
-                "torneo" to torneo,
-                "actualizado" to Instant.now().toString(),
-                "local" to mapOf("nombre" to local, "goles" to golesLocal, "jugadores" to jugadoresLocal.map { it.toMap() }),
-                "visitor" to mapOf("nombre" to visitor, "goles" to golesVisitor, "jugadores" to jugadoresVisitor.map { it.toMap() }),
-            )
-        ).await()
-    }
-
-    /** Muestra el resultado final en la TV y lo borra 20 s después. */
-    suspend fun finalizarEnVivo(
-        cancha: Cancha,
-        winner: String,
-        local: String,
-        golesLocal: Int,
-        visitor: String,
-        golesVisitor: Int,
-        /** Hubo empate y se decidió por shootouts o penales. */
-        porDesempate: Boolean = false,
-        /** Jugador del partido, si el árbitro eligió uno. */
-        mvp: GameMvp? = null,
-    ) {
-        val ref = liveRef(cancha)
-        ref.set(
-            mapOf(
-                "status" to "finished",
-                "cancha" to cancha.id,
-                "desempate" to if (porDesempate) cancha.desempate.nombre else null,
-                "actualizado" to Instant.now().toString(),
-                "winner" to winner,
-                "local" to mapOf("nombre" to local, "goles" to golesLocal),
-                "visitor" to mapOf("nombre" to visitor, "goles" to golesVisitor),
-                "mvp" to mvp?.toMap(),
-            )
-        ).await()
-        appScope.launch {
-            delay(20_000)
-            ref.delete()
-        }
-    }
-
     companion object {
-        private const val APP_ALTA = "alta-usuarios"
-
         /** Instancia compartida; la app es pequeña y no necesita un framework de DI. */
         val instance: CanteraRepository by lazy { CanteraRepository() }
     }

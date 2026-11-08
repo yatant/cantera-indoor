@@ -65,7 +65,7 @@ domain/         Lógica pura sin Firebase ni Android → fácil de probar
 
 - **La lógica de negocio va en `domain/` o en funciones puras de `data/`**, no en el ViewModel ni en el composable. Si se puede probar sin emulador, debe estar ahí.
 - Los ViewModels exponen estado inmutable (`StateFlow`) y funciones de acción; los composables no llaman a Firestore.
-- Un repositorio por área (`CanteraRepository`, `PosRepository`, `EscuelaRepository`).
+- Un repositorio por área (`CanteraRepository` para torneos, jugadores y jornada; `CuentasRepository` para sesión y usuarios; `EnVivoRepository` para el marcador de la TV; `PosRepository`, `CobrosRepository`, `EscuelaRepository`).
 - Los errores se traducen a mensajes en español para el usuario (`data/Errores.kt`); no muestres excepciones crudas.
 
 ### Compose
@@ -103,9 +103,13 @@ domain/         Lógica pura sin Firebase ni Android → fácil de probar
 |---|---|---|
 | Reglas | `pruebas-reglas/` (`npm test`) | Todo cambio en `firestore.rules` |
 | Lógica de dominio | `CanteraAndroid/app/src/test/` (`./gradlew :app:testDebugUnitTest`) | Todo cambio en `domain/` o cálculos de `data/` |
+| UI de caja y corte | `CanteraAndroid/app/src/test/.../ui/caja/CajaUiTest.kt` (Compose + Robolectric, mismo comando, sin emulador) | Todo cambio en cobrar, corte o salidas de efectivo |
+| Recalculo de resúmenes del POS | `scripts/` (`npm test`) | Todo cambio en `deltasVenta` o en el formato de los resúmenes |
 | Manual en emuladores | `firebase emulators:start` + app / `/pos/?emulador` | Flujos nuevos de escritura |
 
 - Todo lo que toca **dinero** (POS, cobranza) o **estadísticas acumuladas** necesita prueba unitaria, incluidos casos borde (cancelaciones, meses sin pago, empates, refuerzos).
+- **CI:** `.github/workflows/pruebas.yml` corre todo lo anterior (menos lo manual) en cada PR y en cada push a `main`. No fusiones un PR con la CI en rojo.
+- Para probar un composable con Robolectric, hazlo `internal` y pruébalo sin ViewModel (recibe estado y lambdas). La clase de prueba usa `@Config(application = Application::class)` para no arrancar Firebase.
 - Una prueba que falla no se comenta ni se borra: se arregla el código o se corrige la prueba con un motivo claro.
 
 ---
@@ -143,6 +147,7 @@ Después de desplegar, abre la web, la TV y la app y verifica el flujo tocado.
 ## 9. Operación, respaldos y costos
 
 - **Respaldos de Firestore:** activa copias programadas diarias (o PITR) en Google Cloud. Ventas y pagos no se pueden rehacer.
+- **Resúmenes del POS:** cada mes (o si una estadística se ve rara), corre `cd scripts && npm run recalcular -- --mes 2026-11`. Solo avisa; con `--corregir` reescribe los que no cuadren con las ventas y lo anota en la bitácora. Ver [POS.md](POS.md#recalcular-resúmenes).
 - **Código:** todo cambio termina en GitHub (`git push`), no solo en la computadora.
 - **Alerta de presupuesto** en Google Cloud Billing para enterarte de cualquier pico.
 - **Monitoreo de uso:** Firebase Console → Firestore → Uso; Google Cloud → Monitoring para detalle por operación.

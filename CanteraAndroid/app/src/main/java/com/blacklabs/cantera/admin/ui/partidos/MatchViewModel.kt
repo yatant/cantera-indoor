@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.blacklabs.cantera.admin.data.Cancha
 import com.blacklabs.cantera.admin.data.CanteraRepository
+import com.blacklabs.cantera.admin.data.EnVivoRepository
 import com.blacklabs.cantera.admin.domain.TamanoTorneo
 import com.blacklabs.cantera.admin.data.Canchas
 import com.blacklabs.cantera.admin.data.Game
@@ -111,6 +112,7 @@ internal fun statsDelPartido(jugadores: List<JugadorPartido>, mvpId: String?): M
 class MatchViewModel(
     private val repo: CanteraRepository = CanteraRepository.instance,
     private val cobrosRepo: com.blacklabs.cantera.admin.data.CobrosRepository = com.blacklabs.cantera.admin.data.CobrosRepository.instance,
+    private val enVivo: EnVivoRepository = EnVivoRepository.instance,
 ) : ViewModel() {
 
     /** Quien lleva el marcador (para autorizar refuerzos y la bitácora). Lo fija MatchScreen. */
@@ -175,7 +177,7 @@ class MatchViewModel(
                 }
                 // La TV (en_vivo de la cancha) se consulta aparte: si tarda o falla, el marcador ya está listo.
                 launch {
-                    val local = withTimeoutOrNull(5_000) { runCatching { repo.localEnVivo(cancha) }.getOrNull() }
+                    val local = withTimeoutOrNull(5_000) { runCatching { enVivo.localEnVivo(cancha) }.getOrNull() }
                     if (local != null && mismoNombre(local, partido.local) && _state.value.partidoKey == key) {
                         _state.update { it.copy(enVivo = true) }
                     }
@@ -322,7 +324,7 @@ class MatchViewModel(
         if (!s.enVivo) return
         viewModelScope.launch {
             runCatching {
-                repo.publicarEnVivo(
+                enVivo.publicarEnVivo(
                     cancha = s.cancha,
                     partidoKey = p.key,
                     torneoId = p.torneoId,
@@ -403,7 +405,7 @@ class MatchViewModel(
                     // El resultado ya quedó guardado; si la TV no responde no se bloquea la pantalla
                     withTimeoutOrNull(5_000) {
                         runCatching {
-                            repo.finalizarEnVivo(
+                            enVivo.finalizarEnVivo(
                                 s.cancha, ganador, p.local, s.golesLocal, visitor, s.golesVisitor,
                                 porDesempate = ganadorShootout != null,
                                 mvp = mvp,

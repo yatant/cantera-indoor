@@ -104,6 +104,9 @@ internal fun CorteDialog(
     var verResultado by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(turno.id) { onPreparar() }
+    // Al pasar de contar al resultado (o volver), arriba: si no, "Faltan $X" puede quedar fuera de la pantalla.
+    val scroll = rememberScrollState()
+    LaunchedEffect(verResultado) { scroll.scrollTo(0) }
 
     val piezas = conteo.mapValues { it.value.toLongOrNull() ?: 0 }.filterValues { it > 0 }
     val totalPiezas = CorteCaja.totalConteo(piezas)
@@ -115,7 +118,7 @@ internal fun CorteDialog(
         onDismissRequest = { if (!ocupado) onDismiss() },
         title = { Text(if (verResultado) "Resultado del corte" else "Corte de caja") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (!verResultado) {
                     Text(
                         "Turno desde las ${turno.horaApertura} · fondo ${dinero(turno.fondoCent)}. Cuenta todo el efectivo del cajón, incluido el fondo.",

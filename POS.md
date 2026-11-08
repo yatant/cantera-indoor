@@ -55,6 +55,23 @@ Sumar 30 contadores en el mismo documento cuesta **1 escritura**. Cada venta cue
 
 Si un resumen se desajusta, las ventas de ese día son la fuente de verdad y se puede recalcular a partir de ellas.
 
+### Recalcular resúmenes
+
+`scripts/recalcular-resumenes.mjs` lee las ventas de meses completos, calcula lo que deberían tener los resúmenes diarios y mensuales (con el mismo `deltasVenta` de la web) y avisa qué contadores no cuadran.
+
+```bash
+cd scripts
+npm install                                  # solo la primera vez
+gcloud auth application-default login        # credenciales de admin del proyecto (solo la primera vez)
+npm run recalcular -- --mes 2026-11          # solo revisa; no escribe nada
+npm run recalcular -- --mes 2026-11 --corregir
+```
+
+- Sin `--corregir` no escribe. Sale con código 1 si algo no cuadra (sirve para un aviso automático).
+- Con `--corregir` reescribe cada resumen descuadrado en una transacción, conserva `ultimaVenta` (para que la caja siga sumando) y deja una entrada `resumen_recalculado` en la bitácora. Si entra una venta mientras corre, ese resumen se salta: córrelo con la caja cerrada o vuelve a correrlo.
+- Costo: 1 lectura por venta del periodo + 1 por resumen.
+- Pruebas: `cd scripts && npm test` (funciones puras y una prueba completa contra el emulador).
+
 ## Turnos y corte de caja
 
 1. **Abrir turno:** sin turno abierto la caja no cobra. El cajero escribe el fondo inicial (efectivo para dar cambio). El turno se busca por cajero, así que sirve en cualquier dispositivo.
@@ -89,7 +106,7 @@ Cálculos en `data/Gastos.kt` (`ResumenGastos`), con pruebas en `GastosTest.kt`.
 - Los resúmenes los lee solo el admin. Las ventas las lee el admin, y cada cajero solo las suyas (para su corte). Nadie borra ventas; el admin solo las cancela.
 - Gastos: el admin registra cualquiera. El cajero solo salidas del cajón de **su** turno abierto, nunca sueldos ni renta. Un gasto del cajón debe apuntar a un turno abierto y a su cajero. Solo el admin cancela y nadie borra. `pos_personal` es solo del admin.
 - Turnos: cada cajero abre y cierra solo los suyos, con `apertura`/`cierre` del servidor y `diferenciaCent` igual a contado − esperado. Un turno cerrado no cambia y nadie los borra.
-- Pruebas: `cd pruebas-reglas && npm test`.
+- Pruebas: `cd pruebas-reglas && npm test`. La UI de cobrar y del corte tiene pruebas en `CajaUiTest.kt`.
 
 ## Sin conexión
 

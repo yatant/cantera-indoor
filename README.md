@@ -112,9 +112,11 @@ cantera/
 ├── .firebaserc               ← proyecto por defecto: cantera-indoor
 ├── firestore.rules           ← permisos por rol
 ├── firestore.indexes.json    ← índices y exclusiones de índices
+├── .github/workflows/        ← CI: pruebas en cada PR (pruebas.yml)
 ├── pruebas-reglas/           ← pruebas de las reglas contra el emulador
 │   ├── package.json
 │   └── reglas.test.mjs
+├── scripts/                  ← mantenimiento: recalcular resúmenes del POS desde las ventas
 ├── public/                   ← sitio de Firebase Hosting
 │   ├── index.html            ← web pública
 │   ├── tv.html               ← pantalla de TV
@@ -257,7 +259,19 @@ cd CanteraAndroid
 ./gradlew :app:testDebugUnitTest
 ```
 
-Incluye liguilla, generador de jornada, estadísticas de torneo y del POS, resúmenes, cobranza de la escuelita, canchas, horarios, tamaño de torneo y renombrado de equipos.
+Incluye liguilla, generador de jornada, estadísticas de torneo y del POS, resúmenes, cobranza de la escuelita, canchas, horarios, tamaño de torneo y renombrado de equipos. También las **pruebas de UI** de cobrar y del corte de caja (`ui/caja/CajaUiTest.kt`), que corren con Robolectric sin emulador.
+
+### Recalculo de resúmenes del POS
+
+```bash
+cd scripts
+npm install
+npm test
+```
+
+### CI
+
+`.github/workflows/pruebas.yml` corre las pruebas de reglas, del recalculo y de Android en cada Pull Request y en cada push a `main`.
 
 ---
 
