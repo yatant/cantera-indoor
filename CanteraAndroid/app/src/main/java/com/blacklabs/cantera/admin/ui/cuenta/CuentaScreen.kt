@@ -44,14 +44,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -68,6 +65,9 @@ import com.blacklabs.cantera.admin.ui.components.MaxWidth
 import com.blacklabs.cantera.admin.ui.components.Pill
 import com.blacklabs.cantera.admin.ui.components.SectionCard
 import kotlinx.coroutines.flow.merge
+import com.blacklabs.cantera.admin.ui.components.BarraSuperior
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 /**
  * Pestaña Cuenta, para todos los usuarios: su perfil, cambiar nombre y contraseña, cerrar sesión.
@@ -94,17 +94,9 @@ fun CuentaScreen(usuario: Usuario, onLogout: () -> Unit, vm: CuentaViewModel = v
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text("CUENTA", style = MaterialTheme.typography.headlineSmall)
-                        Text(
-                            if (usuario.esAdmin) "Tu perfil y los usuarios de la app" else "Tu perfil y tu contraseña",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                },
+            BarraSuperior(
+                titulo = "Cuenta",
+                subtitulo = if (usuario.esAdmin) "Tu perfil y los usuarios de la app" else "Tu perfil y tu contraseña",
             )
         },
     ) { padding ->

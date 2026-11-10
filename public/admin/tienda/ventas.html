@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Ventas · Cantera Panel</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="/icons/icono.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
+  <link rel="stylesheet" href="/css/cantera.css">
+  <link rel="stylesheet" href="/css/admin.css">
+  <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
+  <script>try { var t = localStorage.getItem('tema'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+</head>
+<body>
+<div id="app" v-cloak>
+<pos-marco>
+  <section>
+    <div class="page-head">
+      <div><h1>Ventas</h1><p>Tickets del día. Toca uno para ver el detalle o cancelarlo.</p></div>
+      <label class="field" style="flex:0 0 190px">Día<input type="date" v-model="s.ventas.dia" :max="hoy"></label>
+    </div>
+    <div class="card tabla-wrap">
+      <div v-if="s.ventas.cargando && !s.ventas.lista.length" class="spinner"></div>
+      <div v-else-if="!s.ventas.lista.length" class="empty"><i class="fa-solid fa-receipt"></i><h3>Sin ventas este día</h3></div>
+      <table v-else class="tabla">
+        <thead><tr><th>Hora</th><th>Productos</th><th class="opc">Pago</th><th class="opc">Cajero</th><th class="r">Total</th></tr></thead>
+        <tbody>
+          <template v-for="v in s.ventas.lista" :key="v.id">
+            <tr class="click" :class="{ cancelada: v.estado !== 'ok' }" @click="s.ventas.abierta = s.ventas.abierta === v.id ? null : v.id">
+              <td>{{ fechaHora(v) }}</td>
+              <td><span class="truncate" style="display:block;max-width:320px">{{ v.items.map(i => `${i.cantidad} ${i.nombre}`).join(', ') }}</span>
+                <span v-if="v.estado !== 'ok'" class="chip" style="margin-top:4px">Cancelada</span></td>
+              <td class="opc">{{ METODOS[v.metodo] || v.metodo }}</td>
+              <td class="opc">{{ v.cajeroNombre }}</td>
+              <td class="r total"><b>{{ dinero(v.totalCent) }}</b></td>
+            </tr>
+            <tr v-if="s.ventas.abierta === v.id" :class="{ cancelada: v.estado !== 'ok' }">
+              <td colspan="5" style="padding:0">
+                <div class="items-detalle">
+                  <div v-for="(it, i) in v.items" :key="i"><span>{{ it.cantidad }} × {{ it.nombre }} <span class="faint">({{ dinero(it.precioCent) }})</span></span><b>{{ dinero(it.cantidad * it.precioCent) }}</b></div>
+                  <div class="faint"><span>{{ METODOS[v.metodo] }} · {{ v.cajeroNombre }}<template v-if="v.pagoConCent"> · Pagó con {{ dinero(v.pagoConCent) }}, cambio {{ dinero(v.cambioCent) }}</template></span><span>Ticket {{ v.id.slice(0, 8) }}</span></div>
+                  <div v-if="v.estado !== 'ok'" class="faint"><span>Cancelada{{ v.motivoCancelacion ? ': ' + v.motivoCancelacion : '' }}</span></div>
+                  <div v-else style="justify-content:flex-end;margin-top:6px"><button class="btn sm danger" @click.stop="s.ventas.cancelar = { venta: v, motivo: '', error: '', enviando: false }"><i class="fa-solid fa-ban"></i> Cancelar venta</button></div>
+                </div>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+    <div v-if="s.ventas.hayMas" style="text-align:center;margin-top:16px"><button class="btn" :disabled="s.ventas.cargando" @click="cargarVentas(true)">Cargar más</button></div>
+  </section>
+<div v-if="s.ventas.cancelar" class="modal-bg" @click.self="s.ventas.cancelar = null">
+  <form class="card modal" @submit.prevent="confirmarCancelacion">
+    <h3>Cancelar venta</h3>
+    <p class="muted" style="margin-top:-6px">{{ dinero(s.ventas.cancelar.venta.totalCent) }} de las {{ fechaHora(s.ventas.cancelar.venta) }}. Se resta de las estadísticas y los productos regresan al stock. El ticket queda marcado como cancelado.</p>
+    <label class="field">Motivo<input v-model="s.ventas.cancelar.motivo" maxlength="120" placeholder="Opcional"></label>
+    <div v-if="s.ventas.cancelar.error" class="error">{{ s.ventas.cancelar.error }}</div>
+    <div class="acciones">
+      <button type="button" class="btn" @click="s.ventas.cancelar = null">Volver</button>
+      <button class="btn primary" :disabled="s.ventas.cancelar.enviando">{{ s.ventas.cancelar.enviando ? 'Cancelando…' : 'Cancelar venta' }}</button>
+    </div>
+  </form>
+</div>
+</pos-marco>
+</div>
+<script type="module" src="/js/admin/tienda/ventas.js"></script>
+</body>
+</html>

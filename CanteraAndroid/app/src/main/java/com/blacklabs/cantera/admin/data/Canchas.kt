@@ -39,7 +39,7 @@ object Canchas {
     val rapido = Cancha(Cancha.RAPIDO, "Fútbol rápido", "Rápido", Desempate.Shootouts, Horarios.esquema)
 
     // TODO: ajustar los horarios reales de cada cancha nueva (por ahora copian los de fútbol rápido).
-    val mini6 = Cancha("mini6", "Minifútbol 6vs6", "6 vs 6", Desempate.Penales, Horarios.esquema)
+    val mini6 = Cancha("mini6", "Minifútbol 6vs6 (SOCCA)", "6vs6 (SOCCA)", Desempate.Penales, Horarios.esquema)
     val f7 = Cancha("f7", "Fútbol 7vs7", "7 vs 7", Desempate.Penales, Horarios.esquema)
 
     val todas = listOf(rapido, mini6, f7)

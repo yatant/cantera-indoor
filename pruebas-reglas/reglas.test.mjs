@@ -131,15 +131,19 @@ const venta = (extra = {}) => ({
   cajeroId: 'caja', cajeroNombre: 'Caja 1', estado: 'ok', ...extra,
 });
 const suma = (ventaId) => ({ numTickets: increment(1), ventasCent: increment(4000), ultimaVenta: ventaId });
-function batchVenta(uid, ventaId, { v = venta(), dia = suma(ventaId), mes = suma(ventaId), stock = true } = {}) {
+function batchVenta(uid, ventaId, { v = venta(), dia = suma(ventaId), mes = suma(ventaId), stock = true, vendidos = 0 } = {}) {
   const d = db(uid); const b = writeBatch(d);
   b.set(doc(d, `pos_ventas/${ventaId}`), v);
   if (dia) b.set(doc(d, 'pos_resumen_diario/2026-11-06'), dia, { merge: true });
   if (mes) b.set(doc(d, 'pos_resumen_mensual/2026-11'), mes, { merge: true });
-  if (stock) b.update(doc(d, 'pos_productos/coca'), { stock: increment(-2) });
+  if (stock) b.update(doc(d, 'pos_productos/coca'), vendidos ? { stock: increment(-2), vendidos: increment(vendidos) } : { stock: increment(-2) });
   return b.commit();
 }
 await caso('el cajero registra una venta con sus resúmenes y stock', () => assertSucceeds(batchVenta('caja', 'v1')));
+await caso('la venta suma a "vendidos" lo mismo que baja el stock', () => assertSucceeds(batchVenta('caja', 'v1b', { vendidos: 2 })));
+await caso('la caja no infla "vendidos"', () => assertFails(batchVenta('caja', 'v1c', { vendidos: 5 })));
+await caso('la caja no cambia "vendidos" sin vender', () =>
+  assertFails(updateDoc(doc(db('caja'), 'pos_productos/coca'), { vendidos: increment(3) })));
 await caso('una segunda venta también (los resúmenes ya existen)', () => assertSucceeds(batchVenta('caja', 'v2')));
 await caso('el admin también puede cobrar', () => assertSucceeds(batchVenta('ana', 'v3', { v: venta({ cajeroId: 'ana' }) })));
 await caso('venta sin resúmenes se rechaza', () => assertFails(batchVenta('caja', 'v4', { dia: null, mes: null })));

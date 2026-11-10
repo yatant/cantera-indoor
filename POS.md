@@ -2,10 +2,10 @@
 
 | Parte | Dónde | Quién la usa |
 |---|---|---|
-| **Caja** (cobrar) | App Android, sección **Tienda → Caja** (`CanteraAndroid/…/ui/caja/`) | Cajero y admin |
-| **Estadísticas, ventas, cortes, gastos, catálogo, inventario** | App Android, sección **Tienda** (`…/ui/tienda/`), y web `/pos` (`public/pos/`, `public/js/pos/`) | Solo admin |
+| **Caja** (cobrar) | App Android, sección **Tienda → Caja** (`CanteraAndroid/…/ui/caja/`), y web `/admin/tienda/caja` | Cajero y admin |
+| **Estadísticas, ventas, cortes, gastos, catálogo, inventario** | App Android, sección **Tienda** (`…/ui/tienda/`), y web `/admin/tienda/*` (`public/admin/tienda/`, `public/js/admin/tienda/`) | Solo admin |
 
-**Rol nuevo: `cajero`.** Se da de alta desde la app: Cuenta → Usuarios → Nuevo → Cajero. En la app solo ve Caja (sin las demás pestañas de la Tienda) y Cuenta, y no descarga torneos, jornada ni jugadores. En la web `/pos` no entra: esa página es solo para administradores.
+**Rol nuevo: `cajero`.** Se da de alta desde la app: Cuenta → Usuarios → Nuevo → Cajero. En la app solo ve Caja (sin las demás pestañas de la Tienda) y Cuenta, y no descarga torneos, jornada ni jugadores. En el panel web `/admin` ve lo mismo que en la app: Caja, Cobros y Cuenta.
 
 ## Colecciones de Firestore
 
@@ -13,7 +13,7 @@ Todos los importes van en **centavos** (enteros): $25.50 se guarda como `2550`. 
 
 | Colección | Un documento por | Contenido |
 |---|---|---|
-| `pos_productos/{id}` | producto | `nombre`, `codigo` (barras), `categoria`, `precioCent`, `costoCent`, `stock`, `stockMinimo`, `activo` |
+| `pos_productos/{id}` | producto | `nombre`, `codigo` (barras), `categoria`, `precioCent`, `costoCent`, `stock`, `stockMinimo`, `activo`, `vendidos` (piezas vendidas en la caja, para ordenar los más vendidos) |
 | `pos_ventas/{id}` | venta (ticket) | `fecha` (servidor), `fechaLocal`, `dia`, `mes`, `hora`, `diaSemana`, `items[]`, `totalCent`, `costoCent`, `unidades`, `metodo`, `cajeroId`, `cajeroNombre`, `estado` (`ok`/`cancelada`), `pagoConCent`, `cambioCent`, `turnoId` |
 | `pos_resumen_diario/{2026-11-06}` | día | totales del día (ver abajo) |
 | `pos_resumen_mensual/{2026-11}` | mes | totales del mes, más `dias`, `diasSemana` y `diaHora` |
@@ -55,6 +55,23 @@ Sumar 30 contadores en el mismo documento cuesta **1 escritura**. Cada venta cue
 
 Si un resumen se desajusta, las ventas de ese día son la fuente de verdad y se puede recalcular a partir de ellas.
 
+### Recalcular resúmenes
+
+`scripts/recalcular-resumenes.mjs` lee las ventas de meses completos, calcula lo que deberían tener los resúmenes diarios y mensuales (con el mismo `deltasVenta` de la web) y avisa qué contadores no cuadran.
+
+```bash
+cd scripts
+npm install                                  # solo la primera vez
+gcloud auth application-default login        # credenciales de admin del proyecto (solo la primera vez)
+npm run recalcular -- --mes 2026-11          # solo revisa; no escribe nada
+npm run recalcular -- --mes 2026-11 --corregir
+```
+
+- Sin `--corregir` no escribe. Sale con código 1 si algo no cuadra (sirve para un aviso automático).
+- Con `--corregir` reescribe cada resumen descuadrado en una transacción, conserva `ultimaVenta` (para que la caja siga sumando) y deja una entrada `resumen_recalculado` en la bitácora. Si entra una venta mientras corre, ese resumen se salta: córrelo con la caja cerrada o vuelve a correrlo.
+- Costo: 1 lectura por venta del periodo + 1 por resumen.
+- Pruebas: `cd scripts && npm test` (funciones puras y una prueba completa contra el emulador).
+
 ## Turnos y corte de caja
 
 1. **Abrir turno:** sin turno abierto la caja no cobra. El cajero escribe el fondo inicial (efectivo para dar cambio). El turno se busca por cajero, así que sirve en cualquier dispositivo.
@@ -80,7 +97,7 @@ Si una venta del turno se cancela **después** del corte, el corte guardado no c
 - **Cancelar:** los gastos no se borran. El admin los cancela y dejan de contar. Si era una salida de un turno ya cortado, ese corte no cambia.
 - **Estadísticas:** muestran **Gastos**, **Ganancia real** (ventas − costo de lo vendido − gastos) y **Gastos por categoría**. Los gastos del periodo se leen sueltos (son pocos al mes).
 
-Cálculos en `data/Gastos.kt` (`ResumenGastos`), con pruebas en `GastosTest.kt`. La web `/pos` tiene las mismas pestañas **Cortes** y **Gastos** (con Personal) y los mismos números en Estadísticas: `resumenGastos` en `public/js/pos/pos-resumen.js` repite el cálculo, así que si cambias uno cambia el otro. Los turnos se abren y se cierran solo en la app.
+Cálculos en `data/Gastos.kt` (`ResumenGastos`), con pruebas en `GastosTest.kt`. La web `/admin/tienda` tiene las mismas pestañas **Cortes** y **Gastos** (con Personal) y los mismos números en Estadísticas: `resumenGastos` en `public/js/pos/pos-resumen.js` repite el cálculo, así que si cambias uno cambia el otro. Los turnos se abren y se cierran en la Caja (app o web `/admin/tienda/caja`).
 
 ## Reglas (`firestore.rules`)
 
@@ -89,16 +106,33 @@ Cálculos en `data/Gastos.kt` (`ResumenGastos`), con pruebas en `GastosTest.kt`.
 - Los resúmenes los lee solo el admin. Las ventas las lee el admin, y cada cajero solo las suyas (para su corte). Nadie borra ventas; el admin solo las cancela.
 - Gastos: el admin registra cualquiera. El cajero solo salidas del cajón de **su** turno abierto, nunca sueldos ni renta. Un gasto del cajón debe apuntar a un turno abierto y a su cajero. Solo el admin cancela y nadie borra. `pos_personal` es solo del admin.
 - Turnos: cada cajero abre y cierra solo los suyos, con `apertura`/`cierre` del servidor y `diferenciaCent` igual a contado − esperado. Un turno cerrado no cambia y nadie los borra.
-- Pruebas: `cd pruebas-reglas && npm test`.
+- Pruebas: `cd pruebas-reglas && npm test`. La UI de cobrar y del corte tiene pruebas en `CajaUiTest.kt`.
 
 ## Sin conexión
 
 La caja guarda la venta en el dispositivo aunque no haya internet y la sube sola al volver la conexión ("guardada sin conexión; se subirá sola"). El catálogo también se sirve de la copia local.
 
+## Más vendidos en la caja
+
+Con más de 20 productos activos, la caja abre en **Más vendidos**: los 20 con más piezas vendidas (`MasVendidos` en `data/Pos.kt`, pruebas en `MasVendidosTest`). El chip **Todos** muestra el catálogo completo y cada categoría tiene el suyo. Escribir o escanear busca siempre en todo el catálogo (o en la categoría elegida).
+
+- Cada venta suma a `vendidos` en la misma escritura que baja el stock (sin costo extra); cancelar una venta lo resta (app y web). Las reglas solo dejan a la caja subir `vendidos` exactamente lo que bajó el stock.
+- La primera vez que un **admin** abre la caja y ningún producto tiene `vendidos`, se llena con las piezas de los resúmenes de los últimos 3 meses (3 lecturas + 1 escritura por producto). El cajero no puede hacerlo porque no lee los resúmenes.
+
 ## Pendiente
 
 - **Lector de código de barras:** el buscador de la caja ya acepta cualquier lector USB o Bluetooth que funcione como teclado (escribe el código y manda Enter). Falta, si se quiere, leer con la cámara.
 - **Impresión de ticket:** falta elegir la impresora. En el código está marcado con `TODO(ticket)` en `CajaViewModel.kt`.
+
+## Panel web (`/admin`)
+
+Una carpeta por sección y una página por subsección, cada una con su JS:
+
+- Páginas: `public/admin/<sección>/<subsección>.html` (p. ej. `tienda/caja.html`, `cobros/rentas.html`, `partidos/marcador.html`); `index.html` de cada carpeta es la página principal o lleva a la primera subsección.
+- JS: `public/js/admin/<sección>/<subsección>.js`, más `datos.js` (Firebase de esa sección). Lo común está en `public/js/admin/comun/`: `marco.js` (sesión, navegación por rol, avisos, tema; la lista de secciones está en `SECCIONES`), `firebase.js`, `liga.js` (torneos, jugadores y jornada), `horarios.js`, `nombres.js`, `formato.js`. Estilos en `public/css/admin.css`.
+- Roles: igual que la app. Admin ve todo; árbitro, Partidos y Cuenta; cajero, Caja, Cobros y Cuenta. Una subsección sin `roles` en `SECCIONES` es solo del admin.
+- `/pos` redirige a `/admin` (firebase.json).
+- Datos de prueba para los emuladores: `node scripts/sembrar-emulador.mjs` (cuentas admin, cajero y árbitro con contraseña `prueba123`, productos y un torneo).
 
 ## Desarrollo local
 
@@ -106,4 +140,4 @@ La caja guarda la venta en el dispositivo aunque no haya internet y la sube sola
 firebase emulators:start --only auth,firestore,hosting --project cantera-indoor
 ```
 
-Abre `http://localhost:5050/pos/?emulador`: con `?emulador` la página usa los emuladores locales y no toca la base real.
+Abre `http://localhost:5050/admin/?emulador`: con `?emulador` la página usa los emuladores locales y no toca la base real.

@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,8 +20,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Block
-import androidx.compose.material.icons.filled.ChevronLeft
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.EventAvailable
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Sell
@@ -32,10 +29,7 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -49,12 +43,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.blacklabs.cantera.admin.data.Canchas
@@ -74,6 +66,10 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import com.blacklabs.cantera.admin.ui.components.BotonFlotante
+import com.blacklabs.cantera.admin.ui.components.NavegadorPeriodo
+import com.blacklabs.cantera.admin.ui.components.ControlSegmentado
+import androidx.compose.runtime.setValue
 
 /** Rentas de la semana (todas las canchas), con lo pagado y lo que falta. */
 @Composable
@@ -94,12 +90,14 @@ internal fun RentasContenido(state: CobrosUiState, vm: CobrosViewModel, usuario:
         ) {
             item {
                 Row(Modifier.widthIn(max = 720.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    FilledTonalIconButton(onClick = { vm.moverSemana(-1) }) { Icon(Icons.Default.ChevronLeft, "Semana anterior") }
-                    Text(
-                        "${state.lunes.format(DateTimeFormatter.ofPattern("d MMM", ES))} – ${state.domingo.format(DateTimeFormatter.ofPattern("d MMM", ES))}",
-                        style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center, modifier = Modifier.weight(1f),
+                    NavegadorPeriodo(
+                        etiqueta = "${state.lunes.format(DateTimeFormatter.ofPattern("d MMM", ES))} – ${state.domingo.format(DateTimeFormatter.ofPattern("d MMM", ES))}",
+                        onAnterior = { vm.moverSemana(-1) },
+                        onSiguiente = { vm.moverSemana(1) },
+                        descripcionAnterior = "Semana anterior",
+                        descripcionSiguiente = "Semana siguiente",
+                        modifier = Modifier.weight(1f),
                     )
-                    FilledTonalIconButton(onClick = { vm.moverSemana(1) }) { Icon(Icons.Default.ChevronRight, "Semana siguiente") }
                     if (usuario.esAdmin) IconButton(onClick = { vm.limpiarError(); precios = true }) { Icon(Icons.Default.Sell, "Precio por hora") }
                 }
             }
@@ -126,7 +124,7 @@ internal fun RentasContenido(state: CobrosUiState, vm: CobrosViewModel, usuario:
                 }
             }
         }
-        ExtendedFloatingActionButton(
+        BotonFlotante(
             onClick = {
                 vm.limpiarError()
                 val hoy = LocalDate.now()
@@ -227,9 +225,7 @@ private fun RentaDialog(original: Renta, state: CobrosUiState, vm: CobrosViewMod
         title = { Text(if (nueva) "Apartar renta" else "Cambiar renta") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Canchas.todas.forEach { ch -> FilterChip(selected = canchaId == ch.id, onClick = { canchaId = ch.id }, label = { Text(ch.corto) }) }
-                }
+                ControlSegmentado(Canchas.todas, Canchas.todas.firstOrNull { it.id == canchaId }, { canchaId = it.id }, { it.corto }, estiloEquipo = true)
                 OutlinedTextField(
                     value = fechaLarga(fecha.toString()), onValueChange = {}, readOnly = true, label = { Text("Fecha") },
                     trailingIcon = { TextButton(onClick = { calendario = true }) { Text("Cambiar") } },
@@ -248,9 +244,7 @@ private fun RentaDialog(original: Renta, state: CobrosUiState, vm: CobrosViewMod
                         modifier = Modifier.weight(1f),
                     )
                 }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(60, 90, 120, 180).forEach { m -> FilterChip(selected = minutos == m, onClick = { minutos = m }, label = { Text(duracion(m)) }) }
-                }
+                ControlSegmentado(listOf(60, 90, 120, 180), minutos, { minutos = it }, { duracion(it) })
                 OutlinedTextField(cliente, { cliente = it.take(60) }, label = { Text("A nombre de") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(
                     telefono, { telefono = it.filter { ch -> ch.isDigit() || ch == ' ' || ch == '+' }.take(20) }, label = { Text("Teléfono (opcional)") },

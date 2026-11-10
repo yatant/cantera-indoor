@@ -22,27 +22,28 @@ import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.TextButton
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Surface
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import com.blacklabs.cantera.admin.domain.TablaPosiciones
 import com.blacklabs.cantera.admin.ui.components.FranjaTorneo
 import com.blacklabs.cantera.admin.ui.theme.torneoColor
 import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.filled.Groups
-import androidx.compose.material.icons.filled.SportsSoccer
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.layout.AnimatedPane
@@ -52,14 +53,11 @@ import androidx.compose.material3.adaptive.navigation.NavigableListDetailPaneSca
 import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -74,6 +72,11 @@ import com.blacklabs.cantera.admin.ui.components.LoadingBox
 import com.blacklabs.cantera.admin.ui.components.StatusChip
 import com.blacklabs.cantera.admin.ui.theme.TeamNameStyle
 import kotlinx.coroutines.launch
+import com.blacklabs.cantera.admin.ui.components.ChipFiltro
+import com.blacklabs.cantera.admin.ui.components.BotonFlotante
+import com.blacklabs.cantera.admin.ui.components.BarraSuperior
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 private const val NUEVO = "__nuevo__"
 
@@ -203,23 +206,14 @@ private fun TorneosList(
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text("TORNEOS", style = MaterialTheme.typography.headlineSmall)
-                        Text(
-                            "Categorías y plantillas",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                },
-                actions = { AccountMenu(onLogout) },
+            BarraSuperior(
+                titulo = "Torneos",
+                subtitulo = "Categorías y plantillas",
                 scrollBehavior = scrollBehavior,
-            )
+            ) { AccountMenu(onLogout) }
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
+            BotonFlotante(
                 onClick = onNew,
                 icon = { Icon(Icons.Default.Add, null) },
                 text = { Text("Nuevo torneo") },
@@ -235,13 +229,13 @@ private fun TorneosList(
                     top = padding.calculateTopPadding() + 8.dp,
                     bottom = padding.calculateBottomPadding() + 96.dp,
                 ),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
+                        ChipFiltro(
                             selected = state.mostrarInactivos,
                             onClick = onToggleInactivos,
                             label = { Text("Mostrar inactivos") },
@@ -268,6 +262,11 @@ private fun TorneosList(
     }
 }
 
+/**
+ * Tarjeta compacta de un torneo: nombre y estado arriba, tres cifras (equipos, jugados y partidos de
+ * esta semana) y el líder o la ronda de liguilla. Toda la tarjeta abre el torneo; el botón pequeño
+ * lleva a la Jornada con el torneo resaltado.
+ */
 @Composable
 private fun TorneoCard(
     torneo: Torneo,
@@ -276,56 +275,89 @@ private fun TorneoCard(
     onClick: () -> Unit,
     onVerJornada: () -> Unit,
 ) {
+    val colores = MaterialTheme.colorScheme
     val color = torneoColor(torneo.id)
     val activo = torneo.status != TorneoStatus.Inactivo
+    val lider = remember(torneo.games, torneo.equipos) {
+        if (torneo.games.isEmpty()) null else TablaPosiciones.calcular(torneo).firstOrNull()
+    }
+    val destacado: String? = when {
+        torneo.status == TorneoStatus.Liguilla && torneo.configLiguilla != null ->
+            torneo.configLiguilla.campeon?.let { "🏆 Campeón: $it" } ?: "Liguilla · ${torneo.configLiguilla.rondaActual}"
+        lider != null && lider.pj > 0 -> "1° ${lider.nombre} · ${lider.pts} pts"
+        else -> null
+    }
     Card(
         onClick = onClick,
-        colors = CardDefaults.elevatedCardColors(),
-        elevation = CardDefaults.elevatedCardElevation(),
-        border = if (seleccionado) BorderStroke(2.dp, color) else null,
-        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = colores.surfaceContainerLow),
+        border = BorderStroke(if (seleccionado) 2.dp else 1.dp, if (seleccionado) color else colores.outlineVariant),
+        modifier = Modifier.fillMaxWidth().alpha(if (activo) 1f else 0.6f),
     ) {
         Row(Modifier.height(IntrinsicSize.Min)) {
             FranjaTorneo(torneo.id.takeIf { activo }, Modifier.fillMaxHeight())
-            Column(Modifier.weight(1f).padding(start = 18.dp, end = 12.dp, top = 18.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                Modifier.weight(1f).padding(start = 14.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                // Nombre + estado
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    StatusChip(torneo.status)
-                    if (torneo.status == TorneoStatus.Liguilla && torneo.configLiguilla != null) {
-                        Text(
-                            torneo.configLiguilla.campeon?.let { "🏆 $it" } ?: torneo.configLiguilla.rondaActual,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.tertiary,
-                            modifier = Modifier.padding(start = 8.dp),
+                    Text(
+                        torneo.nombre.uppercase(),
+                        style = MaterialTheme.typography.titleMedium.merge(TeamNameStyle),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    StatusChip(torneo.status, Modifier.padding(start = 8.dp))
+                }
+                // Cifras
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Cifra("${torneo.equipos.size}", "equipos")
+                    SeparadorCifra()
+                    Cifra("${torneo.games.size}", "jugados")
+                    if (activo) {
+                        SeparadorCifra()
+                        Cifra(
+                            "$programados",
+                            "esta semana",
+                            color = if (programados == 0) colores.tertiary else colores.onSurface,
                         )
                     }
                 }
-                Text(
-                    torneo.nombre.uppercase(),
-                    style = MaterialTheme.typography.titleLarge.merge(TeamNameStyle),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Meta(Icons.Default.Groups, "${torneo.equipos.size} equipos")
-                    Meta(Icons.Default.SportsSoccer, "${torneo.games.size} jugados")
-                }
-                if (activo) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                if (destacado != null || activo) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.CalendarMonth, null, Modifier.size(16.dp), tint = color)
                         Text(
-                            when (programados) {
-                                0 -> "Sin partidos esta semana"
-                                1 -> "1 partido esta semana"
-                                else -> "$programados partidos esta semana"
-                            },
+                            destacado.orEmpty(),
                             style = MaterialTheme.typography.labelMedium,
-                            color = if (programados == 0) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(start = 6.dp).weight(1f),
+                            color = if (torneo.status == TorneoStatus.Liguilla) colores.tertiary else colores.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
                         )
-                        TextButton(onClick = onVerJornada) {
-                            Text("Ver en Jornada", color = color)
-                            Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.padding(start = 4.dp).size(16.dp), tint = color)
+                        if (activo) {
+                            Surface(
+                                onClick = onVerJornada,
+                                shape = CircleShape,
+                                color = color.copy(alpha = 0.12f),
+                                contentColor = color,
+                                modifier = Modifier.padding(start = 8.dp),
+                            ) {
+                                Row(
+                                    Modifier.padding(start = 10.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(Icons.Default.CalendarMonth, null, Modifier.size(14.dp))
+                                    Text(
+                                        "Jornada",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        modifier = Modifier.padding(horizontal = 4.dp),
+                                    )
+                                    Icon(Icons.AutoMirrored.Filled.ArrowForward, "Ver en Jornada", Modifier.size(14.dp))
+                                }
+                            }
                         }
                     }
                 }
@@ -334,15 +366,19 @@ private fun TorneoCard(
     }
 }
 
+/** Número grande con su etiqueta debajo. */
 @Composable
-private fun Meta(icon: ImageVector, text: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(
-            text,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 4.dp),
-        )
+private fun Cifra(valor: String, etiqueta: String, color: Color = MaterialTheme.colorScheme.onSurface) {
+    Column {
+        Text(valor, style = MaterialTheme.typography.titleLarge.merge(TeamNameStyle), color = color)
+        Text(etiqueta, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
+
+@Composable
+private fun SeparadorCifra() {
+    Box(
+        Modifier.padding(horizontal = 12.dp, vertical = 4.dp).width(1.dp).height(28.dp)
+            .background(MaterialTheme.colorScheme.outlineVariant),
+    )
 }

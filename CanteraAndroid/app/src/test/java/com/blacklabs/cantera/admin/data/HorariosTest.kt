@@ -43,4 +43,25 @@ class HorariosTest {
         assertEquals("Lunes", Horarios.diaDeHoy(ZonedDateTime.of(2026, 11, 1, 12, 0, 0, 0, zona)))
         assertEquals("Sábado", Horarios.diaDeHoy(ZonedDateTime.of(2026, 11, 7, 12, 0, 0, 0, zona)))
     }
+
+    @Test
+    fun `ordenSemana compara bien semanas de uno y dos digitos y entre anios`() {
+        val w5 = Horarios.ordenSemana("2026-W5")!!
+        val w45 = Horarios.ordenSemana("2026-W45")!!
+        val w53 = Horarios.ordenSemana("2026-W53")!!
+        val sig = Horarios.ordenSemana("2027-W2")!!
+        org.junit.Assert.assertTrue(w5 < w45 && w45 < w53 && w53 < sig)
+        org.junit.Assert.assertNull(Horarios.ordenSemana("2026-W45_f7"))
+        org.junit.Assert.assertNull(Horarios.ordenSemana("basura"))
+    }
+
+    @Test
+    fun `semanaDeJornada solo reconoce las jornadas de su cancha`() {
+        val rapido = Canchas.de(Cancha.RAPIDO)
+        val f7 = Canchas.de("f7")
+        assertEquals("2026-W45", Horarios.semanaDeJornada("2026-W45", rapido))
+        org.junit.Assert.assertNull(Horarios.semanaDeJornada("2026-W45_f7", rapido))
+        assertEquals("2026-W45", Horarios.semanaDeJornada("2026-W45_f7", f7))
+        org.junit.Assert.assertNull(Horarios.semanaDeJornada("2026-W45", f7))
+    }
 }

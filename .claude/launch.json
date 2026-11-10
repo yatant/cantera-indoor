@@ -19,11 +19,29 @@
       "runtimeArgs": [
         "emulators:start",
         "--only",
-        "auth,firestore,hosting",
+        "auth,firestore,database,hosting",
         "--project",
         "cantera-indoor"
       ],
       "port": 5050
+    },
+    {
+      "name": "pos-emuladores-8180",
+      "runtimeExecutable": "firebase",
+      "runtimeArgs": [
+        "emulators:start",
+        "--only",
+        "auth,firestore,database,hosting",
+        "--project",
+        "cantera-indoor",
+        "--config",
+        ".firebase-local.json"
+      ],
+      "port": 5050
+    },
+    {
+      "name": "emuladores-en-marcha",
+      "url": "http://localhost:5050"
     }
   ]
 }

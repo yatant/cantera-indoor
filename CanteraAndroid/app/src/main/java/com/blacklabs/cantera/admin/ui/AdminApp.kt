@@ -22,7 +22,7 @@ import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
@@ -35,6 +35,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.blacklabs.cantera.admin.data.Cancha
@@ -168,10 +170,21 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
     // Cancha elegida arriba: Torneos, Jornada y Partidos muestran solo lo suyo
     var canchaId by rememberSaveable { mutableStateOf(Cancha.RAPIDO) }
     val cancha = Canchas.de(canchaId)
+    // Semana en curso. Se revisa cada vez que la app vuelve al frente: si quedó abierta de sábado a
+    // lunes, Jornada y Partidos pasan a la semana nueva (antes seguían en la anterior y se podía
+    // publicar la jornada en la semana equivocada).
+    var semana by rememberSaveable { mutableStateOf(Horarios.semanaId()) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        val actual = Horarios.semanaId()
+        if (actual != semana) {
+            semana = actual
+            dia = Horarios.diaDeHoy()
+        }
+    }
 
     // Misma instancia que usa JornadaScreen: sus cambios sin publicar se ven en las otras pestañas.
     // Una por cancha, para que cambiar de cancha no mezcle ni pierda lo que falta publicar.
-    val jornadaVm: JornadaViewModel? = if (veLiga) viewModel(key = "jornada-${cancha.id}") { JornadaViewModel(cancha) } else null
+    val jornadaVm: JornadaViewModel? = if (veLiga) viewModel(key = "jornada-${cancha.id}-$semana") { JornadaViewModel(cancha, conRentas = esAdmin) } else null
     val jornada = jornadaVm?.state?.collectAsStateWithLifecycle()?.value
     val torneosFlow = remember(veLiga) {
         if (veLiga) CanteraRepository.instance.torneos().catch { emit(emptyList()) } else kotlinx.coroutines.flow.flowOf(emptyList())
@@ -197,7 +210,7 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
             return@CompositionLocalProvider
         }
 
-        val layoutType = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(currentWindowAdaptiveInfo())
+        val layoutType = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(currentWindowAdaptiveInfoV2())
 
         // Teléfono: barra inferior con 4 secciones + "Más" (el resto, en una hoja). Tablet: riel con todas.
         val conMas = layoutType == NavigationSuiteType.NavigationBar && secciones.size > Seccion.MAX_BARRA
@@ -277,9 +290,9 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
                                 },
                                 onOpenMatch = { partidoAbierto = it },
                                 puedeProgramar = esAdmin,
-                                vm = viewModel(key = "partidos-${cancha.id}") { PartidosViewModel(cancha) },
+                                vm = viewModel(key = "partidos-${cancha.id}-$semana") { PartidosViewModel(cancha) },
                             )
-                            Seccion.Jugadores -> JugadoresScreen(onLogout = onLogout)
+                            Seccion.Jugadores -> JugadoresScreen(onLogout = onLogout, usuario = usuario)
                             Seccion.Escuela -> EscuelaScreen(usuario = usuario, onLogout = onLogout)
                             Seccion.Tienda -> TiendaScreen(usuario = usuario, onLogout = onLogout)
                             Seccion.Cobros -> CobrosScreen(usuario = usuario, onLogout = onLogout)

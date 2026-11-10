@@ -31,10 +31,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -47,6 +45,9 @@ import com.blacklabs.cantera.admin.ui.jugadores.BuscadorJugadores
 import com.blacklabs.cantera.admin.ui.jugadores.JugadoresViewModel
 import com.blacklabs.cantera.admin.ui.jugadores.resumenPartidos
 import com.blacklabs.cantera.admin.ui.jugadores.textoNacimiento
+import com.blacklabs.cantera.admin.ui.components.AltoBotonGrande
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -128,7 +129,7 @@ internal fun JugadoresSheet(equipoIndex: Int, draft: TorneoDraft, vm: TorneosVie
                     )
                 }
             }
-            Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp).height(52.dp)) {
+            Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp).height(AltoBotonGrande)) {
                 Text("Listo")
             }
         }

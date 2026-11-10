@@ -53,4 +53,39 @@ class EstadoResultadosTest {
         assertNull(r.margenPct)
         assertEquals(-80_000, r.utilidadCent)
     }
+
+    @Test
+    fun `entradas por forma de pago juntan tienda, cobros y escuelita`() {
+        val r = EstadoResultados.calcular(
+            ventasCent = 50_000, costoCent = 0,
+            cobros = listOf(cobro(ConceptoCobro.Renta, 30_000), cobro(ConceptoCobro.Renta, 9_000, estado = "cancelado")),
+            pagosEscuela = listOf(PagoMes(20_000, "transferencia", "2026-11-03")),
+            gastos = listOf(gasto(CategoriaGasto.Renta, 10_000)),
+            ventasPorMetodo = mapOf("efectivo" to 40_000, "tarjeta" to 10_000),
+        )
+        val entradas = r.entradasPorMetodo.toMap()
+        assertEquals(70_000L, entradas["Efectivo"])
+        assertEquals(10_000L, entradas["Tarjeta"])
+        assertEquals(20_000L, entradas["Transferencia"])
+        assertEquals(r.ingresosCent, r.entradasPorMetodo.sumOf { it.second })
+        assertEquals(listOf("Transferencia" to 10_000L), r.salidasPorMetodo)
+    }
+
+    @Test
+    fun `libro csv trae una fila por movimiento, sin cancelados y con comillas cuando hace falta`() {
+        val csv = EstadoResultados.libroCsv(
+            mes = "2026-11",
+            ventasPorMetodo = mapOf("efectivo" to 12_345),
+            costoCent = 5_000,
+            cobros = listOf(cobro(ConceptoCobro.Inscripcion, 100_000), cobro(ConceptoCobro.Arbitraje, 1, estado = "cancelado")),
+            pagosEscuela = mapOf("alumno1234567" to PagoMes(60_000, "efectivo", "2026-11-03")),
+            gastos = listOf(Gasto("g1", "2026-11-04", 2_000, CategoriaGasto.Otros, "Cal, pintura", PagoGasto.Caja)),
+            alumnos = mapOf("alumno1234567" to "ANA"),
+        ).removePrefix("\uFEFF").trim().lines()
+        assertEquals("Fecha,Tipo,Concepto,Detalle,Forma de pago,Ingreso,Egreso,Folio", csv.first())
+        assertEquals(6, csv.size) // encabezado + tienda + costo + cobro + escuelita + gasto
+        org.junit.Assert.assertTrue(csv.any { it.startsWith("2026-11,Ingreso,Tienda,") && it.contains(",123.45,") })
+        org.junit.Assert.assertTrue(csv.any { it.contains("Cuota 2026-11 · ANA") && it.contains(",600.00,") })
+        org.junit.Assert.assertTrue(csv.any { it.contains("\"Cal, pintura\"") && it.endsWith(",20.00,G1") })
+    }
 }

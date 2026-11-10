@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
   <link rel="stylesheet" href="/css/cantera.css">
   <link rel="stylesheet" href="/css/manual-pantallas.css">
   <style>
@@ -190,7 +190,7 @@
         <ul>
           <li><b>Teléfono:</b> barra de botones abajo. Si tu rol tiene más de 5 secciones, las demás están en <span class="ui">Más</span>.</li>
           <li><b>Tablet o plegable:</b> menú lateral con todas las secciones; muchas pantallas muestran lista y detalle lado a lado.</li>
-          <li data-roles="admin arbitro"><b>Selector de cancha:</b> en Torneos, Jornada y Partidos eliges arriba la cancha (<b>Fútbol rápido</b>, <b>6 vs 6</b> o <b>7 vs 7</b>). Cada cancha tiene sus propios torneos, jornada y marcador de TV.</li>
+          <li data-roles="admin arbitro"><b>Selector de cancha:</b> en Torneos, Jornada y Partidos eliges arriba la cancha (<b>Fútbol rápido</b>, <b>6vs6 (SOCCA)</b> o <b>7 vs 7</b>). Cada cancha tiene sus propios torneos, jornada y marcador de TV.</li>
         </ul>
 
         <h3>Qué ve cada rol</h3>
@@ -201,7 +201,7 @@
           <tr><td>Partidos (marcador)</td><td>✅</td><td>✅</td><td>—</td></tr>
           <tr><td>Tienda</td><td>✅ completa</td><td>—</td><td>✅ solo «Caja»</td></tr>
           <tr><td>Cuenta</td><td>✅ + usuarios</td><td>✅</td><td>✅</td></tr>
-          <tr><td>Web <span class="ui">/pos</span></td><td>✅</td><td>—</td><td>—</td></tr>
+          <tr><td>Web <span class="ui">/admin</span></td><td>✅</td><td>—</td><td>—</td></tr>
         </table>
         </div>
       </section>
@@ -215,7 +215,7 @@
             <div class="estado"><span>18:30</span><span><i class="fa-solid fa-wifi"></i> <i class="fa-solid fa-battery-three-quarters"></i></span></div>
             <div class="cuerpo">
               <div class="a-top"><span class="ico"><i class="fa-solid fa-arrow-left"></i></span><h4>Editar torneo</h4></div>
-              <div class="a-chips"><span class="a-chip on">Fútbol rápido</span><span class="a-chip">6 vs 6</span><span class="a-chip">7 vs 7</span></div>
+              <div class="a-chips"><span class="a-chip on">Fútbol rápido</span><span class="a-chip">6vs6 (SOCCA)</span><span class="a-chip">7 vs 7</span></div>
               <div class="a-label">Nombre del torneo</div>
               <div class="a-input" style="color:var(--a-text);font-weight:700">Liga Infantil 2026</div>
               <div class="a-tabs"><div class="on">Equipos</div><div>Horarios</div><div>Liguilla</div></div>
@@ -259,6 +259,7 @@
           <li>Toca <span class="ui">Iniciar liguilla</span>. Los partidos de eliminación se programan en Jornada y se juegan en Partidos como cualquier otro.</li>
           <li>Cuando termine cada ronda, toca <span class="ui">Avanzar ronda</span>.</li>
           <li>Al cerrar la final se suman automáticamente a cada jugador: torneos jugados, campeonatos (equipo campeón) y campeón goleador.</li>
+          <li>Con el campeón ya definido, toca <span class="ui">Archivar torneo</span>: pasa a inactivo, deja de descargarse en la app y en la web (salvo en el historial de los jugadores) y se borran las jornadas de hace más de 8 semanas que ya no tengan partidos de torneos activos. Un torneo con campeón ya no puede volver a iniciar liguilla.</li>
         </ol>
         <div class="ojo"><i class="fa-solid fa-triangle-exclamation"></i><span>Guarda los cambios del torneo antes de operar la liguilla. Si ves un aviso de <b>tamaño</b>, el torneo está cerca del límite de partidos que caben: conviene cerrar la temporada y empezar uno nuevo.</span></div>
       </section>
@@ -303,6 +304,13 @@
         <ol>
           <li>Mientras editas, la jornada dice <b>Sin publicar</b>.</li>
           <li>Toca <span class="ui">Publicar</span> y confirma. Ya aparece en la web y en Partidos para el árbitro.</li>
+        </ol>
+        <h3>Compartir en Facebook</h3>
+        <ol>
+          <li>En la app abre <span class="ui">⋮</span> → <span class="ui">Compartir en Facebook</span>; en la web toca <span class="ui">Compartir</span> en la barra de la jornada.</li>
+          <li>Se arma una imagen con los partidos por día (hora, local vs visitante y torneo) y se copia el texto de la publicación.</li>
+          <li>En Facebook, sube la imagen y <b>pega</b> el texto: Facebook no deja que la app lo escriba sola.</li>
+          <li>Se comparte lo <b>publicado</b>; si tienes cambios sin publicar, publícalos primero.</li>
         </ol>
         <div class="tip"><i class="fa-solid fa-lightbulb"></i><span><span class="ui">Limpiar tablero</span> borra toda la jornada de la semana (pide confirmación). Mientras editas, los cambios que llegan de otros dispositivos no te sobrescriben.</span></div>
       </section>
@@ -365,7 +373,8 @@
         <h3>Finalizar</h3>
         <ol>
           <li>Toca <span class="ui">Finalizar</span>.</li>
-          <li>Si hay <b>empate</b>, la app pide <b>«¡Empate! Define al ganador»</b>: elige quién ganó los shootouts (fútbol rápido) o penales (6 vs 6 y 7 vs 7).</li>
+          <li>Si hay <b>empate</b>, la app pide <b>«¡Empate! Define al ganador»</b>: elige quién ganó los shootouts (fútbol rápido) o penales (6vs6 (SOCCA) y 7 vs 7).</li>
+          <li>Si después de los shootouts o penales <b>siguen empatados</b>, elige <b>«Siguen empatados · 2 puntos cada uno»</b>: cada equipo suma 2 puntos. En liguilla no aparece: ahí alguien tiene que avanzar.</li>
           <li>Elige al <b>Jugador del partido</b> (MVP) entre los presentes, o deja <span class="ui">Sin MVP</span>, y toca <span class="ui">Guardar y finalizar</span>.</li>
           <li>El resultado aparece en la tabla de la web y se suman goles, faltas y partidos a cada jugador. El MVP sale en la TV, en la web y en la imagen del resultado, y suma 1 a su estadística de MVP.</li>
         </ol>
@@ -396,6 +405,8 @@
           <li>Lista de todos los jugadores con sus estadísticas: partidos, goles, faltas, torneos, campeonatos, veces campeón goleador y veces jugador del partido (MVP).</li>
           <li><span class="ui">Buscar jugador…</span> encuentra por cualquier parte del nombre, sin importar acentos ni mayúsculas.</li>
           <li><span class="ui">Nuevo</span> da de alta un jugador con nombre completo y <b>año de nacimiento</b>.</li>
+          <li><b>Líderes</b> arriba: el goleador, el de más partidos, más MVP y más títulos. Ordena la lista por <span class="ui">Nombre</span>, <span class="ui">Goles</span>, <span class="ui">Partidos</span> o <span class="ui">MVP</span>; al ordenar por estadística se ve el lugar de cada uno.</li>
+          <li><b>Editar:</b> toca a un jugador para corregir su nombre o año. Si cambias el nombre, también cambia en las plantillas y partidos de los torneos activos (los archivados conservan el de su época). Queda registrado en la bitácora.</li>
         </ul>
         <div class="tip"><i class="fa-solid fa-shield-halved"></i><span>Por privacidad solo se guarda el <b>año</b> de nacimiento, nunca la fecha completa. Con él se calcula la edad que cumple el jugador este año.</span></div>
       </section>
@@ -482,7 +493,7 @@
       <!-- ================= Tienda admin ================= -->
       <section class="card sec" id="tienda" data-roles="admin" data-titulo="Tienda: ventas e inventario">
         <h2><i class="fa-solid fa-store"></i> Tienda: estadísticas, ventas e inventario</h2>
-        <p class="donde">App → Tienda · también en la web <span class="ui">/pos</span></p>
+        <p class="donde">App → Tienda · también en la web <span class="ui">/admin</span></p>
         <figure class="demo">
           <div class="tel">
             <div class="estado"><span>18:30</span><span><i class="fa-solid fa-wifi"></i> <i class="fa-solid fa-battery-three-quarters"></i></span></div>
@@ -547,7 +558,7 @@
           <li>Un gasto mal registrado no se borra: tócalo y elige <span class="ui">Cancelar</span>.</li>
           <li>En <b>Estadísticas</b> verás los <b>Gastos</b>, la <b>Ganancia real</b> (ventas − costo de lo vendido − gastos) y los gastos por categoría.</li>
         </ul>
-        <div class="tip"><i class="fa-solid fa-laptop"></i><span><b>Web /pos</b> <span class="plat"><i class="fa-solid fa-globe"></i> web</span>: entra a <b>cantera-indoor.web.app/pos</b> desde una computadora con tu cuenta de administrador. Tiene las mismas pestañas: Estadísticas, Ventas, Cortes, Gastos (con Personal), Catálogo e Inventario. Cómoda para capturar productos y revisar números en pantalla grande.</span></div>
+        <div class="tip"><i class="fa-solid fa-laptop"></i><span><b>Web /admin</b> <span class="plat"><i class="fa-solid fa-globe"></i> web</span>: entra a <b>cantera-indoor.web.app/pos</b> desde una computadora con tu cuenta de administrador. Tiene las mismas pestañas: Estadísticas, Ventas, Cortes, Gastos (con Personal), Catálogo e Inventario. Cómoda para capturar productos y revisar números en pantalla grande.</span></div>
         <p>Para dar de alta a un cajero, ve a <a href="#cuenta">Cuenta → Usuarios</a>.</p>
       </section>
 
@@ -642,7 +653,7 @@
             <li><b>Cuotas:</b> en Torneos → editar → <span class="ui">Cobranza y refuerzos</span> pones la inscripción, el arbitraje por partido y la <b>fecha límite de refuerzos</b>.</li>
             <li><b>Precio por hora</b> de cada cancha: botón de etiqueta en Rentas; se sugiere al apartar.</li>
             <li><b>Cancelar un cobro</b> (si se registró mal o se devolvió): Historial → <span class="ui">Cancelar</span>. Queda en la bitácora.</li>
-            <li><b>Tienda → Resultados:</b> todo lo que entró en el mes (tienda, cuotas, rentas, escuelita) menos costo y gastos.</li>
+            <li><b>Tienda → Resultados:</b> todo lo que entró en el mes (tienda, cuotas, rentas, escuelita) menos costo y gastos, cuánto entró y salió por <b>forma de pago</b> (para cuadrar con el banco) y <span class="ui">Exportar libro del mes (CSV)</span> para mandarlo al contador o abrirlo en Excel.</li>
             <li><b>Cuenta → Bitácora:</b> quién canceló, ajustó, cambió usuarios o cuotas, o autorizó a un jugador fuera de regla.</li>
             <li><b>Jugadores fuera de regla:</b> si un jugador ya está en otro equipo del torneo o pasó la fecha límite, la app no lo deja agregar. Tú puedes <span class="ui">Autorizar</span>; el árbitro no.</li>
           </ul>
@@ -712,7 +723,7 @@
             <div class="barra"><i></i><i></i><i></i><span>cantera-indoor.web.app</span></div>
             <div class="pag">
               <div style="background:#e5172f;color:#fff;border-radius:8px;padding:6px 8px;font-weight:800;font-size:10px;margin-bottom:8px"><i class="fa-solid fa-circle" style="font-size:6px"></i> EN VIVO · Tigres 2 – 1 Halcones</div>
-              <div class="a-chips" style="--a-border:#e7e4e2;--a-surface:#fff;--a-primary-soft:#fde3e3;--a-primary:#d22a2d;--a-text-2:#3f3e3d"><span class="a-chip on">Rápido</span><span class="a-chip">6 vs 6</span><span class="a-chip">7 vs 7</span></div>
+              <div class="a-chips" style="--a-border:#e7e4e2;--a-surface:#fff;--a-primary-soft:#fde3e3;--a-primary:#d22a2d;--a-text-2:#3f3e3d"><span class="a-chip on">Rápido</span><span class="a-chip">6vs6 (SOCCA)</span><span class="a-chip">7 vs 7</span></div>
               <div style="font-family:'Barlow Condensed',sans-serif;font-weight:900;font-style:italic;font-size:18px;text-transform:uppercase;margin-bottom:6px">Liga Infantil 2026</div>
               <div style="background:#fff;border:1px solid #e7e4e2;border-radius:10px;padding:6px 8px">
                 <div style="font-weight:800;font-size:10px;color:#737170;margin-bottom:4px">TABLA DE POSICIONES</div>
@@ -730,7 +741,7 @@
         </figure>
         <h3>Web pública</h3>
         <ul>
-          <li>Elige la cancha (Fútbol rápido, 6 vs 6 o 7 vs 7) y el torneo.</li>
+          <li>Elige la cancha (Fútbol rápido, 6vs6 (SOCCA) o 7 vs 7) y el torneo.</li>
           <li><b>Esta semana:</b> partidos programados y resultados. También puedes ver semanas anteriores.</li>
           <li><b>Tabla de posiciones</b>, <b>Últimos resultados</b>, <b>Goleadores</b>, <b>Plantillas</b>, <b>Liguilla</b> e <b>Historial</b>.</li>
           <li><b>Mi equipo:</b> toca <span class="ui">Elige tu equipo</span> en la portada y verás primero su próximo partido, su lugar en la tabla y su último resultado. Se guarda solo en tu teléfono, sin cuenta; el lápiz lo cambia.</li>

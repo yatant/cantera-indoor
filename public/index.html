@@ -14,9 +14,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
   <link rel="stylesheet" href="/css/cantera.css">
-  <script src="https://unpkg.com/vue@3.5.13/dist/vue.global.prod.js"></script>
+  <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
   <style>
     /* ---------- Estructura ---------- */
     .wrap { max-width: 1100px; margin: 0 auto; padding: 0 16px; }
@@ -145,7 +145,7 @@
     .form { display: inline-flex; gap: 3px; }
     .form span { width: 20px; height: 20px; border-radius: 6px; font-size: 10px; font-weight: 800; display: grid; place-items: center; color: #fff; }
     .form .G { background: var(--win); } .form .GS { background: color-mix(in srgb, var(--win) 60%, #a3a3a3); }
-    .form .PS { background: color-mix(in srgb, var(--red-card) 55%, #a3a3a3); } .form .P { background: var(--red-card); }
+    .form .ES { background: #a3a3a3; } .form .PS { background: color-mix(in srgb, var(--red-card) 55%, #a3a3a3); } .form .P { background: var(--red-card); }
     .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 12px 16px; font-size: 12px; color: var(--text-3); border-top: 1px solid var(--border); }
     .legend b { color: var(--text-2); }
     @media (max-width: 600px) { .hide-sm { display: none; } }
@@ -292,7 +292,7 @@
     .hist-nums span { font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
     .res-chip { width: 26px; height: 26px; border-radius: 8px; font-size: 11px; font-weight: 800; display: grid; place-items: center; color: #fff; flex: none; }
     .res-chip.G { background: var(--win); } .res-chip.GS { background: color-mix(in srgb, var(--win) 60%, #a3a3a3); }
-    .res-chip.PS { background: color-mix(in srgb, var(--red-card) 55%, #a3a3a3); } .res-chip.P { background: var(--red-card); }
+    .res-chip.ES { background: #a3a3a3; } .res-chip.PS { background: color-mix(in srgb, var(--red-card) 55%, #a3a3a3); } .res-chip.P { background: var(--red-card); }
 
     .footer { text-align: center; color: var(--text-3); font-size: 13px; padding: 30px 0 10px; }
     .footer a { color: var(--primary); font-weight: 700; text-decoration: none; }
@@ -391,7 +391,7 @@
               <span class="me-res" :class="miEquipoInfo.ultimo.res">{{ miEquipoInfo.ultimo.pro }}–{{ miEquipoInfo.ultimo.contra }}</span>
               <div class="grow">
                 <div class="lbl">Último · {{ miEquipoInfo.ultimo.fecha }}</div>
-                <div class="truncate">vs <span class="team">{{ miEquipoInfo.ultimo.rival }}</span><template v-if="miEquipoInfo.ultimo.porDesempate"> · {{ miEquipoInfo.ultimo.res === 'G' ? 'ganó' : 'perdió' }} en {{ miEquipoInfo.cancha.desempate }}</template></div>
+                <div class="truncate">vs <span class="team">{{ miEquipoInfo.ultimo.rival }}</span><template v-if="miEquipoInfo.ultimo.empateDesempate"> · empate también en {{ miEquipoInfo.cancha.desempate }}</template><template v-else-if="miEquipoInfo.ultimo.porDesempate"> · {{ miEquipoInfo.ultimo.res === 'G' ? 'ganó' : 'perdió' }} en {{ miEquipoInfo.cancha.desempate }}</template></div>
               </div>
               <i class="fa-solid fa-chevron-right faint"></i>
             </button>
@@ -459,7 +459,7 @@
           <div class="match-top">
             <span v-if="estadoPartido(p) === 'vivo'" class="badge-live"><span class="live-dot"></span> En vivo</span>
             <span v-else-if="estadoPartido(p) === 'final'" class="status-final">
-              Final<template v-if="p.resultado?.ganadorShootouts"> · ganó {{ p.resultado.ganadorShootouts }} en {{ desempate(p.torneoId) }}</template>
+              Final<template v-if="p.resultado?.ganadorShootouts"> · ganó {{ p.resultado.ganadorShootouts }} en {{ desempate(p.torneoId) }}</template><template v-else-if="p.resultado?.empateDesempate"> · empate tras {{ desempate(p.torneoId) }}</template>
             </span>
             <span v-else class="status-prog">Programado</span>
             <i class="fa-solid fa-chevron-right faint"></i>
@@ -534,13 +534,13 @@
               <div class="card">
                 <div class="table-wrap">
                   <table class="standings">
-                    <thead><tr><th>#</th><th>Equipo</th><th>PJ</th><th class="hide-sm">G</th><th class="hide-sm">GS</th><th class="hide-sm">PS</th><th class="hide-sm">P</th><th>DG</th><th>PTS</th><th class="hide-sm">Racha</th></tr></thead>
+                    <thead><tr><th>#</th><th>Equipo</th><th>PJ</th><th class="hide-sm">G</th><th class="hide-sm">GS</th><th class="hide-sm" title="Empate después del desempate (2 puntos)">ES</th><th class="hide-sm">PS</th><th class="hide-sm">P</th><th>DG</th><th>PTS</th><th class="hide-sm">Racha</th></tr></thead>
                     <tbody>
                       <tr v-for="(e, i) in statsActual.tabla" :key="e.nombre" :class="{ top: i < 4, hl: esMiEquipo(torneoActual.id, e.nombre) }">
                         <td class="pos">{{ i + 1 }}</td>
                         <td class="name"><span class="team">{{ e.nombre }}</span><i v-if="esMiEquipo(torneoActual.id, e.nombre)" class="fa-solid fa-star mvp-star" style="margin-left: 6px" title="Mi equipo"></i></td>
                         <td>{{ e.pj }}</td>
-                        <td class="hide-sm">{{ e.pg }}</td><td class="hide-sm">{{ e.pgs }}</td><td class="hide-sm">{{ e.pps }}</td><td class="hide-sm">{{ e.pp }}</td>
+                        <td class="hide-sm">{{ e.pg }}</td><td class="hide-sm">{{ e.pgs }}</td><td class="hide-sm">{{ e.pes }}</td><td class="hide-sm">{{ e.pps }}</td><td class="hide-sm">{{ e.pp }}</td>
                         <td>{{ e.dg > 0 ? '+' + e.dg : e.dg }}</td>
                         <td class="pts">{{ e.pts }}</td>
                         <td class="hide-sm"><span class="form"><span v-for="(r, k) in e.racha" :key="k" :class="r.res" :title="r.rival + ' ' + r.marcador">{{ r.res }}</span></span></td>
@@ -665,7 +665,7 @@
     </section>
 
     <footer class="footer">
-      Cantera Indoor · Semana {{ semana.split('-W')[1] }} · <a :href="'/tv?cancha=' + cancha" target="_blank" rel="noopener"><i class="fa-solid fa-tv"></i> Modo TV<template v-if="cancha !== 'rapido'"> · {{ canchaActual.corto }}</template></a> · <a href="/manual"><i class="fa-solid fa-book"></i> Manual</a> · <a href="https://www.facebook.com/profile.php?id=100057419080349" target="_blank" rel="noopener"><i class="fa-brands fa-facebook"></i> Facebook</a> · <a href="https://www.google.com/maps/search/?api=1&amp;query=26.919299,-105.679007" target="_blank" rel="noopener"><i class="fa-solid fa-location-dot"></i> Cómo llegar</a> · <a href="/privacidad">Privacidad</a>
+      Cantera Indoor · Semana {{ semana.split('-W')[1] }} · <a :href="'/tv?cancha=' + cancha" target="_blank" rel="noopener"><i class="fa-solid fa-tv"></i> Modo TV<template v-if="cancha !== 'rapido'"> · {{ canchaActual.corto }}</template></a> · <a href="https://www.facebook.com/profile.php?id=100057419080349" target="_blank" rel="noopener"><i class="fa-brands fa-facebook"></i> Facebook</a> · <a href="https://www.google.com/maps/search/?api=1&amp;query=26.919299,-105.679007" target="_blank" rel="noopener"><i class="fa-solid fa-location-dot"></i> Cómo llegar</a> · <a href="/privacidad">Privacidad</a>
     </footer>
   </main>
 
@@ -703,6 +703,9 @@
           </div>
           <div v-if="partidoAbierto.resultado?.ganadorShootouts" style="text-align: center; margin-top: 10px; font-size: 13px; font-weight: 700; opacity: .9">
             Empate · ganó {{ partidoAbierto.resultado.ganadorShootouts }} en {{ desempate(partidoAbierto.torneoId) }}
+          </div>
+          <div v-else-if="partidoAbierto.resultado?.empateDesempate" style="text-align: center; margin-top: 10px; font-size: 13px; font-weight: 700; opacity: .9">
+            Empate también en {{ desempate(partidoAbierto.torneoId) }} · 2 puntos para cada equipo
           </div>
         </div>
         <div class="sheet-tabs">

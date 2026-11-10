@@ -19,8 +19,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Block
-import androidx.compose.material.icons.filled.ChevronLeft
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material3.AlertDialog
@@ -30,11 +28,9 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -45,15 +41,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -77,6 +70,12 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import com.blacklabs.cantera.admin.ui.components.ChipFiltro
+import com.blacklabs.cantera.admin.ui.components.BotonFlotante
+import com.blacklabs.cantera.admin.ui.components.NavegadorPeriodo
+import com.blacklabs.cantera.admin.ui.components.ControlSegmentado
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 private val ES = Locale.forLanguageTag("es-MX")
 
@@ -104,18 +103,16 @@ fun GastosContenido(
         ) {
             item {
                 Row(Modifier.widthIn(max = 720.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    FilledTonalIconButton(onClick = { vm.moverMes(-1) }) { Icon(Icons.Default.ChevronLeft, "Mes anterior") }
-                    Text(
-                        state.mes.format(DateTimeFormatter.ofPattern("MMMM yyyy", ES)).replaceFirstChar { it.uppercase() },
-                        style = MaterialTheme.typography.titleMedium,
-                        textAlign = TextAlign.Center,
+                    NavegadorPeriodo(
+                        etiqueta = state.mes.format(DateTimeFormatter.ofPattern("MMMM yyyy", ES)).replaceFirstChar { it.uppercase() },
+                        onAnterior = { vm.moverMes(-1) },
+                        onSiguiente = { vm.moverMes(1) },
+                        siguienteHabilitado = !state.esMesActual,
+                        descripcionAnterior = "Mes anterior",
+                        descripcionSiguiente = "Mes siguiente",
                         modifier = Modifier.weight(1f),
                     )
-                    FilledTonalIconButton(onClick = { vm.moverMes(1) }, enabled = !state.esMesActual) { Icon(Icons.Default.ChevronRight, "Mes siguiente") }
-                    TextButton(onClick = { vm.limpiarError(); verPersonal = true }) {
-                        Icon(Icons.Default.Group, null)
-                        Text("  Personal")
-                    }
+                    IconButton(onClick = { vm.limpiarError(); verPersonal = true }) { Icon(Icons.Default.Group, "Personal") }
                 }
             }
             val lista = state.gastos
@@ -130,7 +127,7 @@ fun GastosContenido(
                 }
             }
         }
-        ExtendedFloatingActionButton(
+        BotonFlotante(
             onClick = { vm.limpiarError(); nuevo = true },
             icon = { Icon(Icons.Default.Add, null) },
             text = { Text("Nuevo gasto") },
@@ -251,7 +248,7 @@ private fun GastoDialog(state: GastosUiState, onRegistrar: (FormGasto) -> Unit, 
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CategoriaGasto.entries.forEach { c -> FilterChip(selected = categoria == c, onClick = { categoria = c }, label = { Text(c.label) }) }
+                    CategoriaGasto.entries.forEach { c -> ChipFiltro(selected = categoria == c, onClick = { categoria = c }, label = { Text(c.label) }) }
                 }
                 if (sueldo) {
                     Text("¿A quién?", style = MaterialTheme.typography.labelMedium)
@@ -260,7 +257,7 @@ private fun GastoDialog(state: GastosUiState, onRegistrar: (FormGasto) -> Unit, 
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         activos.forEach { p ->
-                            FilterChip(
+                            ChipFiltro(
                                 selected = persona?.id == p.id,
                                 onClick = {
                                     persona = p
@@ -292,9 +289,9 @@ private fun GastoDialog(state: GastosUiState, onRegistrar: (FormGasto) -> Unit, 
                 )
                 Text("Fecha", style = MaterialTheme.typography.labelMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = dia == hoy, onClick = { dia = hoy }, label = { Text("Hoy") })
-                    FilterChip(selected = dia == hoy.minusDays(1), onClick = { dia = hoy.minusDays(1) }, label = { Text("Ayer") })
-                    FilterChip(
+                    ChipFiltro(selected = dia == hoy, onClick = { dia = hoy }, label = { Text("Hoy") })
+                    ChipFiltro(selected = dia == hoy.minusDays(1), onClick = { dia = hoy.minusDays(1) }, label = { Text("Ayer") })
+                    ChipFiltro(
                         selected = dia != hoy && dia != hoy.minusDays(1),
                         onClick = { calendario = true },
                         label = { Text(if (dia != hoy && dia != hoy.minusDays(1)) fechaCorta(dia.toString()) else "Otra fecha…") },
@@ -303,7 +300,7 @@ private fun GastoDialog(state: GastosUiState, onRegistrar: (FormGasto) -> Unit, 
                 Text("¿Cómo se pagó?", style = MaterialTheme.typography.labelMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PagoGasto.entries.forEach { p ->
-                        FilterChip(
+                        ChipFiltro(
                             selected = pago == p,
                             onClick = { pago = p; if (p == PagoGasto.Caja && turno == null) turno = state.turnosAbiertos.singleOrNull() },
                             label = { Text(p.label) },
@@ -317,7 +314,7 @@ private fun GastoDialog(state: GastosUiState, onRegistrar: (FormGasto) -> Unit, 
                         Text("¿De qué caja? Se restará en el corte de ese turno.", style = MaterialTheme.typography.bodySmall)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             state.turnosAbiertos.forEach { t ->
-                                FilterChip(selected = turno?.id == t.id, onClick = { turno = t }, label = { Text("${t.cajeroNombre} · desde ${t.horaApertura}") })
+                                ChipFiltro(selected = turno?.id == t.id, onClick = { turno = t }, label = { Text("${t.cajeroNombre} · desde ${t.horaApertura}") })
                             }
                         }
                     }
@@ -418,9 +415,7 @@ private fun PersonaDialog(p: Personal, state: GastosUiState, onGuardar: (Persona
                     sueldo, { sueldo = it }, label = { Text("Sueldo de referencia (opcional)") }, singleLine = true,
                     isError = sueldoCent == null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth(),
                 )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Periodicidad.entries.forEach { x -> FilterChip(selected = periodicidad == x, onClick = { periodicidad = x }, label = { Text(x.label) }) }
-                }
+                ControlSegmentado(Periodicidad.entries, periodicidad, { periodicidad = it }, { it.label })
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = activo, onCheckedChange = { activo = it })
                     Text("Activo (aparece al pagar sueldos)")

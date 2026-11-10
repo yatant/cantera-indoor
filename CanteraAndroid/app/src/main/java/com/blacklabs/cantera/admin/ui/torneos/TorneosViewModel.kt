@@ -74,15 +74,21 @@ data class PendienteForzar(
 data class TorneosUiState(
     val cancha: Cancha = Canchas.rapido,
     val cargando: Boolean = true,
-    /** Solo los torneos de [cancha]. */
-    val torneos: List<Torneo> = emptyList(),
+    /** Torneos activos y en liguilla de [cancha] (en tiempo real). */
+    val activos: List<Torneo> = emptyList(),
+    /** Inactivos de [cancha]; se descargan solo al pulsar "Mostrar inactivos". */
+    val inactivos: List<Torneo> = emptyList(),
     val mostrarInactivos: Boolean = false,
+    val cargandoInactivos: Boolean = false,
     val draft: TorneoDraft? = null,
     val original: TorneoDraft? = null,
     val guardando: Boolean = false,
     val pendienteForzar: PendienteForzar? = null,
 ) {
-    val visibles get() = if (mostrarInactivos) torneos else torneos.filter { it.status != TorneoStatus.Inactivo }
+    /** Solo los torneos de [cancha]: los activos y, si ya se descargaron, los inactivos. */
+    val torneos: List<Torneo>
+        get() = (activos + inactivos.filter { i -> activos.none { it.id == i.id } }).sortedBy { it.nombre.lowercase() }
+    val visibles get() = if (mostrarInactivos) torneos else activos
     val hayCambios get() = draft != null && draft != original
     val torneoEditado get() = draft?.id?.let { id -> torneos.firstOrNull { it.id == id } }
 
@@ -114,12 +120,29 @@ class TorneosViewModel(
                     _mensajes.emit("Error al cargar torneos: ${e.message}")
                 }
                 .collect { lista ->
-                    _state.update { it.copy(cargando = false, torneos = lista.filter { t -> t.canchaId == cancha.id }) }
+                    _state.update { it.copy(cargando = false, activos = lista.filter { t -> t.canchaId == cancha.id }) }
                 }
         }
     }
 
-    fun toggleInactivos() = _state.update { it.copy(mostrarInactivos = !it.mostrarInactivos) }
+    fun toggleInactivos() {
+        val mostrar = !_state.value.mostrarInactivos
+        _state.update { it.copy(mostrarInactivos = mostrar) }
+        if (mostrar) cargarInactivos()
+    }
+
+    /** Vuelve a leer los inactivos (al mostrarlos, o al guardar un torneo mientras se ven). */
+    private fun cargarInactivos() {
+        viewModelScope.launch {
+            _state.update { it.copy(cargandoInactivos = true) }
+            runCatching { repo.torneosInactivos(_state.value.cancha) }
+                .onSuccess { l -> _state.update { it.copy(inactivos = l, cargandoInactivos = false) } }
+                .onFailure { e ->
+                    _state.update { it.copy(cargandoInactivos = false) }
+                    _mensajes.emit("No se pudieron cargar los inactivos: ${e.message}")
+                }
+        }
+    }
 
     // ---------- Abrir / cerrar editor ----------
 
@@ -353,6 +376,8 @@ class TorneosViewModel(
             }.onSuccess { (id, resultado) ->
                 val guardado = d.copy(id = id, equipos = resultado.equipos, renombres = emptyMap())
                 _state.update { it.copy(guardando = false, draft = guardado, original = guardado) }
+                // Pudo pasar de activo a inactivo o al revés: la lista de inactivos no es en tiempo real
+                if (_state.value.mostrarInactivos || d.status == TorneoStatus.Inactivo) cargarInactivos()
                 val aviso = TamanoTorneo.aviso(guardado.nombre.trim(), resultado.bytes)
                 _mensajes.emit(aviso?.let { "Cambios guardados. $it" } ?: "Cambios guardados")
                 onSaved(id)
@@ -421,6 +446,25 @@ class TorneosViewModel(
     }
 
     private var avanzando = false
+
+    /** Archiva un torneo con campeón (ver CanteraRepository.archivarTorneo) y cierra el editor. */
+    fun archivar(torneo: Torneo) {
+        if (avanzando) return
+        avanzando = true
+        viewModelScope.launch {
+            runCatching { repo.archivarTorneo(torneo.id, usuario) }
+                .onSuccess { jornadas ->
+                    cerrar()
+                    if (_state.value.mostrarInactivos) cargarInactivos()
+                    _mensajes.emit(
+                        if (jornadas > 0) "${torneo.nombre} archivado · $jornadas jornadas viejas borradas"
+                        else "${torneo.nombre} archivado"
+                    )
+                }
+                .onFailure { _mensajes.emit("No se pudo archivar: ${it.message}") }
+            avanzando = false
+        }
+    }
 
     fun mensaje(texto: String) {
         _mensajes.tryEmit(texto)

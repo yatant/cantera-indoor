@@ -8,7 +8,7 @@ import com.google.firebase.firestore.WriteBatch
 
 // Bitácora de acciones sensibles (`bitacora/{id}`): quién canceló, ajustó o forzó algo y cuándo.
 // Solo se crean (nadie las edita ni las borra) y solo las lee el admin. Ver COBROS.md.
-// La web /pos escribe las mismas acciones (public/js/pos/pos-datos.js → `bitacora()`).
+// El panel web /admin escribe las mismas acciones (public/js/admin/comun/firebase.js → `bitacora()`).
 
 enum class AccionBitacora(val value: String, val label: String) {
     VentaCancelada("venta_cancelada", "Venta cancelada"),
@@ -21,6 +21,8 @@ enum class AccionBitacora(val value: String, val label: String) {
     UsuarioModificado("usuario_modificado", "Usuario modificado"),
     ElegibilidadForzada("elegibilidad_forzada", "Jugador autorizado fuera de regla"),
     TorneoEliminado("torneo_eliminado", "Torneo eliminado"),
+    TorneoArchivado("torneo_archivado", "Torneo archivado"),
+    JugadorEditado("jugador_editado", "Jugador editado"),
     CuotasCambiadas("cuotas_cambiadas", "Cuotas del torneo cambiadas"),
     ;
 

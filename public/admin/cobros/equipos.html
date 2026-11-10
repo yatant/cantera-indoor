@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Cobros a equipos · Cantera Panel</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="/icons/icono.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
+  <link rel="stylesheet" href="/css/cantera.css">
+  <link rel="stylesheet" href="/css/admin.css">
+  <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
+  <script>try { var t = localStorage.getItem('tema'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+</head>
+<body>
+<div id="app" v-cloak>
+<pos-marco>
+  <section>
+    <div class="page-head"><div><h1>Cobros a equipos</h1><p>Inscripción y arbitraje por partido jugado, menos lo que han pagado.</p></div></div>
+    <div v-if="!puedeCobrar()" class="card aviso-turno"><i class="fa-solid fa-circle-info"></i> Abre tu turno en Caja para poder cobrar.</div>
+    <div v-if="s.torneos === null" class="spinner"></div>
+    <div v-else-if="!s.torneos.length" class="card empty"><i class="fa-solid fa-people-group"></i><h3>No hay torneos activos</h3><p>Las cuotas se configuran en cada torneo (Torneos → editar → Cobranza y refuerzos).</p></div>
+    <template v-else>
+      <div class="chips" style="margin-bottom:16px"><button v-for="t in s.torneos" :key="t.id" :class="{ on: t.id === s.torneoId }" @click="s.torneoId = t.id">{{ t.nombre }} · {{ canchaDe(t.cancha).corto }}</button></div>
+      <div v-if="!estados" class="spinner"></div>
+      <div v-else-if="!cobra(torneo)" class="card empty"><i class="fa-solid fa-people-group"></i><h3>Este torneo no tiene cuotas</h3><p>{{ esAdmin() ? 'Ponlas en Torneos → ' + torneo.nombre + ' → Cobranza y refuerzos.' : 'Pídele al administrador que las configure.' }}</p></div>
+      <template v-else>
+        <div class="card panel" style="margin-bottom:16px">
+          <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start">
+            <div><div class="label">Por cobrar</div><div class="kpi"><div class="valor" style="padding:0">{{ dinero(porCobrar(estados)) }}</div></div></div>
+            <button class="btn sm" @click="compartirAdeudos" title="Compartir adeudos"><i class="fa-solid fa-share-nodes"></i> Adeudos</button>
+          </div>
+          <div class="faint" style="font-size:13px;margin-top:6px">Inscripción {{ dinero(torneo.cuotas.inscripcionCent) }} · arbitraje {{ dinero(torneo.cuotas.arbitrajeCent) }} por partido · {{ estados.filter(e => e.saldoCent > 0).length }} de {{ estados.length }} equipos deben</div>
+        </div>
+        <div class="cuentas">
+          <div v-for="e in estados" :key="e.equipo" class="card cuenta">
+            <div class="cuenta-top" @click="s.abierto = s.abierto === e.equipo ? null : e.equipo">
+              <div style="min-width:0"><b class="truncate" style="display:block">{{ e.equipo }}</b><span class="faint" style="font-size:12px">{{ e.partidosJugados }} partidos · pagó {{ dinero(e.pagadoCent) }}</span></div>
+              <div class="r"><b :class="e.saldoCent > 0 ? 'bajo' : 'ok-txt'">{{ e.saldoCent > 0 ? 'Debe ' + dinero(e.saldoCent) : e.saldoCent < 0 ? 'A favor ' + dinero(-e.saldoCent) : 'Al corriente' }}</b></div>
+            </div>
+            <div v-if="s.abierto === e.equipo" class="cuenta-detalle">
+              <div class="faint">Inscripción {{ dinero(e.inscripcionCent) }} + arbitraje {{ dinero(e.arbitrajeCent) }}</div>
+              <div v-if="!e.pagos.length" class="faint">Sin pagos registrados.</div>
+              <div v-for="p in e.pagos" :key="p.id" class="pago">
+                <span>{{ p.dia }} · {{ CONCEPTOS[p.concepto] }} · {{ METODOS_PAGO[p.metodo] }}</span><b>{{ dinero(p.montoCent) }}</b>
+                <span class="pago-acc"><button class="btn sm" @click="verRecibo(p)">Recibo</button><button v-if="esAdmin()" class="btn sm danger" @click="abrirCancelar(p)">Cancelar</button></span>
+              </div>
+            </div>
+            <div style="text-align:right;margin-top:8px"><button class="btn sm primary" :disabled="!puedeCobrar()" @click="cobrarA(e)">Cobrar</button></div>
+          </div>
+        </div>
+      </template>
+    </template>
+  </section>
+  <div v-if="c.cobrar" class="modal-bg" @click.self="c.cobrar = null">
+    <form class="card modal" @submit.prevent="guardarCobro">
+      <h3>{{ c.cobrar.titulo }}</h3>
+      <div style="display:grid;gap:14px">
+        <div v-if="c.cobrar.conceptos.length > 1" class="chips"><button type="button" v-for="k in c.cobrar.conceptos" :key="k" :class="{ on: c.cobrar.concepto === k }" @click="c.cobrar.concepto = k">{{ CONCEPTOS[k] }}</button></div>
+        <label class="field">Monto<input v-model="c.cobrar.monto" inputmode="decimal" placeholder="$0.00" v-foco></label>
+        <p v-if="c.cobrar.sugeridoCent > 0" class="faint" style="margin:-8px 0 0;font-size:12px">Debe {{ dinero(c.cobrar.sugeridoCent) }}</p>
+        <div class="field">Forma de pago<div class="chips"><button type="button" v-for="(n, k) in METODOS_PAGO" :key="k" :class="{ on: c.cobrar.metodo === k }" @click="c.cobrar.metodo = k">{{ n }}</button></div></div>
+        <label class="field">Nota (opcional)<input v-model="c.cobrar.nota" maxlength="200"></label>
+        <p v-if="c.turno" class="faint" style="margin:0;font-size:12px">Va a tu turno de caja: el efectivo se suma a tu corte.</p>
+      </div>
+      <div v-if="c.cobrar.error" class="error">{{ c.cobrar.error }}</div>
+      <div class="acciones"><button type="button" class="btn" @click="c.cobrar = null" :disabled="c.cobrar.enviando">Cancelar</button><button class="btn primary" :disabled="c.cobrar.enviando">{{ c.cobrar.enviando ? 'Guardando…' : 'Cobrar' }}</button></div>
+    </form>
+  </div>
+  <div v-if="c.recibo" class="modal-bg" @click.self="c.recibo = null">
+    <div class="card modal">
+      <div class="recibo" id="recibo">
+        <img src="/icons/logo.svg" alt="" width="48" height="48">
+        <div class="recibo-titulo">La Cantera Indoor</div>
+        <div class="faint">Recibo {{ c.recibo.folio }} · {{ c.recibo.dia }} {{ c.recibo.hora }}</div>
+        <div class="recibo-monto">{{ c.recibo.monto }}</div>
+        <div><b>{{ c.recibo.deQuien }}</b></div>
+        <div>{{ c.recibo.concepto }}<template v-if="c.recibo.detalle"> · {{ c.recibo.detalle }}</template></div>
+        <div class="muted">{{ c.recibo.metodo }} · recibió {{ c.recibo.recibio }}</div>
+        <div v-if="c.recibo.saldo" class="recibo-saldo">{{ c.recibo.saldo }}</div>
+      </div>
+      <div class="acciones no-print">
+        <button type="button" class="btn" @click="c.recibo = null">Listo</button>
+        <button type="button" class="btn" @click="imprimirRecibo"><i class="fa-solid fa-print"></i> Imprimir</button>
+        <button type="button" class="btn primary" @click="compartirRecibo"><i class="fa-solid fa-share-nodes"></i> Enviar</button>
+      </div>
+    </div>
+  </div>
+  <div v-if="c.cancelar" class="modal-bg" @click.self="c.cancelar = null">
+    <form class="card modal" @submit.prevent="confirmarCancelar">
+      <h3>Cancelar cobro</h3>
+      <p class="muted" style="margin-top:-6px">{{ CONCEPTOS[c.cancelar.cobro.concepto] }} de {{ deQuien(c.cancelar.cobro) }} por {{ dinero(c.cancelar.cobro.montoCent) }} (folio {{ folio(c.cancelar.cobro) }}). Deja de contar y queda en la bitácora.</p>
+      <label class="field">Motivo (opcional)<input v-model="c.cancelar.motivo" maxlength="120"></label>
+      <div v-if="c.cancelar.error" class="error">{{ c.cancelar.error }}</div>
+      <div class="acciones"><button type="button" class="btn" @click="c.cancelar = null">Volver</button><button class="btn primary" :disabled="c.cancelar.enviando">Cancelar cobro</button></div>
+    </form>
+  </div>
+</pos-marco>
+</div>
+<script type="module" src="/js/admin/cobros/equipos.js"></script>
+</body>
+</html>

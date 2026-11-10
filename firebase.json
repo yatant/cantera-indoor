@@ -1,4 +1,7 @@
 {
+  "database": {
+    "rules": "database.rules.json"
+  },
   "firestore": {
     "rules": "firestore.rules",
     "indexes": "firestore.indexes.json"
@@ -59,7 +62,25 @@
         ]
       },
       {
-        "source": "/pos",
+        "source": "/admin",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          }
+        ]
+      },
+      {
+        "source": "/admin/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          }
+        ]
+      },
+      {
+        "source": "/presentacion",
         "headers": [
           {
             "key": "Cache-Control",
@@ -73,6 +94,18 @@
         "source": "**",
         "destination": "/index.html"
       }
+    ],
+    "redirects": [
+      {
+        "source": "/pos",
+        "destination": "/admin",
+        "type": 301
+      },
+      {
+        "source": "/pos/:resto*",
+        "destination": "/admin/:resto",
+        "type": 301
+      }
     ]
   },
   "emulators": {
@@ -81,6 +114,9 @@
     },
     "firestore": {
       "port": 8080
+    },
+    "database": {
+      "port": 9000
     },
     "hosting": {
       "port": 5050

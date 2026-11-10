@@ -88,7 +88,8 @@ service cloud.firestore {
       allow delete: if esAdmin();
     }
 
-    // Marcador en vivo que muestran la TV y el banner de la web (en_vivo/partido, en_vivo/mini6, en_vivo/f7).
+    // Marcador en vivo de versiones anteriores de la app. El marcador ahora vive en Realtime Database
+    // (database.rules.json); esto queda solo mientras haya teléfonos con la app vieja. Se puede cerrar después.
     match /en_vivo/{docId} {
       allow read: if true;
       allow write: if puedeArbitrar();
@@ -178,10 +179,15 @@ service cloud.firestore {
     match /pos_productos/{productoId} {
       allow read: if puedeVender();
       allow create, delete: if esAdmin();
+      // La caja solo baja el stock. Si además manda `vendidos` (orden de "más vendidos" en la caja),
+      // debe subir exactamente lo que bajó el stock. Las versiones viejas de la app solo mandan stock.
       allow update: if esAdmin()
-        || (puedeVender() && soloCambia(['stock'])
+        || (puedeVender() && soloCambia(['stock', 'vendidos'])
             && request.resource.data.stock is int
-            && request.resource.data.stock < resource.data.stock);
+            && request.resource.data.stock < resource.data.stock
+            && (request.resource.data.get('vendidos', 0) == resource.data.get('vendidos', 0)
+                || request.resource.data.vendidos == resource.data.get('vendidos', 0)
+                                                     + resource.data.stock - request.resource.data.stock));
     }
 
     // Una venta por documento (el ticket completo). Solo se crean; cancelar es cosa del admin

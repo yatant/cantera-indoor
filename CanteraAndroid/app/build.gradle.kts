@@ -44,6 +44,11 @@ android {
     buildFeatures {
         compose = true
     }
+
+    // Las pruebas de UI (Compose) corren en la JVM con Robolectric: no necesitan emulador y van en CI.
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
 }
 
 dependencies {
@@ -68,6 +73,8 @@ dependencies {
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.auth)
     implementation(libs.firebase.firestore)
+    // Marcador en vivo (en_vivo/{cancha}): Realtime Database no cobra por lectura (ver EnVivoRepository).
+    implementation(libs.firebase.database)
     implementation(libs.firebase.crashlytics)
     // App Check: release usa Play Integrity; debug usa un token que se registra a mano
     // (ver src/debug y src/release → AppCheckProveedor.kt).
@@ -76,4 +83,9 @@ dependencies {
     implementation(libs.kotlinx.coroutines.play.services)
 
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.ext.junit)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

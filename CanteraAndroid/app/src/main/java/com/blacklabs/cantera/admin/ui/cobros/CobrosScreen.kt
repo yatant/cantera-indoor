@@ -20,26 +20,21 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryTabRow
+import com.blacklabs.cantera.admin.ui.components.PestanasPildora
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -61,11 +56,16 @@ import com.blacklabs.cantera.admin.ui.components.AccountMenu
 import com.blacklabs.cantera.admin.ui.components.Pill
 import com.blacklabs.cantera.admin.ui.components.compartirRecibo
 import com.blacklabs.cantera.admin.ui.components.recibo
-import com.blacklabs.cantera.admin.ui.theme.TeamNameStyle
 import com.blacklabs.cantera.admin.ui.torneos.textoMonto
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import com.blacklabs.cantera.admin.ui.components.ChipFiltro
+import com.blacklabs.cantera.admin.ui.components.BarraSuperior
+import com.blacklabs.cantera.admin.ui.components.SeparadorBarra
+import com.blacklabs.cantera.admin.ui.components.ControlSegmentado
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 internal val ES = Locale.forLanguageTag("es-MX")
 
@@ -92,15 +92,15 @@ fun CobrosScreen(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             Column {
-                TopAppBar(
-                    title = { Text("COBROS", style = MaterialTheme.typography.titleLarge.merge(TeamNameStyle)) },
-                    actions = { AccountMenu(onLogout) },
+                BarraSuperior(titulo = "Cobros") { AccountMenu(onLogout) }
+                PestanasPildora(
+                    opciones = PestanaCobros.entries,
+                    seleccionada = pestana,
+                    onSelect = { pestana = it },
+                    etiqueta = { it.label },
+                    icono = { it.icon },
                 )
-                PrimaryTabRow(selectedTabIndex = pestana.ordinal) {
-                    PestanaCobros.entries.forEach { p ->
-                        Tab(selected = p == pestana, onClick = { pestana = p }, text = { Text(p.label) }, icon = { Icon(p.icon, null) })
-                    }
-                }
+                SeparadorBarra()
                 AvisoTurno(state, usuario)
             }
         },
@@ -177,7 +177,7 @@ internal fun CobroDialog(
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (conceptos.size > 1) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        conceptos.forEach { c -> FilterChip(selected = concepto == c, onClick = { concepto = c }, label = { Text(c.label) }) }
+                        conceptos.forEach { c -> ChipFiltro(selected = concepto == c, onClick = { concepto = c }, label = { Text(c.label) }) }
                     }
                 }
                 OutlinedTextField(
@@ -189,9 +189,7 @@ internal fun CobroDialog(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Text("Forma de pago", style = MaterialTheme.typography.labelMedium)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MetodoPago.entries.forEach { m -> FilterChip(selected = metodo == m, onClick = { metodo = m }, label = { Text(m.label) }) }
-                }
+                ControlSegmentado(MetodoPago.entries, metodo, { metodo = it }, { it.label })
                 OutlinedTextField(nota, { nota = it.take(200) }, label = { Text("Nota (opcional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 state.op.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }

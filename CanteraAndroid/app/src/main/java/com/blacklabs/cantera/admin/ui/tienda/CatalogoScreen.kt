@@ -16,7 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.FactCheck
+import androidx.compose.material.icons.automirrored.filled.FactCheck
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
@@ -27,9 +27,7 @@ import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -39,11 +37,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -66,6 +62,10 @@ import com.blacklabs.cantera.admin.ui.components.Pill
 import com.blacklabs.cantera.admin.ui.components.SectionCard
 import java.text.SimpleDateFormat
 import java.util.Locale
+import com.blacklabs.cantera.admin.ui.components.ChipFiltro
+import com.blacklabs.cantera.admin.ui.components.BotonFlotante
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 @Composable
 fun catalogoViewModel(usuario: Usuario): CatalogoViewModel =
@@ -114,7 +114,7 @@ fun CatalogoContenido(usuario: Usuario, snackbar: SnackbarHostState, modifier: M
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f),
                     )
-                    FilterChip(selected = inactivos, onClick = { inactivos = !inactivos }, label = { Text("Ver inactivos") })
+                    ChipFiltro(selected = inactivos, onClick = { inactivos = !inactivos }, label = { Text("Ver inactivos") })
                 }
                 when {
                     state.cargando -> LoadingBox(message = "Cargando catálogo…")
@@ -154,7 +154,7 @@ fun CatalogoContenido(usuario: Usuario, snackbar: SnackbarHostState, modifier: M
                 }
             }
         }
-        ExtendedFloatingActionButton(
+        BotonFlotante(
             onClick = { vm.limpiarError(); editar = Producto(id = "", nombre = "", categoria = "") },
             icon = { Icon(Icons.Default.Add, null) },
             text = { Text("Nuevo") },
@@ -307,7 +307,7 @@ fun InventarioContenido(usuario: Usuario, snackbar: SnackbarHostState, modifier:
                             color = if (state.stockBajo > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    FilterChip(selected = soloBajo, onClick = { soloBajo = !soloBajo }, label = { Text("Solo stock bajo") })
+                    ChipFiltro(selected = soloBajo, onClick = { soloBajo = !soloBajo }, label = { Text("Solo stock bajo") })
                 }
             }
             when {
@@ -325,7 +325,7 @@ fun InventarioContenido(usuario: Usuario, snackbar: SnackbarHostState, modifier:
                             }
                             FilledTonalIconButton(onClick = { vm.limpiarError(); mover = p to TipoMovimiento.Entrada }) { Icon(Icons.Default.Add, "Entrada") }
                             FilledTonalIconButton(onClick = { vm.limpiarError(); mover = p to TipoMovimiento.Merma }) { Icon(Icons.Default.Remove, "Merma") }
-                            FilledTonalIconButton(onClick = { vm.limpiarError(); mover = p to TipoMovimiento.Ajuste }) { Icon(Icons.Default.FactCheck, "Ajuste por conteo") }
+                            FilledTonalIconButton(onClick = { vm.limpiarError(); mover = p to TipoMovimiento.Ajuste }) { Icon(Icons.AutoMirrored.Filled.FactCheck, "Ajuste por conteo") }
                         }
                     }
                 }

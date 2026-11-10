@@ -27,27 +27,18 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.ChevronLeft
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -72,6 +63,10 @@ import com.blacklabs.cantera.admin.ui.components.Pill
 import com.blacklabs.cantera.admin.ui.components.SectionCard
 import com.blacklabs.cantera.admin.ui.theme.Emerald500
 import kotlin.math.roundToInt
+import com.blacklabs.cantera.admin.ui.components.NavegadorPeriodo
+import com.blacklabs.cantera.admin.ui.components.ControlSegmentado
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 /** Estadísticas de ventas por día, semana, mes o año, a partir de los resúmenes (pocas lecturas). */
 @Composable
@@ -165,28 +160,16 @@ private fun SelectorPeriodo(
     onHoy: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            TipoPeriodo.entries.forEachIndexed { i, t ->
-                SegmentedButton(
-                    selected = t == tipo,
-                    onClick = { onTipo(t) },
-                    shape = SegmentedButtonDefaults.itemShape(i, TipoPeriodo.entries.size),
-                    label = { Text(t.label, maxLines = 1) },
-                )
-            }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            FilledTonalIconButton(onClick = { onMover(-1) }) { Icon(Icons.Default.ChevronLeft, "Periodo anterior") }
-            Text(
-                titulo,
-                style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
-            )
+        ControlSegmentado(TipoPeriodo.entries, tipo, onTipo, { it.label })
+        NavegadorPeriodo(
+            etiqueta = titulo,
+            onAnterior = { onMover(-1) },
+            onSiguiente = { onMover(1) },
+            siguienteHabilitado = !esActual,
+            descripcionAnterior = "Periodo anterior",
+            descripcionSiguiente = "Periodo siguiente",
+        ) {
             if (!esActual) TextButton(onClick = onHoy) { Text("Hoy") }
-            FilledTonalIconButton(onClick = { onMover(1) }, enabled = !esActual) { Icon(Icons.Default.ChevronRight, "Periodo siguiente") }
         }
     }
 }
@@ -331,11 +314,7 @@ private fun MasVendidos(stats: EstadisticasPos) {
     val lista = stats.productos.sortedByDescending(valor).take(10)
     val max = (lista.maxOfOrNull(valor) ?: 0L).coerceAtLeast(1)
     SectionCard("Productos más vendidos") {
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            OrdenProductos.entries.forEachIndexed { i, o ->
-                SegmentedButton(selected = o == orden, onClick = { orden = o }, shape = SegmentedButtonDefaults.itemShape(i, OrdenProductos.entries.size)) { Text(o.label) }
-            }
-        }
+        ControlSegmentado(OrdenProductos.entries, orden, { orden = it }, { it.label })
         lista.forEachIndexed { i, p ->
             Barra(
                 titulo = "${i + 1}. ${p.nombre}",

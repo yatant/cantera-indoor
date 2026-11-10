@@ -28,8 +28,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -42,6 +40,9 @@ import com.blacklabs.cantera.admin.ui.theme.Red500
 import com.blacklabs.cantera.admin.ui.theme.Neutral900
 import com.blacklabs.cantera.admin.ui.theme.TeamNameStyle
 import com.blacklabs.cantera.admin.ui.theme.Yellow400
+import com.blacklabs.cantera.admin.ui.components.AltoBotonGrande
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -121,7 +122,7 @@ internal fun JugadorSheet(
                 )
             }
 
-            Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Listo") }
+            Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth().height(AltoBotonGrande)) { Text("Listo") }
         }
     }
 }
@@ -171,7 +172,7 @@ internal fun BotonTarjeta(
             onClick = onAgregar,
             colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = contenido),
             shape = MaterialTheme.shapes.small,
-            modifier = Modifier.fillMaxWidth().height(56.dp),
+            modifier = Modifier.fillMaxWidth().height(AltoBotonGrande),
         ) {
             Text(if (cantidad > 0) "$texto · $cantidad" else texto, fontWeight = FontWeight.Bold)
         }

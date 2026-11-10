@@ -1,5 +1,6 @@
-import { db } from './firebase-config.js';
-import { collection, doc, getDocs, onSnapshot, query, where } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+import { db, rtdb } from './firebase-config.js';
+import { ref, onValue, goOffline, goOnline } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-database.js";
+import { collection, doc, getDocs, getDocsFromCache, onSnapshot, query, where } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 import {
     DIAS, obtenerIdSemana, diaDeHoy, fechasDeLaSemana, inicioDeSemana,
     normalizar, coincide, cercania, nombreDe, idDe, edad, coloresDeTorneos, iniciales,
@@ -15,6 +16,9 @@ const MAX_JUGADORES = 5;
 
 /** Un marcador en vivo sin actualizarse en tantas horas se considera abandonado. */
 const VIVO_CADUCA_MS = 3 * 60 * 60 * 1000;
+
+/** Cada cuánto se vuelven a pedir al servidor los torneos inactivos (historial de la ficha de un jugador). */
+const INACTIVOS_VIGENCIA_MS = 3 * 24 * 60 * 60 * 1000;
 
 /** Enlace limpio a la ficha de un jugador: /jugador/{id}. */
 const RUTA_JUGADOR = /^\/jugador\/([^/]+)\/?$/;
@@ -98,11 +102,18 @@ createApp({
             dejarDeEscucharVivo?.();
             state.cargandoVivo = true;
             state.vivo = null;
-            dejarDeEscucharVivo = onSnapshot(doc(db, "en_vivo", enVivoId(cancha)), snap => {
-                state.vivo = snap.data() || null;
+            // Realtime Database (no cobra por lectura); devuelve la función para dejar de escuchar
+            dejarDeEscucharVivo = onValue(ref(rtdb, `en_vivo/${enVivoId(cancha)}`), snap => {
+                state.vivo = snap.val() || null;
                 state.cargandoVivo = false;
             }, e => { console.error(e); state.cargandoVivo = false; });
         }
+
+        // Con la pestaña oculta se cierra la conexión al marcador (el plan gratuito admite 100 a la vez)
+        // y al volver se reabre y trae el marcador al día.
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'hidden') goOffline(rtdb); else goOnline(rtdb);
+        });
 
         // ---------- Cancha ----------
 
@@ -376,11 +387,24 @@ createApp({
         watch(jugadorAbierto, (j) => {
             if (!j || inactivosPedidos) return;
             inactivosPedidos = true;
-            getDocs(query(collection(db, "torneos"), where("status", "==", "inactivo"))).then(snap => {
+            const q = query(collection(db, "torneos"), where("status", "==", "inactivo"));
+            const guardar = (snap) => {
                 const t = {};
                 snap.forEach(d => { t[d.id] = { id: d.id, ...d.data() }; });
                 state.torneosInactivos = t;
-            }).catch(e => { console.error(e); inactivosPedidos = false; });
+            };
+            // Los torneos de temporadas pasadas casi no cambian: si este navegador los descargó hace
+            // menos de INACTIVOS_VIGENCIA_MS, se usan de su copia local (0 lecturas) en vez de pedir
+            // todos otra vez (1 lectura por torneo en cada visita).
+            const ultima = (() => { try { return Number(localStorage.getItem('inactivosLeidos')) || 0; } catch { return 0; } })();
+            const delServidor = () => getDocs(q).then(snap => {
+                guardar(snap);
+                try { localStorage.setItem('inactivosLeidos', String(Date.now())); } catch { /* sin almacenamiento */ }
+            });
+            const pedir = Date.now() - ultima < INACTIVOS_VIGENCIA_MS
+                ? getDocsFromCache(q).then(snap => (snap.empty ? delServidor() : guardar(snap))).catch(delServidor)
+                : delServidor();
+            pedir.catch(e => { console.error(e); inactivosPedidos = false; });
         });
 
         /** Equipos donde está inscrito un jugador (torneos activos primero). */
@@ -473,6 +497,7 @@ createApp({
                     pro, contra,
                     res: ganador ? (normalizar(ganador) === normalizar(eq.nombre) ? 'G' : 'P') : null,
                     porDesempate: !!ultimoJuego.ganadorShootouts,
+                    empateDesempate: !!ultimoJuego.empateDesempate,
                     fecha: fechaLarga(ultimoJuego.timestamp),
                 };
             }

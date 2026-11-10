@@ -1,0 +1,98 @@
+// Cuenta: mi perfil, usuarios y roles (`usuarios/{uid}`) y bitácora. Igual que CuentasRepository.kt de la app.
+import { app, db, auth, enEmulador, bitacora, conId } from '../comun/firebase.js';
+import {
+    collection, doc, onSnapshot, query, orderBy, limit, updateDoc, setDoc, writeBatch,
+} from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
+import { initializeApp, getApps } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js';
+import {
+    getAuth, createUserWithEmailAndPassword, signOut, deleteUser, EmailAuthProvider,
+    reauthenticateWithCredential, updatePassword, sendPasswordResetEmail, connectAuthEmulator,
+} from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js';
+
+export const PASSWORD_MINIMO = 6;
+export const correoValido = (e) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e.trim());
+
+/** Roles (mismos que Usuarios.kt · Rol). */
+export const ROLES = {
+    admin: { label: 'Administrador', descripcion: 'Todo: torneos, jornada, partidos, jugadores y usuarios.' },
+    arbitro: { label: 'Árbitro', descripcion: 'Solo partidos: abrir el marcador, goles, faltas, tarjetas y refuerzos.' },
+    cajero: { label: 'Cajero', descripcion: 'Solo la caja de la tienda: cobrar ventas. No ve torneos, inventario ni estadísticas.' },
+};
+
+/** Acciones de la bitácora (mismas que Bitacora.kt · AccionBitacora). */
+export const ACCIONES = {
+    venta_cancelada: 'Venta cancelada', gasto_cancelado: 'Gasto cancelado', cobro_cancelado: 'Cobro cancelado',
+    renta_cancelada: 'Renta cancelada', renta_modificada: 'Renta modificada', inventario: 'Merma o ajuste de inventario',
+    pago_escuela_quitado: 'Pago de escuelita quitado', usuario_modificado: 'Usuario modificado',
+    elegibilidad_forzada: 'Jugador autorizado fuera de regla', torneo_eliminado: 'Torneo eliminado',
+    torneo_archivado: 'Torneo archivado', jugador_editado: 'Jugador editado', cuotas_cambiadas: 'Cuotas del torneo cambiadas',
+    resumen_recalculado: 'Resumen recalculado',
+};
+
+const usuariosRef = collection(db, 'usuarios');
+export const nombreVisible = (u) => (u.nombre || '').trim() || (u.email || '').split('@')[0];
+
+// ---------- Mi cuenta ----------
+
+export const cambiarMiNombre = (uid, nombre) => updateDoc(doc(usuariosRef, uid), { nombre: nombre.trim() });
+
+/** Firebase pide confirmar la contraseña actual antes de cambiarla. */
+export async function cambiarPassword(actual, nueva) {
+    const user = auth.currentUser;
+    if (!user?.email) throw new Error('No hay sesión');
+    await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, actual));
+    await updatePassword(user, nueva);
+}
+
+export const enviarRestablecer = (email) => sendPasswordResetEmail(auth, email.trim());
+
+// ---------- Usuarios (solo admin) ----------
+
+export function escucharUsuarios(cb, onError) {
+    return onSnapshot(usuariosRef, (snap) => cb(conId(snap).filter(u => ROLES[u.rol])
+        .sort((a, b) => nombreVisible(a).toLowerCase().localeCompare(nombreVisible(b).toLowerCase(), 'es'))), onError);
+}
+
+/** Instancia aparte de Firebase, solo para crear cuentas sin cerrar la sesión del admin. */
+function authAlta() {
+    const otra = getApps().find(a => a.name === 'alta-usuarios') || initializeApp(app.options, 'alta-usuarios');
+    const a = getAuth(otra);
+    if (enEmulador && !a.emulatorConfig) connectAuthEmulator(a, 'http://127.0.0.1:9099', { disableWarnings: true });
+    return a;
+}
+
+/** Alta con correo y contraseña. Si el perfil no se puede guardar, la cuenta nueva se borra. */
+export async function crearUsuario({ email, password, nombre, rol }, creadoPor) {
+    const a = authAlta();
+    const { user } = await createUserWithEmailAndPassword(a, email, password);
+    try {
+        await setDoc(doc(usuariosRef, user.uid), {
+            email: email.trim().toLowerCase(), nombre: nombre.trim(), rol, activo: true,
+            creado: new Date().toISOString(), creadoPor,
+        });
+    } catch (e) {
+        await deleteUser(user).catch(() => {});
+        throw e;
+    } finally {
+        await signOut(a).catch(() => {});
+    }
+}
+
+/** Si cambia el rol o si está activo, queda en la bitácora a nombre de [actor]. */
+export async function actualizarUsuario(u, antes, actor) {
+    const b = writeBatch(db);
+    b.update(doc(usuariosRef, u.uid), { nombre: u.nombre.trim(), rol: u.rol, activo: u.activo });
+    if (antes && (antes.rol !== u.rol || antes.activo !== u.activo)) {
+        const cambios = [];
+        if (antes.rol !== u.rol) cambios.push(`rol ${ROLES[antes.rol]?.label} → ${ROLES[u.rol]?.label}`);
+        if (antes.activo !== u.activo) cambios.push(u.activo ? 'reactivado' : 'desactivado');
+        bitacora(b, actor, 'usuario_modificado', `${nombreVisible(u)} (${u.email}): ${cambios.join(', ')}`, `usuarios/${u.uid}`);
+    }
+    await b.commit();
+}
+
+// ---------- Bitácora (solo admin) ----------
+
+export function escucharBitacora(n, cb, onError) {
+    return onSnapshot(query(collection(db, 'bitacora'), orderBy('fecha', 'desc'), limit(n)), (snap) => cb(conId(snap)), onError);
+}

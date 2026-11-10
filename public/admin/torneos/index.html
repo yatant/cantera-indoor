@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Torneos · Cantera Panel</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="/icons/icono.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
+  <link rel="stylesheet" href="/css/cantera.css">
+  <link rel="stylesheet" href="/css/admin.css">
+  <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
+  <script>try { var t = localStorage.getItem('tema'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+</head>
+<body>
+<div id="app" v-cloak>
+<pos-marco>
+  <section>
+    <div class="page-head">
+      <div><h1>Torneos</h1><p>Equipos, plantillas, horarios, cuotas y liguilla de cada torneo.</p></div>
+      <div class="toolbar" style="margin:0">
+        <div class="seg"><button v-for="c in CANCHAS" :key="c.id" :class="{ on: s.cancha === c.id }" @click="s.cancha = c.id; s.draft = null; s.original = null">{{ c.corto }}</button></div>
+        <button class="btn primary" @click="abrir(null)"><i class="fa-solid fa-plus"></i> Nuevo torneo</button>
+      </div>
+    </div>
+    <div class="dos-columnas">
+      <aside class="lista-torneos" :class="{ oculta: s.draft }">
+        <label class="check" style="margin-bottom:10px"><input type="checkbox" :checked="s.mostrarInactivos" @change="toggleInactivos"> Mostrar inactivos</label>
+        <div v-if="s.cargando || s.cargandoInactivos" class="spinner"></div>
+        <div v-else-if="!visibles.length" class="card empty"><i class="fa-solid fa-trophy"></i><h3>No hay torneos</h3><p>Pulsa “Nuevo torneo” para crear uno.</p></div>
+        <button v-for="t in visibles" :key="t.id" class="card item-torneo" :class="{ on: s.draft?.id === t.id }" @click="abrir(t)">
+          <div style="display:flex;justify-content:space-between;gap:8px"><b class="truncate">{{ t.nombre }}</b><span class="estado-t" :class="t.status">{{ ESTADOS[t.status] }}</span></div>
+          <div class="faint" style="font-size:12px">{{ (t.equipos || []).length }} equipos · {{ totalJugadores(t) }} jugadores · {{ (t.games || []).length }} partidos</div>
+        </button>
+      </aside>
+      <div v-if="!s.draft" class="card empty editor-vacio"><i class="fa-solid fa-trophy"></i><h3>Selecciona un torneo</h3><p>O crea uno nuevo para empezar a editar.</p></div>
+      <div v-else class="editor">
+        <div class="barra-editor card">
+          <button class="btn sm" @click="cerrar"><i class="fa-solid fa-arrow-left"></i> Torneos</button>
+          <span class="truncate" style="flex:1;font-weight:800">{{ s.draft.id ? s.draft.nombre || 'Sin nombre' : 'Nuevo torneo' }} <span class="faint">· {{ canchaDe(s.draft.canchaId).nombre }}</span></span>
+          <button v-if="hayCambios && s.draft.id" class="btn sm" @click="descartar">Descartar</button>
+          <button class="btn sm primary" :disabled="s.guardando || !hayCambios" @click="guardarDraft">{{ s.guardando ? 'Guardando…' : 'Guardar' }}</button>
+        </div>
+        <div v-if="avisoEspacio" class="card aviso-turno">{{ avisoEspacio }}</div>
+
+        <div class="card panel">
+          <h2 class="sec">Nombre y estado</h2>
+          <label class="field">Nombre del torneo<input v-model="s.draft.nombre" placeholder="Ej. Liga Infantil 2026" maxlength="80"></label>
+          <div v-if="!s.draft.nombre.trim()" class="faint" style="font-size:12px;margin-top:4px">Escribe un nombre para poder guardar.</div>
+          <div class="chips" style="margin-top:12px"><button v-for="(n, k) in ESTADOS" :key="k" :class="{ on: s.draft.status === k }" @click="s.draft.status = k">{{ n }}</button></div>
+        </div>
+
+        <div class="card panel">
+          <h2 class="sec">Equipos · {{ s.draft.equipos.length }}</h2>
+          <form class="toolbar" @submit.prevent="agregarEquipo">
+            <input class="input" style="flex:1 1 200px" v-model="s.nuevoEquipo" placeholder="Nombre del equipo…" maxlength="40">
+            <button class="btn primary">Agregar</button>
+            <button type="button" class="btn" @click="abrirVarios">Agregar varios a la vez</button>
+          </form>
+          <div class="equipos">
+            <div v-for="(e, i) in s.draft.equipos" :key="e.nombre + i" class="equipo-fila">
+              <span class="pos">{{ i + 1 }}</span>
+              <div style="flex:1;min-width:0"><b class="truncate" style="display:block">{{ e.nombre }}</b>
+                <span class="faint" style="font-size:12px">{{ e.jugadores.length }} jugadores<template v-if="e.jugadores.some(j => !j.jugadorId)"> · {{ e.jugadores.filter(j => !j.jugadorId).length }} sin vincular</template></span></div>
+              <button class="btn sm" @click="abrirPlantilla(i)"><i class="fa-solid fa-users"></i><span class="opc-txt">Plantilla</span></button>
+              <button class="btn sm" @click="abrirRenombrar(i)" title="Renombrar"><i class="fa-solid fa-pen"></i></button>
+              <button class="btn sm" @click="moverEquipo(i, -1)" :disabled="i === 0" title="Subir"><i class="fa-solid fa-arrow-up"></i></button>
+              <button class="btn sm" @click="moverEquipo(i, 1)" :disabled="i === s.draft.equipos.length - 1" title="Bajar"><i class="fa-solid fa-arrow-down"></i></button>
+              <button class="btn sm danger" @click="quitarEquipo(i)" title="Quitar equipo"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card panel">
+          <h2 class="sec">Horarios permitidos · {{ s.draft.horarios.length }}</h2>
+          <div class="chips" style="margin-bottom:12px">
+            <button v-for="a in ATAJOS" :key="a[0]" @click="atajo(a[1])">{{ a[0] }}</button>
+            <select class="input" style="width:auto;height:34px;border-radius:999px;font-size:13px" @change="copiarDe($event.target.value); $event.target.value = ''">
+              <option value="">Copiar de…</option>
+              <option v-for="t in torneos.filter(t => t.id !== s.draft.id)" :key="t.id" :value="t.id">{{ t.nombre }} · {{ (t.horariosPermitidos || []).length }}</option>
+            </select>
+            <button @click="s.draft.horarios = []">Limpiar</button>
+          </div>
+          <div class="horarios">
+            <div v-for="d in DIAS" :key="d" class="horario-dia">
+              <button class="dia" @click="toggleDia(d)">{{ d }}</button>
+              <div class="slots"><button v-for="h in ESQUEMA[d]" :key="h" :class="{ on: tieneHorario(slotKey(d, h)) }" @click="toggleHorario(slotKey(d, h))">{{ h }}</button></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card panel">
+          <h2 class="sec">Cobranza y refuerzos</h2>
+          <div class="form">
+            <label class="field">Inscripción<input v-model="s.cuotaInsc" inputmode="decimal"></label>
+            <label class="field">Arbitraje / partido<input v-model="s.cuotaArb" inputmode="decimal"></label>
+            <label class="field full">Fecha límite para agregar refuerzos
+              <div style="display:flex;gap:8px"><input class="input" type="date" :value="s.draft.limiteRefuerzos || ''" @change="s.draft.limiteRefuerzos = $event.target.value || null">
+                <button v-if="s.draft.limiteRefuerzos" type="button" class="btn" @click="s.draft.limiteRefuerzos = null">Quitar</button></div></label>
+          </div>
+          <p class="faint" style="font-size:12px;margin:8px 0 0">0 = no se cobra. Después de la fecha límite ya no se agregan jugadores (salvo que lo autorices; queda en la bitácora).</p>
+        </div>
+
+        <div v-if="torneo" class="card panel">
+          <h2 class="sec">Liguilla <span class="estado-t" :class="torneo.status">{{ ESTADOS[torneo.status] }}</span></h2>
+          <template v-if="torneo.configLiguilla && (torneo.status === 'liguilla' || torneo.configLiguilla.campeon)">
+            <div v-if="torneo.configLiguilla.campeon"><div class="label">🏆 Campeón</div><div class="campeon">{{ torneo.configLiguilla.campeon }}</div></div>
+            <div v-else class="ronda">{{ torneo.configLiguilla.rondaActual }}</div>
+            <div v-for="c in partidosDe(torneo.configLiguilla.rondas?.[torneo.configLiguilla.rondaActual])" :key="c.local + c.visitante" class="cruce">
+              <span :class="{ gana: ganadorDelCruce(torneo, c) === c.local }">{{ c.local }}</span><span class="faint">vs</span><span :class="{ gana: ganadorDelCruce(torneo, c) === c.visitante }">{{ c.visitante }}</span>
+            </div>
+            <div v-if="equiposEsperando(torneo.configLiguilla).length" class="faint" style="font-size:13px">Pasan directo: {{ equiposEsperando(torneo.configLiguilla).join(', ') }}</div>
+          </template>
+          <p v-else class="muted">Cuando termine la temporada regular, inicia la liguilla: clasifican los primeros de la tabla de posiciones.</p>
+          <p v-if="hayCambios" style="color:var(--gold);font-size:13px;font-weight:700">Guarda los cambios antes de operar la liguilla.</p>
+          <div class="acciones" style="justify-content:flex-start">
+            <button class="btn" :disabled="torneo.status === 'liguilla' || !!torneo.configLiguilla?.campeon || hayCambios" @click="abrirLiguilla"><i class="fa-solid fa-trophy"></i> Iniciar</button>
+            <button class="btn primary" :disabled="torneo.status !== 'liguilla' || !!torneo.configLiguilla?.campeon || hayCambios" @click="prepararAvance"><i class="fa-solid fa-angles-right"></i> Avanzar ronda</button>
+            <button v-if="torneo.configLiguilla?.campeon && torneo.status !== 'inactivo'" class="btn" :disabled="hayCambios" @click="prepararArchivo"><i class="fa-solid fa-box-archive"></i> Archivar torneo</button>
+          </div>
+        </div>
+
+        <div v-if="torneo && tabla.length" class="card panel tabla-wrap">
+          <h2 class="sec">Tabla de posiciones</h2>
+          <table class="tabla">
+            <thead><tr><th>#</th><th>Equipo</th><th class="r">PJ</th><th class="r">GF</th><th class="r">GC</th><th class="r">DG</th><th class="r">Pts</th></tr></thead>
+            <tbody><tr v-for="(f, i) in tabla" :key="f.nombre"><td>{{ i + 1 }}</td><td><b>{{ f.nombre }}</b></td><td class="r">{{ f.pj }}</td><td class="r">{{ f.gf }}</td><td class="r">{{ f.gc }}</td><td class="r">{{ f.dg }}</td><td class="r"><b>{{ f.pts }}</b></td></tr></tbody>
+          </table>
+        </div>
+
+        <div v-if="s.draft.id" style="text-align:center;margin:8px 0 24px"><button class="btn danger" @click="eliminar"><i class="fa-solid fa-trash"></i> Eliminar torneo</button></div>
+      </div>
+    </div>
+  </section>
+
+  <div v-if="s.dialogo" class="modal-bg" @click.self="s.dialogo = null">
+    <form class="card modal" @submit.prevent="aceptarDialogo">
+      <h3>{{ s.dialogo.tipo === 'varios' ? 'Agregar varios equipos' : 'Renombrar equipo' }}</h3>
+      <textarea v-if="s.dialogo.tipo === 'varios'" class="input" style="height:160px;padding:10px" v-model="s.dialogo.texto" placeholder="TIGRES&#10;PUMAS&#10;HALCONES"></textarea>
+      <template v-else>
+        <input class="input" v-model="s.dialogo.texto" maxlength="40" v-foco>
+        <p class="faint" style="font-size:12px">El nombre también cambia en sus partidos, la liguilla, la jornada de esta semana y sus cobros.</p>
+      </template>
+      <div class="acciones"><button type="button" class="btn" @click="s.dialogo = null">Cancelar</button><button class="btn primary">{{ s.dialogo.tipo === 'varios' ? 'Agregar' : 'Guardar' }}</button></div>
+    </form>
+  </div>
+
+  <div v-if="s.plantilla && equipoPlantilla" class="modal-bg" @click.self="s.plantilla = null">
+    <div class="card modal" style="width:min(620px,100%)">
+      <h3>{{ equipoPlantilla.nombre }}</h3>
+      <div v-if="s.plantilla.vincular != null" class="aviso-turno card">Vinculando a {{ equipoPlantilla.jugadores[s.plantilla.vincular]?.nombre }}: busca su registro o créalo. <button class="btn sm" @click="s.plantilla.vincular = null">Cancelar</button></div>
+      <div class="search" style="max-width:none"><i class="fa-solid fa-magnifying-glass"></i><input class="input" v-model="s.plantilla.busqueda" placeholder="Buscar o crear jugador…" v-foco></div>
+      <div v-if="s.plantilla.busqueda.trim()" class="resultados">
+        <button v-for="j in resultados" :key="j.id" class="resultado" @click="intentar(s.plantilla.i, j, s.plantilla.vincular)">
+          <b>{{ j.nombre }}</b><span class="faint">{{ j.anioNacimiento || 's/a' }} · {{ j.partidos }} PJ<template v-if="j.en"> · en {{ j.en }}</template></span>
+        </button>
+        <div class="resultado crear">
+          <b>Crear “{{ s.plantilla.busqueda.trim().toUpperCase() }}”</b>
+          <span class="faint">{{ resultados.length ? 'Si no es ninguno de los de arriba' : 'No existe en la base de jugadores' }}</span>
+          <form style="display:flex;gap:8px;margin-top:6px" @submit.prevent="crearYAgregar"><input class="input" v-model="s.plantilla.anio" inputmode="numeric" maxlength="4" placeholder="Año de nacimiento"><button class="btn primary">Crear</button></form>
+        </div>
+      </div>
+      <h2 class="sec" style="margin:16px 0 8px">Plantilla · {{ equipoPlantilla.jugadores.length }}</h2>
+      <div v-if="!equipoPlantilla.jugadores.length" class="faint">Sin jugadores.</div>
+      <div v-for="(j, k) in equipoPlantilla.jugadores" :key="(j.jugadorId || j.nombre) + k" class="equipo-fila">
+        <span class="pos">{{ k + 1 }}</span>
+        <div style="flex:1;min-width:0"><b class="truncate" style="display:block">{{ j.nombre }}</b><span v-if="!j.jugadorId" class="faint" style="font-size:12px">Sin vincular: no acumula estadísticas</span></div>
+        <button v-if="!j.jugadorId" class="btn sm" @click="s.plantilla.vincular = k; s.plantilla.busqueda = j.nombre">Vincular</button>
+        <button class="btn sm danger" @click="quitarJugador(s.plantilla.i, k)" title="Quitar"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="acciones"><button class="btn primary" @click="s.plantilla = null">Listo</button></div>
+    </div>
+  </div>
+
+  <div v-if="s.forzar" class="modal-bg" @click.self="s.forzar = null">
+    <div class="card modal">
+      <h3>¿Autorizar de todos modos?</h3>
+      <p class="muted">{{ s.forzar.texto }}. Si lo autorizas queda en la bitácora.</p>
+      <div class="acciones"><button class="btn" @click="s.forzar = null">No</button><button class="btn primary" @click="forzar">Autorizar</button></div>
+    </div>
+  </div>
+
+  <div v-if="s.liguilla" class="modal-bg" @click.self="s.liguilla = null">
+    <form class="card modal" @submit.prevent="confirmarIniciar">
+      <h3>Iniciar liguilla</h3>
+      <p v-if="torneo.equipos.length < MIN_EQUIPOS" class="muted">Se necesitan al menos {{ MIN_EQUIPOS }} equipos.</p>
+      <template v-else>
+        <label class="field">Equipos clasificados<input type="number" v-model.number="s.liguilla.cantidad" :min="MIN_EQUIPOS" :max="Math.min(MAX_EQUIPOS, torneo.equipos.length)"></label>
+        <p class="muted">{{ descripcionLiguilla(Math.max(MIN_EQUIPOS, Math.min(s.liguilla.cantidad || 0, torneo.equipos.length))) }}</p>
+        <div class="faint" style="font-size:13px">Clasifican: {{ tabla.slice(0, s.liguilla.cantidad).map((f, i) => (i + 1) + '. ' + f.nombre).join(' · ') }}</div>
+      </template>
+      <div class="acciones"><button type="button" class="btn" @click="s.liguilla = null">Cancelar</button><button class="btn primary" :disabled="torneo.equipos.length < MIN_EQUIPOS">Comenzar</button></div>
+    </form>
+  </div>
+
+  <div v-if="s.confirmar" class="modal-bg" @click.self="s.confirmar = null">
+    <div class="card modal">
+      <h3>{{ s.confirmar.titulo }}</h3>
+      <p class="muted">{{ s.confirmar.texto }}</p>
+      <div class="acciones"><button class="btn" @click="s.confirmar = null">Cancelar</button><button class="btn primary" @click="ejecutarConfirmar">Confirmar</button></div>
+    </div>
+  </div>
+</pos-marco>
+</div>
+<script type="module" src="/js/admin/torneos/index.js"></script>
+</body>
+</html>

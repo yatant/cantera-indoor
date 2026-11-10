@@ -4,7 +4,7 @@ import com.google.firebase.auth.auth
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.blacklabs.cantera.admin.data.CanteraRepository
+import com.blacklabs.cantera.admin.data.CuentasRepository
 import com.blacklabs.cantera.admin.data.PASSWORD_MINIMO
 import com.blacklabs.cantera.admin.data.Rol
 import com.blacklabs.cantera.admin.data.Usuario
@@ -30,7 +30,7 @@ data class Operacion(val guardando: Boolean = false, val error: String? = null)
 
 // ---------- Mi cuenta ----------
 
-class CuentaViewModel(private val repo: CanteraRepository = CanteraRepository.instance) : ViewModel() {
+class CuentaViewModel(private val repo: CuentasRepository = CuentasRepository.instance) : ViewModel() {
     private val _op = MutableStateFlow(Operacion())
     val op = _op.asStateFlow()
 
@@ -87,7 +87,7 @@ data class UsuariosUiState(
     val op: Operacion = Operacion(),
 )
 
-class UsuariosViewModel(private val repo: CanteraRepository = CanteraRepository.instance) : ViewModel() {
+class UsuariosViewModel(private val repo: CuentasRepository = CuentasRepository.instance) : ViewModel() {
     private val _state = MutableStateFlow(UsuariosUiState())
     val state = _state.asStateFlow()
 

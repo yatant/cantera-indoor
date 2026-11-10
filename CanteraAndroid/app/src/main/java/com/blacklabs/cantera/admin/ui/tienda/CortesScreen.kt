@@ -11,16 +11,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Calculate
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.blacklabs.cantera.admin.data.PosRepository
@@ -30,8 +27,9 @@ import com.blacklabs.cantera.admin.ui.components.EmptyState
 import com.blacklabs.cantera.admin.ui.components.LoadingBox
 import com.blacklabs.cantera.admin.ui.theme.Emerald500
 import kotlinx.coroutines.flow.catch
-
-private val Ambar = Color(0xFFF59E0B)
+import com.blacklabs.cantera.admin.ui.theme.Amber500
+import com.blacklabs.cantera.admin.ui.components.Pill
+import androidx.compose.runtime.getValue
 
 /** Turnos de caja de todos los cajeros con su corte: lo esperado, lo contado y la diferencia. */
 @Composable
@@ -72,10 +70,10 @@ private fun TurnoCard(t: Turno) {
                 }
                 val dif = t.diferenciaCent
                 when {
-                    t.abierto -> AssistChip(onClick = {}, label = { Text("En curso") })
+                    t.abierto -> Pill("En curso", c.secondaryContainer, c.onSecondaryContainer)
                     dif == null -> Unit
                     dif == 0L -> Text("Cuadra", style = MaterialTheme.typography.titleMedium, color = Emerald500)
-                    dif > 0 -> Text("Sobran ${dinero(dif)}", style = MaterialTheme.typography.titleMedium, color = Ambar)
+                    dif > 0 -> Text("Sobran ${dinero(dif)}", style = MaterialTheme.typography.titleMedium, color = Amber500)
                     else -> Text("Faltan ${dinero(-dif)}", style = MaterialTheme.typography.titleMedium, color = c.error)
                 }
             }

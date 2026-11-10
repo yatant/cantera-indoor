@@ -1,7 +1,6 @@
 package com.blacklabs.cantera.admin.ui.caja
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -25,6 +24,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudOff
@@ -38,7 +38,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -46,9 +45,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -57,11 +53,9 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -82,6 +76,11 @@ import com.blacklabs.cantera.admin.ui.components.EmptyState
 import com.blacklabs.cantera.admin.ui.components.LoadingBox
 import com.blacklabs.cantera.admin.ui.components.WidthClass
 import com.blacklabs.cantera.admin.ui.components.widthClassOf
+import com.blacklabs.cantera.admin.ui.components.ChipFiltro
+import com.blacklabs.cantera.admin.ui.components.AltoBotonGrande
+import com.blacklabs.cantera.admin.ui.components.ControlSegmentado
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 /**
  * Caja del punto de venta: buscar o escanear productos, armar el ticket y cobrar.
@@ -247,14 +246,32 @@ private fun Catalogo(
             keyboardActions = KeyboardActions(onDone = { onEnter() }),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).focusRequester(buscador),
         )
-        if (state.categorias.size > 1) {
+        if (state.categorias.size > 1 || state.usaMasVendidos) {
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                item { FilterChip(selected = categoria == null, onClick = { onCategoria(null) }, label = { Text("Todos") }) }
+                if (state.usaMasVendidos) {
+                    item {
+                        ChipFiltro(
+                            selected = categoria == null,
+                            onClick = { onCategoria(null) },
+                            label = { Text("Más vendidos") },
+                            leadingIcon = { Icon(Icons.Default.Star, null, Modifier.size(18.dp)) },
+                        )
+                    }
+                    item {
+                        ChipFiltro(
+                            selected = categoria == CajaUiState.TODOS,
+                            onClick = { onCategoria(CajaUiState.TODOS) },
+                            label = { Text("Todos (${state.productos.size})") },
+                        )
+                    }
+                } else {
+                    item { ChipFiltro(selected = categoria == null, onClick = { onCategoria(null) }, label = { Text("Todos") }) }
+                }
                 items(state.categorias) { c ->
-                    FilterChip(selected = categoria == c, onClick = { onCategoria(if (categoria == c) null else c) }, label = { Text(c) })
+                    ChipFiltro(selected = categoria == c, onClick = { onCategoria(if (categoria == c) null else c) }, label = { Text(c) })
                 }
             }
         }
@@ -351,7 +368,7 @@ private fun PanelCarrito(
                 Text("TOTAL · ${state.unidades} PZAS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                 Text(dinero(state.totalCent), style = MaterialTheme.typography.headlineMedium)
             }
-            Button(onClick = onCobrar, enabled = state.carrito.isNotEmpty() && !state.cobrando, modifier = Modifier.fillMaxWidth().height(56.dp)) {
+            Button(onClick = onCobrar, enabled = state.carrito.isNotEmpty() && !state.cobrando, modifier = Modifier.fillMaxWidth().height(AltoBotonGrande)) {
                 Text("COBRAR", style = MaterialTheme.typography.titleMedium)
             }
         }
@@ -375,7 +392,7 @@ private fun BarraCarrito(state: CajaUiState, onVer: () -> Unit, onCobrar: () -> 
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun CobrarDialog(
+internal fun CobrarDialog(
     totalCent: Long,
     cobrando: Boolean,
     onCobrar: (MetodoPago, Long?) -> Unit,
@@ -394,15 +411,7 @@ private fun CobrarDialog(
         title = { Text("Cobrar ${dinero(totalCent)}") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    MetodoPago.entries.forEachIndexed { i, m ->
-                        SegmentedButton(
-                            selected = metodo == m,
-                            onClick = { metodo = m },
-                            shape = SegmentedButtonDefaults.itemShape(i, MetodoPago.entries.size),
-                        ) { Text(m.label, maxLines = 1) }
-                    }
-                }
+                ControlSegmentado(MetodoPago.entries, metodo, { metodo = it }, { it.label })
                 if (efectivo) {
                     OutlinedTextField(
                         value = pagoCon,
@@ -422,7 +431,7 @@ private fun CobrarDialog(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("CAMBIO", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                         Text(
-                            if (falta) "Falta ${dinero(totalCent - pagoCent!!)}" else dinero((pagoFinal ?: totalCent) - totalCent),
+                            if (falta) "Falta ${dinero(totalCent - pagoCent)}" else dinero((pagoFinal ?: totalCent) - totalCent),
                             style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Black),
                             color = if (falta) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                         )

@@ -13,22 +13,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Policy
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -49,6 +42,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import java.text.SimpleDateFormat
 import java.util.Locale
+import com.blacklabs.cantera.admin.ui.components.ChipFiltro
+import com.blacklabs.cantera.admin.ui.components.BarraSuperior
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 /** Últimas 150 entradas de la bitácora, en vivo (solo admin; las reglas no dejan a nadie más leerla). */
 class BitacoraViewModel(repo: CobrosRepository = CobrosRepository.instance) : ViewModel() {
@@ -70,10 +67,7 @@ fun BitacoraDialog(onDismiss: () -> Unit, vm: BitacoraViewModel = viewModel()) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Scaffold(
             topBar = {
-                TopAppBar(
-                    navigationIcon = { IconButton(onClick = onDismiss) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Cerrar") } },
-                    title = { Text("BITÁCORA") },
-                )
+                BarraSuperior(titulo = "Bitácora", onAtras = onDismiss, descripcionAtras = "Cerrar")
             },
         ) { padding ->
             val lista = entradas
@@ -92,10 +86,10 @@ fun BitacoraDialog(onDismiss: () -> Unit, vm: BitacoraViewModel = viewModel()) {
                 }
                 item {
                     Row(Modifier.widthIn(max = 720.dp).fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = filtro == null, onClick = { filtro = null }, label = { Text("Todo") })
+                        ChipFiltro(selected = filtro == null, onClick = { filtro = null }, label = { Text("Todo") })
                         val presentes = lista.orEmpty().map { it.accion }.toSet()
                         AccionBitacora.entries.filter { it.value in presentes }.forEach { a ->
-                            FilterChip(selected = filtro == a.value, onClick = { filtro = a.value }, label = { Text(a.label) })
+                            ChipFiltro(selected = filtro == a.value, onClick = { filtro = a.value }, label = { Text(a.label) })
                         }
                     }
                 }

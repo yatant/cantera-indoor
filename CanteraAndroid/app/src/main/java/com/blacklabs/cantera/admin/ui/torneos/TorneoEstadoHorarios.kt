@@ -27,7 +27,6 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.PauseCircle
 import androidx.compose.material.icons.filled.PlayCircle
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -37,10 +36,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -54,6 +51,10 @@ import com.blacklabs.cantera.admin.domain.Liguilla
 import com.blacklabs.cantera.admin.ui.components.SectionCard
 import com.blacklabs.cantera.admin.ui.theme.TeamNameStyle
 import com.blacklabs.cantera.admin.ui.theme.torneoColor
+import com.blacklabs.cantera.admin.ui.components.ChipAccion
+import com.blacklabs.cantera.admin.ui.theme.Emerald500
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 internal val TorneoStatus.icono: ImageVector
     get() = when (this) {
@@ -78,7 +79,7 @@ internal fun EstadoSection(draft: TorneoDraft, vm: TorneosViewModel) {
             TorneoStatus.entries.forEach { status ->
                 val sel = draft.status == status
                 val acento = when (status) {
-                    TorneoStatus.Activo -> Color(0xFF10B981)
+                    TorneoStatus.Activo -> Emerald500
                     TorneoStatus.Inactivo -> colores.outline
                     TorneoStatus.Liguilla -> colores.tertiary
                 }
@@ -151,7 +152,7 @@ internal fun HorariosSection(draft: TorneoDraft, vm: TorneosViewModel, otrosTorn
             AtajoHorario.entries.forEach { atajo ->
                 val slots = remember(atajo, draft.canchaId) { atajo.slots(draft.cancha) }
                 val activo = draft.horarios == slots
-                AssistChip(
+                ChipAccion(
                     onClick = { vm.setHorarios(slots) },
                     label = { Text(atajo.label) },
                     leadingIcon = if (activo) ({ Icon(Icons.Default.CheckCircle, null, Modifier.size(16.dp), tint = color) }) else null,
@@ -160,7 +161,7 @@ internal fun HorariosSection(draft: TorneoDraft, vm: TorneosViewModel, otrosTorn
             }
             if (otrosTorneos.isNotEmpty()) {
                 Box {
-                    AssistChip(
+                    ChipAccion(
                         onClick = { menuCopiar = true },
                         label = { Text("Copiar de…") },
                         leadingIcon = { Icon(Icons.Default.ContentCopy, null, Modifier.size(16.dp)) },
@@ -177,7 +178,7 @@ internal fun HorariosSection(draft: TorneoDraft, vm: TorneosViewModel, otrosTorn
                 }
             }
             if (draft.horarios.isNotEmpty()) {
-                AssistChip(
+                ChipAccion(
                     onClick = { vm.setHorarios(emptySet()) },
                     label = { Text("Limpiar") },
                     leadingIcon = { Icon(Icons.Default.Close, null, Modifier.size(16.dp)) },

@@ -50,7 +50,8 @@ internal fun MvpDialog(state: MatchUiState, onConfirmar: (SeleccionMvp?) -> Unit
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     "Se guardará el resultado ${state.golesLocal} - ${state.golesVisitor}" +
-                        (state.ganadorDesempate?.let { " (gana $it en ${state.cancha.desempate.nombre})" } ?: "") +
+                        (state.ganadorDesempate?.let { " (gana $it en ${state.cancha.desempate.nombre})" }
+                            ?: if (state.empateDesempate) " (empate tras ${state.cancha.desempate.nombre}: 2 puntos cada uno)" else "") +
                         " y el partido quedará cerrado. Elige al mejor jugador (opcional).",
                     style = MaterialTheme.typography.bodyMedium,
                 )

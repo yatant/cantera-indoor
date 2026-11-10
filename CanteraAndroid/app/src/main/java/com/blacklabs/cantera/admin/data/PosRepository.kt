@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
@@ -38,7 +39,8 @@ class PosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
     private fun resumenMensualRef(mes: String) = db.collection("pos_resumen_mensual").document(mes)
 
     /** Catálogo completo (también inactivos). [delServidor] es false mientras viene de la copia local. */
-    data class Catalogo(val productos: List<Producto>, val delServidor: Boolean)
+    /** [error] viene lleno (y la lista vacía) si Firestore rechazó el listener, p. ej. sin permiso. */
+    data class Catalogo(val productos: List<Producto>, val delServidor: Boolean, val error: Throwable? = null)
 
     /**
      * Todos los productos, ordenados por nombre, en vivo. Es un solo listener compartido por la caja,
@@ -57,7 +59,11 @@ class PosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
             trySend(Catalogo(lista, delServidor = snap?.metadata?.isFromCache == false))
         }
         awaitClose { registration.remove() }
-    }.shareIn(scope, SharingStarted.WhileSubscribed(5_000), replay = 1)
+    }
+        // El error se atrapa aquí y viaja dentro de Catalogo: en un SharedFlow el `.catch` de quien lo
+        // escucha nunca se ejecuta, y sin esto la excepción tumbaría la app.
+        .catch { e -> emit(Catalogo(emptyList(), delServidor = false, error = e)) }
+        .shareIn(scope, SharingStarted.WhileSubscribed(5_000), replay = 1)
 
     // ---------- Caja ----------
 
@@ -85,13 +91,36 @@ class PosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
             SetOptions.merge(),
         )
         venta.items.groupBy { it.productoId }.forEach { (id, items) ->
-            batch.update(productosRef.document(id), "stock", FieldValue.increment(-items.sumOf { it.cantidad }))
+            val piezas = items.sumOf { it.cantidad }
+            // `vendidos` ordena la caja (más vendidos primero); las reglas exigen que suba lo mismo que baja el stock
+            batch.update(productosRef.document(id), "stock", FieldValue.increment(-piezas), "vendidos", FieldValue.increment(piezas))
         }
 
         val task = batch.commit()
         val confirmada = withTimeoutOrNull(CONFIRMACION_MS) { task.await(); true } ?: false
         if (!confirmada) task.addOnFailureListener(onRechazoTardio)
         return confirmada
+    }
+
+    /**
+     * Llena `vendidos` la primera vez con las piezas de los resúmenes de los últimos [meses] meses (solo admin:
+     * los resúmenes son privados). Usa increment, así no pisa ventas que entren al mismo tiempo. Se llama solo
+     * si ningún producto tiene el campo todavía. Cuesta [meses] lecturas y 1 escritura por producto vendido.
+     */
+    suspend fun inicializarVendidos(productos: List<Producto>, meses: Int = 3) {
+        val hoy = java.time.YearMonth.now()
+        val resumenes = (0 until meses).mapNotNull { i ->
+            runCatching { resumenMensualRef(hoy.minusMonths(i.toLong()).toString()).get().await().data }.getOrNull()
+        }
+        val unidades = MasVendidos.unidadesDeResumenes(resumenes)
+        val ids = productos.map { it.id }.toSet()
+        // También 0 a los que no se vendieron: así queda marcado que el contador ya se inicializó.
+        // Un batch admite 500 escrituras.
+        ids.chunked(450).forEach { grupo ->
+            val b = db.batch()
+            grupo.forEach { id -> b.update(productosRef.document(id), "vendidos", FieldValue.increment(unidades[id] ?: 0L)) }
+            b.commit().await()
+        }
     }
 
     // ---------- Turnos y corte de caja ----------
@@ -387,7 +416,8 @@ class PosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
             tx.set(resumenDiarioRef(v.dia), incrementos(ResumenPos.diario(v, -1) + cancelacion), SetOptions.merge())
             tx.set(resumenMensualRef(v.mes), incrementos(ResumenPos.mensual(v, -1) + cancelacion), SetOptions.merge())
             v.items.groupBy { it.productoId }.forEach { (id, items) ->
-                tx.update(productosRef.document(id), "stock", FieldValue.increment(items.sumOf { it.cantidad }))
+                val piezas = items.sumOf { it.cantidad }
+                tx.update(productosRef.document(id), "stock", FieldValue.increment(piezas), "vendidos", FieldValue.increment(-piezas))
             }
             Bitacora.en(
                 tx, db, usuario, AccionBitacora.VentaCancelada,

@@ -11,36 +11,31 @@ import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Inventory
 import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.PointOfSale
-import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryScrollableTabRow
+import com.blacklabs.cantera.admin.ui.components.PestanasPildora
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Tab
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.unit.dp
 import com.blacklabs.cantera.admin.data.Usuario
 import com.blacklabs.cantera.admin.ui.caja.CajaContenido
 import com.blacklabs.cantera.admin.ui.components.AccountMenu
-import com.blacklabs.cantera.admin.ui.theme.TeamNameStyle
+import com.blacklabs.cantera.admin.ui.components.BarraSuperior
+import com.blacklabs.cantera.admin.ui.components.SeparadorBarra
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 /** Pestañas de la sección Tienda. Los administradores ven todas; el cajero solo la caja. */
 enum class PestanaTienda(val label: String, val icon: ImageVector) {
     Caja("Caja", Icons.Default.PointOfSale),
     Estadisticas("Estadísticas", Icons.Default.BarChart),
-    Ventas("Ventas", Icons.Default.ReceiptLong),
+    Ventas("Ventas", Icons.AutoMirrored.Filled.ReceiptLong),
     Cortes("Cortes", Icons.Default.Calculate),
     Gastos("Gastos", Icons.Default.Payments),
     /** Estado de resultados: todo lo que entró (tienda, cuotas, rentas, escuelita) menos costos y gastos. */
@@ -65,23 +60,16 @@ fun TiendaScreen(usuario: Usuario, onLogout: () -> Unit) {
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             Column {
-                TopAppBar(
-                    title = {
-                        Text(if (pestanas.size > 1) "TIENDA" else "CAJA", style = MaterialTheme.typography.titleLarge.merge(TeamNameStyle))
-                    },
-                    actions = { AccountMenu(onLogout) },
-                )
+                BarraSuperior(titulo = if (pestanas.size > 1) "Tienda" else "Caja") { AccountMenu(onLogout) }
                 if (pestanas.size > 1) {
-                    PrimaryScrollableTabRow(selectedTabIndex = pestanas.indexOf(pestana), edgePadding = 8.dp) {
-                        pestanas.forEach { p ->
-                            Tab(
-                                selected = p == pestana,
-                                onClick = { guardada = p },
-                                text = { Text(p.label) },
-                                icon = { Icon(p.icon, null) },
-                            )
-                        }
-                    }
+                    PestanasPildora(
+                        opciones = pestanas,
+                        seleccionada = pestana,
+                        onSelect = { guardada = it },
+                        etiqueta = { it.label },
+                        icono = { it.icon },
+                    )
+                    SeparadorBarra()
                 }
             }
         },

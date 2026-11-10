@@ -23,6 +23,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.EventBusy
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Card
@@ -46,6 +48,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.blacklabs.cantera.admin.data.Horarios
 import com.blacklabs.cantera.admin.data.PartidoSemana
+import com.blacklabs.cantera.admin.data.Renta
+import com.blacklabs.cantera.admin.domain.AgendaRentas
 import com.blacklabs.cantera.admin.data.Torneo
 import com.blacklabs.cantera.admin.ui.components.Enfrentamiento
 import com.blacklabs.cantera.admin.ui.components.FranjaTorneo
@@ -61,6 +65,7 @@ internal fun Tablero(
     partidos: Map<String, PartidoSemana>,
     cambiados: Set<String>,
     permitidos: Map<String, List<Torneo>>,
+    rentas: Map<String, List<Renta>>,
     filtro: String?,
     diaSeleccionado: String,
     onDiaClick: (String) -> Unit,
@@ -103,6 +108,7 @@ internal fun Tablero(
                             partido = partidos[key],
                             cambiado = key in cambiados,
                             permitidos = permitidos[key].orEmpty(),
+                            rentas = rentas[key].orEmpty(),
                             filtro = filtro,
                             onClick = { onSlotClick(key) },
                         )
@@ -123,8 +129,36 @@ internal fun SlotCard(
     filtro: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Rentas apartadas que caen en este horario. */
+    rentas: List<Renta> = emptyList(),
 ) {
     val colores = MaterialTheme.colorScheme
+    if (partido == null && rentas.isNotEmpty()) {
+        // Horario rentado: se puede abrir, pero se avisa que está ocupado
+        OutlinedCard(
+            onClick = onClick,
+            border = BorderStroke(1.dp, colores.tertiary),
+            colors = CardDefaults.outlinedCardColors(containerColor = colores.tertiaryContainer.copy(alpha = 0.35f)),
+            modifier = modifier.fillMaxWidth().heightIn(min = 56.dp).alpha(if (filtro != null) 0.4f else 1f),
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(hora, style = MaterialTheme.typography.titleMedium, color = colores.onSurfaceVariant)
+                Text(
+                    "Rentada · " + rentas.joinToString(", ", transform = AgendaRentas::textoRenta),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colores.tertiary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(start = 10.dp).weight(1f),
+                )
+                Icon(Icons.Default.EventBusy, "Rentada", tint = colores.tertiary)
+            }
+        }
+        return
+    }
     if (partido == null) {
         val torneoFiltrado = permitidos.firstOrNull { it.id == filtro }
         val atenuado = filtro != null && torneoFiltrado == null
@@ -160,10 +194,15 @@ internal fun SlotCard(
         return
     }
     val atenuado = filtro != null && partido.torneoId != filtro
+    val chocaRenta = rentas.isNotEmpty() && !partido.finalizado
     Card(
         onClick = onClick,
         colors = CardDefaults.cardColors(containerColor = colores.surfaceContainerLow),
-        border = if (cambiado) BorderStroke(1.5.dp, colores.tertiary) else BorderStroke(1.dp, colores.outlineVariant),
+        border = when {
+            chocaRenta -> BorderStroke(2.dp, colores.error)
+            cambiado -> BorderStroke(1.5.dp, colores.tertiary)
+            else -> BorderStroke(1.dp, colores.outlineVariant)
+        },
         modifier = modifier.fillMaxWidth().heightIn(min = 88.dp).alpha(
             when {
                 atenuado -> 0.35f
@@ -188,6 +227,19 @@ internal fun SlotCard(
                     }
                 }
                 Enfrentamiento(partido.local, partido.visitor)
+                if (chocaRenta) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Warning, null, Modifier.size(16.dp), tint = colores.error)
+                        Text(
+                            "Choca con renta: " + rentas.joinToString(", ", transform = AgendaRentas::textoRenta),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colores.error,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(start = 6.dp),
+                        )
+                    }
+                }
             }
         }
     }

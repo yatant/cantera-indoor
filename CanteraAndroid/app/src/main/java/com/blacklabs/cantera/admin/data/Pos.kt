@@ -20,8 +20,39 @@ data class Producto(
     val stock: Long = 0,
     val stockMinimo: Long = 0,
     val activo: Boolean = true,
+    /**
+     * Piezas vendidas en la caja (menos las canceladas), para poner primero los más vendidos.
+     * null = el producto aún no tiene el campo (catálogo anterior a este contador).
+     */
+    val vendidos: Long? = null,
 ) {
     val stockBajo get() = stock <= stockMinimo
+}
+
+/** Productos que la caja muestra al abrir: los más vendidos, sin tener que buscar. */
+object MasVendidos {
+    const val CUANTOS = 20
+
+    /**
+     * Los [cuantos] más vendidos (más piezas primero; empate por nombre). Si hay menos productos con
+     * ventas, se completa con los demás por nombre, así la caja nunca abre casi vacía.
+     */
+    fun de(productos: List<Producto>, cuantos: Int = CUANTOS): List<Producto> {
+        val (conVentas, sinVentas) = productos.partition { (it.vendidos ?: 0) > 0 }
+        return (conVentas.sortedWith(compareByDescending<Producto> { it.vendidos }.thenBy { it.nombre.lowercase() }) +
+            sinVentas.sortedBy { it.nombre.lowercase() }).take(cuantos)
+    }
+
+    /** Piezas por producto en los resúmenes mensuales (`productos.{id}.unidades`), para llenar el contador la primera vez. */
+    fun unidadesDeResumenes(resumenes: List<Map<String, Any?>>): Map<String, Long> = buildMap {
+        for (r in resumenes) {
+            (r["productos"] as? Map<*, *>).orEmpty().forEach { (id, v) ->
+                val unidades = ((v as? Map<*, *>)?.get("unidades") as? Number)?.toLong() ?: return@forEach
+                val clave = id as? String ?: return@forEach
+                put(clave, (get(clave) ?: 0L) + unidades)
+            }
+        }
+    }.filterValues { it > 0 }
 }
 
 const val SIN_CATEGORIA = "Sin categoría"
@@ -36,6 +67,7 @@ fun productoFrom(id: String, d: Map<String, Any?>) = Producto(
     stock = (d["stock"] as? Number)?.toLong() ?: 0,
     stockMinimo = (d["stockMinimo"] as? Number)?.toLong() ?: 0,
     activo = d["activo"] as? Boolean ?: true,
+    vendidos = (d["vendidos"] as? Number)?.toLong(),
 )
 
 enum class MetodoPago(val value: String, val label: String) {

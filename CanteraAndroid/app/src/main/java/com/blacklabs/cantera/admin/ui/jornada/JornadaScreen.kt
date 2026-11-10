@@ -30,13 +30,12 @@ import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -47,24 +46,24 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.blacklabs.cantera.admin.data.Horarios
 import com.blacklabs.cantera.admin.data.Torneo
+import com.blacklabs.cantera.admin.domain.AgendaRentas
 import com.blacklabs.cantera.admin.ui.components.AccountMenu
 import com.blacklabs.cantera.admin.ui.components.ConfirmDialog
 import com.blacklabs.cantera.admin.ui.components.DayStrip
@@ -75,6 +74,11 @@ import com.blacklabs.cantera.admin.ui.components.TorneoDot
 import com.blacklabs.cantera.admin.ui.components.WidthClass
 import com.blacklabs.cantera.admin.ui.components.widthClassOf
 import com.blacklabs.cantera.admin.ui.theme.torneoColor
+import com.blacklabs.cantera.admin.ui.components.ChipFiltro
+import com.blacklabs.cantera.admin.ui.components.BotonFlotante
+import com.blacklabs.cantera.admin.ui.components.BarraSuperior
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 /**
  * Programación de la semana.
@@ -105,6 +109,20 @@ fun JornadaScreen(
     var menu by remember { mutableStateOf(false) }
     var confirmarLimpiar by remember { mutableStateOf(false) }
     var confirmarPublicar by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    // Compartir en Facebook: siempre lo publicado (lo que ve el público), no lo que se está editando
+    fun compartir() {
+        val datos = JornadaCompartir.porDia(state.remotos.values, state.domingo)
+        if (datos.total == 0) {
+            val m = if (state.hayCambios) "Publica la jornada antes de compartirla." else "No hay partidos publicados esta semana."
+            scope.launch { snackbar.showSnackbar(m) }
+            return
+        }
+        JornadaCompartir.compartir(context, datos, state.cancha.nombre, "${state.semanaId}-${state.cancha.id}")
+        if (state.hayCambios) scope.launch { snackbar.showSnackbar("Se compartió lo publicado; tienes cambios sin publicar.") }
+    }
 
     LaunchedEffect(Unit) { vm.mensajes.collect { snackbar.showSnackbar(it) } }
 
@@ -123,6 +141,8 @@ fun JornadaScreen(
 
     val cambiados = state.slotsCambiados
     val permitidos = state.permitidosPorSlot
+    val rentas = state.rentasPorSlot
+    val choques = rentas.filterKeys { it in state.locales && state.locales[it]?.finalizado != true }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val widthClass = widthClassOf(maxWidth)
@@ -130,55 +150,49 @@ fun JornadaScreen(
         Scaffold(
             snackbarHost = { SnackbarHost(snackbar) },
             topBar = {
-                TopAppBar(
-                    title = {
-                        Column {
-                            Text("JORNADA", style = MaterialTheme.typography.headlineSmall)
-                            Text(
-                                "Semana ${state.semanaId}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                BarraSuperior(
+                    titulo = "Jornada",
+                    subtitulo = "Semana ${state.semanaId}",
+                ) {
+                    if (widthClass != WidthClass.Expanded) {
+                        IconButton(onClick = { verEquipos = true }) { Icon(Icons.Default.Groups, "Equipos") }
+                    }
+                    IconButton(onClick = vm::autogenerar) { Icon(Icons.Default.AutoAwesome, "Autogenerar") }
+                    Box {
+                        IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Más opciones") }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(
+                                text = { Text("Autogenerar partidos") },
+                                leadingIcon = { Icon(Icons.Default.AutoAwesome, null) },
+                                onClick = { menu = false; vm.autogenerar() },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Compartir en Facebook") },
+                                leadingIcon = { Icon(Icons.Default.Share, null) },
+                                onClick = { menu = false; compartir() },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Descartar cambios") },
+                                leadingIcon = { Icon(Icons.AutoMirrored.Filled.Undo, null) },
+                                enabled = state.hayCambios,
+                                onClick = { menu = false; vm.descartarCambios() },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Limpiar tablero") },
+                                leadingIcon = { Icon(Icons.Default.DeleteSweep, null) },
+                                onClick = { menu = false; confirmarLimpiar = true },
                             )
                         }
-                    },
-                    actions = {
-                        if (widthClass != WidthClass.Expanded) {
-                            IconButton(onClick = { verEquipos = true }) { Icon(Icons.Default.Groups, "Equipos") }
-                        }
-                        IconButton(onClick = vm::autogenerar) { Icon(Icons.Default.AutoAwesome, "Autogenerar") }
-                        Box {
-                            IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Más opciones") }
-                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                DropdownMenuItem(
-                                    text = { Text("Autogenerar partidos") },
-                                    leadingIcon = { Icon(Icons.Default.AutoAwesome, null) },
-                                    onClick = { menu = false; vm.autogenerar() },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Descartar cambios") },
-                                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.Undo, null) },
-                                    enabled = state.hayCambios,
-                                    onClick = { menu = false; vm.descartarCambios() },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Limpiar tablero") },
-                                    leadingIcon = { Icon(Icons.Default.DeleteSweep, null) },
-                                    onClick = { menu = false; confirmarLimpiar = true },
-                                )
-                            }
-                        }
-                        AccountMenu(onLogout)
-                    },
-                )
+                    }
+                    AccountMenu(onLogout)
+                }
             },
             floatingActionButton = {
                 AnimatedVisibility(visible = state.hayCambios, enter = scaleIn(), exit = scaleOut()) {
-                    ExtendedFloatingActionButton(
+                    BotonFlotante(
                         onClick = { if (!state.publicando) confirmarPublicar = true },
                         icon = { Icon(Icons.Default.CloudUpload, null) },
                         text = { Text(if (state.publicando) "Publicando…" else "Publicar (${cambiados.size})") },
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
                     )
                 }
             },
@@ -191,6 +205,7 @@ fun JornadaScreen(
                 ResumenSemana(
                     state = state,
                     cambios = cambiados.size,
+                    choques = choques.size,
                     onVerEquipos = { verEquipos = true },
                     mostrarEquipos = widthClass != WidthClass.Expanded,
                 )
@@ -208,6 +223,7 @@ fun JornadaScreen(
                             partidos = state.locales,
                             cambiados = cambiados,
                             permitidos = permitidos,
+                            rentas = rentas,
                             filtro = torneoFiltro,
                             diaSeleccionado = dia,
                             onDiaClick = onDiaChange,
@@ -235,6 +251,7 @@ fun JornadaScreen(
                                     filtro = torneoFiltro,
                                     onClick = { slotAbierto = key },
                                     modifier = Modifier.animateItem(),
+                                    rentas = rentas[key].orEmpty(),
                                 )
                             }
                         }
@@ -252,6 +269,7 @@ fun JornadaScreen(
             torneos = state.torneos,
             equipos = state.equipos,
             ocupados = state.locales.keys,
+            rentasPorSlot = rentas,
             torneoInicial = torneoFiltro,
             // Solo se puede abrir el marcador de un partido ya publicado tal cual, con rival y sin jugar
             puedeAbrirMarcador = actual != null && actual.visitor != null && !actual.finalizado && key !in cambiados,
@@ -280,12 +298,21 @@ fun JornadaScreen(
     }
 
     if (confirmarPublicar) {
+        val base = "Se guardarán ${state.locales.size} partidos para la semana ${state.semanaId} " +
+            "(${cambiados.size} cambios). La página pública y la pestaña Partidos se actualizarán al instante."
+        val avisoRentas = if (choques.isEmpty()) "" else {
+            val lista = choques.entries
+                .sortedBy { (k, _) -> Horarios.dias.indexOf(Horarios.diaDe(k)) * 10_000 + AgendaRentas.intervaloSlot(Horarios.diaDe(k), Horarios.horaDe(k), esquema).first }
+                .joinToString("\n") { (k, r) -> "• ${Horarios.diaDe(k)} ${Horarios.horaDe(k)}: renta ${r.joinToString(", ", transform = AgendaRentas::textoRenta)}" }
+            "\n\n⚠ ${if (choques.size == 1) "1 partido choca" else "${choques.size} partidos chocan"} con rentas apartadas:\n$lista\n\n" +
+                "Mueve el partido o cambia la renta en Cobros → Rentas antes de publicar."
+        }
         ConfirmDialog(
-            title = "¿Publicar jornada?",
-            text = "Se guardarán ${state.locales.size} partidos para la semana ${state.semanaId} " +
-                "(${cambiados.size} cambios). La página pública y la pestaña Partidos se actualizarán al instante.",
-            confirmLabel = "Publicar",
-            icon = Icons.Default.CloudUpload,
+            title = if (choques.isEmpty()) "¿Publicar jornada?" else "¿Publicar con choques?",
+            text = base + avisoRentas,
+            confirmLabel = if (choques.isEmpty()) "Publicar" else "Publicar de todos modos",
+            destructive = choques.isNotEmpty(),
+            icon = if (choques.isEmpty()) Icons.Default.CloudUpload else Icons.Default.Warning,
             onConfirm = vm::publicar,
             onDismiss = { confirmarPublicar = false },
         )
@@ -294,7 +321,7 @@ fun JornadaScreen(
 
 /** Avance de la semana y estado de publicación, siempre visibles arriba. */
 @Composable
-private fun ResumenSemana(state: JornadaUiState, cambios: Int, onVerEquipos: () -> Unit, mostrarEquipos: Boolean) {
+private fun ResumenSemana(state: JornadaUiState, cambios: Int, choques: Int, onVerEquipos: () -> Unit, mostrarEquipos: Boolean) {
     val colores = MaterialTheme.colorScheme
     val ocupados = state.locales.size
     val total = state.totalSlots
@@ -336,6 +363,17 @@ private fun ResumenSemana(state: JornadaUiState, cambios: Int, onVerEquipos: () 
                 trackColor = colores.outlineVariant,
                 modifier = Modifier.fillMaxWidth().height(6.dp),
             )
+            if (choques > 0) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Warning, null, Modifier.size(16.dp), tint = colores.error)
+                    Text(
+                        if (choques == 1) "1 partido choca con una renta" else "$choques partidos chocan con rentas",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colores.error,
+                        modifier = Modifier.padding(start = 6.dp),
+                    )
+                }
+            }
             if (sinPartido > 0) {
                 Surface(
                     onClick = onVerEquipos,
@@ -370,28 +408,19 @@ private fun FiltroTorneos(torneos: List<Torneo>, seleccionado: String?, onSelect
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        FilterChip(
+        ChipFiltro(
             selected = seleccionado == null,
             onClick = { onSelect(null) },
             label = { Text("Todos") },
         )
         torneos.forEach { t ->
             val color = torneoColor(t.id)
-            FilterChip(
+            ChipFiltro(
                 selected = t.id == seleccionado,
                 onClick = { onSelect(if (t.id == seleccionado) null else t.id) },
                 label = { Text(t.nombre) },
                 leadingIcon = { TorneoDot(t.id, size = 10.dp) },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = color.copy(alpha = 0.18f),
-                    selectedLabelColor = MaterialTheme.colorScheme.onSurface,
-                ),
-                border = FilterChipDefaults.filterChipBorder(
-                    enabled = true,
-                    selected = t.id == seleccionado,
-                    selectedBorderColor = color,
-                    selectedBorderWidth = 1.5.dp,
-                ),
+                colorTorneo = color,
             )
         }
     }

@@ -113,7 +113,7 @@ class GastosViewModel(
         val sueldo = f.categoria == CategoriaGasto.Sueldos
         val gasto = GastoNuevo(
             dia = f.dia,
-            montoCent = monto!!,
+            montoCent = monto,
             categoria = f.categoria,
             descripcion = f.descripcion.ifBlank { if (sueldo) "Sueldo ${f.persona?.nombre.orEmpty()}" else "" },
             pago = f.pago,

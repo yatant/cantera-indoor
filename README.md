@@ -6,13 +6,13 @@ Sistema de la cancha **La Cantera Indoor**: torneos, jornada semanal, marcador e
 |---|---|---|---|
 | **Web pública** | Jugadores y público | `public/index.html` → `/` | Vue 3 (CDN) + Firestore |
 | **TV** | Pantalla de la cancha | `public/tv.html` → `/tv` | Vue 3 + Firestore |
-| **POS web** | Administradores (estadísticas, ventas, cortes, gastos, catálogo, inventario) | `public/pos/` → `/pos` | Vue 3 + Firebase Auth + Firestore |
+| **Panel web** | Admin, árbitro y cajero: lo mismo que la app (torneos, jornada, partidos, tienda y caja, cobros, escuela, jugadores, cuenta) | `public/admin/` → `/admin` (antes `/pos`, redirige) | Vue 3 + Firebase Auth + Firestore + Realtime Database |
 | **Manual de usuario** | Todos (según su rol) | `public/manual.html` → `/manual` | HTML + Firebase Auth |
 | **Aviso de privacidad** | Público, padres y tutores | `public/privacidad.html` → `/privacidad` | HTML (incluye hoja de inscripción para imprimir) |
 | **App admin** | Admin, árbitro, cajero | `CanteraAndroid/` | Kotlin + Jetpack Compose + Firebase |
 | **Reglas** | — | `firestore.rules` | Firestore Security Rules |
 
-La administración se hace desde la app Android; la web es de solo lectura (salvo `/pos`).
+La administración se hace desde la app Android o desde el panel web `/admin`; la web pública es de solo lectura.
 
 ---
 
@@ -59,7 +59,7 @@ Definidas en `public/js/public-index/canchas.js` y `CanteraAndroid/…/data/Canc
 
 ### Marcador en vivo (app → TV y web)
 - El árbitro lleva goles, faltas y asistencia desde la sección **Partidos**.
-- Se publica en `en_vivo/{partido|mini6|f7}`; la TV (`/tv`) y el banner "En vivo" de la web lo leen en tiempo real.
+- Se publica en **Realtime Database** `en_vivo/{partido|mini6|f7}` (no en Firestore: no cobra por lectura); la TV (`/tv`) y el banner "En vivo" de la web lo leen en tiempo real. Reglas en [`database.rules.json`](database.rules.json): lectura pública, escribe cualquier usuario con sesión de la app.
 
 ### Web pública
 - Torneos activos: tabla, resultados, goleadores, plantillas, liguilla e historial.
@@ -72,12 +72,12 @@ Definidas en `public/js/public-index/canchas.js` y `CanteraAndroid/…/data/Canc
 ### Punto de venta (POS)
 - **Caja** en la app (cajero y admin), también sin conexión. Se cobra dentro de un **turno** y al cerrarlo se hace el **corte de caja**: el cajero cuenta el efectivo y la app le dice si cuadra con el fondo + ventas en efectivo. El admin ve los cortes en Tienda → Cortes.
 - **Gastos y sueldos** (Tienda → Gastos, admin): renta, servicios, compras, sueldos por persona; las salidas de efectivo de la caja se restan en el corte. Estadísticas muestra la ganancia real (ventas − costo − gastos).
-- **Tienda** (admin): estadísticas, ventas, catálogo e inventario en la app y en `/pos`.
+- **Tienda** (admin): estadísticas, ventas, catálogo e inventario en la app y en `/admin/tienda`.
 - Importes en centavos, resúmenes diarios y mensuales precalculados. Detalles en [`POS.md`](POS.md).
 
 ### Cobros, rentas y resultados (app)
 - **Cuotas de equipos** (cajero y admin): cada torneo tiene inscripción y arbitraje por partido; la app calcula lo que debe cada equipo a partir de los partidos jugados y permite cobrar, mandar adeudos por WhatsApp y enviar el recibo.
-- **Rentas de cancha** por hora con fecha exacta: avisa y no deja apartar si choca con un partido de liga u otra renta; anticipo y resto como cobros.
+- **Rentas de cancha** por hora con fecha exacta: avisa y no deja apartar si choca con un partido de liga u otra renta; anticipo y resto como cobros. La Jornada también avisa si un partido cae encima de una renta, y el autogenerador se salta esos horarios.
 - Lo cobrado en efectivo con turno abierto **entra al corte de caja**.
 - **Estado de resultados** (Tienda → Resultados, admin): tienda + cuotas + rentas + escuelita − costo − gastos.
 - **Elegibilidad**: un jugador no puede estar en dos equipos del torneo ni entrar después de la fecha límite de refuerzos, salvo que el admin lo autorice.
@@ -112,9 +112,11 @@ cantera/
 ├── .firebaserc               ← proyecto por defecto: cantera-indoor
 ├── firestore.rules           ← permisos por rol
 ├── firestore.indexes.json    ← índices y exclusiones de índices
+├── .github/workflows/        ← CI: pruebas en cada PR (pruebas.yml)
 ├── pruebas-reglas/           ← pruebas de las reglas contra el emulador
 │   ├── package.json
 │   └── reglas.test.mjs
+├── scripts/                  ← mantenimiento: recalcular resúmenes del POS desde las ventas
 ├── public/                   ← sitio de Firebase Hosting
 │   ├── index.html            ← web pública
 │   ├── tv.html               ← pantalla de TV
@@ -173,7 +175,7 @@ Detalles importantes:
 |---|---|---|
 | `torneos/{id}` | Equipos, plantillas, partidos (`games`, cada uno con `mvp` opcional: `nombre`, `equipo`, `jugadorId`) y liguilla en un documento | Pública |
 | `jornadas_semanales/{semana[_cancha]}` | Partidos programados de la semana | Pública |
-| `en_vivo/{partido\|mini6\|f7}` | Marcador en vivo | Pública |
+| `en_vivo/{partido\|mini6\|f7}` (**Realtime Database**) | Marcador en vivo | Pública |
 | `jugadores/{id}` | Nombre, año de nacimiento, estadísticas acumuladas (incluye `mvp`) | Admin, árbitro |
 | `resumen/jugadores` | Todos los jugadores en 1 documento | Pública |
 | `usuarios/{uid}` | `email`, `nombre`, `rol`, `activo` | El propio usuario, admin |
@@ -219,8 +221,9 @@ firebase emulators:start --only auth,firestore,hosting --project cantera-indoor
 | Hosting | http://localhost:5050 |
 | Firestore | 8080 |
 | Auth | 9099 |
+| Realtime Database | 9000 |
 
-En el POS, agrega `?emulador` a la URL (`http://localhost:5050/pos/?emulador`) para que use los emuladores. La web pública y la TV siempre leen la base real (solo lectura).
+En el panel, agrega `?emulador` a la URL (`http://localhost:5050/admin/?emulador`, o `?emulador=8180` si el Firestore del emulador usa otro puerto) para que use los emuladores. La web pública y la TV siempre leen la base real (solo lectura).
 
 ### App Android
 
@@ -248,7 +251,7 @@ npm install      # solo la primera vez
 npm test         # levanta el emulador y corre reglas.test.mjs
 ```
 
-Cubre los roles admin, árbitro y cajero, el POS y la escuelita. **Córrelas antes de cada `firebase deploy --only firestore:rules`.**
+Cubre los roles admin, árbitro y cajero, el POS y la escuelita (`reglas.test.mjs`) y el marcador en vivo de Realtime Database (`realtime.test.mjs`). **Córrelas antes de cada `firebase deploy --only firestore:rules` o `--only database`.**
 
 ### Unitarias (Android)
 
@@ -257,7 +260,19 @@ cd CanteraAndroid
 ./gradlew :app:testDebugUnitTest
 ```
 
-Incluye liguilla, generador de jornada, estadísticas de torneo y del POS, resúmenes, cobranza de la escuelita, canchas, horarios, tamaño de torneo y renombrado de equipos.
+Incluye liguilla, generador de jornada, estadísticas de torneo y del POS, resúmenes, cobranza de la escuelita, canchas, horarios, tamaño de torneo y renombrado de equipos. También las **pruebas de UI** de cobrar y del corte de caja (`ui/caja/CajaUiTest.kt`), que corren con Robolectric sin emulador.
+
+### Recalculo de resúmenes del POS
+
+```bash
+cd scripts
+npm install
+npm test
+```
+
+### CI
+
+`.github/workflows/pruebas.yml` corre las pruebas de reglas, del recalculo y de Android en cada Pull Request y en cada push a `main`.
 
 ---
 
@@ -269,6 +284,9 @@ firebase deploy --only hosting
 
 # Solo reglas (después de npm test en pruebas-reglas)
 firebase deploy --only firestore:rules
+
+# Reglas de Realtime Database (marcador en vivo)
+firebase deploy --only database
 
 # Índices
 firebase deploy --only firestore:indexes
@@ -309,6 +327,12 @@ Luego abre un Pull Request hacia `main`. Convenciones en [`BEST_PRACTICES.md`](B
 - Consulta lecturas, escrituras y almacenamiento en **Firebase Console → Firestore → Uso**, o con más detalle en **Google Cloud → Monitoring → Metrics Explorer**.
 - Configura una **alerta de presupuesto** en Google Cloud Billing.
 - La app ya está pensada para gastar poco: web con 1 lectura para todos los jugadores, estadísticas POS desde resúmenes (1 lectura por día/mes), pagos de la escuelita en 1 documento por mes.
+- La app y la web solo escuchan torneos **activos y en liguilla**; los inactivos se piden aparte (app: "Mostrar inactivos"; web: al abrir la ficha de un jugador, y el navegador los reutiliza 3 días).
+- La app lee la lista de jugadores de `resumen/jugadores` (1 lectura); la colección completa solo se lee para revisar el resumen una vez por semana (marca `actualizado`, compartida entre teléfonos).
+- El marcador en vivo está en **Realtime Database**: no cobra por lectura sino por datos descargados (10 GB/mes gratis; un cambio pesa unos KB). Su límite gratuito son **100 conexiones simultáneas**; la web cierra la suya cuando la pestaña queda oculta. La app además junta los cambios seguidos en una sola escritura.
+- Las reglas de Realtime Database van en `database.rules.json` y se despliegan con `firebase deploy --only database`. **No uses el "modo de prueba" de la consola**: sus reglas vencen a los 30 días y la base queda bloqueada.
+- **Archivar torneo** (con campeón) lo pasa a inactivo, le quita campos que ya no sirven y borra jornadas de hace más de 8 semanas sin partidos de torneos activos.
+- El límite gratuito es de 50,000 lecturas al día: revisa **Firestore → Uso** después de un día con partidos.
 
 ---
 

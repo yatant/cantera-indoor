@@ -1,11 +1,11 @@
 package com.blacklabs.cantera.admin.ui.torneos
 
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -25,7 +25,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Gavel
@@ -49,13 +48,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -67,8 +63,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.blacklabs.cantera.admin.data.Horarios
 import com.blacklabs.cantera.admin.ui.components.ConfirmDialog
-import com.blacklabs.cantera.admin.ui.theme.TeamNameStyle
 import com.blacklabs.cantera.admin.ui.theme.torneoColor
+import com.blacklabs.cantera.admin.ui.components.AltoBotonGrande
+import com.blacklabs.cantera.admin.ui.components.BarraSuperior
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 /** Color del torneo que se está editando; uno nuevo usa el color principal hasta guardarse. */
 @Composable
@@ -94,22 +93,14 @@ fun TorneoEditor(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                navigationIcon = {
-                    if (mostrarAtras) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Atrás") }
-                },
-                title = {
-                    Text(
-                        if (draft.esNuevo) "NUEVO TORNEO" else "EDITAR TORNEO",
-                        style = MaterialTheme.typography.titleLarge.merge(TeamNameStyle),
-                    )
-                },
-                actions = {
-                    if (!draft.esNuevo) {
-                        IconButton(onClick = { confirmarBorrado = true }) { Icon(Icons.Default.DeleteOutline, "Eliminar torneo") }
-                    }
-                },
-            )
+            BarraSuperior(
+                titulo = if (draft.esNuevo) "Nuevo torneo" else "Editar torneo",
+                onAtras = if (mostrarAtras) onBack else null,
+            ) {
+                if (!draft.esNuevo) {
+                    IconButton(onClick = { confirmarBorrado = true }) { Icon(Icons.Default.DeleteOutline, "Eliminar torneo") }
+                }
+            }
         },
         bottomBar = {
             BarraGuardar(
@@ -222,7 +213,7 @@ private fun BarraGuardar(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (!esNuevo) {
-                    OutlinedButton(onClick = onDescartar, enabled = hayCambios && !guardando, modifier = Modifier.height(52.dp)) {
+                    OutlinedButton(onClick = onDescartar, enabled = hayCambios && !guardando, modifier = Modifier.height(AltoBotonGrande)) {
                         Icon(Icons.AutoMirrored.Filled.Undo, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("Descartar")
@@ -232,7 +223,7 @@ private fun BarraGuardar(
                     onClick = onGuardar,
                     enabled = puedeGuardar,
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = color),
-                    modifier = Modifier.weight(1f).height(52.dp),
+                    modifier = Modifier.weight(1f).height(AltoBotonGrande),
                 ) {
                     Icon(if (esNuevo) Icons.Default.Add else Icons.Default.Save, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
@@ -323,7 +314,8 @@ private fun EncabezadoTorneo(draft: TorneoDraft, vm: TorneosViewModel) {
                     drawStopIndicator = {},
                     modifier = Modifier.fillMaxWidth().height(6.dp),
                 )
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                // Si no caben en una línea, bajan a la siguiente (antes se cortaba "Plantillas")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     pasos.forEach { (nombre, ok) ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(

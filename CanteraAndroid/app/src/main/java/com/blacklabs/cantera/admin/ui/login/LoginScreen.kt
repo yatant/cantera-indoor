@@ -33,10 +33,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -55,7 +53,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.blacklabs.cantera.admin.R
-import com.blacklabs.cantera.admin.data.CanteraRepository
+import com.blacklabs.cantera.admin.data.CuentasRepository
 import com.blacklabs.cantera.admin.ui.theme.Rojo500
 import com.blacklabs.cantera.admin.ui.theme.Rojo900
 import com.blacklabs.cantera.admin.ui.theme.Neutral400
@@ -64,10 +62,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.blacklabs.cantera.admin.ui.components.AltoBotonGrande
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 data class LoginUiState(val cargando: Boolean = false, val error: String? = null)
 
-class LoginViewModel(private val repo: CanteraRepository = CanteraRepository.instance) : ViewModel() {
+class LoginViewModel(private val repo: CuentasRepository = CuentasRepository.instance) : ViewModel() {
     private val _state = MutableStateFlow(LoginUiState())
     val state = _state.asStateFlow()
 
@@ -191,7 +192,7 @@ private fun LoginForm(state: LoginUiState, onSubmit: (String, String) -> Unit) {
         Button(
             onClick = submit,
             enabled = !state.cargando,
-            modifier = Modifier.fillMaxWidth().height(56.dp),
+            modifier = Modifier.fillMaxWidth().height(AltoBotonGrande),
         ) {
             if (state.cargando) {
                 CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)

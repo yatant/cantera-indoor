@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Escuela · Cantera Panel</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="/icons/icono.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
+  <link rel="stylesheet" href="/css/cantera.css">
+  <link rel="stylesheet" href="/css/admin.css">
+  <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
+  <script>try { var t = localStorage.getItem('tema'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+</head>
+<body>
+<div id="app" v-cloak>
+<pos-marco>
+  <section>
+    <div class="page-head">
+      <div><h1>Escuela</h1><p>{{ nombreMes(s.mes) }}</p></div>
+      <div class="toolbar" style="margin:0">
+        <div class="nav-per">
+          <button class="btn sm" aria-label="Mes anterior" @click="moverMes(-1)"><i class="fa-solid fa-chevron-left"></i></button>
+          <button class="btn sm" :disabled="s.mes === mesActual" @click="s.mes = mesActual">Este mes</button>
+          <button class="btn sm" aria-label="Mes siguiente" @click="moverMes(1)"><i class="fa-solid fa-chevron-right"></i></button>
+        </div>
+        <button class="btn" @click="abrirCuota" title="Cuota de la escuelita"><i class="fa-solid fa-gear"></i> Cuota</button>
+        <button class="btn primary" @click="abrirAlumno()"><i class="fa-solid fa-user-plus"></i> Inscribir</button>
+      </div>
+    </div>
+    <div v-if="s.cargando" class="spinner"></div>
+    <template v-else>
+      <div class="kpis" style="margin-bottom:16px">
+        <div class="card kpi"><div class="label">Pagaron</div><div class="valor">{{ conteos.pagados }} <span class="faint" style="font-size:18px">de {{ conteos.todos }}</span></div></div>
+        <div class="card kpi"><div class="label">Recaudado</div><div class="valor">{{ dinero(recaudado) }}</div></div>
+        <div class="card kpi"><div class="label">Por cobrar</div><div class="valor">{{ dinero(conteos.faltan * s.config.cuotaCent) }}</div>
+          <div class="vs">{{ s.config.cuotaCent ? 'Cuota ' + dinero(s.config.cuotaCent) + ' · vence el día ' + s.config.diaLimite : 'Configura la cuota mensual con el botón Cuota.' }}</div></div>
+      </div>
+      <div class="toolbar">
+        <div class="chips"><button v-for="(n, k) in FILTROS" :key="k" :class="{ on: s.filtro === k }" @click="s.filtro = k">{{ n }} ({{ conteos[k] }})</button></div>
+        <div class="search"><i class="fa-solid fa-magnifying-glass"></i><input class="input" v-model="s.busqueda" placeholder="Buscar alumno o tutor…"></div>
+        <button v-if="faltan.length" class="btn sm" @click="compartirPendientes"><i class="fa-solid fa-share-nodes"></i> Pendientes</button>
+      </div>
+      <div v-if="!lista.length" class="card empty"><i class="fa-solid fa-school"></i><h3>{{ s.alumnos.length ? 'Nadie en esta lista' : 'Aún no hay alumnos' }}</h3></div>
+      <div v-else class="card tabla-wrap">
+        <table class="tabla">
+          <thead><tr><th>Alumno</th><th class="opc">Tutor</th><th>Estado</th><th class="r opc">Debe</th></tr></thead>
+          <tbody>
+            <tr v-for="x in lista" :key="x.alumno.id" class="click" @click="s.detalle = x.alumno.id">
+              <td><b>{{ x.alumno.nombre }}</b><div class="faint" style="font-size:12px">{{ x.alumno.anioNacimiento }} · {{ anio - x.alumno.anioNacimiento }} años</div></td>
+              <td class="opc muted">{{ x.alumno.tutor || '—' }}</td>
+              <td><span class="estado-pago" :class="x.estado">{{ { pagado: 'Pagó', pendiente: 'Pendiente', vencido: 'Vencido', noAplica: x.alumno.activo ? 'No inscrito' : 'Baja' }[x.estado] }}</span></td>
+              <td class="r opc"><span v-if="x.debe.length" class="bajo">{{ x.debe.length }} {{ x.debe.length === 1 ? 'mes' : 'meses' }}</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </template>
+  </section>
+  <div v-if="detalle" class="modal-bg" @click.self="s.detalle = null">
+    <div class="card modal">
+      <h3>{{ detalle.alumno.nombre }}</h3>
+      <div class="muted" style="margin-top:-8px">{{ detalle.alumno.anioNacimiento }} · {{ anio - detalle.alumno.anioNacimiento }} años<template v-if="detalle.alumno.tutor"> · {{ detalle.alumno.tutor }}</template></div>
+      <div class="acciones" style="justify-content:flex-start;margin-top:12px">
+        <a v-if="detalle.alumno.telefono" class="btn sm" :href="'tel:' + detalle.alumno.telefono"><i class="fa-solid fa-phone"></i> {{ detalle.alumno.telefono }}</a>
+        <button class="btn sm" @click="abrirAlumno(detalle.alumno); s.detalle = null"><i class="fa-solid fa-pen"></i> Editar</button>
+      </div>
+      <h2 class="sec" style="margin:18px 0 8px;text-transform:uppercase">{{ nombreMes(s.mes) }}</h2>
+      <p v-if="!detalle.alumno.activo" class="muted">Dado de baja: no se le cobra.</p>
+      <p v-else-if="detalle.estado === 'noAplica'" class="muted">Todavía no estaba inscrito este mes.</p>
+      <template v-else-if="detalle.pago">
+        <div class="pago"><span>Pagó {{ detalle.pago.fecha }} · {{ METODOS[detalle.pago.metodo] || detalle.pago.metodo }}<template v-if="detalle.pago.nota"> · {{ detalle.pago.nota }}</template></span><b>{{ dinero(detalle.pago.montoCent) }}</b></div>
+        <div class="acciones" style="justify-content:flex-start">
+          <button class="btn sm" @click="verRecibo(detalle)"><i class="fa-solid fa-receipt"></i> Recibo</button>
+          <button class="btn sm danger" @click="quitar(detalle)">Quitar pago (si fue un error)</button>
+        </div>
+      </template>
+      <button v-else class="btn primary" style="width:100%" @click="abrirPago(detalle.alumno, s.mes)">Registrar pago de {{ nombreMes(s.mes) }}</button>
+      <template v-if="detalle.debe.filter(m => m !== s.mes).length">
+        <h2 class="sec" style="margin:18px 0 8px;color:var(--live)">También debe</h2>
+        <div v-for="m in detalle.debe.filter(m => m !== s.mes)" :key="m" class="pago"><span>{{ nombreMes(m) }}</span><button class="btn sm" @click="abrirPago(detalle.alumno, m)">Registrar pago</button></div>
+      </template>
+      <div class="acciones"><button class="btn" @click="s.detalle = null">Cerrar</button></div>
+    </div>
+  </div>
+  <div v-if="s.alumno" class="modal-bg" @click.self="s.alumno = null">
+    <form class="card modal" @submit.prevent="guardarAlumnoDlg">
+      <h3>{{ s.alumno.id ? 'Editar alumno' : 'Inscribir alumno' }}</h3>
+      <div class="form">
+        <label class="field full">Nombre completo<input v-model="s.alumno.nombre" maxlength="60"></label>
+        <label class="field">Año de nacimiento<input v-model="s.alumno.anio" inputmode="numeric" maxlength="4" placeholder="2016"></label>
+        <label class="field">Se le cobra desde<input type="month" v-model="s.alumno.mesAlta"></label>
+        <label class="field full">Mamá, papá o tutor (opcional)<input v-model="s.alumno.tutor" maxlength="60"></label>
+        <label class="field full">Teléfono (opcional)<input v-model="s.alumno.telefono" inputmode="tel" maxlength="20"></label>
+        <label class="check full"><input type="checkbox" v-model="s.alumno.activo"> Inscrito (si se da de baja ya no se le cobra)</label>
+      </div>
+      <div v-if="s.alumno.error" class="error">{{ s.alumno.error }}</div>
+      <div class="acciones"><button type="button" class="btn" @click="s.alumno = null">Cancelar</button><button class="btn primary" :disabled="s.alumno.enviando">Guardar</button></div>
+    </form>
+  </div>
+  <div v-if="s.pago" class="modal-bg" @click.self="s.pago = null">
+    <form class="card modal" @submit.prevent="guardarPago">
+      <h3>Pago de {{ nombreMes(s.pago.mes) }}</h3>
+      <p class="muted" style="margin-top:-6px">{{ s.pago.a.nombre }}</p>
+      <div style="display:grid;gap:14px">
+        <label class="field">Monto<input v-model="s.pago.monto" inputmode="decimal"></label>
+        <div class="field">Forma de pago<div class="chips"><button type="button" v-for="(n, k) in METODOS" :key="k" :class="{ on: s.pago.metodo === k }" @click="s.pago.metodo = k">{{ n }}</button></div></div>
+        <label class="field">Nota (opcional)<input v-model="s.pago.nota" maxlength="120"></label>
+      </div>
+      <div v-if="s.pago.error" class="error">{{ s.pago.error }}</div>
+      <div class="acciones"><button type="button" class="btn" @click="s.pago = null">Cancelar</button><button class="btn primary" :disabled="s.pago.enviando">Registrar</button></div>
+    </form>
+  </div>
+  <div v-if="s.cuota" class="modal-bg" @click.self="s.cuota = null">
+    <form class="card modal" @submit.prevent="guardarCuota">
+      <h3>Cuota de la escuelita</h3>
+      <div style="display:grid;gap:14px">
+        <label class="field">Cuota mensual<input v-model="s.cuota.monto" inputmode="decimal"></label>
+        <label class="field">Día límite de pago<input v-model="s.cuota.dia" inputmode="numeric" maxlength="2"></label>
+        <p class="faint" style="margin:-6px 0 0;font-size:12px">Después de este día, quien no ha pagado aparece como vencido.</p>
+      </div>
+      <div v-if="s.cuota.error" class="error">{{ s.cuota.error }}</div>
+      <div class="acciones"><button type="button" class="btn" @click="s.cuota = null">Cancelar</button><button class="btn primary" :disabled="s.cuota.enviando">Guardar</button></div>
+    </form>
+  </div>
+  <div v-if="s.recibo" class="modal-bg" @click.self="s.recibo = null">
+    <div class="card modal">
+      <div class="recibo" id="recibo">
+        <img src="/icons/logo.svg" alt="" width="48" height="48">
+        <div class="recibo-titulo">La Cantera Indoor</div>
+        <div class="faint">Recibo {{ s.recibo.folio }} · {{ s.recibo.dia }}</div>
+        <div class="recibo-monto">{{ s.recibo.monto }}</div>
+        <div><b>{{ s.recibo.deQuien }}</b></div>
+        <div>{{ s.recibo.concepto }}<template v-if="s.recibo.detalle"> · {{ s.recibo.detalle }}</template></div>
+        <div class="muted">{{ s.recibo.metodo }} · recibió {{ s.recibo.recibio }}</div>
+      </div>
+      <div class="acciones no-print">
+        <button type="button" class="btn" @click="s.recibo = null">Listo</button>
+        <button type="button" class="btn" @click="imprimirRecibo"><i class="fa-solid fa-print"></i> Imprimir</button>
+        <button type="button" class="btn primary" @click="compartirRecibo"><i class="fa-solid fa-share-nodes"></i> Enviar</button>
+      </div>
+    </div>
+  </div>
+</pos-marco>
+</div>
+<script type="module" src="/js/admin/escuela/index.js"></script>
+</body>
+</html>

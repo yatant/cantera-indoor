@@ -163,6 +163,11 @@ data class Game(
     val ganadorShootouts: String? = null,
     val timestamp: String? = null,
     val mvp: GameMvp? = null,
+    /**
+     * Empataron y siguieron empatados después del desempate (shootouts o penales): 2 puntos para cada
+     * equipo (campo `empateDesempate`). Sin el campo, un empate sin ganador de desempate es de datos viejos.
+     */
+    val empateDesempate: Boolean = false,
 ) {
     /** Ganador por goles o, si hubo empate, por el desempate de la cancha (shootouts o penales). */
     val ganador: String?
@@ -181,6 +186,7 @@ data class Game(
         put("visitor", visitor.toMap())
         if (ganadorShootouts != null) put("ganadorShootouts", ganadorShootouts)
         if (mvp != null) put("mvp", mvp.toMap())
+        if (empateDesempate) put("empateDesempate", true)
     }
 }
 
@@ -296,6 +302,7 @@ private fun gameFrom(m: Map<String, Any?>?): Game? {
             val nombre = mm["nombre"] as? String ?: return@let null
             GameMvp(nombre, mm["equipo"] as? String ?: "", mm["jugadorId"] as? String)
         },
+        empateDesempate = m["empateDesempate"] == true,
     )
 }
 

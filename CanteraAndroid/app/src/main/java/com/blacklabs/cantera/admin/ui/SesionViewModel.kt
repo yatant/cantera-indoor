@@ -2,7 +2,7 @@ package com.blacklabs.cantera.admin.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.blacklabs.cantera.admin.data.CanteraRepository
+import com.blacklabs.cantera.admin.data.CuentasRepository
 import com.blacklabs.cantera.admin.data.Usuario
 import com.blacklabs.cantera.admin.data.mensajeDeError
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -27,7 +27,7 @@ sealed interface Sesion {
  * Si el usuario no tiene perfil y todavía no hay administrador, lo registra como el primero.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-class SesionViewModel(private val repo: CanteraRepository = CanteraRepository.instance) : ViewModel() {
+class SesionViewModel(private val repo: CuentasRepository = CuentasRepository.instance) : ViewModel() {
 
     /** Para reintentar después de un error (p. ej. sin conexión al reclamar la administración). */
     private val reintentos = MutableStateFlow(0)

@@ -45,9 +45,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -67,6 +65,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import com.blacklabs.cantera.admin.ui.components.BarraSuperior
+import androidx.compose.runtime.getValue
 
 /** Partidos publicados de una cancha; hay una instancia por cancha. */
 class PartidosViewModel(
@@ -100,19 +100,10 @@ fun PartidosScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text("PARTIDOS", style = MaterialTheme.typography.headlineSmall)
-                        Text(
-                            "Semana ${vm.semanaId} · marcador y resultados",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                },
-                actions = { AccountMenu(onLogout) },
-            )
+            BarraSuperior(
+                titulo = "Partidos",
+                subtitulo = "Semana ${vm.semanaId} · marcador y resultados",
+            ) { AccountMenu(onLogout) }
         },
     ) { padding ->
         val lista = partidos

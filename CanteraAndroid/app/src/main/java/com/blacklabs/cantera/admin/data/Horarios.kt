@@ -37,6 +37,21 @@ object Horarios {
      * semana tiene el mismo id aunque cruce el Año Nuevo: dom 27/12/2026 a sáb 2/1/2027 es
      * 2026-W53 completa y el año siguiente empieza en W2. Las demás semanas conservan su id de siempre.
      */
+    /**
+     * Número para ordenar semanas: los ids no llevan ceros ("2026-W5" < "2026-W45" como texto es
+     * falso), así que no sirven para comparar ni para rangos de Firestore. null si no es un id válido.
+     */
+    fun ordenSemana(semanaId: String): Int? {
+        val m = Regex("^(\\d{4})-W(\\d{1,2})$").find(semanaId) ?: return null
+        return m.groupValues[1].toInt() * 100 + m.groupValues[2].toInt()
+    }
+
+    /** Semana de un documento de `jornadas_semanales` si es de [cancha] ("2026-W45_f7" → "2026-W45"). */
+    fun semanaDeJornada(docId: String, cancha: Cancha): String? {
+        val semana = docId.substringBefore('_')
+        return semana.takeIf { ordenSemana(it) != null && cancha.jornadaId(it) == docId }
+    }
+
     fun semanaId(now: ZonedDateTime = ZonedDateTime.now()): String {
         val hoy = now.toLocalDate()
         val domingo = hoy.minusDays((hoy.dayOfWeek.value % 7).toLong()) // domingo = 0, como JS

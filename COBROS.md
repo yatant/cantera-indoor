@@ -32,7 +32,7 @@ El botón compartir de **Por cobrar** manda por WhatsApp la lista de equipos que
 - El precio se sugiere con `rentas_config/general.precioHoraCent.{cancha}` (botón de etiqueta en Rentas, solo admin) y se puede cambiar.
 - Se cobra con uno o varios cobros (anticipo y resto). Lo pagado se busca por `rentaFecha`, así una renta pagada días antes aparece en su semana.
 - Cancelar o cambiar una renta queda en la bitácora. Si ya había pagado y se le regresa el dinero, el admin cancela ese cobro en Historial.
-- **Pendiente:** la pantalla de Jornada todavía no avisa si se programa un partido encima de una renta ya apartada. Antes de publicar la jornada, revisa Cobros → Rentas.
+- **En la Jornada** (solo el admin, que es quien puede leer las rentas): los horarios con renta apartada aparecen como **Rentada** con el cliente y la hora; un partido puesto encima de una renta se marca en rojo, el resumen de la semana cuenta los choques, el editor del horario avisa y al publicar se pide confirmar ("Publicar de todos modos") con la lista. El autogenerador no usa horarios rentados. Cálculo en `AgendaRentas.rentasPorSlot`; el árbitro no ve estos avisos.
 
 ## Cobros (`cobros/{id}`)
 
@@ -64,6 +64,8 @@ Folio del recibo: los primeros 8 caracteres del id del cobro.
 
 Menos el **costo de lo vendido** (`pos_resumen_mensual.costoCent`) y los **gastos** del mes (`pos_gastos`, sin cancelados). Cuesta 1 + cobros del mes + gastos del mes + 1 lecturas. Por ahora solo está en la app; la web `/pos` sigue mostrando la ganancia de la tienda.
 
+También muestra **por forma de pago** lo que entró (tienda por `pos_resumen_mensual.metodos`, cobros y escuelita) y lo que salió en gastos, y **exporta el libro del mes en CSV** (`EstadoResultados.libroCsv`): una fila por cobro, pago de escuelita y gasto, la tienda resumida por método y su costo. El libro se arma con lo ya leído; solo lee los alumnos de la escuelita para poner sus nombres.
+
 ## Elegibilidad de jugadores
 
 `domain/Elegibilidad.kt`. Un jugador no entra a la plantilla de un equipo si:
@@ -81,7 +83,7 @@ Campos exactos: `fecha` (servidor), `uid`, `nombre`, `accion`, `detalle`, `ref`.
 
 | `accion` | Cuándo |
 |---|---|
-| `venta_cancelada` | Cancelar una venta (app y web `/pos`) |
+| `venta_cancelada` | Cancelar una venta (app y web `/admin`) |
 | `gasto_cancelado` | Cancelar un gasto (app y web) |
 | `cobro_cancelado` | Cancelar un cobro |
 | `renta_cancelada`, `renta_modificada` | Cancelar o cambiar una renta |
@@ -92,7 +94,7 @@ Campos exactos: `fecha` (servidor), `uid`, `nombre`, `accion`, `detalle`, `ref`.
 | `elegibilidad_forzada` | El admin autoriza a un jugador fuera de regla |
 | `torneo_eliminado` | Eliminar un torneo |
 
-Los textos están en `AccionBitacora` (`data/Bitacora.kt`) y en `bitacora()` de `public/js/pos/pos-datos.js`: si agregas una acción, agrégala en los dos lados.
+Los textos están en `AccionBitacora` (`data/Bitacora.kt`) y en `bitacora()` de `public/js/admin/comun/firebase.js` (y `ACCIONES` en `public/js/admin/cuenta/datos.js`): si agregas una acción, agrégala en los dos lados.
 
 ## Reglas y pruebas
 

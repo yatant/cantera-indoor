@@ -39,11 +39,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
@@ -59,6 +57,9 @@ import com.blacklabs.cantera.admin.ui.theme.Emerald500
 import com.blacklabs.cantera.admin.ui.theme.Neutral900
 import com.blacklabs.cantera.admin.ui.theme.Neutral950
 import com.blacklabs.cantera.admin.ui.theme.TeamNameStyle
+import com.blacklabs.cantera.admin.ui.components.AltoBotonGrande
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 /** Colores de cada lado, los mismos que usa la TV (cian / magenta). */
 private val ColorLocal = Color(0xFF22D3EE)
@@ -243,8 +244,15 @@ fun MatchScreen(
                                     containerColor = colorDe(lado).copy(alpha = 0.18f),
                                     contentColor = colorDe(lado),
                                 ),
-                                modifier = Modifier.fillMaxWidth().height(56.dp),
+                                modifier = Modifier.fillMaxWidth().height(AltoBotonGrande),
                             ) { Text(equipo, style = TeamNameStyle) }
+                        }
+                        // Nueva regla: si después del desempate siguen empatados, 2 puntos a cada uno (no en liguilla)
+                        if (!state.enLiguilla) {
+                            OutlinedButton(
+                                onClick = vm::empatarDesempate,
+                                modifier = Modifier.fillMaxWidth().height(AltoBotonGrande),
+                            ) { Text("Siguen empatados · 2 puntos cada uno") }
                         }
                     }
                 },
@@ -271,7 +279,7 @@ private fun BottomActions(state: MatchUiState, onTV: () -> Unit, onFinalizar: ()
                         onClick = onTV,
                         border = BorderStroke(1.dp, Emerald500),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = Emerald500),
-                        modifier = Modifier.weight(1f).height(56.dp),
+                        modifier = Modifier.weight(1f).height(AltoBotonGrande),
                     ) {
                         Icon(Icons.Default.Tv, null)
                         Spacer(Modifier.width(8.dp))
@@ -281,7 +289,7 @@ private fun BottomActions(state: MatchUiState, onTV: () -> Unit, onFinalizar: ()
                 Button(
                     onClick = onFinalizar,
                     enabled = !state.guardando,
-                    modifier = Modifier.weight(1f).height(56.dp),
+                    modifier = Modifier.weight(1f).height(AltoBotonGrande),
                 ) {
                     if (state.guardando) {
                         CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)

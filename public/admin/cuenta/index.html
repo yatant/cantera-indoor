@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Mi cuenta · Cantera Panel</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="/icons/icono.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
+  <link rel="stylesheet" href="/css/cantera.css">
+  <link rel="stylesheet" href="/css/admin.css">
+  <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
+  <script>try { var t = localStorage.getItem('tema'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+</head>
+<body>
+<div id="app" v-cloak>
+<pos-marco>
+  <section style="max-width:720px">
+    <div class="page-head"><div><h1>Mi cuenta</h1><p>Tu perfil y tu contraseña.</p></div></div>
+    <div class="card panel">
+      <h2 class="sec">Mi perfil</h2>
+      <div style="display:flex;gap:16px;align-items:center">
+        <div class="avatar">{{ inicial(ses.usuario.nombre) }}</div>
+        <div style="flex:1;min-width:0">
+          <div style="font-size:20px;font-weight:800">{{ ses.usuario.nombre }}</div>
+          <div class="muted truncate">{{ ses.usuario.email }}</div>
+          <span class="chip" style="margin-top:6px">{{ ROLES[ses.usuario.rol]?.label }}</span>
+        </div>
+        <button class="btn sm" @click="editarNombre"><i class="fa-solid fa-pen"></i> Nombre</button>
+      </div>
+      <p class="faint" style="font-size:13px;margin:12px 0 0">{{ ROLES[ses.usuario.rol]?.descripcion }}</p>
+    </div>
+    <div class="card panel" style="margin-top:16px">
+      <h2 class="sec">Seguridad</h2>
+      <div style="display:grid;gap:10px">
+        <button class="btn primary" @click="abrirPassword"><i class="fa-solid fa-key"></i> Cambiar contraseña</button>
+        <button class="btn" @click="restablecerme">¿Olvidaste tu contraseña? Envíame un correo</button>
+        <button class="btn" @click="salir"><i class="fa-solid fa-right-from-bracket"></i> Cerrar sesión</button>
+      </div>
+    </div>
+  </section>
+  <div v-if="s.nombre" class="modal-bg" @click.self="s.nombre = null">
+    <form class="card modal" @submit.prevent="guardarNombre">
+      <h3>Tu nombre</h3>
+      <label class="field">Nombre<input v-model="s.nombre.valor" maxlength="60" v-foco></label>
+      <div v-if="s.nombre.error" class="error">{{ s.nombre.error }}</div>
+      <div class="acciones"><button type="button" class="btn" @click="s.nombre = null">Cancelar</button><button class="btn primary" :disabled="s.nombre.enviando">Guardar</button></div>
+    </form>
+  </div>
+  <div v-if="s.password" class="modal-bg" @click.self="s.password = null">
+    <form class="card modal" @submit.prevent="guardarPassword">
+      <h3>Cambiar contraseña</h3>
+      <div style="display:grid;gap:14px">
+        <label class="field">Contraseña actual<input v-model="s.password.actual" type="password" autocomplete="current-password"></label>
+        <label class="field">Contraseña nueva<input v-model="s.password.nueva" type="password" autocomplete="new-password"></label>
+        <label class="field">Repite la contraseña nueva<input v-model="s.password.confirmacion" type="password" autocomplete="new-password"></label>
+      </div>
+      <div v-if="s.password.error" class="error">{{ s.password.error }}</div>
+      <div class="acciones"><button type="button" class="btn" @click="s.password = null">Cancelar</button><button class="btn primary" :disabled="s.password.enviando">{{ s.password.enviando ? 'Guardando…' : 'Cambiar' }}</button></div>
+    </form>
+  </div>
+</pos-marco>
+</div>
+<script type="module" src="/js/admin/cuenta/index.js"></script>
+</body>
+</html>
