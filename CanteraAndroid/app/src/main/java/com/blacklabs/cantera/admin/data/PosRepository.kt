@@ -299,6 +299,7 @@ class PosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
         "costoCent" to p.costoCent,
         "stockMinimo" to p.stockMinimo,
         "activo" to p.activo,
+        "imagenUrl" to p.imagenUrl.trim(),
         "actualizado" to FieldValue.serverTimestamp(),
     )
 

@@ -25,6 +25,8 @@ data class Producto(
      * null = el producto aún no tiene el campo (catálogo anterior a este contador).
      */
     val vendidos: Long? = null,
+    /** Foto del producto (la de Open Food Facts al darlo de alta, o una que pegue el admin); vacía si no tiene. */
+    val imagenUrl: String = "",
 ) {
     val stockBajo get() = stock <= stockMinimo
 }
@@ -68,6 +70,7 @@ fun productoFrom(id: String, d: Map<String, Any?>) = Producto(
     stockMinimo = (d["stockMinimo"] as? Number)?.toLong() ?: 0,
     activo = d["activo"] as? Boolean ?: true,
     vendidos = (d["vendidos"] as? Number)?.toLong(),
+    imagenUrl = d["imagenUrl"] as? String ?: "",
 )
 
 enum class MetodoPago(val value: String, val label: String) {

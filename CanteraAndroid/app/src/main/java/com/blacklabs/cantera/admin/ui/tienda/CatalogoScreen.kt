@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -21,6 +24,7 @@ import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
@@ -37,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -48,7 +53,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.blacklabs.cantera.admin.data.OpenFoodFacts
 import com.blacklabs.cantera.admin.data.Producto
+import com.blacklabs.cantera.admin.data.ResultadoOff
 import com.blacklabs.cantera.admin.data.SIN_CATEGORIA
 import com.blacklabs.cantera.admin.data.TipoMovimiento
 import com.blacklabs.cantera.admin.data.Usuario
@@ -56,10 +63,13 @@ import com.blacklabs.cantera.admin.data.dinero
 import com.blacklabs.cantera.admin.data.normalizarNombre
 import com.blacklabs.cantera.admin.data.parseCentavos
 import com.blacklabs.cantera.admin.ui.components.EmptyState
+import com.blacklabs.cantera.admin.ui.components.ImagenProducto
 import com.blacklabs.cantera.admin.ui.components.LoadingBox
 import com.blacklabs.cantera.admin.ui.components.MaxWidth
 import com.blacklabs.cantera.admin.ui.components.Pill
 import com.blacklabs.cantera.admin.ui.components.SectionCard
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Locale
 import com.blacklabs.cantera.admin.ui.components.ChipFiltro
@@ -130,6 +140,8 @@ fun CatalogoContenido(usuario: Usuario, snackbar: SnackbarHostState, modifier: M
                         items(lista, key = { it.id }) { p ->
                             ElevatedCard(onClick = { vm.limpiarError(); editar = p }, modifier = Modifier.fillMaxWidth()) {
                                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    ImagenProducto(p.imagenUrl, 48.dp)
+                                    Spacer(Modifier.width(12.dp))
                                     Column(Modifier.weight(1f)) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Text(p.nombre, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
@@ -193,8 +205,37 @@ private fun ProductoDialog(
     var stock by rememberSaveable { mutableStateOf("0") }
     var minimo by rememberSaveable { mutableStateOf(producto.stockMinimo.toString()) }
     var activo by rememberSaveable { mutableStateOf(producto.activo) }
+    var imagenUrl by rememberSaveable { mutableStateOf(producto.imagenUrl) }
     var errorLocal by remember { mutableStateOf<String?>(null) }
     var menuCat by remember { mutableStateOf(false) }
+    var buscando by remember { mutableStateOf(false) }
+    var avisoOff by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    // Open Food Facts: llena solo lo que sigue vacío (no pisa lo que el admin ya escribió)
+    suspend fun buscarEnOff(c: String) {
+        buscando = true
+        avisoOff = when (val r = OpenFoodFacts.buscar(c)) {
+            is ResultadoOff.Encontrado -> {
+                val off = r.producto
+                if (nombre.isBlank()) nombre = off.nombre
+                if (imagenUrl.isBlank()) imagenUrl = off.imagenUrl
+                if (categoria.isBlank() && off.categoria != null) categoria = off.categoria
+                "Encontrado en Open Food Facts: ${off.nombre}"
+            }
+            ResultadoOff.NoEncontrado -> "No está en Open Food Facts; llénalo a mano."
+            ResultadoOff.SinConexion -> "No se pudo consultar Open Food Facts. Revisa la conexión."
+        }
+        buscando = false
+    }
+    // Al escanear o terminar de escribir un código nuevo se busca solo
+    LaunchedEffect(codigo) {
+        avisoOff = null
+        if (OpenFoodFacts.codigoValido(codigo) && codigo != producto.codigo) {
+            delay(400)
+            buscarEnOff(codigo)
+        }
+    }
 
     AlertDialog(
         onDismissRequest = { if (!guardando) onDismiss() },
@@ -208,7 +249,25 @@ private fun ProductoDialog(
                 OutlinedTextField(
                     codigo, { codigo = it.trim() }, label = { Text("Código de barras (opcional)") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(),
+                    trailingIcon = {
+                        if (buscando) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        else IconButton(onClick = { scope.launch { buscarEnOff(codigo) } }, enabled = OpenFoodFacts.codigoValido(codigo)) {
+                            Icon(Icons.Default.Search, "Buscar en Open Food Facts")
+                        }
+                    },
+                    supportingText = avisoOff?.let { { Text(it) } },
                 )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    ImagenProducto(imagenUrl, 56.dp)
+                    Spacer(Modifier.width(10.dp))
+                    OutlinedTextField(
+                        imagenUrl, { imagenUrl = it.trim() }, label = { Text("Foto (enlace, opcional)") }, singleLine = true,
+                        placeholder = { Text("https://…") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                        trailingIcon = { if (imagenUrl.isNotEmpty()) IconButton(onClick = { imagenUrl = "" }) { Icon(Icons.Default.Close, "Quitar foto") } },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
                 ExposedDropdownMenuBox(expanded = menuCat && categorias.isNotEmpty(), onExpandedChange = { menuCat = it }) {
                     OutlinedTextField(
                         categoria, { categoria = it; menuCat = true }, label = { Text("Categoría") }, singleLine = true,
@@ -260,6 +319,7 @@ private fun ProductoDialog(
                     costoCent == null -> "El costo no es válido."
                     nuevo && (stockN == null || stockN < 0) -> "El stock inicial debe ser un número entero."
                     minimoN == null || minimoN < 0 -> "El stock mínimo debe ser un número entero."
+                    imagenUrl.isNotEmpty() && !imagenUrl.startsWith("https://") -> "La foto debe ser un enlace que empiece con https://"
                     else -> null
                 }
                 if (errorLocal == null) {
@@ -267,7 +327,7 @@ private fun ProductoDialog(
                         producto.copy(
                             nombre = nombre, codigo = codigo, categoria = categoria.ifBlank { SIN_CATEGORIA },
                             precioCent = precioCent!!, costoCent = costoCent!!, stockMinimo = minimoN!!,
-                            stock = if (nuevo) stockN!! else producto.stock, activo = activo,
+                            stock = if (nuevo) stockN!! else producto.stock, activo = activo, imagenUrl = imagenUrl,
                         )
                     )
                 }

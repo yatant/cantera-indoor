@@ -69,6 +69,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.blacklabs.cantera.admin.data.MetodoPago
 import com.blacklabs.cantera.admin.data.Producto
+import com.blacklabs.cantera.admin.ui.components.ImagenProducto
 import com.blacklabs.cantera.admin.data.Usuario
 import com.blacklabs.cantera.admin.data.dinero
 import com.blacklabs.cantera.admin.data.parseCentavos
@@ -299,7 +300,10 @@ private fun Catalogo(
 private fun ProductoCard(p: Producto, onClick: () -> Unit) {
     ElevatedCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp).height(92.dp), verticalArrangement = Arrangement.SpaceBetween) {
-            Text(p.nombre, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Row {
+                Text(p.nombre, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                if (p.imagenUrl.isNotBlank()) ImagenProducto(p.imagenUrl, 40.dp, Modifier.padding(start = 8.dp))
+            }
             Column {
                 Text(dinero(p.precioCent), style = MaterialTheme.typography.titleLarge)
                 val c = MaterialTheme.colorScheme

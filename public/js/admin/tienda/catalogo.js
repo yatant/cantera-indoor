@@ -3,8 +3,9 @@ import { crearPagina } from '../comun/marco.js';
 import { normalizar } from '../comun/formato.js';
 import { escucharProductos, crearProducto, guardarProducto } from './datos.js';
 import { dinero, parseCentavos, centavosATexto, SIN_CATEGORIA } from './resumen.js';
+import { buscarEnOpenFoodFacts, codigoValido } from './openfoodfacts.js';
 
-const { reactive, computed } = Vue;
+const { reactive, computed, watch } = Vue;
 
 crearPagina({
     seccion: 'tienda', sub: 'catalogo',
@@ -27,9 +28,40 @@ crearPagina({
 
         function abrirEditor(p = null) {
             s.catalogo.editor = p
-                ? { id: p.id, nombre: p.nombre, codigo: p.codigo || '', categoria: p.categoria || '', precio: centavosATexto(p.precioCent), costo: centavosATexto(p.costoCent), stock: String(p.stock ?? 0), stockMinimo: String(p.stockMinimo ?? 0), activo: p.activo !== false, error: '', enviando: false }
-                : { id: null, nombre: '', codigo: '', categoria: '', precio: '', costo: '', stock: '0', stockMinimo: '0', activo: true, error: '', enviando: false };
+                ? { id: p.id, nombre: p.nombre, codigo: p.codigo || '', categoria: p.categoria || '', precio: centavosATexto(p.precioCent), costo: centavosATexto(p.costoCent), stock: String(p.stock ?? 0), stockMinimo: String(p.stockMinimo ?? 0), activo: p.activo !== false, imagenUrl: p.imagenUrl || '', error: '', enviando: false }
+                : { id: null, nombre: '', codigo: '', categoria: '', precio: '', costo: '', stock: '0', stockMinimo: '0', activo: true, imagenUrl: '', error: '', enviando: false };
+            Object.assign(s.catalogo.editor, { codigoOriginal: s.catalogo.editor.codigo, buscando: false, avisoOff: '', imagenFallo: false });
         }
+
+        // Open Food Facts: llena solo lo que sigue vacío (no pisa lo que el admin ya escribió)
+        async function buscarOff() {
+            const e = s.catalogo.editor;
+            const codigo = e?.codigo.trim();
+            if (!codigoValido(codigo)) return;
+            e.buscando = true;
+            try {
+                const off = await buscarEnOpenFoodFacts(codigo);
+                if (s.catalogo.editor !== e || e.codigo.trim() !== codigo) return; // se cerró o cambió el código
+                if (!off) { e.avisoOff = 'No está en Open Food Facts; llénalo a mano.'; return; }
+                if (!e.nombre.trim()) e.nombre = off.nombre;
+                if (!e.imagenUrl.trim()) e.imagenUrl = off.imagenUrl;
+                if (!e.categoria.trim() && off.categoria) e.categoria = off.categoria;
+                e.avisoOff = `Encontrado en Open Food Facts: ${off.nombre}`;
+            } catch {
+                if (s.catalogo.editor === e) e.avisoOff = 'No se pudo consultar Open Food Facts. Revisa la conexión.';
+            } finally { e.buscando = false; }
+        }
+
+        // Al escanear o terminar de escribir un código nuevo se busca solo
+        let espera = null;
+        watch(() => s.catalogo.editor?.codigo, (codigo) => {
+            const e = s.catalogo.editor;
+            clearTimeout(espera);
+            if (!e) return;
+            e.avisoOff = '';
+            if (codigoValido((codigo || '').trim()) && codigo.trim() !== e.codigoOriginal) espera = setTimeout(buscarOff, 400);
+        });
+        watch(() => s.catalogo.editor?.imagenUrl, () => { if (s.catalogo.editor) s.catalogo.editor.imagenFallo = false; });
 
         async function guardarEditor() {
             const e = s.catalogo.editor;
@@ -42,11 +74,12 @@ crearPagina({
                 : !e.id && (!Number.isInteger(stock) || stock < 0) ? 'El stock inicial debe ser un número entero.'
                 : !Number.isInteger(stockMinimo) || stockMinimo < 0 ? 'El stock mínimo debe ser un número entero.'
                 : codigo && s.productos.some(p => p.codigo === codigo && p.id !== e.id) ? 'Ya hay otro producto con ese código de barras.'
+                : e.imagenUrl.trim() && !e.imagenUrl.trim().startsWith('https://') ? 'La foto debe ser un enlace que empiece con https://'
                 : '';
             if (e.error) return;
             const datos = {
                 nombre: e.nombre.trim(), codigo, categoria: e.categoria.trim() || SIN_CATEGORIA,
-                precioCent, costoCent, stockMinimo, activo: e.activo,
+                precioCent, costoCent, stockMinimo, activo: e.activo, imagenUrl: e.imagenUrl.trim(),
             };
             e.enviando = true;
             try {
@@ -57,6 +90,6 @@ crearPagina({
             } catch (err) { e.error = msj(err); e.enviando = false; }
         }
 
-        return { s, categoriasCatalogo, productosFiltrados, abrirEditor, guardarEditor, dinero };
+        return { s, categoriasCatalogo, productosFiltrados, abrirEditor, guardarEditor, buscarOff, codigoValido, dinero };
     },
 });
