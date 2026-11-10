@@ -1,24 +1,11 @@
-// Punto de venta: todas las lecturas y escrituras de Firebase de la web (pos/).
+// Tienda (punto de venta): lecturas y escrituras de Firebase de las páginas pos/tienda/*.
 // Colecciones y formato en POS.md (raíz del repo).
-import { app, db } from '../firebase-config.js';
+import { db, bitacora, conMotivo, conId } from '../comun/firebase.js';
 import {
     collection, doc, getDoc, getDocs, onSnapshot, query, where, orderBy, limit, startAfter,
-    documentId, runTransaction, writeBatch, updateDoc, setDoc, increment, serverTimestamp, connectFirestoreEmulator,
-} from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
-import {
-    getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail, connectAuthEmulator,
-} from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js';
-import { deltasVenta } from './pos-resumen.js';
-
-export const auth = getAuth(app);
-
-// Desarrollo: http://localhost:5000/pos/?emulador usa los emuladores locales (no toca la base real).
-export const enEmulador = ['localhost', '127.0.0.1'].includes(location.hostname)
-    && new URLSearchParams(location.search).has('emulador');
-if (enEmulador) {
-    connectFirestoreEmulator(db, '127.0.0.1', 8080);
-    connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
-}
+    documentId, runTransaction, writeBatch, updateDoc, setDoc, increment, serverTimestamp,
+} from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
+import { deltasVenta } from './resumen.js';
 
 const productosRef = collection(db, 'pos_productos');
 const ventasRef = collection(db, 'pos_ventas');
@@ -26,41 +13,9 @@ const movimientosRef = collection(db, 'pos_movimientos');
 const turnosRef = collection(db, 'pos_turnos');
 const gastosRef = collection(db, 'pos_gastos');
 const personalRef = collection(db, 'pos_personal');
-const bitacoraRef = collection(db, 'bitacora');
 const dineroTxt = (c) => '$' + (c / 100).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-/**
- * Entrada de la bitácora (`bitacora/{id}`) dentro de la misma transacción o batch que la acción.
- * Mismos campos que Bitacora.kt de la app; las reglas exigen exactamente estos.
- */
-function bitacora(escritor, usuario, accion, detalle, ref = '') {
-    escritor.set(doc(bitacoraRef), {
-        fecha: serverTimestamp(), uid: usuario.uid, nombre: (usuario.nombre || '').slice(0, 60),
-        accion, detalle: String(detalle).trim().slice(0, 500), ref: ref.slice(0, 200),
-    });
-}
-const conMotivo = (m) => (m || '').trim() ? '. Motivo: ' + m.trim() : '';
-
 const resumenRef = (tipo, id) => doc(db, tipo === 'diario' ? 'pos_resumen_diario' : 'pos_resumen_mensual', id);
-
-// ---------- Sesión ----------
-
-/** Llama a [cb] con { user, perfil } (perfil null si no tiene) o null sin sesión. */
-export function escucharSesion(cb) {
-    let quitarPerfil = null;
-    return onAuthStateChanged(auth, (user) => {
-        quitarPerfil?.();
-        quitarPerfil = null;
-        if (!user) return cb(null);
-        quitarPerfil = onSnapshot(doc(db, 'usuarios', user.uid),
-            (s) => cb({ user, perfil: s.exists() ? s.data() : null }),
-            (e) => cb({ user, perfil: null, error: e }));
-    });
-}
-
-export const entrar = (email, password) => signInWithEmailAndPassword(auth, email.trim(), password);
-export const salir = () => signOut(auth);
-export const restablecer = (email) => sendPasswordResetEmail(auth, email.trim());
 
 // ---------- Catálogo ----------
 
@@ -194,9 +149,7 @@ export async function leerResumenes(tipo, desde, hasta) {
 }
 
 // ---------- Turnos y cortes de caja ----------
-// Los abre y cierra el cajero en la app (Caja). Aquí solo se consultan. Ver POS.md.
-
-const conId = (snap) => snap.docs.map(d => ({ id: d.id, ...d.data() }));
+// Los abre y cierra el cajero en la Caja. Aquí se consultan. Ver POS.md.
 
 /** Últimos [n] turnos de todos los cajeros, del más reciente al más viejo. */
 export function escucharTurnos(cb, onError, n = 60) {
@@ -259,4 +212,97 @@ export function escucharPersonal(cb, onError) {
 export async function guardarPersonal(p) {
     const { id, ...datos } = p;
     await setDoc(id ? doc(personalRef, id) : doc(personalRef), datos);
+}
+
+// ---------- Caja (cobrar, turnos y corte) ----------
+// Igual que registrarVenta, abrirTurno y cerrarTurno de PosRepository.kt y CorteCaja (Pos.kt).
+
+const ahoraLocalTxt = (d = new Date()) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
+
+/**
+ * Registra la venta en un solo batch (todo o nada): el ticket, lo que suma a los resúmenes del día y
+ * del mes (con `ultimaVenta`, que exigen las reglas) y el stock y `vendidos` de cada producto.
+ * [items]: [{ productoId, nombre, categoria, cantidad, precioCent, costoCent }].
+ */
+export async function registrarVenta({ items, metodo, pagoConCent, turnoId }, usuario) {
+    const ahora = new Date(), local = ahoraLocalTxt(ahora), dia = local.slice(0, 10);
+    const totalCent = items.reduce((t, i) => t + i.cantidad * i.precioCent, 0);
+    const v = {
+        fechaLocal: local, dia, mes: dia.slice(0, 7), hora: ahora.getHours(), diaSemana: ahora.getDay(), items, totalCent,
+        costoCent: items.reduce((t, i) => t + i.cantidad * (i.costoCent || 0), 0), unidades: items.reduce((t, i) => t + i.cantidad, 0),
+        metodo, cajeroId: usuario.uid, cajeroNombre: usuario.nombre, estado: 'ok', turnoId,
+        ...(metodo === 'efectivo' && pagoConCent != null ? { pagoConCent, cambioCent: Math.max(0, pagoConCent - totalCent) } : {}),
+    };
+    const ref = doc(ventasRef), b = writeBatch(db);
+    b.set(ref, { ...v, fecha: serverTimestamp() });
+    b.set(resumenRef('diario', v.dia), { ...incrementos(deltasVenta(v, 1, false)), ultimaVenta: ref.id }, { merge: true });
+    b.set(resumenRef('mensual', v.mes), { ...incrementos(deltasVenta(v, 1, true)), ultimaVenta: ref.id }, { merge: true });
+    const piezas = {};
+    for (const i of items) piezas[i.productoId] = (piezas[i.productoId] || 0) + i.cantidad;
+    for (const [id, n] of Object.entries(piezas)) b.update(doc(productosRef, id), { stock: increment(-n), vendidos: increment(n) });
+    await b.commit();
+    return { id: ref.id, ...v };
+}
+
+/** Llena `vendidos` la primera vez con las piezas de los últimos 3 resúmenes mensuales (solo admin). */
+export async function inicializarVendidos(productos) {
+    const hoy = new Date(), unidades = {};
+    for (let i = 0; i < 3; i++) {
+        const d = new Date(hoy.getFullYear(), hoy.getMonth() - i, 1);
+        const id = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        try {
+            const s = await getDoc(resumenRef('mensual', id));
+            for (const [pid, p] of Object.entries(s.get('productos') || {})) if (p?.unidades > 0) unidades[pid] = (unidades[pid] || 0) + p.unidades;
+        } catch { /* sin resumen */ }
+    }
+    for (let i = 0; i < productos.length; i += 450) {
+        const b = writeBatch(db);
+        productos.slice(i, i + 450).forEach(p => b.update(doc(productosRef, p.id), { vendidos: increment(unidades[p.id] || 0) }));
+        await b.commit();
+    }
+}
+
+/** Turno abierto de [uid] (el más reciente si hubiera dos), en vivo. */
+export function escucharMiTurno(uid, cb, onError) {
+    return onSnapshot(query(turnosRef, where('cajeroId', '==', uid), where('estado', '==', 'abierto')),
+        (s) => cb(conId(s).sort((a, b) => (b.aperturaLocal || '').localeCompare(a.aperturaLocal || ''))[0] || null), onError);
+}
+
+export const abrirTurno = (usuario, fondoCent) => setDoc(doc(turnosRef), {
+    cajeroId: usuario.uid, cajeroNombre: usuario.nombre, fondoCent, estado: 'abierto', apertura: serverTimestamp(), aperturaLocal: ahoraLocalTxt(),
+});
+
+/** Salidas del cajón de un turno, en vivo (se restan en el corte). */
+export const escucharSalidas = (turnoId, uid, cb) =>
+    onSnapshot(query(gastosRef, where('turnoId', '==', turnoId), where('cajeroId', '==', uid)), (s) => cb(conId(s)), () => {});
+
+/** Corte del turno: ventas, salidas y cobros del turno (igual que CorteCaja.calcular). */
+export async function calcularCorte(turno, uid) {
+    const [ventas, salidas, cobros] = await Promise.all([
+        getDocs(query(ventasRef, where('turnoId', '==', turno.id), where('cajeroId', '==', uid))),
+        getDocs(query(gastosRef, where('turnoId', '==', turno.id), where('cajeroId', '==', uid))),
+        getDocs(query(collection(db, 'cobros'), where('turnoId', '==', turno.id), where('cajeroId', '==', uid))),
+    ]).then(r => r.map(conId));
+    const ok = ventas.filter(v => v.estado === 'ok'), canc = ventas.filter(v => v.estado !== 'ok');
+    const sal = salidas.filter(g => g.estado === 'ok' && g.pago === 'caja'), cob = cobros.filter(c => c.estado === 'ok');
+    const por = (m) => ok.filter(v => v.metodo === m).reduce((t, v) => t + v.totalCent, 0);
+    const sum = (l, k) => l.reduce((t, x) => t + (x[k] || 0), 0);
+    const c = {
+        tickets: ok.length, ventasCent: sum(ok, 'totalCent'), efectivoCent: por('efectivo'), tarjetaCent: por('tarjeta'), transferenciaCent: por('transferencia'),
+        canceladas: canc.length, canceladasCent: sum(canc, 'totalCent'), salidas: sal.length, salidasCent: sum(sal, 'montoCent'),
+        cobros: cob.length, cobrosCent: sum(cob, 'montoCent'), cobrosEfectivoCent: sum(cob.filter(x => x.metodo === 'efectivo'), 'montoCent'),
+    };
+    return { ...c, fondoCent: turno.fondoCent, esperadoEfectivoCent: turno.fondoCent + c.efectivoCent + c.cobrosEfectivoCent - c.salidasCent };
+}
+
+/** Billetes y monedas de México, en centavos. */
+export const DENOMINACIONES = [100000, 50000, 20000, 10000, 5000, 2000, 1000, 500, 200, 100, 50];
+
+export async function cerrarTurno(turno, corte, contadoCent, conteo, nota, usuario) {
+    const { fondoCent, esperadoEfectivoCent, ...ventas } = corte;
+    await updateDoc(doc(turnosRef, turno.id), {
+        estado: 'cerrado', cierre: serverTimestamp(), cierreLocal: ahoraLocalTxt(), cerradoPor: usuario.uid, contadoCent,
+        esperadoEfectivoCent, diferenciaCent: contadoCent - esperadoEfectivoCent, ventas,
+        conteo: Object.fromEntries(Object.entries(conteo).filter(([, n]) => n > 0).map(([d, n]) => [String(d), n])), nota: (nota || '').trim(),
+    });
 }

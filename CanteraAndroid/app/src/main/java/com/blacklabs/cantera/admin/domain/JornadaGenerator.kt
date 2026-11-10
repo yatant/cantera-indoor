@@ -138,7 +138,7 @@ object JornadaGenerator {
             val asignados = slotsPorTorneo[t.id].orEmpty()
             if (asignados.isEmpty()) continue
             val esLiguilla = t.status == TorneoStatus.Liguilla && t.configLiguilla != null
-            val nombreTorneo = if (esLiguilla) "${t.nombre} - ${t.configLiguilla!!.rondaActual}" else t.nombre
+            val nombreTorneo = if (esLiguilla) "${t.nombre} - ${t.configLiguilla.rondaActual}" else t.nombre
 
             val cruces = if (esLiguilla) {
                 asignados.mapNotNull { it.second.cruce }

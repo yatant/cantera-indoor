@@ -1,0 +1,45 @@
+# Dependabot abre un PR cuando hay versiones nuevas; la CI (pruebas.yml) las prueba antes de fusionar.
+# Una vez al mes y agrupadas, para no llenar de PRs. La web (Vue y Firebase por CDN en public/)
+# no la cubre Dependabot: esas versiones se suben a mano (ver BEST_PRACTICES.md · Web).
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: /CanteraAndroid
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+    groups:
+      android:
+        patterns: ["*"]
+    commit-message:
+      prefix: "Android"
+
+  - package-ecosystem: npm
+    directory: /pruebas-reglas
+    schedule:
+      interval: monthly
+    groups:
+      pruebas-reglas:
+        patterns: ["*"]
+    commit-message:
+      prefix: "Pruebas de reglas"
+
+  - package-ecosystem: npm
+    directory: /scripts
+    schedule:
+      interval: monthly
+    groups:
+      scripts:
+        patterns: ["*"]
+    commit-message:
+      prefix: "Scripts"
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: "CI"

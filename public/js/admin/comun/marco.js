@@ -1,0 +1,365 @@
+// Panel web (admin/): marco común de todas las páginas.
+// Cada página es admin/<sección>/<subsección>.html con su propio js/admin/<sección>/<subsección>.js, que llama a
+// crearPagina({ seccion, sub, setup }). El marco pone el inicio de sesión, la barra de secciones,
+// las pestañas de la sección, el tema, los avisos y el tooltip; la página solo pone su contenido.
+// Al cambiar de sección no se recarga la página: el marco trae el HTML de la otra página, monta su app de Vue
+// y cambia la URL (ver «Navegación sin recargar»). Firebase, Vue, la sesión y los estilos se quedan cargados.
+import { enEmulador, escucharSesion, entrar, salir, restablecer, msj } from './firebase.js';
+
+const { createApp, reactive, computed, watch, ref } = Vue;
+
+/**
+ * Secciones del panel (mismas que la app Android, AdminApp.kt · Seccion) y sus subsecciones.
+ * `roles`: quién la ve. Agrega aquí una página nueva para que salga en la navegación.
+ */
+export const SECCIONES = [
+    { id: 'torneos', nombre: 'Torneos', icono: 'fa-trophy', roles: ['admin'], subs: [] },
+    { id: 'jornada', nombre: 'Jornada', icono: 'fa-calendar-days', roles: ['admin'], subs: [] },
+    {
+        id: 'partidos', nombre: 'Partidos', icono: 'fa-futbol', roles: ['admin', 'arbitro'], subs: [
+            { id: 'index', nombre: 'Partidos', icono: 'fa-futbol', roles: ['admin', 'arbitro'] },
+            // El marcador se abre desde la lista (no sale en las pestañas)
+            { id: 'marcador', nombre: 'Marcador', icono: 'fa-stopwatch', roles: ['admin', 'arbitro'], oculta: true },
+        ],
+    },
+    {
+        id: 'tienda', nombre: 'Tienda', icono: 'fa-cash-register', roles: ['admin', 'cajero'], subs: [
+            { id: 'caja', nombre: 'Caja', icono: 'fa-cash-register', roles: ['admin', 'cajero'] },
+            { id: 'estadisticas', nombre: 'Estadísticas', icono: 'fa-chart-column' },
+            { id: 'ventas', nombre: 'Ventas', icono: 'fa-receipt' },
+            { id: 'cortes', nombre: 'Cortes', icono: 'fa-calculator' },
+            { id: 'gastos', nombre: 'Gastos', icono: 'fa-money-bill-wave' },
+            { id: 'catalogo', nombre: 'Catálogo', icono: 'fa-tags' },
+            { id: 'inventario', nombre: 'Inventario', icono: 'fa-boxes-stacked' },
+        ],
+    },
+    {
+        id: 'cobros', nombre: 'Cobros', icono: 'fa-file-invoice-dollar', roles: ['admin', 'cajero'], subs: [
+            { id: 'equipos', nombre: 'Equipos', icono: 'fa-people-group', roles: ['admin', 'cajero'] },
+            { id: 'rentas', nombre: 'Rentas', icono: 'fa-clock', roles: ['admin', 'cajero'] },
+            { id: 'historial', nombre: 'Historial', icono: 'fa-clock-rotate-left', roles: ['admin', 'cajero'] },
+        ],
+    },
+    { id: 'escuela', nombre: 'Escuela', icono: 'fa-school', roles: ['admin'], subs: [] },
+    { id: 'jugadores', nombre: 'Jugadores', icono: 'fa-users', roles: ['admin'], subs: [] },
+    {
+        id: 'cuenta', nombre: 'Cuenta', icono: 'fa-circle-user', roles: ['admin', 'arbitro', 'cajero'], subs: [
+            { id: 'index', nombre: 'Mi cuenta', icono: 'fa-circle-user', roles: ['admin', 'arbitro', 'cajero'] },
+            { id: 'usuarios', nombre: 'Usuarios', icono: 'fa-user-gear' },
+            { id: 'bitacora', nombre: 'Bitácora', icono: 'fa-list-check' },
+        ],
+    },
+];
+
+/** Páginas que ya existen en la web. Las demás no salen en la navegación. */
+const LISTAS = new Set([
+    'torneos', 'jornada', 'partidos/index', 'partidos/marcador', 'cobros/equipos', 'cobros/rentas', 'cobros/historial',
+    'escuela', 'jugadores', 'cuenta/index', 'cuenta/usuarios', 'cuenta/bitacora',
+    'tienda/caja', 'tienda/estadisticas', 'tienda/ventas', 'tienda/cortes', 'tienda/gastos', 'tienda/catalogo', 'tienda/inventario',
+]);
+
+/** Roles que ven una sección o subsección; sin `roles` es solo del admin. */
+const rolesDe = (x) => x.roles || ['admin'];
+const urlDe = (sec, sub) => `/admin/${sec}${sub && sub !== 'index' ? '/' + sub : ''}`;
+
+/** Secciones (con sus subsecciones) que [rol] puede abrir y que ya existen. */
+export function seccionesPara(rol) {
+    return SECCIONES.map(sec => {
+        const permitidas = sec.subs.filter(sub => rolesDe(sub).includes(rol) && LISTAS.has(`${sec.id}/${sub.id}`))
+            .map(sub => ({ ...sub, url: urlDe(sec.id, sub.id) }));
+        const subs = permitidas.filter(sub => !sub.oculta);
+        const sinSubs = !sec.subs.length && LISTAS.has(sec.id);
+        if (!rolesDe(sec).includes(rol) || (!subs.length && !sinSubs)) return null;
+        return { ...sec, subs, permitidas, url: subs[0]?.url || urlDe(sec.id) };
+    }).filter(Boolean);
+}
+
+/** Primera página que [rol] puede abrir (a donde lleva /admin/). */
+export const inicioPara = (rol) => seccionesPara(rol)[0]?.url || null;
+
+// ---------- Utilidades de almacenamiento local (preferencias de la pantalla) ----------
+
+export const guardado = (k, def) => { try { return localStorage.getItem(k) ?? def; } catch { return def; } };
+export const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } };
+
+// ---------- Componente del marco ----------
+
+const PLANTILLA = /* html */ `
+<div @mouseover="mostrarTip" @mouseleave="ocultarTip" @focusin="mostrarTip" @focusout="ocultarTip">
+  <div v-if="enEmulador" class="dev">Modo desarrollo · emuladores locales</div>
+  <div v-if="ses.estado === 'cargando'" class="spinner"></div>
+
+  <div v-else-if="ses.estado === 'login'" class="wrap">
+    <div class="card login">
+      <img src="/icons/logo.svg" alt="" width="56" height="56">
+      <h1>Panel Cantera</h1>
+      <p class="muted" style="margin:0">Torneos, jornada, partidos, tienda, cobros, escuela y jugadores. Entra con tu cuenta.</p>
+      <form @submit.prevent="hacerLogin">
+        <label class="field">Correo<input v-model="login.email" type="email" autocomplete="username" required></label>
+        <label class="field">Contraseña<input v-model="login.password" type="password" autocomplete="current-password" required></label>
+        <button class="btn primary" :disabled="login.enviando">{{ login.enviando ? 'Entrando…' : 'Entrar' }}</button>
+        <button type="button" class="link" @click="olvide">Olvidé mi contraseña</button>
+        <div v-if="login.error" class="error" style="margin:0">{{ login.error }}</div>
+      </form>
+    </div>
+  </div>
+
+  <div v-else-if="ses.estado === 'sinAcceso'" class="wrap">
+    <div class="card login" style="text-align:center">
+      <i class="fa-solid fa-ban" style="font-size:40px;color:var(--live)"></i>
+      <h1>Sin acceso</h1>
+      <p class="faint">{{ ses.usuario?.email }}</p>
+      <p class="muted">{{ ses.motivo }}</p>
+      <div class="acciones" style="justify-content:center">
+        <a v-if="inicio" class="btn primary" :href="inicio">Ir a mi panel</a>
+        <button class="btn" @click="salir">Cerrar sesión</button>
+      </div>
+    </div>
+  </div>
+
+  <template v-else>
+    <header class="topbar">
+      <div class="wrap">
+        <a class="brand" href="/admin/"><img src="/icons/logo.svg" alt=""><span class="brand-name">Cantera <span>Panel</span></span></a>
+        <nav class="tabs secciones">
+          <a v-for="x in secciones" :key="x.id" :href="x.url" :class="{ on: x.id === seccion }"><i class="fa-solid" :class="x.icono"></i><span>{{ etiqueta(x) }}</span></a>
+        </nav>
+        <a class="icon-btn" :href="urlPresentacion" target="_blank" rel="noopener" title="Presentación de la app" aria-label="Presentación de la app"><i class="fa-solid fa-person-chalkboard"></i></a>
+        <button class="icon-btn theme" @click="cambiarTema" :title="oscuro ? 'Modo claro' : 'Modo oscuro'" aria-label="Cambiar tema">
+          <i class="fa-solid" :class="oscuro ? 'fa-sun' : 'fa-moon'"></i>
+        </button>
+        <button class="icon-btn" :title="'Cerrar sesión (' + ses.usuario.email + ')'" aria-label="Cerrar sesión" @click="salir"><i class="fa-solid fa-right-from-bracket"></i></button>
+      </div>
+      <div v-if="actual && actual.subs.length > 1" class="subnav">
+        <div class="wrap"><nav class="pestanas">
+          <a v-for="x in actual.subs" :key="x.id" :href="x.url" :class="{ on: x.id === sub }"><i class="fa-solid" :class="x.icono"></i>{{ x.nombre }}</a>
+        </nav></div>
+      </div>
+    </header>
+
+    <main class="wrap"><slot></slot></main>
+
+    <nav class="bottom-nav">
+      <a v-for="x in enBarra" :key="x.id" :href="x.url" :class="{ on: x.id === seccion }"><i class="fa-solid" :class="x.icono"></i>{{ etiqueta(x) }}</a>
+      <button v-if="enMas.length" type="button" :class="{ on: enMas.some(x => x.id === seccion) }" @click="mas = !mas">
+        <i class="fa-solid fa-ellipsis"></i>{{ enMas.find(x => x.id === seccion) ? etiqueta(enMas.find(x => x.id === seccion)) : 'Más' }}
+      </button>
+    </nav>
+    <div v-if="mas" class="modal-bg" @click.self="mas = false">
+      <div class="card modal hoja-mas">
+        <a v-for="x in enMas" :key="x.id" :href="x.url" :class="{ on: x.id === seccion }"><i class="fa-solid" :class="x.icono"></i>{{ etiqueta(x) }}</a>
+      </div>
+    </div>
+  </template>
+
+  <div v-if="ses.aviso" class="toast" :class="{ error: ses.aviso.error }" role="status">{{ ses.aviso.texto }}</div>
+  <div v-if="tip.visible" class="tip" :style="{ left: tip.x + 'px', top: tip.y + 'px' }">{{ tip.texto }}</div>
+</div>`;
+
+/** Estado de la sesión, compartido entre el marco y la página. */
+const ses = reactive({
+    estado: 'cargando',  // cargando | login | sinAcceso | ok
+    motivo: '',
+    usuario: null,       // { uid, nombre, email, rol }
+    aviso: null,
+});
+let avisoTimer = null;
+export function avisar(texto, error = false) {
+    ses.aviso = { texto, error };
+    clearTimeout(avisoTimer);
+    avisoTimer = setTimeout(() => (ses.aviso = null), 4000);
+}
+
+const MAX_BARRA = 5;
+
+// ---------- Navegación sin recargar ----------
+
+/** Página montada: { app, cerrar, salidas, url }. */
+let pagina = null;
+/** Elemento (todavía fuera del documento) donde se monta la página que se está abriendo. */
+let montarEn = null;
+let navegaciones = 0;
+let cola = Promise.resolve();
+
+const hayCambiosSinGuardar = () => !!pagina?.salidas.some(f => { try { return f(); } catch { return false; } });
+addEventListener('beforeunload', (e) => { if (hayCambiosSinGuardar()) { e.preventDefault(); e.returnValue = ''; } });
+
+/**
+ * Abre otra página del panel sin recargar: trae su HTML, toma su #app y su script, monta la nueva app
+ * y luego quita la anterior (así no parpadea la barra). Si algo falla, abre la página normal.
+ * [reemplazar]: no agrega entrada al historial. [historial] false: la URL ya cambió (botón atrás).
+ */
+export function navegar(url, { reemplazar = false, historial = true } = {}) {
+    return (cola = cola.then(() => abrirPagina(url, reemplazar, historial)).catch(() => {}));
+}
+
+async function abrirPagina(url, reemplazar, historial) {
+    const u = new URL(url, location.href);
+    if (hayCambiosSinGuardar() && !confirm('Tienes cambios sin guardar. ¿Salir de todos modos?')) {
+        if (!historial && pagina) history.pushState(null, '', pagina.url);  // regresa la URL del botón atrás
+        return;
+    }
+    const n = ++navegaciones;
+    try {
+        const r = await fetch(u.pathname + u.search, { headers: { Accept: 'text/html' } });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        const html = new DOMParser().parseFromString(await r.text(), 'text/html');
+        const nuevo = html.getElementById('app');
+        const src = html.querySelector('script[type="module"][src]')?.getAttribute('src');
+        if (!nuevo || !src) throw new Error('No es una página del panel');
+
+        if (historial) history[reemplazar ? 'replaceState' : 'pushState'](null, '', u.href);
+        const anterior = pagina;
+        anterior?.cerrar();  // deja de escuchar Firestore y la sesión de la página anterior
+        // El script de la página se vuelve a ejecutar con otra URL (?nav=n); sus imports (marco, Firebase,
+        // datos) son los mismos módulos ya cargados. crearPagina monta en [montarEn].
+        const el = document.importNode(nuevo, true);
+        const modulo = new URL(src, u);
+        modulo.searchParams.set('nav', n);
+        montarEn = el;
+        try { await import(modulo.href); } finally { montarEn = null; }
+
+        anterior?.app.unmount();
+        document.getElementById('app').replaceWith(el);
+        document.title = html.title;
+        scrollTo(0, 0);
+    } catch (e) {
+        console.warn('No se pudo abrir sin recargar; se abre normal.', e);
+        location.assign(u.href);
+    }
+}
+
+/** Enlaces internos del panel (/admin/...): se abren sin recargar. Ctrl/⌘-clic sigue abriendo otra pestaña. */
+document.addEventListener('click', (e) => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const a = e.target.closest?.('a[href]');
+    if (!a || (a.target && a.target !== '_self') || a.hasAttribute('download')) return;
+    const u = new URL(a.href, location.href);
+    if (u.origin !== location.origin || !/^\/admin(\/|$)/.test(u.pathname)) return;
+    e.preventDefault();
+    if (u.pathname === location.pathname && u.search === location.search) return;  // ya estás ahí
+    navegar(u.href);
+});
+addEventListener('popstate', () => navegar(location.href, { historial: false }));
+
+/**
+ * Monta la página. [setup](ctx) es como el setup de Vue y regresa lo que usa la plantilla de la página.
+ * ctx: { ses, usuario(), avisar, msj, alEntrar(fn), avisarAlSalir(fn) }. alEntrar(fn) llama a fn(usuario) al iniciar
+ * sesión (con permiso para esta página); si fn regresa funciones (o una lista), se llaman al cerrar sesión o al
+ * cambiar de página. avisarAlSalir(fn): si fn() es true (cambios sin guardar), pide confirmar antes de salir.
+ * [redirigir]: la página solo lleva a la primera subsección de [seccion] que el usuario puede abrir
+ * (o a su primera página si no puede abrir esa sección). Así funcionan /admin/ y /admin/<sección>/.
+ */
+export function crearPagina({ seccion, sub = 'index', setup = () => ({}), redirigir = false }) {
+    const alEntrarFns = [];
+    const salidas = [];
+    let quitar = [];
+    let iniciada = false;  // ya corrió alEntrar en esta página
+    const ctx = {
+        ses, avisar, msj,
+        usuario: () => ses.usuario,
+        alEntrar: (fn) => alEntrarFns.push(fn),
+        avisarAlSalir: (fn) => salidas.push(fn),
+    };
+
+    const Marco = {
+        template: PLANTILLA,
+        setup() {
+            const login = reactive({ email: '', password: '', error: '', enviando: false });
+            const secciones = computed(() => ses.usuario ? seccionesPara(ses.usuario.rol) : []);
+            const actual = computed(() => secciones.value.find(x => x.id === seccion));
+            const enBarra = computed(() => secciones.value.length > MAX_BARRA ? secciones.value.slice(0, MAX_BARRA - 1) : secciones.value);
+            const enMas = computed(() => secciones.value.length > MAX_BARRA ? secciones.value.slice(MAX_BARRA - 1) : []);
+            const inicio = computed(() => ses.usuario ? inicioPara(ses.usuario.rol) : null);
+            const etiqueta = (x) => (x.id === 'tienda' && ses.usuario?.rol === 'cajero' ? 'Caja' : x.nombre);
+
+            async function hacerLogin() {
+                login.error = ''; login.enviando = true;
+                try { await entrar(login.email, login.password); login.password = ''; }
+                catch (e) {
+                    login.error = ['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found', 'auth/invalid-email'].includes(e.code)
+                        ? 'Correo o contraseña incorrectos.' : e.code === 'auth/too-many-requests' ? 'Demasiados intentos. Espera unos minutos.' : msj(e);
+                } finally { login.enviando = false; }
+            }
+            async function olvide() {
+                if (!login.email.trim()) { login.error = 'Escribe tu correo y vuelve a tocar "Olvidé mi contraseña".'; return; }
+                try { await restablecer(login.email); avisar('Te enviamos un correo para elegir una contraseña nueva'); }
+                catch (e) { login.error = msj(e); }
+            }
+
+            // Tooltip de las gráficas y botones con data-tip
+            const tip = reactive({ texto: '', x: 0, y: 0, visible: false });
+            function mostrarTip(ev) {
+                const el = ev.target.closest?.('[data-tip]');
+                if (!el) { tip.visible = false; return; }
+                const r = el.getBoundingClientRect();
+                tip.texto = el.dataset.tip; tip.x = r.left + r.width / 2; tip.y = r.top; tip.visible = true;
+            }
+
+            // Tema claro / oscuro (misma preferencia que la web pública: localStorage 'tema')
+            const tema = reactive({ v: guardado('tema', null) });
+            const oscuro = computed(() => tema.v ? tema.v === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches);
+            const cambiarTema = () => {
+                tema.v = oscuro.value ? 'light' : 'dark';
+                guardar('tema', tema.v);
+                document.documentElement.dataset.theme = tema.v;
+            };
+
+            const mas = ref(false);
+            // La presentación lee la misma sesión y solo muestra lo del rol; en desarrollo sigue en los emuladores
+            const urlPresentacion = '/presentacion' + (enEmulador ? '?emulador=' + (sessionStorage.getItem('pos-emulador') || '') : '');
+            return {
+                ses, login, secciones, actual, enBarra, enMas, inicio, etiqueta, seccion, sub, enEmulador,
+                hacerLogin, olvide, salir, tip, mostrarTip, ocultarTip: () => (tip.visible = false), oscuro, cambiarTema,
+                mas, urlPresentacion,
+            };
+        },
+    };
+
+    const cerrar = () => { iniciada = false; quitar.forEach(f => { try { f(); } catch { /* ya cerrado */ } }); quitar = []; };
+    const quitarSesion = escucharSesion((r) => {
+        if (!r) { cerrar(); ses.estado = 'login'; ses.usuario = null; return; }
+        const p = r.perfil;
+        const rol = p?.rol || '';
+        const nombre = p?.nombre || r.user.email.split('@')[0];
+        const nuevo = { uid: r.user.uid, email: r.user.email, nombre, rol };
+        // El perfil puede cambiar (nombre) sin salir: solo se reinicia si cambió el usuario, el rol o se desactivó
+        if (iniciada && ses.estado === 'ok' && ses.usuario?.uid === nuevo.uid && ses.usuario?.rol === rol && p?.activo) {
+            ses.usuario = nuevo;
+            return;
+        }
+        cerrar();
+        ses.usuario = nuevo;
+        const permitida = redirigir || seccionesPara(rol).some(x => x.id === seccion && (!x.permitidas.length || x.permitidas.some(y => y.id === sub)));
+        if (!p || !p.activo || !permitida) {
+            ses.estado = 'sinAcceso';
+            ses.motivo = !p ? 'Tu cuenta no tiene un rol asignado.'
+                : !p.activo ? 'Tu cuenta está desactivada.'
+                : !inicioPara(rol) ? 'Tu cuenta todavía no tiene secciones en la web; usa la app Android.'
+                : 'Esta página no está disponible para tu cuenta.';
+            return;
+        }
+        if (redirigir) {
+            const destino = seccionesPara(rol).find(x => x.id === seccion)?.url || inicioPara(rol);
+            navegar(destino + location.search, { reemplazar: true });
+            return;
+        }
+        ses.estado = 'ok';
+        iniciada = true;
+        for (const fn of alEntrarFns) {
+            const r2 = fn(nuevo);
+            if (typeof r2 === 'function') quitar.push(r2);
+            else if (Array.isArray(r2)) quitar.push(...r2.filter(f => typeof f === 'function'));
+        }
+    });
+
+    const app = createApp({ setup: () => setup(ctx) || {} });
+    app.component('pos-marco', Marco);
+    // v-foco: pone el cursor en el campo al abrir un diálogo (autofocus no sirve en elementos que Vue agrega después)
+    app.directive('foco', { mounted: (el) => setTimeout(() => { el.focus(); el.select?.(); }, 0) });
+    app.mount(montarEn || '#app');
+    pagina = { app, salidas, url: location.href, cerrar: () => { cerrar(); quitarSesion(); } };
+    return app;
+}
+
+export { watch };

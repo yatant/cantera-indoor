@@ -91,7 +91,7 @@ Si la app se cierra sola, el reporte llega a **Firebase Console → Crashlytics*
 
 ## Punto de venta
 
-La sección **Tienda** tiene la caja para cobrar y, para administradores, estadísticas, ventas, catálogo e inventario (lo mismo que la web `/pos`). El rol `cajero` solo ve la caja y Cuenta. Detalles, colecciones y resúmenes en [`POS.md`](../POS.md).
+La sección **Tienda** tiene la caja para cobrar y, para administradores, estadísticas, ventas, catálogo e inventario (lo mismo que la web `/admin/tienda`). El rol `cajero` solo ve la caja y Cuenta. Detalles, colecciones y resúmenes en [`POS.md`](../POS.md).
 
 ## Cobros, rentas y bitácora
 

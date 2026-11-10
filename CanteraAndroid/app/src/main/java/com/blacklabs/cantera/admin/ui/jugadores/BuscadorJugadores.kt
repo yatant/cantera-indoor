@@ -11,6 +11,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
@@ -173,17 +174,20 @@ fun CrearJugadorDialog(
     creando: Boolean,
     onCrear: (nombre: String, anioNacimiento: Int) -> Unit,
     onDismiss: () -> Unit,
+    /** Si no es null, el diálogo edita a este jugador en vez de crear uno nuevo. */
+    editando: Jugador? = null,
 ) {
     var nombre by rememberSaveable { mutableStateOf(nombreInicial.trim().uppercase()) }
-    var anioTexto by rememberSaveable { mutableStateOf("") }
+    var anioTexto by rememberSaveable { mutableStateOf(editando?.anioNacimiento?.toString().orEmpty()) }
     val anio = anioNacimientoValido(anioTexto)
     val anioMal = anioTexto.length == 4 && anio == null
-    val puedeCrear = nombre.isNotBlank() && anio != null && !creando
+    val sinCambios = editando != null && nombre.trim().uppercase() == editando.nombre && anio == editando.anioNacimiento
+    val puedeCrear = nombre.isNotBlank() && anio != null && !creando && !sinCambios
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Default.PersonAdd, null) },
-        title = { Text("Nuevo jugador") },
+        icon = { Icon(if (editando != null) Icons.Default.Edit else Icons.Default.PersonAdd, null) },
+        title = { Text(if (editando != null) "Editar jugador" else "Nuevo jugador") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
@@ -194,6 +198,13 @@ fun CrearJugadorDialog(
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Next),
                     modifier = Modifier.fillMaxWidth(),
                 )
+                if (editando != null && nombre.trim().uppercase() != editando.nombre) {
+                    Text(
+                        "El nombre también cambia en las plantillas y partidos de los torneos activos.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 OutlinedTextField(
                     value = anioTexto,
                     onValueChange = { anioTexto = it.filter(Char::isDigit).take(4) },
@@ -205,14 +216,20 @@ fun CrearJugadorDialog(
                     },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { if (puedeCrear) onCrear(nombre, anio!!) }),
+                    keyboardActions = KeyboardActions(onDone = { if (puedeCrear) onCrear(nombre, anio) }),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
         },
         confirmButton = {
             TextButton(onClick = { anio?.let { onCrear(nombre, it) } }, enabled = puedeCrear) {
-                Text(if (creando) "Creando…" else "Crear y agregar")
+                Text(
+                    when {
+                        editando != null -> if (creando) "Guardando…" else "Guardar"
+                        creando -> "Creando…"
+                        else -> "Crear y agregar"
+                    }
+                )
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },

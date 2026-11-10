@@ -1,5 +1,6 @@
-import { db } from './firebase-config.js';
-import { collection, doc, onSnapshot, query, where } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+import { db, rtdb } from './firebase-config.js';
+import { collection, doc, onSnapshot, query, where } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
+import { ref, onValue } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-database.js";
 import { obtenerIdSemana, diaDeHoy, iniciales } from './public-index/utils.js';
 import { golesDe, ganadorDe } from './public-index/stats-engine.js';
 import { CANCHAS, canchaDe, canchaDeTorneo, jornadaId, enVivoId } from './public-index/canchas.js';
@@ -10,7 +11,7 @@ const { createApp, reactive, computed, onMounted, toRefs } = Vue;
  * Pantalla de una cancha: tv?cancha=rapido, tv?cancha=mini6 o tv?cancha=f7 (una TV por cancha).
  * Sin `?cancha=` se abre la última cancha elegida en ese aparato (o fútbol rápido la primera vez),
  * así cada TV se configura una sola vez desde el selector en pantalla o con las teclas 1, 2 y 3.
- * La app Android publica el marcador en Firestore `en_vivo/{partido|mini6|f7}`:
+ * La app Android publica el marcador en Realtime Database `en_vivo/{partido|mini6|f7}`:
  * { status: 'live' | 'finished', torneo, local: { nombre, goles, jugadores[] }, visitor: {…}, winner, desempate, mvp: { nombre, equipo }, actualizado }
  */
 const CLAVE_CANCHA = 'tvCancha';
@@ -62,9 +63,15 @@ createApp({
         });
 
         onMounted(() => {
-            onSnapshot(doc(db, "en_vivo", enVivoId(CANCHA.id)), { includeMetadataChanges: true }, snap => {
-                state.sinConexion = snap.metadata.fromCache && !navigator.onLine;
-                const data = snap.data() || null;
+            // Sin conexión = Realtime Database perdió la conexión (.info/connected). Al abrir vale false
+            // un momento antes de conectar: solo se avisa si ya había estado conectada.
+            let conectadaAntes = false;
+            onValue(ref(rtdb, ".info/connected"), snap => {
+                if (snap.val() === true) { conectadaAntes = true; state.sinConexion = false; }
+                else if (conectadaAntes) state.sinConexion = true;
+            });
+            onValue(ref(rtdb, `en_vivo/${enVivoId(CANCHA.id)}`), snap => {
+                const data = snap.val() || null;
                 if (data?.status === 'live' && anterior?.status === 'live' && mismoPartido(data, anterior)) {
                     detectarEventos(data, anterior);
                 }

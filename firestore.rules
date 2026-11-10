@@ -88,7 +88,8 @@ service cloud.firestore {
       allow delete: if esAdmin();
     }
 
-    // Marcador en vivo que muestran la TV y el banner de la web (en_vivo/partido, en_vivo/mini6, en_vivo/f7).
+    // Marcador en vivo de versiones anteriores de la app. El marcador ahora vive en Realtime Database
+    // (database.rules.json); esto queda solo mientras haya teléfonos con la app vieja. Se puede cerrar después.
     match /en_vivo/{docId} {
       allow read: if true;
       allow write: if puedeArbitrar();

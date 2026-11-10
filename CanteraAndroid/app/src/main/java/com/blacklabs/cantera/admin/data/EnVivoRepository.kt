@@ -1,8 +1,10 @@
 package com.blacklabs.cantera.admin.data
 
-import com.google.firebase.Firebase
-import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.firestore
+import com.google.firebase.database.DataSnapshot
+import com.google.firebase.database.DatabaseError
+import com.google.firebase.database.FirebaseDatabase
+import com.google.firebase.database.MutableData
+import com.google.firebase.database.Transaction
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -27,20 +29,24 @@ data class LivePlayer(
 }
 
 /**
- * Marcador en vivo que leen la TV y la web (`en_vivo/{cancha}`, ver [Cancha.enVivoId]).
+ * Marcador en vivo que leen la TV y la web (`en_vivo/{cancha}` en Realtime Database, ver
+ * [Cancha.enVivoId] y `database.rules.json`).
  *
- * Antes vivía en Realtime Database (`live_match`), pero esa base quedó desactivada en Firebase;
- * Firestore también es en tiempo real y ya está activo.
+ * Vive en Realtime Database y no en Firestore porque Firestore cobra 1 lectura por cada TV y
+ * visitante conectado cada vez que cambia el marcador; Realtime Database cobra por datos
+ * descargados (unos KB por cambio) y su límite gratuito es de 100 conexiones simultáneas.
+ * Lo escribe cualquier usuario con sesión de la app (las reglas de Realtime Database no pueden leer
+ * los roles de Firestore); solo admin y árbitro ven el marcador en la app.
  */
-class EnVivoRepository(private val db: FirebaseFirestore = Firebase.firestore) {
+class EnVivoRepository(private val db: FirebaseDatabase = FirebaseDatabase.getInstance()) {
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private fun liveRef(cancha: Cancha) = db.collection("en_vivo").document(cancha.enVivoId)
+    private fun liveRef(cancha: Cancha) = db.getReference("en_vivo").child(cancha.enVivoId)
 
     /** Nombre del equipo local del partido que se está transmitiendo, si hay uno. */
     suspend fun localEnVivo(cancha: Cancha): String? {
         val snap = liveRef(cancha).get().await()
-        if (snap.getString("status") != "live") return null
-        return snap.getString("local.nombre")
+        if (snap.child("status").getValue(String::class.java) != "live") return null
+        return snap.child("local").child("nombre").getValue(String::class.java)
     }
 
     suspend fun publicarEnVivo(
@@ -55,7 +61,7 @@ class EnVivoRepository(private val db: FirebaseFirestore = Firebase.firestore) {
         golesVisitor: Int,
         jugadoresVisitor: List<LivePlayer>,
     ) {
-        liveRef(cancha).set(
+        liveRef(cancha).setValue(
             mapOf(
                 "status" to "live",
                 "cancha" to cancha.id,
@@ -82,23 +88,38 @@ class EnVivoRepository(private val db: FirebaseFirestore = Firebase.firestore) {
         porDesempate: Boolean = false,
         /** Jugador del partido, si el árbitro eligió uno. */
         mvp: GameMvp? = null,
+        /** Siguieron empatados después del desempate (2 puntos cada uno): la TV muestra "Empate". */
+        empate: Boolean = false,
     ) {
         val ref = liveRef(cancha)
-        ref.set(
+        val actualizado = Instant.now().toString()
+        ref.setValue(
             mapOf(
                 "status" to "finished",
                 "cancha" to cancha.id,
                 "desempate" to if (porDesempate) cancha.desempate.nombre else null,
-                "actualizado" to Instant.now().toString(),
+                "actualizado" to actualizado,
                 "winner" to winner,
                 "local" to mapOf("nombre" to local, "goles" to golesLocal),
                 "visitor" to mapOf("nombre" to visitor, "goles" to golesVisitor),
                 "mvp" to mvp?.toMap(),
+                "empate" to empate.takeIf { it },
             )
         ).await()
         appScope.launch {
             delay(20_000)
-            ref.delete()
+            // Solo si sigue siendo este resultado: si en esos 20 s ya empezó el siguiente partido
+            // de la cancha, no se borra su marcador en vivo.
+            ref.runTransaction(object : Transaction.Handler {
+                override fun doTransaction(actual: MutableData): Transaction.Result {
+                    val esEste = actual.child("status").getValue(String::class.java) == "finished" &&
+                        actual.child("actualizado").getValue(String::class.java) == actualizado
+                    if (esEste) actual.value = null
+                    return Transaction.success(actual)
+                }
+
+                override fun onComplete(error: DatabaseError?, committed: Boolean, snap: DataSnapshot?) = Unit
+            })
         }
     }
 

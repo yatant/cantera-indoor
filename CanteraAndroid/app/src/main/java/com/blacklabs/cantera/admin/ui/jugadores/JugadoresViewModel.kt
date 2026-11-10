@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.blacklabs.cantera.admin.data.CanteraRepository
 import com.blacklabs.cantera.admin.data.Jugador
+import com.blacklabs.cantera.admin.data.Usuario
 import com.blacklabs.cantera.admin.data.normalizarNombre
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,30 +45,38 @@ class JugadoresViewModel(private val repo: CanteraRepository = CanteraRepository
                     _state.update { it.copy(cargando = false) }
                     _mensajes.emit("Error al cargar jugadores: ${e.message}")
                 }
-                .collect { (lista, delServidor) ->
-                    _state.update { it.copy(cargando = false, jugadores = lista) }
-                    // Solo con datos del servidor: la copia local podría traer estadísticas viejas
-                    if (!resumenRevisado && delServidor && lista.isNotEmpty()) {
+                .collect { l ->
+                    _state.update { it.copy(cargando = false, jugadores = l.jugadores) }
+                    // Solo con datos del servidor: la copia local podría traer una marca de revisión vieja
+                    if (!resumenRevisado && l.delServidor) {
                         resumenRevisado = true
-                        sincronizarResumen(lista)
+                        viewModelScope.launch {
+                            runCatching { repo.revisarResumenSiToca(l) }
+                                .onFailure { e -> android.util.Log.w("Jugadores", "No se pudo revisar el resumen de jugadores", e) }
+                        }
                     }
                 }
         }
     }
 
-    /** Se revisa una vez por sesión de la app, con la primera lista que llega del servidor. */
+    /** Se revisa a lo más una vez por sesión de la app (y solo si toca, ver revisarResumenSiToca). */
     private var resumenRevisado = false
 
-    /**
-     * La web lee `resumen/jugadores` en lugar de toda la colección; aquí se corrige si se desfasó.
-     * También borra la fecha de nacimiento completa de los jugadores del formato anterior.
-     */
-    private fun sincronizarResumen(lista: List<Jugador>) {
+    /** Guarda nombre y año de [jugador]; [onListo] se llama solo si se guardó. */
+    fun editar(jugador: Jugador, nombre: String, anioNacimiento: Int, usuario: Usuario?, onListo: () -> Unit) {
+        if (_state.value.creando) return
         viewModelScope.launch {
-            runCatching { repo.sincronizarResumenJugadores(lista) }
-                .onFailure { e -> android.util.Log.w("Jugadores", "No se pudo sincronizar el resumen de la web", e) }
-            runCatching { repo.quitarFechasCompletas(lista) }
-                .onFailure { e -> android.util.Log.w("Jugadores", "No se pudieron quitar las fechas completas", e) }
+            _state.update { it.copy(creando = true) }
+            runCatching { repo.editarJugador(jugador, nombre, anioNacimiento, _state.value.jugadores, usuario) }
+                .onSuccess {
+                    _state.update { it.copy(creando = false) }
+                    onListo()
+                    _mensajes.emit("Jugador actualizado")
+                }
+                .onFailure { e ->
+                    _state.update { it.copy(creando = false) }
+                    _mensajes.emit(if (e is CanteraRepository.JugadorDuplicado) e.message.orEmpty() else "No se pudo guardar: ${e.message}")
+                }
         }
     }
 

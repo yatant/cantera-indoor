@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Carpetas que FileProvider puede compartir: solo los recibos generados en la caché. -->
+<!-- Carpetas que FileProvider puede compartir: recibos y libros del mes (CSV) generados en la caché. -->
 <paths>
     <cache-path name="recibos" path="recibos/" />
+    <cache-path name="libros" path="libros/" />
 </paths>

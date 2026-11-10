@@ -88,9 +88,11 @@ domain/         Lógica pura sin Firebase ni Android → fácil de probar
 
 ## 5. Web (`public/`)
 
-- Vue 3 por CDN, sin build: **fija versiones exactas** de las librerías (`vue@3.5.13`, Font Awesome `6.5.1`, Firebase `10.7.1`). Actualízalas a propósito, no por accidente.
-- Módulos ES compartidos en `public/js/public-index/` y `public/js/pos/`. Evita duplicar entre páginas dentro de la web.
-- **Lógica espejo con Android** (`canchas.js` ↔ `Canchas.kt`, `pos-resumen.js` ↔ `Pos.kt`, `stats-engine.js` ↔ `TablaPosiciones.kt` y estadísticas): cambia ambos lados en el mismo commit y deja un comentario que apunte al otro archivo.
+- Vue 3 por CDN, sin build: **fija versiones exactas** de las librerías (`vue@3.5.44`, Font Awesome `6.5.1`, Firebase `12.19.0`). Actualízalas a propósito, no por accidente, y elige versiones con al menos dos semanas publicadas.
+- Las etiquetas `<script>` y `<link>` de CDN llevan **`integrity` (SRI) y `crossorigin="anonymous"`**: si el archivo del CDN cambia, el navegador no lo ejecuta. Al cambiar de versión, recalcula el hash: `curl -s URL | openssl dgst -sha384 -binary | openssl base64 -A`. Los módulos de Firebase (`import … from "https://www.gstatic.com/…"`) no admiten `integrity`; vienen de Google.
+- Al cambiar una librería, sube `VERSION` en `public/sw.js` para que el service worker borre las copias viejas.
+- Módulos ES compartidos en `public/js/public-index/` y `public/js/admin/`. Evita duplicar entre páginas dentro de la web.
+- **Lógica espejo con Android** (`canchas.js` ↔ `Canchas.kt`, `admin/tienda/resumen.js` ↔ `Pos.kt`, `admin/torneos/dominio.js` ↔ `domain/*.kt`, `admin/jornada/generador.js` ↔ `JornadaGenerator.kt`, `stats-engine.js` ↔ `TablaPosiciones.kt` y estadísticas): cambia ambos lados en el mismo commit y deja un comentario que apunte al otro archivo.
 - Service worker: si cambias archivos esenciales, sube `VERSION` en `sw.js` para invalidar la caché.
 - La web pública es de **solo lectura**; cualquier escritura nueva desde la web debe pasar por roles y reglas.
 - Prueba en teléfono: la mayoría del público entra desde el celular.
@@ -105,7 +107,7 @@ domain/         Lógica pura sin Firebase ni Android → fácil de probar
 | Lógica de dominio | `CanteraAndroid/app/src/test/` (`./gradlew :app:testDebugUnitTest`) | Todo cambio en `domain/` o cálculos de `data/` |
 | UI de caja y corte | `CanteraAndroid/app/src/test/.../ui/caja/CajaUiTest.kt` (Compose + Robolectric, mismo comando, sin emulador) | Todo cambio en cobrar, corte o salidas de efectivo |
 | Recalculo de resúmenes del POS | `scripts/` (`npm test`) | Todo cambio en `deltasVenta` o en el formato de los resúmenes |
-| Manual en emuladores | `firebase emulators:start` + app / `/pos/?emulador` | Flujos nuevos de escritura |
+| Manual en emuladores | `firebase emulators:start` + app / `/admin/?emulador` | Flujos nuevos de escritura |
 
 - Todo lo que toca **dinero** (POS, cobranza) o **estadísticas acumuladas** necesita prueba unitaria, incluidos casos borde (cancelaciones, meses sin pago, empates, refuerzos).
 - **CI:** `.github/workflows/pruebas.yml` corre todo lo anterior (menos lo manual) en cada PR y en cada push a `main`. No fusiones un PR con la CI en rojo.
@@ -138,7 +140,7 @@ Checklist antes de `firebase deploy`:
 - [ ] Si cambió un cálculo espejo, web y app actualizados juntos.
 - [ ] Si cambió el modelo de datos: compatibilidad con documentos existentes o migración lista.
 - [ ] Documentación (`README.md`, `POS.md`, `ESCUELA.md`, `CanteraAndroid/README.md`) al día.
-- [ ] Desplegar solo lo que cambió: `--only hosting`, `--only firestore:rules`, `--only firestore:indexes`.
+- [ ] Desplegar solo lo que cambió: `--only hosting`, `--only firestore:rules`, `--only firestore:indexes`, `--only database` (reglas del marcador en vivo).
 
 Después de desplegar, abre la web, la TV y la app y verifica el flujo tocado.
 
@@ -154,7 +156,7 @@ Después de desplegar, abre la web, la TV y la app y verifica el flujo tocado.
 - **App Check**: cada petición lleva un "pase" que prueba que viene de la app o la web oficiales.
   - Web: reCAPTCHA Enterprise, clave en `RECAPTCHA_SITE_KEY` (`public/js/firebase-config.js`). Vacía = apagado.
   - App: Play Integrity en release; token de depuración por teléfono en el APK de prueba (`src/debug/.../AppCheckProveedor.kt`).
-  - La clave incluye `localhost`, así que en local se prueba con reCAPTCHA real (sin token de depuración). **Antes de cambiar la clave, pruébala en localhost**: con reCAPTCHA real un pase fallido no bloquea Firestore, pero el modo depuración de Firebase JS 10.7.1 sí lo deja sin conexión.
+  - La clave incluye `localhost`, así que en local se prueba con reCAPTCHA real (sin token de depuración). **Antes de cambiar la clave, pruébala en localhost**: con reCAPTCHA real un pase fallido no bloquea Firestore, pero el modo depuración de Firebase JS sí lo dejaba sin conexión (visto en 10.7.1; vuelve a probarlo si lo necesitas).
   - Requiere la API de reCAPTCHA Enterprise habilitada en el proyecto `cantera-indoor` (gratis hasta 10,000 verificaciones al mes sin cuenta de pago).
   - Pasa al modo obligatorio solo cuando las métricas de App Check muestren casi todo verificado y todos los teléfonos tengan la app nueva.
 - Revisa periódicamente quién tiene cuenta activa en **Cuenta → Usuarios** y desactiva a quien ya no trabaja ahí.

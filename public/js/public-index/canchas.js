@@ -11,7 +11,7 @@ export const RAPIDO = 'rapido';
 
 export const CANCHAS = [
     { id: RAPIDO, nombre: 'Fútbol rápido', corto: 'Rápido', desempate: 'shootouts' },
-    { id: 'mini6', nombre: 'Minifútbol 6vs6', corto: '6 vs 6', desempate: 'penales' },
+    { id: 'mini6', nombre: 'Minifútbol 6vs6 (SOCCA)', corto: '6vs6 (SOCCA)', desempate: 'penales' },
     { id: 'f7', nombre: 'Fútbol 7vs7', corto: '7 vs 7', desempate: 'penales' },
 ];
 

@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
@@ -38,7 +39,8 @@ class PosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
     private fun resumenMensualRef(mes: String) = db.collection("pos_resumen_mensual").document(mes)
 
     /** Catálogo completo (también inactivos). [delServidor] es false mientras viene de la copia local. */
-    data class Catalogo(val productos: List<Producto>, val delServidor: Boolean)
+    /** [error] viene lleno (y la lista vacía) si Firestore rechazó el listener, p. ej. sin permiso. */
+    data class Catalogo(val productos: List<Producto>, val delServidor: Boolean, val error: Throwable? = null)
 
     /**
      * Todos los productos, ordenados por nombre, en vivo. Es un solo listener compartido por la caja,
@@ -57,7 +59,11 @@ class PosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
             trySend(Catalogo(lista, delServidor = snap?.metadata?.isFromCache == false))
         }
         awaitClose { registration.remove() }
-    }.shareIn(scope, SharingStarted.WhileSubscribed(5_000), replay = 1)
+    }
+        // El error se atrapa aquí y viaja dentro de Catalogo: en un SharedFlow el `.catch` de quien lo
+        // escucha nunca se ejecuta, y sin esto la excepción tumbaría la app.
+        .catch { e -> emit(Catalogo(emptyList(), delServidor = false, error = e)) }
+        .shareIn(scope, SharingStarted.WhileSubscribed(5_000), replay = 1)
 
     // ---------- Caja ----------
 

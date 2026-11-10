@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Partidos · Cantera Panel</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="/icons/icono.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
+  <link rel="stylesheet" href="/css/cantera.css">
+  <link rel="stylesheet" href="/css/admin.css">
+  <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
+  <script>try { var t = localStorage.getItem('tema'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+</head>
+<body>
+<div id="app" v-cloak>
+<pos-marco>
+  <section>
+    <div class="page-head">
+      <div><h1>Partidos</h1><p>Semana {{ semana }} · toca un partido para abrir el marcador.</p></div>
+      <div class="seg"><button v-for="c in CANCHAS" :key="c.id" :class="{ on: s.cancha === c.id }" @click="s.cancha = c.id">{{ c.corto }}</button></div>
+    </div>
+    <div class="dias-semana">
+      <button v-for="d in DIAS" :key="d" :class="{ on: s.dia === d }" @click="s.dia = d"><b>{{ d.slice(0, 3) }}</b><span>{{ fechaDia(d) }}</span><small v-if="cuantos(d)">{{ cuantos(d) }}</small></button>
+    </div>
+    <div v-if="s.cargando" class="spinner"></div>
+    <div v-else-if="!delDia.length" class="card empty"><i class="fa-solid fa-futbol"></i><h3>Sin partidos el {{ s.dia.toLowerCase() }}</h3><p>La jornada se arma y se publica en Jornada.</p></div>
+    <template v-else>
+      <h2 v-if="pendientes.length" class="sec">Por jugar · {{ pendientes.length }}</h2>
+      <div class="cuentas">
+        <a v-for="p in pendientes" :key="p.key" class="card partido-card" :href="url(p)">
+          <span class="hora-grande">{{ p.hora }}</span>
+          <span style="min-width:0"><b class="truncate" style="display:block">{{ p.local }} vs {{ p.visitor || '¿?' }}</b><span class="faint truncate" style="display:block;font-size:12px">{{ p.torneo }}</span></span>
+          <i class="fa-solid fa-chevron-right faint"></i>
+        </a>
+      </div>
+      <h2 v-if="jugados.length" class="sec" style="margin-top:20px">Jugados · {{ jugados.length }}</h2>
+      <div class="cuentas">
+        <div v-for="p in jugados" :key="p.key" class="card partido-card jugado">
+          <span class="hora-grande">{{ p.hora }}</span>
+          <span style="min-width:0"><b class="truncate" style="display:block">{{ p.local }} vs {{ p.visitor }}</b><span class="faint truncate" style="display:block;font-size:12px">{{ p.torneo }} · finalizado</span></span>
+          <i class="fa-solid fa-check ok-txt"></i>
+        </div>
+      </div>
+    </template>
+  </section>
+</pos-marco>
+</div>
+<script type="module" src="/js/admin/partidos/index.js"></script>
+</body>
+</html>

@@ -247,6 +247,13 @@ fun MatchScreen(
                                 modifier = Modifier.fillMaxWidth().height(AltoBotonGrande),
                             ) { Text(equipo, style = TeamNameStyle) }
                         }
+                        // Nueva regla: si después del desempate siguen empatados, 2 puntos a cada uno (no en liguilla)
+                        if (!state.enLiguilla) {
+                            OutlinedButton(
+                                onClick = vm::empatarDesempate,
+                                modifier = Modifier.fillMaxWidth().height(AltoBotonGrande),
+                            ) { Text("Siguen empatados · 2 puntos cada uno") }
+                        }
                     }
                 },
                 confirmButton = {},

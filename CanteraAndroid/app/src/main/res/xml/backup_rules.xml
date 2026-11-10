@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Respaldo en Android 8 a 11 (en 12+ manda data_extraction_rules.xml). Mismas exclusiones: sin la caché de Firestore. -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="." />
+    <exclude domain="database" path="." />
+</full-backup-content>

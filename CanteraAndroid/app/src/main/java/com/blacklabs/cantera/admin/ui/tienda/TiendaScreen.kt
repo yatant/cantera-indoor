@@ -11,7 +11,7 @@ import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Inventory
 import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.PointOfSale
-import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material3.ExperimentalMaterial3Api
 import com.blacklabs.cantera.admin.ui.components.PestanasPildora
 import androidx.compose.material3.Scaffold
@@ -35,7 +35,7 @@ import androidx.compose.runtime.setValue
 enum class PestanaTienda(val label: String, val icon: ImageVector) {
     Caja("Caja", Icons.Default.PointOfSale),
     Estadisticas("Estadísticas", Icons.Default.BarChart),
-    Ventas("Ventas", Icons.Default.ReceiptLong),
+    Ventas("Ventas", Icons.AutoMirrored.Filled.ReceiptLong),
     Cortes("Cortes", Icons.Default.Calculate),
     Gastos("Gastos", Icons.Default.Payments),
     /** Estado de resultados: todo lo que entró (tienda, cuotas, rentas, escuelita) menos costos y gastos. */

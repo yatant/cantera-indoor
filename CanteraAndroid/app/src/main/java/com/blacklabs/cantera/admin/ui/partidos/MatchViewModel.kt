@@ -18,6 +18,8 @@ import com.blacklabs.cantera.admin.data.LivePlayer
 import com.blacklabs.cantera.admin.data.PartidoSemana
 import com.blacklabs.cantera.admin.data.SumaStats
 import com.blacklabs.cantera.admin.data.Torneo
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -62,6 +64,10 @@ data class MatchUiState(
     val elegirMvp: Boolean = false,
     /** Ganador del desempate ya elegido, mientras se escoge el MVP. */
     val ganadorDesempate: String? = null,
+    /** Siguieron empatados después del desempate: 2 puntos a cada equipo (no se permite en liguilla). */
+    val empateDesempate: Boolean = false,
+    /** El torneo está en liguilla: el desempate tiene que dar un ganador. */
+    val enLiguilla: Boolean = false,
     val terminado: Boolean = false,
     val error: String? = null,
     val puedeDeshacer: Boolean = false,
@@ -144,6 +150,12 @@ class MatchViewModel(
 
     private companion object {
         const val TIEMPO_MAXIMO = 15_000L
+
+        /** Cuánto se esperan más cambios antes de publicar en la TV (ver [sincronizarTV]). */
+        const val ESPERA_TV_MS = 1_200L
+
+        /** Lo que muestra la TV como "ganador" si siguieron empatados después del desempate. */
+        const val EMPATE_TV = "Empate"
     }
 
     /** Carga el partido; si ya está cargado (p. ej. tras rotar la pantalla) no hace nada. */
@@ -173,6 +185,7 @@ class MatchViewModel(
                         nombreTorneo = torneo.nombre,
                         torneoId = torneo.id,
                         limiteRefuerzos = torneo.limiteRefuerzos,
+                        enLiguilla = torneo.status == com.blacklabs.cantera.admin.data.TorneoStatus.Liguilla && torneo.configLiguilla != null,
                     )
                 }
                 // La TV (en_vivo de la cancha) se consulta aparte: si tarda o falla, el marcador ya está listo.
@@ -318,11 +331,22 @@ class MatchViewModel(
         sincronizarTV()
     }
 
+    /**
+     * Publicación pendiente en la TV. Cada escritura en `en_vivo` cuesta 1 lectura por cada TV y
+     * visitante de la web conectado, así que los cambios seguidos (p. ej. marcar la asistencia de
+     * toda la plantilla al empezar) se juntan en una sola escritura.
+     */
+    private var publicacionTV: Job? = null
+
     private fun sincronizarTV() {
-        val s = _state.value
-        val p = s.partido ?: return
-        if (!s.enVivo) return
-        viewModelScope.launch {
+        if (_state.value.partido == null || !_state.value.enVivo) return
+        publicacionTV?.cancel()
+        publicacionTV = viewModelScope.launch {
+            delay(ESPERA_TV_MS)
+            // Se lee el estado al publicar (no al pedirlo): así va lo último que marcó el árbitro
+            val s = _state.value
+            val p = s.partido ?: return@launch
+            if (!s.enVivo || s.terminado || s.guardando) return@launch
             runCatching {
                 enVivo.publicarEnVivo(
                     cancha = s.cancha,
@@ -344,14 +368,19 @@ class MatchViewModel(
 
     /** Primer paso de Finalizar: si hay empate se pide el ganador del desempate; luego el MVP. */
     fun empezarFinalizar() = _state.update {
-        if (it.golesLocal == it.golesVisitor) it.copy(mostrarShootout = true, ganadorDesempate = null)
-        else it.copy(elegirMvp = true, ganadorDesempate = null)
+        if (it.golesLocal == it.golesVisitor) it.copy(mostrarShootout = true, ganadorDesempate = null, empateDesempate = false)
+        else it.copy(elegirMvp = true, ganadorDesempate = null, empateDesempate = false)
     }
 
     fun elegirGanadorDesempate(equipo: String) =
-        _state.update { it.copy(mostrarShootout = false, ganadorDesempate = equipo, elegirMvp = true) }
+        _state.update { it.copy(mostrarShootout = false, ganadorDesempate = equipo, empateDesempate = false, elegirMvp = true) }
 
-    fun cancelarFinalizar() = _state.update { it.copy(mostrarShootout = false, elegirMvp = false, ganadorDesempate = null) }
+    /** Siguieron empatados después del desempate: 2 puntos a cada equipo. En liguilla no se permite. */
+    fun empatarDesempate() = _state.update {
+        if (it.enLiguilla) it else it.copy(mostrarShootout = false, ganadorDesempate = null, empateDesempate = true, elegirMvp = true)
+    }
+
+    fun cancelarFinalizar() = _state.update { it.copy(mostrarShootout = false, elegirMvp = false, ganadorDesempate = null, empateDesempate = false) }
 
     fun finalizar(mvpElegido: SeleccionMvp? = null) {
         val s = _state.value
@@ -360,7 +389,8 @@ class MatchViewModel(
         val ganadorShootout = s.ganadorDesempate
         // Se marca antes de lanzar la corrutina para que un doble toque no guarde dos veces
         if (s.guardando || s.terminado) return
-        if (s.golesLocal == s.golesVisitor && ganadorShootout == null) {
+        val empate = s.empateDesempate && !s.enLiguilla && ganadorShootout == null
+        if (s.golesLocal == s.golesVisitor && ganadorShootout == null && !empate) {
             _state.update { it.copy(elegirMvp = false, mostrarShootout = true) }
             return
         }
@@ -369,6 +399,8 @@ class MatchViewModel(
             GameMvp(j.nombre, if (sel.lado == Lado.Local) p.local else visitor, j.jugadorId)
         }
         _state.update { it.copy(guardando = true, mostrarShootout = false, elegirMvp = false) }
+        // Un marcador pendiente de publicar ya no debe salir después del resultado final
+        publicacionTV?.cancel()
         viewModelScope.launch {
             runCatching {
                 fun procesar(lista: List<JugadorPartido>) =
@@ -380,6 +412,7 @@ class MatchViewModel(
                     ganadorShootouts = ganadorShootout,
                     timestamp = Instant.now().toString(),
                     mvp = mvp,
+                    empateDesempate = empate,
                 )
 
                 val torneo = buscarTorneo(p) ?: error("No se encontró el torneo")
@@ -401,14 +434,19 @@ class MatchViewModel(
                 }
 
                 if (s.enVivo) {
-                    val ganador = ganadorShootout ?: if (s.golesLocal > s.golesVisitor) p.local else visitor
+                    val ganador = ganadorShootout ?: when {
+                        empate -> EMPATE_TV
+                        s.golesLocal > s.golesVisitor -> p.local
+                        else -> visitor
+                    }
                     // El resultado ya quedó guardado; si la TV no responde no se bloquea la pantalla
                     withTimeoutOrNull(5_000) {
                         runCatching {
                             enVivo.finalizarEnVivo(
                                 s.cancha, ganador, p.local, s.golesLocal, visitor, s.golesVisitor,
-                                porDesempate = ganadorShootout != null,
+                                porDesempate = ganadorShootout != null || empate,
                                 mvp = mvp,
+                                empate = empate,
                             )
                         }
                     }

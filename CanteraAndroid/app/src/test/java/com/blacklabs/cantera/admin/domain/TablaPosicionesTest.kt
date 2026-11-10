@@ -29,6 +29,20 @@ class TablaPosicionesTest {
     }
 
     @Test
+    fun `si siguen empatados despues de los shootouts, 2 puntos para cada uno`() {
+        val empate = g("A", 1, "B", 1).copy(empateDesempate = true)
+        val tabla = TablaPosiciones.calcular(torneo(listOf("A", "B"), listOf(empate))).associateBy { it.nombre }
+        assertEquals(2, tabla.getValue("A").pts)
+        assertEquals(2, tabla.getValue("B").pts)
+        // Partidos viejos: empate sin ganador ni marca de empate sigue valiendo 1 punto
+        val viejo = TablaPosiciones.calcular(torneo(listOf("A", "B"), listOf(g("A", 1, "B", 1)))).associateBy { it.nombre }
+        assertEquals(1, viejo.getValue("A").pts)
+        // Se guarda y se lee igual en Firestore
+        assertEquals(true, empate.toMap()["empateDesempate"])
+        assertEquals(null, g("A", 1, "B", 1).toMap()["empateDesempate"])
+    }
+
+    @Test
     fun `desempata por diferencia, goles a favor y nombre`() {
         val t = torneo(
             listOf("Zeta", "Beta", "Alfa", "Delta"),

@@ -431,7 +431,7 @@ internal fun CobrarDialog(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("CAMBIO", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                         Text(
-                            if (falta) "Falta ${dinero(totalCent - pagoCent!!)}" else dinero((pagoFinal ?: totalCent) - totalCent),
+                            if (falta) "Falta ${dinero(totalCent - pagoCent)}" else dinero((pagoFinal ?: totalCent) - totalCent),
                             style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Black),
                             color = if (falta) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                         )

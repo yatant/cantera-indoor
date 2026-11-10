@@ -10,7 +10,8 @@ import java.util.Locale
  * si cambias una regla aquí, cámbiala también allá (y al revés), para que la app siembre la
  * liguilla con la misma tabla que ve el público.
  *
- * Puntos: 3 victoria, 2 victoria en desempate (shootouts/penales), 1 derrota en desempate, 0 derrota.
+ * Puntos: 3 victoria, 2 victoria en desempate (shootouts/penales), 2 a cada uno si siguen empatados
+ * después del desempate (`empateDesempate`), 1 derrota en desempate, 0 derrota.
  * Orden: puntos, diferencia de goles, goles a favor y nombre.
  */
 object TablaPosiciones {
@@ -46,6 +47,7 @@ object TablaPosiciones {
                     pro > contra -> 3
                     pro < contra -> 0
                     ganadorDesempate == k -> 2
+                    g.empateDesempate -> 2
                     else -> 1
                 }
                 filas[k] = f.copy(pj = f.pj + 1, pts = f.pts + pts, gf = f.gf + pro, gc = f.gc + contra)

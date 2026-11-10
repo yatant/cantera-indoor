@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Catálogo · Cantera Panel</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="/icons/icono.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
+  <link rel="stylesheet" href="/css/cantera.css">
+  <link rel="stylesheet" href="/css/admin.css">
+  <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
+  <script>try { var t = localStorage.getItem('tema'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+</head>
+<body>
+<div id="app" v-cloak>
+<pos-marco>
+  <section>
+    <div class="page-head">
+      <div><h1>Catálogo</h1><p>{{ s.productos.filter(p => p.activo !== false).length }} productos activos. Los cambios llegan a la caja al momento.</p></div>
+      <button class="btn primary" @click="abrirEditor()"><i class="fa-solid fa-plus"></i> Nuevo producto</button>
+    </div>
+    <div class="toolbar">
+      <div class="search"><i class="fa-solid fa-magnifying-glass"></i><input class="input" v-model="s.catalogo.busqueda" placeholder="Buscar por nombre, código o categoría…"></div>
+      <label class="check"><input type="checkbox" v-model="s.catalogo.inactivos"> Mostrar inactivos</label>
+    </div>
+    <div class="card tabla-wrap">
+      <div v-if="s.cargandoProductos" class="spinner"></div>
+      <div v-else-if="!productosFiltrados.length" class="empty"><i class="fa-solid fa-tags"></i><h3>{{ s.productos.length ? 'Sin coincidencias' : 'Aún no hay productos' }}</h3><p v-if="!s.productos.length">Da de alta el primero con "Nuevo producto".</p></div>
+      <table v-else class="tabla">
+        <thead><tr><th>Producto</th><th class="opc">Código</th><th class="opc">Categoría</th><th class="r">Precio</th><th class="r opc">Costo</th><th class="r">Stock</th></tr></thead>
+        <tbody>
+          <tr v-for="p in productosFiltrados" :key="p.id" class="click" :class="{ cancelada: p.activo === false }" @click="abrirEditor(p)">
+            <td><b>{{ p.nombre }}</b><span v-if="p.activo === false" class="chip" style="margin-left:8px">Inactivo</span></td>
+            <td class="opc faint">{{ p.codigo || '—' }}</td>
+            <td class="opc">{{ p.categoria }}</td>
+            <td class="r">{{ dinero(p.precioCent) }}</td>
+            <td class="r opc faint">{{ dinero(p.costoCent) }}</td>
+            <td class="r" :class="{ bajo: (p.stock || 0) <= (p.stockMinimo || 0) }">{{ p.stock ?? 0 }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+<div v-if="s.catalogo.editor" class="modal-bg" @click.self="s.catalogo.editor = null">
+  <form class="card modal" @submit.prevent="guardarEditor">
+    <h3>{{ s.catalogo.editor.id ? 'Editar producto' : 'Nuevo producto' }}</h3>
+    <div class="form">
+      <label class="field full">Nombre<input v-model="s.catalogo.editor.nombre" maxlength="80" required></label>
+      <label class="field">Código de barras<input v-model="s.catalogo.editor.codigo" inputmode="numeric" placeholder="Opcional"></label>
+      <label class="field">Categoría<input v-model="s.catalogo.editor.categoria" list="categorias" placeholder="Bebidas, Botanas…"></label>
+      <datalist id="categorias"><option v-for="c in categoriasCatalogo" :key="c" :value="c"></option></datalist>
+      <label class="field">Precio de venta<input v-model="s.catalogo.editor.precio" inputmode="decimal" placeholder="0.00" required></label>
+      <label class="field">Costo<input v-model="s.catalogo.editor.costo" inputmode="decimal" placeholder="0.00"></label>
+      <label v-if="!s.catalogo.editor.id" class="field">Stock inicial<input v-model="s.catalogo.editor.stock" inputmode="numeric"></label>
+      <label class="field">Stock mínimo (alerta)<input v-model="s.catalogo.editor.stockMinimo" inputmode="numeric"></label>
+      <label v-if="s.catalogo.editor.id" class="check full"><input type="checkbox" v-model="s.catalogo.editor.activo"> Activo (se vende en la caja)</label>
+    </div>
+    <p v-if="s.catalogo.editor.id" class="faint" style="font-size:13px;margin:14px 0 0">El stock se cambia desde Inventario (entradas, mermas y ajustes) para que quede en el historial.</p>
+    <div v-if="s.catalogo.editor.error" class="error">{{ s.catalogo.editor.error }}</div>
+    <div class="acciones">
+      <button type="button" class="btn" @click="s.catalogo.editor = null">Cancelar</button>
+      <button class="btn primary" :disabled="s.catalogo.editor.enviando">{{ s.catalogo.editor.enviando ? 'Guardando…' : 'Guardar' }}</button>
+    </div>
+  </form>
+</div>
+
+<!-- Movimiento de inventario -->
+</pos-marco>
+</div>
+<script type="module" src="/js/admin/tienda/catalogo.js"></script>
+</body>
+</html>

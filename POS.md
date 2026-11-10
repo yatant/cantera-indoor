@@ -2,10 +2,10 @@
 
 | Parte | Dónde | Quién la usa |
 |---|---|---|
-| **Caja** (cobrar) | App Android, sección **Tienda → Caja** (`CanteraAndroid/…/ui/caja/`) | Cajero y admin |
-| **Estadísticas, ventas, cortes, gastos, catálogo, inventario** | App Android, sección **Tienda** (`…/ui/tienda/`), y web `/pos` (`public/pos/`, `public/js/pos/`) | Solo admin |
+| **Caja** (cobrar) | App Android, sección **Tienda → Caja** (`CanteraAndroid/…/ui/caja/`), y web `/admin/tienda/caja` | Cajero y admin |
+| **Estadísticas, ventas, cortes, gastos, catálogo, inventario** | App Android, sección **Tienda** (`…/ui/tienda/`), y web `/admin/tienda/*` (`public/admin/tienda/`, `public/js/admin/tienda/`) | Solo admin |
 
-**Rol nuevo: `cajero`.** Se da de alta desde la app: Cuenta → Usuarios → Nuevo → Cajero. En la app solo ve Caja (sin las demás pestañas de la Tienda) y Cuenta, y no descarga torneos, jornada ni jugadores. En la web `/pos` no entra: esa página es solo para administradores.
+**Rol nuevo: `cajero`.** Se da de alta desde la app: Cuenta → Usuarios → Nuevo → Cajero. En la app solo ve Caja (sin las demás pestañas de la Tienda) y Cuenta, y no descarga torneos, jornada ni jugadores. En el panel web `/admin` ve lo mismo que en la app: Caja, Cobros y Cuenta.
 
 ## Colecciones de Firestore
 
@@ -97,7 +97,7 @@ Si una venta del turno se cancela **después** del corte, el corte guardado no c
 - **Cancelar:** los gastos no se borran. El admin los cancela y dejan de contar. Si era una salida de un turno ya cortado, ese corte no cambia.
 - **Estadísticas:** muestran **Gastos**, **Ganancia real** (ventas − costo de lo vendido − gastos) y **Gastos por categoría**. Los gastos del periodo se leen sueltos (son pocos al mes).
 
-Cálculos en `data/Gastos.kt` (`ResumenGastos`), con pruebas en `GastosTest.kt`. La web `/pos` tiene las mismas pestañas **Cortes** y **Gastos** (con Personal) y los mismos números en Estadísticas: `resumenGastos` en `public/js/pos/pos-resumen.js` repite el cálculo, así que si cambias uno cambia el otro. Los turnos se abren y se cierran solo en la app.
+Cálculos en `data/Gastos.kt` (`ResumenGastos`), con pruebas en `GastosTest.kt`. La web `/admin/tienda` tiene las mismas pestañas **Cortes** y **Gastos** (con Personal) y los mismos números en Estadísticas: `resumenGastos` en `public/js/pos/pos-resumen.js` repite el cálculo, así que si cambias uno cambia el otro. Los turnos se abren y se cierran en la Caja (app o web `/admin/tienda/caja`).
 
 ## Reglas (`firestore.rules`)
 
@@ -124,10 +124,20 @@ Con más de 20 productos activos, la caja abre en **Más vendidos**: los 20 con 
 - **Lector de código de barras:** el buscador de la caja ya acepta cualquier lector USB o Bluetooth que funcione como teclado (escribe el código y manda Enter). Falta, si se quiere, leer con la cámara.
 - **Impresión de ticket:** falta elegir la impresora. En el código está marcado con `TODO(ticket)` en `CajaViewModel.kt`.
 
+## Panel web (`/admin`)
+
+Una carpeta por sección y una página por subsección, cada una con su JS:
+
+- Páginas: `public/admin/<sección>/<subsección>.html` (p. ej. `tienda/caja.html`, `cobros/rentas.html`, `partidos/marcador.html`); `index.html` de cada carpeta es la página principal o lleva a la primera subsección.
+- JS: `public/js/admin/<sección>/<subsección>.js`, más `datos.js` (Firebase de esa sección). Lo común está en `public/js/admin/comun/`: `marco.js` (sesión, navegación por rol, avisos, tema; la lista de secciones está en `SECCIONES`), `firebase.js`, `liga.js` (torneos, jugadores y jornada), `horarios.js`, `nombres.js`, `formato.js`. Estilos en `public/css/admin.css`.
+- Roles: igual que la app. Admin ve todo; árbitro, Partidos y Cuenta; cajero, Caja, Cobros y Cuenta. Una subsección sin `roles` en `SECCIONES` es solo del admin.
+- `/pos` redirige a `/admin` (firebase.json).
+- Datos de prueba para los emuladores: `node scripts/sembrar-emulador.mjs` (cuentas admin, cajero y árbitro con contraseña `prueba123`, productos y un torneo).
+
 ## Desarrollo local
 
 ```bash
 firebase emulators:start --only auth,firestore,hosting --project cantera-indoor
 ```
 
-Abre `http://localhost:5050/pos/?emulador`: con `?emulador` la página usa los emuladores locales y no toca la base real.
+Abre `http://localhost:5050/admin/?emulador`: con `?emulador` la página usa los emuladores locales y no toca la base real.

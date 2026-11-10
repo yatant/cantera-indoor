@@ -167,7 +167,7 @@ class CobrosViewModel(
             !usuario.esAdmin && turno == null -> return fallo("Abre tu turno en Caja para poder cobrar.")
         }
         val nuevo = CobroNuevo(
-            pagador = pagador, concepto = concepto, montoCent = montoCent!!, metodo = metodo,
+            pagador = pagador, concepto = concepto, montoCent = montoCent, metodo = metodo,
             registradoPor = usuario.uid, registradoNombre = usuario.nombreVisible, momento = LocalDateTime.now(),
             turnoId = turno?.id, nota = nota,
         )

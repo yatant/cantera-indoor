@@ -11,6 +11,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -36,7 +40,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -48,6 +54,18 @@ data class ResultadosUiState(
     val mes: YearMonth = YearMonth.now(),
     val resultado: EstadoResultados.Resultado? = null,
     val error: String? = null,
+    /** Lo leído para [resultado]; con esto se arma el libro CSV sin volver a leer. */
+    val datos: DatosMes? = null,
+    val exportando: Boolean = false,
+)
+
+/** Lo que se leyó de Firestore para el mes (ver ResultadosViewModel.cargar). */
+data class DatosMes(
+    val ventasPorMetodo: Map<String, Long>,
+    val costoCent: Long,
+    val cobros: List<com.blacklabs.cantera.admin.data.Cobro>,
+    val pagosEscuela: Map<String, com.blacklabs.cantera.admin.data.PagoMes>,
+    val gastos: List<com.blacklabs.cantera.admin.data.Gasto>,
 )
 
 /**
@@ -83,17 +101,61 @@ class ResultadosViewModel(
                 val pagos = async { escuela.leerPagos(mes) }
                 val gastos = async { pos.gastosEntre(true, m, m) }
                 val r = resumen.await()
-                EstadoResultados.calcular(
-                    ventasCent = (r["ventasCent"] as? Number)?.toLong() ?: 0,
+                val porMetodo = (r["metodos"] as? Map<*, *>).orEmpty().mapNotNull { (k, v) ->
+                    val cent = ((v as? Map<*, *>)?.get("cent") as? Number)?.toLong() ?: return@mapNotNull null
+                    (k as? String)?.let { it to cent }
+                }.toMap()
+                val datos = DatosMes(
+                    ventasPorMetodo = porMetodo,
                     costoCent = (r["costoCent"] as? Number)?.toLong() ?: 0,
                     cobros = cobrosMes.await(),
-                    pagosEscuela = pagos.await().values,
+                    pagosEscuela = pagos.await(),
                     gastos = gastos.await(),
                 )
-            }.onSuccess { res -> _state.update { if (it.mes == mes) it.copy(resultado = res) else it } }
+                datos to EstadoResultados.calcular(
+                    ventasCent = (r["ventasCent"] as? Number)?.toLong() ?: 0,
+                    costoCent = datos.costoCent,
+                    cobros = datos.cobros,
+                    pagosEscuela = datos.pagosEscuela.values,
+                    gastos = datos.gastos,
+                    ventasPorMetodo = porMetodo,
+                )
+            }.onSuccess { (datos, res) -> _state.update { if (it.mes == mes) it.copy(resultado = res, datos = datos) else it } }
                 .onFailure { e -> _state.update { if (it.mes == mes) it.copy(error = mensajeDeError(e)) else it } }
         }
     }
+
+    /**
+     * Arma el libro CSV del mes con lo ya leído y lo entrega en [listo]. Solo aquí se leen los
+     * alumnos de la escuelita (para poner su nombre); si no se pueden leer, va su id corto.
+     */
+    fun exportar(listo: (nombre: String, csv: String) -> Unit) {
+        val s = _state.value
+        val d = s.datos ?: return
+        if (s.exportando) return
+        _state.update { it.copy(exportando = true) }
+        viewModelScope.launch {
+            val alumnos = if (d.pagosEscuela.isEmpty()) emptyMap() else withTimeoutOrNull(8_000) {
+                runCatching { escuela.alumnos().first().associate { it.id to it.nombre } }.getOrNull()
+            }.orEmpty()
+            val csv = EstadoResultados.libroCsv(s.mes.toString(), d.ventasPorMetodo, d.costoCent, d.cobros, d.pagosEscuela, d.gastos, alumnos)
+            _state.update { it.copy(exportando = false) }
+            listo("cantera-libro-${s.mes}.csv", csv)
+        }
+    }
+}
+
+/** Guarda el CSV en la caché y abre "Compartir" (correo, Drive, WhatsApp…). */
+private fun compartirCsv(context: android.content.Context, nombre: String, csv: String) {
+    val archivo = java.io.File(java.io.File(context.cacheDir, "libros").apply { mkdirs() }, nombre)
+    archivo.writeText(csv)
+    val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.archivos", archivo)
+    val envio = android.content.Intent(android.content.Intent.ACTION_SEND)
+        .setType("text/csv")
+        .putExtra(android.content.Intent.EXTRA_STREAM, uri)
+        .putExtra(android.content.Intent.EXTRA_SUBJECT, "Libro ${nombre.removePrefix("cantera-libro-").removeSuffix(".csv")} · La Cantera Indoor")
+        .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    context.startActivity(android.content.Intent.createChooser(envio, "Exportar libro del mes"))
 }
 
 private val ES = Locale.forLanguageTag("es-MX")
@@ -149,6 +211,34 @@ fun ResultadosContenido(modifier: Modifier = Modifier, vm: ResultadosViewModel =
                         r.gastos.forEach { (cat, cent) -> Renglon(cat.label, dinero(cent)) }
                         HorizontalDivider()
                         Renglon("Total", dinero(r.costoVentasCent + r.gastosCent), fuerte = true)
+                    }
+                }
+                if (r.entradasPorMetodo.isNotEmpty() || r.salidasPorMetodo.isNotEmpty()) {
+                    item {
+                        SectionCard("Por forma de pago", Modifier.widthIn(max = 720.dp)) {
+                            Text("Entró", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            r.entradasPorMetodo.forEach { (m, c) -> Renglon(m, dinero(c)) }
+                            if (r.salidasPorMetodo.isNotEmpty()) {
+                                HorizontalDivider()
+                                Text("Salió (gastos)", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                r.salidasPorMetodo.forEach { (m, c) -> Renglon(m, dinero(c)) }
+                            }
+                            Text(
+                                "Para cuadrar con el banco: tarjeta y transferencia deben aparecer en el estado de cuenta.",
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+                item {
+                    val context = LocalContext.current
+                    OutlinedButton(
+                        onClick = { vm.exportar { nombre, csv -> compartirCsv(context, nombre, csv) } },
+                        enabled = !state.exportando && state.datos != null,
+                        modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth(),
+                    ) {
+                        Icon(Icons.Default.FileDownload, null)
+                        Text(if (state.exportando) "  Preparando…" else "  Exportar libro del mes (CSV)")
                     }
                 }
                 item {

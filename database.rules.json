@@ -1,0 +1,31 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "en_vivo": {
+      "$cancha": {
+        ".read": "$cancha === 'partido' || $cancha === 'mini6' || $cancha === 'f7'",
+        ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && ($cancha === 'partido' || $cancha === 'mini6' || $cancha === 'f7')",
+        ".validate": "newData.hasChildren(['status', 'actualizado', 'local', 'visitor'])",
+        "status": { ".validate": "newData.val() === 'live' || newData.val() === 'finished'" },
+        "actualizado": { ".validate": "newData.isString() && newData.val().length <= 40" },
+        "cancha": { ".validate": "newData.isString() && newData.val().length <= 20" },
+        "desempate": { ".validate": "newData.isString() && newData.val().length <= 20" },
+        "partidoKey": { ".validate": "newData.isString() && newData.val().length <= 40" },
+        "torneoId": { ".validate": "newData.isString() && newData.val().length <= 60" },
+        "torneo": { ".validate": "newData.isString() && newData.val().length <= 120" },
+        "winner": { ".validate": "newData.isString() && newData.val().length <= 80" },
+        "empate": { ".validate": "newData.isBoolean()" },
+        "mvp": {
+          "nombre": { ".validate": "newData.isString() && newData.val().length <= 80" },
+          "equipo": { ".validate": "newData.isString() && newData.val().length <= 80" },
+          "jugadorId": { ".validate": "newData.isString() && newData.val().length <= 60" },
+          "$otro": { ".validate": false }
+        },
+        "local": { "$campo": { ".validate": "$campo === 'nombre' || $campo === 'goles' || $campo === 'jugadores'" } },
+        "visitor": { "$campo": { ".validate": "$campo === 'nombre' || $campo === 'goles' || $campo === 'jugadores'" } },
+        "$otro": { ".validate": false }
+      }
+    }
+  }
+}

@@ -62,7 +62,8 @@ class EstadisticasViewModel(private val repo: PosRepository = PosRepository.inst
         cargar()
         // El catálogo da los nombres actuales y los productos sin ventas
         viewModelScope.launch {
-            repo.catalogo.catch { }.collect { c ->
+            repo.catalogo.collect { c ->
+                if (c.error != null) return@collect
                 catalogo = c.productos
                 recalcular()
             }
@@ -229,12 +230,14 @@ class CatalogoViewModel(
 
     init {
         viewModelScope.launch {
-            repo.catalogo
-                .catch { e ->
+            repo.catalogo.collect { c ->
+                c.error?.let { e ->
                     _state.update { it.copy(cargando = false) }
                     _mensajes.emit("No se pudo cargar el catálogo: ${mensajeDeError(e)}")
+                    return@collect
                 }
-                .collect { c -> _state.update { it.copy(cargando = false, productos = c.productos) } }
+                _state.update { it.copy(cargando = false, productos = c.productos) }
+            }
         }
     }
 

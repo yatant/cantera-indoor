@@ -13,6 +13,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.KeyboardDoubleArrowRight
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.AlertDialog
@@ -32,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.blacklabs.cantera.admin.data.CanteraRepository
 import com.blacklabs.cantera.admin.data.Torneo
 import com.blacklabs.cantera.admin.data.TorneoStatus
 import com.blacklabs.cantera.admin.domain.Liguilla
@@ -45,11 +47,15 @@ import com.blacklabs.cantera.admin.ui.theme.TeamNameStyle
 internal fun LiguillaSection(torneo: Torneo, hayCambios: Boolean, vm: TorneosViewModel) {
     var dialogoInicio by remember { mutableStateOf(false) }
     var avancePendiente by remember { mutableStateOf<Liguilla.Avance?>(null) }
+    var confirmarArchivo by remember { mutableStateOf(false) }
     val config = torneo.configLiguilla
     val enLiguilla = torneo.status == TorneoStatus.Liguilla
+    // Con campeón la liguilla ya terminó aunque el torneo se haya pasado a activo o inactivo:
+    // no se puede volver a iniciar (sumaría otra vez torneos y campeonatos a los jugadores).
+    val conCampeon = config?.campeon != null
 
     SectionCard(title = "Liguilla", trailing = { StatusChip(torneo.status) }) {
-        if (enLiguilla && config != null) {
+        if ((enLiguilla || conCampeon) && config != null) {
             if (config.campeon != null) {
                 Text("🏆 CAMPEÓN", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.tertiary)
                 Text(config.campeon, style = MaterialTheme.typography.headlineSmall.merge(TeamNameStyle))
@@ -97,7 +103,7 @@ internal fun LiguillaSection(torneo: Torneo, hayCambios: Boolean, vm: TorneosVie
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { dialogoInicio = true }, enabled = !enLiguilla && !hayCambios) {
+            OutlinedButton(onClick = { dialogoInicio = true }, enabled = !enLiguilla && !conCampeon && !hayCambios) {
                 Icon(Icons.Default.EmojiEvents, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text("Iniciar")
@@ -116,6 +122,26 @@ internal fun LiguillaSection(torneo: Torneo, hayCambios: Boolean, vm: TorneosVie
                 Text("Avanzar ronda")
             }
         }
+        if (conCampeon && torneo.status != TorneoStatus.Inactivo) {
+            OutlinedButton(onClick = { confirmarArchivo = true }, enabled = !hayCambios) {
+                Icon(Icons.Default.Inventory2, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Archivar torneo")
+            }
+        }
+    }
+
+    if (confirmarArchivo) {
+        ConfirmDialog(
+            title = "¿Archivar ${torneo.nombre}?",
+            text = "Pasa a inactivo: deja de descargarse en la app y en la web (salvo en el historial de los jugadores). " +
+                "Se conservan equipos, partidos, campeón y cuotas. También se borran las jornadas de hace más de " +
+                "${CanteraRepository.SEMANAS_JORNADA} semanas que ya no tengan partidos de torneos activos.",
+            confirmLabel = "Archivar",
+            icon = Icons.Default.Inventory2,
+            onConfirm = { vm.archivar(torneo) },
+            onDismiss = { confirmarArchivo = false },
+        )
     }
 
     if (dialogoInicio) {

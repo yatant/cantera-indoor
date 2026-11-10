@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Jornada · Cantera Panel</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="/icons/icono.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
+  <link rel="stylesheet" href="/css/cantera.css">
+  <link rel="stylesheet" href="/css/admin.css">
+  <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
+  <script>try { var t = localStorage.getItem('tema'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+</head>
+<body>
+<div id="app" v-cloak>
+<pos-marco>
+  <section>
+    <div class="page-head">
+      <div><h1>Jornada</h1><p>Semana {{ semana }} · arma el tablero y publícalo; la web y la TV lo ven al instante.</p></div>
+      <div class="seg"><button v-for="c in CANCHAS" :key="c.id" :class="{ on: s.cancha === c.id }" @click="cambiarCancha(c.id)">{{ c.corto }}</button></div>
+    </div>
+    <div class="barra-editor card" style="top:72px;margin-bottom:16px">
+      <button class="btn sm" @click="autogenerar"><i class="fa-solid fa-wand-magic-sparkles"></i> Autogenerar</button>
+      <button class="btn sm" @click="limpiar"><i class="fa-solid fa-eraser"></i><span class="opc-txt">Limpiar</span></button>
+      <button class="btn sm" @click="abrirCompartir" title="Compartir en Facebook"><i class="fa-brands fa-facebook"></i><span class="opc-txt">Compartir</span></button>
+      <span style="flex:1" class="faint truncate">{{ hayCambios ? numCambios + ' cambios sin publicar' : 'Todo publicado' }}</span>
+      <button v-if="hayCambios" class="btn sm" @click="descartar">Descartar</button>
+      <button class="btn sm primary" :disabled="!hayCambios || s.publicando" @click="publicar">{{ s.publicando ? 'Publicando…' : 'Publicar' }}</button>
+    </div>
+    <div v-if="s.cargandoT || s.cargandoJ" class="spinner"></div>
+    <div v-else class="tablero-grid">
+      <div class="tablero">
+        <div v-for="d in DIAS" :key="d" class="card dia-tablero">
+          <div class="dia-top"><b>{{ d }} <span class="faint">{{ fechaDia(d) }}</span></b>
+            <span class="faint" :class="{ bajo: resumenDia(d).alerta }">{{ resumenDia(d).ocupados }}/{{ resumenDia(d).total }}<template v-if="resumenDia(d).alerta"> · falta rival</template></span></div>
+          <button v-for="h in ESQUEMA[d]" :key="h" class="slot" :class="{ ocupado: s.locales[slotKey(d, h)], cambiado: cambiado(slotKey(d, h)), renta: rentasPorSlot[slotKey(d, h)] }" @click="abrir(slotKey(d, h))">
+            <span class="hora">{{ h }}</span>
+            <span v-if="s.locales[slotKey(d, h)]" class="partido-slot">
+              <b class="truncate">{{ s.locales[slotKey(d, h)].local }} <span class="faint">vs</span> {{ s.locales[slotKey(d, h)].visitor || '¿?' }}</b>
+              <span class="faint truncate" style="font-size:11px">{{ s.locales[slotKey(d, h)].nombreTorneo }}<template v-if="s.locales[slotKey(d, h)].status === 'finalizado'"> · finalizado</template></span>
+            </span>
+            <span v-else class="faint truncate" style="font-size:12px">{{ permitidos[slotKey(d, h)]?.length ? 'Libre · ' + permitidos[slotKey(d, h)].map(t => t.nombre).join(', ') : 'Libre' }}</span>
+            <span v-if="rentasPorSlot[slotKey(d, h)]" class="aviso-renta" :data-tip="'Renta: ' + rentasPorSlot[slotKey(d, h)].map(textoRenta).join(', ')"><i class="fa-solid fa-triangle-exclamation"></i></span>
+          </button>
+        </div>
+      </div>
+      <aside class="card panel equipos-semana">
+        <h2 class="sec">Equipos esta semana</h2>
+        <div v-if="!equipos.length" class="faint">No hay torneos activos en esta cancha.</div>
+        <div v-for="g in equipos" :key="g.torneo.id" style="margin-bottom:14px">
+          <div class="label" style="margin-bottom:6px">{{ g.torneo.nombre }}</div>
+          <div class="chips"><span v-for="e in g.equipos" :key="e.nombre" class="chip-equipo" :class="{ cero: !e.juegos, dos: e.juegos > 1 }">{{ e.nombre }} · {{ e.juegos }}</span></div>
+        </div>
+      </aside>
+    </div>
+  </section>
+  <div v-if="s.editar" class="modal-bg" @click.self="s.editar = null">
+    <form class="card modal" @submit.prevent="guardarSlot">
+      <h3>{{ s.editar.k.replace('-', ' ') }}</h3>
+      <div v-if="rentasPorSlot[s.editar.k]" class="card aviso-turno">Hay renta en este horario: {{ rentasPorSlot[s.editar.k].map(textoRenta).join(', ') }}</div>
+      <div v-if="s.editar.finalizado" class="faint" style="margin-bottom:10px">Este partido ya se jugó.</div>
+      <div style="display:grid;gap:14px">
+        <label class="field">Torneo<select v-model="s.editar.torneoId" @change="s.editar.local = ''; s.editar.visitor = ''">
+          <option v-for="t in torneos" :key="t.id" :value="t.id">{{ t.nombre }}{{ (t.horariosPermitidos || []).includes(s.editar.k) ? '' : ' (no permitido aquí)' }}</option></select></label>
+        <template v-if="torneoEditar">
+          <label class="field">Local<select v-model="s.editar.local"><option value="">Elige…</option><option v-for="e in torneoEditar.equipos" :key="e.nombre" :value="e.nombre">{{ e.nombre }}</option></select></label>
+          <label class="field">Visitante<select v-model="s.editar.visitor"><option value="">Sin rival todavía</option><option v-for="e in torneoEditar.equipos.filter(e => e.nombre !== s.editar.local)" :key="e.nombre" :value="e.nombre">{{ e.nombre }}</option></select></label>
+        </template>
+        <label class="field">Horario<select v-model="s.editar.destino"><option v-for="k in libresParaMover" :key="k" :value="k">{{ k.replace('-', ' ') }}</option></select></label>
+      </div>
+      <div class="acciones">
+        <button v-if="s.locales[s.editar.k]" type="button" class="btn danger" style="margin-right:auto" @click="quitarSlot">Quitar</button>
+        <button type="button" class="btn" @click="s.editar = null">Cancelar</button>
+        <button class="btn primary">Listo</button>
+      </div>
+    </form>
+  </div>
+  <div v-if="s.compartir" class="modal-bg" @click.self="cerrarCompartir">
+    <div class="card modal compartir-jornada">
+      <h3>Compartir jornada</h3>
+      <p v-if="s.compartir.pendientes" class="card aviso-turno" style="margin-top:-6px">Se comparte lo publicado. Tienes {{ s.compartir.pendientes }} cambios sin publicar.</p>
+      <div class="vista-imagen"><template v-if="s.compartir.imagenes.length"><img v-for="x in s.compartir.imagenes" :key="x.nombre" :src="x.url" :alt="'Jornada del ' + x.dia"></template><div v-else class="spinner"></div></div>
+      <p v-if="s.compartir.imagenes.length > 1" class="faint" style="font-size:12px;margin:-6px 0 12px">{{ s.compartir.imagenes.length }} imágenes, una por día: súbelas juntas en la misma publicación.</p>
+      <label class="field">Texto de la publicación<textarea readonly rows="7" :value="s.compartir.texto" @focus="$event.target.select()"></textarea></label>
+      <p class="faint" style="font-size:12px;margin:8px 0 0">Facebook no deja poner el texto solo: se copia al compartir y lo pegas en la publicación, junto con las imágenes.</p>
+      <div class="acciones">
+        <button type="button" class="btn" @click="cerrarCompartir">Cerrar</button>
+        <button type="button" class="btn" @click="copiarTexto"><i class="fa-solid" :class="s.compartir.copiado ? 'fa-check' : 'fa-copy'"></i> Copiar texto</button>
+        <button type="button" class="btn" :disabled="!s.compartir.imagenes.length" @click="descargarImagenes"><i class="fa-solid fa-download"></i> {{ s.compartir.imagenes.length > 1 ? 'Imágenes' : 'Imagen' }}</button>
+        <button v-if="s.compartir.nativo" type="button" class="btn primary" :disabled="!s.compartir.imagenes.length" @click="compartirNativo"><i class="fa-solid fa-share-nodes"></i> Compartir</button>
+        <button v-else type="button" class="btn primary" :disabled="!s.compartir.imagenes.length" @click="abrirFacebook"><i class="fa-brands fa-facebook"></i> Abrir Facebook</button>
+      </div>
+    </div>
+  </div>
+</pos-marco>
+</div>
+<script type="module" src="/js/admin/jornada/index.js"></script>
+</body>
+</html>

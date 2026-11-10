@@ -246,7 +246,7 @@ class SimulacionTorneosTest {
             val cantidad = t.configLiguilla!!.equiposClasificados.size
             val esperadas = cantidad - 1
             val jugados = partidosLiguilla[t.id] ?: 0
-            val clasificados = t.configLiguilla!!.equiposClasificados
+            val clasificados = t.configLiguilla.equiposClasificados
             val campeon = campeones[t.id]
             sim.p("${t.nombre}: rondas ${rondasVistas[t.id]} · partidos de liguilla $jugados (esperados $esperadas) · campeón ${campeon ?: "—"}")
             if (campeon == null) sim.error("${t.nombre}: la liguilla no terminó")

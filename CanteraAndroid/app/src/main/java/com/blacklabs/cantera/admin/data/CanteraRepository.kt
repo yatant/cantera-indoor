@@ -2,6 +2,7 @@ package com.blacklabs.cantera.admin.data
 
 import com.blacklabs.cantera.admin.domain.MezclarEquipos
 import com.blacklabs.cantera.admin.domain.RenombrarEquipos
+import com.blacklabs.cantera.admin.domain.RenombrarJugador
 import com.blacklabs.cantera.admin.domain.TamanoTorneo
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.FieldPath
@@ -35,9 +36,15 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
 
     // ---------- Torneos ----------
 
-    /** Todos los torneos (incluidos inactivos), ordenados por nombre. */
+    /**
+     * Torneos activos y en liguilla, ordenados por nombre, en tiempo real. Es lo único que usan Jornada,
+     * Partidos, Cobros y los colores. Los inactivos (temporadas pasadas, que crecen sin fin) no se
+     * descargan aquí: cada uno costaría una lectura en cada apertura de la app y se quedarían en
+     * memoria. Se piden aparte con [torneosInactivos], igual que en la web.
+     */
     fun torneos(): Flow<List<Torneo>> = callbackFlow {
-        val registration = torneosRef.addSnapshotListener { snap, error ->
+        val activos = listOf(TorneoStatus.Activo.value, TorneoStatus.Liguilla.value)
+        val registration = torneosRef.whereIn("status", activos).addSnapshotListener { snap, error ->
             if (error != null) {
                 close(error)
                 return@addSnapshotListener
@@ -49,6 +56,13 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
         }
         awaitClose { registration.remove() }
     }
+
+    /** Torneos inactivos de una cancha (una sola lectura, al pulsar "Mostrar inactivos"). */
+    suspend fun torneosInactivos(cancha: Cancha): List<Torneo> =
+        torneosRef.whereEqualTo("status", TorneoStatus.Inactivo.value).get().await().documents
+            .map { torneoFrom(it.id, it.data.orEmpty()) }
+            .filter { it.canchaId == cancha.id }
+            .sortedBy { it.nombre.lowercase() }
 
     suspend fun obtenerTorneo(id: String): Torneo? {
         val snap = torneosRef.document(id).get().await()
@@ -151,9 +165,71 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
     }
 
     suspend fun iniciarLiguilla(id: String, config: ConfigLiguilla) {
-        torneosRef.document(id).update(
-            mapOf("status" to TorneoStatus.Liguilla.value, "configLiguilla" to config.toMap())
-        ).await()
+        val torneoDoc = torneosRef.document(id)
+        db.runTransaction { tx ->
+            val snap = tx.get(torneoDoc)
+            if (!snap.exists()) error("No se encontró el torneo")
+            // Volver a iniciar la liguilla de un torneo con campeón borraría al campeón y, al cerrarla
+            // otra vez, sumaría de nuevo torneos y campeonatos a los jugadores.
+            torneoFrom(snap.id, snap.data.orEmpty()).configLiguilla?.campeon?.let { throw LiguillaYaCerrada(it) }
+            tx.update(torneoDoc, mapOf("status" to TorneoStatus.Liguilla.value, "configLiguilla" to config.toMap()))
+        }.await()
+    }
+
+    /**
+     * Archiva un torneo terminado (con campeón): lo pasa a inactivo y le quita lo que ya no sirve
+     * (horarios permitidos, fecha límite de refuerzos y el estado intermedio de la liguilla). Se
+     * conservan equipos, partidos, cuotas y las rondas con el campeón: los usan el historial de los
+     * jugadores en la web y lo que deban los equipos en Cobros.
+     *
+     * Después borra las jornadas viejas de su cancha que ya no tienen partidos de torneos activos
+     * (ver [limpiarJornadasViejas]). Devuelve cuántas jornadas borró.
+     */
+    suspend fun archivarTorneo(id: String, usuario: Usuario?): Int {
+        val torneoDoc = torneosRef.document(id)
+        val torneo = db.runTransaction { tx ->
+            val snap = tx.get(torneoDoc)
+            if (!snap.exists()) error("No se encontró el torneo")
+            val t = torneoFrom(snap.id, snap.data.orEmpty())
+            if (t.configLiguilla?.campeon == null) error("Solo se archiva un torneo con campeón")
+            tx.update(
+                torneoDoc,
+                mapOf(
+                    "status" to TorneoStatus.Inactivo.value,
+                    "horariosPermitidos" to FieldValue.delete(),
+                    "limiteRefuerzos" to FieldValue.delete(),
+                    "configLiguilla.equiposEnJuego" to FieldValue.delete(),
+                    "configLiguilla.equiposClasificados" to FieldValue.delete(),
+                    "archivado" to Instant.now().toString(),
+                ),
+            )
+            if (usuario != null) {
+                Bitacora.en(tx, db, usuario, AccionBitacora.TorneoArchivado, "${t.nombre} (campeón: ${t.configLiguilla.campeon})", "torneos/$id")
+            }
+            t
+        }.await()
+        return runCatching { limpiarJornadasViejas(torneo.cancha) }.getOrDefault(0)
+    }
+
+    /**
+     * Borra las jornadas de [cancha] de hace más de [SEMANAS_JORNADA] semanas en las que ningún
+     * partido es de un torneo activo o en liguilla. Sus resultados ya viven en `torneos/{id}.games`,
+     * así que solo dejan de verse esas semanas viejas en "semanas anteriores" de la web.
+     */
+    suspend fun limpiarJornadasViejas(cancha: Cancha): Int {
+        val activos = torneosRef.whereIn("status", listOf(TorneoStatus.Activo.value, TorneoStatus.Liguilla.value))
+            .get().await().documents.map { it.id }.toSet()
+        val limite = Horarios.ordenSemana(Horarios.semanaId(java.time.ZonedDateTime.now().minusWeeks(SEMANAS_JORNADA)))
+            ?: return 0
+        val viejas = db.collection("jornadas_semanales").get().await().documents.filter { d ->
+            val semana = Horarios.semanaDeJornada(d.id, cancha) ?: return@filter false
+            val orden = Horarios.ordenSemana(semana) ?: return@filter false
+            orden < limite && partidosSemanaFrom(d.data).values.none { it.torneoId in activos }
+        }
+        viejas.chunked(400).forEach { grupo ->
+            db.runBatch { b -> grupo.forEach { b.delete(it.reference) } }.await()
+        }
+        return viejas.size
     }
 
     suspend fun actualizarLiguilla(id: String, config: ConfigLiguilla) {
@@ -182,24 +258,111 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
 
     // ---------- Jugadores ----------
 
-    /** Todos los jugadores, ordenados por nombre. La búsqueda tipo LIKE se hace sobre esta lista (Firestore no la soporta). */
-    /** [delServidor] es false mientras la lista viene de la copia local (puede estar desactualizada). */
-    data class ListaJugadores(val jugadores: List<Jugador>, val delServidor: Boolean)
+    /**
+     * Todos los jugadores, ordenados por nombre. La búsqueda tipo LIKE se hace sobre esta lista
+     * (Firestore no la soporta).
+     *
+     * Se leen de `resumen/jugadores` (1 lectura, un solo documento con todos) y no de la colección
+     * `jugadores` (1 lectura por jugador cada vez que se abre la app). El resumen trae los mismos
+     * campos que la app usa y se escribe en la misma transacción que la colección (ver [sumarStats] y
+     * [crearJugador]); [revisarResumenSiToca] lo compara contra la colección una vez por semana.
+     *
+     * [delServidor] es false mientras la lista viene de la copia local (puede estar desactualizada).
+     * [actualizado] es la última vez que se revisó el resumen contra la colección (ISO-8601).
+     */
+    data class ListaJugadores(val jugadores: List<Jugador>, val delServidor: Boolean, val actualizado: String? = null)
 
     fun jugadores(): Flow<ListaJugadores> = callbackFlow {
         // Con MetadataChanges.INCLUDE también llega el aviso de "ya vino del servidor" aunque los datos
         // sean iguales a la copia local (sin esto, delServidor podría no llegar nunca a true).
-        val registration = jugadoresRef.addSnapshotListener(MetadataChanges.INCLUDE) { snap, error ->
+        val registration = resumenJugadoresRef.addSnapshotListener(MetadataChanges.INCLUDE) { snap, error ->
             if (error != null) {
                 close(error)
                 return@addSnapshotListener
             }
-            val lista = snap?.documents.orEmpty()
-                .map { jugadorFrom(it.id, it.data.orEmpty()) }
-                .sortedBy { it.busqueda }
-            trySend(ListaJugadores(lista, delServidor = snap?.metadata?.isFromCache == false))
+            val lista = (snap?.get("jugadores") as? Map<*, *>).orEmpty().mapNotNull { (id, datos) ->
+                @Suppress("UNCHECKED_CAST")
+                val m = datos as? Map<String, Any?> ?: return@mapNotNull null
+                if (id !is String || (m["nombre"] as? String).isNullOrBlank()) null else jugadorFrom(id, m)
+            }.sortedBy { it.busqueda }
+            trySend(ListaJugadores(lista, delServidor = snap?.metadata?.isFromCache == false, actualizado = snap?.getString("actualizado")))
         }
         awaitClose { registration.remove() }
+    }
+
+    /** Ya hay otro jugador con ese nombre y año de nacimiento. */
+    class JugadorDuplicado(nombre: String) : RuntimeException("Ya existe otro jugador $nombre con ese año de nacimiento")
+
+    /**
+     * Cambia el nombre y el año de nacimiento de un jugador en una transacción: su ficha, el resumen
+     * de la web y, si cambió el nombre, las plantillas y partidos de los torneos activos donde está
+     * inscrito (ver [RenombrarJugador]; los torneos archivados conservan el nombre de su época).
+     * [otros] es la lista actual de jugadores, para no dejar dos iguales.
+     */
+    suspend fun editarJugador(jugador: Jugador, nombre: String, anioNacimiento: Int, otros: List<Jugador>, usuario: Usuario?) {
+        val limpio = nombre.trim().replace(Regex("\\s+"), " ").uppercase()
+        require(limpio.isNotEmpty()) { "El jugador necesita un nombre" }
+        if (otros.any { it.id != jugador.id && it.busqueda == normalizarNombre(limpio) && it.anioNacimiento == anioNacimiento }) {
+            throw JugadorDuplicado(limpio)
+        }
+        val renombra = limpio != jugador.nombre
+        // Fuera de la transacción solo se buscan los torneos donde está; dentro se vuelven a leer
+        val torneosConEl = if (!renombra) emptyList() else
+            torneosRef.whereIn("status", listOf(TorneoStatus.Activo.value, TorneoStatus.Liguilla.value)).get().await().documents
+                .filter { RenombrarJugador(jugador.id, jugador.nombre, limpio).equiposDelJugador(it.get("equipos")).isNotEmpty() }
+                .map { it.reference }
+        val ref = jugadoresRef.document(jugador.id)
+        db.runTransaction { tx ->
+            val jugadorSnap = tx.get(ref)
+            val torneos = torneosConEl.map { tx.get(it) }
+            if (!jugadorSnap.exists()) error("No se encontró el jugador")
+            val viejo = jugadorSnap.getString("nombre") ?: jugador.nombre
+            val cambio = RenombrarJugador(jugador.id, viejo, limpio)
+            if (limpio != viejo) torneos.forEach { s ->
+                val equiposDelJugador = cambio.equiposDelJugador(s.get("equipos"))
+                if (equiposDelJugador.isEmpty()) return@forEach
+                val campos = mutableMapOf<String, Any?>("equipos" to cambio.equipos(s.get("equipos")))
+                s.get("games")?.let { campos["games"] = cambio.games(it, equiposDelJugador) }
+                tx.update(s.reference, campos)
+            }
+            tx.update(
+                ref, mapOf(
+                    "nombre" to limpio,
+                    "nombreBusqueda" to normalizarNombre(limpio),
+                    "anioNacimiento" to anioNacimiento,
+                    "fechaNacimiento" to FieldValue.delete(),
+                ),
+            )
+            tx.update(
+                resumenJugadoresRef,
+                FieldPath.of("jugadores", jugador.id, "nombre"), limpio,
+                FieldPath.of("jugadores", jugador.id, "anioNacimiento"), anioNacimiento.toLong(),
+            )
+            if (usuario != null) {
+                val antes = "$viejo (${jugadorSnap.getLong("anioNacimiento") ?: "sin año"})"
+                Bitacora.en(tx, db, usuario, AccionBitacora.JugadorEditado, "$antes → $limpio ($anioNacimiento)", "jugadores/${jugador.id}")
+            }
+        }.await()
+    }
+
+    /** Cada cuánto se compara el resumen de jugadores contra la colección completa. */
+    private val revisionResumen = java.time.Duration.ofDays(7)
+
+    /**
+     * Si el resumen no se ha revisado en una semana (o está vacío), lee la colección `jugadores`
+     * completa, corrige el resumen si se desfasó y borra fechas de nacimiento completas del formato
+     * anterior. La marca de revisión (`actualizado`) vive en el propio resumen, así que basta con que
+     * un teléfono lo haga por semana. Devuelve true si tuvo que reescribir el resumen.
+     */
+    suspend fun revisarResumenSiToca(lista: ListaJugadores): Boolean {
+        val ultima = lista.actualizado?.let { runCatching { Instant.parse(it) }.getOrNull() }
+        val toca = lista.jugadores.isEmpty() || ultima == null || ultima.plus(revisionResumen).isBefore(Instant.now())
+        if (!toca) return false
+        val todos = jugadoresRef.get().await().documents.map { jugadorFrom(it.id, it.data.orEmpty()) }
+        val reescrito = sincronizarResumenJugadores(todos)
+        if (!reescrito) resumenJugadoresRef.update("actualizado", Instant.now().toString()).await()
+        quitarFechasCompletas(todos)
+        return reescrito
     }
 
     suspend fun crearJugador(nombre: String, anioNacimiento: Int): Jugador {
@@ -358,5 +521,8 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
     companion object {
         /** Instancia compartida; la app es pequeña y no necesita un framework de DI. */
         val instance: CanteraRepository by lazy { CanteraRepository() }
+
+        /** Semanas de jornada que se conservan siempre al archivar un torneo. */
+        const val SEMANAS_JORNADA = 8L
     }
 }

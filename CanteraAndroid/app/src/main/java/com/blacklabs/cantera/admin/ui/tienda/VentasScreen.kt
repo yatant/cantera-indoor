@@ -12,7 +12,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -98,7 +98,7 @@ fun VentasContenido(
             }
             when {
                 state.cargando && state.ventas.isEmpty() -> LoadingBox(message = "Cargando ventas…")
-                state.ventas.isEmpty() -> EmptyState(Icons.Default.ReceiptLong, "Sin ventas este día")
+                state.ventas.isEmpty() -> EmptyState(Icons.AutoMirrored.Filled.ReceiptLong, "Sin ventas este día")
                 else -> LazyColumn(
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),

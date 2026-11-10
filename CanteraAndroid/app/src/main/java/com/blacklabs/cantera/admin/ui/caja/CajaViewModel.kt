@@ -125,12 +125,12 @@ class CajaViewModel(
                 .collect { lista -> _state.update { it.copy(salidas = lista) } }
         }
         viewModelScope.launch {
-            repo.catalogo
-                .catch { e ->
-                    _state.update { it.copy(cargando = false) }
-                    _mensajes.emit("No se pudo cargar el catálogo: ${mensajeDeError(e)}")
-                }
-                .collect { cat ->
+            repo.catalogo.collect { cat ->
+                    cat.error?.let { e ->
+                        _state.update { it.copy(cargando = false) }
+                        _mensajes.emit("No se pudo cargar el catálogo: ${mensajeDeError(e)}")
+                        return@collect
+                    }
                     _state.update { s ->
                         // Si cambia un precio en la web, el carrito usa el nuevo; si se desactiva un producto, sale del carrito
                         val activos = cat.productos.filter { it.activo }

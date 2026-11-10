@@ -1,4 +1,7 @@
 // Recorrido animado de la app y la web (/presentacion). Estilos en css/presentacion.css.
+// Solo muestra las partes del rol de quien tiene la sesión abierta (la misma del panel /admin): el admin ve
+// todo; árbitro y cajero, el acceso, su parte y la web; sin sesión, solo la web y la TV. Ocultar no es
+// seguridad: son datos de ejemplo; los permisos reales están en firestore.rules.
 (() => {
 const LOGO = "/icons/logo.svg";
 /* ================= Datos de ejemplo ================= */
@@ -16,7 +19,7 @@ const sb = (dark) => `<div class="sb"><span>9:41</span><span class="ic">${ms("si
 const top = (t, st, icons = ["account_circle"], back) =>
   `<div class="top${back ? " back" : ""}">${back ? `<span class="ib" style="color:var(--on)">${ms(back === true ? "arrow_back" : back)}</span>` : ""}<div class="t"><b>${t}</b>${st ? `<small>${st}</small>` : ""}</div>${icons.map(i => `<span class="ib" data-ic="${i}">${ms(i)}</span>`).join("")}</div>`;
 const seg = (opts, sel, cls = "") => `<div class="seg ${cls}" data-seg><i class="ind"></i>${opts.map((o, i) => `<span class="${i === sel ? "sel" : ""}">${o}</span>`).join("")}</div>`;
-const cbar = (sel = 0) => `<div class="cbar">${seg(["Rápido", "6 vs 6", "7 vs 7"], sel, "team")}</div>`;
+const cbar = (sel = 0) => `<div class="cbar">${seg(["Rápido", "6vs6 (SOCCA)", "7 vs 7"], sel, "team")}</div>`;
 const chip = (t, sel, extra = "") => `<span class="chip${sel ? " sel" : ""}" ${extra}>${t}</span>`;
 const ptabs = (opts, sel) => `<div class="pills">${opts.map((o, i) => `<span class="ptab${i === sel ? " sel" : ""}">${ms(o[1])}${o[0]}</span>`).join("")}</div>`;
 const navp = (label, extra = "") => `<div class="navp"><span class="ib tonal">${ms("chevron_left")}</span><b data-np>${label}</b>${extra}<span class="ib tonal">${ms("chevron_right")}</span></div>`;
@@ -312,7 +315,7 @@ S.cobros = (rol = "admin") => screenA(`${top("Cobros")}${ptabs([["Equipos", "gro
     <span class="t-lm" style="margin-top:12px">Forma de pago</span>${seg(["Efectivo", "Tarjeta", "Transferencia"], 0, "sm")}
     ${tf("", "Nota (opcional)", "", "", "")}`, `<span class="btn txt">Cancelar</span><span class="btn" data-cok>Cobrar</span>`)}
   ${dlg("ok", "Cobro registrado", `<div class="dx">HALCONES · Inscripción · $1,200.00 en efectivo.<br>Saldo pendiente: $750.00</div><div class="card" style="padding:14px;display:flex;gap:12px;align-items:center;background:#171717;color:#fff;border:0"><img src="${LOGO}" style="width:40px;height:40px" alt=""><div><b style="font-size:13px;letter-spacing:1px">LA CANTERA INDOOR</b><div style="font-size:12px;opacity:.7">Recibo de pago · Folio C-0412</div></div></div>`, `<span class="btn txt">Listo</span><span class="btn">Enviar recibo</span>`)}
-  ${dlg("renta", "Apartar renta", `${seg(["Rápido", "6 vs 6", "7 vs 7"], 2, "team sm")}
+  ${dlg("renta", "Apartar renta", `${seg(["Rápido", "6vs6 (SOCCA)", "7 vs 7"], 2, "team sm")}
     <div class="tf nl fill" style="background:var(--c1)"><label style="background:var(--c1)">Fecha</label><span class="v">Sábado 14 de noviembre</span><span class="btn txt" style="padding:0">Cambiar</span></div>
     <div class="row" style="gap:8px"><div class="tf nl fill grow" style="background:var(--c1)"><label style="background:var(--c1)">Hora</label><span class="v" data-rh>18:00</span></div><div class="tf nl fill grow" style="background:var(--c1)"><label style="background:var(--c1)">Precio</label><span class="pre">$</span><span class="v n" data-rp>600.00</span></div></div>
     ${seg(["1 h", "1 h 30", "2 h", "3 h"], 0, "sm")}
@@ -369,7 +372,7 @@ const wheader = `<div class="wh"><img src="${LOGO}" alt=""><b>Cantera <span>Indo
 const wnav = (sel) => `<div class="wnav">${[["Partidos", "calendar_today"], ["Torneos", "emoji_events"], ["Jugadores", "groups"]].map(([t, i], k) => `<span class="${k === sel ? "sel" : ""}" data-wn="${k}">${ms(i, k !== sel)}${t}</span>`).join("")}</div>`;
 const screenW = (inner, u = "cantera-indoor.web.app") => `<div class="web">${sb()}${urlbar(u)}<div class="body">${inner}</div><i class="tap"></i></div>`;
 const wmatch = (h, k, a, b, sa, sb2, st) => `<div class="wcard wmatch" style="--c:${TOR[k].c}" data-wm="${h}"><div class="tm">${ms("schedule", 1)}${h}<span class="tg">${TOR[k].n}</span></div><div class="wteam"><i>${a.slice(0, 2)}</i><b>${a}</b>${sa != null ? `<span class="sc">${sa}</span>` : ""}</div><div class="wteam"><i>${b.slice(0, 2)}</i><b>${b}</b>${sb2 != null ? `<span class="sc">${sb2}</span>` : ""}</div><div class="wst${st === "En vivo" ? " wlive" : ""}"><span>${st}</span>${ms("chevron_right")}</div></div>`;
-S.webPartidos = () => screenW(`${wheader}<div class="wbanner" data-wb hidden>EN VIVO · REAL CANTERA 1 – 0 SAN JUDAS</div><div class="wseg">${["Rápido", "6 vs 6", "7 vs 7"].map((t, i) => `<span class="${i === 0 ? "sel" : ""}" data-wc="${i}">${t}</span>`).join("")}</div>
+S.webPartidos = () => screenW(`${wheader}<div class="wbanner" data-wb hidden>EN VIVO · REAL CANTERA 1 – 0 SAN JUDAS</div><div class="wseg">${["Rápido", "6vs6 (SOCCA)", "7 vs 7"].map((t, i) => `<span class="${i === 0 ? "sel" : ""}" data-wc="${i}">${t}</span>`).join("")}</div>
   <div class="wlst"><div class="wv" data-wv>
     <div class="wmi" data-mieq>${ms("star", 1)}<span class="grow" data-mit>Elige tu equipo para ver primero su próximo partido y su lugar en la tabla</span>${ms("chevron_right")}</div>
     <div><h3 class="wh1">Partidos de la semana</h3></div><p class="wsub">Toca un partido para ver goles, plantillas y la tabla del torneo.</p>
@@ -390,7 +393,7 @@ S.webPartidos = () => screenW(`${wheader}<div class="wbanner" data-wb hidden>EN 
     </div></div>
   <div class="wsheet" data-wmi style="top:220px;padding:18px 16px;gap:10px;background:#fff"><b style="font-family:'Barlow Condensed';font-weight:900;font-style:italic;font-size:24px;text-transform:uppercase">Elige tu equipo</b>${["TIGRES", "HALCONES", "PUMAS FC", "LEONES"].map((e, i) => `<div class="wcard" style="padding:12px 14px;display:flex;align-items:center;gap:10px;border:1px solid #eee" data-wme="${i}"><b class="grow" style="font-family:'Barlow Condensed';font-weight:900;font-style:italic;font-size:18px">${e}</b><span style="font-size:12px;color:#777">Liga Infantil 2026</span></div>`).join("")}</div>`);
 
-S.webTorneos = () => screenW(`${wheader}<div class="wseg">${["Rápido", "6 vs 6", "7 vs 7"].map((t, i) => `<span class="${i === 0 ? "sel" : ""}">${t}</span>`).join("")}</div>
+S.webTorneos = () => screenW(`${wheader}<div class="wseg">${["Rápido", "6vs6 (SOCCA)", "7 vs 7"].map((t, i) => `<span class="${i === 0 ? "sel" : ""}">${t}</span>`).join("")}</div>
   <div class="wlst"><div class="wv" data-wv>
     <h3 class="wh1">Torneos</h3><p class="wsub">Tabla de posiciones, goleadores, liguilla y resultados.</p>
     <div class="row" style="gap:8px;overflow:hidden">${["inf", "var", "vet"].map((k, i) => `<span class="wtchip${i === 0 ? " sel" : ""}" style="--c:${TOR[k].c}" data-wtc="${i}">${TOR[k].n}</span>`).join("")}</div>
@@ -451,19 +454,20 @@ const steps = (arr) => `<ol class="steps">${arr.map(s => `<li><span>${s}</span><
 const SL = [];
 const add = (o) => SL.push(o);
 const dev = (o) => o.dev === "tv" ? tvFrame(o.screen) : o.dev === "pos" ? lapFrame(o.screen) : o.dev === "web" ? phone(o.screen, "Celular · navegador", "smartphone") : phone(o.screen);
-const screenSlide = (o) => add({ cls: o.dev === "tv" || o.dev === "pos" ? "wide-dev" : "", play: o.play, group: o.group, html: `<div class="copy">${eyebrow(o.rol, o.eb)}<h2>${o.t}</h2><p class="lead">${o.lead}</p>${steps(o.steps)}</div><div class="stage">${dev(o)}</div>` });
-const sectionSlide = (rol, n, title, lead, group) => add({ cls: "dark", group, html: `<div class="copy">${eyebrow(rol, n)}<h1>${title}</h1><p class="lead">${lead}</p></div><div class="section-n">${n.match(/\d+/)[0].padStart(2, "0").replace(/(\d)$/, "<em>$1</em>")}</div>` });
+const screenSlide = (o) => add({ rol: o.rol, cls: o.dev === "tv" || o.dev === "pos" ? "wide-dev" : "", play: o.play, group: o.group, html: `<div class="copy">${eyebrow(o.rol, o.eb)}<h2>${o.t}</h2><p class="lead">${o.lead}</p>${steps(o.steps)}</div><div class="stage">${dev(o)}</div>` });
+const seccionHtml = (rol, n, title, lead) => `<div class="copy">${eyebrow(rol, n)}<h1>${title}</h1><p class="lead">${lead}</p></div><div class="section-n">${n.match(/\d+/)[0].padStart(2, "0").replace(/(\d)$/, "<em>$1</em>")}</div>`;
+const sectionSlide = (rol, n, title, lead, group) => add({ rol, cls: "dark", group, sec: [title, lead], html: seccionHtml(rol, n, title, lead) });
 
 /* ---- Portada, perfiles, diseño ---- */
-add({ cls: "dark", play: "cover", html: `<div class="copy"><div class="mark"><img src="${LOGO}" alt=""><span>La Cantera Indoor<br>App Android y web</span></div><h1>Todo el <em>club</em> en tu mano</h1><p class="lead">Recorrido completo por la app de administración y la web: cada pantalla, cada botón y cada perfil, con datos de ejemplo.</p></div><div class="stage">${phone(S.torneos())}</div>` });
-add({ cls: "wide", play: "profiles", html: `<div class="copy">${eyebrow(null, "Quién ve qué")}<h2>Cada quien entra a <em>lo suyo</em></h2></div>
+add({ cls: "dark", play: "cover", vis: "todos", html: `<div class="copy"><div class="mark"><img src="${LOGO}" alt=""><span>La Cantera Indoor<br>App Android y web</span></div><h1>Todo el <em>club</em> en tu mano</h1><p class="lead">Recorrido completo por la app de administración y la web: cada pantalla, cada botón y cada perfil, con datos de ejemplo.</p></div><div class="stage">${phone(S.torneos())}</div>` });
+add({ cls: "wide", play: "profiles", vis: "admin", html: `<div class="copy">${eyebrow(null, "Quién ve qué")}<h2>Cada quien entra a <em>lo suyo</em></h2></div>
   <div class="profiles">${[
     ["shield_person", "Administrador", "Todo: torneos, jornada, partidos, tienda, cobros, escuela, jugadores y usuarios. También el POS web.", ["Torneos", "Jornada", "Partidos", "Tienda", "Cobros", "Escuela", "Jugadores", "Cuenta"]],
     ["sports", "Árbitro", "Solo partidos: abrir el marcador, goles, faltas, tarjetas y refuerzos. Transmite a la TV.", ["Partidos", "Cuenta"]],
     ["point_of_sale", "Cajero", "La caja de la tienda, su turno y corte, y los cobros de cuotas y rentas.", ["Caja", "Cobros", "Cuenta"]],
     ["public", "Público", "Sin cuenta: partidos, resultados, tablas, goleadores, fichas de jugadores y la TV de la cancha.", ["Partidos", "Torneos", "Jugadores", "TV"]]]
     .map(([i, n, d, t], k) => `<div class="prof${k === 3 ? " webp" : ""}" style="--i:${k}"><span class="pi">${ms(i)}</span><h3>${n}</h3><p>${d}</p><div class="tags">${t.map(x => `<span>${ms(SECC[x] || "tv", 1)}${x}</span>`).join("")}</div></div>`).join("")}</div>` });
-add({ cls: "wide", play: "toc", html: `<div class="copy">${eyebrow(null, "Contenido")}<h2>Elige por <em>dónde</em> empezar</h2></div>
+add({ cls: "wide", play: "toc", vis: "toc", html: `<div class="copy">${eyebrow(null, "Contenido")}<h2>Elige por <em>dónde</em> empezar</h2></div>
   <div class="toc">${[["Acceso", "Entrar y moverse", "acceso"], ["Administrador", "Torneos a usuarios", "admin"], ["Árbitro", "Marcador en la cancha", "arbitro"], ["Cajero", "Turno, caja y corte", "cajero"], ["Web pública", "Partidos, tablas, fichas", "web"], ["Modo TV", "Marcador en vivo", "tv"], ["POS web", "Tienda en la computadora", "pos"], ["Diseño", "Controles de la app", "diseno"]].map(([a, b, g]) => `<button data-go="${g}"><b>${a}</b><small>${b}</small></button>`).join("")}</div>` });
 
 /* ---- Acceso ---- */
@@ -473,7 +477,7 @@ screenSlide({ rol: "todos", eb: "Iniciar sesión", t: "Entra con tu <em>correo</
   steps: ["Escribe tu <b>correo</b>.", "Escribe tu <b>contraseña</b>; el ojo la muestra.", "Toca <b>Entrar</b>; si falla avisa “Credenciales incorrectas”.", "La app abre en la primera pestaña de tu rol."] });
 screenSlide({ rol: "admin", eb: "Navegación", t: "Barra, cancha y <em>Más</em>", screen: S.torneos(), play: "navegacion",
   lead: "En el teléfono la barra de abajo muestra 4 secciones y “Más”. Torneos, Jornada y Partidos se filtran por la cancha elegida arriba.",
-  steps: ["Cambia de cancha: <b>Rápido</b>, <b>6 vs 6</b> o <b>7 vs 7</b>.", "<b>Más</b> abre Cobros, Escuela, Jugadores y Cuenta.", "El ícono de cuenta muestra tu correo y <b>Cerrar sesión</b>.", "En tablet la barra se vuelve un riel lateral con todo."] });
+  steps: ["Cambia de cancha: <b>Rápido</b>, <b>6vs6 (SOCCA)</b> o <b>7 vs 7</b>.", "<b>Más</b> abre Cobros, Escuela, Jugadores y Cuenta.", "El ícono de cuenta muestra tu correo y <b>Cerrar sesión</b>.", "En tablet la barra se vuelve un riel lateral con todo."] });
 
 /* ---- Administrador ---- */
 sectionSlide("admin", "Parte 2", "Admin&shy;istrador", "Arma torneos, programa la semana, publica, lleva el dinero de la tienda, cuotas, rentas y escuelita, y administra usuarios.", "admin");
@@ -573,22 +577,61 @@ screenSlide({ rol: "web", dev: "web", eb: "Torneos", t: "Tablas y <em>goleadores
 screenSlide({ rol: "web", dev: "web", eb: "Jugadores", t: "Fichas de <em>jugador</em>", screen: S.webJugadores(), play: "webJugadores",
   lead: "Busca a cualquiera y abre su ficha con torneos, títulos, MVP y todos sus partidos. Cada ficha tiene su propio enlace.",
   steps: ["Revisa los <b>líderes</b>.", "Busca por nombre.", "Abre la ficha y compártela."] });
-screenSlide({ rol: "tv", dev: "tv", eb: "Pantalla de la cancha", t: "Marcador <em>en la TV</em>", screen: S.tv(), play: "tv",
+screenSlide({ rol: "tv", group: "tv", dev: "tv", eb: "Pantalla de la cancha", t: "Marcador <em>en la TV</em>", screen: S.tv(), play: "tv",
   lead: "Abre /tv en la pantalla de la cancha. Espera con próximos partidos y resultados; cuando el árbitro transmite, cambia sola al marcador.",
   steps: ["Abre <b>/tv</b> y elige la cancha.", "Muestra próximos partidos y resultados.", "En vivo: marcador, faltas y plantillas.", "Suena en cada gol."] });
-screenSlide({ rol: "pos", dev: "pos", eb: "Tienda en la computadora", t: "El <em>POS</em> web", screen: S.pos(), play: "pos",
+screenSlide({ rol: "pos", group: "pos", dev: "pos", eb: "Tienda en la computadora", t: "El <em>POS</em> web", screen: S.pos(), play: "pos",
   lead: "Lo mismo que la Tienda de la app, en pantalla grande. Solo entran administradores.",
-  steps: ["Entra en <b>/pos</b> con tu cuenta de administrador.", "Estadísticas, ventas, cortes y gastos.", "Catálogo e inventario."] });
+  steps: ["Entra en <b>/admin</b> con tu cuenta.", "Estadísticas, ventas, cortes y gastos.", "Catálogo e inventario."] });
 
 /* ---- Diseño y cierre ---- */
-add({ cls: "wide", play: "kit", group: "diseno", html: `<div class="copy">${eyebrow(null, "Sistema de diseño")}<h2>Los mismos controles <em>en toda la app</em></h2><p class="lead">Lo elegido va en negro; el rojo del escudo es solo para acciones. Así se lee igual Torneos que la Caja.</p></div>
+add({ cls: "wide", play: "kit", group: "diseno", vis: "admin", html: `<div class="copy">${eyebrow(null, "Sistema de diseño")}<h2>Los mismos controles <em>en toda la app</em></h2><p class="lead">Lo elegido va en negro; el rojo del escudo es solo para acciones. Así se lee igual Torneos que la Caja.</p></div>
   <div class="kit">
-    <div class="cell"><span class="k">Control segmentado</span><div class="demo">${seg(["Rápido", "6 vs 6", "7 vs 7"], 0, "team")}</div><p>Cancha, periodo, forma de pago, duración y rol.</p></div>
+    <div class="cell"><span class="k">Control segmentado</span><div class="demo">${seg(["Rápido", "6vs6 (SOCCA)", "7 vs 7"], 0, "team")}</div><p>Cancha, periodo, forma de pago, duración y rol.</p></div>
     <div class="cell"><span class="k">Pestañas píldora</span><div class="demo"><div class="pills" style="padding:0">${[["Equipos", "groups"], ["Rentas", "event_available"], ["Historial", "history"]].map((o, i) => `<span class="ptab${i === 0 ? " sel" : ""}">${ms(o[1])}${o[0]}</span>`).join("")}</div></div><p>Secciones dentro de Tienda y Cobros.</p></div>
     <div class="cell"><span class="k">Chips de filtro</span><div class="demo"><div class="chips">${["Faltan", "Pagaron", "Todos"].map((c, i) => chip(c, i === 0)).join("")}</div></div><p>Filtran la lista sin salir de ella.</p></div>
     <div class="cell"><span class="k">Acción principal</span><div class="demo"><span class="fab">${ms("add")}Nuevo torneo</span></div><p>Botón flotante rojo, uno por pantalla.</p></div>
   </div>` });
-add({ cls: "dark", play: "cover", html: `<div class="copy"><div class="mark"><img src="${LOGO}" alt=""><span>La Cantera Indoor</span></div><h1>Misma liga, <em>cada uno</em> lo suyo</h1><p class="lead">App Android para administrar, árbitros y caja; web y TV para todos. Los permisos son los mismos en la app, la web y el servidor.</p></div><div class="stage">${phone(S.marcador("arbitro"))}</div>` });
+add({ cls: "dark", play: "cover", vis: "todos", html: `<div class="copy"><div class="mark"><img src="${LOGO}" alt=""><span>La Cantera Indoor</span></div><h1>Misma liga, <em>cada uno</em> lo suyo</h1><p class="lead">App Android para administrar, árbitros y caja; web y TV para todos. Los permisos son los mismos en la app, la web y el servidor.</p></div><div class="stage">${phone(S.marcador("arbitro"))}</div>` });
+
+/* ================= Rol ================= */
+const NOMBRE_ROL = { admin: "Administrador", arbitro: "Árbitro", cajero: "Cajero" };
+/** ¿La diapositiva [s] le toca a [rol]? (null = sin sesión) */
+function ver(s, rol) {
+  if (rol === "admin") return true;
+  if (s.vis) return s.vis === "todos" || (s.vis === "toc" && !!rol);
+  if (s.rol === "web" || s.rol === "tv") return true;
+  if (s.rol === "todos") return !!rol;
+  return !!rol && s.rol === rol;
+}
+/** Rol de la sesión abierta en este navegador (la del panel), o null. */
+async function rolDeLaSesion() {
+  try {
+    const { escucharSesion } = await import("/js/admin/comun/firebase.js");
+    return await new Promise((ok) => {
+      const t = setTimeout(() => ok(null), 8000);
+      let quitar = null;
+      quitar = escucharSesion((r) => { clearTimeout(t); setTimeout(() => quitar && quitar()); ok(r?.perfil?.activo && NOMBRE_ROL[r.perfil.rol] ? r.perfil.rol : null); });
+    });
+  } catch (e) { return null; }
+}
+
+rolDeLaSesion().then((rol) => {
+const visibles = SL.filter(s => ver(s, rol));
+SL.length = 0; SL.push(...visibles);
+// Índice: solo las partes que quedaron; si queda una sola, sobra
+const grupos = new Set(SL.map(s => s.group).filter(Boolean));
+const toc = SL.findIndex(s => s.play === "toc");
+if (toc >= 0) {
+  const tmp = document.createElement("div"); tmp.innerHTML = SL[toc].html;
+  tmp.querySelectorAll("[data-go]").forEach(b => { if (!grupos.has(b.dataset.go)) b.remove(); });
+  if (tmp.querySelectorAll("[data-go]").length < 2) SL.splice(toc, 1); else SL[toc].html = tmp.innerHTML;
+}
+// Las partes se numeran según lo que ve cada rol
+let parte = 0;
+SL.forEach(s => { if (s.sec) s.html = seccionHtml(s.rol, `Parte ${++parte}`, ...s.sec); });
+const nota = document.querySelector(".topnote span");
+if (nota) nota.textContent = rol ? `Datos de ejemplo · ${NOMBRE_ROL[rol]}` : "Datos de ejemplo · Web pública (entra al panel para ver tu parte)";
 
 /* ================= Motor ================= */
 const deck = document.getElementById("deck");
@@ -1118,4 +1161,5 @@ addEventListener("resize", () => { fit(); if (els[cur]) initSegs(els[cur]); });
 fit();
 go(fromHash(), true);
 document.fonts && document.fonts.ready.then(() => { if (els[cur]) initSegs(els[cur]); });
+});
 })();

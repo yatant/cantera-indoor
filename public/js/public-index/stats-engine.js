@@ -12,7 +12,8 @@ export function ganadorDe(g) {
 }
 
 /**
- * Tabla (3 pts victoria, 2 victoria en shootouts, 1 derrota en shootouts, 0 derrota),
+ * Tabla (3 pts victoria, 2 victoria en shootouts, 2 a cada uno si siguen empatados tras el desempate
+ * (`empateDesempate`), 1 derrota en shootouts, 0 derrota),
  * espejo de TablaPosiciones.kt en la app (que la usa para sembrar la liguilla): cambia ambos juntos.
  * goleadores y rachas de un torneo.
  * Los goleadores se agrupan por jugadorId (jugadores de la colección) o por nombre en partidos viejos.
@@ -30,7 +31,7 @@ export function procesarEstadisticas(games, equiposBase) {
 
     equiposBase.forEach(eq => {
         const k = norm(eq.nombre);
-        tabla[k] = { nombre: eq.nombre, pj: 0, pts: 0, pg: 0, pgs: 0, pps: 0, pp: 0, gf: 0, gc: 0, dg: 0 };
+        tabla[k] = { nombre: eq.nombre, pj: 0, pts: 0, pg: 0, pgs: 0, pes: 0, pps: 0, pp: 0, gf: 0, gc: 0, dg: 0 };
         rachas[k] = [];
     });
 
@@ -59,6 +60,7 @@ export function procesarEstadisticas(games, equiposBase) {
             if (pro > contra) { t.pts += 3; t.pg++; res = 'G'; }
             else if (pro < contra) { t.pp++; res = 'P'; }
             else if (ganadorS === k) { t.pts += 2; t.pgs++; res = 'GS'; }
+            else if (g.empateDesempate) { t.pts += 2; t.pes++; res = 'ES'; }
             else { t.pts += 1; t.pps++; res = 'PS'; }
             rachas[k].push({ res, rival, marcador: `${pro}-${contra}` });
         };
@@ -127,13 +129,14 @@ export function cuadroLiguilla(torneo) {
 
 // ---------- Historial de un jugador ----------
 
-/** "G", "GS", "PS" o "P" desde el punto de vista de [equipo] (mismas letras que la racha de la tabla). */
+/** "G", "GS", "ES", "PS" o "P" desde el punto de vista de [equipo] (mismas letras que la racha de la tabla). */
 function resultadoPara(g, equipo) {
     const esLocal = norm(g.local.nombre) === norm(equipo);
     const pro = golesDe(esLocal ? g.local : g.visitor), contra = golesDe(esLocal ? g.visitor : g.local);
     if (pro > contra) return 'G';
     if (pro < contra) return 'P';
-    return norm(g.ganadorShootouts) === norm(equipo) ? 'GS' : 'PS';
+    if (norm(g.ganadorShootouts) === norm(equipo)) return 'GS';
+    return g.empateDesempate ? 'ES' : 'PS';
 }
 
 /**

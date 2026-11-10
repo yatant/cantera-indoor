@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material3.DropdownMenu
@@ -50,6 +51,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -105,6 +109,20 @@ fun JornadaScreen(
     var menu by remember { mutableStateOf(false) }
     var confirmarLimpiar by remember { mutableStateOf(false) }
     var confirmarPublicar by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    // Compartir en Facebook: siempre lo publicado (lo que ve el público), no lo que se está editando
+    fun compartir() {
+        val datos = JornadaCompartir.porDia(state.remotos.values, state.domingo)
+        if (datos.total == 0) {
+            val m = if (state.hayCambios) "Publica la jornada antes de compartirla." else "No hay partidos publicados esta semana."
+            scope.launch { snackbar.showSnackbar(m) }
+            return
+        }
+        JornadaCompartir.compartir(context, datos, state.cancha.nombre, "${state.semanaId}-${state.cancha.id}")
+        if (state.hayCambios) scope.launch { snackbar.showSnackbar("Se compartió lo publicado; tienes cambios sin publicar.") }
+    }
 
     LaunchedEffect(Unit) { vm.mensajes.collect { snackbar.showSnackbar(it) } }
 
@@ -147,6 +165,11 @@ fun JornadaScreen(
                                 text = { Text("Autogenerar partidos") },
                                 leadingIcon = { Icon(Icons.Default.AutoAwesome, null) },
                                 onClick = { menu = false; vm.autogenerar() },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Compartir en Facebook") },
+                                leadingIcon = { Icon(Icons.Default.Share, null) },
+                                onClick = { menu = false; compartir() },
                             )
                             DropdownMenuItem(
                                 text = { Text("Descartar cambios") },

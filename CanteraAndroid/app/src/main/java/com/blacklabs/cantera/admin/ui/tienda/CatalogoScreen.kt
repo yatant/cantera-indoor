@@ -16,7 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.FactCheck
+import androidx.compose.material.icons.automirrored.filled.FactCheck
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
@@ -325,7 +325,7 @@ fun InventarioContenido(usuario: Usuario, snackbar: SnackbarHostState, modifier:
                             }
                             FilledTonalIconButton(onClick = { vm.limpiarError(); mover = p to TipoMovimiento.Entrada }) { Icon(Icons.Default.Add, "Entrada") }
                             FilledTonalIconButton(onClick = { vm.limpiarError(); mover = p to TipoMovimiento.Merma }) { Icon(Icons.Default.Remove, "Merma") }
-                            FilledTonalIconButton(onClick = { vm.limpiarError(); mover = p to TipoMovimiento.Ajuste }) { Icon(Icons.Default.FactCheck, "Ajuste por conteo") }
+                            FilledTonalIconButton(onClick = { vm.limpiarError(); mover = p to TipoMovimiento.Ajuste }) { Icon(Icons.AutoMirrored.Filled.FactCheck, "Ajuste por conteo") }
                         }
                     }
                 }

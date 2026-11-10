@@ -4,10 +4,10 @@
 // Cada bloque del manual lleva data-roles="admin arbitro cajero publico". Ocultar no es seguridad:
 // el manual no tiene datos privados; los permisos reales están en firestore.rules.
 import { app, db } from './firebase-config.js';
-import { doc, getDoc, connectFirestoreEmulator } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
+import { doc, getDoc, connectFirestoreEmulator } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
 import {
     getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail, connectAuthEmulator,
-} from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js';
+} from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js';
 
 const auth = getAuth(app);
 

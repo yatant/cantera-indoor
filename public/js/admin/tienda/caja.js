@@ -1,0 +1,146 @@
+// Tienda · Caja (admin/tienda/caja): cobrar con turno abierto, salidas de efectivo y corte de caja.
+// Igual que CajaScreen/CajaViewModel de la app. Admin y cajero. Ver POS.md.
+import { crearPagina } from '../comun/marco.js';
+import { normalizarNombre } from '../comun/nombres.js';
+import {
+    escucharProductos, registrarVenta, inicializarVendidos, escucharMiTurno, abrirTurno, escucharSalidas, calcularCorte,
+    cerrarTurno, registrarGasto, DENOMINACIONES,
+} from './datos.js';
+import { dinero, parseCentavos, METODOS, CATEGORIAS_GASTO, SIN_CATEGORIA } from './resumen.js';
+
+const { reactive, computed, watch } = Vue;
+const MAS_VENDIDOS = 20, TODOS = '\u0000todos';
+const SOLO_ADMIN = ['sueldos', 'renta'];
+
+crearPagina({
+    seccion: 'tienda', sub: 'caja',
+    setup({ msj, avisar, alEntrar, usuario }) {
+        const s = reactive({
+            productos: [], cargando: true, carrito: [], busqueda: '', categoria: null, cobrando: false, cobro: null,
+            turno: null, cargandoTurno: true, fondo: '', abriendo: false, salidas: [], salida: null, corte: null,
+            turnoCent: 0, turnoTickets: 0,
+        });
+        let quitarSalidas = null, vendidosRevisado = false;
+
+        alEntrar((u) => [
+            escucharProductos((l) => {
+                s.productos = l.filter(p => p.activo !== false).map(p => ({ ...p, categoria: p.categoria || SIN_CATEGORIA }))
+                    .sort((a, b) => a.nombre.toLowerCase().localeCompare(b.nombre.toLowerCase(), 'es'));
+                s.cargando = false;
+                // Si cambia un precio, el carrito usa el nuevo; si se desactiva un producto, sale del carrito
+                const porId = Object.fromEntries(s.productos.map(p => [p.id, p]));
+                s.carrito = s.carrito.filter(x => porId[x.producto.id]).map(x => ({ ...x, producto: porId[x.producto.id] }));
+                if (!vendidosRevisado && u.rol === 'admin' && l.length && l.every(p => p.vendidos == null)) {
+                    vendidosRevisado = true; inicializarVendidos(l).catch(() => {});
+                }
+            }, (e) => { s.cargando = false; avisar(msj(e), true); }),
+            escucharMiTurno(u.uid, (t) => {
+                const mismo = t?.id === s.turno?.id;
+                s.turno = t; s.cargandoTurno = false; s.abriendo = false;
+                if (!mismo) { s.turnoCent = 0; s.turnoTickets = 0; quitarSalidas?.(); s.salidas = []; if (t) quitarSalidas = escucharSalidas(t.id, u.uid, (l) => (s.salidas = l)); }
+            }, (e) => { s.cargandoTurno = false; avisar(msj(e), true); }),
+            () => quitarSalidas?.(),
+        ]);
+
+        const categorias = computed(() => [...new Set(s.productos.map(p => p.categoria))].sort((a, b) => a.localeCompare(b, 'es')));
+        const usaMasVendidos = computed(() => s.productos.length > MAS_VENDIDOS);
+        const masVendidos = computed(() => {
+            const con = s.productos.filter(p => (p.vendidos || 0) > 0).sort((a, b) => (b.vendidos - a.vendidos) || a.nombre.toLowerCase().localeCompare(b.nombre.toLowerCase()));
+            return [...con, ...s.productos.filter(p => !((p.vendidos || 0) > 0))].slice(0, MAS_VENDIDOS);
+        });
+        const visibles = computed(() => {
+            const q = normalizarNombre(s.busqueda), cat = s.categoria;
+            if (!q && cat == null) return usaMasVendidos.value ? masVendidos.value : s.productos;
+            return s.productos.filter(p => (cat == null || cat === TODOS || p.categoria === cat) && (!q || normalizarNombre(p.nombre).includes(q) || (p.codigo || '').includes(s.busqueda.trim())));
+        });
+        const total = computed(() => s.carrito.reduce((t, x) => t + x.producto.precioCent * x.cantidad, 0));
+        const unidades = computed(() => s.carrito.reduce((t, x) => t + x.cantidad, 0));
+        const salidasCent = computed(() => s.salidas.filter(g => g.estado === 'ok').reduce((t, g) => t + g.montoCent, 0));
+
+        function agregar(p) {
+            const x = s.carrito.find(y => y.producto.id === p.id);
+            if (x) x.cantidad++; else s.carrito.push({ producto: p, cantidad: 1 });
+        }
+        function cambiarCantidad(id, n) {
+            if (n <= 0) s.carrito = s.carrito.filter(x => x.producto.id !== id);
+            else { const x = s.carrito.find(y => y.producto.id === id); if (x) x.cantidad = n; }
+        }
+        /** Enter en el buscador: un lector de código de barras (USB o Bluetooth) escribe el código y manda Enter. */
+        function enter() {
+            const codigo = s.busqueda.trim(); if (!codigo) return;
+            const p = s.productos.find(x => x.codigo && x.codigo === codigo) || (visibles.value.length === 1 ? visibles.value[0] : null);
+            if (!p) { avisar(/^\d+$/.test(codigo) ? `No hay ningún producto con el código ${codigo}` : 'Elige el producto de la lista', true); return; }
+            agregar(p); s.busqueda = '';
+        }
+
+        // ----- Cobrar -----
+        const abrirCobro = () => { if (s.carrito.length) s.cobro = { metodo: 'efectivo', pagoCon: '', error: '' }; };
+        const cambio = computed(() => { const p = parseCentavos(s.cobro?.pagoCon || ''); return p != null ? p - total.value : null; });
+        async function cobrar() {
+            const c = s.cobro, pagoConCent = c.metodo === 'efectivo' && c.pagoCon.trim() ? parseCentavos(c.pagoCon) : null;
+            if (!s.turno) { c.error = 'Abre tu turno antes de cobrar.'; return; }
+            if (c.metodo === 'efectivo' && c.pagoCon.trim() && pagoConCent == null) { c.error = 'El pago no es válido.'; return; }
+            if (pagoConCent != null && pagoConCent < total.value) { c.error = 'El pago es menor que el total.'; return; }
+            s.cobrando = true;
+            try {
+                const items = s.carrito.map(x => ({ productoId: x.producto.id, nombre: x.producto.nombre, categoria: x.producto.categoria, cantidad: x.cantidad, precioCent: x.producto.precioCent, costoCent: x.producto.costoCent || 0 }));
+                const v = await registrarVenta({ items, metodo: c.metodo, pagoConCent, turnoId: s.turno.id }, usuario());
+                s.carrito = []; s.cobro = null; s.turnoCent += v.totalCent; s.turnoTickets++;
+                avisar(`Venta de ${dinero(v.totalCent)} registrada${v.cambioCent > 0 ? ' · Cambio ' + dinero(v.cambioCent) : ''}`);
+            } catch (e) { c.error = 'No se pudo registrar la venta: ' + msj(e); }
+            finally { s.cobrando = false; }
+        }
+
+        // ----- Turno, salidas y corte -----
+        async function abrir() {
+            const f = parseCentavos(s.fondo || '0');
+            if (f == null) { avisar('Escribe el fondo inicial (por ejemplo 500).', true); return; }
+            s.abriendo = true;
+            try { await abrirTurno(usuario(), f); avisar(`Turno abierto con ${dinero(f)} de fondo`); s.fondo = ''; }
+            catch (e) { s.abriendo = false; avisar('No se pudo abrir el turno: ' + msj(e), true); }
+        }
+        const categoriasSalida = Object.entries(CATEGORIAS_GASTO).filter(([k]) => !SOLO_ADMIN.includes(k));
+        const abrirSalida = () => (s.salida = { monto: '', categoria: 'insumos', descripcion: '', error: '', enviando: false });
+        async function guardarSalida() {
+            const d = s.salida, m = parseCentavos(d.monto);
+            d.error = !m ? 'Escribe el monto.' : !d.descripcion.trim() ? 'Escribe en qué se gastó.' : '';
+            if (d.error) return;
+            d.enviando = true;
+            try {
+                const hoy = new Date(), dia = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
+                await registrarGasto({ dia, montoCent: m, categoria: d.categoria, descripcion: d.descripcion, pago: 'caja', turno: { id: s.turno.id, cajeroId: usuario().uid } }, usuario());
+                avisar(`Salida de ${dinero(m)} registrada; se restará en el corte`); s.salida = null;
+            } catch (e) { d.error = 'No se pudo registrar la salida: ' + msj(e); d.enviando = false; }
+        }
+        async function prepararCorte() {
+            s.corte = { calculando: true, datos: null, paso: 'contar', conteo: Object.fromEntries(DENOMINACIONES.map(d => [d, ''])), total: '', porPiezas: true, nota: '', enviando: false };
+            try { s.corte.datos = await calcularCorte(s.turno, usuario().uid); }
+            catch (e) { s.corte = null; avisar('No se pudieron leer las ventas del turno: ' + msj(e), true); return; }
+            s.corte.calculando = false;
+        }
+        const contado = computed(() => {
+            const c = s.corte; if (!c) return null;
+            if (c.porPiezas) return DENOMINACIONES.reduce((t, d) => t + d * Math.max(0, Number(c.conteo[d]) || 0), 0);
+            return parseCentavos(c.total || '');
+        });
+        const verResultado = () => { if (contado.value == null) { avisar('Escribe lo que contaste.', true); return; } s.corte.paso = 'resultado'; };
+        async function cerrar() {
+            const c = s.corte; c.enviando = true;
+            const conteo = c.porPiezas ? Object.fromEntries(DENOMINACIONES.map(d => [d, Math.max(0, Number(c.conteo[d]) || 0)])) : {};
+            try {
+                await cerrarTurno(s.turno, c.datos, contado.value, conteo, c.nota, usuario());
+                const dif = contado.value - c.datos.esperadoEfectivoCent;
+                avisar(dif === 0 ? 'Turno cerrado. La caja cuadra.' : dif > 0 ? `Turno cerrado. Sobran ${dinero(dif)}.` : `Turno cerrado. Faltan ${dinero(-dif)}.`);
+                s.corte = null;
+            } catch (e) { c.enviando = false; avisar('No se pudo cerrar el turno: ' + msj(e), true); }
+        }
+        const horaDe = (l) => (l || '').slice(11, 16);
+        const denom = (d) => (d >= 2000 ? `$${d / 100}` : d >= 100 ? `$${d / 100}` : `${d}¢`);
+
+        return {
+            s, TODOS, METODOS, categorias, usaMasVendidos, visibles, total, unidades, salidasCent, agregar, cambiarCantidad, enter,
+            abrirCobro, cambio, cobrar, abrir, categoriasSalida, abrirSalida, guardarSalida, prepararCorte, contado, verResultado, cerrar,
+            DENOMINACIONES, denom, dinero, horaDe, esAdmin: () => usuario()?.rol === 'admin',
+        };
+    },
+});

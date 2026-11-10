@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Inventario · Cantera Panel</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="/icons/icono.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
+  <link rel="stylesheet" href="/css/cantera.css">
+  <link rel="stylesheet" href="/css/admin.css">
+  <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
+  <script>try { var t = localStorage.getItem('tema'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+</head>
+<body>
+<div id="app" v-cloak>
+<pos-marco>
+  <section>
+    <div class="page-head">
+      <div><h1>Inventario</h1><p>Valor a costo: <b>{{ dinero(valorInventario) }}</b> · <span :class="{ bajo: stockBajo }">{{ stockBajo }} con stock bajo</span></p></div>
+    </div>
+    <div class="toolbar">
+      <div class="search"><i class="fa-solid fa-magnifying-glass"></i><input class="input" v-model="s.inventario.busqueda" placeholder="Buscar producto o código…"></div>
+      <label class="check"><input type="checkbox" v-model="s.inventario.soloBajo"> Solo stock bajo</label>
+    </div>
+    <div class="card tabla-wrap">
+      <div v-if="s.cargandoProductos" class="spinner"></div>
+      <div v-else-if="!inventarioFiltrado.length" class="empty"><i class="fa-solid fa-boxes-stacked"></i><h3>{{ s.inventario.soloBajo ? 'Ningún producto con stock bajo' : 'Sin productos' }}</h3></div>
+      <table v-else class="tabla">
+        <thead><tr><th>Producto</th><th class="r">Stock</th><th class="r opc">Mínimo</th><th class="r">Movimiento</th></tr></thead>
+        <tbody>
+          <tr v-for="p in inventarioFiltrado" :key="p.id">
+            <td><b>{{ p.nombre }}</b><div class="faint" style="font-size:12px">{{ p.categoria }}</div></td>
+            <td class="r" :class="{ bajo: (p.stock || 0) <= (p.stockMinimo || 0) }">{{ p.stock ?? 0 }}</td>
+            <td class="r opc faint">{{ p.stockMinimo || 0 }}</td>
+            <td class="r" style="white-space:nowrap">
+              <button class="btn sm" @click="abrirMovimiento(p, 'entrada')" title="Entrada (compra)"><i class="fa-solid fa-plus"></i><span class="opc">Entrada</span></button>
+              <button class="btn sm" @click="abrirMovimiento(p, 'merma')" title="Merma" style="margin-left:4px"><i class="fa-solid fa-minus"></i><span class="opc">Merma</span></button>
+              <button class="btn sm" @click="abrirMovimiento(p, 'ajuste')" title="Ajuste por conteo" style="margin-left:4px"><i class="fa-solid fa-clipboard-check"></i><span class="opc">Ajuste</span></button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 class="sec" style="margin-top:32px">Últimos movimientos</h2>
+    <div class="card tabla-wrap">
+      <div v-if="!s.inventario.movimientos.length" class="empty"><h3>Aún no hay movimientos</h3><p>Entradas, mermas y ajustes aparecerán aquí. Las ventas descuentan stock solas.</p></div>
+      <table v-else class="tabla">
+        <thead><tr><th>Fecha</th><th>Producto</th><th>Tipo</th><th class="r">Cantidad</th><th class="r opc">Stock</th><th class="opc">Nota</th></tr></thead>
+        <tbody>
+          <tr v-for="m in s.inventario.movimientos" :key="m.id">
+            <td class="faint" style="white-space:nowrap">{{ m.fecha?.toDate?.().toLocaleString('es-MX', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) || '…' }}</td>
+            <td>{{ m.nombre }}</td>
+            <td>{{ { entrada: 'Entrada', merma: 'Merma', ajuste: 'Ajuste', inicial: 'Inicial' }[m.tipo] || m.tipo }}</td>
+            <td class="r"><b>{{ m.cantidad > 0 ? '+' : '' }}{{ m.cantidad }}</b></td>
+            <td class="r opc faint">{{ m.stockAntes }} → {{ m.stockDespues }}</td>
+            <td class="opc faint">{{ m.nota }} <span v-if="m.usuarioNombre">· {{ m.usuarioNombre }}</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+<div v-if="s.inventario.dialogo" class="modal-bg" @click.self="s.inventario.dialogo = null">
+  <form class="card modal" @submit.prevent="guardarMovimiento">
+    <h3>{{ { entrada: 'Entrada', merma: 'Merma', ajuste: 'Ajuste de stock' }[s.inventario.dialogo.tipo] }}</h3>
+    <p class="muted" style="margin:-8px 0 16px"><b>{{ s.inventario.dialogo.producto.nombre }}</b> · stock actual {{ s.inventario.dialogo.producto.stock ?? 0 }}</p>
+    <div class="form">
+      <label class="field">{{ s.inventario.dialogo.tipo === 'ajuste' ? 'Stock contado' : s.inventario.dialogo.tipo === 'entrada' ? 'Piezas que entran' : 'Piezas perdidas' }}
+        <input v-model="s.inventario.dialogo.cantidad" inputmode="numeric" required></label>
+      <label v-if="s.inventario.dialogo.tipo === 'entrada'" class="field">Costo por pieza<input v-model="s.inventario.dialogo.costo" inputmode="decimal" placeholder="Igual"></label>
+      <label class="field full">Nota<input v-model="s.inventario.dialogo.nota" maxlength="120" :placeholder="s.inventario.dialogo.tipo === 'entrada' ? 'Proveedor, factura…' : s.inventario.dialogo.tipo === 'merma' ? 'Caducado, roto…' : 'Conteo de fin de mes…'"></label>
+    </div>
+    <div v-if="s.inventario.dialogo.error" class="error">{{ s.inventario.dialogo.error }}</div>
+    <div class="acciones">
+      <button type="button" class="btn" @click="s.inventario.dialogo = null">Cancelar</button>
+      <button class="btn primary" :disabled="s.inventario.dialogo.enviando">{{ s.inventario.dialogo.enviando ? 'Guardando…' : 'Guardar' }}</button>
+    </div>
+  </form>
+</div>
+
+<!-- Nuevo gasto -->
+</pos-marco>
+</div>
+<script type="module" src="/js/admin/tienda/inventario.js"></script>
+</body>
+</html>
