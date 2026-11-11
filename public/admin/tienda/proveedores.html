@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Proveedores · Cantera Panel</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="/icons/icono.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
+  <link rel="stylesheet" href="/css/cantera.css">
+  <link rel="stylesheet" href="/css/admin.css">
+  <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
+  <script>try { var t = localStorage.getItem('tema'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+</head>
+<body>
+<div id="app" v-cloak>
+<pos-marco>
+  <section>
+    <div class="page-head">
+      <div><h1>Proveedores</h1><p>Quién surte la tienda, sus datos de contacto y cuánto se le debe.</p></div>
+      <button class="btn primary" @click="editar()"><i class="fa-solid fa-plus"></i> Nuevo proveedor</button>
+    </div>
+    <div class="toolbar">
+      <div class="search"><i class="fa-solid fa-magnifying-glass"></i><input class="input" v-model="s.busqueda" placeholder="Buscar por nombre, contacto o RFC…"></div>
+      <label class="check"><input type="checkbox" v-model="s.verInactivos"> Ver inactivos</label>
+    </div>
+    <div class="card tabla-wrap">
+      <div v-if="s.lista === null" class="spinner"></div>
+      <div v-else-if="!filtrados.length" class="empty"><i class="fa-solid fa-truck"></i><h3>{{ s.lista.length ? 'Ningún proveedor coincide' : 'Aún no hay proveedores' }}</h3><p v-if="!s.lista.length">Da de alta al refresquero, al de las botanas, al de los dulces…</p></div>
+      <table v-else class="tabla">
+        <thead><tr><th>Proveedor</th><th class="opc">Contacto</th><th class="r opc">Crédito</th><th class="r">Se le debe</th></tr></thead>
+        <tbody>
+          <tr v-for="p in filtrados" :key="p.id" class="click" :class="{ cancelada: p.activo === false }" @click="editar(p)">
+            <td><b>{{ p.nombre }}</b><div class="faint" style="font-size:12px">{{ [p.rfc ? 'RFC ' + p.rfc : '', p.activo === false ? 'inactivo' : ''].filter(Boolean).join(' · ') }}</div></td>
+            <td class="opc">{{ p.contacto }}<div v-if="p.telefono" class="faint" style="font-size:12px"><a :href="'tel:' + p.telefono" @click.stop>{{ p.telefono }}</a></div></td>
+            <td class="r opc">{{ p.diasCredito ? p.diasCredito + ' días' : 'Contado' }}</td>
+            <td class="r">
+              <template v-if="saldos[p.id]"><b>{{ dinero(saldos[p.id].saldoCent) }}</b>
+                <div v-if="saldos[p.id].vencidoCent" class="estado-corte falta" style="font-size:12px">{{ dinero(saldos[p.id].vencidoCent) }} vencido</div></template>
+              <span v-else class="faint">—</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+<div v-if="s.editar" class="modal-bg" @click.self="s.editar = null">
+  <form class="card modal" @submit.prevent="guardar">
+    <h3>{{ s.editar.id ? 'Editar proveedor' : 'Nuevo proveedor' }}</h3>
+    <div class="form">
+      <label class="field full">Nombre<input v-model="s.editar.nombre" maxlength="80" required placeholder="Ej. Refrescos del Bajío"></label>
+      <label class="field">RFC<input v-model="s.editar.rfc" maxlength="13" placeholder="Opcional" style="text-transform:uppercase"></label>
+      <label class="field">Días de crédito<input v-model="s.editar.diasCredito" inputmode="numeric" placeholder="0 = contado"></label>
+      <label class="field">Contacto<input v-model="s.editar.contacto" maxlength="60" placeholder="Nombre del vendedor"></label>
+      <label class="field">Teléfono<input v-model="s.editar.telefono" maxlength="20" inputmode="tel"></label>
+      <label class="field full">Nota<input v-model="s.editar.nota" maxlength="200" placeholder="Ej. Pasa los martes"></label>
+      <label class="check full"><input type="checkbox" v-model="s.editar.activo"> Activo (aparece al registrar compras)</label>
+    </div>
+    <div v-if="s.editar.error" class="error">{{ s.editar.error }}</div>
+    <div class="acciones">
+      <button type="button" class="btn" @click="s.editar = null">Cancelar</button>
+      <button class="btn primary" :disabled="s.editar.enviando">{{ s.editar.enviando ? 'Guardando…' : 'Guardar' }}</button>
+    </div>
+  </form>
+</div>
+</pos-marco>
+</div>
+<script type="module" src="/js/admin/tienda/proveedores.js"></script>
+</body>
+</html>

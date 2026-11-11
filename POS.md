@@ -20,7 +20,10 @@ Todos los importes van en **centavos** (enteros): $25.50 se guarda como `2550`. 
 | `pos_turnos/{id}` | turno de un cajero | `cajeroId`, `cajeroNombre`, `fondoCent`, `estado` (`abierto`/`cerrado`), `apertura` (servidor), `aperturaLocal`; al cerrar: `cierre`, `cierreLocal`, `cerradoPor`, `contadoCent`, `esperadoEfectivoCent`, `diferenciaCent`, `ventas` (resumen por método), `conteo` (piezas por denominación), `nota` |
 | `pos_gastos/{id}` | gasto o sueldo | `fecha` (servidor), `fechaLocal`, `dia`, `mes`, `montoCent`, `categoria`, `descripcion`, `pago` (`caja`/`efectivo`/`transferencia`/`tarjeta`), `registradoPor`, `registradoNombre`, `estado` (`ok`/`cancelado`); si `pago` es `caja`: `turnoId` y `cajeroId` (el dueño del turno); sueldos: `personalId`, `personalNombre`, `periodo` |
 | `pos_personal/{id}` | persona con sueldo | `nombre`, `puesto`, `sueldoCent` (referencia), `periodicidad`, `activo` |
-| `pos_movimientos/{id}` | entrada, merma o ajuste | `productoId`, `tipo`, `cantidad` (+/−), `stockAntes`, `stockDespues`, `nota`, usuario y fecha |
+| `pos_movimientos/{id}` | entrada, merma o ajuste | `productoId`, `tipo` (`entrada`, `merma`, `ajuste`, `inicial`, `compra_cancelada`), `cantidad` (+/−), `stockAntes`, `stockDespues`, `nota`, usuario y fecha; las de una compra llevan `compraId` |
+| `pos_proveedores/{id}` | proveedor | `nombre`, `rfc`, `contacto`, `telefono`, `diasCredito` (0 = contado), `nota`, `activo` |
+| `pos_compras/{id}` | compra a un proveedor | `proveedorId`, `proveedorNombre`, `proveedorRfc`, `folio` (nota o folio fiscal), `nota`, `items[]` (`productoId`, `nombre`, `cantidad`, `costoCent` por pieza), `totalCent`, `fecha` (servidor), `fechaLocal`, `dia`, `mes`, `credito`, `vence` (día límite de pago), `pagadoCent`, `estado` (`pendiente`/`pagada`/`cancelada`), `registradoPor`, `registradoNombre` |
+| `pos_pagos_proveedor/{id}` | pago a un proveedor (contado o abono) | `compraId`, `proveedorId`, `proveedorNombre`, `folio`, `montoCent`, `pago` (`caja`/`efectivo`/`transferencia`/`tarjeta`), `fecha`, `fechaLocal`, `dia`, `mes`, `registradoPor`, `registradoNombre`, `estado` (`ok`/`cancelado`); si `pago` es `caja`: `turnoId` y `cajeroId` |
 
 Los productos no se borran: se desactivan, para que las ventas viejas sigan apuntando a ellos.
 
@@ -82,7 +85,9 @@ npm run recalcular -- --mes 2026-11 --corregir
    - ventas con tarjeta y transferencia, y canceladas aparte.
 4. **Cerrar turno:** guarda el corte en el turno y ya no se puede modificar. El admin lo ve en **Tienda → Cortes**.
 
-Las **salidas de efectivo** (gastos pagados con el dinero de la caja) se restan y las **cuotas de equipos y rentas** cobradas en efectivo durante el turno se suman: *debe haber = fondo + ventas en efectivo + cuotas/rentas en efectivo − salidas*. Por eso lo esperado puede quedar por debajo del fondo. Los cobros se guardan en `cobros` ([COBROS.md](COBROS.md)) y el corte guarda `cobros`, `cobrosCent` y `cobrosEfectivoCent` dentro de `ventas`.
+Las **salidas de efectivo** (gastos pagados con el dinero de la caja) se restan y las **cuotas de equipos y rentas** cobradas en efectivo durante el turno se suman: *debe haber = fondo + ventas en efectivo + cuotas/rentas en efectivo − salidas − pagos a proveedores del cajón*. Por eso lo esperado puede quedar por debajo del fondo. Los cobros se guardan en `cobros` ([COBROS.md](COBROS.md)) y el corte guarda `cobros`, `cobrosCent` y `cobrosEfectivoCent` dentro de `ventas`.
+
+Los pagos a proveedores del cajón (`pos_pagos_proveedor` con `pago: caja`) se guardan en el corte como `pagosProveedor` y `pagosProveedorCent`. El cajero cuenta con botones **+** y **−** por billete y moneda (o escribe el total).
 
 El cálculo está en `data/Pos.kt` (`CorteCaja`) con pruebas en `CorteCajaTest.kt`. Leer las ventas del turno cuesta 1 lectura por ticket, solo al hacer el corte.
 
@@ -99,6 +104,19 @@ Si una venta del turno se cancela **después** del corte, el corte guardado no c
 
 Cálculos en `data/Gastos.kt` (`ResumenGastos`), con pruebas en `GastosTest.kt`. La web `/admin/tienda` tiene las mismas pestañas **Cortes** y **Gastos** (con Personal) y los mismos números en Estadísticas: `resumenGastos` en `public/js/pos/pos-resumen.js` repite el cálculo, así que si cambias uno cambia el otro. Los turnos se abren y se cierran en la Caja (app o web `/admin/tienda/caja`).
 
+## Compras y proveedores
+
+App: **Tienda → Compras** y **Tienda → Proveedores** (`ui/tienda/ComprasScreen.kt`, `NuevaCompraDialog.kt`, `ProveedoresScreen.kt`, `data/ComprasRepository.kt`). Web: `/admin/tienda/compras` y `/admin/tienda/proveedores`. Solo admin.
+
+- **Registrar compra** (una transacción): la compra, la entrada de cada producto (sube `stock`, el `costoCent` del producto pasa a ser el de la compra y queda un movimiento `entrada` con `compraId`) y, si es de contado, su pago completo.
+- **A crédito:** nace `pendiente` con `pagadoCent: 0` y `vence` = fecha + días de crédito del proveedor (7 si no tiene). Cada **abono** crea un pago y suma a `pagadoCent` en la misma transacción; al completar el total queda `pagada`.
+- **Cuentas por pagar:** se calculan de las compras `pendiente` (pocas). No hay saldo guardado en el proveedor, así no se desajusta.
+- **Cancelar compra:** queda `cancelada`, resta el stock que entró (movimiento `compra_cancelada`), cancela sus pagos y va a la bitácora. El costo del producto no se regresa. Un corte ya cerrado no cambia.
+- **Cancelar un abono:** el pago queda `cancelado` y la compra vuelve a deber ese monto (bitácora).
+- **Gastos:** la mercancía para vender va en Compras, no en Gastos (la ganancia ya resta el costo de lo vendido). Gastos → Insumos lo avisa.
+- Cálculos puros duplicados: `data/Compras.kt` (`ComprasCalc`, pruebas `ComprasCalcTest`) y `public/js/admin/tienda/compras-calc.js` (pruebas `scripts/compras.test.mjs`, mismos casos). **Si cambias uno, cambia el otro.**
+- Costo: abrir Compras = compras del mes + compras pendientes + proveedores. Registrar una compra = 1 lectura y 2 escrituras por producto, más 1 o 2.
+
 ## Reglas (`firestore.rules`)
 
 - El catálogo lo leen admin y cajero; solo el admin lo edita. La caja solo puede **bajar** el stock.
@@ -106,6 +124,7 @@ Cálculos en `data/Gastos.kt` (`ResumenGastos`), con pruebas en `GastosTest.kt`.
 - Los resúmenes los lee solo el admin. Las ventas las lee el admin, y cada cajero solo las suyas (para su corte). Nadie borra ventas; el admin solo las cancela.
 - Gastos: el admin registra cualquiera. El cajero solo salidas del cajón de **su** turno abierto, nunca sueldos ni renta. Un gasto del cajón debe apuntar a un turno abierto y a su cajero. Solo el admin cancela y nadie borra. `pos_personal` es solo del admin.
 - Turnos: cada cajero abre y cierra solo los suyos, con `apertura`/`cierre` del servidor y `diferenciaCent` igual a contado − esperado. Un turno cerrado no cambia y nadie los borra.
+- Compras y proveedores: solo el admin. Una compra a crédito nace `pendiente` sin pagos y una de contado `pagada` completa; `vence` no puede ser antes de la compra; el proveedor debe existir. Al abonar, `pagadoCent` no pasa del total y el estado tiene que corresponder. Una compra cancelada ya no cambia. Un pago debe ser del mismo proveedor que su compra (que no esté cancelada) y, si es del cajón, de un turno abierto y su cajero, que puede leerlo para su corte. Nada se borra.
 - Pruebas: `cd pruebas-reglas && npm test`. La UI de cobrar y del corte tiene pruebas en `CajaUiTest.kt`.
 
 ## Sin conexión

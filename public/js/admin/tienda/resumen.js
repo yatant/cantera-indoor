@@ -162,7 +162,7 @@ export const aLista = (mapa, orden) =>
 // ---------- Gastos (mismas categorías que data/Gastos.kt en la app) ----------
 
 export const CATEGORIAS_GASTO = {
-    insumos: 'Insumos y compras', arbitraje: 'Arbitraje', limpieza: 'Limpieza', mantenimiento: 'Mantenimiento',
+    insumos: 'Insumos', arbitraje: 'Arbitraje', limpieza: 'Limpieza', mantenimiento: 'Mantenimiento',
     servicios: 'Luz, agua e internet', sueldos: 'Sueldos', renta: 'Renta', otros: 'Otros',
 };
 export const PAGOS_GASTO = { transferencia: 'Transferencia', efectivo: 'Efectivo aparte', tarjeta: 'Tarjeta', caja: 'Del cajón' };

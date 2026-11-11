@@ -335,13 +335,15 @@ fun turnoFrom(id: String, d: Map<String, Any?>): Turno {
                 cobros = it["cobros"].aLong().toInt(),
                 cobrosCent = it["cobrosCent"].aLong(),
                 cobrosEfectivoCent = it["cobrosEfectivoCent"].aLong(),
+                pagosProveedor = it["pagosProveedor"].aLong().toInt(),
+                pagosProveedorCent = it["pagosProveedorCent"].aLong(),
             )
         },
         nota = d["nota"] as? String ?: "",
     )
 }
 
-/** Cálculo del corte de caja a partir de las ventas, los cobros (cuotas y rentas) y las salidas del turno. */
+/** Cálculo del corte de caja a partir de las ventas, los cobros (cuotas y rentas), las salidas y los pagos a proveedores del turno. */
 object CorteCaja {
 
     data class Corte(
@@ -361,9 +363,12 @@ object CorteCaja {
         val cobrosCent: Long = 0,
         /** De esos cobros, lo que se recibió en efectivo (entra al cajón). */
         val cobrosEfectivoCent: Long = 0,
+        /** Pagos a proveedores (compras) hechos con el efectivo de la caja durante el turno. */
+        val pagosProveedor: Int = 0,
+        val pagosProveedorCent: Long = 0,
     ) {
         /** Lo que debe haber en el cajón: el fondo más lo cobrado en efectivo, menos lo que se pagó de ahí. */
-        val esperadoEfectivoCent get() = fondoCent + efectivoCent + cobrosEfectivoCent - salidasCent
+        val esperadoEfectivoCent get() = fondoCent + efectivoCent + cobrosEfectivoCent - salidasCent - pagosProveedorCent
 
         /** Positivo: sobra dinero. Negativo: falta. */
         fun diferencia(contadoCent: Long) = contadoCent - esperadoEfectivoCent
@@ -374,6 +379,7 @@ object CorteCaja {
             "canceladas" to canceladas, "canceladasCent" to canceladasCent,
             "salidas" to salidas, "salidasCent" to salidasCent,
             "cobros" to cobros, "cobrosCent" to cobrosCent, "cobrosEfectivoCent" to cobrosEfectivoCent,
+            "pagosProveedor" to pagosProveedor, "pagosProveedorCent" to pagosProveedorCent,
         )
     }
 
@@ -387,7 +393,9 @@ object CorteCaja {
         ventas: List<VentaGuardada>,
         gastos: List<Gasto> = emptyList(),
         cobros: List<Cobro> = emptyList(),
+        pagosProveedor: List<PagoProveedor> = emptyList(),
     ): Corte {
+        val prov = ComprasCalc.pagosDelCajon(pagosProveedor)
         val cobrosOk = cobros.filterNot { it.cancelado }
         val ok = ventas.filterNot { it.cancelada }
         val salidas = gastos.filter { !it.cancelado && it.pago == PagoGasto.Caja }
@@ -407,6 +415,8 @@ object CorteCaja {
             cobros = cobrosOk.size,
             cobrosCent = cobrosOk.sumOf { it.montoCent },
             cobrosEfectivoCent = cobrosOk.filter { it.metodo == MetodoPago.Efectivo.value }.sumOf { it.montoCent },
+            pagosProveedor = prov.size,
+            pagosProveedorCent = prov.sumOf { it.montoCent },
         )
     }
 
@@ -422,6 +432,8 @@ enum class TipoMovimiento(val value: String, val label: String) {
     Merma("merma", "Merma"),
     Ajuste("ajuste", "Ajuste"),
     Inicial("inicial", "Inicial"),
+    /** Una compra cancelada regresa el stock que había entrado. */
+    CompraCancelada("compra_cancelada", "Compra cancelada"),
     ;
 
     companion object {

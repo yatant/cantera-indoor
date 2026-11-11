@@ -56,7 +56,7 @@
           <tr v-for="m in s.inventario.movimientos" :key="m.id">
             <td class="faint" style="white-space:nowrap">{{ m.fecha?.toDate?.().toLocaleString('es-MX', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) || '…' }}</td>
             <td>{{ m.nombre }}</td>
-            <td>{{ { entrada: 'Entrada', merma: 'Merma', ajuste: 'Ajuste', inicial: 'Inicial' }[m.tipo] || m.tipo }}</td>
+            <td>{{ { entrada: 'Entrada', merma: 'Merma', ajuste: 'Ajuste', inicial: 'Inicial', compra_cancelada: 'Compra cancelada' }[m.tipo] || m.tipo }}</td>
             <td class="r"><b>{{ m.cantidad > 0 ? '+' : '' }}{{ m.cantidad }}</b></td>
             <td class="r opc faint">{{ m.stockAntes }} → {{ m.stockDespues }}</td>
             <td class="opc faint">{{ m.nota }} <span v-if="m.usuarioNombre">· {{ m.usuarioNombre }}</span></td>
@@ -73,6 +73,7 @@
       <label class="field">{{ s.inventario.dialogo.tipo === 'ajuste' ? 'Stock contado' : s.inventario.dialogo.tipo === 'entrada' ? 'Piezas que entran' : 'Piezas perdidas' }}
         <input v-model="s.inventario.dialogo.cantidad" inputmode="numeric" required></label>
       <label v-if="s.inventario.dialogo.tipo === 'entrada'" class="field">Costo por pieza<input v-model="s.inventario.dialogo.costo" inputmode="decimal" placeholder="Igual"></label>
+      <p v-if="s.inventario.dialogo.tipo === 'entrada'" class="faint full" style="margin:0">¿Te lo surtió un proveedor? Mejor regístralo en <a href="/admin/tienda/compras">Compras</a>: así queda lo que se le pagó o se le debe.</p>
       <label class="field full">Nota<input v-model="s.inventario.dialogo.nota" maxlength="120" :placeholder="s.inventario.dialogo.tipo === 'entrada' ? 'Proveedor, factura…' : s.inventario.dialogo.tipo === 'merma' ? 'Caducado, roto…' : 'Conteo de fin de mes…'"></label>
     </div>
     <div v-if="s.inventario.dialogo.error" class="error">{{ s.inventario.dialogo.error }}</div>

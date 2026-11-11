@@ -119,7 +119,7 @@ fun GastosContenido(
             when {
                 lista == null -> item { LoadingBox(Modifier.padding(32.dp), "Cargando gastos…") }
                 lista.isEmpty() -> item {
-                    EmptyState(Icons.Default.Payments, "Sin gastos este mes", subtitle = "Registra renta, servicios, sueldos o compras con «Nuevo gasto». Las salidas de la caja aparecen aquí solas.")
+                    EmptyState(Icons.Default.Payments, "Sin gastos este mes", subtitle = "Registra renta, servicios, insumos o sueldos con «Nuevo gasto». La mercancía para vender va en Compras. Las salidas de la caja aparecen aquí solas.")
                 }
                 else -> {
                     item { ResumenMes(state) }
@@ -249,6 +249,12 @@ private fun GastoDialog(state: GastosUiState, onRegistrar: (FormGasto) -> Unit, 
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     CategoriaGasto.entries.forEach { c -> ChipFiltro(selected = categoria == c, onClick = { categoria = c }, label = { Text(c.label) }) }
+                }
+                if (categoria == CategoriaGasto.Insumos) {
+                    Text(
+                        "Insumos son cosas que se usan (hielo, vasos, servilletas, balones). La mercancía para vender (refrescos, botanas, dulces) va en la pestaña Compras: si se pone aquí, la ganancia la resta dos veces.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
                 if (sueldo) {
                     Text("¿A quién?", style = MaterialTheme.typography.labelMedium)

@@ -478,8 +478,8 @@
         <h3>Corte de caja (al terminar tu turno)</h3>
         <ol>
           <li>Toca <span class="ui">Corte</span>, arriba del buscador.</li>
-          <li>Cuenta <b>todo</b> el efectivo del cajón, incluido el fondo: escribe cuántos billetes y monedas hay de cada uno, o el total en <span class="ui">O escribe el total contado</span>.</li>
-          <li>Toca <span class="ui">Ver diferencia</span>. La app muestra cuánto <b>debía haber</b> (fondo + ventas en efectivo del turno − salidas) y si <b>cuadra</b>, <b>sobra</b> o <b>falta</b>. También verás lo cobrado con tarjeta y transferencia.</li>
+          <li>Cuenta <b>todo</b> el efectivo del cajón, incluido el fondo: con los botones <b>+</b> y <b>−</b> de cada billete y moneda marca cuántos hay (al lado ves cuánto suman), o escribe el total en <span class="ui">O escribe el total contado</span>.</li>
+          <li>Toca <span class="ui">Ver diferencia</span>. La app muestra cuánto <b>debía haber</b> (fondo + ventas y cuotas en efectivo del turno − salidas − pagos a proveedores del cajón) y si <b>cuadra</b>, <b>sobra</b> o <b>falta</b>. También verás lo cobrado con tarjeta y transferencia.</li>
           <li>Si no cuadra, puedes <span class="ui">Volver a contar</span> o escribir una nota con el motivo.</li>
           <li>Toca <span class="ui">Cerrar turno</span>. El corte queda guardado para el administrador en <span class="ui">Tienda → Cortes</span>.</li>
         </ol>
@@ -492,7 +492,7 @@
 
       <!-- ================= Tienda admin ================= -->
       <section class="card sec" id="tienda" data-roles="admin" data-titulo="Tienda: ventas e inventario">
-        <h2><i class="fa-solid fa-store"></i> Tienda: estadísticas, ventas e inventario</h2>
+        <h2><i class="fa-solid fa-store"></i> Tienda: estadísticas, ventas, inventario y compras</h2>
         <p class="donde">App → Tienda · también en la web <span class="ui">/admin</span></p>
         <figure class="demo">
           <div class="tel">
@@ -542,10 +542,19 @@
         </ol>
         <h3>Inventario</h3>
         <ul>
-          <li><b>Entrada:</b> piezas que llegan (proveedor, factura…).</li>
+          <li><b>Entrada:</b> piezas que llegan sin pasar por un proveedor. Lo que te surte un proveedor regístralo mejor en <b>Compras</b>.</li>
           <li><b>Merma:</b> piezas perdidas (caducado, roto…).</li>
           <li><b>Ajuste de stock:</b> corrige al contar físicamente (conteo de fin de mes).</li>
           <li><span class="ui">Solo stock bajo</span> muestra lo que está por debajo del mínimo.</li>
+        </ul>
+        <h3>Compras y proveedores</h3>
+        <ul>
+          <li><span class="ui">Proveedores</span>: da de alta a quien te surte (refrescos, botanas, dulces…) con su contacto, teléfono, RFC (opcional) y <b>días de crédito</b>. Al tocarlo ves cuánto se le debe. No se borran: se desactivan.</li>
+          <li><span class="ui">Compras → Nueva compra</span>: elige el proveedor, la fecha y el folio de la nota o factura. Busca o escanea cada producto y pon las piezas y el <b>costo por pieza</b>. Al registrarla <b>sube el stock</b> y se actualiza el costo de cada producto (así la ganancia sale bien).</li>
+          <li><b>De contado</b>: elige cómo se pagó. Si salió <b>del cajón</b>, elige el turno abierto y se resta en su corte.</li>
+          <li><b>A crédito</b>: se queda debiendo hasta la fecha límite (se calcula con los días de crédito del proveedor). Arriba ves <b>Por pagar</b>, lo <b>vencido</b> y lo que vence en 7 días; toca <span class="ui">Abonar</span> cuando le pagues, en uno o varios pagos.</li>
+          <li>Una compra mal registrada no se borra: ábrela y toca <span class="ui">Cancelar compra</span>. Se resta del stock lo que había entrado y se cancelan sus pagos. Un abono equivocado también se puede cancelar.</li>
+          <li>La mercancía para vender <b>no</b> se registra en Gastos: la ganancia ya resta el costo de lo vendido. En Gastos → Insumos van las cosas que se usan (hielo, vasos, balones…).</li>
         </ul>
         <h3>Cortes</h3>
         <ul>
@@ -560,7 +569,7 @@
           <li>Un gasto mal registrado no se borra: tócalo y elige <span class="ui">Cancelar</span>.</li>
           <li>En <b>Estadísticas</b> verás los <b>Gastos</b>, la <b>Ganancia real</b> (ventas − costo de lo vendido − gastos) y los gastos por categoría.</li>
         </ul>
-        <div class="tip"><i class="fa-solid fa-laptop"></i><span><b>Web /admin</b> <span class="plat"><i class="fa-solid fa-globe"></i> web</span>: entra a <b>cantera-indoor.web.app/pos</b> desde una computadora con tu cuenta de administrador. Tiene las mismas pestañas: Estadísticas, Ventas, Cortes, Gastos (con Personal), Catálogo e Inventario. Cómoda para capturar productos y revisar números en pantalla grande.</span></div>
+        <div class="tip"><i class="fa-solid fa-laptop"></i><span><b>Web /admin</b> <span class="plat"><i class="fa-solid fa-globe"></i> web</span>: entra a <b>cantera-indoor.web.app/pos</b> desde una computadora con tu cuenta de administrador. Tiene las mismas pestañas: Estadísticas, Ventas, Cortes, Gastos (con Personal), Catálogo, Inventario, Compras y Proveedores. Cómoda para capturar productos y revisar números en pantalla grande.</span></div>
         <p>Para dar de alta a un cajero, ve a <a href="#cuenta">Cuenta → Usuarios</a>.</p>
       </section>
 

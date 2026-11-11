@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -151,13 +152,25 @@ class CajaUiTest {
     @Test
     fun `contando por billetes muestra cuanto falta y guarda las piezas`() {
         abrirCorte()
-        campo(dinero(50_000).removeSuffix(".00")).performTextInput("1")
-        campo(dinero(5_000).removeSuffix(".00")).performTextInput("1")
+        val agregar500 = compose.onNodeWithContentDescription("Agregar una de ${etiquetaDenominacion(50_000)}").performScrollTo()
+        agregar500.performClick(); agregar500.performClick()
+        compose.onNodeWithContentDescription("Quitar una de ${etiquetaDenominacion(50_000)}").performScrollTo().performClick() // 2 − 1 = 1
+        compose.onNodeWithContentDescription("Agregar una de ${etiquetaDenominacion(5_000)}").performScrollTo().performClick()
         compose.onNodeWithText(dinero(55_000)).performScrollTo().assertIsDisplayed() // efectivo contado
         compose.onNodeWithText("Ver diferencia").performClick()
         compose.onNodeWithText("Faltan ${dinero(1_550)}").assertIsDisplayed()
         compose.onNodeWithText("Cerrar turno").performClick()
         assertEquals(Cierre(55_000, mapOf(50_000L to 1L, 5_000L to 1L), ""), cierre)
+    }
+
+    @Test
+    fun `el boton menos no baja de cero`() {
+        abrirCorte()
+        compose.onNodeWithContentDescription("Quitar una de ${etiquetaDenominacion(10_000)}").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Agregar una de ${etiquetaDenominacion(10_000)}").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("${etiquetaDenominacion(10_000)}: 1").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Quitar una de ${etiquetaDenominacion(10_000)}").assertIsEnabled().performClick()
+        compose.onNodeWithContentDescription("Quitar una de ${etiquetaDenominacion(10_000)}").assertIsNotEnabled()
     }
 
     @Test

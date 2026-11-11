@@ -326,7 +326,14 @@ h2.sec { font-size: 13px; font-weight: 800; letter-spacing: .1em; text-transform
 .total-ticket b { font-family: var(--display); font-size: 30px; color: var(--text); }
 .cobrar { height: 52px; font-size: 17px; width: 100%; }
 .cambio { font-family: var(--display); font-weight: 800; font-size: 28px; margin-top: 10px; }
-.denominaciones { display: grid; grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 10px; }
+.denominaciones { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+.denominacion { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 6px 6px 12px; border: 1px solid var(--border); border-radius: 12px; }
+.denominacion.con { border-color: var(--primary); }
+.denominacion .den { font-weight: 700; font-size: 14px; }
+.denominacion .contador { display: flex; align-items: center; gap: 2px; }
+.denominacion .contador b { min-width: 28px; text-align: center; font-variant-numeric: tabular-nums; font-size: 16px; }
+.denominacion .icon-btn { width: 36px; height: 36px; border: 1px solid var(--border); border-radius: 10px; }
+.denominacion .icon-btn:disabled { opacity: .35; cursor: default; }
 .corte-filas { display: grid; gap: 2px; font-size: 14px; }
 .corte-filas div { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--border); }
 .corte-filas .fuerte { font-size: 16px; font-weight: 800; }
@@ -346,3 +353,24 @@ h2.sec { font-size: 13px; font-weight: 800; letter-spacing: .1em; text-transform
 .compartir-jornada .vista-imagen img { width: 100%; display: block; }
 .compartir-jornada textarea { font: 400 13px/1.45 var(--font); resize: vertical; width: 100%; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text); padding: 10px 12px; outline: none; }
 .compartir-jornada .acciones { flex-wrap: wrap; }
+
+/* ---------- Compras (tienda/compras) ---------- */
+.modal.ancho { width: min(760px, 100%); }
+.estado-corte.aviso { color: var(--gold); }
+.sugerencias { border: 1px solid var(--border); border-radius: 10px; margin-top: 6px; overflow: hidden; }
+.sugerencias button { display: flex; justify-content: space-between; gap: 12px; width: 100%; padding: 9px 12px; border: 0; border-bottom: 1px solid var(--border); background: var(--surface); text-align: left; font-size: 14px; color: var(--text); }
+.sugerencias button:last-child { border-bottom: 0; }
+.sugerencias button:hover, .sugerencias button:focus-visible { background: var(--surface-2); }
+.renglones { width: 100%; border-collapse: collapse; margin-top: 4px; }
+.renglones th { font-size: 12px; font-weight: 700; color: var(--text-3); text-align: left; padding: 4px 6px; }
+.renglones td { padding: 4px 6px; vertical-align: middle; border-top: 1px solid var(--border); }
+.renglones .input { width: 100%; min-width: 0; }
+.renglones .num { width: 84px; }
+.renglones .r { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.total-compra { display: flex; justify-content: flex-end; gap: 10px; align-items: baseline; margin-top: 8px; font-weight: 700; }
+.total-compra b { font-family: var(--display); font-size: 26px; font-weight: 800; }
+@media (max-width: 560px) { .renglones .num { width: 64px; } .renglones .opc { display: none; } }
+.aviso-compras { margin: 0; padding: 10px 12px; border-radius: 10px; font-size: 13px; background: color-mix(in srgb, var(--gold) 14%, transparent); color: var(--text-2); }
+.aviso-compras a { font-weight: 700; }
+.field .search { flex: none; max-width: none; }
+.field .search input { padding-left: 40px; }

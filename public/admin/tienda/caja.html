@@ -103,7 +103,14 @@
         <p class="muted" style="margin-top:-6px">Cuenta el efectivo del cajón. Verás lo que debía haber después de contar.</p>
         <div class="seg" style="margin-bottom:12px"><button :class="{ on: s.corte.porPiezas }" @click="s.corte.porPiezas = true">Por billetes y monedas</button><button :class="{ on: !s.corte.porPiezas }" @click="s.corte.porPiezas = false">Solo el total</button></div>
         <div v-if="s.corte.porPiezas" class="denominaciones">
-          <label v-for="d in DENOMINACIONES" :key="d" class="field">{{ denom(d) }}<input v-model="s.corte.conteo[d]" inputmode="numeric" placeholder="0"></label>
+          <div v-for="d in DENOMINACIONES" :key="d" class="denominacion" :class="{ con: piezasDe(d) }">
+            <span class="den">{{ denom(d) }}</span>
+            <div class="contador">
+              <button type="button" class="icon-btn" :aria-label="'Quitar una de ' + denom(d)" :disabled="!piezasDe(d)" @click="sumarPieza(d, -1)"><i class="fa-solid fa-minus"></i></button>
+              <b aria-live="polite">{{ piezasDe(d) }}</b>
+              <button type="button" class="icon-btn" :aria-label="'Agregar una de ' + denom(d)" @click="sumarPieza(d, 1)"><i class="fa-solid fa-plus"></i></button>
+            </div>
+          </div>
         </div>
         <label v-else class="field">Efectivo contado<input v-model="s.corte.total" inputmode="decimal" v-foco></label>
         <div class="total-ticket"><span>Contado</span><b>{{ dinero(contado || 0) }}</b></div>
@@ -115,6 +122,7 @@
           <div><span>Ventas en efectivo ({{ s.corte.datos.tickets }} tickets en total)</span><b>+ {{ dinero(s.corte.datos.efectivoCent) }}</b></div>
           <div v-if="s.corte.datos.cobros"><span>Cuotas y rentas en efectivo</span><b>+ {{ dinero(s.corte.datos.cobrosEfectivoCent) }}</b></div>
           <div v-if="s.corte.datos.salidas"><span>Salidas ({{ s.corte.datos.salidas }})</span><b>− {{ dinero(s.corte.datos.salidasCent) }}</b></div>
+          <div v-if="s.corte.datos.pagosProveedor"><span>Pagos a proveedores ({{ s.corte.datos.pagosProveedor }})</span><b>− {{ dinero(s.corte.datos.pagosProveedorCent) }}</b></div>
           <div class="fuerte"><span>Debe haber</span><b>{{ dinero(s.corte.datos.esperadoEfectivoCent) }}</b></div>
           <div class="fuerte"><span>Contado</span><b>{{ dinero(contado) }}</b></div>
           <div class="fuerte"><span>Diferencia</span><b :class="contado - s.corte.datos.esperadoEfectivoCent === 0 ? 'ok-txt' : contado > s.corte.datos.esperadoEfectivoCent ? '' : 'bajo'">{{ contado - s.corte.datos.esperadoEfectivoCent === 0 ? 'Cuadra' : (contado > s.corte.datos.esperadoEfectivoCent ? 'Sobran ' : 'Faltan ') + dinero(Math.abs(contado - s.corte.datos.esperadoEfectivoCent)) }}</b></div>

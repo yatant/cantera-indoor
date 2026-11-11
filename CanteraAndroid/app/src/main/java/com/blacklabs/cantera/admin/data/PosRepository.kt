@@ -346,7 +346,7 @@ class PosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
             val antes = snap.getLong("stock") ?: 0
             val delta = when (tipo) {
                 TipoMovimiento.Entrada, TipoMovimiento.Inicial -> cantidad
-                TipoMovimiento.Merma -> -cantidad
+                TipoMovimiento.Merma, TipoMovimiento.CompraCancelada -> -cantidad
                 TipoMovimiento.Ajuste -> cantidad - antes
             }
             if (delta == 0L) error("El stock ya es $antes; no hay nada que ajustar")

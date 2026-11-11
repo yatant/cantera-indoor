@@ -1,5 +1,6 @@
 package com.blacklabs.cantera.admin.ui.caja
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,13 +16,17 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -34,6 +39,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -98,7 +105,7 @@ internal fun CorteDialog(
     onDismiss: () -> Unit,
 ) {
     val turno = state.turno ?: return
-    val conteo = remember { mutableStateMapOf<Long, String>() }
+    val conteo = remember { mutableStateMapOf<Long, Long>() }
     var totalManual by rememberSaveable { mutableStateOf("") }
     var nota by rememberSaveable { mutableStateOf("") }
     var verResultado by rememberSaveable { mutableStateOf(false) }
@@ -108,7 +115,7 @@ internal fun CorteDialog(
     val scroll = rememberScrollState()
     LaunchedEffect(verResultado) { scroll.scrollTo(0) }
 
-    val piezas = conteo.mapValues { it.value.toLongOrNull() ?: 0 }.filterValues { it > 0 }
+    val piezas = conteo.filterValues { it > 0 }
     val totalPiezas = CorteCaja.totalConteo(piezas)
     val manualCent = parseCentavos(totalManual)
     val contadoCent = if (totalManual.isNotBlank()) manualCent else totalPiezas
@@ -125,22 +132,15 @@ internal fun CorteDialog(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    CorteCaja.DENOMINACIONES.chunked(2).forEach { par ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            par.forEach { d ->
-                                OutlinedTextField(
-                                    value = conteo[d].orEmpty(),
-                                    onValueChange = { v -> conteo[d] = v.filter { it.isDigit() }.take(5) },
-                                    label = { Text(dinero(d).removeSuffix(".00")) },
-                                    placeholder = { Text("0") },
-                                    singleLine = true,
-                                    enabled = totalManual.isBlank(),
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                            if (par.size == 1) Spacer(Modifier.weight(1f))
-                        }
+                    // Un billete o moneda por renglón: con dos por renglón no cabía su valor junto a los botones
+                    CorteCaja.DENOMINACIONES.forEach { d ->
+                        ContadorPiezas(
+                            valorCent = d,
+                            piezas = conteo[d] ?: 0,
+                            onCambiar = { n -> conteo[d] = n },
+                            habilitado = totalManual.isBlank(),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     }
                     OutlinedTextField(
                         value = totalManual,
@@ -178,6 +178,7 @@ internal fun CorteDialog(
                         Fila("+ Ventas en efectivo", dinero(corte.efectivoCent))
                         if (corte.cobrosEfectivoCent > 0) Fila("+ Cuotas y rentas en efectivo", dinero(corte.cobrosEfectivoCent))
                         if (corte.salidas > 0) Fila("− Salidas de efectivo (${corte.salidas})", dinero(corte.salidasCent))
+                        if (corte.pagosProveedor > 0) Fila("− Pagos a proveedores (${corte.pagosProveedor})", dinero(corte.pagosProveedorCent))
                         Fila("= Debe haber", dinero(corte.esperadoEfectivoCent), fuerte = true)
                         Fila("Contado", dinero(contadoCent), fuerte = true)
                         HorizontalDivider()
@@ -216,6 +217,39 @@ internal fun CorteDialog(
             else TextButton(onClick = onDismiss) { Text("Cancelar") }
         },
     )
+}
+
+/** "$500", "$1", "50¢" para el conteo del cajón. */
+internal fun etiquetaDenominacion(d: Long) = if (d < 100) "${d}¢" else dinero(d).removeSuffix(".00")
+
+/** Piezas de un billete o moneda con botones − y + (sin teclado), y cuánto suman. */
+@Composable
+private fun ContadorPiezas(valorCent: Long, piezas: Long, onCambiar: (Long) -> Unit, habilitado: Boolean, modifier: Modifier = Modifier) {
+    val c = MaterialTheme.colorScheme
+    val etiqueta = etiquetaDenominacion(valorCent)
+    OutlinedCard(
+        modifier = modifier,
+        border = BorderStroke(1.dp, if (piezas > 0 && habilitado) c.primary else c.outlineVariant),
+    ) {
+        Row(Modifier.padding(start = 16.dp, end = 4.dp).height(52.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(etiqueta, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), maxLines = 1)
+            if (piezas > 0) {
+                Text(dinero(piezas * valorCent), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, modifier = Modifier.padding(end = 8.dp))
+            }
+            IconButton(onClick = { onCambiar((piezas - 1).coerceAtLeast(0)) }, enabled = habilitado && piezas > 0, modifier = Modifier.size(40.dp)) {
+                Icon(Icons.Default.Remove, "Quitar una de $etiqueta")
+            }
+            Text(
+                piezas.toString(),
+                style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.widthIn(min = 24.dp).semantics { contentDescription = "$etiqueta: $piezas" },
+            )
+            IconButton(onClick = { onCambiar(piezas + 1) }, enabled = habilitado, modifier = Modifier.size(40.dp)) {
+                Icon(Icons.Default.Add, "Agregar una de $etiqueta")
+            }
+        }
+    }
 }
 
 /** Gasto pagado con el efectivo de la caja. Se resta de lo que debe haber en el corte. */

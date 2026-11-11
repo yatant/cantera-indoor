@@ -21,7 +21,7 @@
 <pos-marco>
   <section>
     <div class="page-head">
-      <div><h1>Gastos</h1><p>Renta, servicios, compras y sueldos. Las salidas de efectivo de la caja aparecen aquí solas.</p></div>
+      <div><h1>Gastos</h1><p>Renta, servicios, insumos y sueldos. Las salidas de efectivo de la caja aparecen aquí solas. La mercancía para vender va en Compras.</p></div>
       <div class="toolbar" style="margin:0">
         <label class="field" style="flex:0 0 170px">Mes<input type="month" v-model="s.gastos.mes" :max="mesActual"></label>
         <button class="btn" style="align-self:flex-end" @click="s.gastos.verPersonal = true"><i class="fa-solid fa-users"></i> Personal</button>
@@ -30,7 +30,7 @@
     </div>
     <div v-if="s.gastos.lista === null" class="spinner"></div>
     <template v-else>
-      <div v-if="!s.gastos.lista.length" class="card empty"><i class="fa-solid fa-money-bill-wave"></i><h3>Sin gastos este mes</h3><p>Registra renta, servicios, sueldos o compras con «Nuevo gasto».</p></div>
+      <div v-if="!s.gastos.lista.length" class="card empty"><i class="fa-solid fa-money-bill-wave"></i><h3>Sin gastos este mes</h3><p>Registra renta, servicios, insumos o sueldos con «Nuevo gasto».</p></div>
       <div v-else class="grid2" style="margin-top:0">
         <div class="card panel">
           <h2 class="sec">Total del mes</h2>
@@ -77,6 +77,7 @@
       <div class="field full">Categoría
         <div class="chips"><button type="button" v-for="(nom, id) in CATEGORIAS_GASTO" :key="id" :class="{ on: s.gastos.nuevo.categoria === id }" @click="s.gastos.nuevo.categoria = id">{{ nom }}</button></div>
       </div>
+      <p v-if="s.gastos.nuevo.categoria === 'insumos'" class="aviso-compras full"><i class="fa-solid fa-circle-info"></i> Insumos son cosas que se usan (hielo, vasos, servilletas, balones). La mercancía para vender (refrescos, botanas, dulces) se registra en <a href="/admin/tienda/compras">Compras</a>: si se pone aquí, la ganancia la resta dos veces.</p>
       <template v-if="s.gastos.nuevo.categoria === 'sueldos'">
         <div class="field full">¿A quién?
           <div v-if="!personalActivo.length" class="error" style="margin:0">Primero da de alta al personal con el botón «Personal».</div>

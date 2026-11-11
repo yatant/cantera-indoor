@@ -91,6 +91,7 @@ class CajaViewModel(
     private val usuario: Usuario,
     private val repo: PosRepository = PosRepository.instance,
     private val cobrosRepo: com.blacklabs.cantera.admin.data.CobrosRepository = com.blacklabs.cantera.admin.data.CobrosRepository.instance,
+    private val comprasRepo: com.blacklabs.cantera.admin.data.ComprasRepository = com.blacklabs.cantera.admin.data.ComprasRepository.instance,
 ) : ViewModel() {
     private val _state = MutableStateFlow(CajaUiState())
     val state = _state.asStateFlow()
@@ -220,6 +221,7 @@ class CajaViewModel(
                     repo.ventasDelTurno(t.id, usuario.uid),
                     repo.leerSalidasDelTurno(t.id, usuario.uid),
                     cobrosRepo.cobrosDelTurno(t.id, usuario.uid),
+                    comprasRepo.pagosDelTurno(t.id, usuario.uid),
                 )
             }
                 .onSuccess { c -> _state.update { it.copy(corte = c, calculandoCorte = false) } }

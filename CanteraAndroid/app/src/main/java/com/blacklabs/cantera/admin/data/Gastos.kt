@@ -8,7 +8,7 @@ import java.time.LocalDateTime
 
 /** [soloAdmin]: el cajero no puede registrarla como salida de caja (para que nadie se pague a sí mismo). */
 enum class CategoriaGasto(val value: String, val label: String, val soloAdmin: Boolean = false) {
-    Insumos("insumos", "Insumos y compras"),
+    Insumos("insumos", "Insumos"),
     Arbitraje("arbitraje", "Arbitraje"),
     Limpieza("limpieza", "Limpieza"),
     Mantenimiento("mantenimiento", "Mantenimiento"),

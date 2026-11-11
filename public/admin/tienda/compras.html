@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Compras · Cantera Panel</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="/icons/icono.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
+  <link rel="stylesheet" href="/css/cantera.css">
+  <link rel="stylesheet" href="/css/admin.css">
+  <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
+  <script>try { var t = localStorage.getItem('tema'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+</head>
+<body>
+<div id="app" v-cloak>
+<pos-marco>
+  <section>
+    <div class="page-head">
+      <div><h1>Compras</h1><p>Mercancía que se compra a los proveedores. Al registrarla sube el stock y se actualiza el costo de cada producto.</p></div>
+      <div class="toolbar" style="margin:0">
+        <label class="field" style="flex:0 0 170px">Mes<input type="month" v-model="s.mes" :max="mesActual"></label>
+        <button class="btn primary" style="align-self:flex-end" @click="abrirNueva"><i class="fa-solid fa-plus"></i> Nueva compra</button>
+      </div>
+    </div>
+
+    <div class="kpis">
+      <div class="card kpi"><div class="faint">Por pagar</div><div class="valor">{{ dinero(porPagar.totalCent) }}</div>
+        <div class="vs">{{ porPagar.compras.length }} {{ porPagar.compras.length === 1 ? 'compra' : 'compras' }} a crédito</div></div>
+      <div class="card kpi"><div class="faint">Vencido</div><div class="valor" :class="{ 'estado-corte falta': porPagar.vencidoCent }">{{ dinero(porPagar.vencidoCent) }}</div>
+        <div class="vs">{{ dinero(porPagar.semanaCent) }} vence en 7 días</div></div>
+      <div class="card kpi"><div class="faint">Comprado en el mes</div><div class="valor">{{ dinero(resumenMes.totalCent) }}</div>
+        <div class="vs">{{ resumenMes.compras }} {{ resumenMes.compras === 1 ? 'compra' : 'compras' }} · {{ resumenMes.piezas }} piezas</div></div>
+    </div>
+
+    <template v-if="porPagar.compras.length">
+      <h2 class="sec" style="margin-top:28px">Cuentas por pagar</h2>
+      <div class="card tabla-wrap">
+        <table class="tabla">
+          <thead><tr><th>Proveedor</th><th class="opc">Compra</th><th>Vence</th><th class="r">Debe</th><th></th></tr></thead>
+          <tbody>
+            <tr v-for="c in porPagar.compras" :key="c.id" class="click" @click="verDetalle(c)">
+              <td><b>{{ c.proveedorNombre }}</b><div class="faint" style="font-size:12px">{{ c.folio || 'Sin folio' }}</div></td>
+              <td class="opc">{{ fecha(c.dia) }}<div class="faint" style="font-size:12px">total {{ dinero(c.totalCent) }}</div></td>
+              <td>{{ fecha(c.vence) }}<div class="estado-corte" style="font-size:12px" :class="vencimiento(c).clase">{{ vencimiento(c).txt }}</div></td>
+              <td class="r total"><b>{{ dinero(c.saldoCent) }}</b></td>
+              <td class="r"><button class="btn sm" title="Abonar" aria-label="Abonar" @click.stop="abrirAbono(c)"><i class="fa-solid fa-hand-holding-dollar"></i><span class="opc">Abonar</span></button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div v-if="porPagar.porProveedor.length > 1" class="card panel" style="margin-top:12px">
+        <h2 class="sec">Saldo por proveedor</h2>
+        <div v-for="p in porPagar.porProveedor" :key="p.proveedorId" class="hbar">
+          <span class="nombre truncate">{{ p.nombre }} <span class="sub">{{ p.compras }} {{ p.compras === 1 ? 'compra' : 'compras' }}</span></span>
+          <span class="val">{{ dinero(p.saldoCent) }} <span v-if="p.vencidoCent" class="sub estado-corte falta">{{ dinero(p.vencidoCent) }} vencido</span></span>
+        </div>
+      </div>
+    </template>
+
+    <h2 class="sec" style="margin-top:28px">Compras del mes</h2>
+    <div class="card tabla-wrap">
+      <div v-if="s.lista === null" class="spinner"></div>
+      <div v-else-if="!s.lista.length" class="empty"><i class="fa-solid fa-truck-ramp-box"></i><h3>Sin compras este mes</h3>
+        <p v-if="!proveedoresActivos.length">Primero da de alta a tus proveedores en la pestaña Proveedores.</p>
+        <p v-else>Registra lo que te surten los proveedores con «Nueva compra».</p></div>
+      <table v-else class="tabla">
+        <thead><tr><th>Fecha</th><th>Proveedor</th><th class="r opc">Piezas</th><th class="r">Total</th><th class="r">Estado</th></tr></thead>
+        <tbody>
+          <tr v-for="c in s.lista" :key="c.id" class="click" :class="{ cancelada: c.estado === 'cancelada' }" @click="verDetalle(c)">
+            <td style="white-space:nowrap">{{ fecha(c.dia) }}</td>
+            <td><b>{{ c.proveedorNombre }}</b><div class="faint" style="font-size:12px">{{ [c.folio, c.credito ? 'a crédito' : 'contado'].filter(Boolean).join(' · ') }}</div></td>
+            <td class="r opc">{{ piezasCompra(c.items) }}</td>
+            <td class="r total"><b>{{ dinero(c.totalCent) }}</b></td>
+            <td class="r"><span class="estado-corte" :class="{ cuadra: c.estado === 'pagada', falta: c.estado === 'pendiente' && vencimiento(c)?.clase === 'falta' }">{{ estadoTxt(c) }}</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+<!-- Nueva compra -->
+<div v-if="s.nueva" class="modal-bg" @click.self="s.nueva = null">
+  <form class="card modal ancho" @submit.prevent="guardarNueva">
+    <h3>Nueva compra</h3>
+    <div class="form">
+      <label class="field">Proveedor
+        <select v-model="s.nueva.proveedorId" required>
+          <option value="" disabled>Elige…</option>
+          <option v-for="p in proveedoresActivos" :key="p.id" :value="p.id">{{ p.nombre }}</option>
+        </select>
+      </label>
+      <label class="field">Fecha<input type="date" v-model="s.nueva.dia" :max="hoy" required></label>
+      <div v-if="!proveedoresActivos.length" class="error full" style="margin:0">No hay proveedores. Dalos de alta en la pestaña Proveedores.</div>
+      <label class="field full">Folio de la nota o factura<input v-model="s.nueva.folio" maxlength="60" placeholder="Opcional. Ej. A-1234 o el folio fiscal (UUID)"></label>
+
+      <div class="field full">Productos
+        <div class="search"><i class="fa-solid fa-magnifying-glass"></i>
+          <input class="input" v-model="s.nueva.busqueda" @keydown.enter.prevent="enterBusqueda" placeholder="Buscar o escanear código de barras…" autocomplete="off"></div>
+        <div v-if="sugerencias.length" class="sugerencias">
+          <button type="button" v-for="p in sugerencias" :key="p.id" @click="agregarProducto(p)">
+            <span>{{ p.nombre }}</span><span class="faint">stock {{ p.stock ?? 0 }} · costo {{ dinero(p.costoCent) }}</span></button>
+        </div>
+        <table v-if="s.nueva.renglones.length" class="renglones">
+          <thead><tr><th>Producto</th><th>Piezas</th><th>Costo c/u</th><th class="r opc">Subtotal</th><th></th></tr></thead>
+          <tbody>
+            <tr v-for="(r, k) in s.nueva.renglones" :key="r.productoId">
+              <td>{{ r.nombre }}<div class="faint" style="font-size:12px">stock {{ r.stock }} → {{ r.stock + (Number(r.cantidad) || 0) }}<template v-if="costoCambia(r)"> · antes {{ dinero(r.costoAntes) }}</template></div></td>
+              <td class="num"><input class="input" v-model="r.cantidad" inputmode="numeric" aria-label="Piezas"></td>
+              <td class="num"><input class="input" v-model="r.costo" inputmode="decimal" aria-label="Costo por pieza"></td>
+              <td class="r opc">{{ dinero(subtotal(r)) }}</td>
+              <td class="r"><button type="button" class="icon-btn" title="Quitar" @click="s.nueva.renglones.splice(k, 1)"><i class="fa-solid fa-xmark"></i></button></td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="total-compra"><span>Total</span><b>{{ dinero(totalNueva) }}</b></div>
+      </div>
+
+      <div class="field full">¿Cómo se paga?
+        <div class="chips">
+          <button type="button" :class="{ on: !s.nueva.credito }" @click="s.nueva.credito = false">De contado</button>
+          <button type="button" :class="{ on: s.nueva.credito }" @click="s.nueva.credito = true">A crédito (se queda debiendo)</button>
+        </div>
+      </div>
+      <template v-if="s.nueva.credito">
+        <label class="field">Fecha límite de pago<input type="date" v-model="s.nueva.vence" :min="s.nueva.dia" @input="s.nueva.venceTocado = true" required></label>
+        <p class="faint" style="align-self:end;margin:0 0 10px">{{ proveedorNueva?.diasCredito ? `${proveedorNueva.diasCredito} días de crédito con este proveedor.` : 'Puedes poner los días de crédito en el proveedor.' }}</p>
+      </template>
+      <template v-else>
+        <div class="field full">
+          <div class="chips"><button type="button" v-for="(nom, id) in PAGOS_PROVEEDOR" :key="id" :class="{ on: s.nueva.pago === id }" @click="s.nueva.pago = id">{{ nom }}</button></div>
+        </div>
+        <div v-if="s.nueva.pago === 'caja'" class="field full">¿De qué caja? Se resta en el corte de ese turno.
+          <div v-if="!s.abiertos.length" class="error" style="margin:0">No hay ningún turno de caja abierto.</div>
+          <div class="chips"><button type="button" v-for="t in s.abiertos" :key="t.id" :class="{ on: s.nueva.turnoId === t.id }" @click="s.nueva.turnoId = t.id">{{ t.cajeroNombre }} · desde {{ horaDe(t.aperturaLocal) }}</button></div>
+        </div>
+      </template>
+      <label class="field full">Nota<input v-model="s.nueva.nota" maxlength="200" placeholder="Opcional"></label>
+    </div>
+    <div v-if="s.nueva.error" class="error">{{ s.nueva.error }}</div>
+    <div class="acciones">
+      <button type="button" class="btn" @click="s.nueva = null">Cancelar</button>
+      <button class="btn primary" :disabled="s.nueva.enviando">{{ s.nueva.enviando ? 'Guardando…' : 'Registrar compra' }}</button>
+    </div>
+  </form>
+</div>
+
+<!-- Abono -->
+<div v-if="s.abono" class="modal-bg" @click.self="s.abono = null">
+  <form class="card modal" @submit.prevent="guardarAbono">
+    <h3>Abonar</h3>
+    <p class="muted" style="margin-top:-6px"><b>{{ s.abono.compra.proveedorNombre }}</b>{{ s.abono.compra.folio ? ' · ' + s.abono.compra.folio : '' }} · debe {{ dinero(saldoCompra(s.abono.compra)) }} de {{ dinero(s.abono.compra.totalCent) }}</p>
+    <div class="form">
+      <label class="field full">Monto<input v-model="s.abono.monto" inputmode="decimal" required></label>
+      <div class="field full">¿Cómo se pagó?
+        <div class="chips"><button type="button" v-for="(nom, id) in PAGOS_PROVEEDOR" :key="id" :class="{ on: s.abono.pago === id }" @click="s.abono.pago = id">{{ nom }}</button></div>
+      </div>
+      <div v-if="s.abono.pago === 'caja'" class="field full">¿De qué caja? Se resta en el corte de ese turno.
+        <div v-if="!s.abiertos.length" class="error" style="margin:0">No hay ningún turno de caja abierto.</div>
+        <div class="chips"><button type="button" v-for="t in s.abiertos" :key="t.id" :class="{ on: s.abono.turnoId === t.id }" @click="s.abono.turnoId = t.id">{{ t.cajeroNombre }} · desde {{ horaDe(t.aperturaLocal) }}</button></div>
+      </div>
+    </div>
+    <div v-if="s.abono.error" class="error">{{ s.abono.error }}</div>
+    <div class="acciones">
+      <button type="button" class="btn" @click="s.abono = null">Cancelar</button>
+      <button class="btn primary" :disabled="s.abono.enviando">{{ s.abono.enviando ? 'Guardando…' : 'Registrar abono' }}</button>
+    </div>
+  </form>
+</div>
+
+<!-- Detalle de la compra -->
+<div v-if="s.detalle && !s.abono && !s.cancelar" class="modal-bg" @click.self="s.detalle = null">
+  <div class="card modal ancho">
+    <h3>Compra</h3>
+    <p class="muted" style="margin-top:-6px"><b>{{ s.detalle.compra.proveedorNombre }}</b><template v-if="s.detalle.compra.proveedorRfc"> · RFC {{ s.detalle.compra.proveedorRfc }}</template> · {{ fecha(s.detalle.compra.dia) }}<template v-if="s.detalle.compra.folio"> · folio {{ s.detalle.compra.folio }}</template><br>
+      {{ s.detalle.compra.credito ? 'A crédito, vence ' + fecha(s.detalle.compra.vence) : 'De contado' }} · registró {{ s.detalle.compra.registradoNombre }}
+      <template v-if="s.detalle.compra.nota"><br>“{{ s.detalle.compra.nota }}”</template>
+      <template v-if="s.detalle.compra.estado === 'cancelada'"><br><b>Cancelada</b>{{ s.detalle.compra.motivoCancelacion ? ': ' + s.detalle.compra.motivoCancelacion : '' }}</template></p>
+    <table class="tabla">
+      <thead><tr><th>Producto</th><th class="r">Piezas</th><th class="r">Costo c/u</th><th class="r">Subtotal</th></tr></thead>
+      <tbody>
+        <tr v-for="i in s.detalle.compra.items" :key="i.productoId"><td>{{ i.nombre }}</td><td class="r">{{ i.cantidad }}</td><td class="r">{{ dinero(i.costoCent) }}</td><td class="r">{{ dinero(i.cantidad * i.costoCent) }}</td></tr>
+        <tr><td colspan="3" class="r"><b>Total</b></td><td class="r"><b>{{ dinero(s.detalle.compra.totalCent) }}</b></td></tr>
+      </tbody>
+    </table>
+    <h2 class="sec" style="margin-top:20px">Pagos</h2>
+    <div v-if="s.detalle.pagos === null" class="spinner"></div>
+    <p v-else-if="!s.detalle.pagos.length" class="faint" style="margin:0">Aún no hay pagos.</p>
+    <table v-else class="tabla">
+      <tbody>
+        <tr v-for="p in s.detalle.pagos" :key="p.id" :class="{ cancelada: p.estado !== 'ok' }">
+          <td>{{ fecha(p.dia) }}<div class="faint" style="font-size:12px">{{ PAGOS_PROVEEDOR[p.pago] || p.pago }} · {{ p.registradoNombre }}<template v-if="p.estado !== 'ok'"> · cancelado{{ p.motivoCancelacion ? ': ' + p.motivoCancelacion : '' }}</template></div></td>
+          <td class="r total"><b>{{ dinero(p.montoCent) }}</b></td>
+          <td class="r"><button v-if="p.estado === 'ok' && s.detalle.compra.estado !== 'cancelada' && s.detalle.compra.credito" class="btn sm danger" title="Cancelar pago" @click="pedirCancelar('pago', p)"><i class="fa-solid fa-ban"></i></button></td>
+        </tr>
+      </tbody>
+    </table>
+    <p v-if="s.detalle.compra.estado === 'pendiente'" style="margin:12px 0 0"><b>Debe {{ dinero(saldoCompra(s.detalle.compra)) }}</b></p>
+    <div class="acciones">
+      <button v-if="s.detalle.compra.estado !== 'cancelada'" type="button" class="btn danger" @click="pedirCancelar('compra', s.detalle.compra)"><i class="fa-solid fa-ban"></i> Cancelar compra</button>
+      <button type="button" class="btn" @click="s.detalle = null">Cerrar</button>
+      <button v-if="s.detalle.compra.estado === 'pendiente'" type="button" class="btn primary" @click="abrirAbono(s.detalle.compra)"><i class="fa-solid fa-hand-holding-dollar"></i> Abonar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Cancelar compra o pago -->
+<div v-if="s.cancelar" class="modal-bg" @click.self="s.cancelar = null">
+  <form class="card modal" @submit.prevent="confirmarCancelar">
+    <h3>{{ s.cancelar.tipo === 'compra' ? 'Cancelar compra' : 'Cancelar pago' }}</h3>
+    <p v-if="s.cancelar.tipo === 'compra'" class="muted" style="margin-top:-6px">{{ dinero(s.cancelar.obj.totalCent) }} a {{ s.cancelar.obj.proveedorNombre }}. Se resta del stock lo que entró ({{ piezasCompra(s.cancelar.obj.items) }} piezas), se cancelan sus pagos y deja de contar en lo que se debe. El costo de los productos no cambia. Si un pago salió del cajón de un turno ya cortado, ese corte no cambia.</p>
+    <p v-else class="muted" style="margin-top:-6px">{{ dinero(s.cancelar.obj.montoCent) }} a {{ s.cancelar.obj.proveedorNombre }}. La compra vuelve a deber ese monto.<template v-if="s.cancelar.obj.pago === 'caja'"> Si el turno ya hizo su corte, ese corte no cambia.</template></p>
+    <label class="field">Motivo<input v-model="s.cancelar.motivo" maxlength="120" placeholder="Opcional"></label>
+    <div v-if="s.cancelar.error" class="error">{{ s.cancelar.error }}</div>
+    <div class="acciones">
+      <button type="button" class="btn" @click="s.cancelar = null">Volver</button>
+      <button class="btn primary" :disabled="s.cancelar.enviando">{{ s.cancelar.enviando ? 'Cancelando…' : (s.cancelar.tipo === 'compra' ? 'Cancelar compra' : 'Cancelar pago') }}</button>
+    </div>
+  </form>
+</div>
+</pos-marco>
+</div>
+<script type="module" src="/js/admin/tienda/compras.js"></script>
+</body>
+</html>

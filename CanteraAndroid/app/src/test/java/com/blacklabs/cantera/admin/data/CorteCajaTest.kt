@@ -44,6 +44,17 @@ class CorteCajaTest {
     }
 
     @Test
+    fun `los pagos a proveedores del cajon se restan de lo esperado`() {
+        fun pago(monto: Long, pago: PagoGasto, cancelado: Boolean = false) =
+            PagoProveedor("p$monto", "c1", "Refrescos", montoCent = monto, pago = pago, dia = "2026-11-06", turnoId = "t1", cajeroId = "caja", cancelado = cancelado)
+        val c = CorteCaja.calcular(50_000, ventas, pagosProveedor = listOf(pago(20_000, PagoGasto.Caja), pago(5_000, PagoGasto.Caja, cancelado = true), pago(9_000, PagoGasto.Transferencia)))
+        assertEquals(1, c.pagosProveedor)
+        assertEquals(20_000, c.pagosProveedorCent)
+        assertEquals(56_550 - 20_000L, c.esperadoEfectivoCent)
+        assertEquals(20_000L, c.toMap()["pagosProveedorCent"])
+    }
+
+    @Test
     fun `turno sin ventas solo espera el fondo`() {
         val c = CorteCaja.calcular(30_000, emptyList())
         assertEquals(30_000, c.esperadoEfectivoCent)

@@ -4,9 +4,11 @@ import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
 import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, writeBatch, arrayUnion, increment, serverTimestamp, collection, query, where } from 'firebase/firestore';
 
+// emulators:exec deja el puerto real en FIRESTORE_EMULATOR_HOST (por si el 8080 está ocupado).
+const puerto = Number((process.env.FIRESTORE_EMULATOR_HOST || '').split(':').pop()) || 8080;
 const env = await initializeTestEnvironment({
   projectId: 'demo-cantera',
-  firestore: { rules: readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8'), host: '127.0.0.1', port: 8080 },
+  firestore: { rules: readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8'), host: '127.0.0.1', port: puerto },
 });
 
 let ok = 0, mal = 0;
@@ -368,6 +370,88 @@ await caso('el admin agrega cuotas y límite de refuerzos al torneo', () =>
   assertSucceeds(updateDoc(doc(db('ana'), 'torneos/t1'), { cuotas: { inscripcionCent: 150000, arbitrajeCent: 30000 }, limiteRefuerzos: '2026-12-01' })));
 await caso('el árbitro no cambia las cuotas', () =>
   assertFails(updateDoc(doc(db('rafa'), 'torneos/t1'), { cuotas: { inscripcionCent: 0, arbitrajeCent: 0 } })));
+
+console.log('Compras a proveedores y cuentas por pagar');
+const proveedor = (extra = {}) => ({ nombre: 'Refrescos del Bajío', rfc: 'RBA010101AB1', contacto: 'Juan', telefono: '', diasCredito: 15, nota: '', activo: true, ...extra });
+const compra = (extra = {}) => ({
+  proveedorId: 'pv1', proveedorNombre: 'Refrescos del Bajío', proveedorRfc: '', folio: 'A-1', nota: '',
+  items: [{ productoId: 'coca', nombre: 'Coca 600', cantidad: 24, costoCent: 1200 }], totalCent: 28800,
+  fecha: serverTimestamp(), fechaLocal: '2026-11-06T10:00:00', dia: '2026-11-06', mes: '2026-11',
+  credito: true, vence: '2026-11-21', pagadoCent: 0, estado: 'pendiente', registradoPor: 'ana', registradoNombre: 'Ana', ...extra,
+});
+const contado = { credito: false, vence: '2026-11-06', pagadoCent: 28800, estado: 'pagada' };
+const pagoProv = (extra = {}) => limpio({
+  compraId: 'cp1', proveedorId: 'pv1', proveedorNombre: 'Refrescos del Bajío', folio: 'A-1', montoCent: 10000, pago: 'transferencia',
+  fecha: serverTimestamp(), fechaLocal: '2026-11-07T10:00:00', dia: '2026-11-07', mes: '2026-11',
+  registradoPor: 'ana', registradoNombre: 'Ana', estado: 'ok', ...extra,
+});
+await caso('el admin da de alta un proveedor', () => assertSucceeds(setDoc(doc(db('ana'), 'pos_proveedores/pv1'), proveedor())));
+await caso('proveedor sin nombre se rechaza', () => assertFails(setDoc(doc(db('ana'), 'pos_proveedores/pv2'), proveedor({ nombre: '' }))));
+await caso('días de crédito negativos se rechazan', () => assertFails(setDoc(doc(db('ana'), 'pos_proveedores/pv3'), proveedor({ diasCredito: -1 }))));
+await caso('el cajero no ve proveedores', () => assertFails(getDoc(doc(db('caja'), 'pos_proveedores/pv1'))));
+await caso('el cajero no da de alta proveedores', () => assertFails(setDoc(doc(db('caja'), 'pos_proveedores/pv4'), proveedor())));
+await caso('nadie borra proveedores', () => assertFails(deleteDoc(doc(db('ana'), 'pos_proveedores/pv1'))));
+await caso('el admin registra una compra a crédito con su entrada de stock', async () => {
+  const d = db('ana'); const b = writeBatch(d);
+  b.set(doc(d, 'pos_compras/cp1'), compra());
+  b.update(doc(d, 'pos_productos/coca'), { stock: increment(24), costoCent: 1200 });
+  b.set(doc(d, 'pos_movimientos/mc1'), { productoId: 'coca', tipo: 'entrada', cantidad: 24, compraId: 'cp1', fecha: serverTimestamp() });
+  await assertSucceeds(b.commit());
+});
+await caso('compra de un proveedor que no existe se rechaza', () => assertFails(setDoc(doc(db('ana'), 'pos_compras/cp2'), compra({ proveedorId: 'nada' }))));
+await caso('compra sin productos se rechaza', () => assertFails(setDoc(doc(db('ana'), 'pos_compras/cp3'), compra({ items: [] }))));
+await caso('compra a crédito que nace con pagos se rechaza', () => assertFails(setDoc(doc(db('ana'), 'pos_compras/cp4'), compra({ pagadoCent: 100 }))));
+await caso('compra que vence antes de hacerse se rechaza', () => assertFails(setDoc(doc(db('ana'), 'pos_compras/cp5'), compra({ vence: '2026-11-01' }))));
+await caso('compra de contado sin pagar completa se rechaza', () =>
+  assertFails(setDoc(doc(db('ana'), 'pos_compras/cp6'), compra({ ...contado, pagadoCent: 100 }))));
+await caso('compra con fecha inventada se rechaza', () => assertFails(setDoc(doc(db('ana'), 'pos_compras/cp7'), compra({ fecha: new Date(2020, 0, 1) }))));
+await caso('el cajero no registra compras', () => assertFails(setDoc(doc(db('caja'), 'pos_compras/cp8'), compra({ registradoPor: 'caja' }))));
+await caso('el cajero no lee compras', () => assertFails(getDoc(doc(db('caja'), 'pos_compras/cp1'))));
+await caso('el admin registra una compra de contado con su pago', async () => {
+  const d = db('ana'); const b = writeBatch(d);
+  b.set(doc(d, 'pos_compras/cp9'), compra(contado));
+  b.set(doc(d, 'pos_pagos_proveedor/pp9'), pagoProv({ compraId: 'cp9', montoCent: 28800 }));
+  await assertSucceeds(b.commit());
+});
+await caso('el admin abona a la compra a crédito', async () => {
+  const d = db('ana'); const b = writeBatch(d);
+  b.update(doc(d, 'pos_compras/cp1'), { pagadoCent: 10000, estado: 'pendiente' });
+  b.set(doc(d, 'pos_pagos_proveedor/pp1'), pagoProv());
+  await assertSucceeds(b.commit());
+});
+await caso('no se paga más de lo que se debe', () => assertFails(updateDoc(doc(db('ana'), 'pos_compras/cp1'), { pagadoCent: 30000, estado: 'pagada' })));
+await caso('liquidada debe quedar pagada', () => assertFails(updateDoc(doc(db('ana'), 'pos_compras/cp1'), { pagadoCent: 28800, estado: 'pendiente' })));
+await caso('no se cambia el total de una compra', () => assertFails(updateDoc(doc(db('ana'), 'pos_compras/cp1'), { totalCent: 1 })));
+await caso('pago a un proveedor distinto al de la compra se rechaza', () =>
+  assertFails(setDoc(doc(db('ana'), 'pos_pagos_proveedor/pp2'), pagoProv({ proveedorId: 'otro' }))));
+await caso('el cajero abre un turno para pagar al proveedor', () => assertSucceeds(setDoc(doc(db('caja'), 'pos_turnos/tp'), turno())));
+await caso('el admin abona del cajón del turno abierto', async () => {
+  const d = db('ana'); const b = writeBatch(d);
+  b.update(doc(d, 'pos_compras/cp1'), { pagadoCent: 15000, estado: 'pendiente' });
+  b.set(doc(d, 'pos_pagos_proveedor/pp3'), pagoProv({ montoCent: 5000, pago: 'caja', turnoId: 'tp', cajeroId: 'caja' }));
+  await assertSucceeds(b.commit());
+});
+await caso('pago del cajón ligado a otro cajero se rechaza', () =>
+  assertFails(setDoc(doc(db('ana'), 'pos_pagos_proveedor/pp4'), pagoProv({ pago: 'caja', turnoId: 'tp', cajeroId: 'ana' }))));
+await caso('pago del cajón sin turno se rechaza', () => assertFails(setDoc(doc(db('ana'), 'pos_pagos_proveedor/pp5'), pagoProv({ pago: 'caja' }))));
+await caso('el cajero lee los pagos del cajón de su turno (para el corte)', () =>
+  assertSucceeds(getDocs(query(collection(db('caja'), 'pos_pagos_proveedor'), where('turnoId', '==', 'tp'), where('cajeroId', '==', 'caja')))));
+await caso('el cajero no lee pagos por transferencia', () => assertFails(getDoc(doc(db('caja'), 'pos_pagos_proveedor/pp1'))));
+await caso('el cajero no registra pagos a proveedores', () =>
+  assertFails(setDoc(doc(db('caja'), 'pos_pagos_proveedor/pp6'), pagoProv({ pago: 'caja', turnoId: 'tp', cajeroId: 'caja', registradoPor: 'caja' }))));
+await caso('el admin cancela un abono y la compra vuelve a deberlo', async () => {
+  const d = db('ana'); const b = writeBatch(d);
+  b.update(doc(d, 'pos_pagos_proveedor/pp1'), { estado: 'cancelado', canceladoPor: 'ana', canceladoEn: serverTimestamp(), motivoCancelacion: 'error' });
+  b.update(doc(d, 'pos_compras/cp1'), { pagadoCent: 5000, estado: 'pendiente' });
+  await assertSucceeds(b.commit());
+});
+await caso('no se cambia el monto de un pago', () => assertFails(updateDoc(doc(db('ana'), 'pos_pagos_proveedor/pp3'), { montoCent: 1 })));
+await caso('nadie borra pagos a proveedores', () => assertFails(deleteDoc(doc(db('ana'), 'pos_pagos_proveedor/pp3'))));
+await caso('el admin cancela la compra', () =>
+  assertSucceeds(updateDoc(doc(db('ana'), 'pos_compras/cp1'), { estado: 'cancelada', canceladoPor: 'ana', canceladoEn: serverTimestamp(), motivoCancelacion: 'duplicada' })));
+await caso('una compra cancelada ya no cambia', () => assertFails(updateDoc(doc(db('ana'), 'pos_compras/cp1'), { pagadoCent: 0, estado: 'pendiente' })));
+await caso('no se abona a una compra cancelada', () => assertFails(setDoc(doc(db('ana'), 'pos_pagos_proveedor/pp7'), pagoProv())));
+await caso('nadie borra compras', () => assertFails(deleteDoc(doc(db('ana'), 'pos_compras/cp9'))));
 
 console.log('Cuenta desactivada');
 await caso('el admin desactiva al árbitro', () => assertSucceeds(updateDoc(doc(db('ana'), 'usuarios/rafa'), { activo: false })));

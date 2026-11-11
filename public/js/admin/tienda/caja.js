@@ -123,6 +123,9 @@ crearPagina({
             if (c.porPiezas) return DENOMINACIONES.reduce((t, d) => t + d * Math.max(0, Number(c.conteo[d]) || 0), 0);
             return parseCentavos(c.total || '');
         });
+        // Conteo por billetes y monedas con botones + y − (sin teclado)
+        const piezasDe = (d) => Math.max(0, Number(s.corte?.conteo[d]) || 0);
+        const sumarPieza = (d, n) => { s.corte.conteo[d] = String(Math.max(0, piezasDe(d) + n)); };
         const verResultado = () => { if (contado.value == null) { avisar('Escribe lo que contaste.', true); return; } s.corte.paso = 'resultado'; };
         async function cerrar() {
             const c = s.corte; c.enviando = true;
@@ -139,7 +142,7 @@ crearPagina({
 
         return {
             s, TODOS, METODOS, categorias, usaMasVendidos, visibles, total, unidades, salidasCent, agregar, cambiarCantidad, enter,
-            abrirCobro, cambio, cobrar, abrir, categoriasSalida, abrirSalida, guardarSalida, prepararCorte, contado, verResultado, cerrar,
+            abrirCobro, cambio, cobrar, abrir, categoriasSalida, abrirSalida, guardarSalida, prepararCorte, contado, piezasDe, sumarPieza, verResultado, cerrar,
             DENOMINACIONES, denom, dinero, horaDe, esAdmin: () => usuario()?.rol === 'admin',
         };
     },

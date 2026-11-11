@@ -42,7 +42,7 @@
               <template v-if="t.ventas">{{ dinero(t.ventas.ventasCent) }}<div class="faint" style="font-size:12px">{{ t.ventas.tickets }} tickets · efvo {{ dinero(t.ventas.efectivoCent) }}</div><div v-if="t.ventas.cobros" class="faint" style="font-size:12px">+ cuotas/rentas {{ dinero(t.ventas.cobrosCent) }} (efvo {{ dinero(t.ventas.cobrosEfectivoCent) }})</div></template>
               <span v-else class="faint">—</span>
             </td>
-            <td class="r opc">{{ t.ventas?.salidasCent ? dinero(t.ventas.salidasCent) : '—' }}</td>
+            <td class="r opc">{{ t.ventas?.salidasCent ? dinero(t.ventas.salidasCent) : '—' }}<div v-if="t.ventas?.pagosProveedorCent" class="faint" style="font-size:12px">+ proveedores {{ dinero(t.ventas.pagosProveedorCent) }}</div></td>
             <td class="r">{{ t.estado === 'abierto' ? '—' : dinero(t.esperadoEfectivoCent) }}</td>
             <td class="r">{{ t.estado === 'abierto' ? '—' : dinero(t.contadoCent) }}</td>
             <td class="r">
