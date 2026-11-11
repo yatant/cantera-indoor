@@ -115,6 +115,7 @@ const PLANTILLA = /* html */ `
       <p class="muted">{{ ses.motivo }}</p>
       <div class="acciones" style="justify-content:center">
         <a v-if="inicio" class="btn primary" :href="inicio">Ir a mi panel</a>
+        <button v-else class="btn primary" @click="reintentar">Reintentar</button>
         <button class="btn" @click="salir">Cerrar sesión</button>
       </div>
     </div>
@@ -314,7 +315,7 @@ export function crearPagina({ seccion, sub = 'index', setup = () => ({}), rediri
             return {
                 ses, login, secciones, actual, enBarra, enMas, inicio, etiqueta, seccion, sub, enEmulador,
                 hacerLogin, olvide, salir, tip, mostrarTip, ocultarTip: () => (tip.visible = false), oscuro, cambiarTema,
-                mas, urlPresentacion,
+                mas, urlPresentacion, reintentar: () => location.reload(),
             };
         },
     };
@@ -334,10 +335,12 @@ export function crearPagina({ seccion, sub = 'index', setup = () => ({}), rediri
         cerrar();
         ses.usuario = nuevo;
         const permitida = redirigir || seccionesPara(rol).some(x => x.id === seccion && (!x.permitidas.length || x.permitidas.some(y => y.id === sub)));
-        if (!p || !p.activo || !permitida) {
+        if (r.error || !p || !p.activo || !permitida) {
             ses.estado = 'sinAcceso';
-            ses.motivo = !p ? 'Tu cuenta no tiene un rol asignado.'
-                : !p.activo ? 'Tu cuenta está desactivada.'
+            ses.motivo = r.error ? `No se pudo cargar tu cuenta: ${msj(r.error)}${r.error.code ? ` (${r.error.code})` : ''}`
+                : !p && enEmulador ? 'Tu cuenta no existe en los emuladores locales (no son los datos reales). Corre node scripts/sembrar-emulador.mjs y entra con una de sus cuentas de prueba, o abre la página sin ?emulador.'
+                : !p ? 'Tu cuenta no tiene un rol asignado. Pide a un administrador que te dé acceso.'
+                : !p.activo ? 'Tu cuenta está desactivada. Habla con un administrador.'
                 : !inicioPara(rol) ? 'Tu cuenta todavía no tiene secciones en la web; usa la app Android.'
                 : 'Esta página no está disponible para tu cuenta.';
             return;

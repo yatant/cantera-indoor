@@ -48,17 +48,31 @@ export const conMotivo = (m) => (m || '').trim() ? '. Motivo: ' + m.trim() : '';
 
 // ---------- Sesión ----------
 
-/** Llama a [cb] con { user, perfil } (perfil null si no tiene) o null sin sesión. */
+/** Segundos que se espera al servidor para confirmar el perfil antes de avisar que no responde. */
+const ESPERA_PERFIL_MS = 15000;
+
+/**
+ * Llama a [cb] con { user, perfil } (perfil null si de verdad no tiene), con { user, perfil: null, error }
+ * si no se pudo leer (sin conexión, App Check, permisos), o con null sin sesión.
+ * Un «no existe» que viene solo de la caché del navegador no cuenta: se espera la respuesta del servidor
+ * (si no, una caché vieja o vacía mostraba «sin rol» a un admin). Igual que SesionViewModel.kt en la app.
+ */
 export function escucharSesion(cb) {
-    let quitarPerfil = null;
-    return onAuthStateChanged(auth, (user) => {
-        quitarPerfil?.();
-        quitarPerfil = null;
+    let quitarPerfil = null, espera = null;
+    const limpiar = () => { quitarPerfil?.(); quitarPerfil = null; clearTimeout(espera); };
+    const quitarAuth = onAuthStateChanged(auth, (user) => {
+        limpiar();
         if (!user) return cb(null);
-        quitarPerfil = onSnapshot(doc(db, 'usuarios', user.uid),
-            (s) => cb({ user, perfil: s.exists() ? s.data() : null }),
-            (e) => cb({ user, perfil: null, error: e }));
+        espera = setTimeout(() => cb({ user, perfil: null, error: { code: 'deadline-exceeded', message: 'El servidor no respondió.' } }), ESPERA_PERFIL_MS);
+        quitarPerfil = onSnapshot(doc(db, 'usuarios', user.uid), { includeMetadataChanges: true },
+            (s) => {
+                if (!s.exists() && s.metadata.fromCache) return; // falta la confirmación del servidor
+                clearTimeout(espera);
+                cb({ user, perfil: s.exists() ? s.data() : null });
+            },
+            (e) => { clearTimeout(espera); cb({ user, perfil: null, error: e }); });
     });
+    return () => { limpiar(); quitarAuth(); };
 }
 
 export const entrar = (email, password) => signInWithEmailAndPassword(auth, email.trim(), password);
@@ -68,4 +82,5 @@ export const restablecer = (email) => sendPasswordResetEmail(auth, email.trim())
 /** Mensaje para el usuario a partir de un error de Firebase. */
 export const msj = (e) => (e?.code === 'permission-denied' ? 'No tienes permiso para hacer esto.'
     : e?.code === 'unavailable' ? 'Sin conexión. Inténtalo de nuevo.'
+    : e?.code === 'deadline-exceeded' ? 'El servidor no respondió. Revisa tu conexión e inténtalo de nuevo.'
     : e?.message || 'Ocurrió un error.');
