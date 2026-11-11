@@ -827,7 +827,7 @@
       <!-- Ficha de jugador (/jugador/{id}) -->
       <div v-else-if="jugadorAbierto" class="sheet" role="dialog" aria-modal="true" style="--tc: #d22a2d">
         <div class="sheet-head">
-          <button class="share" @click="compartirJugador(jugadorAbierto)" aria-label="Compartir jugador"><i class="fa-solid fa-share-nodes"></i></button>
+          <button class="share" @click="compartirJugador(jugadorAbierto)" :disabled="generandoImagen" aria-label="Compartir imagen del jugador"><i class="fa-solid" :class="generandoImagen ? 'fa-spinner fa-spin' : 'fa-share-nodes'"></i></button>
           <button class="close" @click="cerrarDetalle" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button>
           <div style="display: flex; align-items: center; gap: 14px; padding-right: 96px">
             <div class="p-avatar" style="width: 60px; height: 60px; font-size: 24px; background: rgba(255,255,255,.18); color: #fff">{{ iniciales(jugadorAbierto.nombre) }}</div>

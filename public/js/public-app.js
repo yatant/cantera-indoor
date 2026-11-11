@@ -6,6 +6,7 @@ import {
     normalizar, coincide, cercania, nombreDe, idDe, edad, coloresDeTorneos, iniciales,
 } from './public-index/utils.js';
 import { imagenResultado } from './public-index/imagen-resultado.js';
+import { imagenJugador, textoJugador } from './public-index/imagen-jugador.js';
 import { CANCHAS, RAPIDO, canchaDe, canchaDeTorneo, jornadaId, enVivoId } from './public-index/canchas.js';
 import { procesarEstadisticas, buscarResultadoPartido, cuadroLiguilla, golesDe, ganadorDe, historialJugador, mvpPorJugador } from './public-index/stats-engine.js';
 
@@ -615,15 +616,42 @@ createApp({
         }
 
         const compartirPartido = (p) => compartir(`${p.local} vs ${p.visitor} · Cantera Indoor`, { detalle: { tipo: 'partido', key: p.key } });
-        const compartirJugador = (j) => compartir(`${j.nombre} · Cantera Indoor`, { seccion: 'jugadores', detalle: { tipo: 'jugador', id: j.id } });
         const compartirTorneo = (t) => compartir(`${t.nombre} · Cantera Indoor`, { seccion: 'torneos', torneo: t.id, detalle: null });
 
-        /** Imagen del resultado (1080×1350) para compartir; si el navegador no comparte archivos, se descarga. */
-        async function compartirImagen(p) {
-            const m = marcador(p);
-            if (!m || state.generandoImagen) return;
+        /**
+         * Comparte una imagen JPEG con [texto] opcional. Si el navegador no comparte archivos,
+         * descarga la imagen y copia el texto al portapapeles.
+         */
+        async function compartirArchivo(blob, nombre, titulo, texto) {
+            const archivo = new File([blob], nombre.replace(/[\\/:*?"<>|]/g, ''), { type: 'image/jpeg' });
+            if (navigator.canShare?.({ files: [archivo] })) {
+                try { await navigator.share({ files: [archivo], title: titulo, ...(texto ? { text: texto } : {}) }); return; }
+                catch (e) { if (e.name === 'AbortError') return; }
+            }
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = archivo.name;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+            let copiado = false;
+            if (texto) { try { await navigator.clipboard.writeText(texto); copiado = true; } catch { /* sin permiso */ } }
+            avisar(copiado ? 'Imagen descargada y resumen copiado' : 'Imagen descargada');
+        }
+
+        /** Genera una imagen con [crear] y la comparte; evita dobles toques mientras se dibuja. */
+        async function conImagen(crear) {
+            if (state.generandoImagen) return;
             state.generandoImagen = true;
-            try {
+            try { await crear(); }
+            catch (e) { console.error(e); avisar('No se pudo crear la imagen'); }
+            finally { state.generandoImagen = false; }
+        }
+
+        /** Imagen del resultado (1080×1350) para compartir. */
+        function compartirImagen(p) {
+            const m = marcador(p);
+            if (!m) return;
+            return conImagen(async () => {
                 const blob = await imagenResultado({
                     torneo: p.torneo.split(' - ')[0] || 'Cantera Indoor',
                     color: colorTorneo(p.torneoId),
@@ -637,24 +665,31 @@ createApp({
                     anotadoresVisitor: anotadores(p, 'visitor'),
                     mvp: p.resultado?.mvp || null,
                 });
-                const nombre = `${p.local} vs ${p.visitor}.jpg`.replace(/[\\/:*?"<>|]/g, '');
-                const archivo = new File([blob], nombre, { type: 'image/jpeg' });
-                if (navigator.canShare?.({ files: [archivo] })) {
-                    try { await navigator.share({ files: [archivo], title: `${p.local} ${m[0]}-${m[1]} ${p.visitor}` }); return; }
-                    catch (e) { if (e.name === 'AbortError') return; }
-                }
-                const a = document.createElement('a');
-                a.href = URL.createObjectURL(blob);
-                a.download = nombre;
-                a.click();
-                setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
-                avisar('Imagen descargada');
-            } catch (e) {
-                console.error(e);
-                avisar('No se pudo crear la imagen');
-            } finally {
-                state.generandoImagen = false;
-            }
+                await compartirArchivo(blob, `${p.local} vs ${p.visitor}.jpg`, `${p.local} ${m[0]}-${m[1]} ${p.visitor}`);
+            });
+        }
+
+        /** Imagen de la ficha del jugador (logo + resumen) con el enlace a su ficha. */
+        function compartirJugador(j) {
+            return conImagen(async () => {
+                const datos = {
+                    nombre: j.nombre,
+                    edad: edad(j.anioNacimiento),
+                    equipo: historialAbierto.value.porTorneo[0]?.equipo || equiposDeJugador(j.id)[0]?.equipo || '',
+                    partidos: j.partidos || 0,
+                    goles: j.goles || 0,
+                    promedioGoles: promedioGoles(j),
+                    faltas: j.faltas || 0,
+                    promedioFaltas: promedioFaltas(j),
+                    torneos: j.torneos || 0,
+                    campeonatos: j.campeonatos || 0,
+                    campeonGoleador: j.campeonGoleador || 0,
+                    mvp: j.mvp || 0,
+                };
+                const blob = await imagenJugador(datos);
+                const url = location.origin + urlDe({ seccion: 'jugadores', detalle: { tipo: 'jugador', id: j.id } });
+                await compartirArchivo(blob, `${j.nombre} · Cantera Indoor.jpg`, `${j.nombre} · Cantera Indoor`, textoJugador(datos, url));
+            });
         }
 
         const fechaPartido = (ts) => ts ? new Date(ts).toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric', month: 'short' }) : '';
