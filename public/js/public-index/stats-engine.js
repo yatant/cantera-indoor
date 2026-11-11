@@ -72,7 +72,36 @@ export function procesarEstadisticas(games, equiposBase) {
     tablaOrdenada.forEach(t => { t.racha = (rachas[norm(t.nombre)] || []).slice(-5); });
     const topGoleadores = Object.values(goleadores).sort((a, b) => b.goles - a.goles || a.nombre.localeCompare(b.nombre));
 
-    return { tabla: tablaOrdenada, topGoleadores };
+    return { tabla: tablaOrdenada, topGoleadores, juegoLimpio: mejorJuegoLimpio(games, equiposBase) };
+}
+
+/**
+ * Equipo(s) con mejor juego limpio, solo con las faltas que ya se guardan en cada partido.
+ * Por jugador y partido, la misma regla del marcador: 3 a 5 faltas = amarilla (1 punto),
+ * 6 o más = roja (3 puntos). Gana el menor promedio de puntos por partido; si empatan, menos
+ * faltas por partido. Devuelve los nombres empatados en el primer lugar, o [] si todavía no se
+ * distingue nadie (sin partidos o todos los equipos iguales).
+ */
+export function mejorJuegoLimpio(games, equiposBase) {
+    const equipos = {};
+    equiposBase.forEach(eq => { equipos[norm(eq.nombre)] = { nombre: eq.nombre, pj: 0, pts: 0, faltas: 0 }; });
+    games.forEach(g => [g.local, g.visitor].forEach(eq => {
+        const e = equipos[norm(eq?.nombre)];
+        if (!e) return;
+        e.pj++;
+        (eq.jugadores || []).forEach(j => {
+            const f = j.faltas || 0;
+            e.faltas += f;
+            e.pts += f >= 6 ? 3 : f >= 3 ? 1 : 0;
+        });
+    }));
+    const jugaron = Object.values(equipos).filter(e => e.pj > 0);
+    if (jugaron.length < 2) return [];
+    // Comparación sin decimales: a.pts/a.pj contra b.pts/b.pj
+    const cmp = (a, b) => (a.pts * b.pj - b.pts * a.pj) || (a.faltas * b.pj - b.faltas * a.pj);
+    const mejor = jugaron.reduce((m, e) => (cmp(e, m) < 0 ? e : m));
+    const empatados = jugaron.filter(e => cmp(e, mejor) === 0);
+    return empatados.length === jugaron.length ? [] : empatados.map(e => e.nombre);
 }
 
 /**
