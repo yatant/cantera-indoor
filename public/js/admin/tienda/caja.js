@@ -112,11 +112,18 @@ crearPagina({
                 avisar(`Salida de ${dinero(m)} registrada; se restará en el corte`); s.salida = null;
             } catch (e) { d.error = 'No se pudo registrar la salida: ' + msj(e); d.enviando = false; }
         }
-        async function prepararCorte() {
-            s.corte = { calculando: true, datos: null, paso: 'contar', conteo: Object.fromEntries(DENOMINACIONES.map(d => [d, ''])), total: '', porPiezas: true, nota: '', enviando: false };
-            try { s.corte.datos = await calcularCorte(s.turno, usuario().uid); }
-            catch (e) { s.corte = null; avisar('No se pudieron leer las ventas del turno: ' + msj(e), true); return; }
-            s.corte.calculando = false;
+        // Las ventas y pagos del turno se leen mientras el cajero cuenta. Si no se pueden leer, el paso del
+        // resultado lo dice y deja reintentar sin perder el conteo (igual que CajaTurno.kt en la app).
+        function prepararCorte() {
+            s.corte = { leyendo: false, errorLectura: '', datos: null, paso: 'contar', conteo: Object.fromEntries(DENOMINACIONES.map(d => [d, ''])), total: '', porPiezas: true, nota: '', enviando: false };
+            leerCorte();
+        }
+        async function leerCorte() {
+            const c = s.corte; if (!c || c.leyendo) return;
+            c.leyendo = true; c.errorLectura = '';
+            try { c.datos = await calcularCorte(s.turno, usuario().uid); }
+            catch (e) { c.errorLectura = 'No se pudieron leer las ventas o pagos del turno: ' + msj(e); }
+            finally { c.leyendo = false; }
         }
         const contado = computed(() => {
             const c = s.corte; if (!c) return null;
@@ -142,7 +149,7 @@ crearPagina({
 
         return {
             s, TODOS, METODOS, categorias, usaMasVendidos, visibles, total, unidades, salidasCent, agregar, cambiarCantidad, enter,
-            abrirCobro, cambio, cobrar, abrir, categoriasSalida, abrirSalida, guardarSalida, prepararCorte, contado, piezasDe, sumarPieza, verResultado, cerrar,
+            abrirCobro, cambio, cobrar, abrir, categoriasSalida, abrirSalida, guardarSalida, prepararCorte, leerCorte, contado, piezasDe, sumarPieza, verResultado, cerrar,
             DENOMINACIONES, denom, dinero, horaDe, esAdmin: () => usuario()?.rol === 'admin',
         };
     },

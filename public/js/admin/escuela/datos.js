@@ -4,7 +4,7 @@ import { db, bitacora, conId } from '../comun/firebase.js';
 import { normalizarNombre } from '../comun/liga.js';
 import { dinero } from '../tienda/resumen.js';
 import {
-    collection, doc, onSnapshot, query, where, documentId, setDoc, writeBatch, serverTimestamp, deleteField, FieldPath,
+    collection, doc, getDoc, getDocs, onSnapshot, query, where, documentId, setDoc, writeBatch, serverTimestamp, deleteField, FieldPath,
 } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
 
 const alumnosRef = collection(db, 'escuela_alumnos');
@@ -18,6 +18,12 @@ export const escucharAlumnos = (cb, onError) => onSnapshot(alumnosRef,
 export const escucharPagos = (desde, hasta, cb, onError) => onSnapshot(
     query(pagosRef, where(documentId(), '>=', desde), where(documentId(), '<=', hasta)),
     (s) => cb(Object.fromEntries(s.docs.map(d => [d.id, d.get('pagos') || {}]))), onError);
+
+/** Pagos de un mes ("2026-11"), una sola vez: { alumnoId: pago } (estado de resultados). */
+export const pagosDelMes = async (mes) => (await getDoc(doc(pagosRef, mes))).get('pagos') || {};
+
+/** Nombres de los alumnos, una sola vez: { alumnoId: nombre } (libro del mes). */
+export const nombresAlumnos = async () => Object.fromEntries((await getDocs(alumnosRef)).docs.map(d => [d.id, d.get('nombre') || '']));
 
 export const escucharConfig = (cb, onError) => onSnapshot(configRef,
     (s) => cb({ cuotaCent: s.get('cuotaCent') || 0, diaLimite: Math.min(28, Math.max(1, s.get('diaLimite') || 10)) }), onError);

@@ -98,8 +98,7 @@
   <div v-if="s.corte" class="modal-bg">
     <div class="card modal">
       <h3>Corte de caja</h3>
-      <div v-if="s.corte.calculando" class="spinner"></div>
-      <template v-else-if="s.corte.paso === 'contar'">
+      <template v-if="s.corte.paso === 'contar'">
         <p class="muted" style="margin-top:-6px">Cuenta el efectivo del cajón. Verás lo que debía haber después de contar.</p>
         <div class="seg" style="margin-bottom:12px"><button :class="{ on: s.corte.porPiezas }" @click="s.corte.porPiezas = true">Por billetes y monedas</button><button :class="{ on: !s.corte.porPiezas }" @click="s.corte.porPiezas = false">Solo el total</button></div>
         <div v-if="s.corte.porPiezas" class="denominaciones">
@@ -115,6 +114,14 @@
         <label v-else class="field">Efectivo contado<input v-model="s.corte.total" inputmode="decimal" v-foco></label>
         <div class="total-ticket"><span>Contado</span><b>{{ dinero(contado || 0) }}</b></div>
         <div class="acciones"><button class="btn" @click="s.corte = null">Cancelar</button><button class="btn primary" @click="verResultado">Ver resultado</button></div>
+      </template>
+      <template v-else-if="!s.corte.datos">
+        <template v-if="s.corte.errorLectura && !s.corte.leyendo">
+          <div class="error" style="margin:0 0 6px">{{ s.corte.errorLectura }}</div>
+          <p class="muted" style="margin:0">Revisa tu conexión a internet y vuelve a intentar. Lo que contaste no se pierde.</p>
+        </template>
+        <div v-else class="spinner"></div>
+        <div class="acciones"><button class="btn" @click="s.corte.paso = 'contar'">Volver a contar</button><button class="btn primary" :disabled="s.corte.leyendo" @click="leerCorte">{{ s.corte.leyendo ? 'Leyendo…' : 'Reintentar' }}</button></div>
       </template>
       <template v-else>
         <div class="corte-filas">

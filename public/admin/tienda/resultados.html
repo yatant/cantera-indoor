@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Resultados · Cantera Panel</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="/icons/icono.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
+  <link rel="stylesheet" href="/css/cantera.css">
+  <link rel="stylesheet" href="/css/admin.css">
+  <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
+  <script>try { var t = localStorage.getItem('tema'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+</head>
+<body>
+<div id="app" v-cloak>
+<pos-marco>
+  <section>
+    <div class="page-head">
+      <div><h1>Resultados</h1><p>Todo lo que entró en el mes (tienda, cuotas, rentas y escuelita) menos el costo de lo vendido y los gastos.</p></div>
+      <div class="toolbar" style="margin:0">
+        <label class="field" style="flex:0 0 170px">Mes<input type="month" v-model="s.mes" :max="mesActual"></label>
+        <button class="btn" style="align-self:flex-end" :disabled="!s.datos || s.exportando" @click="exportar"><i class="fa-solid fa-file-arrow-down"></i> {{ s.exportando ? 'Preparando…' : 'Exportar libro del mes (CSV)' }}</button>
+      </div>
+    </div>
+    <div v-if="s.error" class="card empty"><i class="fa-solid fa-circle-exclamation"></i><h3>No se pudo calcular</h3><p>{{ s.error }}</p><button class="btn" @click="cargar">Reintentar</button></div>
+    <div v-else-if="!r" class="spinner"></div>
+    <div v-else class="grid2" style="margin-top:0">
+      <div class="card panel full">
+        <h2 class="sec">{{ r.utilidadCent >= 0 ? 'Utilidad del mes' : 'Pérdida del mes' }}</h2>
+        <div class="kpi" style="padding:0">
+          <div class="valor" :class="r.utilidadCent >= 0 ? 'ok-txt' : 'bajo'">{{ dinero(r.utilidadCent) }}</div>
+          <div v-if="r.margenPct != null" class="vs">Margen {{ r.margenPct.toFixed(1) }}% sobre {{ dinero(r.ingresosCent) }} de ingresos</div>
+        </div>
+      </div>
+      <div class="card panel">
+        <h2 class="sec">Ingresos</h2>
+        <div class="corte-filas">
+          <div v-for="i in r.ingresos" :key="i.etiqueta"><span>{{ i.etiqueta }}</span><b>{{ dinero(i.cent) }}</b></div>
+          <div class="fuerte"><span>Total ingresos</span><b>{{ dinero(r.ingresosCent) }}</b></div>
+        </div>
+      </div>
+      <div class="card panel">
+        <h2 class="sec">Costos y gastos</h2>
+        <div class="corte-filas">
+          <div><span>Costo de lo vendido en la tienda</span><b>{{ dinero(r.costoVentasCent) }}</b></div>
+          <div v-for="g in r.gastos" :key="g.id"><span>{{ g.etiqueta }}</span><b>{{ dinero(g.cent) }}</b></div>
+          <div class="fuerte"><span>Total</span><b>{{ dinero(r.costoVentasCent + r.gastosCent) }}</b></div>
+        </div>
+      </div>
+      <div v-if="r.entradasPorMetodo.length || r.salidasPorMetodo.length" class="card panel full">
+        <h2 class="sec">Por forma de pago</h2>
+        <div class="grid2" style="margin-top:0">
+          <div class="corte-filas">
+            <p class="faint" style="margin:0"><b>Entró</b></p>
+            <div v-for="m in r.entradasPorMetodo" :key="m.etiqueta"><span>{{ m.etiqueta }}</span><b>{{ dinero(m.cent) }}</b></div>
+          </div>
+          <div v-if="r.salidasPorMetodo.length" class="corte-filas">
+            <p class="faint" style="margin:0"><b>Salió (gastos)</b></p>
+            <div v-for="m in r.salidasPorMetodo" :key="m.etiqueta"><span>{{ m.etiqueta }}</span><b>{{ dinero(m.cent) }}</b></div>
+          </div>
+        </div>
+        <p class="faint" style="margin:10px 0 0;font-size:13px">Para cuadrar con el banco: tarjeta y transferencia deben aparecer en el estado de cuenta.</p>
+      </div>
+      <p class="faint full" style="margin:0;font-size:13px">Tienda: ventas del mes ya sin cancelaciones. Cuotas y rentas: cobros registrados en el mes. Escuelita: pagos de la cuota de ese mes. Gastos: los registrados en Gastos (sin cancelados).</p>
+    </div>
+  </section>
+</pos-marco>
+</div>
+<script type="module" src="/js/admin/tienda/resultados.js"></script>
+</body>
+</html>

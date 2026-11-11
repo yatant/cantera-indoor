@@ -29,6 +29,7 @@ export const SECCIONES = [
             { id: 'ventas', nombre: 'Ventas', icono: 'fa-receipt' },
             { id: 'cortes', nombre: 'Cortes', icono: 'fa-calculator' },
             { id: 'gastos', nombre: 'Gastos', icono: 'fa-money-bill-wave' },
+            { id: 'resultados', nombre: 'Resultados', icono: 'fa-scale-balanced' },
             { id: 'catalogo', nombre: 'Catálogo', icono: 'fa-tags' },
             { id: 'inventario', nombre: 'Inventario', icono: 'fa-boxes-stacked' },
             { id: 'compras', nombre: 'Compras', icono: 'fa-truck-ramp-box' },
@@ -57,7 +58,7 @@ export const SECCIONES = [
 const LISTAS = new Set([
     'torneos', 'jornada', 'partidos/index', 'partidos/marcador', 'cobros/equipos', 'cobros/rentas', 'cobros/historial',
     'escuela', 'jugadores', 'cuenta/index', 'cuenta/usuarios', 'cuenta/bitacora',
-    'tienda/caja', 'tienda/estadisticas', 'tienda/ventas', 'tienda/cortes', 'tienda/gastos', 'tienda/catalogo', 'tienda/inventario', 'tienda/compras', 'tienda/proveedores',
+    'tienda/caja', 'tienda/estadisticas', 'tienda/ventas', 'tienda/cortes', 'tienda/gastos', 'tienda/resultados', 'tienda/catalogo', 'tienda/inventario', 'tienda/compras', 'tienda/proveedores',
 ]);
 
 /** Roles que ven una sección o subsección; sin `roles` es solo del admin. */

@@ -6,7 +6,7 @@
 | **Cobros → Rentas**: apartar, cambiar, cancelar y cobrar rentas de cancha | App, **Cobros → Rentas** (`ui/cobros/RentasCobros.kt`) | Cajero y admin |
 | **Cobros → Historial**: cobros del mes, recibos y cancelación | App, **Cobros → Historial** | Cajero (solo ve) y admin (cancela) |
 | **Cuotas y fecha límite de refuerzos** de cada torneo | App, **Torneos → editar → Cobranza y refuerzos** (`ui/torneos/TorneoCobranza.kt`) | Admin |
-| **Estado de resultados** del mes | App, **Tienda → Resultados** (`ui/tienda/ResultadosScreen.kt`) | Admin |
+| **Estado de resultados** del mes | App y web, **Tienda → Resultados** (`ui/tienda/ResultadosScreen.kt`, `/admin/tienda/resultados`) | Admin |
 | **Bitácora** | App, **Cuenta → Bitácora** (`ui/cuenta/BitacoraScreen.kt`) | Admin |
 | **Recibos** (imagen para WhatsApp) | Al cobrar, en cada cobro y en la escuelita (`ui/components/Recibo.kt`) | Cajero y admin |
 
@@ -54,7 +54,7 @@ Folio del recibo: los primeros 8 caracteres del id del cobro.
 
 ## Estado de resultados
 
-`domain/EstadoResultados.kt`. Para el mes elegido:
+`domain/EstadoResultados.kt` en la app y `public/js/admin/tienda/resultados-calc.js` en la web (mismos cálculos y mismos casos de prueba: `EstadoResultadosTest` y `scripts/resultados.test.mjs`). Para el mes elegido:
 
 | Ingreso | De dónde sale |
 |---|---|
@@ -98,4 +98,4 @@ Los textos están en `AccionBitacora` (`data/Bitacora.kt`) y en `bitacora()` de 
 
 ## Reglas y pruebas
 
-Reglas en `firestore.rules` (secciones *Cobros*, *rentas*, *rentas_config* y *Bitácora*); pruebas en `pruebas-reglas/reglas.test.mjs`. Lógica pura con pruebas en `CobranzaEquiposTest`, `AgendaRentasTest`, `ElegibilidadTest`, `EstadoResultadosTest` y `CobrosTest`.
+Reglas en `firestore.rules` (secciones *Cobros*, *rentas*, *rentas_config* y *Bitácora*); pruebas en `pruebas-reglas/reglas.test.mjs`. Lógica pura con pruebas en `CobranzaEquiposTest`, `AgendaRentasTest`, `ElegibilidadTest`, `EstadoResultadosTest` y `CobrosTest`; en la web, `scripts/resultados.test.mjs`.
