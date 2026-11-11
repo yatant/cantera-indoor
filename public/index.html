@@ -188,7 +188,9 @@
     .player-head { display: flex; align-items: center; gap: 12px; }
     .p-avatar { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; font-family: var(--display); font-weight: 800; font-size: 18px; background: var(--primary-soft); color: var(--primary); flex: none; }
     .player-head .team { font-size: 20px; }
-    .p-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .p-stats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+    .p-stats .p-stat { grid-column: span 2; }
+    .p-stats .p-stat.prom { grid-column: span 3; }
     .p-stat { background: var(--surface-2); border-radius: 12px; padding: 8px; text-align: center; }
     .p-stat b { display: block; font-family: var(--display); font-weight: 900; font-size: 22px; line-height: 1.05; }
     .p-stat span { font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); }
@@ -654,6 +656,8 @@
               <div class="p-stat"><b>{{ j.partidos || 0 }}</b><span>Partidos</span></div>
               <div class="p-stat"><b>{{ j.goles || 0 }}</b><span>Goles</span></div>
               <div class="p-stat"><b>{{ j.torneos || 0 }}</b><span>Torneos</span></div>
+              <div class="p-stat prom"><b>{{ promedioGoles(j) }}</b><span>Goles / partido</span></div>
+              <div class="p-stat prom"><b>{{ promedioFaltas(j) }}</b><span>Faltas / partido</span></div>
             </div>
             <div v-if="j.campeonatos || j.campeonGoleador || j.mvp" class="trophies">
               <span v-if="j.campeonatos" class="trophy"><i class="fa-solid fa-trophy"></i> {{ j.campeonatos }}× campeón</span>
@@ -859,6 +863,7 @@
             <div class="card list">
               <div class="list-row"><i class="fa-solid fa-star mvp-star" style="font-size: 14px"></i><span class="grow">Jugador del partido</span><b>{{ jugadorAbierto.mvp || 0 }}</b></div>
               <div class="list-row"><i class="fa-solid fa-hand faint"></i><span class="grow">Faltas acumuladas</span><b>{{ jugadorAbierto.faltas || 0 }}</b></div>
+              <div class="list-row"><i class="fa-solid fa-hand faint"></i><span class="grow">Faltas por partido</span><b>{{ promedioFaltas(jugadorAbierto) }}</b></div>
             </div>
             <template v-if="historialAbierto.partidos.length">
               <h2 class="sec" style="margin: 6px 0 0">Últimos partidos</h2>

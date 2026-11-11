@@ -414,7 +414,9 @@ createApp({
                 .map(eq => ({ torneo: t.nombre, torneoId: t.id, equipo: eq.nombre, activo: t.status !== 'inactivo' })))
                 .sort((a, b) => Number(b.activo) - Number(a.activo));
 
-        const promedioGoles = (j) => j.partidos ? (j.goles / j.partidos).toFixed(2) : '0.00';
+        const promedio = (total, partidos) => partidos ? ((total || 0) / partidos).toFixed(2) : '0.00';
+        const promedioGoles = (j) => promedio(j.goles, j.partidos);
+        const promedioFaltas = (j) => promedio(j.faltas, j.partidos);
 
         /** Torneos y partidos del jugador abierto (incluye temporadas pasadas en cuanto se descargan). */
         const historialAbierto = computed(() => jugadorAbierto.value
@@ -668,7 +670,7 @@ createApp({
             partidoAbierto, abrirPartido, abrirJugador, abrirVivo, cerrarDetalle,
             jugadoresDelPartido, anotadores, plantilla, historialEntre, posicionEnTabla,
             torneoActual, statsActual, cuadroActual, resultadosRecientes, proximosDelTorneo,
-            listaJugadores, jugadoresFiltrados, lideres, jugadorAbierto, equiposDeJugador, promedioGoles,
+            listaJugadores, jugadoresFiltrados, lideres, jugadorAbierto, equiposDeJugador, promedioGoles, promedioFaltas,
             irATorneo, fechaPartido, historialAbierto, fechaLarga,
             esMiEquipo, elegirMiEquipo, abrirElegirEquipo, torneosParaElegir, miEquipoInfo,
             detalleVisible, compartirPartido, compartirJugador, compartirTorneo, compartirImagen,
