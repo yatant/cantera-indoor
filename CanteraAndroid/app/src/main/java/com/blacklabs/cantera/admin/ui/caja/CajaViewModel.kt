@@ -53,6 +53,8 @@ data class CajaUiState(
     /** Corte en curso: ventas del turno ya sumadas (null mientras se leen). */
     val corte: CorteCaja.Corte? = null,
     val calculandoCorte: Boolean = false,
+    /** Si no se pudieron leer las ventas o los pagos del turno: el corte lo muestra con «Reintentar». */
+    val errorCorte: String? = null,
     val cerrandoTurno: Boolean = false,
     /** Gastos pagados con el efectivo de la caja en este turno (se restan en el corte). */
     val salidas: List<Gasto> = emptyList(),
@@ -213,7 +215,7 @@ class CajaViewModel(
     /** Lee las ventas del turno para el corte. El cajero no ve el resultado hasta que termina de contar. */
     fun prepararCorte() {
         val t = _state.value.turno ?: return
-        _state.update { it.copy(corte = null, calculandoCorte = true) }
+        _state.update { it.copy(corte = null, calculandoCorte = true, errorCorte = null) }
         viewModelScope.launch {
             runCatching {
                 CorteCaja.calcular(
@@ -226,7 +228,7 @@ class CajaViewModel(
             }
                 .onSuccess { c -> _state.update { it.copy(corte = c, calculandoCorte = false) } }
                 .onFailure { e ->
-                    _state.update { it.copy(calculandoCorte = false) }
+                    _state.update { it.copy(calculandoCorte = false, errorCorte = "No se pudieron leer las ventas del turno: ${mensajeDeError(e)}") }
                     _mensajes.emit("No se pudieron leer las ventas del turno: ${mensajeDeError(e)}")
                 }
         }
@@ -265,7 +267,7 @@ class CajaViewModel(
         }
     }
 
-    fun cancelarCorte() = _state.update { it.copy(corte = null, calculandoCorte = false) }
+    fun cancelarCorte() = _state.update { it.copy(corte = null, calculandoCorte = false, errorCorte = null) }
 
     fun cerrarTurno(contadoCent: Long, conteo: Map<Long, Long>, nota: String, onDone: () -> Unit) {
         val s = _state.value

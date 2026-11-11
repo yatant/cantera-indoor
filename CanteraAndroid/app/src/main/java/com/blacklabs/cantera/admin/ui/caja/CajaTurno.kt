@@ -154,7 +154,13 @@ internal fun CorteDialog(
                     Fila("Efectivo contado", contadoCent?.let(::dinero) ?: "—", fuerte = true)
                 } else {
                     val corte = state.corte
-                    if (corte == null || contadoCent == null) {
+                    if (state.errorCorte != null && corte == null) {
+                        Text(state.errorCorte, color = MaterialTheme.colorScheme.error)
+                        Text("Revisa tu conexión a internet y vuelve a intentar. Lo que contaste no se pierde.", style = MaterialTheme.typography.bodySmall)
+                        Button(onClick = onPreparar, enabled = !state.calculandoCorte, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (state.calculandoCorte) "Leyendo…" else "Reintentar")
+                        }
+                    } else if (corte == null || contadoCent == null) {
                         Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                     } else {
                         val dif = corte.diferencia(contadoCent)

@@ -117,11 +117,11 @@ class CajaUiTest {
     private var cierre: Cierre? = null
     private var preparado = 0
 
-    private fun abrirCorte() {
+    private fun abrirCorte(state: CajaUiState = CajaUiState(cargando = false, cargandoTurno = false, turno = turno, corte = corte)) {
         compose.setContent {
             CanteraTheme(darkTheme = false) {
                 CorteDialog(
-                    state = CajaUiState(cargando = false, cargandoTurno = false, turno = turno, corte = corte),
+                    state = state,
                     onPreparar = { preparado++ },
                     onCerrar = { c, piezas, nota -> cierre = Cierre(c, piezas, nota) },
                     onDismiss = {},
@@ -161,6 +161,15 @@ class CajaUiTest {
         compose.onNodeWithText("Faltan ${dinero(1_550)}").assertIsDisplayed()
         compose.onNodeWithText("Cerrar turno").performClick()
         assertEquals(Cierre(55_000, mapOf(50_000L to 1L, 5_000L to 1L), ""), cierre)
+    }
+
+    @Test
+    fun `si no se pudo leer el turno lo dice y deja reintentar en vez de quedarse cargando`() {
+        abrirCorte(CajaUiState(cargando = false, cargandoTurno = false, turno = turno, corte = null, errorCorte = "No se pudieron leer las ventas del turno: sin permiso"))
+        compose.onNodeWithText("Ver diferencia").performClick()
+        compose.onNodeWithText("No se pudieron leer las ventas del turno: sin permiso").assertIsDisplayed()
+        compose.onNodeWithText("Reintentar").performClick()
+        assertEquals("abrir el corte lee una vez y reintentar otra", 2, preparado)
     }
 
     @Test
