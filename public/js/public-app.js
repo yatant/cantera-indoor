@@ -333,7 +333,7 @@ createApp({
         // ---------- Torneos ----------
 
         const torneoActual = computed(() => state.torneos[state.torneoSel] || null);
-        const statsActual = computed(() => statsPorTorneo.value[state.torneoSel] || { tabla: [], topGoleadores: [] });
+        const statsActual = computed(() => statsPorTorneo.value[state.torneoSel] || { tabla: [], topGoleadores: [], juegoLimpio: [] });
         const cuadroActual = computed(() => cuadroLiguilla(torneoActual.value));
         const resultadosRecientes = computed(() =>
             [...(torneoActual.value?.games || [])].sort((a, b) => new Date(b.timestamp || 0) - new Date(a.timestamp || 0)).slice(0, 12));
