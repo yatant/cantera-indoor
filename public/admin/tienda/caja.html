@@ -47,7 +47,7 @@
           <div v-else-if="!visibles.length" class="card empty"><h3>Sin resultados</h3></div>
           <div class="productos-grid">
             <button v-for="p in visibles" :key="p.id" class="card producto" @click="agregar(p)">
-              <b>{{ p.nombre }}</b>
+              <span class="producto-cab"><b>{{ p.nombre }}</b><span v-if="p.imagenUrl" class="foto-prod"><img :src="p.imagenUrl" alt="" loading="lazy" referrerpolicy="no-referrer" @error="$event.target.parentNode.remove()"></span></span>
               <span class="precio">{{ dinero(p.precioCent) }}</span>
               <span class="faint" :class="{ bajo: (p.stock || 0) <= (p.stockMinimo || 0) }" style="font-size:12px">{{ p.stock || 0 }} en stock</span>
             </button>

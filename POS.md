@@ -13,7 +13,7 @@ Todos los importes van en **centavos** (enteros): $25.50 se guarda como `2550`. 
 
 | Colección | Un documento por | Contenido |
 |---|---|---|
-| `pos_productos/{id}` | producto | `nombre`, `codigo` (barras), `categoria`, `precioCent`, `costoCent`, `stock`, `stockMinimo`, `activo`, `vendidos` (piezas vendidas en la caja, para ordenar los más vendidos) |
+| `pos_productos/{id}` | producto | `nombre`, `codigo` (barras), `categoria`, `precioCent`, `costoCent`, `stock`, `stockMinimo`, `activo`, `vendidos` (piezas vendidas en la caja, para ordenar los más vendidos), `imagenUrl` (foto; vacía si no tiene) |
 | `pos_ventas/{id}` | venta (ticket) | `fecha` (servidor), `fechaLocal`, `dia`, `mes`, `hora`, `diaSemana`, `items[]`, `totalCent`, `costoCent`, `unidades`, `metodo`, `cajeroId`, `cajeroNombre`, `estado` (`ok`/`cancelada`), `pagoConCent`, `cambioCent`, `turnoId` |
 | `pos_resumen_diario/{2026-11-06}` | día | totales del día (ver abajo) |
 | `pos_resumen_mensual/{2026-11}` | mes | totales del mes, más `dias`, `diasSemana` y `diaHora` |
@@ -111,6 +111,15 @@ Cálculos en `data/Gastos.kt` (`ResumenGastos`), con pruebas en `GastosTest.kt`.
 ## Sin conexión
 
 La caja guarda la venta en el dispositivo aunque no haya internet y la sube sola al volver la conexión ("guardada sin conexión; se subirá sola"). El catálogo también se sirve de la copia local.
+
+## Alta con código de barras (Open Food Facts)
+
+Al dar de alta un producto, el código de barras se busca en [Open Food Facts](https://world.openfoodfacts.org) (base abierta y gratuita, sin clave ni costo). Al escanearlo o terminar de escribirlo (8, 12, 13 o 14 dígitos) se consulta solo; también hay un botón de lupa junto al campo.
+
+- **Solo llena lo que sigue vacío**: nombre (marca + nombre + contenido, por ejemplo "Bimbo Pan blanco 620g"), foto y categoría (Bebidas, Botanas o Dulces cuando la reconoce). El precio, el costo y el stock siempre los pone el admin: Open Food Facts no tiene precios.
+- Si el código no está (pasa con productos locales), se avisa y se llena a mano. Sin internet, se avisa y el alta sigue igual.
+- La foto se guarda como enlace en `imagenUrl` (no se sube a Firebase). El admin puede pegar otro enlace `https://` o quitarla. Se muestra en el catálogo, el formulario y la caja; la app la guarda en caché (Coil) para verla sin conexión.
+- Código: app `data/OpenFoodFacts.kt` (pruebas `OpenFoodFactsTest`), web `public/js/admin/tienda/openfoodfacts.js` (pruebas `scripts/openfoodfacts.test.mjs`, mismos casos). **Si cambias las reglas de una, cambia la otra.**
 
 ## Más vendidos en la caja
 

@@ -309,6 +309,15 @@ h2.sec { font-size: 13px; font-weight: 800; letter-spacing: .1em; text-transform
 .producto { text-align: left; padding: 12px; display: grid; gap: 4px; color: var(--text); min-height: 96px; align-content: start; }
 .producto:active { transform: scale(.98); }
 .producto .precio { font-family: var(--display); font-weight: 800; font-size: 22px; }
+.producto-cab { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+/* Foto del producto (Open Food Facts o enlace del admin). Fondo blanco: los empaques vienen sobre blanco. */
+.foto-prod { position: relative; flex: none; width: 40px; height: 40px; border-radius: 8px; overflow: hidden; display: grid; place-items: center; background: var(--surface-2, #eee); color: var(--text-3, #888); }
+.foto-prod img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #fff; padding: 2px; }
+.foto-prod.grande { width: 64px; height: 64px; font-size: 22px; }
+.prod-nombre { display: flex; align-items: center; gap: 10px; }
+.foto-campo { flex-direction: row; gap: 12px; align-items: flex-end; }
+.input-accion { display: flex; gap: 6px; align-items: center; }
+.input-accion input { flex: 1; min-width: 0; }
 .carrito { padding: 16px; position: sticky; top: 130px; display: grid; gap: 4px; }
 .linea { display: grid; grid-template-columns: minmax(0, 1fr) auto 80px; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); }
 .cantidad { display: flex; align-items: center; gap: 6px; }

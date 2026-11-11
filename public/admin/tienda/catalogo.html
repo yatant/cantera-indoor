@@ -35,7 +35,7 @@
         <thead><tr><th>Producto</th><th class="opc">Código</th><th class="opc">Categoría</th><th class="r">Precio</th><th class="r opc">Costo</th><th class="r">Stock</th></tr></thead>
         <tbody>
           <tr v-for="p in productosFiltrados" :key="p.id" class="click" :class="{ cancelada: p.activo === false }" @click="abrirEditor(p)">
-            <td><b>{{ p.nombre }}</b><span v-if="p.activo === false" class="chip" style="margin-left:8px">Inactivo</span></td>
+            <td><div class="prod-nombre"><span class="foto-prod"><img v-if="p.imagenUrl" :src="p.imagenUrl" alt="" loading="lazy" referrerpolicy="no-referrer" @error="$event.target.remove()"><i class="fa-solid fa-box"></i></span><b>{{ p.nombre }}</b><span v-if="p.activo === false" class="chip">Inactivo</span></div></td>
             <td class="opc faint">{{ p.codigo || '—' }}</td>
             <td class="opc">{{ p.categoria }}</td>
             <td class="r">{{ dinero(p.precioCent) }}</td>
@@ -51,11 +51,26 @@
     <h3>{{ s.catalogo.editor.id ? 'Editar producto' : 'Nuevo producto' }}</h3>
     <div class="form">
       <label class="field full">Nombre<input v-model="s.catalogo.editor.nombre" maxlength="80" required></label>
-      <label class="field">Código de barras<input v-model="s.catalogo.editor.codigo" inputmode="numeric" placeholder="Opcional"></label>
+      <label class="field">Código de barras
+        <span class="input-accion">
+          <input v-model.trim="s.catalogo.editor.codigo" inputmode="numeric" placeholder="Opcional">
+          <button type="button" class="btn sm" :disabled="!codigoValido(s.catalogo.editor.codigo) || s.catalogo.editor.buscando" @click="buscarOff" title="Buscar en Open Food Facts"><i :class="s.catalogo.editor.buscando ? 'fa-solid fa-spinner fa-spin' : 'fa-solid fa-magnifying-glass'"></i></button>
+        </span>
+        <small v-if="s.catalogo.editor.avisoOff" class="faint">{{ s.catalogo.editor.avisoOff }}</small>
+      </label>
       <label class="field">Categoría<input v-model="s.catalogo.editor.categoria" list="categorias" placeholder="Bebidas, Botanas…"></label>
       <datalist id="categorias"><option v-for="c in categoriasCatalogo" :key="c" :value="c"></option></datalist>
       <label class="field">Precio de venta<input v-model="s.catalogo.editor.precio" inputmode="decimal" placeholder="0.00" required></label>
       <label class="field">Costo<input v-model="s.catalogo.editor.costo" inputmode="decimal" placeholder="0.00"></label>
+      <div class="field full foto-campo">
+        <span class="foto-prod grande"><img v-if="s.catalogo.editor.imagenUrl && !s.catalogo.editor.imagenFallo" :src="s.catalogo.editor.imagenUrl" alt="" referrerpolicy="no-referrer" @error="s.catalogo.editor.imagenFallo = true"><i class="fa-solid fa-box"></i></span>
+        <label class="field" style="flex:1">Foto (enlace, opcional)
+          <span class="input-accion">
+            <input v-model.trim="s.catalogo.editor.imagenUrl" inputmode="url" placeholder="https://…">
+            <button v-if="s.catalogo.editor.imagenUrl" type="button" class="btn sm" @click="s.catalogo.editor.imagenUrl = ''" title="Quitar foto"><i class="fa-solid fa-xmark"></i></button>
+          </span>
+        </label>
+      </div>
       <label v-if="!s.catalogo.editor.id" class="field">Stock inicial<input v-model="s.catalogo.editor.stock" inputmode="numeric"></label>
       <label class="field">Stock mínimo (alerta)<input v-model="s.catalogo.editor.stockMinimo" inputmode="numeric"></label>
       <label v-if="s.catalogo.editor.id" class="check full"><input type="checkbox" v-model="s.catalogo.editor.activo"> Activo (se vende en la caja)</label>
