@@ -143,6 +143,8 @@ export function deltasVenta(v, signo, mensual) {
         categorias,
         cajeros: { [v.cajeroId]: { nombre: v.cajeroNombre, ...par() } },
     };
+    // Desglose por punto de venta (las ventas de antes de los puntos no lo llevan)
+    if (v.puntoId) r.puntos = { [v.puntoId]: { nombre: v.puntoNombre || v.puntoId, ...par() } };
     if (mensual) {
         r.dias = { [v.dia.slice(8, 10)]: par() };
         r.diasSemana = { [String(v.diaSemana)]: par() };

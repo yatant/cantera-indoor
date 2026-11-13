@@ -135,6 +135,8 @@ data class EstadisticasPos(
     val metodos: List<Reparto>,
     val categorias: List<Reparto>,
     val cajeros: List<Reparto>,
+    /** Ventas por punto de venta (solo las que llevan punto). */
+    val puntos: List<Reparto> = emptyList(),
 ) {
     companion object {
         /**
@@ -172,6 +174,7 @@ data class EstadisticasPos(
                 metodos = reparto(a.mapas("metodos")) { id, v -> MetodoPago.etiqueta(id) to "${v.n("tickets")} tickets" },
                 categorias = reparto(a.mapas("categorias")) { id, v -> id to "${v.n("unidades")} pzas" },
                 cajeros = reparto(a.mapas("cajeros")) { id, v -> (v["nombre"] as? String ?: id) to "${v.n("tickets")} tickets" },
+                puntos = reparto(a.mapas("puntos")) { id, v -> (v["nombre"] as? String ?: id) to "${v.n("tickets")} tickets" },
             )
         }
 

@@ -402,3 +402,4 @@ h2.sec { font-size: 13px; font-weight: 800; letter-spacing: .1em; text-transform
 .horario-padel { display: grid; gap: 8px; margin-top: 14px; }
 .dia-padel { display: grid; grid-template-columns: 120px 1fr auto 1fr; gap: 8px; align-items: center; }
 .dia-padel .input { height: 38px; }
+.lista-cats { max-height: 50vh; overflow: auto; }

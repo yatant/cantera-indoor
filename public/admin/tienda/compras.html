@@ -97,19 +97,22 @@
       <label class="field">Fecha<input type="date" v-model="s.nueva.dia" :max="hoy" required></label>
       <div v-if="!proveedoresActivos.length" class="error full" style="margin:0">No hay proveedores. Dalos de alta en la pestaña Proveedores.</div>
       <label class="field full">Folio de la nota o factura<input v-model="s.nueva.folio" maxlength="60" placeholder="Opcional. Ej. A-1234 o el folio fiscal (UUID)"></label>
+      <div v-if="puntos.length > 1" class="field full">¿A qué punto de venta entra?
+        <div class="chips"><button type="button" v-for="p in puntos" :key="p.id" :class="{ on: puntoNueva.id === p.id }" @click="s.nueva.puntoId = p.id">{{ p.nombre }}</button></div>
+      </div>
 
       <div class="field full">Productos
         <div class="search"><i class="fa-solid fa-magnifying-glass"></i>
           <input class="input" v-model="s.nueva.busqueda" @keydown.enter.prevent="enterBusqueda" placeholder="Buscar o escanear código de barras…" autocomplete="off"></div>
         <div v-if="sugerencias.length" class="sugerencias">
           <button type="button" v-for="p in sugerencias" :key="p.id" @click="agregarProducto(p)">
-            <span>{{ p.nombre }}</span><span class="faint">stock {{ p.stock ?? 0 }} · costo {{ dinero(p.costoCent) }}</span></button>
+            <span>{{ p.nombre }}</span><span class="faint">stock {{ stockEn(p.id) }} · costo {{ dinero(p.costoCent) }}</span></button>
         </div>
         <table v-if="s.nueva.renglones.length" class="renglones">
           <thead><tr><th>Producto</th><th>Piezas</th><th>Costo c/u</th><th class="r opc">Subtotal</th><th></th></tr></thead>
           <tbody>
             <tr v-for="(r, k) in s.nueva.renglones" :key="r.productoId">
-              <td>{{ r.nombre }}<div class="faint" style="font-size:12px">stock {{ r.stock }} → {{ r.stock + (Number(r.cantidad) || 0) }}<template v-if="costoCambia(r)"> · antes {{ dinero(r.costoAntes) }}</template></div></td>
+              <td>{{ r.nombre }}<div class="faint" style="font-size:12px">stock {{ stockEn(r.productoId) }} → {{ stockEn(r.productoId) + (Number(r.cantidad) || 0) }}<template v-if="costoCambia(r)"> · antes {{ dinero(r.costoAntes) }}</template></div></td>
               <td class="num"><input class="input" v-model="r.cantidad" inputmode="numeric" aria-label="Piezas"></td>
               <td class="num"><input class="input" v-model="r.costo" inputmode="decimal" aria-label="Costo por pieza"></td>
               <td class="r opc">{{ dinero(subtotal(r)) }}</td>
@@ -136,7 +139,7 @@
         </div>
         <div v-if="s.nueva.pago === 'caja'" class="field full">¿De qué caja? Se resta en el corte de ese turno.
           <div v-if="!s.abiertos.length" class="error" style="margin:0">No hay ningún turno de caja abierto.</div>
-          <div class="chips"><button type="button" v-for="t in s.abiertos" :key="t.id" :class="{ on: s.nueva.turnoId === t.id }" @click="s.nueva.turnoId = t.id">{{ t.cajeroNombre }} · desde {{ horaDe(t.aperturaLocal) }}</button></div>
+          <div class="chips"><button type="button" v-for="t in s.abiertos" :key="t.id" :class="{ on: s.nueva.turnoId === t.id }" @click="s.nueva.turnoId = t.id">{{ etiquetaTurno(t) }}</button></div>
         </div>
       </template>
       <label class="field full">Nota<input v-model="s.nueva.nota" maxlength="200" placeholder="Opcional"></label>
@@ -161,7 +164,7 @@
       </div>
       <div v-if="s.abono.pago === 'caja'" class="field full">¿De qué caja? Se resta en el corte de ese turno.
         <div v-if="!s.abiertos.length" class="error" style="margin:0">No hay ningún turno de caja abierto.</div>
-        <div class="chips"><button type="button" v-for="t in s.abiertos" :key="t.id" :class="{ on: s.abono.turnoId === t.id }" @click="s.abono.turnoId = t.id">{{ t.cajeroNombre }} · desde {{ horaDe(t.aperturaLocal) }}</button></div>
+        <div class="chips"><button type="button" v-for="t in s.abiertos" :key="t.id" :class="{ on: s.abono.turnoId === t.id }" @click="s.abono.turnoId = t.id">{{ etiquetaTurno(t) }}</button></div>
       </div>
     </div>
     <div v-if="s.abono.error" class="error">{{ s.abono.error }}</div>
@@ -176,7 +179,7 @@
 <div v-if="s.detalle && !s.abono && !s.cancelar" class="modal-bg" @click.self="s.detalle = null">
   <div class="card modal ancho">
     <h3>Compra</h3>
-    <p class="muted" style="margin-top:-6px"><b>{{ s.detalle.compra.proveedorNombre }}</b><template v-if="s.detalle.compra.proveedorRfc"> · RFC {{ s.detalle.compra.proveedorRfc }}</template> · {{ fecha(s.detalle.compra.dia) }}<template v-if="s.detalle.compra.folio"> · folio {{ s.detalle.compra.folio }}</template><br>
+    <p class="muted" style="margin-top:-6px"><b>{{ s.detalle.compra.proveedorNombre }}</b><template v-if="s.detalle.compra.proveedorRfc"> · RFC {{ s.detalle.compra.proveedorRfc }}</template> · {{ fecha(s.detalle.compra.dia) }}<template v-if="s.detalle.compra.folio"> · folio {{ s.detalle.compra.folio }}</template><template v-if="s.detalle.compra.puntoNombre"> · entró a {{ s.detalle.compra.puntoNombre }}</template><br>
       {{ s.detalle.compra.credito ? 'A crédito, vence ' + fecha(s.detalle.compra.vence) : 'De contado' }} · registró {{ s.detalle.compra.registradoNombre }}
       <template v-if="s.detalle.compra.nota"><br>“{{ s.detalle.compra.nota }}”</template>
       <template v-if="s.detalle.compra.estado === 'cancelada'"><br><b>Cancelada</b>{{ s.detalle.compra.motivoCancelacion ? ': ' + s.detalle.compra.motivoCancelacion : '' }}</template></p>

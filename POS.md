@@ -13,16 +13,18 @@ Todos los importes van en **centavos** (enteros): $25.50 se guarda como `2550`. 
 
 | Colección | Un documento por | Contenido |
 |---|---|---|
-| `pos_productos/{id}` | producto | `nombre`, `codigo` (barras), `categoria`, `precioCent`, `costoCent`, `stock`, `stockMinimo`, `activo`, `vendidos` (piezas vendidas en la caja, para ordenar los más vendidos), `imagenUrl` (foto; vacía si no tiene) |
-| `pos_ventas/{id}` | venta (ticket) | `fecha` (servidor), `fechaLocal`, `dia`, `mes`, `hora`, `diaSemana`, `items[]`, `totalCent`, `costoCent`, `unidades`, `metodo`, `cajeroId`, `cajeroNombre`, `estado` (`ok`/`cancelada`), `pagoConCent`, `cambioCent`, `turnoId` |
+| `pos_productos/{id}` | producto | `nombre`, `codigo` (barras), `categoria`, `precioCent`, `costoCent`, `existencias` (piezas por punto de venta: `{ principal: 20, cancha: 8 }`), `stockMinimo` (por punto), `activo`, `vendidos` (piezas vendidas en la caja, para ordenar los más vendidos), `puntoUltimaVenta` (punto de la última venta, para las reglas), `imagenUrl` (foto; vacía si no tiene). Los productos de antes de los puntos solo tienen `stock` (es del principal) |
+| `pos_puntos/{id}` | punto de venta | `nombre`, `activo`. El `principal` existe aunque no tenga documento |
+| `pos_config/categorias` | catálogo de categorías | `lista` (textos). Si no existe se usan las base: Bebidas, Botanas, Dulces, Comida, Artículos deportivos |
+| `pos_ventas/{id}` | venta (ticket) | `fecha` (servidor), `fechaLocal`, `dia`, `mes`, `hora`, `diaSemana`, `items[]`, `totalCent`, `costoCent`, `unidades`, `metodo`, `cajeroId`, `cajeroNombre`, `estado` (`ok`/`cancelada`), `pagoConCent`, `cambioCent`, `turnoId`, `puntoId`, `puntoNombre` |
 | `pos_resumen_diario/{2026-11-06}` | día | totales del día (ver abajo) |
 | `pos_resumen_mensual/{2026-11}` | mes | totales del mes, más `dias`, `diasSemana` y `diaHora` |
-| `pos_turnos/{id}` | turno de un cajero | `cajeroId`, `cajeroNombre`, `fondoCent`, `estado` (`abierto`/`cerrado`), `apertura` (servidor), `aperturaLocal`; al cerrar: `cierre`, `cierreLocal`, `cerradoPor`, `contadoCent`, `esperadoEfectivoCent`, `diferenciaCent`, `ventas` (resumen por método), `conteo` (piezas por denominación), `nota` |
+| `pos_turnos/{id}` | turno de un cajero | `puntoId`, `puntoNombre` (punto de venta donde vende), `cajeroId`, `cajeroNombre`, `fondoCent`, `estado` (`abierto`/`cerrado`), `apertura` (servidor), `aperturaLocal`; al cerrar: `cierre`, `cierreLocal`, `cerradoPor`, `contadoCent`, `esperadoEfectivoCent`, `diferenciaCent`, `ventas` (resumen por método), `conteo` (piezas por denominación), `nota` |
 | `pos_gastos/{id}` | gasto o sueldo | `fecha` (servidor), `fechaLocal`, `dia`, `mes`, `montoCent`, `categoria`, `descripcion`, `pago` (`caja`/`efectivo`/`transferencia`/`tarjeta`), `registradoPor`, `registradoNombre`, `estado` (`ok`/`cancelado`); si `pago` es `caja`: `turnoId` y `cajeroId` (el dueño del turno); sueldos: `personalId`, `personalNombre`, `periodo`; si hay factura (opcional): `rfc`, `folioFiscal` (UUID del CFDI, mayúsculas) |
 | `pos_personal/{id}` | persona con sueldo | `nombre`, `puesto`, `sueldoCent` (referencia), `periodicidad`, `activo` |
-| `pos_movimientos/{id}` | entrada, merma o ajuste | `productoId`, `tipo` (`entrada`, `merma`, `ajuste`, `inicial`, `compra_cancelada`), `cantidad` (+/−), `stockAntes`, `stockDespues`, `nota`, usuario y fecha; las de una compra llevan `compraId` |
+| `pos_movimientos/{id}` | entrada, merma, ajuste o traspaso | `productoId`, `puntoId`, `puntoNombre`, `tipo` (`entrada`, `merma`, `ajuste`, `inicial`, `compra_cancelada`, `traspaso_salida`, `traspaso_entrada`), `cantidad` (+/−), `stockAntes`, `stockDespues` (del punto), `nota`, usuario y fecha; las de una compra llevan `compraId` |
 | `pos_proveedores/{id}` | proveedor | `nombre`, `rfc`, `contacto`, `telefono`, `diasCredito` (0 = contado), `nota`, `activo` |
-| `pos_compras/{id}` | compra a un proveedor | `proveedorId`, `proveedorNombre`, `proveedorRfc`, `folio` (nota o folio fiscal), `nota`, `items[]` (`productoId`, `nombre`, `cantidad`, `costoCent` por pieza), `totalCent`, `fecha` (servidor), `fechaLocal`, `dia`, `mes`, `credito`, `vence` (día límite de pago), `pagadoCent`, `estado` (`pendiente`/`pagada`/`cancelada`), `registradoPor`, `registradoNombre` |
+| `pos_compras/{id}` | compra a un proveedor | `puntoId`, `puntoNombre` (punto al que entró la mercancía), `proveedorId`, `proveedorNombre`, `proveedorRfc`, `folio` (nota o folio fiscal), `nota`, `items[]` (`productoId`, `nombre`, `cantidad`, `costoCent` por pieza), `totalCent`, `fecha` (servidor), `fechaLocal`, `dia`, `mes`, `credito`, `vence` (día límite de pago), `pagadoCent`, `estado` (`pendiente`/`pagada`/`cancelada`), `registradoPor`, `registradoNombre` |
 | `pos_pagos_proveedor/{id}` | pago a un proveedor (contado o abono) | `compraId`, `proveedorId`, `proveedorNombre`, `folio`, `montoCent`, `pago` (`caja`/`efectivo`/`transferencia`/`tarjeta`), `fecha`, `fechaLocal`, `dia`, `mes`, `registradoPor`, `registradoNombre`, `estado` (`ok`/`cancelado`); si `pago` es `caja`: `turnoId` y `cajeroId` |
 
 Los productos no se borran: se desactivan, para que las ventas viejas sigan apuntando a ellos.
@@ -45,6 +47,7 @@ Contadores de cada resumen (todos con `cent` y `tickets`, o `unidades` y `cent`)
 | `productos.{id}` | `nombre`, `categoria`, `unidades`, `cent`, `costoCent`: más vendidos por piezas, dinero y ganancia |
 | `categorias.{nombre}` | reparto por categoría |
 | `cajeros.{uid}` | ventas por cajero |
+| `puntos.{puntoId}` | ventas por punto de venta (`nombre`, `cent`, `tickets`; las ventas de antes de los puntos no lo llevan) |
 | `cancelaciones` | tickets y dinero cancelados |
 | solo mensual: `dias.{01-31}`, `diasSemana.{0-6}`, `diaHora.{dow_h}` | gráfica del mes, mapa de calor día × hora |
 
@@ -74,6 +77,26 @@ npm run recalcular -- --mes 2026-11 --corregir
 - Con `--corregir` reescribe cada resumen descuadrado en una transacción, conserva `ultimaVenta` (para que la caja siga sumando) y deja una entrada `resumen_recalculado` en la bitácora. Si entra una venta mientras corre, ese resumen se salta: córrelo con la caja cerrada o vuelve a correrlo.
 - Costo: 1 lectura por venta del periodo + 1 por resumen.
 - Pruebas: `cd scripts && npm test` (funciones puras y una prueba completa contra el emulador).
+
+## Puntos de venta
+
+App: **Tienda → Puntos** (`ui/tienda/PuntosScreen.kt`) y **Tienda → Inventario** (`InventarioScreen.kt`). Web: `/admin/tienda/puntos` e `/admin/tienda/inventario`. Solo admin (el cajero solo elige el punto al abrir su turno).
+
+- **Dinámicos:** el admin da de alta los que quiera (`pos_puntos`), los renombra o los desactiva. No se borran. Siempre queda al menos uno activo. El **Principal** existe aunque no tenga documento.
+- **Mismo catálogo, distinto stock:** los productos, precios y costos se comparten; cada producto guarda sus piezas por punto en `existencias.{puntoId}`. El stock mínimo aplica en cada punto. El catálogo muestra el total.
+- **Caja por punto:** al abrir el turno el cajero elige el punto (si hay uno solo, no pregunta). Las ventas del turno guardan `puntoId` y bajan `existencias.{punto}` con `increment` (también sin conexión). El corte es del turno, así que cada caja cuadra por separado.
+- **Compras:** cada compra elige a qué punto entra; cancelarla resta de ese punto.
+- **Traspasos (Inventario):** sale de un punto y entra a otro en una transacción, con dos movimientos (`traspaso_salida` y `traspaso_entrada`). No deja pasar más de lo que hay en el origen.
+- **Estadísticas:** cada venta suma también a `puntos.{puntoId}` de su resumen (sin escrituras extra); Estadísticas muestra **Por punto de venta** si hay más de uno.
+- **Migración:** los productos de antes solo tienen `stock`, que cuenta como del principal. La primera vez que un admin abre Catálogo o Inventario (app o web), se copian a `existencias.principal` en transacciones. Si un cajero vende un producto de antes, la caja escribe valores fijos (el principal con lo que tenía) para que nazca el mapa.
+- **Versiones viejas de la app:** siguen pudiendo bajar `stock`, pero eso ya no cuenta. **Actualiza la app en todos los teléfonos** antes de usar varios puntos.
+- Cálculos puros espejo: `data/Puntos.kt` (`PuntosVenta`, `Existencias`, `Categorias`; pruebas `PuntosTest`) y `public/js/admin/tienda/puntos-calc.js` (pruebas `scripts/puntos.test.mjs`, mismos casos). **Si cambias uno, cambia el otro.**
+
+## Catálogo de categorías
+
+- Al dar de alta o editar un producto, la categoría se elige de la lista: las de `pos_config/categorias` (o las base si aún no existe) más las que ya usan los productos.
+- Si se escribe una que no está, se guarda como categoría disponible en el mismo batch que el producto. Si ya existe una igual sin importar acentos ni mayúsculas («bebidas» → «Bebidas»), se usa esa.
+- **Catálogo → Categorías** lista las categorías con cuántos productos tiene cada una; ahí se agregan y se quitan las que ningún producto usa.
 
 ## Turnos y corte de caja
 
@@ -120,7 +143,9 @@ App: **Tienda → Compras** y **Tienda → Proveedores** (`ui/tienda/ComprasScre
 
 ## Reglas (`firestore.rules`)
 
-- El catálogo lo leen admin y cajero; solo el admin lo edita. La caja solo puede **bajar** el stock.
+- El catálogo lo leen admin y cajero; solo el admin lo edita. La caja solo puede **bajar** el stock de **un** punto por venta (`existencias.{puntoUltimaVenta}`) y `vendidos` debe subir exactamente lo mismo.
+- Puntos de venta: los lee admin y cajero, los escribe el admin (`nombre` de 1 a 40 letras y `activo`); nadie los borra. Un turno solo se abre en un punto activo (o en el principal sin documento).
+- `pos_config/categorias`: solo el admin, con un solo campo `lista`.
 - La caja solo crea ventas a su nombre, con `fecha` del servidor y `estado: ok`. Además, cada venta tiene que ir con sus dos resúmenes en el mismo batch (`ultimaVenta` apunta a ella), y cada resumen solo puede sumar exactamente 1 ticket de una venta que exista.
 - Los resúmenes los lee solo el admin. Las ventas las lee el admin, y cada cajero solo las suyas (para su corte). Nadie borra ventas; el admin solo las cancela.
 - Gastos: el admin registra cualquiera. El cajero solo salidas del cajón de **su** turno abierto, nunca sueldos ni renta. Un gasto del cajón debe apuntar a un turno abierto y a su cajero. Solo el admin cancela y nadie borra. `pos_personal` es solo del admin.

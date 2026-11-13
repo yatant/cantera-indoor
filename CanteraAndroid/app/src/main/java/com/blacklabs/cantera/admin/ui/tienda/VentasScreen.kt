@@ -184,7 +184,7 @@ private fun VentaCard(v: VentaGuardada, abierta: Boolean, onClick: () -> Unit, o
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("${MetodoPago.etiqueta(v.metodoValue)} · ${v.cajeroNombre}", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, modifier = Modifier.weight(1f))
+                Text(listOfNotNull(MetodoPago.etiqueta(v.metodoValue), v.cajeroNombre, v.puntoNombre.ifBlank { null }).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, modifier = Modifier.weight(1f))
                 if (v.cancelada) Pill("Cancelada", c.errorContainer, c.onErrorContainer)
             }
             if (abierta) {

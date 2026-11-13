@@ -464,7 +464,9 @@
         <h3>Abrir tu turno</h3>
         <ol>
           <li>Al entrar a la caja sin turno abierto aparece <b>Abre tu turno</b>.</li>
+          <li>Si hay más de un punto de venta, elige en cuál estás en <b>¿En qué punto de venta estás?</b> (Principal, Barra cancha…). Tus ventas bajarán el stock de ese punto y tu corte será de esa caja.</li>
           <li>Cuenta el efectivo con el que empiezas (el <b>fondo</b> para dar cambio), escríbelo y toca <span class="ui">Abrir turno</span>.</li>
+          <li>Arriba del buscador verás el punto y la hora de tu turno. Para cambiar de punto, haz el corte y abre otro turno en el nuevo punto.</li>
           <li>Sin turno abierto no se puede cobrar. El turno es tuyo: lo ves igual en cualquier teléfono donde entres con tu cuenta.</li>
         </ol>
         <h3>Hacer una venta</h3>
@@ -477,7 +479,7 @@
           <li>Toca <span class="ui">Confirmar</span>. La venta se registra y el stock baja solo.</li>
         </ol>
         <ul>
-          <li>Los productos <b>SIN STOCK</b> aparecen marcados.</li>
+          <li>El stock que ves es el <b>de tu punto de venta</b>. Los productos <b>SIN STOCK</b> en tu punto aparecen marcados (se pueden cobrar igual; avisa al administrador para que te pase mercancía).</li>
           <li>Puedes filtrar por categoría con los chips de arriba (<span class="ui">Todos</span>, Bebidas, Botanas…).</li>
         </ul>
         <h3>Salida de efectivo</h3>
@@ -538,22 +540,27 @@
         <ul>
           <li>Elige el periodo (día, semana, mes o año) y muévete con las flechas.</li>
           <li>Ves ventas, tickets, ticket promedio, piezas vendidas, <b>ganancia bruta</b> y margen, comparados con el periodo anterior.</li>
-          <li>Gráficas de ventas por hora, formas de pago, categorías, <b>productos más vendidos</b> (por piezas, dinero o ganancia) y ventas <b>por cajero</b>. En el mes, horas y días más fuertes y más flojos.</li>
+          <li>Gráficas de ventas por hora, formas de pago, categorías, <b>productos más vendidos</b> (por piezas, dinero o ganancia), ventas <b>por punto de venta</b> y <b>por cajero</b>. En el mes, horas y días más fuertes y más flojos.</li>
         </ul>
         <h3>Ventas</h3>
         <ul>
-          <li>Lista de tickets del día con hora, productos, total, forma de pago y cajero.</li>
-          <li><span class="ui">Cancelar venta</span>: marca el ticket como cancelado, resta de las estadísticas y regresa el stock. Las ventas nunca se borran.</li>
+          <li>Lista de tickets del día con hora, productos, total, forma de pago, cajero y punto de venta.</li>
+          <li><span class="ui">Cancelar venta</span>: marca el ticket como cancelado, resta de las estadísticas y regresa el stock al punto donde se vendió. Las ventas nunca se borran.</li>
         </ul>
         <h3>Catálogo</h3>
         <ol>
-          <li><span class="ui">Nuevo producto</span>: nombre, precio, categoría y opcionalmente código de barras, costo por pieza, stock inicial y stock mínimo.</li>
+          <li><span class="ui">Nuevo producto</span>: nombre, precio, categoría y opcionalmente código de barras, costo por pieza, stock inicial y stock mínimo. Con varios puntos de venta, elige a cuál entra el stock inicial (en los demás empieza en 0). El precio es el mismo en todos los puntos.</li>
+          <li><b>Categoría:</b> elígela de la lista. Si no existe, escríbela: al guardar queda en el catálogo de categorías para los siguientes productos (si escribes «bebidas» y ya existe «Bebidas», se usa la que ya está).</li>
+          <li><span class="ui">Categorías</span>: ves las categorías disponibles y cuántos productos tiene cada una. Puedes agregar nuevas y quitar las que ningún producto usa.</li>
           <li><b>Con código de barras es más rápido:</b> escanéalo o escríbelo primero. La app lo busca en Open Food Facts (una base gratuita de productos) y llena sola el nombre, la foto y, si la reconoce, la categoría. Solo llena lo que esté vacío; el precio, el costo y el stock los pones tú. Si dice <span class="ui">No está en Open Food Facts</span>, llénalo a mano.</li>
           <li><span class="ui">Foto (enlace, opcional)</span>: la foto que se ve en el catálogo y en la caja. Puedes pegar otro enlace que empiece con <b>https://</b> o quitarla con la <b>×</b>.</li>
           <li>Desmarca <span class="ui">Activo (se vende en la caja)</span> para dejar de venderlo sin borrarlo.</li>
+          <li>La columna <b>Stock total</b> suma todos los puntos; al editar el producto ves el stock de cada punto.</li>
         </ol>
         <h3>Inventario</h3>
         <ul>
+          <li>Con varios puntos de venta, arriba eliges <b>de qué punto</b> ves el stock. Entradas, mermas y ajustes cambian el stock de ese punto.</li>
+          <li><b>Traspaso:</b> pasa piezas de un punto a otro (por ejemplo, del almacén Principal a la Barra cancha). Eliges de dónde sale, a dónde entra y cuántas piezas; no deja pasar más de las que hay. Queda en <b>Últimos movimientos</b> como «Traspaso (sale)» y «Traspaso (entra)».</li>
           <li><b>Entrada:</b> piezas que llegan sin pasar por un proveedor. Lo que te surte un proveedor regístralo mejor en <b>Compras</b>.</li>
           <li><b>Merma:</b> piezas perdidas (caducado, roto…).</li>
           <li><b>Ajuste de stock:</b> corrige al contar físicamente (conteo de fin de mes).</li>
@@ -562,15 +569,23 @@
         <h3>Compras y proveedores</h3>
         <ul>
           <li><span class="ui">Proveedores</span>: da de alta a quien te surte (refrescos, botanas, dulces…) con su contacto, teléfono, RFC (opcional) y <b>días de crédito</b>. Al tocarlo ves cuánto se le debe. No se borran: se desactivan.</li>
-          <li><span class="ui">Compras → Nueva compra</span>: elige el proveedor, la fecha y el folio de la nota o factura. Busca o escanea cada producto y pon las piezas y el <b>costo por pieza</b>. Al registrarla <b>sube el stock</b> y se actualiza el costo de cada producto (así la ganancia sale bien).</li>
+          <li><span class="ui">Compras → Nueva compra</span>: elige el proveedor, la fecha, el folio de la nota o factura y, si hay varios, <b>a qué punto de venta entra</b> la mercancía. Busca o escanea cada producto y pon las piezas y el <b>costo por pieza</b>. Al registrarla <b>sube el stock</b> y se actualiza el costo de cada producto (así la ganancia sale bien).</li>
           <li><b>De contado</b>: elige cómo se pagó. Si salió <b>del cajón</b>, elige el turno abierto y se resta en su corte.</li>
           <li><b>A crédito</b>: se queda debiendo hasta la fecha límite (se calcula con los días de crédito del proveedor). Arriba ves <b>Por pagar</b>, lo <b>vencido</b> y lo que vence en 7 días; toca <span class="ui">Abonar</span> cuando le pagues, en uno o varios pagos.</li>
-          <li>Una compra mal registrada no se borra: ábrela y toca <span class="ui">Cancelar compra</span>. Se resta del stock lo que había entrado y se cancelan sus pagos. Un abono equivocado también se puede cancelar.</li>
+          <li>Una compra mal registrada no se borra: ábrela y toca <span class="ui">Cancelar compra</span>. Se resta del stock del punto donde había entrado y se cancelan sus pagos. Un abono equivocado también se puede cancelar.</li>
           <li>La mercancía para vender <b>no</b> se registra en Gastos: la ganancia ya resta el costo de lo vendido. En Gastos → Insumos van las cosas que se usan (hielo, vasos, balones…).</li>
         </ul>
         <h3>Cortes</h3>
         <ul>
-          <li>Turnos de todos los cajeros: fondo, lo que debía haber, lo contado y si <b>cuadra</b>, <b>sobra</b> o <b>falta</b>, con las ventas por forma de pago, las salidas de efectivo y la nota del cajero.</li>
+          <li>Turnos de todos los cajeros, con el punto de venta de cada uno: fondo, lo que debía haber, lo contado y si <b>cuadra</b>, <b>sobra</b> o <b>falta</b>, con las ventas por forma de pago, las salidas de efectivo y la nota del cajero.</li>
+        </ul>
+        <h3>Puntos de venta</h3>
+        <ul>
+          <li>Pestaña <span class="ui">Puntos</span>: los lugares donde se vende (Principal, Barra cancha, Palapa…). Cada uno tiene su <b>propio stock</b> y su <b>caja</b>; los productos y precios son los mismos para todos.</li>
+          <li><span class="ui">Nuevo punto</span>: escribe el nombre. Empieza sin stock: pásale mercancía con un <b>traspaso</b> en Inventario o con una <b>compra</b>.</li>
+          <li>Toca un punto para renombrarlo o desactivarlo. Desactivarlo no borra su stock ni sus ventas; solo deja de salir al abrir turno. Siempre debe quedar al menos uno activo.</li>
+          <li>El punto <b>Principal</b> ya existe: ahí quedó todo el stock que había antes de los puntos de venta.</li>
+          <li>Cada punto muestra cuántos productos tienen stock ahí y su inventario a costo.</li>
         </ul>
         <h3>Gastos y sueldos</h3>
         <ul>
@@ -582,7 +597,7 @@
           <li>Un gasto mal registrado no se borra: tócalo y elige <span class="ui">Cancelar</span>.</li>
           <li>En <b>Estadísticas</b> verás los <b>Gastos</b>, la <b>Ganancia real</b> (ventas − costo de lo vendido − gastos) y los gastos por categoría.</li>
         </ul>
-        <div class="tip"><i class="fa-solid fa-laptop"></i><span><b>Web /admin</b> <span class="plat"><i class="fa-solid fa-globe"></i> web</span>: entra a <b>cantera-indoor.web.app/pos</b> desde una computadora con tu cuenta de administrador. Tiene las mismas pestañas: Estadísticas, Ventas, Cortes, Gastos (con Personal), Catálogo, Inventario, Compras y Proveedores. Cómoda para capturar productos y revisar números en pantalla grande.</span></div>
+        <div class="tip"><i class="fa-solid fa-laptop"></i><span><b>Web /admin</b> <span class="plat"><i class="fa-solid fa-globe"></i> web</span>: entra a <b>cantera-indoor.web.app/pos</b> desde una computadora con tu cuenta de administrador. Tiene las mismas pestañas: Estadísticas, Ventas, Cortes, Gastos (con Personal), Resultados, Catálogo, Inventario, Compras, Proveedores y Puntos. Cómoda para capturar productos y revisar números en pantalla grande.</span></div>
         <p>Para dar de alta a un cajero, ve a <a href="#cuenta">Cuenta → Usuarios</a>.</p>
       </section>
 

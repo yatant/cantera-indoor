@@ -93,7 +93,7 @@
       </div>
       <div v-if="s.gastos.nuevo.pago === 'caja'" class="field full">¿De qué caja? Se resta en el corte de ese turno.
         <div v-if="!s.gastos.abiertos.length" class="error" style="margin:0">No hay ningún turno de caja abierto.</div>
-        <div class="chips"><button type="button" v-for="t in s.gastos.abiertos" :key="t.id" :class="{ on: s.gastos.nuevo.turnoId === t.id }" @click="s.gastos.nuevo.turnoId = t.id">{{ t.cajeroNombre }} · desde {{ horaDe(t.aperturaLocal) }}</button></div>
+        <div class="chips"><button type="button" v-for="t in s.gastos.abiertos" :key="t.id" :class="{ on: s.gastos.nuevo.turnoId === t.id }" @click="s.gastos.nuevo.turnoId = t.id">{{ [t.cajeroNombre, t.puntoNombre, 'desde ' + horaDe(t.aperturaLocal)].filter(Boolean).join(' · ') }}</button></div>
       </div>
       <p class="faint full" style="margin:0;font-size:13px">Si hay factura, anota sus datos para el contador (opcional):</p>
       <label class="field">RFC de quien factura<input v-model="s.gastos.nuevo.rfc" maxlength="13" placeholder="Ej. CFE370814QI0" autocapitalize="characters"></label>

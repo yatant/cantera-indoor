@@ -3,8 +3,9 @@ import { crearPagina } from '../comun/marco.js';
 import { horaDe, diaDe, normalizar } from '../comun/formato.js';
 import {
     escucharProductos, escucharProveedores, escucharComprasMes, escucharComprasPendientes, escucharTurnosAbiertos,
-    registrarCompra, abonarCompra, cancelarCompra, pagosDeCompra, cancelarPagoProveedor,
+    registrarCompra, abonarCompra, cancelarCompra, pagosDeCompra, cancelarPagoProveedor, escucharPuntos,
 } from './datos.js';
+import { puntosDisponibles, existencia } from './puntos-calc.js';
 import { dinero, isoDia, parseCentavos, centavosATexto } from './resumen.js';
 import {
     PAGOS_PROVEEDOR, totalCompra, piezasCompra, saldoCompra, venceSugerido, errorCompra, errorAbono, cuentasPorPagar, resumenCompras,
@@ -18,7 +19,7 @@ crearPagina({
         const hoy = isoDia(new Date());
         const s = reactive({
             mes: hoy.slice(0, 7), lista: null, pendientes: [], productos: [], proveedores: [], abiertos: [],
-            nueva: null, abono: null, detalle: null, cancelar: null,
+            nueva: null, abono: null, detalle: null, cancelar: null, puntosGuardados: [],
         });
         let quitarMes = null, activa = false;
 
@@ -35,6 +36,7 @@ crearPagina({
                 escucharProductos((l) => (s.productos = l.filter(p => p.activo !== false).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))), (e) => avisar(msj(e), true)),
                 escucharProveedores((l) => (s.proveedores = l), (e) => avisar(msj(e), true)),
                 escucharTurnosAbiertos((l) => (s.abiertos = l.sort((a, b) => (a.cajeroNombre || '').localeCompare(b.cajeroNombre || '', 'es'))), () => {}),
+                escucharPuntos((l) => (s.puntosGuardados = l)),
                 () => { activa = false; quitarMes?.(); quitarMes = null; },
             ];
         });
@@ -43,6 +45,13 @@ crearPagina({
         const porPagar = computed(() => cuentasPorPagar(s.pendientes, hoy));
         const resumenMes = computed(() => resumenCompras(s.lista || []));
         const proveedoresActivos = computed(() => s.proveedores.filter(p => p.activo !== false));
+        const puntos = computed(() => puntosDisponibles(s.puntosGuardados));
+        /** Punto al que entra la nueva compra. */
+        const puntoNueva = computed(() => puntos.value.find(p => p.id === s.nueva?.puntoId) || puntos.value[0]);
+        /** Stock del producto [id] en el punto de la nueva compra. */
+        const stockEn = (id) => existencia(s.productos.find(p => p.id === id), puntoNueva.value.id);
+        /** "Ana · Barra cancha · desde 14:05" (el punto solo si el turno lo tiene). */
+        const etiquetaTurno = (t) => [t.cajeroNombre, t.puntoNombre, 'desde ' + horaDe(t.aperturaLocal)].filter(Boolean).join(' · ');
 
         // ----- Nueva compra -----
         function abrirNueva() {
@@ -50,6 +59,7 @@ crearPagina({
                 proveedorId: proveedoresActivos.value.length === 1 ? proveedoresActivos.value[0].id : '',
                 folio: '', dia: hoy, nota: '', busqueda: '', renglones: [], credito: false, vence: '', venceTocado: false,
                 pago: 'transferencia', turnoId: s.abiertos.length === 1 ? s.abiertos[0].id : '', error: '', enviando: false,
+                puntoId: puntos.value[0].id,
             };
         }
         const proveedorNueva = computed(() => s.proveedores.find(p => p.id === s.nueva?.proveedorId) || null);
@@ -89,7 +99,10 @@ crearPagina({
         async function guardarNueva() {
             const n = s.nueva;
             const turno = !n.credito && n.pago === 'caja' ? s.abiertos.find(t => t.id === n.turnoId) : null;
-            const c = { proveedor: proveedorNueva.value, folio: n.folio, nota: n.nota, dia: n.dia, hoy, items: itemsNueva.value, credito: n.credito, vence: n.vence, pago: n.pago, turno };
+            const c = {
+                proveedor: proveedorNueva.value, folio: n.folio, nota: n.nota, dia: n.dia, hoy, items: itemsNueva.value, credito: n.credito, vence: n.vence, pago: n.pago, turno,
+                punto: { id: puntoNueva.value.id, nombre: puntoNueva.value.nombre },
+            };
             n.error = errorCompra(c);
             if (n.error) return;
             n.enviando = true;
@@ -154,6 +167,7 @@ crearPagina({
             s, hoy, mesActual: hoy.slice(0, 7), porPagar, resumenMes, proveedoresActivos, proveedorNueva, sugerencias, itemsNueva, totalNueva,
             abrirNueva, agregarProducto, enterBusqueda, subtotal, costoCambia, guardarNueva, abrirAbono, guardarAbono, verDetalle, pedirCancelar, confirmarCancelar,
             fecha, vencimiento, estadoTxt, saldoCompra, piezasCompra, dinero, horaDe, PAGOS_PROVEEDOR,
+            puntos, puntoNueva, stockEn, etiquetaTurno,
         };
     },
 });

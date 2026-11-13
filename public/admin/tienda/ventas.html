@@ -43,7 +43,7 @@
               <td colspan="5" style="padding:0">
                 <div class="items-detalle">
                   <div v-for="(it, i) in v.items" :key="i"><span>{{ it.cantidad }} × {{ it.nombre }} <span class="faint">({{ dinero(it.precioCent) }})</span></span><b>{{ dinero(it.cantidad * it.precioCent) }}</b></div>
-                  <div class="faint"><span>{{ METODOS[v.metodo] }} · {{ v.cajeroNombre }}<template v-if="v.pagoConCent"> · Pagó con {{ dinero(v.pagoConCent) }}, cambio {{ dinero(v.cambioCent) }}</template></span><span>Ticket {{ v.id.slice(0, 8) }}</span></div>
+                  <div class="faint"><span>{{ METODOS[v.metodo] }} · {{ v.cajeroNombre }}<template v-if="v.puntoNombre"> · {{ v.puntoNombre }}</template><template v-if="v.pagoConCent"> · Pagó con {{ dinero(v.pagoConCent) }}, cambio {{ dinero(v.cambioCent) }}</template></span><span>Ticket {{ v.id.slice(0, 8) }}</span></div>
                   <div v-if="v.estado !== 'ok'" class="faint"><span>Cancelada{{ v.motivoCancelacion ? ': ' + v.motivoCancelacion : '' }}</span></div>
                   <div v-else style="justify-content:flex-end;margin-top:6px"><button class="btn sm danger" @click.stop="s.ventas.cancelar = { venta: v, motivo: '', error: '', enviando: false }"><i class="fa-solid fa-ban"></i> Cancelar venta</button></div>
                 </div>

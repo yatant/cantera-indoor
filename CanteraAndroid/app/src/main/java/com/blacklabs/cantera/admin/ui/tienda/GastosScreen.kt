@@ -324,7 +324,7 @@ private fun GastoDialog(state: GastosUiState, onRegistrar: (FormGasto) -> Unit, 
                         Text("¿De qué caja? Se restará en el corte de ese turno.", style = MaterialTheme.typography.bodySmall)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             state.turnosAbiertos.forEach { t ->
-                                ChipFiltro(selected = turno?.id == t.id, onClick = { turno = t }, label = { Text("${t.cajeroNombre} · desde ${t.horaApertura}") })
+                                ChipFiltro(selected = turno?.id == t.id, onClick = { turno = t }, label = { Text(etiquetaTurno(t)) })
                             }
                         }
                     }

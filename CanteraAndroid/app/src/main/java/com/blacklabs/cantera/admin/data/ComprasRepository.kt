@@ -76,9 +76,13 @@ class ComprasRepository(private val db: FirebaseFirestore = Firebase.firestore) 
         if (pago == PagoGasto.Caja && turno != null) { put("turnoId", turno.id); put("cajeroId", turno.cajeroId) }
     }
 
-    private fun movimiento(productoId: String, nombre: String, tipo: TipoMovimiento, cantidad: Long, antes: Long, nota: String, usuario: Usuario, costoCent: Long?, compraId: String) =
+    private fun movimiento(
+        productoId: String, nombre: String, tipo: TipoMovimiento, cantidad: Long, antes: Long, nota: String, usuario: Usuario,
+        costoCent: Long?, compraId: String, puntoId: String, puntoNombre: String,
+    ) =
         buildMap<String, Any> {
             put("productoId", productoId); put("nombre", nombre); put("tipo", tipo.value); put("cantidad", cantidad)
+            put("puntoId", puntoId); put("puntoNombre", puntoNombre)
             put("stockAntes", antes); put("stockDespues", antes + cantidad); put("nota", nota)
             costoCent?.let { put("costoCent", it) }
             put("usuarioId", usuario.uid); put("usuarioNombre", usuario.nombreVisible); put("fecha", FieldValue.serverTimestamp())
@@ -110,13 +114,19 @@ class ComprasRepository(private val db: FirebaseFirestore = Firebase.firestore) 
                     "pagadoCent" to (if (c.credito) 0L else total),
                     "estado" to (if (c.credito) EstadoCompra.Pendiente else EstadoCompra.Pagada).value,
                     "registradoPor" to usuario.uid, "registradoNombre" to usuario.nombreVisible,
+                    "puntoId" to c.punto.id, "puntoNombre" to c.punto.nombre,
                 ),
             )
             val nota = "Compra a ${p.nombre}" + if (folio.isNotEmpty()) " · $folio" else ""
-            items.forEachIndexed { k, i ->
-                val antes = snaps[k].getLong("stock") ?: 0
-                tx.update(snaps[k].reference, mapOf("stock" to FieldValue.increment(i.cantidad), "costoCent" to i.costoCent, "actualizado" to FieldValue.serverTimestamp()))
-                tx.set(movimientosRef.document(), movimiento(i.productoId, i.nombre, TipoMovimiento.Entrada, i.cantidad, antes, nota, usuario, i.costoCent, ref.id))
+            // Existencias de cada producto (si se repite en la compra, se acumula)
+            val prods = snaps.associate { it.id to productoFrom(it.id, it.data.orEmpty()) }.toMutableMap()
+            items.forEach { i ->
+                val prod = prods.getValue(i.productoId)
+                val antes = Existencias.en(prod, c.punto.id)
+                val existencias = Existencias.con(prod, c.punto.id, i.cantidad)
+                prods[i.productoId] = prod.copy(existencias = existencias, deAntes = false)
+                tx.update(productosRef.document(i.productoId), mapOf("existencias" to existencias, "costoCent" to i.costoCent, "actualizado" to FieldValue.serverTimestamp()))
+                tx.set(movimientosRef.document(), movimiento(i.productoId, i.nombre, TipoMovimiento.Entrada, i.cantidad, antes, nota, usuario, i.costoCent, ref.id, c.punto.id, c.punto.nombre))
             }
             if (!c.credito) tx.set(pagosRef.document(), datosPago(ref.id, p.id, p.nombre, folio, total, c.pago, c.turno, c.dia, usuario))
         }.await()
@@ -178,11 +188,17 @@ class ComprasRepository(private val db: FirebaseFirestore = Firebase.firestore) 
             val pagoSnaps = pagos.map { tx.get(pagosRef.document(it.id)) }
 
             tx.update(ref, mapOf("estado" to EstadoCompra.Cancelada.value, "canceladoPor" to usuario.uid, "canceladoEn" to FieldValue.serverTimestamp(), "motivoCancelacion" to motivo.trim()))
-            c.items.forEachIndexed { k, i ->
-                if (!prods[k].exists()) return@forEachIndexed
-                val antes = prods[k].getLong("stock") ?: 0
-                tx.update(prods[k].reference, mapOf("stock" to FieldValue.increment(-i.cantidad), "actualizado" to FieldValue.serverTimestamp()))
-                tx.set(movimientosRef.document(), movimiento(i.productoId, i.nombre, TipoMovimiento.CompraCancelada, -i.cantidad, antes, "Compra a ${c.proveedorNombre} cancelada", usuario, null, c.id))
+            // El stock sale del punto al que entró la compra (las de antes, del principal)
+            val puntoId = c.puntoId ?: PuntosVenta.PRINCIPAL
+            val puntoNombre = c.puntoNombre.ifBlank { if (c.puntoId == null) PuntosVenta.NOMBRE_PRINCIPAL else puntoId }
+            val actuales = prods.filter { it.exists() }.associate { it.id to productoFrom(it.id, it.data.orEmpty()) }.toMutableMap()
+            c.items.forEach { i ->
+                val prod = actuales[i.productoId] ?: return@forEach
+                val antes = Existencias.en(prod, puntoId)
+                val existencias = Existencias.con(prod, puntoId, -i.cantidad)
+                actuales[i.productoId] = prod.copy(existencias = existencias, deAntes = false)
+                tx.update(productosRef.document(i.productoId), mapOf("existencias" to existencias, "actualizado" to FieldValue.serverTimestamp()))
+                tx.set(movimientosRef.document(), movimiento(i.productoId, i.nombre, TipoMovimiento.CompraCancelada, -i.cantidad, antes, "Compra a ${c.proveedorNombre} cancelada", usuario, null, c.id, puntoId, puntoNombre))
             }
             pagoSnaps.filter { it.exists() && it.getString("estado") == "ok" }.forEach {
                 tx.update(it.reference, mapOf("estado" to "cancelado", "canceladoPor" to usuario.uid, "canceladoEn" to FieldValue.serverTimestamp(), "motivoCancelacion" to "Compra cancelada"))

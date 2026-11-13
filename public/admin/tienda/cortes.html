@@ -36,7 +36,7 @@
         <tbody>
           <tr v-for="t in s.cortes.lista" :key="t.id">
             <td style="white-space:nowrap">{{ diaDe(t.aperturaLocal) }}<div class="faint" style="font-size:12px">{{ horaDe(t.aperturaLocal) }}<template v-if="t.cierreLocal"> – {{ horaDe(t.cierreLocal) }}</template></div></td>
-            <td>{{ t.cajeroNombre }}<div v-if="t.nota" class="nota-corte">“{{ t.nota }}”</div></td>
+            <td>{{ t.cajeroNombre }}<div v-if="t.puntoNombre" class="faint" style="font-size:12px">{{ t.puntoNombre }}</div><div v-if="t.nota" class="nota-corte">“{{ t.nota }}”</div></td>
             <td class="r opc">{{ dinero(t.fondoCent) }}</td>
             <td class="r opc">
               <template v-if="t.ventas">{{ dinero(t.ventas.ventasCent) }}<div class="faint" style="font-size:12px">{{ t.ventas.tickets }} tickets · efvo {{ dinero(t.ventas.efectivoCent) }}</div><div v-if="t.ventas.cobros" class="faint" style="font-size:12px">+ cuotas/rentas {{ dinero(t.ventas.cobrosCent) }} (efvo {{ dinero(t.ventas.cobrosEfectivoCent) }})</div></template>

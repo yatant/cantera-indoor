@@ -4,8 +4,9 @@ import { crearPagina } from '../comun/marco.js';
 import { normalizarNombre } from '../comun/nombres.js';
 import {
     escucharProductos, registrarVenta, inicializarVendidos, escucharMiTurno, abrirTurno, escucharSalidas, calcularCorte,
-    cerrarTurno, registrarGasto, DENOMINACIONES,
+    cerrarTurno, registrarGasto, escucharPuntos, DENOMINACIONES,
 } from './datos.js';
+import { PUNTO_PRINCIPAL, puntosDisponibles, nombrePunto, conStockDe } from './puntos-calc.js';
 import { dinero, parseCentavos, METODOS, CATEGORIAS_GASTO, SIN_CATEGORIA } from './resumen.js';
 
 const { reactive, computed, watch } = Vue;
@@ -18,18 +19,24 @@ crearPagina({
         const s = reactive({
             productos: [], cargando: true, carrito: [], busqueda: '', categoria: null, cobrando: false, cobro: null,
             turno: null, cargandoTurno: true, fondo: '', abriendo: false, salidas: [], salida: null, corte: null,
-            turnoCent: 0, turnoTickets: 0,
+            turnoCent: 0, turnoTickets: 0, puntosGuardados: [], puntoId: null, catalogo: [],
         });
+        // Productos de la caja con el stock del punto del turno (los del catálogo se comparten entre puntos)
+        const puntoTurno = () => s.turno?.puntoId || PUNTO_PRINCIPAL;
+        function aplicarCatalogo() {
+            s.productos = s.catalogo.map(p => conStockDe(p, puntoTurno()));
+            // Si cambia un precio, el carrito usa el nuevo; si se desactiva un producto, sale del carrito
+            const porId = Object.fromEntries(s.productos.map(p => [p.id, p]));
+            s.carrito = s.carrito.filter(x => porId[x.producto.id]).map(x => ({ ...x, producto: porId[x.producto.id] }));
+        }
         let quitarSalidas = null, vendidosRevisado = false;
 
         alEntrar((u) => [
             escucharProductos((l) => {
-                s.productos = l.filter(p => p.activo !== false).map(p => ({ ...p, categoria: p.categoria || SIN_CATEGORIA }))
+                s.catalogo = l.filter(p => p.activo !== false).map(p => ({ ...p, categoria: p.categoria || SIN_CATEGORIA }))
                     .sort((a, b) => a.nombre.toLowerCase().localeCompare(b.nombre.toLowerCase(), 'es'));
                 s.cargando = false;
-                // Si cambia un precio, el carrito usa el nuevo; si se desactiva un producto, sale del carrito
-                const porId = Object.fromEntries(s.productos.map(p => [p.id, p]));
-                s.carrito = s.carrito.filter(x => porId[x.producto.id]).map(x => ({ ...x, producto: porId[x.producto.id] }));
+                aplicarCatalogo();
                 if (!vendidosRevisado && u.rol === 'admin' && l.length && l.every(p => p.vendidos == null)) {
                     vendidosRevisado = true; inicializarVendidos(l).catch(() => {});
                 }
@@ -37,10 +44,16 @@ crearPagina({
             escucharMiTurno(u.uid, (t) => {
                 const mismo = t?.id === s.turno?.id;
                 s.turno = t; s.cargandoTurno = false; s.abriendo = false;
+                aplicarCatalogo();
                 if (!mismo) { s.turnoCent = 0; s.turnoTickets = 0; quitarSalidas?.(); s.salidas = []; if (t) quitarSalidas = escucharSalidas(t.id, u.uid, (l) => (s.salidas = l)); }
             }, (e) => { s.cargandoTurno = false; avisar(msj(e), true); }),
+            escucharPuntos((l) => (s.puntosGuardados = l)),
             () => quitarSalidas?.(),
         ]);
+        const puntos = computed(() => puntosDisponibles(s.puntosGuardados));
+        const variosPuntos = computed(() => puntosDisponibles(s.puntosGuardados, true).length > 1);
+        const puntoElegido = computed(() => puntos.value.length === 1 ? puntos.value[0] : puntos.value.find(p => p.id === s.puntoId) || null);
+        const nombrePuntoTurno = computed(() => s.turno ? (s.turno.puntoNombre || nombrePunto(s.puntosGuardados, puntoTurno())) : '');
 
         const categorias = computed(() => [...new Set(s.productos.map(p => p.categoria))].sort((a, b) => a.localeCompare(b, 'es')));
         const usaMasVendidos = computed(() => s.productos.length > MAS_VENDIDOS);
@@ -84,7 +97,9 @@ crearPagina({
             s.cobrando = true;
             try {
                 const items = s.carrito.map(x => ({ productoId: x.producto.id, nombre: x.producto.nombre, categoria: x.producto.categoria, cantidad: x.cantidad, precioCent: x.producto.precioCent, costoCent: x.producto.costoCent || 0 }));
-                const v = await registrarVenta({ items, metodo: c.metodo, pagoConCent, turnoId: s.turno.id }, usuario());
+                const productos = Object.fromEntries(s.carrito.map(x => [x.producto.id, x.producto]));
+                const punto = { id: puntoTurno(), nombre: nombrePuntoTurno.value };
+                const v = await registrarVenta({ items, metodo: c.metodo, pagoConCent, turnoId: s.turno.id, punto, productos }, usuario());
                 s.carrito = []; s.cobro = null; s.turnoCent += v.totalCent; s.turnoTickets++;
                 avisar(`Venta de ${dinero(v.totalCent)} registrada${v.cambioCent > 0 ? ' · Cambio ' + dinero(v.cambioCent) : ''}`);
             } catch (e) { c.error = 'No se pudo registrar la venta: ' + msj(e); }
@@ -95,8 +110,13 @@ crearPagina({
         async function abrir() {
             const f = parseCentavos(s.fondo || '0');
             if (f == null) { avisar('Escribe el fondo inicial (por ejemplo 500).', true); return; }
+            const punto = puntoElegido.value;
+            if (!punto) { avisar('Elige en qué punto de venta estás.', true); return; }
             s.abriendo = true;
-            try { await abrirTurno(usuario(), f); avisar(`Turno abierto con ${dinero(f)} de fondo`); s.fondo = ''; }
+            try {
+                await abrirTurno(usuario(), f, { id: punto.id, nombre: punto.nombre });
+                avisar(`Turno abierto${puntos.value.length > 1 ? ' en ' + punto.nombre : ''} con ${dinero(f)} de fondo`); s.fondo = '';
+            }
             catch (e) { s.abriendo = false; avisar('No se pudo abrir el turno: ' + msj(e), true); }
         }
         const categoriasSalida = Object.entries(CATEGORIAS_GASTO).filter(([k]) => !SOLO_ADMIN.includes(k));
@@ -151,6 +171,7 @@ crearPagina({
             s, TODOS, METODOS, categorias, usaMasVendidos, visibles, total, unidades, salidasCent, agregar, cambiarCantidad, enter,
             abrirCobro, cambio, cobrar, abrir, categoriasSalida, abrirSalida, guardarSalida, prepararCorte, leerCorte, contado, piezasDe, sumarPieza, verResultado, cerrar,
             DENOMINACIONES, denom, dinero, horaDe, esAdmin: () => usuario()?.rol === 'admin',
+            puntos, variosPuntos, puntoElegido, nombrePuntoTurno,
         };
     },
 });

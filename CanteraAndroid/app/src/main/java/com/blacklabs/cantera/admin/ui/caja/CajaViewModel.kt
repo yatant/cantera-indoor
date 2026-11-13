@@ -13,6 +13,8 @@ import com.blacklabs.cantera.admin.data.Turno
 import com.blacklabs.cantera.admin.data.MetodoPago
 import com.blacklabs.cantera.admin.data.PosRepository
 import com.blacklabs.cantera.admin.data.Producto
+import com.blacklabs.cantera.admin.data.PuntoVenta
+import com.blacklabs.cantera.admin.data.PuntosVenta
 import com.blacklabs.cantera.admin.data.Usuario
 import com.blacklabs.cantera.admin.data.VentaNueva
 import com.blacklabs.cantera.admin.data.dinero
@@ -59,7 +61,15 @@ data class CajaUiState(
     /** Gastos pagados con el efectivo de la caja en este turno (se restan en el corte). */
     val salidas: List<Gasto> = emptyList(),
     val registrandoSalida: Boolean = false,
+    /** Puntos de venta activos para abrir turno (al menos el principal). */
+    val puntos: List<PuntoVenta> = PuntosVenta.disponibles(emptyList()),
+    /** Todos los puntos guardados (también inactivos), para el nombre del punto del turno. */
+    val puntosGuardados: List<PuntoVenta> = emptyList(),
 ) {
+    /** Nombre del punto donde vende el turno abierto. */
+    val nombrePunto get() = turno?.let { t -> t.puntoNombre.ifBlank { PuntosVenta.nombre(puntosGuardados, t.punto) } }.orEmpty()
+    val variosPuntos get() = PuntosVenta.disponibles(puntosGuardados, inactivos = true).size > 1
+
     val salidasCent get() = salidas.filterNot { it.cancelado }.sumOf { it.montoCent }
     val totalCent get() = carrito.sumOf { it.subtotalCent }
     val unidades get() = carrito.sumOf { it.cantidad }
@@ -101,6 +111,10 @@ class CajaViewModel(
     private val _mensajes = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val mensajes = _mensajes.asSharedFlow()
 
+    // Antes del init: los colectores pueden correr de inmediato al arrancar
+    private var inicializandoVendidos = false
+    private var activosCatalogo: List<Producto> = emptyList()
+
     init {
         viewModelScope.launch {
             repo.turnoAbierto(usuario.uid)
@@ -118,6 +132,7 @@ class CajaViewModel(
                             turnoCent = if (mismo) s.turnoCent else 0, turnoTickets = if (mismo) s.turnoTickets else 0,
                         )
                     }
+                    aplicarCatalogo()
                 }
         }
         // Salidas del turno abierto, en vivo
@@ -128,16 +143,18 @@ class CajaViewModel(
                 .collect { lista -> _state.update { it.copy(salidas = lista) } }
         }
         viewModelScope.launch {
+            repo.puntos.collect { l -> _state.update { it.copy(puntos = PuntosVenta.disponibles(l), puntosGuardados = l) } }
+        }
+        viewModelScope.launch {
             repo.catalogo.collect { cat ->
                     cat.error?.let { e ->
                         _state.update { it.copy(cargando = false) }
                         _mensajes.emit("No se pudo cargar el catálogo: ${mensajeDeError(e)}")
                         return@collect
                     }
+                    activosCatalogo = cat.productos.filter { it.activo }
                     _state.update { s ->
-                        // Si cambia un precio en la web, el carrito usa el nuevo; si se desactiva un producto, sale del carrito
-                        val activos = cat.productos.filter { it.activo }
-                        val porId = activos.associateBy { it.id }
+                        val activos = activosCatalogo
                         // Primera vez con el contador: el admin lo llena con las ventas recientes (los resúmenes son suyos)
                         if (usuario.esAdmin && cat.delServidor && !inicializandoVendidos && activos.isNotEmpty() &&
                             activos.none { it.vendidos != null }
@@ -148,18 +165,23 @@ class CajaViewModel(
                                     .onFailure { e -> _mensajes.emit("No se pudieron ordenar los más vendidos: ${mensajeDeError(e)}") }
                             }
                         }
-                        s.copy(
-                            cargando = false,
-                            sinConexion = !cat.delServidor,
-                            productos = activos,
-                            carrito = s.carrito.mapNotNull { l -> porId[l.producto.id]?.let { l.copy(producto = it) } },
-                        )
+                        s.copy(cargando = false, sinConexion = !cat.delServidor)
                     }
+                    aplicarCatalogo()
                 }
         }
     }
 
-    private var inicializandoVendidos = false
+    /**
+     * Productos de la caja con el stock del punto del turno. Si cambia un precio, el carrito usa el nuevo;
+     * si se desactiva un producto, sale del carrito.
+     */
+    private fun aplicarCatalogo() = _state.update { s ->
+        val punto = s.turno?.punto ?: PuntosVenta.PRINCIPAL
+        val productos = activosCatalogo.map { it.enPunto(punto) }
+        val porId = productos.associateBy { it.id }
+        s.copy(productos = productos, carrito = s.carrito.mapNotNull { l -> porId[l.producto.id]?.let { l.copy(producto = it) } })
+    }
 
     fun agregar(p: Producto) = _state.update { s ->
         val existe = s.carrito.any { it.producto.id == p.id }
@@ -199,12 +221,15 @@ class CajaViewModel(
 
     // ---------- Turno y corte de caja ----------
 
-    fun abrirTurno(fondoCent: Long) {
+    fun abrirTurno(fondoCent: Long, punto: PuntoVenta) {
         if (_state.value.abriendoTurno || _state.value.turno != null) return
         _state.update { it.copy(abriendoTurno = true) }
         viewModelScope.launch {
-            runCatching { repo.abrirTurno(usuario, fondoCent, LocalDateTime.now()) }
-                .onSuccess { _mensajes.emit("Turno abierto con ${dinero(fondoCent)} de fondo") }
+            runCatching { repo.abrirTurno(usuario, fondoCent, LocalDateTime.now(), punto) }
+                .onSuccess {
+                    val donde = if (_state.value.puntos.size > 1) " en ${punto.nombre}" else ""
+                    _mensajes.emit("Turno abierto$donde con ${dinero(fondoCent)} de fondo")
+                }
                 .onFailure { e ->
                     _state.update { it.copy(abriendoTurno = false) }
                     _mensajes.emit("No se pudo abrir el turno: ${mensajeDeError(e)}")
@@ -317,11 +342,14 @@ class CajaViewModel(
             momento = LocalDateTime.now(),
             pagoConCent = pagoConCent.takeIf { metodo == MetodoPago.Efectivo },
             turnoId = turno.id,
+            puntoId = turno.punto,
+            puntoNombre = s.nombrePunto,
         )
+        val productos = s.carrito.associate { it.producto.id to it.producto }
         viewModelScope.launch {
             _state.update { it.copy(cobrando = true) }
             runCatching {
-                repo.registrarVenta(venta) { e ->
+                repo.registrarVenta(venta, productos) { e ->
                     _mensajes.tryEmit("Una venta guardada sin conexión fue rechazada: ${mensajeDeError(e)}")
                 }
             }.onSuccess { confirmada ->

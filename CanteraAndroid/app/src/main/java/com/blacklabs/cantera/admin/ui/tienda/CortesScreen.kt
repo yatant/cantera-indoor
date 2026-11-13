@@ -63,7 +63,8 @@ private fun TurnoCard(t: Turno) {
                 Column(Modifier.weight(1f)) {
                     Text(t.cajeroNombre, style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "${t.diaApertura} · ${t.horaApertura}" + if (t.abierto) " · abierto" else " a ${t.horaCierre}",
+                        (t.puntoNombre.ifBlank { null }?.let { "$it · " } ?: "") +
+                            "${t.diaApertura} · ${t.horaApertura}" + if (t.abierto) " · abierto" else " a ${t.horaCierre}",
                         style = MaterialTheme.typography.bodySmall,
                         color = c.onSurfaceVariant,
                     )

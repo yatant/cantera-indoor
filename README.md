@@ -72,6 +72,8 @@ Definidas en `public/js/public-index/canchas.js` y `CanteraAndroid/…/data/Canc
 - PWA con service worker (`public/sw.js`) y caché offline de Firestore.
 
 ### Punto de venta (POS)
+- **Puntos de venta dinámicos** (Tienda → Puntos, admin): cada punto tiene su **propio stock** y su **caja**; los productos y precios se comparten. El cajero elige el punto al abrir su turno, las compras eligen a qué punto entran y en Inventario hay **traspasos** entre puntos. El stock de antes quedó en el punto **Principal**.
+- **Catálogo de categorías**: al dar de alta un producto se elige la categoría de una lista; si no existe se escribe y queda guardada como disponible.
 - **Caja** en la app (cajero y admin), también sin conexión. Se cobra dentro de un **turno** y al cerrarlo se hace el **corte de caja**: el cajero cuenta el efectivo y la app le dice si cuadra con el fondo + ventas en efectivo. El admin ve los cortes en Tienda → Cortes.
 - **Gastos y sueldos** (Tienda → Gastos, admin): renta, servicios, compras, sueldos por persona; las salidas de efectivo de la caja se restan en el corte. Estadísticas muestra la ganancia real (ventas − costo − gastos).
 - **Tienda** (admin): estadísticas, ventas, catálogo e inventario en la app y en `/admin/tienda`.
@@ -162,6 +164,7 @@ Los roles viven en `usuarios/{uid}` (`rol` y `activo`). Las reglas están en [`f
 | Cobrar cuotas y rentas, apartar rentas | — | — | ✅ (con turno abierto) | ✅ |
 | Cancelar cobros, cuotas del torneo, estado de resultados | — | — | — | ✅ |
 | Rentas de pádel (horario, precio, apartar y liberar) | — | — | — | ✅ |
+| Puntos de venta, traspasos y catálogo de categorías (el cajero solo elige su punto al abrir turno) | — | — | — | ✅ |
 | Leer la bitácora (todos escriben a su nombre) | — | — | — | ✅ |
 | Dar de alta usuarios | — | — | — | ✅ |
 
@@ -185,7 +188,8 @@ Detalles importantes:
 | `resumen/jugadores` | Todos los jugadores en 1 documento | Pública |
 | `usuarios/{uid}` | `email`, `nombre`, `rol`, `activo` | El propio usuario, admin |
 | `sistema/config` | Marca de que ya existe el primer admin | Pública |
-| `pos_productos`, `pos_ventas`, `pos_resumen_diario`, `pos_resumen_mensual`, `pos_movimientos`, `pos_turnos`, `pos_gastos`, `pos_personal` | Punto de venta ([POS.md](POS.md)) | Admin (el cajero lee el catálogo, sus ventas y sus turnos) |
+| `pos_productos`, `pos_ventas`, `pos_resumen_diario`, `pos_resumen_mensual`, `pos_movimientos`, `pos_turnos`, `pos_gastos`, `pos_personal` | Punto de venta ([POS.md](POS.md)); cada producto lleva su stock por punto en `existencias.{puntoId}` | Admin (el cajero lee el catálogo, sus ventas y sus turnos) |
+| `pos_puntos/{id}`, `pos_config/categorias` | Puntos de venta (`nombre`, `activo`) y catálogo de categorías (`lista`) ([POS.md](POS.md#puntos-de-venta)) | Puntos: admin y cajero (escribe el admin). Categorías: admin |
 | `escuela_alumnos`, `escuela_pagos`, `escuela_config` | Escuelita ([ESCUELA.md](ESCUELA.md)) | Admin |
 | `cobros`, `rentas`, `rentas_config` | Cuotas de equipos y rentas ([COBROS.md](COBROS.md)) | Admin y cajero |
 | `padel_config/general`, `padel_apartados/{AAAA-MM}` | Pádel: horario y precio; apartados del mes en un documento ([COBROS.md](COBROS.md#rentas-de-pádel-solo-admin)) | Admin |

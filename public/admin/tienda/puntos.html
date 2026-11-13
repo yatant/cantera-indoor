@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Puntos de venta · Cantera Panel</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="/icons/icono.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
+  <link rel="stylesheet" href="/css/cantera.css">
+  <link rel="stylesheet" href="/css/admin.css">
+  <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
+  <script>try { var t = localStorage.getItem('tema'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+</head>
+<body>
+<div id="app" v-cloak>
+<pos-marco>
+  <section>
+    <div class="page-head">
+      <div><h1>Puntos de venta</h1><p>Cada punto tiene su propio stock y su caja: el cajero elige el punto al abrir su turno. Los productos y sus precios son los mismos en todos.</p></div>
+      <button class="btn primary" @click="editar()"><i class="fa-solid fa-plus"></i> Nuevo punto</button>
+    </div>
+    <div class="card tabla-wrap">
+      <div v-if="s.cargando" class="spinner"></div>
+      <table v-else class="tabla">
+        <thead><tr><th>Punto de venta</th><th class="r">Productos con stock</th><th class="r">Inventario a costo</th></tr></thead>
+        <tbody>
+          <tr v-for="p in lista" :key="p.id" class="click" :class="{ cancelada: !p.activo }" @click="editar(p)">
+            <td><b>{{ p.nombre }}</b><span v-if="!p.activo" class="chip">Inactivo</span><div v-if="p.id === PUNTO_PRINCIPAL" class="faint" style="font-size:12px">Aquí quedó el stock de antes</div></td>
+            <td class="r">{{ p.conStock }}</td>
+            <td class="r">{{ dinero(p.valorCent) }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+<div v-if="s.editar" class="modal-bg" @click.self="s.editar = null">
+  <form class="card modal" @submit.prevent="guardar">
+    <h3>{{ s.editar.id ? 'Editar punto de venta' : 'Nuevo punto de venta' }}</h3>
+    <div class="form">
+      <label class="field full">Nombre<input v-model="s.editar.nombre" maxlength="40" required placeholder="Barra cancha, Palapa…" v-foco></label>
+      <template v-if="s.editar.id">
+        <label class="check full"><input type="checkbox" v-model="s.editar.activo"> Activo (se puede abrir turno ahí)</label>
+        <p class="faint full" style="margin:0">Desactivarlo no borra su stock ni sus ventas; solo deja de salir al abrir turno.</p>
+      </template>
+      <p v-else class="faint full" style="margin:0">Empieza sin stock: pásale mercancía con un traspaso en Inventario o con una compra.</p>
+    </div>
+    <div v-if="s.editar.error" class="error">{{ s.editar.error }}</div>
+    <div class="acciones">
+      <button type="button" class="btn" @click="s.editar = null">Cancelar</button>
+      <button class="btn primary" :disabled="s.editar.enviando">{{ s.editar.enviando ? 'Guardando…' : 'Guardar' }}</button>
+    </div>
+  </form>
+</div>
+</pos-marco>
+</div>
+<script type="module" src="/js/admin/tienda/puntos.js"></script>
+</body>
+</html>

@@ -298,6 +298,7 @@ private fun DetalleCompraDialog(
                 Text(
                     listOfNotNull(
                         fechaCompra(c.dia), c.folio.takeIf { it.isNotBlank() }?.let { "folio $it" }, c.proveedorRfc.takeIf { it.isNotBlank() }?.let { "RFC $it" },
+                        c.puntoNombre.takeIf { it.isNotBlank() }?.let { "entró a $it" },
                         if (c.credito) "a crédito, vence ${fechaCompra(c.vence)}" else "de contado", "registró ${c.registradoNombre}",
                     ).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall, color = col.onSurfaceVariant,

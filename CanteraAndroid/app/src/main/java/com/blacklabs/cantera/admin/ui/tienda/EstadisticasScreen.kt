@@ -140,6 +140,9 @@ fun EstadisticasContenido(modifier: Modifier = Modifier, vm: EstadisticasViewMod
                                 }
                             }
                         }
+                        if (stats.puntos.size > 1) item(span = { GridItemSpan(maxLineSpan) }) {
+                            SectionCard("Por punto de venta") { stats.puntos.forEach { BarraReparto(it) } }
+                        }
                         if (stats.cajeros.size > 1) item(span = { GridItemSpan(maxLineSpan) }) {
                             SectionCard("Por cajero") { stats.cajeros.forEach { BarraReparto(it) } }
                         }

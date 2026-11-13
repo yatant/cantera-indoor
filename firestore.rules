@@ -172,6 +172,8 @@ service cloud.firestore {
         && d.cajeroId == request.auth.uid
         && d.estado == 'ok'
         && (!('turnoId' in d) || d.turnoId is string)
+        // Punto de venta donde se cobró (las versiones viejas de la app no lo mandan)
+        && (!('puntoId' in d) || (d.puntoId is string && d.puntoNombre is string && d.puntoNombre.size() <= 40))
         // Se registra junto con sus dos resúmenes (en el mismo batch): ambos apuntan a esta venta.
         && getAfter(rutaPos('pos_resumen_diario', d.dia)).data.ultimaVenta == ventaId
         && getAfter(rutaPos('pos_resumen_mensual', d.mes)).data.ultimaVenta == ventaId;
@@ -187,14 +189,58 @@ service cloud.firestore {
         && existsAfter(rutaPos('pos_ventas', request.resource.data.ultimaVenta));
     }
 
-    // Catálogo: nombre, código de barras, categoría, precio, costo, stock.
-    // La caja solo descuenta stock al vender; el resto lo edita el admin desde la web (pos/).
+    // Puntos de venta: cada uno tiene su stock (`pos_productos.existencias.{puntoId}`) y su caja (los turnos se
+    // abren en un punto). El "principal" existe aunque no tenga documento. No se borran: se desactivan.
+    match /pos_puntos/{puntoId} {
+      allow read: if puedeVender();
+      allow create, update: if esAdmin()
+        && request.resource.data.keys().hasOnly(['nombre', 'activo', 'actualizado'])
+        && request.resource.data.nombre is string
+        && request.resource.data.nombre.size() > 0 && request.resource.data.nombre.size() <= 40
+        && request.resource.data.activo is bool;
+      allow delete: if false;
+    }
+
+    /** El punto existe y está activo, o es el principal sin documento. */
+    function puntoAbierto(id) {
+      return id is string && (exists(rutaPos('pos_puntos', id))
+        ? get(rutaPos('pos_puntos', id)).data.activo == true
+        : id == 'principal');
+    }
+
+    // Configuración del punto de venta. `categorias`: catálogo de categorías de productos (`lista`). Solo el admin.
+    match /pos_config/{docId} {
+      allow read: if esAdmin();
+      allow write: if esAdmin() && docId == 'categorias'
+        && request.resource.data.keys().hasOnly(['lista'])
+        && request.resource.data.lista is list && request.resource.data.lista.size() <= 300;
+    }
+
+    /**
+     * La caja vende en un punto: baja solo `existencias.{punto}` (el punto va en `puntoUltimaVenta`) y sube
+     * `vendidos` exactamente lo mismo. Un producto de antes (sin `existencias`) tiene todo su `stock` en el principal.
+     */
+    function cajaBajaExistencia() {
+      let p = request.resource.data.puntoUltimaVenta;
+      let antes = resource.data.get('existencias', {'principal': resource.data.get('stock', 0)});
+      let despues = request.resource.data.get('existencias', {});
+      return soloCambia(['existencias', 'vendidos', 'puntoUltimaVenta'])
+        && p is string && despues is map
+        && despues.diff(antes).affectedKeys().hasOnly([p])
+        && despues.get(p, null) is int
+        && despues[p] < antes.get(p, 0)
+        && request.resource.data.get('vendidos', 0) == resource.data.get('vendidos', 0) + antes.get(p, 0) - despues[p];
+    }
+
+    // Catálogo: nombre, código de barras, categoría, precio, costo y existencias por punto de venta.
+    // La caja solo descuenta stock al vender; el resto lo edita el admin.
     match /pos_productos/{productoId} {
       allow read: if puedeVender();
       allow create, delete: if esAdmin();
-      // La caja solo baja el stock. Si además manda `vendidos` (orden de "más vendidos" en la caja),
-      // debe subir exactamente lo que bajó el stock. Las versiones viejas de la app solo mandan stock.
+      // La caja solo baja el stock del punto donde vende (cajaBajaExistencia). Las versiones viejas de la app
+      // bajan `stock` (y quizá `vendidos`, que debe subir exactamente lo que bajó).
       allow update: if esAdmin()
+        || (puedeVender() && cajaBajaExistencia())
         || (puedeVender() && soloCambia(['stock', 'vendidos'])
             && request.resource.data.stock is int
             && request.resource.data.stock < resource.data.stock
@@ -235,7 +281,11 @@ service cloud.firestore {
     match /pos_turnos/{turnoId} {
       allow read: if esAdmin() || (puedeVender() && resource.data.cajeroId == request.auth.uid);
       allow create: if puedeVender()
-        && request.resource.data.keys().hasOnly(['cajeroId', 'cajeroNombre', 'fondoCent', 'estado', 'apertura', 'aperturaLocal'])
+        && request.resource.data.keys().hasOnly(['cajeroId', 'cajeroNombre', 'fondoCent', 'estado', 'apertura', 'aperturaLocal',
+                                                 'puntoId', 'puntoNombre'])
+        // El turno se abre en un punto de venta activo (las versiones viejas de la app no lo mandan)
+        && (!('puntoId' in request.resource.data) || (puntoAbierto(request.resource.data.puntoId)
+            && request.resource.data.puntoNombre is string && request.resource.data.puntoNombre.size() <= 40))
         && request.resource.data.cajeroId == request.auth.uid
         && request.resource.data.cajeroNombre is string
         && request.resource.data.fondoCent is int && request.resource.data.fondoCent >= 0
@@ -343,6 +393,8 @@ service cloud.firestore {
         && d.credito is bool
         && d.vence is string && d.vence.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && d.vence >= d.dia
         && d.registradoPor == request.auth.uid
+        // Punto de venta al que entra la mercancía (opcional en las compras de antes)
+        && (!('puntoId' in d) || (d.puntoId is string && d.puntoNombre is string))
         // De contado nace pagada (con su pago en el mismo batch); a crédito, pendiente y sin pagos.
         && (d.credito
             ? (d.estado == 'pendiente' && d.pagadoCent == 0)

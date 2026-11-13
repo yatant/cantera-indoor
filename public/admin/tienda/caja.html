@@ -26,13 +26,16 @@
       <h1>Abre tu turno</h1>
       <p class="muted">Escribe el fondo inicial: el efectivo con el que empieza la caja para dar cambio.</p>
       <form @submit.prevent="abrir" style="display:grid;gap:12px;margin-top:12px">
+        <div v-if="puntos.length > 1" class="field" style="text-align:left">¿En qué punto de venta estás?
+          <div class="chips"><button type="button" v-for="p in puntos" :key="p.id" :class="{ on: puntoElegido?.id === p.id }" @click="s.puntoId = p.id">{{ p.nombre }}</button></div>
+        </div>
         <label class="field">Fondo inicial<input v-model="s.fondo" inputmode="decimal" placeholder="$500.00" v-foco></label>
-        <button class="btn primary" :disabled="s.abriendo">{{ s.abriendo ? 'Abriendo…' : 'Abrir turno' }}</button>
+        <button class="btn primary" :disabled="s.abriendo || !puntoElegido">{{ s.abriendo ? 'Abriendo…' : !puntoElegido ? 'Elige el punto de venta' : puntos.length > 1 ? 'Abrir turno en ' + puntoElegido.nombre : 'Abrir turno' }}</button>
       </form>
     </div>
     <template v-else>
       <div class="turno-barra card">
-        <span><b>Turno</b> desde {{ horaDe(s.turno.aperturaLocal) }} · fondo {{ dinero(s.turno.fondoCent) }}<template v-if="s.turnoTickets"> · {{ s.turnoTickets }} ventas aquí ({{ dinero(s.turnoCent) }})</template><template v-if="salidasCent"> · salidas {{ dinero(salidasCent) }}</template></span>
+        <span><template v-if="variosPuntos"><b>{{ nombrePuntoTurno }}</b> · </template><b>Turno</b> desde {{ horaDe(s.turno.aperturaLocal) }} · fondo {{ dinero(s.turno.fondoCent) }}<template v-if="s.turnoTickets"> · {{ s.turnoTickets }} ventas aquí ({{ dinero(s.turnoCent) }})</template><template v-if="salidasCent"> · salidas {{ dinero(salidasCent) }}</template></span>
         <span style="display:flex;gap:6px"><button class="btn sm" @click="abrirSalida"><i class="fa-solid fa-arrow-right-from-bracket"></i> Salida</button><button class="btn sm" @click="prepararCorte"><i class="fa-solid fa-calculator"></i> Corte</button></span>
       </div>
       <div class="caja">

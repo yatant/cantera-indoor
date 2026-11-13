@@ -127,7 +127,7 @@ fun CajaContenido(
         }
         when {
             state.cargando || state.cargandoTurno -> LoadingBox(message = "Cargando caja…")
-            state.turno == null -> AbrirTurnoPanel(state.abriendoTurno, onAbrir = vm::abrirTurno)
+            state.turno == null -> AbrirTurnoPanel(state.abriendoTurno, state.puntos, onAbrir = vm::abrirTurno)
             ancho -> Row(Modifier.fillMaxSize()) {
                 catalogo(Modifier.weight(1f).fillMaxHeight())
                 VerticalDivider()
@@ -209,7 +209,8 @@ private fun Catalogo(
         state.turno?.let { t ->
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "TURNO DESDE ${t.horaApertura}" +
+                    (if (state.variosPuntos) "${state.nombrePunto.uppercase()} · " else "") +
+                        "TURNO DESDE ${t.horaApertura}" +
                         (if (state.turnoTickets > 0) " · ${state.turnoTickets} VENTAS · ${dinero(state.turnoCent)}" else "") +
                         (if (state.salidasCent > 0) " · SALIDAS ${dinero(state.salidasCent)}" else ""),
                     style = MaterialTheme.typography.labelSmall,

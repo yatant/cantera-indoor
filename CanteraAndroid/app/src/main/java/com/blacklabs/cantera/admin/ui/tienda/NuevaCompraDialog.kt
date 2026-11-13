@@ -97,6 +97,8 @@ internal fun NuevaCompraDialog(state: ComprasUiState, onRegistrar: (CompraNueva)
     var venceTocado by remember { mutableStateOf(false) }
     var pago by remember { mutableStateOf(PagoGasto.Transferencia) }
     var turno by remember { mutableStateOf<Turno?>(null) }
+    var puntoId by rememberSaveable { mutableStateOf(state.puntos.first().id) }
+    val punto = state.puntos.firstOrNull { it.id == puntoId } ?: state.puntos.first()
     var calendario by remember { mutableStateOf<String?>(null) } // "dia" | "vence"
 
     // La fecha de pago se recalcula con el proveedor y la fecha mientras no la cambien a mano
@@ -131,7 +133,7 @@ internal fun NuevaCompraDialog(state: ComprasUiState, onRegistrar: (CompraNueva)
                     IconButton(onClick = onDismiss, enabled = !ocupado) { Icon(Icons.Default.Close, "Cerrar") }
                     Text("Nueva compra", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                     Button(
-                        onClick = { onRegistrar(CompraNueva(proveedor, folio, nota, dia, items, credito, vence, pago, turno.takeIf { !credito && pago == PagoGasto.Caja })) },
+                        onClick = { onRegistrar(CompraNueva(proveedor, folio, nota, dia, items, credito, vence, pago, turno.takeIf { !credito && pago == PagoGasto.Caja }, punto)) },
                         enabled = !ocupado, modifier = Modifier.padding(end = 8.dp),
                     ) { Text(if (ocupado) "Guardando…" else "Registrar") }
                 }
@@ -168,6 +170,13 @@ internal fun NuevaCompraDialog(state: ComprasUiState, onRegistrar: (CompraNueva)
                         placeholder = { Text("Ej. A-1234 o el folio fiscal") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                     )
 
+                    if (state.puntos.size > 1) {
+                        Text("¿A qué punto de venta entra?", style = MaterialTheme.typography.labelMedium)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            state.puntos.forEach { p -> ChipFiltro(selected = p.id == punto.id, onClick = { puntoId = p.id }, label = { Text(p.nombre) }) }
+                        }
+                    }
+
                     Text("Productos", style = MaterialTheme.typography.labelMedium)
                     OutlinedTextField(
                         value = busqueda, onValueChange = { busqueda = it },
@@ -182,7 +191,7 @@ internal fun NuevaCompraDialog(state: ComprasUiState, onRegistrar: (CompraNueva)
                                 if (i > 0) HorizontalDivider()
                                 Row(Modifier.fillMaxWidth().clickable { agregar(p) }.padding(horizontal = 14.dp, vertical = 12.dp)) {
                                     Text(p.nombre, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text("stock ${p.stock} · ${dinero(p.costoCent)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("stock ${com.blacklabs.cantera.admin.data.Existencias.en(p, punto.id)} · ${dinero(p.costoCent)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }
@@ -294,9 +303,12 @@ internal fun SelectorTurno(turnos: List<Turno>, elegido: Turno?, onElegir: (Turn
     }
     Text("¿De qué caja? Se resta en el corte de ese turno.", style = MaterialTheme.typography.bodySmall)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        turnos.forEach { t -> ChipFiltro(selected = elegido?.id == t.id, onClick = { onElegir(t) }, label = { Text("${t.cajeroNombre} · desde ${t.horaApertura}") }) }
+        turnos.forEach { t -> ChipFiltro(selected = elegido?.id == t.id, onClick = { onElegir(t) }, label = { Text(etiquetaTurno(t)) }) }
     }
 }
+
+/** "Ana · Barra cancha · desde 14:05" (el punto solo si el turno lo tiene). */
+internal fun etiquetaTurno(t: Turno) = listOfNotNull(t.cajeroNombre, t.puntoNombre.ifBlank { null }, "desde ${t.horaApertura}").joinToString(" · ")
 
 internal fun fechaCompra(dia: String) = runCatching {
     LocalDate.parse(dia).format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", Locale.forLanguageTag("es-MX"))).replace(".", "")

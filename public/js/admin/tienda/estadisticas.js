@@ -170,9 +170,10 @@ crearPagina({
         const metodos = computed(() => reparto(actual.value.metodos, METODOS));
         const categorias = computed(() => reparto(actual.value.categorias));
         const cajeros = computed(() => reparto(actual.value.cajeros));
+        const puntos = computed(() => reparto(actual.value.puntos));
 
         return {
-            s, per, mover, esActual, kpis, serie, calor, productosTop, sinVentas, metodos, categorias, cajeros, actual,
+            s, per, mover, esActual, kpis, serie, calor, productosTop, sinVentas, metodos, categorias, cajeros, puntos, actual,
             dinero, pct, irAHoy: () => (s.stats.fecha = hoy),
         };
     },

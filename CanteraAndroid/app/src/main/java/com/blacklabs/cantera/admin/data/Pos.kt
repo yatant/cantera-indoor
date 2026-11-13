@@ -27,8 +27,18 @@ data class Producto(
     val vendidos: Long? = null,
     /** Foto del producto (la de Open Food Facts al darlo de alta, o una que pegue el admin); vacía si no tiene. */
     val imagenUrl: String = "",
+    /**
+     * Piezas por punto de venta (`existencias.{puntoId}`); null = producto de antes de los puntos, con todo su
+     * [stock] en el principal. Con mapa, [stock] es la suma de todos los puntos (o el de un punto en [enPunto]).
+     */
+    val existencias: Map<String, Long>? = null,
+    /** true si en Firestore aún no tiene `existencias` (la caja escribe valores fijos la primera vez). */
+    val deAntes: Boolean = existencias == null,
 ) {
     val stockBajo get() = stock <= stockMinimo
+
+    /** Copia con [stock] = sus piezas en [puntoId] (para la caja y el inventario de ese punto). */
+    fun enPunto(puntoId: String?) = copy(existencias = Existencias.de(this), deAntes = deAntes, stock = Existencias.en(this, puntoId))
 }
 
 /** Productos que la caja muestra al abrir: los más vendidos, sin tener que buscar. */
@@ -66,12 +76,17 @@ fun productoFrom(id: String, d: Map<String, Any?>) = Producto(
     categoria = (d["categoria"] as? String)?.takeIf { it.isNotBlank() } ?: SIN_CATEGORIA,
     precioCent = (d["precioCent"] as? Number)?.toLong() ?: 0,
     costoCent = (d["costoCent"] as? Number)?.toLong() ?: 0,
-    stock = (d["stock"] as? Number)?.toLong() ?: 0,
+    stock = existenciasFrom(d["existencias"])?.values?.sum() ?: (d["stock"] as? Number)?.toLong() ?: 0,
+    existencias = existenciasFrom(d["existencias"]),
     stockMinimo = (d["stockMinimo"] as? Number)?.toLong() ?: 0,
     activo = d["activo"] as? Boolean ?: true,
     vendidos = (d["vendidos"] as? Number)?.toLong(),
     imagenUrl = d["imagenUrl"] as? String ?: "",
 )
+
+/** `existencias` de Firestore → { puntoId: piezas }; null si el producto no tiene el mapa. */
+private fun existenciasFrom(v: Any?): Map<String, Long>? = (v as? Map<*, *>)?.entries
+    ?.mapNotNull { (k, n) -> (k as? String)?.let { it to ((n as? Number)?.toLong() ?: 0L) } }?.toMap()
 
 enum class MetodoPago(val value: String, val label: String) {
     Efectivo("efectivo", "Efectivo"),
@@ -96,6 +111,9 @@ interface DatosVenta {
     val totalCent: Long
     val costoCent: Long
     val unidades: Long
+    /** Punto de venta donde se cobró; null en las ventas de antes de los puntos. */
+    val puntoId: String?
+    val puntoNombre: String
 }
 
 /** Renglón del ticket. Guarda nombre, precio y costo del momento de la venta (pueden cambiar después). */
@@ -127,6 +145,8 @@ data class VentaNueva(
     val pagoConCent: Long? = null,
     /** Turno de caja en que se cobró (`pos_turnos/{id}`), para el corte. */
     val turnoId: String? = null,
+    override val puntoId: String? = null,
+    override val puntoNombre: String = "",
 ) : DatosVenta {
     override val metodoValue get() = metodo.value
     override val totalCent get() = items.sumOf { it.subtotalCent }
@@ -160,6 +180,10 @@ data class VentaNueva(
         put("cajeroNombre", cajeroNombre)
         put("estado", "ok")
         turnoId?.let { put("turnoId", it) }
+        puntoId?.let {
+            put("puntoId", it)
+            put("puntoNombre", puntoNombre.ifBlank { it })
+        }
         pagoConCent?.let {
             put("pagoConCent", it)
             put("cambioCent", cambioCent)
@@ -203,7 +227,9 @@ object ResumenPos {
         val categorias = v.items.groupBy { it.categoria }.mapValues { (_, items) ->
             mapOf("unidades" to s * items.sumOf { it.cantidad }, "cent" to s * items.sumOf { it.subtotalCent })
         }
-        return mapOf(
+        // Desglose por punto de venta (las ventas de antes de los puntos no lo llevan). Igual que deltasVenta en la web.
+        val puntos = v.puntoId?.let { mapOf("puntos" to mapOf(it to mapOf("nombre" to v.puntoNombre.ifBlank { it }) + par)) }.orEmpty()
+        return puntos + mapOf(
             "numTickets" to s,
             "ventasCent" to s * v.totalCent,
             "costoCent" to s * v.costoCent,
@@ -238,6 +264,8 @@ data class VentaGuardada(
     val cambioCent: Long? = null,
     val motivoCancelacion: String = "",
     val turnoId: String? = null,
+    override val puntoId: String? = null,
+    override val puntoNombre: String = "",
 ) : DatosVenta {
     val cancelada get() = estado != "ok"
 }
@@ -274,6 +302,8 @@ fun ventaFrom(id: String, d: Map<String, Any?>): VentaGuardada {
         cambioCent = (d["cambioCent"] as? Number)?.toLong(),
         motivoCancelacion = d["motivoCancelacion"] as? String ?: "",
         turnoId = d["turnoId"] as? String,
+        puntoId = d["puntoId"] as? String,
+        puntoNombre = d["puntoNombre"] as? String ?: "",
     )
 }
 
@@ -299,7 +329,13 @@ data class Turno(
     val diferenciaCent: Long? = null,
     val corte: CorteCaja.Corte? = null,
     val nota: String = "",
+    /** Punto de venta del turno (su stock es el que baja con las ventas); null en turnos de antes = principal. */
+    val puntoId: String? = null,
+    val puntoNombre: String = "",
 ) {
+    /** Punto donde vende este turno (los de antes de los puntos venden en el principal). */
+    val punto get() = puntoId ?: PuntosVenta.PRINCIPAL
+
     val horaApertura get() = aperturaLocal.substringAfter('T', "").take(5)
     val diaApertura get() = aperturaLocal.take(10)
     val horaCierre get() = cierreLocal.substringAfter('T', "").take(5)
@@ -340,6 +376,8 @@ fun turnoFrom(id: String, d: Map<String, Any?>): Turno {
             )
         },
         nota = d["nota"] as? String ?: "",
+        puntoId = d["puntoId"] as? String,
+        puntoNombre = d["puntoNombre"] as? String ?: "",
     )
 }
 
@@ -434,6 +472,9 @@ enum class TipoMovimiento(val value: String, val label: String) {
     Inicial("inicial", "Inicial"),
     /** Una compra cancelada regresa el stock que había entrado. */
     CompraCancelada("compra_cancelada", "Compra cancelada"),
+    /** Traspaso entre puntos de venta: sale de uno y entra a otro (dos movimientos). */
+    TraspasoSalida("traspaso_salida", "Traspaso (sale)"),
+    TraspasoEntrada("traspaso_entrada", "Traspaso (entra)"),
     ;
 
     companion object {
@@ -452,6 +493,8 @@ data class Movimiento(
     val nota: String,
     val usuarioNombre: String,
     val fecha: java.util.Date?,
+    /** Punto de venta cuyo stock cambió (vacío en los de antes de los puntos = principal). */
+    val puntoNombre: String = "",
 )
 
 fun movimientoFrom(id: String, d: Map<String, Any?>) = Movimiento(
@@ -464,6 +507,7 @@ fun movimientoFrom(id: String, d: Map<String, Any?>) = Movimiento(
     nota = d["nota"] as? String ?: "",
     usuarioNombre = d["usuarioNombre"] as? String ?: "",
     fecha = (d["fecha"] as? com.google.firebase.Timestamp)?.toDate(),
+    puntoNombre = d["puntoNombre"] as? String ?: "",
 )
 
 private val formatoDinero: NumberFormat = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("es-MX"))

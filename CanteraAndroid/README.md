@@ -52,7 +52,7 @@ app/src/main/java/com/blacklabs/cantera/admin/
     ├── jornada/               ← programación semanal
     ├── partidos/              ← partidos del día y marcador en vivo (TV)
     ├── caja/                  ← caja del punto de venta (cobrar); ver POS.md en la raíz
-    ├── tienda/                ← sección Tienda: caja, estadísticas, ventas, catálogo e inventario
+    ├── tienda/                ← sección Tienda: caja, estadísticas, ventas, catálogo, inventario por punto y puntos de venta
     ├── escuela/               ← escuelita: alumnos y pagos mensuales (ver ESCUELA.md en la raíz)
     ├── cobros/                ← cuotas de equipos, rentas e historial de cobros (ver COBROS.md en la raíz)
     └── jugadores/             ← colección de jugadores, buscador y alta con año de nacimiento
@@ -82,7 +82,7 @@ Si la app se cierra sola, el reporte llega a **Firebase Console → Crashlytics*
 
 ## Punto de venta
 
-La sección **Tienda** tiene la caja para cobrar y, para administradores, estadísticas, ventas, catálogo e inventario (lo mismo que la web `/admin/tienda`). El rol `cajero` solo ve la caja y Cuenta. Detalles, colecciones y resúmenes en [`POS.md`](../POS.md).
+La sección **Tienda** tiene la caja para cobrar y, para administradores, estadísticas, ventas, catálogo (con catálogo de categorías), inventario por punto de venta con traspasos y la pestaña **Puntos** (lo mismo que la web `/admin/tienda`). Puntos, existencias y categorías: `data/Puntos.kt` (espejo de `public/js/admin/tienda/puntos-calc.js`, pruebas `PuntosTest`); pantallas `ui/tienda/InventarioScreen.kt` y `PuntosScreen.kt`. El rol `cajero` solo ve la caja y Cuenta. Detalles, colecciones y resúmenes en [`POS.md`](../POS.md).
 
 ## Cobros, rentas y bitácora
 

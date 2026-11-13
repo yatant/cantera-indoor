@@ -47,6 +47,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.blacklabs.cantera.admin.data.CategoriaGasto
 import com.blacklabs.cantera.admin.data.CorteCaja
+import com.blacklabs.cantera.admin.data.PuntoVenta
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import com.blacklabs.cantera.admin.data.dinero
 import com.blacklabs.cantera.admin.data.parseCentavos
 import com.blacklabs.cantera.admin.ui.theme.Emerald500
@@ -56,10 +59,21 @@ import com.blacklabs.cantera.admin.ui.theme.Amber500
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 
-/** Sin turno abierto no se cobra: el cajero lo abre con el efectivo con que empieza la caja. */
+/**
+ * Sin turno abierto no se cobra: el cajero elige en qué punto de venta está (si hay más de uno) y abre el
+ * turno con el efectivo con que empieza la caja. Las ventas del turno bajan el stock de ese punto.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun AbrirTurnoPanel(abriendo: Boolean, onAbrir: (Long) -> Unit, modifier: Modifier = Modifier) {
+internal fun AbrirTurnoPanel(
+    abriendo: Boolean,
+    puntos: List<PuntoVenta>,
+    onAbrir: (Long, PuntoVenta) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     var fondo by rememberSaveable { mutableStateOf("") }
+    var puntoId by rememberSaveable { mutableStateOf<String?>(null) }
+    val punto = puntos.singleOrNull() ?: puntos.firstOrNull { it.id == puntoId }
     val fondoCent = if (fondo.isBlank()) 0L else parseCentavos(fondo)
     Box(modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
         ElevatedCard(Modifier.widthIn(max = 420.dp).fillMaxWidth()) {
@@ -71,6 +85,12 @@ internal fun AbrirTurnoPanel(abriendo: Boolean, onAbrir: (Long) -> Unit, modifie
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (puntos.size > 1) {
+                    Text("¿En qué punto de venta estás?", style = MaterialTheme.typography.titleSmall)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        puntos.forEach { p -> ChipFiltro(selected = p.id == punto?.id, onClick = { puntoId = p.id }, label = { Text(p.nombre) }) }
+                    }
+                }
                 OutlinedTextField(
                     value = fondo,
                     onValueChange = { fondo = it },
@@ -83,10 +103,19 @@ internal fun AbrirTurnoPanel(abriendo: Boolean, onAbrir: (Long) -> Unit, modifie
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Button(
-                    onClick = { fondoCent?.let(onAbrir) },
-                    enabled = fondoCent != null && !abriendo,
+                    onClick = { if (fondoCent != null && punto != null) onAbrir(fondoCent, punto) },
+                    enabled = fondoCent != null && punto != null && !abriendo,
                     modifier = Modifier.fillMaxWidth().height(AltoBotonGrande),
-                ) { Text(if (abriendo) "Abriendo…" else "Abrir turno con ${dinero(fondoCent ?: 0)}") }
+                ) {
+                    Text(
+                        when {
+                            abriendo -> "Abriendo…"
+                            punto == null -> "Elige el punto de venta"
+                            puntos.size > 1 -> "Abrir turno en ${punto.nombre}"
+                            else -> "Abrir turno con ${dinero(fondoCent ?: 0)}"
+                        }
+                    )
+                }
             }
         }
     }
