@@ -149,8 +149,21 @@ h2.sec { font-size: 13px; font-weight: 800; letter-spacing: .1em; text-transform
 /* Navegación entre secciones (enlaces) y subsecciones */
 .tabs a { padding: 8px 12px; border-radius: 10px; font-weight: 700; font-size: 14px; color: var(--text-2); display: flex; gap: 8px; align-items: center; text-decoration: none; white-space: nowrap; }
 .tabs a.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
-.tabs.secciones { overflow-x: auto; scrollbar-width: none; min-width: 0; }
-@media (max-width: 1180px) { .tabs.secciones a span { display: none; } .tabs.secciones a { padding: 8px 11px; } .tabs.secciones a.on span { display: inline; } }
+/* Barra de secciones: las que no caben van al menú «Más» (marco.js · cuantasCaben) */
+.hueco-secciones { flex: 1; min-width: 0; display: flex; justify-content: flex-end; position: relative; }
+.tabs.secciones { margin-left: 0; min-width: 0; }
+.tabs.secciones.medir { position: absolute; visibility: hidden; pointer-events: none; top: 0; right: 0; }
+.mas-secciones { position: relative; }
+.mas-secciones > button, .tabs.secciones.medir > button { padding: 8px 12px; border-radius: 10px; font-weight: 700; font-size: 14px; color: var(--text-2); display: flex; gap: 8px; align-items: center; white-space: nowrap; }
+.mas-secciones > button:hover, .tabs a:hover { color: var(--text); }
+.mas-secciones > button.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+.mas-secciones .flecha { font-size: 10px; transition: transform .15s; }
+.mas-secciones > button.on .flecha { transform: rotate(180deg); }
+.menu-secciones { position: absolute; right: 0; top: calc(100% + 8px); min-width: 200px; padding: 6px; display: flex; flex-direction: column; gap: 2px; box-shadow: var(--shadow-lg); z-index: 50; }
+.menu-secciones a { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; font-weight: 700; font-size: 14px; color: var(--text-2); text-decoration: none; white-space: nowrap; }
+.menu-secciones a i { width: 18px; text-align: center; }
+.menu-secciones a:hover { background: var(--surface-2); color: var(--text); }
+@media (max-width: 1000px) { .topbar .brand-name { display: none; } }
 .subnav { border-top: 1px solid var(--border); }
 .subnav .wrap { height: auto; padding-top: 8px; padding-bottom: 8px; }
 .pestanas { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }

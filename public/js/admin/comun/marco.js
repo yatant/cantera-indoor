@@ -5,8 +5,9 @@
 // Al cambiar de sección no se recarga la página: el marco trae el HTML de la otra página, monta su app de Vue
 // y cambia la URL (ver «Navegación sin recargar»). Firebase, Vue, la sesión y los estilos se quedan cargados.
 import { enEmulador, escucharSesion, entrar, salir, restablecer, msj } from './firebase.js';
+import { cuantasCaben, cabenSecciones } from './barra-secciones.js';
 
-const { createApp, reactive, computed, watch, ref } = Vue;
+const { createApp, reactive, computed, watch, ref, nextTick, onMounted, onBeforeUnmount } = Vue;
 
 /**
  * Secciones del panel (mismas que la app Android, AdminApp.kt · Seccion) y sus subsecciones.
@@ -127,9 +128,24 @@ const PLANTILLA = /* html */ `
     <header class="topbar">
       <div class="wrap">
         <a class="brand" href="/admin/"><img src="/icons/logo.svg" alt=""><span class="brand-name">Cantera <span>Panel</span></span></a>
-        <nav class="tabs secciones">
-          <a v-for="x in secciones" :key="x.id" :href="x.url" :class="{ on: x.id === seccion }"><i class="fa-solid" :class="x.icono"></i><span>{{ etiqueta(x) }}</span></a>
-        </nav>
+        <div class="hueco-secciones" ref="hueco">
+          <nav class="tabs secciones" aria-label="Secciones">
+            <a v-for="x in visibles" :key="x.id" :href="x.url" :class="{ on: x.id === seccion }"><i class="fa-solid" :class="x.icono"></i><span>{{ etiqueta(x) }}</span></a>
+            <div v-if="ocultas.length" class="mas-secciones" ref="masSecciones">
+              <button type="button" :class="{ on: menuMas }" aria-haspopup="true" :aria-expanded="menuMas" @click="menuMas = !menuMas">
+                <i class="fa-solid fa-bars"></i><span>Más</span><i class="fa-solid fa-chevron-down flecha"></i>
+              </button>
+              <div v-if="menuMas" class="menu-secciones card">
+                <a v-for="x in ocultas" :key="x.id" :href="x.url" @click="menuMas = false"><i class="fa-solid" :class="x.icono"></i>{{ etiqueta(x) }}</a>
+              </div>
+            </div>
+          </nav>
+          <!-- Copia invisible para medir cuánto ocupa cada sección y decidir cuáles caben -->
+          <nav class="tabs secciones medir" ref="medir" aria-hidden="true">
+            <a v-for="x in secciones" :key="x.id" tabindex="-1" :class="{ on: x.id === seccion }"><i class="fa-solid" :class="x.icono"></i><span>{{ etiqueta(x) }}</span></a>
+            <button type="button" tabindex="-1"><i class="fa-solid fa-bars"></i><span>Más</span><i class="fa-solid fa-chevron-down flecha"></i></button>
+          </nav>
+        </div>
         <a class="icon-btn" :href="urlPresentacion" target="_blank" rel="noopener" title="Presentación de la app" aria-label="Presentación de la app"><i class="fa-solid fa-person-chalkboard"></i></a>
         <button class="icon-btn theme" @click="cambiarTema" :title="oscuro ? 'Modo claro' : 'Modo oscuro'" aria-label="Cambiar tema">
           <i class="fa-solid" :class="oscuro ? 'fa-sun' : 'fa-moon'"></i>
@@ -312,12 +328,37 @@ export function crearPagina({ seccion, sub = 'index', setup = () => ({}), rediri
             };
 
             const mas = ref(false);
+
+            // Barra de secciones (escritorio): las que caben se ven; las demás van al menú «Más».
+            // La sección abierta siempre se ve. Se recalcula al cambiar el ancho de la ventana.
+            const hueco = ref(null), medir = ref(null), masSecciones = ref(null);
+            const cuantas = ref(Infinity);
+            const menuMas = ref(false);
+            const visibles = computed(() => cabenSecciones(secciones.value, seccion, cuantas.value));
+            const ocultas = computed(() => secciones.value.filter(x => !visibles.value.includes(x)));
+            function acomodar() {
+                if (!hueco.value || !medir.value) return;
+                const hijos = [...medir.value.children];
+                const anchos = hijos.slice(0, -1).map(el => el.offsetWidth);
+                const anchoMas = hijos.at(-1).offsetWidth;
+                cuantas.value = cuantasCaben(anchos, secciones.value.findIndex(x => x.id === seccion), hueco.value.clientWidth, anchoMas);
+            }
+            const obs = new ResizeObserver(() => acomodar());
+            watch(hueco, (el, antes) => { if (antes) obs.unobserve(antes); if (el) { obs.observe(el); nextTick(acomodar); } });
+            watch(secciones, () => nextTick(acomodar));
+            document.fonts?.ready.then(acomodar);
+            const cerrarMenu = (e) => {
+                if (!menuMas.value) return;
+                if (e.type === 'keydown' ? e.key === 'Escape' : !masSecciones.value?.contains(e.target)) menuMas.value = false;
+            };
+            onMounted(() => { document.addEventListener('click', cerrarMenu, true); document.addEventListener('keydown', cerrarMenu); });
+            onBeforeUnmount(() => { obs.disconnect(); document.removeEventListener('click', cerrarMenu, true); document.removeEventListener('keydown', cerrarMenu); });
             // La presentación lee la misma sesión y solo muestra lo del rol; en desarrollo sigue en los emuladores
             const urlPresentacion = '/presentacion' + (enEmulador ? '?emulador=' + (sessionStorage.getItem('pos-emulador') || '') : '');
             return {
                 ses, login, secciones, actual, enBarra, enMas, inicio, etiqueta, seccion, sub, enEmulador,
                 hacerLogin, olvide, salir, tip, mostrarTip, ocultarTip: () => (tip.visible = false), oscuro, cambiarTema,
-                mas, urlPresentacion, reintentar: () => location.reload(),
+                mas, urlPresentacion, hueco, medir, masSecciones, menuMas, visibles, ocultas, reintentar: () => location.reload(),
             };
         },
     };
