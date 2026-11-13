@@ -12,7 +12,7 @@ Sistema de la cancha **La Cantera Indoor**: torneos, jornada semanal, marcador e
 | **App admin** | Admin, árbitro, cajero | `CanteraAndroid/` | Kotlin + Jetpack Compose + Firebase |
 | **Reglas** | — | `firestore.rules` | Firestore Security Rules |
 
-La administración se hace desde la app Android o desde el panel web `/admin`; la web pública es de solo lectura.
+La administración se hace desde la app Android o desde el panel web `/admin`, que tienen **las mismas funciones** (ver [Paridad app ↔ panel web](BEST_PRACTICES.md#51-paridad-app--panel-web)); la web pública es de solo lectura.
 
 ---
 
@@ -56,6 +56,8 @@ Definidas en `public/js/public-index/canchas.js` y `CanteraAndroid/…/data/Canc
 ### Jornada semanal (app)
 - Un documento por semana y cancha (`2026-W45`, `2026-W45_f7`).
 - Autogenerador (`domain/JornadaGenerator.kt`): arma un calendario "todos contra todos" (con 12 equipos, 11 jornadas sin repetir rival), nunca más de 2 partidos por equipo y sin dejar equipos sin jugar.
+- Los partidos a mano también respetan los horarios permitidos del torneo (`JornadaGenerator.horarioPermitido`); uno viejo fuera de horario puede quedarse donde está, pero no moverse a otro no permitido.
+- **Equipos ligados entre canchas** (`domain/EquiposLigados.kt` / `jornada/ligados.js`): el admin liga a mano equipos de distintas canchas que comparten jugadores (se sugieren por jugadores en común o mismo nombre, nunca se ligan solos). El autogenerador no los pone a la misma hora que su ligado en lo publicado de las otras canchas; a mano, la Jornada avisa en el horario, al guardar y al publicar.
 
 ### Marcador en vivo (app → TV y web)
 - El árbitro lleva goles, faltas y asistencia desde la sección **Partidos**.
@@ -78,8 +80,9 @@ Definidas en `public/js/public-index/canchas.js` y `CanteraAndroid/…/data/Canc
 ### Cobros, rentas y resultados (app)
 - **Cuotas de equipos** (cajero y admin): cada torneo tiene inscripción y arbitraje por partido; la app calcula lo que debe cada equipo a partir de los partidos jugados y permite cobrar, mandar adeudos por WhatsApp y enviar el recibo.
 - **Rentas de cancha** por hora con fecha exacta: avisa y no deja apartar si choca con un partido de liga u otra renta; anticipo y resto como cobros. La Jornada también avisa si un partido cae encima de una renta, y el autogenerador se salta esos horarios.
+- **Pádel** (Cobros → Pádel, solo admin, app y web): rentas de 1 hora en las canchas Negra y Azul con nombre y teléfono; horario de lunes a domingo y precio en `padel_config/general`, apartados en un documento por mes (`padel_apartados/2026-11`).
 - Lo cobrado en efectivo con turno abierto **entra al corte de caja**.
-- **Estado de resultados** (Tienda → Resultados, admin): tienda + cuotas + rentas + escuelita − costo − gastos.
+- **Estado de resultados** (Tienda → Resultados, admin, app y web): tienda + cuotas + rentas + escuelita − costo − gastos.
 - **Elegibilidad**: un jugador no puede estar en dos equipos del torneo ni entrar después de la fecha límite de refuerzos, salvo que el admin lo autorice.
 - **Bitácora** (Cuenta → Bitácora, admin): cancelaciones, mermas y ajustes, cambios de usuarios y cuotas, autorizaciones. Detalles en [`COBROS.md`](COBROS.md).
 
@@ -158,6 +161,7 @@ Los roles viven en `usuarios/{uid}` (`rol` y `activo`). Las reglas están en [`f
 | Escuelita | — | — | — | ✅ |
 | Cobrar cuotas y rentas, apartar rentas | — | — | ✅ (con turno abierto) | ✅ |
 | Cancelar cobros, cuotas del torneo, estado de resultados | — | — | — | ✅ |
+| Rentas de pádel (horario, precio, apartar y liberar) | — | — | — | ✅ |
 | Leer la bitácora (todos escriben a su nombre) | — | — | — | ✅ |
 | Dar de alta usuarios | — | — | — | ✅ |
 
@@ -175,6 +179,7 @@ Detalles importantes:
 |---|---|---|
 | `torneos/{id}` | Equipos, plantillas, partidos (`games`, cada uno con `mvp` opcional: `nombre`, `equipo`, `jugadorId`) y liguilla en un documento | Pública |
 | `jornadas_semanales/{semana[_cancha]}` | Partidos programados de la semana | Pública |
+| `equipos_ligados/{id}` | Equipos de distintas canchas que no juegan a la misma hora (`nombre`, `miembros: [{cancha, equipo}]`) | Admin y árbitro (escribe el admin) |
 | `en_vivo/{partido\|mini6\|f7}` (**Realtime Database**) | Marcador en vivo | Pública |
 | `jugadores/{id}` | Nombre, año de nacimiento, estadísticas acumuladas (incluye `mvp`) | Admin, árbitro |
 | `resumen/jugadores` | Todos los jugadores en 1 documento | Pública |
@@ -183,6 +188,7 @@ Detalles importantes:
 | `pos_productos`, `pos_ventas`, `pos_resumen_diario`, `pos_resumen_mensual`, `pos_movimientos`, `pos_turnos`, `pos_gastos`, `pos_personal` | Punto de venta ([POS.md](POS.md)) | Admin (el cajero lee el catálogo, sus ventas y sus turnos) |
 | `escuela_alumnos`, `escuela_pagos`, `escuela_config` | Escuelita ([ESCUELA.md](ESCUELA.md)) | Admin |
 | `cobros`, `rentas`, `rentas_config` | Cuotas de equipos y rentas ([COBROS.md](COBROS.md)) | Admin y cajero |
+| `padel_config/general`, `padel_apartados/{AAAA-MM}` | Pádel: horario y precio; apartados del mes en un documento ([COBROS.md](COBROS.md#rentas-de-pádel-solo-admin)) | Admin |
 | `bitacora` | Acciones sensibles: quién, qué y cuándo ([COBROS.md](COBROS.md)) | Admin |
 
 Decisiones de diseño:
@@ -224,6 +230,8 @@ firebase emulators:start --only auth,firestore,hosting --project cantera-indoor
 | Realtime Database | 9000 |
 
 En el panel, agrega `?emulador` a la URL (`http://localhost:5050/admin/?emulador`, o `?emulador=8180` si el Firestore del emulador usa otro puerto) para que use los emuladores. La web pública y la TV siempre leen la base real (solo lectura).
+
+Con `?emulador` Firestore guarda su copia solo en memoria, para no mezclarla con la de la base real (en localhost comparten el mismo caché del navegador). Si en localhost ves «Sin acceso» con una cuenta que en producción sí entra, es un caché viejo de antes de ese cambio: DevTools → Application → Storage → *Clear site data* y vuelve a entrar.
 
 ### App Android
 

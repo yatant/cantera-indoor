@@ -18,6 +18,8 @@ import com.blacklabs.cantera.admin.data.TorneoStatus
  * 6. Que jueguen la mayor cantidad de equipos, de preferencia una sola vez por semana.
  * 7. Si un equipo se quedaría sin jugar (número impar de equipos), se le da un partido extra contra
  *    un rival que ya juega, siempre que sobre horario. Nadie juega más de 2 veces por semana.
+ * 8. Un equipo nunca juega a la hora en que su equipo ligado juega en otra cancha ([ocupadosEquipo],
+ *    ver [EquiposLigados]). Si un cruce no cabe por eso, se vuelve a intentar con los que quedaron libres.
  *
  * En liguilla solo se programan los cruces pendientes de la ronda actual.
  */
@@ -48,6 +50,14 @@ object JornadaGenerator {
         .withIndex()
         .associate { (i, key) -> key to i }
 
+    /**
+     * Regla 3 también para los partidos puestos a mano: un torneo solo puede ir en sus horarios
+     * permitidos. Un partido que ya estaba fuera de horario (de antes de esta regla) se puede dejar
+     * donde está, pero no moverlo a otro horario no permitido.
+     */
+    fun horarioPermitido(torneo: Torneo, slot: String, actual: PartidoSemana? = null, origen: String? = null): Boolean =
+        slot in torneo.horariosPermitidos || (actual != null && actual.torneoId == torneo.id && slot == origen)
+
     /** [torneos] deben ser todos de [cancha]: cada cancha tiene su propia jornada. */
     fun generar(
         torneos: List<Torneo>,
@@ -55,6 +65,26 @@ object JornadaGenerator {
         cancha: Cancha = Canchas.rapido,
         /** Horarios que no se pueden usar (p. ej. tienen una renta apartada). */
         bloqueados: Set<String> = emptySet(),
+        /** Horario → nombres normalizados de equipos que no pueden jugar ahí (regla 8). */
+        ocupadosEquipo: Map<String, Set<String>> = emptyMap(),
+    ): Resultado {
+        var r = generarUnaVez(torneos, actuales, cancha, bloqueados, ocupadosEquipo)
+        // Regla 8: si algún cruce no cupo, los equipos que quedaron libres se vuelven a cruzar entre sí
+        var intentos = 0
+        while (ocupadosEquipo.isNotEmpty() && r.agregados > 0 && r.sinPartido.isNotEmpty() && intentos++ < 3) {
+            val otra = generarUnaVez(torneos, r.partidos, cancha, bloqueados, ocupadosEquipo)
+            if (otra.agregados == 0) break
+            r = otra
+        }
+        return Resultado(r.partidos, r.partidos.size - actuales.size, r.sinPartido)
+    }
+
+    private fun generarUnaVez(
+        torneos: List<Torneo>,
+        actuales: Map<String, PartidoSemana>,
+        cancha: Cancha,
+        bloqueados: Set<String>,
+        ocupadosEquipo: Map<String, Set<String>>,
     ): Resultado {
         val ordenSlots = ordenSlots(cancha)
         val activos = torneos.filter { it.status != TorneoStatus.Inactivo }
@@ -131,6 +161,9 @@ object JornadaGenerator {
             .groupBy({ huecos[it.value].torneo.id }, { it.key to huecos[it.value] })
             .mapValues { (_, l) -> l.sortedBy { ordenSlots[it.first] } }
 
+        // Regla 8: horarios que nadie tomó, por si un cruce no cabe en los suyos por un empalme
+        val libresSlots = ordenSlots.keys.filterTo(mutableSetOf()) { it !in actuales && it !in bloqueados && it !in duenoDelSlot }
+
         // ---- Reglas 2, 4 y 5: decidir los cruces de cada torneo ----
         val resultado = actuales.toMutableMap()
         val juegan = mutableSetOf<EquipoId>()
@@ -147,13 +180,19 @@ object JornadaGenerator {
                 crucesRegulares(t, libresPorTorneo[t.id].orEmpty(), asignados.size, vecesTorneo)
             }
             val vecesSemana = t.equipos.associateTo(mutableMapOf()) { it.nombre to enTablero(t, it.nombre) }
-            asignados.zip(cruces).forEach { (asignado, cruce) ->
+            // Primero sus horarios; los libres permitidos solo se usan si hay empalme (sin empalmes, todo cabe en los suyos)
+            val extra = if (ocupadosEquipo.isEmpty()) emptyList()
+            else t.horariosPermitidos.distinct().filter { it in libresSlots }.sortedBy { ordenSlots[it] }
+            val puestos = acomodar(asignados.map { it.first } + extra, cruces, ocupadosEquipo).sortedBy { ordenSlots[it.first] }
+            val usados = puestos.mapTo(mutableSetOf()) { it.first }
+            libresSlots -= extra.filter { it in usados }.toSet()
+            libresSlots += asignados.map { it.first }.filter { it !in usados } // los que no usó quedan para otro torneo
+            puestos.forEach { (slot, cruce) ->
                 // Red de seguridad: nunca más de MAX_POR_SEMANA partidos por equipo
                 val enSemana = listOf(cruce.first, cruce.second).map { vecesSemana[it] ?: 0 }
                 if (enSemana.any { it >= MAX_POR_SEMANA }) return@forEach
                 vecesSemana[cruce.first] = enSemana[0] + 1
                 vecesSemana[cruce.second] = enSemana[1] + 1
-                val slot = asignado.first
                 resultado[slot] = PartidoSemana(
                     key = slot,
                     local = cruce.first,
@@ -176,6 +215,37 @@ object JornadaGenerator {
                 .filter { EquipoId(t.id, it) !in juegan }
         }
         return Resultado(resultado, resultado.size - actuales.size, sinPartido)
+    }
+
+    /**
+     * Pone cada cruce en uno de los [slots] (primero los del torneo, luego libres) sin que un equipo
+     * juegue donde su ligado ya juega en otra cancha (regla 8). Los cruces van en orden de prioridad y
+     * toman el primer horario posible de la lista; sin empalmes queda igual que emparejarlos en orden.
+     * Regresa los pares (horario, cruce); los cruces que no caben se quedan fuera.
+     */
+    private fun acomodar(
+        slots: List<String>,
+        cruces: List<Pair<String, String>>,
+        ocupadosEquipo: Map<String, Set<String>>,
+    ): List<Pair<String, Pair<String, String>>> {
+        fun cabe(slot: String, c: Pair<String, String>): Boolean {
+            val o = ocupadosEquipo[slot] ?: return true
+            return EquiposLigados.clave(c.first) !in o && EquiposLigados.clave(c.second) !in o
+        }
+        val duenoDelSlot = mutableMapOf<String, Int>()
+        fun intentar(i: Int, visitados: MutableSet<String>): Boolean {
+            for (slot in slots) {
+                if (!cabe(slot, cruces[i]) || !visitados.add(slot)) continue
+                val actual = duenoDelSlot[slot]
+                if (actual == null || intentar(actual, visitados)) {
+                    duenoDelSlot[slot] = i
+                    return true
+                }
+            }
+            return false
+        }
+        cruces.indices.forEach { intentar(it, mutableSetOf()) }
+        return slots.mapNotNull { s -> duenoDelSlot[s]?.let { s to cruces[it] } }
     }
 
     /**

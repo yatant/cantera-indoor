@@ -190,6 +190,7 @@
         <ul>
           <li><b>Teléfono:</b> barra de botones abajo. Si tu rol tiene más de 5 secciones, las demás están en <span class="ui">Más</span>.</li>
           <li><b>Tablet o plegable:</b> menú lateral con todas las secciones; muchas pantallas muestran lista y detalle lado a lado.</li>
+          <li><b>Panel web en computadora:</b> secciones en la barra de arriba. Las que no caben en la pantalla están en <span class="ui">Más ▾</span>; la sección donde estás siempre se ve en la barra.</li>
           <li data-roles="admin arbitro"><b>Selector de cancha:</b> en Torneos, Jornada y Partidos eliges arriba la cancha (<b>Fútbol rápido</b>, <b>6vs6 (SOCCA)</b> o <b>7 vs 7</b>). Cada cancha tiene sus propios torneos, jornada y marcador de TV.</li>
         </ul>
 
@@ -290,13 +291,24 @@
         <h3>Programar a mano</h3>
         <ol>
           <li>Toca un horario libre del día. Elige el <b>Torneo</b>, el equipo <b>LOCAL</b> y el <b>VISITANTE</b>, y toca <span class="ui">Guardar</span>.</li>
+          <li>Solo aparecen los torneos que tienen ese horario entre sus <b>Horarios permitidos</b>, igual que en el autogenerador. Si ninguno lo tiene, agrégalo en Torneos.</li>
           <li>Si aún no sabes el rival, usa <span class="ui">Guardar sin rival</span> y después <span class="ui">Asignar rival</span>.</li>
-          <li>Para cambiar un partido de hora, ábrelo y usa <span class="ui">Mover</span>.</li>
+          <li>Para cambiar un partido de hora, ábrelo y usa <span class="ui">Mover</span>: solo puedes elegir horarios permitidos del torneo.</li>
         </ol>
+        <h3>Equipos ligados entre canchas</h3>
+        <p>Los horarios son los mismos en las tres canchas. Si un equipo juega en varias canchas (con los mismos jugadores), lígalos para que no se les empalme el horario.</p>
+        <ol>
+          <li>En la app abre <span class="ui">⋮</span> → <span class="ui">Equipos ligados</span>; en la web toca <span class="ui">Ligados</span> en la barra de la jornada.</li>
+          <li>Toca <span class="ui">Ligar equipos</span>, ponle nombre al grupo y elige el equipo de cada cancha (al menos dos). No tienen que llamarse igual.</li>
+          <li>En <b>Sugerencias</b> aparecen equipos que comparten jugadores o se llaman igual. Nunca se ligan solos: revisa y toca <span class="ui">Ligar</span>.</li>
+          <li>El autogenerador nunca pone a un equipo a la hora en que su equipo ligado juega en otra cancha.</li>
+          <li>Si tú lo pones a mano, la jornada te avisa en rojo («Se empalma: … ya juega en 7 vs 7 a esta hora») y te vuelve a avisar al publicar. Puedes guardarlo, pero mejor muévelo.</li>
+        </ol>
+        <div class="tip"><i class="fa-solid fa-lightbulb"></i><span>Se compara con lo <b>publicado</b> en las otras canchas: publica una cancha antes de armar la siguiente. Si renombras un equipo, la liga sigue al nuevo nombre.</span></div>
         <p>En tablet ves todos los días y el panel <b>EQUIPOS</b> con quién ya tiene partido («Ya juega 1 vez») y quién está <b>Libre esta semana</b>.</p>
         <h3>Autogenerar</h3>
         <ol>
-          <li>Toca <span class="ui">Autogenerar partidos</span>. La app arma los cruces respetando los horarios del torneo.</li>
+          <li>Toca <span class="ui">Autogenerar partidos</span>. La app arma los cruces respetando los horarios del torneo y los equipos ligados de otras canchas.</li>
           <li>Nunca pone más de 2 partidos por equipo y procura que nadie se quede sin jugar.</li>
           <li>Revisa y ajusta lo que quieras a mano.</li>
         </ol>
@@ -566,6 +578,7 @@
           <li><span class="ui">Nuevo gasto</span>: elige la categoría (insumos, arbitraje, limpieza, mantenimiento, luz/agua/internet, sueldos, renta u otros), el monto, la fecha y cómo se pagó.</li>
           <li><b>Del cajón</b>: si el dinero salió de la caja, elige el turno abierto del cajero y se restará en su corte. Págale al cajero <b>después</b> de su corte, o regístralo como salida de su turno.</li>
           <li><b>Sueldos</b>: da de alta a tu personal con el botón <span class="ui">Personal</span> (nombre, puesto y sueldo de referencia). Al pagar, elige a la persona, el monto se llena solo y anotas el periodo que cubre.</li>
+          <li><b>Factura (opcional)</b>: si el gasto tiene factura, anota el <b>RFC</b> de quien factura y el <b>folio fiscal</b> (el UUID de 36 caracteres que viene en la factura). Salen en el libro para el contador, que así sabe qué gastos son deducibles.</li>
           <li>Un gasto mal registrado no se borra: tócalo y elige <span class="ui">Cancelar</span>.</li>
           <li>En <b>Estadísticas</b> verás los <b>Gastos</b>, la <b>Ganancia real</b> (ventas − costo de lo vendido − gastos) y los gastos por categoría.</li>
         </ul>
@@ -633,7 +646,7 @@
             <div class="estado"><span>20:10</span><span><i class="fa-solid fa-wifi"></i> <i class="fa-solid fa-battery-three-quarters"></i></span></div>
             <div class="cuerpo">
               <div class="a-top"><h4>Cobros</h4></div>
-              <div class="a-chips"><span class="a-chip on">Equipos</span><span class="a-chip">Rentas</span><span class="a-chip">Historial</span></div>
+              <div class="a-chips"><span class="a-chip on">Equipos</span><span class="a-chip">Rentas</span><span class="a-chip" data-roles="admin">Pádel</span><span class="a-chip">Historial</span></div>
               <div class="a-card"><div class="a-s">Por cobrar · Liga Otoño</div><b style="color:var(--a-primary)">$2,700.00</b></div>
               <div class="a-card a-row"><div class="crece"><div class="a-t">Tigres</div><div class="a-s">4 partidos · pagó $1,500</div></div><span class="a-badge venc">$1,200</span></div>
               <div class="a-card a-row"><div class="crece"><div class="a-t">Leones</div><div class="a-s">4 partidos · pagó $2,100</div></div><span class="a-badge pend">$600</span></div>
@@ -663,8 +676,10 @@
           <ul>
             <li><b>Cuotas:</b> en Torneos → editar → <span class="ui">Cobranza y refuerzos</span> pones la inscripción, el arbitraje por partido y la <b>fecha límite de refuerzos</b>.</li>
             <li><b>Precio por hora</b> de cada cancha: botón de etiqueta en Rentas; se sugiere al apartar.</li>
+            <li><b>Pádel</b> (Cobros → <span class="ui">Pádel</span>): rentas de 1 hora en las canchas <b>Negra</b> y <b>Azul</b>. Elige el día con las flechas o el calendario; cada renglón es una hora y cada columna una cancha. Toca <span class="ui">Apartar</span> en un hueco libre y escribe el <b>nombre</b> y el <b>teléfono</b> (el precio se llena solo). Toca un apartado para llamar, abrir WhatsApp o <span class="ui">Cancelar apartado</span> (libera la hora y queda en la bitácora). No se puede apartar una hora que ya empezó ni la misma cancha y hora dos veces.</li>
+            <li><b>Horario y precio del pádel:</b> botón de engrane en la app o <span class="ui">Horario y precio</span> en el panel web. Marca qué días abre, a qué hora abre y cierra (de lunes a domingo) y el precio por hora. Mientras no se guarde, se usa de 08:00 a 22:00 todos los días.</li>
             <li><b>Cancelar un cobro</b> (si se registró mal o se devolvió): Historial → <span class="ui">Cancelar</span>. Queda en la bitácora.</li>
-            <li><b>Tienda → Resultados:</b> todo lo que entró en el mes (tienda, cuotas, rentas, escuelita) menos costo y gastos, cuánto entró y salió por <b>forma de pago</b> (para cuadrar con el banco) y <span class="ui">Exportar libro del mes (CSV)</span> para mandarlo al contador o abrirlo en Excel.</li>
+            <li><b>Tienda → Resultados:</b> todo lo que entró en el mes (tienda, cuotas, rentas, escuelita) menos costo y gastos, cuánto entró y salió por <b>forma de pago</b> (para cuadrar con el banco) y <span class="ui">Exportar libro del mes (CSV)</span> para mandarlo al contador o abrirlo en Excel (en la app se comparte; en el panel web se descarga). El libro trae las ventas de la tienda <b>por día y forma de pago</b> (para la factura global), cada cobro, pago de la escuelita y gasto, y cada <b>compra a proveedor</b> con su RFC, folio y si ya se pagó, más las columnas <b>RFC</b> y <b>Folio fiscal</b>. Las filas de tipo <b>Compra</b> son mercancía: su costo ya va en «Costo de lo vendido», así que no se suman a los egresos.</li>
             <li><b>Cuenta → Bitácora:</b> quién canceló, ajustó, cambió usuarios o cuotas, o autorizó a un jugador fuera de regla.</li>
             <li><b>Jugadores fuera de regla:</b> si un jugador ya está en otro equipo del torneo o pasó la fecha límite, la app no lo deja agregar. Tú puedes <span class="ui">Autorizar</span>; el árbitro no.</li>
           </ul>
@@ -756,7 +771,7 @@
           <li><b>Esta semana:</b> partidos programados y resultados. También puedes ver semanas anteriores.</li>
           <li><b>Tabla de posiciones</b>, <b>Últimos resultados</b>, <b>Goleadores</b>, <b>Plantillas</b>, <b>Liguilla</b> e <b>Historial</b>.</li>
           <li><b>Mi equipo:</b> toca <span class="ui">Elige tu equipo</span> en la portada y verás primero su próximo partido, su lugar en la tabla y su último resultado. Se guarda solo en tu teléfono, sin cuenta; el lápiz lo cambia.</li>
-          <li><b>Jugadores y líderes:</b> busca a cualquier jugador y abre su ficha: estadísticas, torneos jugados (con títulos y MVP) y todos sus partidos. Cada ficha tiene su propio enlace para compartir (<code>/jugador/…</code>).</li>
+          <li><b>Jugadores y líderes:</b> busca a cualquier jugador y abre su ficha: estadísticas (incluidos los promedios de goles y faltas por partido, que también se ven en su tarjeta), torneos jugados (con títulos y MVP) y todos sus partidos. El botón de compartir de la ficha genera una imagen con el logo de Cantera y el resumen del jugador, y la acompaña con un texto con ese mismo resumen y el enlace a su ficha (<code>/jugador/…</code>). En computadora, la imagen se descarga y el texto se copia.</li>
           <li>Cuando hay un partido transmitiéndose, aparece el banner <b>En vivo</b>.</li>
           <li>Comparte un torneo o resultado con el botón de compartir; puedes descargar la imagen del resultado.</li>
         </ul>

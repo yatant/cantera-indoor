@@ -58,6 +58,9 @@ export const escucharCobrosDeRentas = (desde, hasta, cb, onError) =>
 export const escucharCobrosDelMes = (mes, cb, onError) =>
     onSnapshot(query(cobrosRef, where('mes', '==', mes)), (s) => cb(ordenar(conId(s))), onError);
 
+/** Cobros de un mes ("2026-11"), una sola vez (estado de resultados). */
+export const cobrosDelMes = async (mes) => ordenar(conId(await getDocs(query(cobrosRef, where('mes', '==', mes)))));
+
 /** Los cobros no se borran: el admin los cancela (queda en la bitácora). */
 export async function cancelarCobro(c, motivo, usuario) {
     const b = writeBatch(db);

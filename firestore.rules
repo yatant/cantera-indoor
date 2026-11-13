@@ -69,6 +69,19 @@ service cloud.firestore {
       allow update: if esAdmin() || (puedeArbitrar() && soloCambia(['partidos']));
     }
 
+    // Equipos de distintas canchas que comparten jugadores: no juegan a la misma hora (ver Jornada).
+    // Los liga el admin; el árbitro los lee para ver los avisos de empalme en la Jornada.
+    match /equipos_ligados/{grupoId} {
+      allow read: if puedeArbitrar();
+      allow delete: if esAdmin();
+      allow create, update: if esAdmin()
+        && request.resource.data.keys().hasOnly(['nombre', 'miembros'])
+        && request.resource.data.nombre is string
+        && request.resource.data.nombre.size() > 0 && request.resource.data.nombre.size() <= 60
+        && request.resource.data.miembros is list
+        && request.resource.data.miembros.size() >= 2 && request.resource.data.miembros.size() <= 10;
+    }
+
     // Fichas y estadísticas acumuladas de los jugadores (año de nacimiento, nunca la fecha completa).
     // Solo las leen administradores y árbitros; la web lee `resumen/jugadores`.
     // El árbitro crea jugadores (refuerzos) y suma estadísticas al finalizar un partido.
@@ -261,6 +274,10 @@ service cloud.firestore {
         && d.pago in ['caja', 'efectivo', 'transferencia', 'tarjeta']
         && d.registradoPor == request.auth.uid
         && d.estado == 'ok'
+        // Datos de la factura, opcionales (para el contador)
+        && (!('rfc' in d) || (d.rfc is string && d.rfc.matches('^[A-ZÑ&]{3,4}[0-9]{6}[A-Z0-9]{3}$')))
+        && (!('folioFiscal' in d) || (d.folioFiscal is string
+            && d.folioFiscal.matches('^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$')))
         && (d.pago == 'caja') == ('turnoId' in d)
         && (d.pago == 'caja') == ('cajeroId' in d)
         && (d.pago != 'caja' || (d.turnoId is string
@@ -481,6 +498,29 @@ service cloud.firestore {
     match /rentas_config/general {
       allow read: if puedeVender();
       allow write: if esAdmin();
+    }
+
+    // ---------------- Rentas de pádel (solo admin) ----------------
+    // Horario de lunes a domingo y precio por hora de las canchas Negra y Azul.
+    match /padel_config/general {
+      allow read: if esAdmin();
+      allow write: if esAdmin()
+        && request.resource.data.keys().hasOnly(['precioHoraCent', 'horario', 'actualizado'])
+        && request.resource.data.precioHoraCent is int && request.resource.data.precioHoraCent >= 0
+        && request.resource.data.horario is map
+        && request.resource.data.horario.keys().hasOnly(['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo']);
+    }
+
+    // Un documento por mes ("2026-11") con todos los apartados en el mapa `apartados`
+    // (id "<fecha>_<HHMM>_<cancha>": nombre, teléfono, precio…). Liberar una hora quita su entrada.
+    match /padel_apartados/{mes} {
+      allow read: if esAdmin();
+      allow create, update: if esAdmin()
+        && mes.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
+        && request.resource.data.keys().hasOnly(['mes', 'apartados', 'actualizado'])
+        && request.resource.data.mes == mes
+        && request.resource.data.apartados is map;
+      allow delete: if false;
     }
 
     // ---------------- Bitácora ----------------

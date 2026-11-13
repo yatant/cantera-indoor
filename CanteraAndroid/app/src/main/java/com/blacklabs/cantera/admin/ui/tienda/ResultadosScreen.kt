@@ -28,6 +28,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.blacklabs.cantera.admin.data.CobrosRepository
+import com.blacklabs.cantera.admin.data.ComprasRepository
 import com.blacklabs.cantera.admin.data.EscuelaRepository
 import com.blacklabs.cantera.admin.data.PosRepository
 import com.blacklabs.cantera.admin.data.dinero
@@ -76,6 +77,7 @@ class ResultadosViewModel(
     private val pos: PosRepository = PosRepository.instance,
     private val cobros: CobrosRepository = CobrosRepository.instance,
     private val escuela: EscuelaRepository = EscuelaRepository.instance,
+    private val compras: ComprasRepository = ComprasRepository.instance,
 ) : ViewModel() {
     private val _state = MutableStateFlow(ResultadosUiState())
     val state = _state.asStateFlow()
@@ -126,19 +128,35 @@ class ResultadosViewModel(
     }
 
     /**
-     * Arma el libro CSV del mes con lo ya leído y lo entrega en [listo]. Solo aquí se leen los
-     * alumnos de la escuelita (para poner su nombre); si no se pueden leer, va su id corto.
+     * Arma el libro CSV del mes y lo entrega en [listo]. Solo aquí se leen los resúmenes diarios del mes
+     * (ventas por día, hasta 31 lecturas), las compras del mes y los alumnos de la escuelita (para poner
+     * su nombre; si no se pueden leer, va su id corto). Si fallan [aviso] recibe el error.
      */
-    fun exportar(listo: (nombre: String, csv: String) -> Unit) {
+    fun exportar(aviso: (String) -> Unit = {}, listo: (nombre: String, csv: String) -> Unit) {
         val s = _state.value
         val d = s.datos ?: return
         if (s.exportando) return
         _state.update { it.copy(exportando = true) }
         viewModelScope.launch {
+            val m = s.mes.toString()
+            val leido = runCatching {
+                val diarios = async { pos.leerResumenes(false, "$m-01", "$m-31") }
+                val comprasMes = async { compras.leerComprasDelMes(m) }
+                diarios.await() to comprasMes.await()
+            }
+            val (diarios, comprasMes) = leido.getOrElse { e ->
+                _state.update { it.copy(exportando = false) }
+                aviso(mensajeDeError(e))
+                return@launch
+            }
             val alumnos = if (d.pagosEscuela.isEmpty()) emptyMap() else withTimeoutOrNull(8_000) {
                 runCatching { escuela.alumnos().first().associate { it.id to it.nombre } }.getOrNull()
             }.orEmpty()
-            val csv = EstadoResultados.libroCsv(s.mes.toString(), d.ventasPorMetodo, d.costoCent, d.cobros, d.pagosEscuela, d.gastos, alumnos)
+            val csv = EstadoResultados.libroCsv(
+                m, d.ventasPorMetodo, d.costoCent, d.cobros, d.pagosEscuela, d.gastos, alumnos,
+                dias = EstadoResultados.ventasPorDia(diarios.map { it.id to it.datos }),
+                compras = comprasMes,
+            )
             _state.update { it.copy(exportando = false) }
             listo("cantera-libro-${s.mes}.csv", csv)
         }
@@ -233,7 +251,11 @@ fun ResultadosContenido(modifier: Modifier = Modifier, vm: ResultadosViewModel =
                 item {
                     val context = LocalContext.current
                     OutlinedButton(
-                        onClick = { vm.exportar { nombre, csv -> compartirCsv(context, nombre, csv) } },
+                        onClick = {
+                            vm.exportar(
+                                aviso = { android.widget.Toast.makeText(context, "No se pudo armar el libro: $it", android.widget.Toast.LENGTH_LONG).show() },
+                            ) { nombre, csv -> compartirCsv(context, nombre, csv) }
+                        },
                         enabled = !state.exportando && state.datos != null,
                         modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth(),
                     ) {

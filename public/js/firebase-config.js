@@ -4,7 +4,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app-check.js";
 import { getDatabase } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-database.js";
 import {
-    initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
+    initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache,
 } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 
 // Misma configuración que FirebaseConfig.kt de la app Android.
@@ -21,8 +21,10 @@ const firebaseConfig = {
 
 export const app = initializeApp(firebaseConfig);
 
-// App Check: cada petición a Firebase lleva un "pase" de reCAPTCHA Enterprise (invisible para
-// el público) que demuestra que viene de esta web y no de un programa que copió la configuración.
+// App Check (solo web pública, TV y manual): cada petición a Firebase lleva un "pase" de reCAPTCHA
+// Enterprise (invisible para el público) que demuestra que viene de esta web y no de un programa
+// que copió la configuración. El panel (admin/) y la app Android no lo usan: ahí todo exige sesión
+// y las reglas bastan. Por eso App Check no puede pasar a modo obligatorio en la consola.
 // Clave del sitio: Google Cloud → Seguridad → reCAPTCHA ("Cantera web"). Vacía = App Check apagado.
 // Sus dominios: cantera-indoor.web.app, cantera-indoor.firebaseapp.com y localhost (pruebas locales).
 const RECAPTCHA_SITE_KEY = "6LfGxxMuAAAAAP8bb5B16bxkdGgmi9GErO_QsvXX";
@@ -30,7 +32,8 @@ const RECAPTCHA_SITE_KEY = "6LfGxxMuAAAAAP8bb5B16bxkdGgmi9GErO_QsvXX";
 const conEmulador = ['localhost', '127.0.0.1'].includes(location.hostname)
     && (new URLSearchParams(location.search).has('emulador')
         || (() => { try { return !!sessionStorage.getItem('pos-emulador'); } catch { return false; } })());
-if (RECAPTCHA_SITE_KEY && !conEmulador) {
+const enPanel = /^\/admin(\/|$)/.test(location.pathname);
+if (RECAPTCHA_SITE_KEY && !conEmulador && !enPanel) {
     initializeAppCheck(app, {
         provider: new ReCaptchaEnterpriseProvider(RECAPTCHA_SITE_KEY),
         isTokenAutoRefreshEnabled: true,
@@ -40,8 +43,13 @@ if (RECAPTCHA_SITE_KEY && !conEmulador) {
 // Firestore: torneos, jornadas y jugadores (el marcador en vivo está en Realtime Database, abajo).
 // Guarda una copia de los datos en el navegador: la web abre al instante con lo último que vio
 // y sigue mostrando partidos y tablas sin conexión (al volver la conexión se actualiza sola).
+// Con los emuladores la copia va solo en memoria: en localhost el navegador guarda un solo caché
+// por proyecto, y los datos del emulador se mezclaban con los reales (p. ej. un «no existe» del
+// emulador tapaba el perfil real y el panel mostraba «Sin acceso» a un admin).
 export const db = initializeFirestore(app, {
-    localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+    localCache: conEmulador
+        ? memoryLocalCache()
+        : persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
 });
 
 // Marcador en vivo (en_vivo/{partido|mini6|f7}) en Realtime Database: no cobra por lectura, así que

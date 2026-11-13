@@ -18,7 +18,7 @@ Todos los importes van en **centavos** (enteros): $25.50 se guarda como `2550`. 
 | `pos_resumen_diario/{2026-11-06}` | día | totales del día (ver abajo) |
 | `pos_resumen_mensual/{2026-11}` | mes | totales del mes, más `dias`, `diasSemana` y `diaHora` |
 | `pos_turnos/{id}` | turno de un cajero | `cajeroId`, `cajeroNombre`, `fondoCent`, `estado` (`abierto`/`cerrado`), `apertura` (servidor), `aperturaLocal`; al cerrar: `cierre`, `cierreLocal`, `cerradoPor`, `contadoCent`, `esperadoEfectivoCent`, `diferenciaCent`, `ventas` (resumen por método), `conteo` (piezas por denominación), `nota` |
-| `pos_gastos/{id}` | gasto o sueldo | `fecha` (servidor), `fechaLocal`, `dia`, `mes`, `montoCent`, `categoria`, `descripcion`, `pago` (`caja`/`efectivo`/`transferencia`/`tarjeta`), `registradoPor`, `registradoNombre`, `estado` (`ok`/`cancelado`); si `pago` es `caja`: `turnoId` y `cajeroId` (el dueño del turno); sueldos: `personalId`, `personalNombre`, `periodo` |
+| `pos_gastos/{id}` | gasto o sueldo | `fecha` (servidor), `fechaLocal`, `dia`, `mes`, `montoCent`, `categoria`, `descripcion`, `pago` (`caja`/`efectivo`/`transferencia`/`tarjeta`), `registradoPor`, `registradoNombre`, `estado` (`ok`/`cancelado`); si `pago` es `caja`: `turnoId` y `cajeroId` (el dueño del turno); sueldos: `personalId`, `personalNombre`, `periodo`; si hay factura (opcional): `rfc`, `folioFiscal` (UUID del CFDI, mayúsculas) |
 | `pos_personal/{id}` | persona con sueldo | `nombre`, `puesto`, `sueldoCent` (referencia), `periodicidad`, `activo` |
 | `pos_movimientos/{id}` | entrada, merma o ajuste | `productoId`, `tipo` (`entrada`, `merma`, `ajuste`, `inicial`, `compra_cancelada`), `cantidad` (+/−), `stockAntes`, `stockDespues`, `nota`, usuario y fecha; las de una compra llevan `compraId` |
 | `pos_proveedores/{id}` | proveedor | `nombre`, `rfc`, `contacto`, `telefono`, `diasCredito` (0 = contado), `nota`, `activo` |
@@ -99,6 +99,7 @@ Si una venta del turno se cancela **después** del corte, el corte guardado no c
 - **Salida de efectivo (Caja → Salida):** el cajero registra lo que paga con el dinero de la caja durante su turno. Queda con `pago: caja` y el turno, y se resta en su corte. El cajero **no** puede registrar sueldos ni renta.
 - **Tienda → Gastos (admin):** gastos del mes con totales por categoría y sueldos por persona. Se registran con fecha (hoy, ayer u otra), categoría, monto y forma de pago. Si el pago salió de la caja, se elige el turno abierto de un cajero y se resta en el corte de ese turno.
 - **Sueldos:** se elige a la persona de `pos_personal` (botón **Personal**) y el monto se llena con su sueldo de referencia. Se anota el periodo que cubre.
+- **Factura (opcional):** RFC de quien factura y folio fiscal (UUID de 36 caracteres). Se validan igual en la app, la web y las reglas (`ComprasCalc.rfcValido`/`folioFiscalValido` y `compras-calc.js`). Salen en el libro del contador (Resultados).
 - **Cancelar:** los gastos no se borran. El admin los cancela y dejan de contar. Si era una salida de un turno ya cortado, ese corte no cambia.
 - **Estadísticas:** muestran **Gastos**, **Ganancia real** (ventas − costo de lo vendido − gastos) y **Gastos por categoría**. Los gastos del periodo se leen sueltos (son pocos al mes).
 

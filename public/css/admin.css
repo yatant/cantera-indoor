@@ -149,8 +149,21 @@ h2.sec { font-size: 13px; font-weight: 800; letter-spacing: .1em; text-transform
 /* Navegación entre secciones (enlaces) y subsecciones */
 .tabs a { padding: 8px 12px; border-radius: 10px; font-weight: 700; font-size: 14px; color: var(--text-2); display: flex; gap: 8px; align-items: center; text-decoration: none; white-space: nowrap; }
 .tabs a.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
-.tabs.secciones { overflow-x: auto; scrollbar-width: none; min-width: 0; }
-@media (max-width: 1180px) { .tabs.secciones a span { display: none; } .tabs.secciones a { padding: 8px 11px; } .tabs.secciones a.on span { display: inline; } }
+/* Barra de secciones: las que no caben van al menú «Más» (marco.js · cuantasCaben) */
+.hueco-secciones { flex: 1; min-width: 0; display: flex; justify-content: flex-end; position: relative; }
+.tabs.secciones { margin-left: 0; min-width: 0; }
+.tabs.secciones.medir { position: absolute; visibility: hidden; pointer-events: none; top: 0; right: 0; }
+.mas-secciones { position: relative; }
+.mas-secciones > button, .tabs.secciones.medir > button { padding: 8px 12px; border-radius: 10px; font-weight: 700; font-size: 14px; color: var(--text-2); display: flex; gap: 8px; align-items: center; white-space: nowrap; }
+.mas-secciones > button:hover, .tabs a:hover { color: var(--text); }
+.mas-secciones > button.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+.mas-secciones .flecha { font-size: 10px; transition: transform .15s; }
+.mas-secciones > button.on .flecha { transform: rotate(180deg); }
+.menu-secciones { position: absolute; right: 0; top: calc(100% + 8px); min-width: 200px; padding: 6px; display: flex; flex-direction: column; gap: 2px; box-shadow: var(--shadow-lg); z-index: 50; }
+.menu-secciones a { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; font-weight: 700; font-size: 14px; color: var(--text-2); text-decoration: none; white-space: nowrap; }
+.menu-secciones a i { width: 18px; text-align: center; }
+.menu-secciones a:hover { background: var(--surface-2); color: var(--text); }
+@media (max-width: 1000px) { .topbar .brand-name { display: none; } }
 .subnav { border-top: 1px solid var(--border); }
 .subnav .wrap { height: auto; padding-top: 8px; padding-bottom: 8px; }
 .pestanas { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
@@ -374,3 +387,18 @@ h2.sec { font-size: 13px; font-weight: 800; letter-spacing: .1em; text-transform
 .aviso-compras a { font-weight: 700; }
 .field .search { flex: none; max-width: none; }
 .field .search input { padding-left: 40px; }
+
+/* Cobros → Pádel: tabla del día (hora × cancha) y horario de lunes a domingo */
+.tabla-padel td { padding: 6px 8px; }
+.tabla-padel th, .tabla-padel td:not(:first-child) { width: 42%; }
+.punto-padel { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; border: 1px solid var(--border); }
+.punto-padel.negra { background: #111; }
+.punto-padel.azul { background: #2563eb; }
+.celda-padel { width: 100%; min-height: 44px; border-radius: 10px; padding: 6px 10px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; text-align: left; font-size: 13px; gap: 2px; }
+.celda-padel.libre { border: 1px dashed var(--border); color: var(--text-3); flex-direction: row; align-items: center; justify-content: flex-start; gap: 6px; font-weight: 600; }
+.celda-padel.libre:hover { border-color: var(--primary); color: var(--primary); }
+.celda-padel.ocupada { background: var(--primary-soft); color: var(--text); border: 1px solid transparent; }
+.celda-padel.ocupada b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.horario-padel { display: grid; gap: 8px; margin-top: 14px; }
+.dia-padel { display: grid; grid-template-columns: 120px 1fr auto 1fr; gap: 8px; align-items: center; }
+.dia-padel .input { height: 38px; }

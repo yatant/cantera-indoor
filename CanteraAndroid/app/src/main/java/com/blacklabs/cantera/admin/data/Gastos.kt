@@ -52,6 +52,9 @@ data class GastoNuevo(
     val personalNombre: String? = null,
     /** Qué cubre un sueldo, p. ej. "Semana 2–7 nov". */
     val periodo: String = "",
+    /** Datos de la factura, opcionales (para el contador): RFC de quien factura y folio fiscal (UUID). */
+    val rfc: String = "",
+    val folioFiscal: String = "",
 ) {
     /** Documento `pos_gastos/{id}` (sin `fecha`, que pone el servidor). */
     fun toMap(): Map<String, Any?> = buildMap {
@@ -72,6 +75,8 @@ data class GastoNuevo(
         personalId?.let { put("personalId", it) }
         personalNombre?.let { put("personalNombre", it) }
         if (periodo.isNotBlank()) put("periodo", periodo.trim())
+        if (rfc.isNotBlank()) put("rfc", rfc)
+        if (folioFiscal.isNotBlank()) put("folioFiscal", folioFiscal)
     }
 }
 
@@ -91,6 +96,8 @@ data class Gasto(
     val estado: String = "ok",
     val fechaLocal: String = "",
     val motivoCancelacion: String = "",
+    val rfc: String = "",
+    val folioFiscal: String = "",
 ) {
     val cancelado get() = estado != "ok"
     val hora get() = fechaLocal.substringAfter('T', "").take(5)
@@ -112,6 +119,8 @@ fun gastoFrom(id: String, d: Map<String, Any?>) = Gasto(
     estado = d["estado"] as? String ?: "ok",
     fechaLocal = d["fechaLocal"] as? String ?: "",
     motivoCancelacion = d["motivoCancelacion"] as? String ?: "",
+    rfc = d["rfc"] as? String ?: "",
+    folioFiscal = d["folioFiscal"] as? String ?: "",
 )
 
 enum class Periodicidad(val value: String, val label: String) {

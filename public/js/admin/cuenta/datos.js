@@ -22,7 +22,7 @@ export const ROLES = {
 /** Acciones de la bitácora (mismas que Bitacora.kt · AccionBitacora). */
 export const ACCIONES = {
     venta_cancelada: 'Venta cancelada', gasto_cancelado: 'Gasto cancelado', cobro_cancelado: 'Cobro cancelado',
-    renta_cancelada: 'Renta cancelada', renta_modificada: 'Renta modificada', inventario: 'Merma o ajuste de inventario',
+    renta_cancelada: 'Renta cancelada', renta_modificada: 'Renta modificada', padel_cancelado: 'Pádel liberado', inventario: 'Merma o ajuste de inventario',
     pago_escuela_quitado: 'Pago de escuelita quitado', usuario_modificado: 'Usuario modificado',
     elegibilidad_forzada: 'Jugador autorizado fuera de regla', torneo_eliminado: 'Torneo eliminado',
     torneo_archivado: 'Torneo archivado', jugador_editado: 'Jugador editado', cuotas_cambiadas: 'Cuotas del torneo cambiadas',

@@ -2,7 +2,7 @@
 // Uso, desde la raíz del repo:  cd pruebas-reglas && npm install && npm test
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
-import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, writeBatch, arrayUnion, increment, serverTimestamp, collection, query, where } from 'firebase/firestore';
+import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, writeBatch, arrayUnion, increment, serverTimestamp, deleteField, collection, query, where } from 'firebase/firestore';
 
 // emulators:exec deja el puerto real en FIRESTORE_EMULATOR_HOST (por si el 8080 está ocupado).
 const puerto = Number((process.env.FIRESTORE_EMULATOR_HOST || '').split(':').pop()) || 8080;
@@ -107,6 +107,14 @@ await caso('el resumen no acepta otros campos', () =>
 await caso('el árbitro no borra el resumen', () => assertFails(deleteDoc(doc(db('rafa'), 'resumen/jugadores'))));
 await caso('otros documentos de resumen quedan cerrados', () => assertFails(setDoc(doc(db('ana'), 'resumen/otro'), { a: 1 })));
 await caso('el árbitro publica el marcador en vivo', () => assertSucceeds(setDoc(doc(db('rafa'), 'en_vivo/f7'), { status: 'live' })));
+const ligado = { nombre: 'Tigres', miembros: [{ cancha: 'rapido', equipo: 'Tigres' }, { cancha: 'f7', equipo: 'Tigres FC' }] };
+await caso('el admin liga equipos entre canchas', () => assertSucceeds(setDoc(doc(db('ana'), 'equipos_ligados/g1'), ligado)));
+await caso('un grupo ligado necesita al menos dos equipos', () =>
+  assertFails(setDoc(doc(db('ana'), 'equipos_ligados/g2'), { nombre: 'Solo', miembros: [{ cancha: 'rapido', equipo: 'A' }] })));
+await caso('un grupo ligado no acepta otros campos', () => assertFails(setDoc(doc(db('ana'), 'equipos_ligados/g3'), { ...ligado, otro: 1 })));
+await caso('el árbitro lee los equipos ligados', () => assertSucceeds(getDoc(doc(db('rafa'), 'equipos_ligados/g1'))));
+await caso('el árbitro no liga equipos', () => assertFails(setDoc(doc(db('rafa'), 'equipos_ligados/g4'), ligado)));
+await caso('sin sesión no se leen los equipos ligados', () => assertFails(getDoc(doc(db(null), 'equipos_ligados/g1'))));
 await caso('el admin edita torneos', () => assertSucceeds(updateDoc(doc(db('ana'), 'torneos/t1'), { nombre: 'Nuevo nombre' })));
 await caso('un usuario sin perfil no escribe', () => assertFails(setDoc(doc(db('zoe'), 'en_vivo/partido'), { status: 'live' })));
 
@@ -263,6 +271,12 @@ await caso('el admin no liga el gasto a un cajero que no es el del turno', () =>
   assertFails(setDoc(doc(db('ana'), 'pos_gastos/g13'), gasto({ cajeroId: 'ana', registradoPor: 'ana' }))));
 await caso('gasto fuera del cajón con turno se rechaza', () =>
   assertFails(setDoc(doc(db('ana'), 'pos_gastos/g14'), gasto({ pago: 'transferencia', registradoPor: 'ana' }))));
+await caso('el admin anota RFC y folio fiscal de la factura del gasto', () =>
+  assertSucceeds(setDoc(doc(db('ana'), 'pos_gastos/g15'), limpio(gasto({ ...sinCajon, registradoPor: 'ana', rfc: 'CFE370814QI0', folioFiscal: '6F9619FF-8B86-D011-B42D-00C04FC964FF' })))));
+await caso('gasto con RFC mal escrito se rechaza', () =>
+  assertFails(setDoc(doc(db('ana'), 'pos_gastos/g16'), limpio(gasto({ ...sinCajon, registradoPor: 'ana', rfc: 'NOESRFC' })))));
+await caso('gasto con folio fiscal mal escrito se rechaza', () =>
+  assertFails(setDoc(doc(db('ana'), 'pos_gastos/g17'), limpio(gasto({ ...sinCajon, registradoPor: 'ana', folioFiscal: '12345' })))));
 await caso('el cajero no lee gastos del negocio', () => assertFails(getDoc(doc(db('caja'), 'pos_gastos/g11'))));
 await caso('el cajero no cancela gastos', () => assertFails(updateDoc(doc(db('caja'), 'pos_gastos/g1'), { estado: 'cancelado' })));
 await caso('el admin cancela un gasto', () =>
@@ -345,6 +359,35 @@ await caso('el admin pone el precio por hora', () =>
 await caso('el cajero lee el precio por hora', () => assertSucceeds(getDoc(doc(db('caja'), 'rentas_config/general'))));
 await caso('el cajero no cambia el precio por hora', () =>
   assertFails(setDoc(doc(db('caja'), 'rentas_config/general'), { precioHoraCent: { rapido: 1 } })));
+
+console.log('Pádel (solo admin)');
+const horarioPadel = Object.fromEntries(['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo'].map(d => [d, { abierto: true, abre: '08:00', cierra: '22:00' }]));
+const apartadoPadel = { cancha: 'negra', fecha: '2026-11-14', inicio: '18:00', minutos: 60, nombre: 'Ana', telefono: '5512345678', precioCent: 30000, creadoPor: 'ana', creadoNombre: 'ana' };
+await caso('el admin guarda horario y precio del pádel', () =>
+  assertSucceeds(setDoc(doc(db('ana'), 'padel_config/general'), { precioHoraCent: 30000, horario: horarioPadel })));
+await caso('el precio del pádel debe ser entero', () =>
+  assertFails(setDoc(doc(db('ana'), 'padel_config/general'), { precioHoraCent: 300.5, horario: horarioPadel })));
+await caso('el horario del pádel solo acepta días de la semana', () =>
+  assertFails(setDoc(doc(db('ana'), 'padel_config/general'), { precioHoraCent: 1, horario: { ...horarioPadel, feriado: {} } })));
+await caso('el cajero no lee ni cambia el pádel', async () => {
+  await assertFails(getDoc(doc(db('caja'), 'padel_config/general')));
+  await assertFails(setDoc(doc(db('caja'), 'padel_config/general'), { precioHoraCent: 1, horario: horarioPadel }));
+});
+await caso('el admin aparta pádel en el documento del mes', () =>
+  assertSucceeds(setDoc(doc(db('ana'), 'padel_apartados/2026-11'), { mes: '2026-11', apartados: { '2026-11-14_1800_negra': apartadoPadel } }, { merge: true })));
+await caso('el admin lee los apartados del mes', () => assertSucceeds(getDoc(doc(db('ana'), 'padel_apartados/2026-11'))));
+await caso('el id del documento de pádel es el mes', () =>
+  assertFails(setDoc(doc(db('ana'), 'padel_apartados/2026-11-14'), { mes: '2026-11-14', apartados: {} })));
+await caso('el campo mes coincide con el documento', () =>
+  assertFails(setDoc(doc(db('ana'), 'padel_apartados/2026-12'), { mes: '2026-11', apartados: {} })));
+await caso('el cajero y el árbitro no apartan ni leen pádel', async () => {
+  await assertFails(getDoc(doc(db('caja'), 'padel_apartados/2026-11')));
+  await assertFails(getDoc(doc(db('rafa'), 'padel_apartados/2026-11')));
+  await assertFails(setDoc(doc(db('caja'), 'padel_apartados/2026-11'), { mes: '2026-11', apartados: {} }, { merge: true }));
+});
+await caso('el admin libera una hora de pádel', () =>
+  assertSucceeds(updateDoc(doc(db('ana'), 'padel_apartados/2026-11'), { 'apartados.2026-11-14_1800_negra': deleteField() })));
+await caso('nadie borra el documento del mes de pádel', () => assertFails(deleteDoc(doc(db('ana'), 'padel_apartados/2026-11'))));
 
 console.log('Bitácora');
 const entrada = (uid, extra = {}) => limpio({

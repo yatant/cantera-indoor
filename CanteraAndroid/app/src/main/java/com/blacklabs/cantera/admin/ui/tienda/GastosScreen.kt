@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -201,6 +202,7 @@ private fun GastoCard(g: Gasto, onCancelar: () -> Unit) {
                         listOfNotNull(
                             fechaCorta(g.dia), g.categoria.label, g.personalNombre?.takeIf { it.isNotBlank() },
                             g.periodo.takeIf { it.isNotBlank() }, g.pago.label,
+                            g.rfc.takeIf { it.isNotBlank() }?.let { "RFC $it" }, "con factura".takeIf { g.folioFiscal.isNotBlank() },
                         ).joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant,
                     )
@@ -239,6 +241,8 @@ private fun GastoDialog(state: GastosUiState, onRegistrar: (FormGasto) -> Unit, 
     var turno by remember { mutableStateOf<Turno?>(null) }
     var persona by remember { mutableStateOf<Personal?>(null) }
     var periodo by rememberSaveable { mutableStateOf("") }
+    var rfc by rememberSaveable { mutableStateOf("") }
+    var folioFiscal by rememberSaveable { mutableStateOf("") }
     val sueldo = categoria == CategoriaGasto.Sueldos
     val activos = state.personal.filter { it.activo }
 
@@ -325,13 +329,26 @@ private fun GastoDialog(state: GastosUiState, onRegistrar: (FormGasto) -> Unit, 
                         }
                     }
                 }
+                Text("Si hay factura, anota sus datos para el contador (opcional):", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedTextField(
+                    value = rfc, onValueChange = { rfc = it.uppercase().take(13) },
+                    label = { Text("RFC de quien factura") }, placeholder = { Text("Ej. CFE370814QI0") },
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
+                    singleLine = true, modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = folioFiscal, onValueChange = { folioFiscal = it.uppercase().take(36) },
+                    label = { Text("Folio fiscal (UUID)") }, placeholder = { Text("36 caracteres con guiones") },
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
+                    singleLine = true, modifier = Modifier.fillMaxWidth(),
+                )
                 state.op.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
         confirmButton = {
             Button(
                 onClick = {
-                    onRegistrar(FormGasto(dia, parseCentavos(monto), categoria, descripcion, pago, turno.takeIf { pago == PagoGasto.Caja }, persona.takeIf { sueldo }, periodo))
+                    onRegistrar(FormGasto(dia, parseCentavos(monto), categoria, descripcion, pago, turno.takeIf { pago == PagoGasto.Caja }, persona.takeIf { sueldo }, periodo, rfc, folioFiscal))
                 },
                 enabled = !state.op.guardando,
             ) { Text(if (state.op.guardando) "Guardando…" else "Registrar") }

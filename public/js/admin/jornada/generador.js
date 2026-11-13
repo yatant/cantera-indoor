@@ -1,17 +1,59 @@
 // Autogenerador de la jornada semanal. Mismo algoritmo que JornadaGenerator.kt de la app (ver sus reglas):
 // no toca lo puesto a mano, solo cruza equipos del mismo torneo en sus horarios permitidos, prioriza a
 // quien menos ha jugado y los cruces menos repetidos (calendario todos contra todos), y da un partido
-// extra al equipo impar si sobra horario. Nadie juega más de 2 veces por semana. Función pura.
+// extra al equipo impar si sobra horario. Nadie juega más de 2 veces por semana. Regla 8: un equipo
+// nunca juega a la hora en que su equipo ligado juega en otra cancha (ver ligados.js). Función pura.
 import { DIAS, ESQUEMA, slotKey } from '../comun/horarios.js';
 import { crucesPendientes } from '../torneos/dominio.js';
+import { normalizarNombre } from '../comun/nombres.js';
 
 const MAX_POR_SEMANA = 2;
 const clave = (n) => String(n || '').trim().toLowerCase();
 const nombres = (t) => (t.equipos || []).map(e => e.nombre);
 const esLiguilla = (t) => t.status === 'liguilla' && t.configLiguilla;
 
-/** [actuales]: { slot: { local, visitor, torneoId, nombreTorneo, status? } }. Regresa { partidos, agregados, sinPartido }. */
-export function generarJornada(torneos, actuales, bloqueados = new Set()) {
+/**
+ * Regla 3 también para los partidos puestos a mano: un torneo solo va en sus horarios permitidos. Un
+ * partido que ya estaba fuera de horario se puede dejar donde está, pero no moverlo a otro no permitido.
+ */
+export const horarioPermitido = (torneo, slot, actual = null, origen = null) =>
+    (torneo?.horariosPermitidos || []).includes(slot) || (!!actual && actual.torneoId === torneo?.id && slot === origen);
+
+/**
+ * [actuales]: { slot: { local, visitor, torneoId, nombreTorneo, status? } }. [ocupadosEquipo]: { slot: Set(nombres
+ * normalizados) } de equipos que no pueden jugar ahí (regla 8). Regresa { partidos, agregados, sinPartido }.
+ */
+export function generarJornada(torneos, actuales, bloqueados = new Set(), ocupadosEquipo = {}) {
+    let r = generarUnaVez(torneos, actuales, bloqueados, ocupadosEquipo);
+    // Regla 8: si algún cruce no cupo, los equipos que quedaron libres se vuelven a cruzar entre sí
+    for (let intentos = 0; Object.keys(ocupadosEquipo).length && r.agregados > 0 && r.sinPartido.length && intentos < 3; intentos++) {
+        const otra = generarUnaVez(torneos, r.partidos, bloqueados, ocupadosEquipo);
+        if (otra.agregados === 0) break;
+        r = otra;
+    }
+    return { partidos: r.partidos, agregados: Object.keys(r.partidos).length - Object.keys(actuales).length, sinPartido: r.sinPartido };
+}
+
+/**
+ * Pone cada cruce en uno de los [slots] (primero los del torneo, luego libres) sin que un equipo juegue donde
+ * su ligado ya juega en otra cancha. Los cruces van en orden de prioridad y toman el primer horario posible
+ * de la lista; sin empalmes queda igual que emparejarlos en orden. Regresa [[slot, cruce]].
+ */
+function acomodar(slots, cruces, ocupadosEquipo) {
+    const cabe = (k, c) => { const o = ocupadosEquipo[k]; return !o || (!o.has(normalizarNombre(c[0])) && !o.has(normalizarNombre(c[1]))); };
+    const dueno = {};
+    const intentar = (i, vis) => {
+        for (const k of slots) {
+            if (!cabe(k, cruces[i]) || vis.has(k)) continue; vis.add(k);
+            if (dueno[k] == null || intentar(dueno[k], vis)) { dueno[k] = i; return true; }
+        }
+        return false;
+    };
+    cruces.forEach((_, i) => intentar(i, new Set()));
+    return slots.filter(k => dueno[k] != null).map(k => [k, cruces[dueno[k]]]);
+}
+
+function generarUnaVez(torneos, actuales, bloqueados, ocupadosEquipo) {
     const orden = Object.fromEntries(DIAS.flatMap(d => ESQUEMA[d].map(h => slotKey(d, h))).map((k, i) => [k, i]));
     const activos = torneos.filter(t => t.status !== 'inactivo');
 
@@ -54,6 +96,8 @@ export function generarJornada(torneos, actuales, bloqueados = new Set()) {
     for (const [k, i] of Object.entries(dueno)) (slotsPorTorneo[huecos[i].torneo.id] ??= []).push([k, huecos[i]]);
     Object.values(slotsPorTorneo).forEach(l => l.sort((a, b) => orden[a[0]] - orden[b[0]]));
 
+    // Regla 8: horarios que nadie tomó, por si un cruce no cabe en los suyos por un empalme
+    const libresSlots = new Set(Object.keys(orden).filter(k => !(k in actuales) && !bloqueados.has(k) && dueno[k] == null));
     const res = { ...actuales }, juegan = new Set();
     for (const t of activos) {
         const asig = slotsPorTorneo[t.id] || []; if (!asig.length) continue;
@@ -62,8 +106,14 @@ export function generarJornada(torneos, actuales, bloqueados = new Set()) {
         const cruces = lig ? asig.map(a => a[1].cruce).filter(Boolean)
             : crucesRegulares(t, libres[t.id], asig.length, Object.fromEntries(nombres(t).map(n => [n, enTablero(t, n)])));
         const semana = Object.fromEntries(nombres(t).map(n => [n, enTablero(t, n)]));
-        asig.forEach(([k], i) => {
-            const c = cruces[i]; if (!c) return;
+        // Primero sus horarios; los libres permitidos solo se usan si hay empalme (sin empalmes, todo cabe en los suyos)
+        const extra = Object.keys(ocupadosEquipo).length
+            ? [...new Set(t.horariosPermitidos || [])].filter(k => libresSlots.has(k)).sort((a, b) => orden[a] - orden[b]) : [];
+        const puestos = acomodar([...asig.map(a => a[0]), ...extra], cruces, ocupadosEquipo).sort((a, b) => orden[a[0]] - orden[b[0]]);
+        const usados = new Set(puestos.map(([k]) => k));
+        extra.forEach(k => { if (usados.has(k)) libresSlots.delete(k); });
+        asig.forEach(([k]) => { if (!usados.has(k)) libresSlots.add(k); }); // los que no usó quedan para otro torneo
+        puestos.forEach(([k, c]) => {
             const v = [semana[c[0]] || 0, semana[c[1]] || 0];
             if (v.some(x => x >= MAX_POR_SEMANA)) return;
             semana[c[0]] = v[0] + 1; semana[c[1]] = v[1] + 1;

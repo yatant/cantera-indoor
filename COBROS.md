@@ -4,9 +4,10 @@
 |---|---|---|
 | **Cobros → Equipos**: estado de cuenta y cobro de inscripción/arbitraje | App, sección **Cobros** (`ui/cobros/EquiposCobros.kt`) | Cajero y admin |
 | **Cobros → Rentas**: apartar, cambiar, cancelar y cobrar rentas de cancha | App, **Cobros → Rentas** (`ui/cobros/RentasCobros.kt`) | Cajero y admin |
+| **Cobros → Pádel**: apartar y liberar horas de las canchas de pádel Negra y Azul; horario y precio | App, **Cobros → Pádel** (`ui/cobros/PadelCobros.kt`) y web `/admin/cobros/padel` | Solo admin |
 | **Cobros → Historial**: cobros del mes, recibos y cancelación | App, **Cobros → Historial** | Cajero (solo ve) y admin (cancela) |
 | **Cuotas y fecha límite de refuerzos** de cada torneo | App, **Torneos → editar → Cobranza y refuerzos** (`ui/torneos/TorneoCobranza.kt`) | Admin |
-| **Estado de resultados** del mes | App, **Tienda → Resultados** (`ui/tienda/ResultadosScreen.kt`) | Admin |
+| **Estado de resultados** del mes | App y web, **Tienda → Resultados** (`ui/tienda/ResultadosScreen.kt`, `/admin/tienda/resultados`) | Admin |
 | **Bitácora** | App, **Cuenta → Bitácora** (`ui/cuenta/BitacoraScreen.kt`) | Admin |
 | **Recibos** (imagen para WhatsApp) | Al cobrar, en cada cobro y en la escuelita (`ui/components/Recibo.kt`) | Cajero y admin |
 
@@ -34,6 +35,17 @@ El botón compartir de **Por cobrar** manda por WhatsApp la lista de equipos que
 - Cancelar o cambiar una renta queda en la bitácora. Si ya había pagado y se le regresa el dinero, el admin cancela ese cobro en Historial.
 - **En la Jornada** (solo el admin, que es quien puede leer las rentas): los horarios con renta apartada aparecen como **Rentada** con el cliente y la hora; un partido puesto encima de una renta se marca en rojo, el resumen de la semana cuenta los choques, el editor del horario avisa y al publicar se pide confirmar ("Publicar de todos modos") con la lista. El autogenerador no usa horarios rentados. Cálculo en `AgendaRentas.rentasPorSlot`; el árbitro no ve estos avisos.
 
+## Rentas de pádel (solo admin)
+
+Dos canchas de pádel, **Negra** (`negra`) y **Azul** (`azul`), con rentas de **1 hora**. Lógica pura espejo: `domain/Padel.kt` ↔ `public/js/admin/cobros/padel-calc.js` (pruebas `PadelTest.kt` ↔ `scripts/padel.test.mjs`); lecturas y escrituras en `data/PadelRepository.kt` ↔ `cobros/padel-datos.js`.
+
+- `padel_config/general`: `precioHoraCent` (entero ≥ 0) y `horario` con `lunes`…`domingo`, cada uno `{ abierto, abre: "08:00", cierra: "22:00" }` (`cierra` puede ser `"24:00"`). Sin documento se usa 08:00–22:00 todos los días y precio 0. Las horas de renta van de `abre` en pasos de 1 hora mientras la renta termine antes o justo a la hora de cierre.
+- `padel_apartados/{AAAA-MM}`: **un documento por mes** con `mes` y el mapa `apartados`. Cada entrada se llama `<fecha>_<HHMM>_<cancha>` (p. ej. `2026-11-14_1800_negra`) y guarda `cancha`, `fecha`, `inicio`, `minutos` (60), `nombre`, `telefono` (solo dígitos), `precioCent`, `creadoPor`, `creadoNombre`, `creado`. Como el id es la cancha y la hora, no puede haber dos apartados en el mismo hueco; apartar va en **transacción** y avisa si alguien la tomó antes. Un mes lleno (2 canchas × ~16 horas × 31 días) pesa unos 250 KB, lejos del límite de 1 MiB.
+- Pantalla: 2 lecturas (configuración + documento del mes del día elegido), en vivo.
+- **Cancelar** quita la entrada del mapa (la hora queda libre) y deja `padel_cancelado` en la bitácora con nombre, teléfono, cancha y hora.
+- Por ahora el pádel **no genera cobros** ni entra al corte de caja o a Resultados: el precio queda guardado en cada apartado como referencia.
+- Reglas: solo el admin lee y escribe; el id del documento debe ser un mes válido igual al campo `mes`, y nadie borra el documento del mes.
+
 ## Cobros (`cobros/{id}`)
 
 | Campo | Contenido |
@@ -54,7 +66,7 @@ Folio del recibo: los primeros 8 caracteres del id del cobro.
 
 ## Estado de resultados
 
-`domain/EstadoResultados.kt`. Para el mes elegido:
+`domain/EstadoResultados.kt` en la app y `public/js/admin/tienda/resultados-calc.js` en la web (mismos cálculos y mismos casos de prueba: `EstadoResultadosTest` y `scripts/resultados.test.mjs`). Para el mes elegido:
 
 | Ingreso | De dónde sale |
 |---|---|
@@ -64,7 +76,18 @@ Folio del recibo: los primeros 8 caracteres del id del cobro.
 
 Menos el **costo de lo vendido** (`pos_resumen_mensual.costoCent`) y los **gastos** del mes (`pos_gastos`, sin cancelados). Cuesta 1 + cobros del mes + gastos del mes + 1 lecturas. Por ahora solo está en la app; la web `/pos` sigue mostrando la ganancia de la tienda.
 
-También muestra **por forma de pago** lo que entró (tienda por `pos_resumen_mensual.metodos`, cobros y escuelita) y lo que salió en gastos, y **exporta el libro del mes en CSV** (`EstadoResultados.libroCsv`): una fila por cobro, pago de escuelita y gasto, la tienda resumida por método y su costo. El libro se arma con lo ya leído; solo lee los alumnos de la escuelita para poner sus nombres.
+También muestra **por forma de pago** lo que entró (tienda por `pos_resumen_mensual.metodos`, cobros y escuelita) y lo que salió en gastos, y **exporta el libro del mes en CSV** (`EstadoResultados.libroCsv` y `libroCsv` en `resultados-calc.js`). Columnas: Fecha, Tipo, Concepto, Detalle, Forma de pago, Ingreso, Egreso, Folio, RFC, Folio fiscal.
+
+| Filas | De dónde |
+|---|---|
+| Tienda, **una por día y forma de pago** (con tickets), para la factura global | `pos_resumen_diario` del mes (`ventasPorDia`); si no hay, una por forma de pago del mes |
+| Costo de lo vendido | `pos_resumen_mensual.costoCent` |
+| Cobros, escuelita y gastos (gastos con su RFC y folio fiscal si los tienen) | Lo ya leído para la pantalla |
+| **Compras a proveedor** (Tipo «Compra»): proveedor, piezas, si se pagó o cuánto debe, RFC y folio del proveedor | `pos_compras` con `mes` (sin canceladas) |
+
+Las compras son mercancía: su costo entra en «Costo de lo vendido» cuando se vende, así que el contador no debe sumarlas a los egresos.
+
+La pantalla no cambia de costo. **Solo al exportar** se leen los resúmenes diarios del mes (1 consulta, hasta 31 lecturas), las compras del mes (1 consulta) y los alumnos de la escuelita (para poner sus nombres).
 
 ## Elegibilidad de jugadores
 
@@ -98,4 +121,4 @@ Los textos están en `AccionBitacora` (`data/Bitacora.kt`) y en `bitacora()` de 
 
 ## Reglas y pruebas
 
-Reglas en `firestore.rules` (secciones *Cobros*, *rentas*, *rentas_config* y *Bitácora*); pruebas en `pruebas-reglas/reglas.test.mjs`. Lógica pura con pruebas en `CobranzaEquiposTest`, `AgendaRentasTest`, `ElegibilidadTest`, `EstadoResultadosTest` y `CobrosTest`.
+Reglas en `firestore.rules` (secciones *Cobros*, *rentas*, *rentas_config* y *Bitácora*); pruebas en `pruebas-reglas/reglas.test.mjs`. Lógica pura con pruebas en `CobranzaEquiposTest`, `AgendaRentasTest`, `ElegibilidadTest`, `EstadoResultadosTest` y `CobrosTest`; en la web, `scripts/resultados.test.mjs`.

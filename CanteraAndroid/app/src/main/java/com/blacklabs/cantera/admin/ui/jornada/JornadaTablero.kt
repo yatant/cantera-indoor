@@ -50,6 +50,7 @@ import com.blacklabs.cantera.admin.data.Horarios
 import com.blacklabs.cantera.admin.data.PartidoSemana
 import com.blacklabs.cantera.admin.data.Renta
 import com.blacklabs.cantera.admin.domain.AgendaRentas
+import com.blacklabs.cantera.admin.domain.EquiposLigados
 import com.blacklabs.cantera.admin.data.Torneo
 import com.blacklabs.cantera.admin.ui.components.Enfrentamiento
 import com.blacklabs.cantera.admin.ui.components.FranjaTorneo
@@ -66,6 +67,7 @@ internal fun Tablero(
     cambiados: Set<String>,
     permitidos: Map<String, List<Torneo>>,
     rentas: Map<String, List<Renta>>,
+    empalmes: Map<String, List<EquiposLigados.Empalme>>,
     filtro: String?,
     diaSeleccionado: String,
     onDiaClick: (String) -> Unit,
@@ -109,6 +111,7 @@ internal fun Tablero(
                             cambiado = key in cambiados,
                             permitidos = permitidos[key].orEmpty(),
                             rentas = rentas[key].orEmpty(),
+                            empalmes = empalmes[key].orEmpty(),
                             filtro = filtro,
                             onClick = { onSlotClick(key) },
                         )
@@ -131,6 +134,8 @@ internal fun SlotCard(
     modifier: Modifier = Modifier,
     /** Rentas apartadas que caen en este horario. */
     rentas: List<Renta> = emptyList(),
+    /** Equipos de este partido cuyo ligado ya juega a esta hora en otra cancha. */
+    empalmes: List<EquiposLigados.Empalme> = emptyList(),
 ) {
     val colores = MaterialTheme.colorScheme
     if (partido == null && rentas.isNotEmpty()) {
@@ -195,11 +200,12 @@ internal fun SlotCard(
     }
     val atenuado = filtro != null && partido.torneoId != filtro
     val chocaRenta = rentas.isNotEmpty() && !partido.finalizado
+    val seEmpalma = empalmes.isNotEmpty() && !partido.finalizado
     Card(
         onClick = onClick,
         colors = CardDefaults.cardColors(containerColor = colores.surfaceContainerLow),
         border = when {
-            chocaRenta -> BorderStroke(2.dp, colores.error)
+            chocaRenta || seEmpalma -> BorderStroke(2.dp, colores.error)
             cambiado -> BorderStroke(1.5.dp, colores.tertiary)
             else -> BorderStroke(1.dp, colores.outlineVariant)
         },
@@ -232,6 +238,19 @@ internal fun SlotCard(
                         Icon(Icons.Default.Warning, null, Modifier.size(16.dp), tint = colores.error)
                         Text(
                             "Choca con renta: " + rentas.joinToString(", ", transform = AgendaRentas::textoRenta),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colores.error,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(start = 6.dp),
+                        )
+                    }
+                }
+                if (seEmpalma) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Warning, null, Modifier.size(16.dp), tint = colores.error)
+                        Text(
+                            "Se empalma: " + empalmes.joinToString("; ") { it.texto },
                             style = MaterialTheme.typography.labelMedium,
                             color = colores.error,
                             maxLines = 2,

@@ -176,7 +176,7 @@ function equipo(g, nombre, x, y, gano, color) {
 }
 
 /** Estrella de 5 puntas centrada en (x, y). */
-function estrella(g, x, y, r, color) {
+export function estrella(g, x, y, r, color) {
     g.beginPath();
     for (let i = 0; i < 10; i++) {
         const radio = i % 2 === 0 ? r : r * 0.45;
@@ -198,12 +198,12 @@ function anotadores(g, lista, x, y, alinear) {
     });
 }
 
-function iniciales(nombre) {
+export function iniciales(nombre) {
     return nombre.split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]).join('').toUpperCase();
 }
 
 /** Parte el texto en líneas de [ancho] px como máximo; la última se recorta con "…". */
-function lineas(g, texto, ancho, max) {
+export function lineas(g, texto, ancho, max) {
     const res = [];
     let actual = '';
     for (const palabra of texto.split(/\s+/)) {
@@ -216,14 +216,14 @@ function lineas(g, texto, ancho, max) {
     return res.map(l => recortar(g, l, ancho));
 }
 
-function recortar(g, texto, ancho) {
+export function recortar(g, texto, ancho) {
     if (g.measureText(texto).width <= ancho) return texto;
     let t = texto;
     while (t.length > 1 && g.measureText(t + '…').width > ancho) t = t.slice(0, -1);
     return t + '…';
 }
 
-function redondeado(g, x, y, w, h, r) {
+export function redondeado(g, x, y, w, h, r) {
     g.beginPath();
     g.moveTo(x + r, y);
     g.arcTo(x + w, y, x + w, y + h, r);
@@ -234,7 +234,7 @@ function redondeado(g, x, y, w, h, r) {
 }
 
 /** Mezcla dos colores #RRGGBB (t = 0 → a, 1 → b). */
-function mezclar(a, b, t) {
+export function mezclar(a, b, t) {
     const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
     const canal = (s) => Math.round(((pa >> s) & 255) * (1 - t) + ((pb >> s) & 255) * t);
     return `rgb(${canal(16)}, ${canal(8)}, ${canal(0)})`;

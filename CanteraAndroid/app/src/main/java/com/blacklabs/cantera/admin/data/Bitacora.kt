@@ -16,6 +16,7 @@ enum class AccionBitacora(val value: String, val label: String) {
     CobroCancelado("cobro_cancelado", "Cobro cancelado"),
     RentaCancelada("renta_cancelada", "Renta cancelada"),
     RentaModificada("renta_modificada", "Renta modificada"),
+    PadelCancelado("padel_cancelado", "Pádel liberado"),
     Inventario("inventario", "Merma o ajuste de inventario"),
     PagoEscuelaQuitado("pago_escuela_quitado", "Pago de escuelita quitado"),
     UsuarioModificado("usuario_modificado", "Usuario modificado"),

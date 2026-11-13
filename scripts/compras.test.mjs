@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
     totalCompra, saldoCompra, sumarDiasIso, diasParaVencer, venceSugerido, errorCompra, errorAbono,
-    estadoConPagado, cuentasPorPagar, resumenCompras, pagosDelCajon, rfcValido,
+    estadoConPagado, cuentasPorPagar, resumenCompras, pagosDelCajon, rfcValido, folioFiscalValido,
 } from '../public/js/admin/tienda/compras-calc.js';
 
 const items = [{ productoId: 'coca', cantidad: 24, costoCent: 1200 }, { productoId: 'papas', cantidad: 10, costoCent: 850 }];
@@ -85,4 +85,12 @@ test('RFC: persona moral, física o vacío', () => {
     assert.ok(rfcValido(''));
     assert.ok(!rfcValido('RBA01'));
     assert.ok(!rfcValido('rba010101ab1'));
+});
+
+test('folio fiscal: UUID del CFDI en mayúsculas o vacío', () => {
+    assert.ok(folioFiscalValido('6F9619FF-8B86-D011-B42D-00C04FC964FF'));
+    assert.ok(folioFiscalValido(''));
+    assert.ok(!folioFiscalValido('6F9619FF8B86D011B42D00C04FC964FF'));
+    assert.ok(!folioFiscalValido('6f9619ff-8b86-d011-b42d-00c04fc964ff'));
+    assert.ok(!folioFiscalValido('12345'));
 });

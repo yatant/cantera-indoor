@@ -93,9 +93,23 @@ domain/         Lógica pura sin Firebase ni Android → fácil de probar
 - Al cambiar una librería, sube `VERSION` en `public/sw.js` para que el service worker borre las copias viejas.
 - Módulos ES compartidos en `public/js/public-index/` y `public/js/admin/`. Evita duplicar entre páginas dentro de la web.
 - **Lógica espejo con Android** (`canchas.js` ↔ `Canchas.kt`, `admin/tienda/resumen.js` ↔ `Pos.kt`, `admin/torneos/dominio.js` ↔ `domain/*.kt`, `admin/jornada/generador.js` ↔ `JornadaGenerator.kt`, `stats-engine.js` ↔ `TablaPosiciones.kt` y estadísticas): cambia ambos lados en el mismo commit y deja un comentario que apunte al otro archivo.
+- **Lógica espejo con Android** también en `admin/tienda/compras-calc.js` ↔ `data/Compras.kt` y `admin/tienda/resultados-calc.js` ↔ `domain/EstadoResultados.kt`, con los mismos casos de prueba en `scripts/*.test.mjs`.
 - Service worker: si cambias archivos esenciales, sube `VERSION` en `sw.js` para invalidar la caché.
 - La web pública es de **solo lectura**; cualquier escritura nueva desde la web debe pasar por roles y reglas.
 - Prueba en teléfono: la mayoría del público entra desde el celular.
+
+---
+
+## 5.1 Paridad app ↔ panel web
+
+La app Android y el panel web `/admin` hacen **lo mismo**: cualquier usuario debe poder trabajar desde uno u otro sin que le falte nada.
+
+- **Toda función nueva, pantalla, pestaña, botón o arreglo de comportamiento se hace en los dos lados, en el mismo PR.** Si de verdad no tiene sentido en uno (por ejemplo, el escáner de cámara o compartir con el menú de Android), dilo en la descripción del PR y deja la alternativa equivalente (descargar, imprimir, copiar).
+- Las secciones van en el mismo orden y con los mismos roles: `AdminApp.kt · Seccion` ↔ `marco.js · SECCIONES`. Las pestañas de Tienda y Cobros, igual: `PestanaTienda` / `PestanaCobros` ↔ `subs` de esa sección.
+- Los cálculos van en funciones puras espejo (ver arriba) con los mismos casos de prueba en Kotlin y en JS.
+- Mismos textos visibles donde se pueda (títulos, botones, avisos de error), para que el manual sirva para ambos.
+- `scripts/paridad.test.mjs` revisa en CI que secciones, roles y pestañas coincidan y que cada página web exista. No revisa lo de dentro de cada pantalla: eso es responsabilidad del PR.
+- Al revisar un PR, pregunta: «¿esto ya está en el otro lado?».
 
 ---
 
@@ -107,6 +121,7 @@ domain/         Lógica pura sin Firebase ni Android → fácil de probar
 | Lógica de dominio | `CanteraAndroid/app/src/test/` (`./gradlew :app:testDebugUnitTest`) | Todo cambio en `domain/` o cálculos de `data/` |
 | UI de caja y corte | `CanteraAndroid/app/src/test/.../ui/caja/CajaUiTest.kt` (Compose + Robolectric, mismo comando, sin emulador) | Todo cambio en cobrar, corte o salidas de efectivo |
 | Recalculo de resúmenes del POS | `scripts/` (`npm test`) | Todo cambio en `deltasVenta` o en el formato de los resúmenes |
+| Cálculos espejo de la web y paridad app ↔ web | `scripts/` (`npm test`: `compras`, `resultados`, `paridad`…) | Todo cambio en un cálculo espejo, o al agregar o quitar una sección o pestaña |
 | Manual en emuladores | `firebase emulators:start` + app / `/admin/?emulador` | Flujos nuevos de escritura |
 
 - Todo lo que toca **dinero** (POS, cobranza) o **estadísticas acumuladas** necesita prueba unitaria, incluidos casos borde (cancelaciones, meses sin pago, empates, refuerzos).
@@ -127,7 +142,7 @@ domain/         Lógica pura sin Firebase ni Android → fácil de probar
 
 - Agrega archivos por nombre (`git add archivo`), no `git add .` a ciegas: revisa `git status` antes.
 - **Nunca subas secretos:** `google-services.json`, `*.jks`, `*.keystore`, `.env`, cuentas de servicio, logs. Ya están en `.gitignore`; si algo se coló, quítalo del historial y rota la credencial.
-- La configuración web de Firebase (`apiKey`, etc.) **no es secreta**; la protección son las reglas y, opcionalmente, App Check.
+- La configuración web de Firebase (`apiKey`, etc.) **no es secreta**; la protección son las reglas (App Check solo en la web pública, en modo de monitoreo).
 
 ---
 
@@ -153,12 +168,12 @@ Después de desplegar, abre la web, la TV y la app y verifica el flujo tocado.
 - **Código:** todo cambio termina en GitHub (`git push`), no solo en la computadora.
 - **Alerta de presupuesto** en Google Cloud Billing para enterarte de cualquier pico.
 - **Monitoreo de uso:** Firebase Console → Firestore → Uso; Google Cloud → Monitoring para detalle por operación.
-- **App Check**: cada petición lleva un "pase" que prueba que viene de la app o la web oficiales.
+- **App Check**: solo en la web pública, la TV y el manual. Cada petición lleva un "pase" que prueba que viene de la web oficial.
   - Web: reCAPTCHA Enterprise, clave en `RECAPTCHA_SITE_KEY` (`public/js/firebase-config.js`). Vacía = apagado.
-  - App: Play Integrity en release; token de depuración por teléfono en el APK de prueba (`src/debug/.../AppCheckProveedor.kt`).
+  - El panel web (`/admin/`) y la app Android **no** lo usan: todo ahí exige sesión y lo protegen las reglas. Se quitó por los tokens de depuración por teléfono y la huella de Play Integrity.
+  - Por eso **nunca actives el modo obligatorio («Aplicar»)** en Firebase Console → App Check: dejaría sin acceso al panel y a la app.
   - La clave incluye `localhost`, así que en local se prueba con reCAPTCHA real (sin token de depuración). **Antes de cambiar la clave, pruébala en localhost**: con reCAPTCHA real un pase fallido no bloquea Firestore, pero el modo depuración de Firebase JS sí lo dejaba sin conexión (visto en 10.7.1; vuelve a probarlo si lo necesitas).
   - Requiere la API de reCAPTCHA Enterprise habilitada en el proyecto `cantera-indoor` (gratis hasta 10,000 verificaciones al mes sin cuenta de pago).
-  - Pasa al modo obligatorio solo cuando las métricas de App Check muestren casi todo verificado y todos los teléfonos tengan la app nueva.
 - Revisa periódicamente quién tiene cuenta activa en **Cuenta → Usuarios** y desactiva a quien ya no trabaja ahí.
 
 ---

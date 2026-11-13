@@ -54,10 +54,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.blacklabs.cantera.admin.data.Canchas
 import com.blacklabs.cantera.admin.data.Horarios
 import com.blacklabs.cantera.admin.data.PartidoSemana
 import com.blacklabs.cantera.admin.data.Renta
 import com.blacklabs.cantera.admin.domain.AgendaRentas
+import com.blacklabs.cantera.admin.domain.EquiposLigados
+import com.blacklabs.cantera.admin.domain.JornadaGenerator
 import com.blacklabs.cantera.admin.data.Torneo
 import com.blacklabs.cantera.admin.ui.components.Pill
 import com.blacklabs.cantera.admin.ui.components.TorneoDot
@@ -79,6 +82,8 @@ internal fun SlotEditorSheet(
     equipos: List<EquipoJornada>,
     ocupados: Set<String>,
     rentasPorSlot: Map<String, List<Renta>>,
+    /** Por horario, equipos de esta cancha cuyo ligado ya juega a esa hora en otra cancha. */
+    ocupadosLigados: Map<String, List<EquiposLigados.Empalme>>,
     torneoInicial: String?,
     puedeAbrirMarcador: Boolean,
     onSave: (destino: String, Torneo, String, String?) -> Unit,
@@ -88,19 +93,24 @@ internal fun SlotEditorSheet(
 ) {
     var destino by remember(slotKey) { mutableStateOf(slotKey) }
     var cambiandoHorario by remember(slotKey) { mutableStateOf(false) }
-    val permitidos = remember(torneos, destino) { torneos.filter { destino in it.horariosPermitidos } }
-    val otros = remember(torneos, destino) { torneos.filter { destino !in it.horariosPermitidos } }
+    // Igual que el autogenerador: cada torneo solo en sus horarios permitidos
+    val permitidos = remember(torneos, destino, actual) {
+        torneos.filter { JornadaGenerator.horarioPermitido(it, destino, actual, slotKey) }
+    }
     var torneoId by remember(slotKey) {
         mutableStateOf(
             actual?.torneoId
-                ?: torneoInicial?.takeIf { id -> torneos.any { it.id == id } }
-                ?: (permitidos + otros).firstOrNull()?.id,
+                ?: torneoInicial?.takeIf { id -> permitidos.any { it.id == id } }
+                ?: permitidos.firstOrNull()?.id,
         )
     }
     var local by remember(slotKey) { mutableStateOf(actual?.local) }
     var visitor by remember(slotKey) { mutableStateOf(actual?.visitor) }
     var lado by remember(slotKey) { mutableStateOf(if (actual?.local == null) LadoSlot.Local else LadoSlot.Visitante) }
     val torneo = torneos.firstOrNull { it.id == torneoId }
+    val horarioValido = torneo != null && JornadaGenerator.horarioPermitido(torneo, destino, actual, slotKey)
+    val empalmes = EquiposLigados.empalmesDe(destino, local, visitor, ocupadosLigados)
+    val ligadosOcupados = ocupadosLigados[destino].orEmpty()
 
     // Partidos de cada equipo esta semana sin contar este horario
     val juegosSemana = remember(equipos, actual) {
@@ -175,6 +185,25 @@ internal fun SlotEditorSheet(
                     }
                 }
 
+                // ---- Equipo ligado que ya juega a esta hora en otra cancha ----
+                if (empalmes.isNotEmpty() && actual?.finalizado != true) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                        shape = MaterialTheme.shapes.medium,
+                    ) {
+                        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.EventBusy, null, Modifier.size(20.dp))
+                            Text(
+                                "Se empalma: " + empalmes.joinToString("; ") { it.texto } +
+                                    ". Puedes guardarlo, pero mejor elige otro horario.",
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.padding(start = 10.dp),
+                            )
+                        }
+                    }
+                }
+
                 // ---- Cambiar de horario ----
                 AnimatedVisibility(visible = cambiandoHorario) {
                     SelectorHorario(
@@ -182,6 +211,7 @@ internal fun SlotEditorSheet(
                         origen = slotKey,
                         ocupados = ocupados,
                         torneo = torneo,
+                        actual = actual,
                         onSelect = { destino = it },
                     )
                 }
@@ -221,17 +251,24 @@ internal fun SlotEditorSheet(
                         Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        (permitidos + otros).forEach { t ->
-                            TorneoChip(t, seleccionado = t.id == torneoId, permitido = t in permitidos) {
+                        permitidos.forEach { t ->
+                            TorneoChip(t, seleccionado = t.id == torneoId, permitido = destino in t.horariosPermitidos) {
                                 if (t.id != torneoId) { torneoId = t.id; local = null; visitor = null; lado = LadoSlot.Local }
                             }
                         }
                     }
-                    if (torneo != null && destino !in torneo.horariosPermitidos) {
+                    if (permitidos.isEmpty()) {
+                        Text(
+                            "Ningún torneo tiene permitido este horario. Agrégalo en Torneos → Horarios permitidos.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (torneo != null && horarioValido && destino !in torneo.horariosPermitidos) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.Schedule, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.tertiary)
                             Text(
-                                "Este horario no está entre los permitidos de ${torneo.nombre}.",
+                                "Este partido quedó fuera de los horarios de ${torneo.nombre}: puede quedarse aquí, pero no moverse a otro horario no permitido.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.tertiary,
                                 modifier = Modifier.padding(start = 6.dp),
@@ -264,6 +301,8 @@ internal fun SlotEditorSheet(
                                         juegos = juegosSemana[torneo.id to eq.nombre] ?: 0,
                                         seleccionado = eq.nombre == seleccionado,
                                         bloqueado = eq.nombre == otroLado,
+                                        empalme = ligadosOcupados.firstOrNull { EquiposLigados.clave(it.equipo) == EquiposLigados.clave(eq.nombre) }
+                                            ?.let { "Juega en ${Canchas.de(it.canchaId).corto} a esta hora" },
                                         modifier = Modifier.weight(1f),
                                         onClick = {
                                             if (lado == LadoSlot.Local) {
@@ -314,10 +353,10 @@ internal fun SlotEditorSheet(
                 Button(
                     onClick = {
                         val l = local
-                        if (torneo != null && l != null) onSave(destino, torneo, l, visitor)
+                        if (torneo != null && l != null && horarioValido) onSave(destino, torneo, l, visitor)
                         onDismiss()
                     },
-                    enabled = torneo != null && local != null,
+                    enabled = horarioValido && local != null,
                     modifier = Modifier.weight(if (actual != null) 1.4f else 1f).height(52.dp),
                 ) {
                     Icon(Icons.Default.Check, null, Modifier.size(18.dp))
@@ -335,16 +374,23 @@ internal fun SlotEditorSheet(
     }
 }
 
-/** Todos los horarios de la semana; los ocupados se bloquean y los permitidos del torneo se marcan. */
+/** Horarios de la semana: solo se pueden elegir los libres que el torneo tiene permitidos (marcados con ●). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun SelectorHorario(destino: String, origen: String, ocupados: Set<String>, torneo: Torneo?, onSelect: (String) -> Unit) {
+internal fun SelectorHorario(
+    destino: String,
+    origen: String,
+    ocupados: Set<String>,
+    torneo: Torneo?,
+    actual: PartidoSemana?,
+    onSelect: (String) -> Unit,
+) {
     val esquema = LocalCancha.current.esquema
     val colores = MaterialTheme.colorScheme
     Surface(shape = MaterialTheme.shapes.medium, color = colores.surfaceContainer, modifier = Modifier.animateContentSize()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
-                torneo?.let { "Con ● están los horarios permitidos de ${it.nombre}" } ?: "Elige un horario libre",
+                torneo?.let { "Solo los horarios permitidos de ${it.nombre} (●)" } ?: "Elige un horario libre",
                 style = MaterialTheme.typography.labelMedium,
                 color = colores.onSurfaceVariant,
             )
@@ -356,10 +402,11 @@ internal fun SelectorHorario(destino: String, origen: String, ocupados: Set<Stri
                             val key = Horarios.slotKey(dia, hora)
                             val libre = key == origen || key !in ocupados
                             val torneoPermitido = torneo?.takeIf { key in it.horariosPermitidos }?.id
+                            val puede = torneo == null || JornadaGenerator.horarioPermitido(torneo, key, actual, origen)
                             ChipFiltro(
                                 selected = key == destino,
                                 onClick = { onSelect(key) },
-                                enabled = libre,
+                                enabled = libre && puede,
                                 label = { Text(hora) },
                                 leadingIcon = if (torneoPermitido != null) {
                                     { TorneoDot(torneoPermitido, size = 8.dp) }
@@ -437,6 +484,8 @@ internal fun EquipoOpcion(
     seleccionado: Boolean,
     bloqueado: Boolean,
     modifier: Modifier = Modifier,
+    /** Aviso si su equipo ligado ya juega a esta hora en otra cancha. */
+    empalme: String? = null,
     onClick: () -> Unit,
 ) {
     val colores = MaterialTheme.colorScheme
@@ -463,6 +512,7 @@ internal fun EquipoOpcion(
                 Text(
                     when {
                         bloqueado -> "Ya está en el otro lado"
+                        empalme != null -> empalme
                         juegos == 0 -> "Libre esta semana"
                         juegos == 1 -> "Ya juega 1 vez"
                         else -> "Ya juega $juegos veces"
@@ -470,6 +520,7 @@ internal fun EquipoOpcion(
                     style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp),
                     color = when {
                         seleccionado -> colores.onPrimary.copy(alpha = 0.8f)
+                        empalme != null && !bloqueado -> colores.error
                         juegos > 0 -> colores.tertiary
                         else -> colores.onSurfaceVariant
                     },

@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.EventAvailable
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.SportsTennis
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ElevatedCard
@@ -69,13 +70,15 @@ import androidx.compose.runtime.setValue
 
 internal val ES = Locale.forLanguageTag("es-MX")
 
-enum class PestanaCobros(val label: String, val icon: ImageVector) {
+enum class PestanaCobros(val label: String, val icon: ImageVector, val soloAdmin: Boolean = false) {
     Equipos("Equipos", Icons.Default.Groups),
     Rentas("Rentas", Icons.Default.EventAvailable),
+    /** Rentas de pádel (canchas Negra y Azul): solo el admin. */
+    Padel("Pádel", Icons.Default.SportsTennis, soloAdmin = true),
     Historial("Historial", Icons.Default.History),
 }
 
-/** Cuotas de los equipos de liga, rentas de cancha e historial de cobros (cajero y admin). */
+/** Cuotas de los equipos de liga, rentas de cancha, pádel (solo admin) e historial de cobros (cajero y admin). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CobrosScreen(
@@ -84,7 +87,10 @@ fun CobrosScreen(
     vm: CobrosViewModel = viewModel(key = "cobros-${usuario.uid}") { CobrosViewModel(usuario) },
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
-    var pestana by rememberSaveable { mutableStateOf(PestanaCobros.Equipos) }
+    val pestanas = PestanaCobros.entries.filter { !it.soloAdmin || usuario.esAdmin }
+    var pestanaGuardada by rememberSaveable { mutableStateOf(PestanaCobros.Equipos) }
+    // Si le cambian el rol con la app abierta, cae en una pestaña que sí puede ver
+    val pestana = pestanaGuardada.takeIf { it in pestanas } ?: PestanaCobros.Equipos
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(Unit) { vm.mensajes.collect { snackbar.showSnackbar(it) } }
 
@@ -94,14 +100,15 @@ fun CobrosScreen(
             Column {
                 BarraSuperior(titulo = "Cobros") { AccountMenu(onLogout) }
                 PestanasPildora(
-                    opciones = PestanaCobros.entries,
+                    opciones = pestanas,
                     seleccionada = pestana,
-                    onSelect = { pestana = it },
+                    onSelect = { pestanaGuardada = it },
                     etiqueta = { it.label },
                     icono = { it.icon },
                 )
                 SeparadorBarra()
-                AvisoTurno(state, usuario)
+                // El pádel no se cobra en caja: no aplica el aviso del turno
+                if (pestana != PestanaCobros.Padel) AvisoTurno(state, usuario)
             }
         },
     ) { padding ->
@@ -109,6 +116,7 @@ fun CobrosScreen(
         when (pestana) {
             PestanaCobros.Equipos -> EquiposContenido(state, vm, usuario, mod)
             PestanaCobros.Rentas -> RentasContenido(state, vm, usuario, mod)
+            PestanaCobros.Padel -> PadelContenido(usuario, { snackbar.showSnackbar(it) }, mod)
             PestanaCobros.Historial -> HistorialContenido(state, vm, usuario, mod)
         }
     }
