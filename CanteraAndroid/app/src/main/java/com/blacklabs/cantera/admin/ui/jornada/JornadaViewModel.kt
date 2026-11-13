@@ -226,21 +226,24 @@ class JornadaViewModel(
 
     // ---------- Equipos ligados ----------
 
-    /** Guarda el grupo si es válido; si no, avisa qué falta. */
-    fun guardarGrupo(grupo: GrupoLigado, onDone: () -> Unit) {
-        EquiposLigados.validar(grupo, _state.value.grupos)?.let { _mensajes.tryEmit(it); return }
+    /**
+     * Guarda el grupo si es válido. Los errores van a [onError] y no al snackbar: el diálogo y la hoja
+     * de equipos ligados lo tapan y parecería que no pasó nada.
+     */
+    fun guardarGrupo(grupo: GrupoLigado, onError: (String) -> Unit, onDone: () -> Unit) {
+        EquiposLigados.validar(grupo, _state.value.grupos)?.let { onError(it); return }
         viewModelScope.launch {
             runCatching { repo.guardarGrupoLigado(grupo) }
                 .onSuccess { _mensajes.emit("Equipos ligados: ${grupo.nombre.trim()}"); onDone() }
-                .onFailure { e -> _mensajes.emit("No se pudo guardar: ${e.message}") }
+                .onFailure { e -> onError("No se pudo guardar: ${e.message}") }
         }
     }
 
-    fun borrarGrupo(grupo: GrupoLigado) {
+    fun borrarGrupo(grupo: GrupoLigado, onError: (String) -> Unit) {
         viewModelScope.launch {
             runCatching { repo.borrarGrupoLigado(grupo.id) }
                 .onSuccess { _mensajes.emit("Se quitó «${grupo.nombre}»") }
-                .onFailure { e -> _mensajes.emit("No se pudo quitar: ${e.message}") }
+                .onFailure { e -> onError("No se pudo quitar: ${e.message}") }
         }
     }
 

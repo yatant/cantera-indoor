@@ -59,12 +59,14 @@ import com.blacklabs.cantera.admin.ui.components.ConfirmDialog
 @Composable
 internal fun EquiposLigadosSheet(
     state: JornadaUiState,
-    onGuardar: (GrupoLigado, onDone: () -> Unit) -> Unit,
-    onBorrar: (GrupoLigado) -> Unit,
+    onGuardar: (GrupoLigado, onError: (String) -> Unit, onDone: () -> Unit) -> Unit,
+    onBorrar: (GrupoLigado, onError: (String) -> Unit) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var editando by remember { mutableStateOf<GrupoLigado?>(null) }
     var borrar by remember { mutableStateOf<GrupoLigado?>(null) }
+    var errorLista by remember { mutableStateOf<String?>(null) }
+    var errorGrupo by remember { mutableStateOf<String?>(null) }
     val sugerencias = remember(state.torneosTodas, state.grupos) { EquiposLigados.sugerencias(state.torneosTodas, state.grupos) }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
@@ -79,8 +81,9 @@ internal fun EquiposLigadosSheet(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            errorLista?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
             if (state.puedeLigar) {
-                FilledTonalButton(onClick = { editando = GrupoLigado("", "", emptyList()) }, modifier = Modifier.fillMaxWidth()) {
+                FilledTonalButton(onClick = { errorGrupo = null; editando = GrupoLigado("", "", emptyList()) }, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Default.Add, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Ligar equipos")
@@ -98,7 +101,7 @@ internal fun EquiposLigadosSheet(
                             Text(textoMiembros(g.miembros), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         if (state.puedeLigar) {
-                            IconButton(onClick = { editando = g }) { Icon(Icons.Default.Edit, "Editar") }
+                            IconButton(onClick = { errorGrupo = null; editando = g }) { Icon(Icons.Default.Edit, "Editar") }
                             IconButton(onClick = { borrar = g }) { Icon(Icons.Default.DeleteOutline, "Quitar", tint = MaterialTheme.colorScheme.error) }
                         }
                     }
@@ -119,7 +122,7 @@ internal fun EquiposLigadosSheet(
                                 Text(textoMiembros(sug.miembros), style = MaterialTheme.typography.titleSmall)
                                 Text(sug.motivo, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            TextButton(onClick = { editando = GrupoLigado("", sug.miembros.first().equipo, sug.miembros) }) { Text("Ligar") }
+                            TextButton(onClick = { errorGrupo = null; editando = GrupoLigado("", sug.miembros.first().equipo, sug.miembros) }) { Text("Ligar") }
                         }
                     }
                 }
@@ -137,7 +140,8 @@ internal fun EquiposLigadosSheet(
                         .distinctBy { EquiposLigados.clave(it) }.sortedBy { it.lowercase() }
                 }
             },
-            onGuardar = { nuevo -> onGuardar(nuevo) { editando = null } },
+            error = errorGrupo,
+            onGuardar = { nuevo -> errorGrupo = null; onGuardar(nuevo, { errorGrupo = it }) { editando = null } },
             onDismiss = { editando = null },
         )
     }
@@ -147,7 +151,7 @@ internal fun EquiposLigadosSheet(
             text = "Estos equipos dejarán de estar ligados: ${textoMiembros(g.miembros)}.",
             confirmLabel = "Quitar",
             destructive = true,
-            onConfirm = { onBorrar(g) },
+            onConfirm = { errorLista = null; onBorrar(g) { errorLista = it } },
             onDismiss = { borrar = null },
         )
     }
@@ -161,6 +165,8 @@ private fun textoMiembros(miembros: List<MiembroLigado>) =
 private fun GrupoLigadoDialog(
     grupo: GrupoLigado,
     equiposPorCancha: Map<String, List<String>>,
+    /** Por qué no se guardó (validación o Firestore), dentro del diálogo para que se vea. */
+    error: String?,
     onGuardar: (GrupoLigado) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -191,6 +197,7 @@ private fun GrupoLigadoDialog(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                error?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
             }
         },
         confirmButton = {
