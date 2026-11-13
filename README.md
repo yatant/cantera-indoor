@@ -80,6 +80,7 @@ Definidas en `public/js/public-index/canchas.js` y `CanteraAndroid/…/data/Canc
 ### Cobros, rentas y resultados (app)
 - **Cuotas de equipos** (cajero y admin): cada torneo tiene inscripción y arbitraje por partido; la app calcula lo que debe cada equipo a partir de los partidos jugados y permite cobrar, mandar adeudos por WhatsApp y enviar el recibo.
 - **Rentas de cancha** por hora con fecha exacta: avisa y no deja apartar si choca con un partido de liga u otra renta; anticipo y resto como cobros. La Jornada también avisa si un partido cae encima de una renta, y el autogenerador se salta esos horarios.
+- **Pádel** (Cobros → Pádel, solo admin, app y web): rentas de 1 hora en las canchas Negra y Azul con nombre y teléfono; horario de lunes a domingo y precio en `padel_config/general`, apartados en un documento por mes (`padel_apartados/2026-11`).
 - Lo cobrado en efectivo con turno abierto **entra al corte de caja**.
 - **Estado de resultados** (Tienda → Resultados, admin, app y web): tienda + cuotas + rentas + escuelita − costo − gastos.
 - **Elegibilidad**: un jugador no puede estar en dos equipos del torneo ni entrar después de la fecha límite de refuerzos, salvo que el admin lo autorice.
@@ -160,6 +161,7 @@ Los roles viven en `usuarios/{uid}` (`rol` y `activo`). Las reglas están en [`f
 | Escuelita | — | — | — | ✅ |
 | Cobrar cuotas y rentas, apartar rentas | — | — | ✅ (con turno abierto) | ✅ |
 | Cancelar cobros, cuotas del torneo, estado de resultados | — | — | — | ✅ |
+| Rentas de pádel (horario, precio, apartar y liberar) | — | — | — | ✅ |
 | Leer la bitácora (todos escriben a su nombre) | — | — | — | ✅ |
 | Dar de alta usuarios | — | — | — | ✅ |
 
@@ -186,6 +188,7 @@ Detalles importantes:
 | `pos_productos`, `pos_ventas`, `pos_resumen_diario`, `pos_resumen_mensual`, `pos_movimientos`, `pos_turnos`, `pos_gastos`, `pos_personal` | Punto de venta ([POS.md](POS.md)) | Admin (el cajero lee el catálogo, sus ventas y sus turnos) |
 | `escuela_alumnos`, `escuela_pagos`, `escuela_config` | Escuelita ([ESCUELA.md](ESCUELA.md)) | Admin |
 | `cobros`, `rentas`, `rentas_config` | Cuotas de equipos y rentas ([COBROS.md](COBROS.md)) | Admin y cajero |
+| `padel_config/general`, `padel_apartados/{AAAA-MM}` | Pádel: horario y precio; apartados del mes en un documento ([COBROS.md](COBROS.md#rentas-de-pádel-solo-admin)) | Admin |
 | `bitacora` | Acciones sensibles: quién, qué y cuándo ([COBROS.md](COBROS.md)) | Admin |
 
 Decisiones de diseño:

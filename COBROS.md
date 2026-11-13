@@ -4,6 +4,7 @@
 |---|---|---|
 | **Cobros → Equipos**: estado de cuenta y cobro de inscripción/arbitraje | App, sección **Cobros** (`ui/cobros/EquiposCobros.kt`) | Cajero y admin |
 | **Cobros → Rentas**: apartar, cambiar, cancelar y cobrar rentas de cancha | App, **Cobros → Rentas** (`ui/cobros/RentasCobros.kt`) | Cajero y admin |
+| **Cobros → Pádel**: apartar y liberar horas de las canchas de pádel Negra y Azul; horario y precio | App, **Cobros → Pádel** (`ui/cobros/PadelCobros.kt`) y web `/admin/cobros/padel` | Solo admin |
 | **Cobros → Historial**: cobros del mes, recibos y cancelación | App, **Cobros → Historial** | Cajero (solo ve) y admin (cancela) |
 | **Cuotas y fecha límite de refuerzos** de cada torneo | App, **Torneos → editar → Cobranza y refuerzos** (`ui/torneos/TorneoCobranza.kt`) | Admin |
 | **Estado de resultados** del mes | App y web, **Tienda → Resultados** (`ui/tienda/ResultadosScreen.kt`, `/admin/tienda/resultados`) | Admin |
@@ -33,6 +34,17 @@ El botón compartir de **Por cobrar** manda por WhatsApp la lista de equipos que
 - Se cobra con uno o varios cobros (anticipo y resto). Lo pagado se busca por `rentaFecha`, así una renta pagada días antes aparece en su semana.
 - Cancelar o cambiar una renta queda en la bitácora. Si ya había pagado y se le regresa el dinero, el admin cancela ese cobro en Historial.
 - **En la Jornada** (solo el admin, que es quien puede leer las rentas): los horarios con renta apartada aparecen como **Rentada** con el cliente y la hora; un partido puesto encima de una renta se marca en rojo, el resumen de la semana cuenta los choques, el editor del horario avisa y al publicar se pide confirmar ("Publicar de todos modos") con la lista. El autogenerador no usa horarios rentados. Cálculo en `AgendaRentas.rentasPorSlot`; el árbitro no ve estos avisos.
+
+## Rentas de pádel (solo admin)
+
+Dos canchas de pádel, **Negra** (`negra`) y **Azul** (`azul`), con rentas de **1 hora**. Lógica pura espejo: `domain/Padel.kt` ↔ `public/js/admin/cobros/padel-calc.js` (pruebas `PadelTest.kt` ↔ `scripts/padel.test.mjs`); lecturas y escrituras en `data/PadelRepository.kt` ↔ `cobros/padel-datos.js`.
+
+- `padel_config/general`: `precioHoraCent` (entero ≥ 0) y `horario` con `lunes`…`domingo`, cada uno `{ abierto, abre: "08:00", cierra: "22:00" }` (`cierra` puede ser `"24:00"`). Sin documento se usa 08:00–22:00 todos los días y precio 0. Las horas de renta van de `abre` en pasos de 1 hora mientras la renta termine antes o justo a la hora de cierre.
+- `padel_apartados/{AAAA-MM}`: **un documento por mes** con `mes` y el mapa `apartados`. Cada entrada se llama `<fecha>_<HHMM>_<cancha>` (p. ej. `2026-11-14_1800_negra`) y guarda `cancha`, `fecha`, `inicio`, `minutos` (60), `nombre`, `telefono` (solo dígitos), `precioCent`, `creadoPor`, `creadoNombre`, `creado`. Como el id es la cancha y la hora, no puede haber dos apartados en el mismo hueco; apartar va en **transacción** y avisa si alguien la tomó antes. Un mes lleno (2 canchas × ~16 horas × 31 días) pesa unos 250 KB, lejos del límite de 1 MiB.
+- Pantalla: 2 lecturas (configuración + documento del mes del día elegido), en vivo.
+- **Cancelar** quita la entrada del mapa (la hora queda libre) y deja `padel_cancelado` en la bitácora con nombre, teléfono, cancha y hora.
+- Por ahora el pádel **no genera cobros** ni entra al corte de caja o a Resultados: el precio queda guardado en cada apartado como referencia.
+- Reglas: solo el admin lee y escribe; el id del documento debe ser un mes válido igual al campo `mes`, y nadie borra el documento del mes.
 
 ## Cobros (`cobros/{id}`)
 

@@ -40,6 +40,8 @@ export const SECCIONES = [
         id: 'cobros', nombre: 'Cobros', icono: 'fa-file-invoice-dollar', roles: ['admin', 'cajero'], subs: [
             { id: 'equipos', nombre: 'Equipos', icono: 'fa-people-group', roles: ['admin', 'cajero'] },
             { id: 'rentas', nombre: 'Rentas', icono: 'fa-clock', roles: ['admin', 'cajero'] },
+            // Rentas de pádel (canchas Negra y Azul): solo el admin
+            { id: 'padel', nombre: 'Pádel', icono: 'fa-table-tennis-paddle-ball' },
             { id: 'historial', nombre: 'Historial', icono: 'fa-clock-rotate-left', roles: ['admin', 'cajero'] },
         ],
     },
@@ -56,7 +58,7 @@ export const SECCIONES = [
 
 /** Páginas que ya existen en la web. Las demás no salen en la navegación. */
 const LISTAS = new Set([
-    'torneos', 'jornada', 'partidos/index', 'partidos/marcador', 'cobros/equipos', 'cobros/rentas', 'cobros/historial',
+    'torneos', 'jornada', 'partidos/index', 'partidos/marcador', 'cobros/equipos', 'cobros/rentas', 'cobros/padel', 'cobros/historial',
     'escuela', 'jugadores', 'cuenta/index', 'cuenta/usuarios', 'cuenta/bitacora',
     'tienda/caja', 'tienda/estadisticas', 'tienda/ventas', 'tienda/cortes', 'tienda/gastos', 'tienda/resultados', 'tienda/catalogo', 'tienda/inventario', 'tienda/compras', 'tienda/proveedores',
 ]);

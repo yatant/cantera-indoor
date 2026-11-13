@@ -500,6 +500,29 @@ service cloud.firestore {
       allow write: if esAdmin();
     }
 
+    // ---------------- Rentas de pádel (solo admin) ----------------
+    // Horario de lunes a domingo y precio por hora de las canchas Negra y Azul.
+    match /padel_config/general {
+      allow read: if esAdmin();
+      allow write: if esAdmin()
+        && request.resource.data.keys().hasOnly(['precioHoraCent', 'horario', 'actualizado'])
+        && request.resource.data.precioHoraCent is int && request.resource.data.precioHoraCent >= 0
+        && request.resource.data.horario is map
+        && request.resource.data.horario.keys().hasOnly(['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo']);
+    }
+
+    // Un documento por mes ("2026-11") con todos los apartados en el mapa `apartados`
+    // (id "<fecha>_<HHMM>_<cancha>": nombre, teléfono, precio…). Liberar una hora quita su entrada.
+    match /padel_apartados/{mes} {
+      allow read: if esAdmin();
+      allow create, update: if esAdmin()
+        && mes.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
+        && request.resource.data.keys().hasOnly(['mes', 'apartados', 'actualizado'])
+        && request.resource.data.mes == mes
+        && request.resource.data.apartados is map;
+      allow delete: if false;
+    }
+
     // ---------------- Bitácora ----------------
     // Quién canceló, ajustó o autorizó algo. Cualquier usuario activo escribe a su nombre (con la hora
     // del servidor), solo el admin la lee y nadie la cambia ni la borra.
