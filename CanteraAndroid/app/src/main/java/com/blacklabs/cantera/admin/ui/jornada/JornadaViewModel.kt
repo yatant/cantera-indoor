@@ -6,12 +6,14 @@ import com.blacklabs.cantera.admin.data.Cancha
 import com.blacklabs.cantera.admin.data.CanteraRepository
 import com.blacklabs.cantera.admin.data.CobrosRepository
 import com.blacklabs.cantera.admin.data.Canchas
+import com.blacklabs.cantera.admin.data.GrupoLigado
 import com.blacklabs.cantera.admin.data.Horarios
 import com.blacklabs.cantera.admin.data.PartidoSemana
 import com.blacklabs.cantera.admin.data.Renta
 import com.blacklabs.cantera.admin.data.Torneo
 import com.blacklabs.cantera.admin.data.TorneoStatus
 import com.blacklabs.cantera.admin.domain.AgendaRentas
+import com.blacklabs.cantera.admin.domain.EquiposLigados
 import com.blacklabs.cantera.admin.domain.JornadaGenerator
 import com.blacklabs.cantera.admin.ui.components.DiaResumen
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -45,6 +47,14 @@ data class JornadaUiState(
     val publicando: Boolean = false,
     /** Rentas de la semana (todas las canchas). Vacío si el usuario no puede verlas (árbitro). */
     val rentas: List<Renta> = emptyList(),
+    /** Equipos ligados entre canchas (no juegan a la misma hora). */
+    val grupos: List<GrupoLigado> = emptyList(),
+    /** Lo publicado esta semana en las otras canchas: id de cancha → partidos. */
+    val otrasJornadas: Map<String, Map<String, PartidoSemana>> = emptyMap(),
+    /** Todos los torneos activos (de todas las canchas), para ligar equipos y sugerir. */
+    val torneosTodas: List<Torneo> = emptyList(),
+    /** Solo el admin liga equipos (el árbitro ve los avisos). */
+    val puedeLigar: Boolean = false,
 ) {
     val cargando get() = cargandoTorneos || cargandoJornada
     val hayCambios get() = locales != remotos
@@ -62,6 +72,14 @@ data class JornadaUiState(
     /** Partidos del tablero que chocan con una renta apartada. */
     val choquesRentas: Map<String, List<Renta>>
         get() = rentasPorSlot.filterKeys { it in locales }
+
+    /** Por horario, equipos de esta cancha cuyo ligado ya juega a esa hora en otra cancha. */
+    val ocupadosLigados: Map<String, List<EquiposLigados.Empalme>>
+        get() = EquiposLigados.ocupados(cancha.id, grupos, otrasJornadas)
+
+    /** Partidos del tablero que se empalman con otra cancha (sin contar los ya jugados). */
+    val choquesLigados: Map<String, List<EquiposLigados.Empalme>>
+        get() = EquiposLigados.choques(locales.filterValues { !it.finalizado }, ocupadosLigados)
 
     /** Ocupados / total por día, con aviso si algún partido no tiene rival. */
     val resumenDias: Map<String, DiaResumen>
@@ -102,7 +120,7 @@ class JornadaViewModel(
     private val cobros: CobrosRepository = CobrosRepository.instance,
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(JornadaUiState(cancha = cancha))
+    private val _state = MutableStateFlow(JornadaUiState(cancha = cancha, puedeLigar = conRentas))
     val state = _state.asStateFlow()
 
     private val _mensajes = MutableSharedFlow<String>(extraBufferCapacity = 4)
@@ -117,9 +135,23 @@ class JornadaViewModel(
                         it.copy(
                             cargandoTorneos = false,
                             torneos = lista.filter { t -> t.status != TorneoStatus.Inactivo && t.canchaId == cancha.id },
+                            torneosTodas = lista.filter { t -> t.status != TorneoStatus.Inactivo },
                         )
                     }
                 }
+        }
+        viewModelScope.launch {
+            repo.gruposLigados()
+                .catch { e -> _mensajes.emit("No se pudieron cargar los equipos ligados: ${e.message}") }
+                .collect { l -> _state.update { it.copy(grupos = l) } }
+        }
+        // Lo publicado en las otras canchas, para no empalmar a los equipos ligados
+        Canchas.todas.filter { it.id != cancha.id }.forEach { otra ->
+            viewModelScope.launch {
+                repo.jornada(_state.value.semanaId, otra)
+                    .catch { e -> _mensajes.emit("No se pudo cargar la jornada de ${otra.corto}: ${e.message}") }
+                    .collect { p -> _state.update { it.copy(otrasJornadas = it.otrasJornadas + (otra.id to p)) } }
+            }
         }
         viewModelScope.launch {
             repo.jornada(_state.value.semanaId, cancha)
@@ -145,6 +177,13 @@ class JornadaViewModel(
 
     /** Guarda el partido en [slotKey]. Si venía de otro horario ([origen]), lo mueve. */
     fun asignar(slotKey: String, torneo: Torneo, local: String, visitor: String?, origen: String = slotKey) {
+        val antes = _state.value
+        if (!JornadaGenerator.horarioPermitido(torneo, slotKey, antes.locales[origen], origen)) {
+            _mensajes.tryEmit("${Horarios.diaDe(slotKey)} ${Horarios.horaDe(slotKey)} no está entre los horarios de ${torneo.nombre}.")
+            return
+        }
+        val empalmes = EquiposLigados.empalmesDe(slotKey, local, visitor, antes.ocupadosLigados)
+        if (empalmes.isNotEmpty()) _mensajes.tryEmit("Ojo: ${empalmes.joinToString("; ") { it.texto }}.")
         _state.update { s ->
             val anterior = s.locales[origen]
             val mismoPartido = anterior?.local == local && anterior.visitor == visitor && anterior.torneoId == torneo.id
@@ -169,7 +208,8 @@ class JornadaViewModel(
             return
         }
         val rentados = s.rentasPorSlot.keys
-        val r = JornadaGenerator.generar(s.torneos, s.locales, s.cancha, bloqueados = rentados)
+        val ligados = EquiposLigados.bloqueos(s.ocupadosLigados)
+        val r = JornadaGenerator.generar(s.torneos, s.locales, s.cancha, bloqueados = rentados, ocupadosEquipo = ligados)
         _state.update { it.copy(locales = r.partidos) }
         val base = if (r.agregados > 0) "Se agregaron ${r.agregados} partidos." else "No hay más cruces posibles."
         val faltan = when (r.sinPartido.size) {
@@ -180,7 +220,28 @@ class JornadaViewModel(
         }
         val conRenta = rentados.count { it !in s.locales }
         val avisoRentas = if (conRenta > 0) " Se saltaron $conRenta horarios con renta." else ""
-        _mensajes.tryEmit(base + faltan + avisoRentas + if (r.agregados > 0) " Revisa y publica." else "")
+        val avisoLigados = if (ligados.isNotEmpty() && r.agregados > 0) " Sin empalmes con otras canchas." else ""
+        _mensajes.tryEmit(base + faltan + avisoRentas + avisoLigados + if (r.agregados > 0) " Revisa y publica." else "")
+    }
+
+    // ---------- Equipos ligados ----------
+
+    /** Guarda el grupo si es válido; si no, avisa qué falta. */
+    fun guardarGrupo(grupo: GrupoLigado, onDone: () -> Unit) {
+        EquiposLigados.validar(grupo, _state.value.grupos)?.let { _mensajes.tryEmit(it); return }
+        viewModelScope.launch {
+            runCatching { repo.guardarGrupoLigado(grupo) }
+                .onSuccess { _mensajes.emit("Equipos ligados: ${grupo.nombre.trim()}"); onDone() }
+                .onFailure { e -> _mensajes.emit("No se pudo guardar: ${e.message}") }
+        }
+    }
+
+    fun borrarGrupo(grupo: GrupoLigado) {
+        viewModelScope.launch {
+            runCatching { repo.borrarGrupoLigado(grupo.id) }
+                .onSuccess { _mensajes.emit("Se quitó «${grupo.nombre}»") }
+                .onFailure { e -> _mensajes.emit("No se pudo quitar: ${e.message}") }
+        }
     }
 
     fun limpiar() = _state.update { it.copy(locales = emptyMap()) }

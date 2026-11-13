@@ -68,16 +68,7 @@ La app está registrada en Firebase como app Android (**Cantera Admin**, `1:6717
 
 ### App Check
 
-Cada petición a Firebase lleva un pase que demuestra que viene de esta app (`AppCheckProveedor.kt`):
-
-- **Release (firmada):** Play Integrity. Requiere registrar la huella SHA-256 de la llave de firma en Firebase Console → App Check → Cantera Admin.
-- **Debug (APK instalado a mano):** token de depuración. Cada teléfono genera el suyo la primera vez que abre la app; con el teléfono por cable:
-
-  ```bash
-  adb logcat -d | grep "App Check debug token"
-  ```
-
-  y se agrega en Firebase Console → App Check → Cantera Admin → ⋮ → Administrar tokens de depuración. Si se reinstala la app desde cero o se borran sus datos, el token cambia.
+La app no usa App Check: todo lo que hace exige sesión y lo protegen las reglas (`firestore.rules`). Solo la web pública lo usa (ver `BEST_PRACTICES.md` → App Check), así que en la consola App Check debe quedarse en modo de monitoreo, nunca «Aplicar».
 
 ### Crashlytics
 

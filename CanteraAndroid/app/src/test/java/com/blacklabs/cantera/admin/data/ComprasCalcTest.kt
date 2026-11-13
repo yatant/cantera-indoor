@@ -99,4 +99,13 @@ class ComprasCalcTest {
         assertFalse(ComprasCalc.rfcValido("RBA01"))
         assertFalse(ComprasCalc.rfcValido("rba010101ab1"))
     }
+
+    @Test
+    fun `folio fiscal - UUID del CFDI en mayusculas o vacio`() {
+        assertTrue(ComprasCalc.folioFiscalValido("6F9619FF-8B86-D011-B42D-00C04FC964FF"))
+        assertTrue(ComprasCalc.folioFiscalValido(""))
+        assertFalse(ComprasCalc.folioFiscalValido("6F9619FF8B86D011B42D00C04FC964FF"))
+        assertFalse(ComprasCalc.folioFiscalValido("6f9619ff-8b86-d011-b42d-00c04fc964ff"))
+        assertFalse(ComprasCalc.folioFiscalValido("12345"))
+    }
 }

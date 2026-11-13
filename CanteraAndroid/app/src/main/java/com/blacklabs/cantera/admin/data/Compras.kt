@@ -152,6 +152,11 @@ object ComprasCalc {
     /** RFC de 12 (empresa) o 13 (persona física) caracteres. Vacío también se acepta. */
     fun rfcValido(rfc: String) = rfc.isEmpty() || RFC.matches(rfc)
 
+    private val UUID_CFDI = Regex("^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$")
+
+    /** Folio fiscal (UUID del CFDI): 36 caracteres, p. ej. 6F9619FF-8B86-D011-B42D-00C04FC964FF. Vacío también se acepta. */
+    fun folioFiscalValido(uuid: String) = uuid.isEmpty() || UUID_CFDI.matches(uuid)
+
     fun total(items: List<ItemCompra>) = items.sumOf { it.subtotalCent }
 
     fun saldo(totalCent: Long, pagadoCent: Long, estado: EstadoCompra) =

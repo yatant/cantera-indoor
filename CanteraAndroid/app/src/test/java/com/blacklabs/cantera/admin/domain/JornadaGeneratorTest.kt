@@ -126,4 +126,50 @@ class JornadaGeneratorTest {
         // 21 cruces posibles: todos se juegan; los repetidos solo vienen del partido extra (regla 7)
         assertEquals(21, cruces(t).size)
     }
+
+    // ---- Regla 8: equipos ligados con otra cancha (mismos casos que scripts/jornada.test.mjs) ----
+
+    @Test
+    fun `nunca pone a un equipo a la hora en que su ligado juega en otra cancha`() {
+        // A no puede en los dos primeros horarios; B tampoco en el primero
+        val ocupados = mapOf(lunes[0] to setOf("A", "B"), lunes[1] to setOf("A"))
+        val r = JornadaGenerator.generar(listOf(torneo(listOf("A", "B", "C", "D"))), emptyMap(), ocupadosEquipo = ocupados)
+        assertEquals(2, r.agregados)
+        r.partidos.forEach { (slot, p) ->
+            val o = ocupados[slot].orEmpty()
+            assertTrue("$slot: ${p.local} vs ${p.visitor}", p.local.uppercase() !in o && p.visitor!!.uppercase() !in o)
+        }
+        assertTrue(r.sinPartido.isEmpty())
+    }
+
+    @Test
+    fun `si el unico horario libre esta ocupado para un equipo, ese equipo no juega ahi`() {
+        val horarios = lunes.take(1)
+        val r = JornadaGenerator.generar(
+            listOf(torneo(listOf("A", "B"), horarios)), emptyMap(), ocupadosEquipo = mapOf(lunes[0] to setOf("A")),
+        )
+        assertEquals(0, r.agregados)
+        assertEquals(setOf("A", "B"), r.sinPartido.toSet())
+    }
+
+    @Test
+    fun `sin empalmes el resultado es el mismo de siempre`() {
+        val t = listOf(torneo(listOf("A", "B", "C", "D", "E", "F")))
+        assertEquals(
+            JornadaGenerator.generar(t, emptyMap()).partidos,
+            JornadaGenerator.generar(t, emptyMap(), ocupadosEquipo = mapOf("Sábado-09:00" to setOf("A"))).partidos,
+        )
+    }
+
+    @Test
+    fun `los partidos a mano solo van en horarios permitidos del torneo`() {
+        val t = torneo(listOf("A", "B"), lunes.take(2))
+        assertTrue(JornadaGenerator.horarioPermitido(t, lunes[0]))
+        assertTrue(!JornadaGenerator.horarioPermitido(t, lunes[5]))
+        // Un partido viejo fuera de horario se puede dejar donde está, pero no moverlo a otro no permitido
+        val viejo = PartidoSemana(lunes[5], "A", "B", "t1", "Liga t1")
+        assertTrue(JornadaGenerator.horarioPermitido(t, lunes[5], viejo, origen = lunes[5]))
+        assertTrue(!JornadaGenerator.horarioPermitido(t, lunes[6], viejo, origen = lunes[5]))
+        assertTrue(!JornadaGenerator.horarioPermitido(torneo(listOf("X", "Y"), lunes.take(1), "t2"), lunes[5], viejo, origen = lunes[5]))
+    }
 }

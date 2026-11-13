@@ -48,6 +48,10 @@ class ComprasRepository(private val db: FirebaseFirestore = Firebase.firestore) 
 
     fun comprasDelMes(mes: String): Flow<List<Compra>> = comprasRef.whereEqualTo("mes", mes).escuchar(::compraFrom)
 
+    /** Compras de un mes, leídas una vez (para el libro del contador en Resultados). */
+    suspend fun leerComprasDelMes(mes: String): List<Compra> =
+        comprasRef.whereEqualTo("mes", mes).get().await().documents.map { compraFrom(it.id, it.data.orEmpty()) }
+
     /** Compras a crédito con saldo: las cuentas por pagar. */
     fun comprasPendientes(): Flow<List<Compra>> = comprasRef.whereEqualTo("estado", EstadoCompra.Pendiente.value).escuchar(::compraFrom)
 

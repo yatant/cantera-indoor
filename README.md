@@ -56,6 +56,8 @@ Definidas en `public/js/public-index/canchas.js` y `CanteraAndroid/…/data/Canc
 ### Jornada semanal (app)
 - Un documento por semana y cancha (`2026-W45`, `2026-W45_f7`).
 - Autogenerador (`domain/JornadaGenerator.kt`): arma un calendario "todos contra todos" (con 12 equipos, 11 jornadas sin repetir rival), nunca más de 2 partidos por equipo y sin dejar equipos sin jugar.
+- Los partidos a mano también respetan los horarios permitidos del torneo (`JornadaGenerator.horarioPermitido`); uno viejo fuera de horario puede quedarse donde está, pero no moverse a otro no permitido.
+- **Equipos ligados entre canchas** (`domain/EquiposLigados.kt` / `jornada/ligados.js`): el admin liga a mano equipos de distintas canchas que comparten jugadores (se sugieren por jugadores en común o mismo nombre, nunca se ligan solos). El autogenerador no los pone a la misma hora que su ligado en lo publicado de las otras canchas; a mano, la Jornada avisa en el horario, al guardar y al publicar.
 
 ### Marcador en vivo (app → TV y web)
 - El árbitro lleva goles, faltas y asistencia desde la sección **Partidos**.
@@ -175,6 +177,7 @@ Detalles importantes:
 |---|---|---|
 | `torneos/{id}` | Equipos, plantillas, partidos (`games`, cada uno con `mvp` opcional: `nombre`, `equipo`, `jugadorId`) y liguilla en un documento | Pública |
 | `jornadas_semanales/{semana[_cancha]}` | Partidos programados de la semana | Pública |
+| `equipos_ligados/{id}` | Equipos de distintas canchas que no juegan a la misma hora (`nombre`, `miembros: [{cancha, equipo}]`) | Admin y árbitro (escribe el admin) |
 | `en_vivo/{partido\|mini6\|f7}` (**Realtime Database**) | Marcador en vivo | Pública |
 | `jugadores/{id}` | Nombre, año de nacimiento, estadísticas acumuladas (incluye `mvp`) | Admin, árbitro |
 | `resumen/jugadores` | Todos los jugadores en 1 documento | Pública |
@@ -224,6 +227,8 @@ firebase emulators:start --only auth,firestore,hosting --project cantera-indoor
 | Realtime Database | 9000 |
 
 En el panel, agrega `?emulador` a la URL (`http://localhost:5050/admin/?emulador`, o `?emulador=8180` si el Firestore del emulador usa otro puerto) para que use los emuladores. La web pública y la TV siempre leen la base real (solo lectura).
+
+Con `?emulador` Firestore guarda su copia solo en memoria, para no mezclarla con la de la base real (en localhost comparten el mismo caché del navegador). Si en localhost ves «Sin acceso» con una cuenta que en producción sí entra, es un caché viejo de antes de ese cambio: DevTools → Application → Storage → *Clear site data* y vuelve a entrar.
 
 ### App Android
 

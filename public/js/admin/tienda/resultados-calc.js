@@ -54,17 +54,44 @@ export function estadoResultados({ ventasCent = 0, costoCent = 0, cobros = [], p
 }
 
 /**
- * Libro del mes en CSV para el contador o una hoja de cálculo: una fila por cobro, pago de la escuelita
- * y gasto (sin cancelados), más la tienda resumida por forma de pago y su costo. Igual que
- * EstadoResultados.libroCsv en la app: pesos con punto decimal, separador coma, UTF-8 con BOM.
- * [pagosEscuela]: { alumnoId: pago }. [alumnos]: { alumnoId: nombre } (si se conoce).
+ * Ventas de la tienda por día y forma de pago, de los resúmenes diarios del mes (`pos_resumen_diario`,
+ * ya sin canceladas): para la factura global a público en general. Igual que EstadoResultados.ventasPorDia.
+ * [resumenes]: [{ id: '2026-11-06', metodos: { efectivo: { cent, tickets } } }].
  */
-export function libroCsv({ mes, ventasPorMetodo = {}, costoCent = 0, cobros = [], pagosEscuela = {}, gastos = [], alumnos = {} }) {
+export function ventasPorDia(resumenes) {
     const filas = [];
-    const fila = (fecha, tipo, concepto, detalle, metodo, ingreso, egreso, folio) => filas.push({ fecha, tipo, concepto, detalle, metodo, ingreso, egreso, folio });
-    Object.keys(ventasPorMetodo).sort().forEach(m => {
-        if (ventasPorMetodo[m]) fila(mes, 'Ingreso', 'Tienda', 'Ventas del mes (resumen)', etiquetaMetodo(m), ventasPorMetodo[m], 0, '');
-    });
+    for (const r of resumenes || []) {
+        for (const [metodo, v] of Object.entries(r.metodos || {})) {
+            if (typeof v?.cent === 'number' && v.cent !== 0) filas.push({ dia: r.id, metodo, cent: v.cent, tickets: v.tickets || 0 });
+        }
+    }
+    const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+    return filas.sort((a, b) => cmp(a.dia, b.dia) || cmp(a.metodo, b.metodo));
+}
+
+const pesos = (c) => (c ? (c / 100).toFixed(2) : '');
+const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+
+/**
+ * Libro del mes en CSV para el contador o una hoja de cálculo: una fila por cobro, pago de la escuelita,
+ * gasto y compra a proveedor (sin cancelados), la tienda por día y forma de pago (o del mes, si no hay
+ * resúmenes diarios) y el costo de lo vendido. Las compras son mercancía (Tipo «Compra»): su costo
+ * entra en «Costo de lo vendido» cuando se vende, así que no se suman a los egresos.
+ * Igual que EstadoResultados.libroCsv en la app: pesos con punto decimal, separador coma, UTF-8 con BOM.
+ * [pagosEscuela]: { alumnoId: pago }. [alumnos]: { alumnoId: nombre } (si se conoce).
+ * [dias]: lo que regresa ventasPorDia. [compras]: las del mes (`pos_compras` con `mes`).
+ */
+export function libroCsv({ mes, ventasPorMetodo = {}, dias = [], costoCent = 0, cobros = [], pagosEscuela = {}, gastos = [], compras = [], alumnos = {} }) {
+    const filas = [];
+    const fila = (fecha, tipo, concepto, detalle, metodo, ingreso, egreso, folio, rfc = '', folioFiscal = '') =>
+        filas.push({ fecha, tipo, concepto, detalle, metodo, ingreso, egreso, folio, rfc, folioFiscal });
+    if (dias.length) {
+        dias.forEach(d => fila(d.dia, 'Ingreso', 'Tienda', `Ventas del día · ${plural(d.tickets, 'ticket', 'tickets')}`, etiquetaMetodo(d.metodo), d.cent, 0, ''));
+    } else {
+        Object.keys(ventasPorMetodo).sort().forEach(m => {
+            if (ventasPorMetodo[m]) fila(mes, 'Ingreso', 'Tienda', 'Ventas del mes (resumen)', etiquetaMetodo(m), ventasPorMetodo[m], 0, '');
+        });
+    }
     if (costoCent) fila(mes, 'Costo', 'Costo de lo vendido', 'Tienda', '', 0, costoCent, '');
     cobros.filter(c => c.estado === 'ok').forEach(c => {
         const detalle = c.tipo === 'renta' ? `${c.cliente || ''} · renta ${c.rentaFecha || ''}`.trim() : `${c.equipo || ''} · ${c.torneoNombre || ''}`;
@@ -75,12 +102,19 @@ export function libroCsv({ mes, ventasPorMetodo = {}, costoCent = 0, cobros = []
     });
     gastos.filter(g => g.estado === 'ok').forEach(g => {
         const detalle = [g.descripcion, g.personalNombre, g.periodo].filter(x => x && x.trim()).join(' · ');
-        fila(g.dia, 'Egreso', CATEGORIAS_GASTO[g.categoria] || g.categoria, detalle, PAGOS_GASTO[g.pago] || g.pago, 0, g.montoCent, (g.id || '').slice(0, 8).toUpperCase());
+        fila(g.dia, 'Egreso', CATEGORIAS_GASTO[g.categoria] || g.categoria, detalle, PAGOS_GASTO[g.pago] || g.pago, 0, g.montoCent,
+            (g.id || '').slice(0, 8).toUpperCase(), g.rfc || '', g.folioFiscal || '');
     });
-    const pesos = (c) => (c ? (c / 100).toFixed(2) : '');
+    compras.filter(c => c.estado !== 'cancelada').forEach(c => {
+        const piezas = (c.items || []).reduce((t, i) => t + i.cantidad, 0);
+        const saldo = Math.max(0, (c.totalCent || 0) - (c.pagadoCent || 0));
+        const estado = saldo > 0 ? `debe $${pesos(saldo)}, vence ${c.vence || ''}`.trim() : 'pagada';
+        fila(c.dia, 'Compra', 'Mercancía', `${c.proveedorNombre || ''} · ${plural(piezas, 'pieza', 'piezas')} · ${estado}`,
+            c.credito ? 'Crédito' : 'Contado', 0, c.totalCent || 0, (c.id || '').slice(0, 8).toUpperCase(), c.proveedorRfc || '', c.folio || '');
+    });
     const celda = (s) => (/[,"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s);
     // Orden estable por fecha, como sortedBy en Kotlin
     filas.sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : 0));
-    return '﻿' + 'Fecha,Tipo,Concepto,Detalle,Forma de pago,Ingreso,Egreso,Folio\n'
-        + filas.map(f => [f.fecha, f.tipo, f.concepto, f.detalle, f.metodo, pesos(f.ingreso), pesos(f.egreso), f.folio].map(celda).join(',') + '\n').join('');
+    return '﻿' + 'Fecha,Tipo,Concepto,Detalle,Forma de pago,Ingreso,Egreso,Folio,RFC,Folio fiscal\n'
+        + filas.map(f => [f.fecha, f.tipo, f.concepto, f.detalle, f.metodo, pesos(f.ingreso), pesos(f.egreso), f.folio, f.rfc, f.folioFiscal].map(celda).join(',') + '\n').join('');
 }

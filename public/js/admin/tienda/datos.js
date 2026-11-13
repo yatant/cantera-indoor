@@ -194,6 +194,8 @@ export async function registrarGasto(g, usuario) {
     if (g.pago === 'caja') { datos.turnoId = g.turno.id; datos.cajeroId = g.turno.cajeroId; }
     if (g.persona) { datos.personalId = g.persona.id; datos.personalNombre = g.persona.nombre; }
     if (g.periodo?.trim()) datos.periodo = g.periodo.trim();
+    if (g.rfc) datos.rfc = g.rfc;
+    if (g.folioFiscal) datos.folioFiscal = g.folioFiscal;
     await setDoc(doc(gastosRef), datos);
 }
 
@@ -331,6 +333,11 @@ export async function guardarProveedor(p) {
 export function escucharComprasMes(mes, cb, onError) {
     return onSnapshot(query(comprasRef, where('mes', '==', mes)),
         (snap) => cb(conId(snap).sort((a, b) => (b.fechaLocal || '').localeCompare(a.fechaLocal || ''))), onError);
+}
+
+/** Compras de un mes, leídas una vez (para el libro del contador en Resultados). */
+export async function comprasDelMes(mes) {
+    return conId(await getDocs(query(comprasRef, where('mes', '==', mes))));
 }
 
 /** Compras con saldo (a crédito sin liquidar), en vivo: son las cuentas por pagar. */

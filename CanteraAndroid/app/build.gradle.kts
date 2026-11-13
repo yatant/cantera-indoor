@@ -76,10 +76,6 @@ dependencies {
     // Marcador en vivo (en_vivo/{cancha}): Realtime Database no cobra por lectura (ver EnVivoRepository).
     implementation(libs.firebase.database)
     implementation(libs.firebase.crashlytics)
-    // App Check: release usa Play Integrity; debug usa un token que se registra a mano
-    // (ver src/debug y src/release → AppCheckProveedor.kt).
-    implementation(libs.firebase.appcheck.playintegrity)
-    debugImplementation(libs.firebase.appcheck.debug)
     implementation(libs.kotlinx.coroutines.play.services)
 
     // Fotos de los productos (catálogo y caja), con caché en disco para verlas sin conexión

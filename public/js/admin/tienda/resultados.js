@@ -1,12 +1,13 @@
 // Tienda · Resultados (admin/tienda/resultados): estado de resultados del mes y libro CSV para el contador.
 // Igual que ResultadosScreen.kt de la app. Cuesta 1 resumen mensual + los cobros y gastos del mes + 1 documento
-// de la escuelita; los alumnos solo se leen al exportar (para poner su nombre en el libro).
+// de la escuelita. Solo al exportar se leen los resúmenes diarios del mes (ventas por día), las compras del mes
+// y los alumnos (para poner su nombre en el libro).
 import { crearPagina } from '../comun/marco.js';
-import { leerResumenes, gastosEntre } from './datos.js';
+import { leerResumenes, gastosEntre, comprasDelMes } from './datos.js';
 import { cobrosDelMes } from '../cobros/datos.js';
 import { pagosDelMes, nombresAlumnos } from '../escuela/datos.js';
 import { dinero, isoMes } from './resumen.js';
-import { estadoResultados, libroCsv } from './resultados-calc.js';
+import { estadoResultados, libroCsv, ventasPorDia } from './resultados-calc.js';
 
 const { reactive, computed, watch } = Vue;
 
@@ -39,9 +40,15 @@ crearPagina({
         async function exportar() {
             const d = s.datos; if (!d || s.exportando) return;
             s.exportando = true;
-            let alumnos = {};
+            let diarios, compras, alumnos = {};
+            try {
+                [diarios, compras] = await Promise.all([leerResumenes('diario', d.mes + '-01', d.mes + '-31'), comprasDelMes(d.mes)]);
+            } catch (e) { s.exportando = false; avisar(`No se pudo armar el libro: ${msj(e)}`, true); return; }
             if (Object.keys(d.pagos).length) { try { alumnos = await nombresAlumnos(); } catch { /* va el id corto */ } }
-            const csv = libroCsv({ mes: d.mes, ventasPorMetodo: d.ventasPorMetodo, costoCent: d.costoCent, cobros: d.cobros, pagosEscuela: d.pagos, gastos: d.gastos, alumnos });
+            const csv = libroCsv({
+                mes: d.mes, ventasPorMetodo: d.ventasPorMetodo, dias: ventasPorDia(diarios), costoCent: d.costoCent,
+                cobros: d.cobros, pagosEscuela: d.pagos, gastos: d.gastos, compras, alumnos,
+            });
             const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
             const a = Object.assign(document.createElement('a'), { href: url, download: `cantera-libro-${d.mes}.csv` });
             document.body.appendChild(a); a.click(); a.remove();

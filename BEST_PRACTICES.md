@@ -142,7 +142,7 @@ La app Android y el panel web `/admin` hacen **lo mismo**: cualquier usuario deb
 
 - Agrega archivos por nombre (`git add archivo`), no `git add .` a ciegas: revisa `git status` antes.
 - **Nunca subas secretos:** `google-services.json`, `*.jks`, `*.keystore`, `.env`, cuentas de servicio, logs. Ya están en `.gitignore`; si algo se coló, quítalo del historial y rota la credencial.
-- La configuración web de Firebase (`apiKey`, etc.) **no es secreta**; la protección son las reglas y, opcionalmente, App Check.
+- La configuración web de Firebase (`apiKey`, etc.) **no es secreta**; la protección son las reglas (App Check solo en la web pública, en modo de monitoreo).
 
 ---
 
@@ -168,12 +168,12 @@ Después de desplegar, abre la web, la TV y la app y verifica el flujo tocado.
 - **Código:** todo cambio termina en GitHub (`git push`), no solo en la computadora.
 - **Alerta de presupuesto** en Google Cloud Billing para enterarte de cualquier pico.
 - **Monitoreo de uso:** Firebase Console → Firestore → Uso; Google Cloud → Monitoring para detalle por operación.
-- **App Check**: cada petición lleva un "pase" que prueba que viene de la app o la web oficiales.
+- **App Check**: solo en la web pública, la TV y el manual. Cada petición lleva un "pase" que prueba que viene de la web oficial.
   - Web: reCAPTCHA Enterprise, clave en `RECAPTCHA_SITE_KEY` (`public/js/firebase-config.js`). Vacía = apagado.
-  - App: Play Integrity en release; token de depuración por teléfono en el APK de prueba (`src/debug/.../AppCheckProveedor.kt`).
+  - El panel web (`/admin/`) y la app Android **no** lo usan: todo ahí exige sesión y lo protegen las reglas. Se quitó por los tokens de depuración por teléfono y la huella de Play Integrity.
+  - Por eso **nunca actives el modo obligatorio («Aplicar»)** en Firebase Console → App Check: dejaría sin acceso al panel y a la app.
   - La clave incluye `localhost`, así que en local se prueba con reCAPTCHA real (sin token de depuración). **Antes de cambiar la clave, pruébala en localhost**: con reCAPTCHA real un pase fallido no bloquea Firestore, pero el modo depuración de Firebase JS sí lo dejaba sin conexión (visto en 10.7.1; vuelve a probarlo si lo necesitas).
   - Requiere la API de reCAPTCHA Enterprise habilitada en el proyecto `cantera-indoor` (gratis hasta 10,000 verificaciones al mes sin cuenta de pago).
-  - Pasa al modo obligatorio solo cuando las métricas de App Check muestren casi todo verificado y todos los teléfonos tengan la app nueva.
 - Revisa periódicamente quién tiene cuenta activa en **Cuenta → Usuarios** y desactiva a quien ya no trabaja ahí.
 
 ---

@@ -53,7 +53,7 @@ const ESPERA_PERFIL_MS = 15000;
 
 /**
  * Llama a [cb] con { user, perfil } (perfil null si de verdad no tiene), con { user, perfil: null, error }
- * si no se pudo leer (sin conexión, App Check, permisos), o con null sin sesión.
+ * si no se pudo leer (sin conexión, permisos), o con null sin sesión.
  * Un «no existe» que viene solo de la caché del navegador no cuenta: se espera la respuesta del servidor
  * (si no, una caché vieja o vacía mostraba «sin rol» a un admin). Igual que SesionViewModel.kt en la app.
  */

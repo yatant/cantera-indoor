@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.blacklabs.cantera.admin.data.CategoriaGasto
 import com.blacklabs.cantera.admin.data.Gasto
+import com.blacklabs.cantera.admin.data.ComprasCalc
 import com.blacklabs.cantera.admin.data.GastoNuevo
 import com.blacklabs.cantera.admin.data.PagoGasto
 import com.blacklabs.cantera.admin.data.Personal
@@ -50,6 +51,8 @@ data class FormGasto(
     val turno: Turno? = null,
     val persona: Personal? = null,
     val periodo: String = "",
+    val rfc: String = "",
+    val folioFiscal: String = "",
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -110,6 +113,12 @@ class GastosViewModel(
             f.categoria != CategoriaGasto.Sueldos && f.descripcion.isBlank() -> return fallo("Escribe en qué se gastó.")
             f.pago == PagoGasto.Caja && f.turno == null -> return fallo("Elige de qué caja (turno abierto) salió el dinero.")
         }
+        val rfc = f.rfc.trim().uppercase()
+        val folioFiscal = f.folioFiscal.trim().uppercase()
+        when {
+            !ComprasCalc.rfcValido(rfc) -> return fallo("El RFC no tiene el formato correcto (12 o 13 caracteres).")
+            !ComprasCalc.folioFiscalValido(folioFiscal) -> return fallo("El folio fiscal debe tener 36 caracteres con guiones (está en la factura).")
+        }
         val sueldo = f.categoria == CategoriaGasto.Sueldos
         val gasto = GastoNuevo(
             dia = f.dia,
@@ -125,6 +134,8 @@ class GastosViewModel(
             personalId = f.persona?.id.takeIf { sueldo },
             personalNombre = f.persona?.nombre.takeIf { sueldo },
             periodo = if (sueldo) f.periodo else "",
+            rfc = rfc,
+            folioFiscal = folioFiscal,
         )
         ejecutar("Gasto de ${dinero(monto)} registrado", onDone) { repo.registrarGasto(gasto) }
     }

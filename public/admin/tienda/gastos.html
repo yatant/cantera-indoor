@@ -57,7 +57,7 @@
               <tr v-for="g in s.gastos.lista" :key="g.id" :class="{ cancelada: g.estado !== 'ok' }">
                 <td style="white-space:nowrap">{{ fechaGasto(g) }}</td>
                 <td>{{ g.descripcion || CATEGORIAS_GASTO[g.categoria] }}
-                  <div class="faint" style="font-size:12px">{{ [g.personalNombre, g.periodo, 'registró ' + g.registradoNombre].filter(Boolean).join(' · ') }}</div>
+                  <div class="faint" style="font-size:12px">{{ [g.personalNombre, g.periodo, g.rfc && 'RFC ' + g.rfc, g.folioFiscal && 'con factura', 'registró ' + g.registradoNombre].filter(Boolean).join(' · ') }}</div>
                   <div v-if="g.estado !== 'ok'" class="faint" style="font-size:12px">Cancelado{{ g.motivoCancelacion ? ': ' + g.motivoCancelacion : '' }}</div></td>
                 <td class="opc">{{ CATEGORIAS_GASTO[g.categoria] || g.categoria }}</td>
                 <td class="opc">{{ PAGOS_GASTO[g.pago] || g.pago }}</td>
@@ -95,6 +95,9 @@
         <div v-if="!s.gastos.abiertos.length" class="error" style="margin:0">No hay ningún turno de caja abierto.</div>
         <div class="chips"><button type="button" v-for="t in s.gastos.abiertos" :key="t.id" :class="{ on: s.gastos.nuevo.turnoId === t.id }" @click="s.gastos.nuevo.turnoId = t.id">{{ t.cajeroNombre }} · desde {{ horaDe(t.aperturaLocal) }}</button></div>
       </div>
+      <p class="faint full" style="margin:0;font-size:13px">Si hay factura, anota sus datos para el contador (opcional):</p>
+      <label class="field">RFC de quien factura<input v-model="s.gastos.nuevo.rfc" maxlength="13" placeholder="Ej. CFE370814QI0" autocapitalize="characters"></label>
+      <label class="field">Folio fiscal (UUID)<input v-model="s.gastos.nuevo.folioFiscal" maxlength="36" placeholder="36 caracteres con guiones" autocapitalize="characters"></label>
     </div>
     <div v-if="s.gastos.nuevo.error" class="error">{{ s.gastos.nuevo.error }}</div>
     <div class="acciones">

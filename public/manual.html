@@ -290,13 +290,24 @@
         <h3>Programar a mano</h3>
         <ol>
           <li>Toca un horario libre del día. Elige el <b>Torneo</b>, el equipo <b>LOCAL</b> y el <b>VISITANTE</b>, y toca <span class="ui">Guardar</span>.</li>
+          <li>Solo aparecen los torneos que tienen ese horario entre sus <b>Horarios permitidos</b>, igual que en el autogenerador. Si ninguno lo tiene, agrégalo en Torneos.</li>
           <li>Si aún no sabes el rival, usa <span class="ui">Guardar sin rival</span> y después <span class="ui">Asignar rival</span>.</li>
-          <li>Para cambiar un partido de hora, ábrelo y usa <span class="ui">Mover</span>.</li>
+          <li>Para cambiar un partido de hora, ábrelo y usa <span class="ui">Mover</span>: solo puedes elegir horarios permitidos del torneo.</li>
         </ol>
+        <h3>Equipos ligados entre canchas</h3>
+        <p>Los horarios son los mismos en las tres canchas. Si un equipo juega en varias canchas (con los mismos jugadores), lígalos para que no se les empalme el horario.</p>
+        <ol>
+          <li>En la app abre <span class="ui">⋮</span> → <span class="ui">Equipos ligados</span>; en la web toca <span class="ui">Ligados</span> en la barra de la jornada.</li>
+          <li>Toca <span class="ui">Ligar equipos</span>, ponle nombre al grupo y elige el equipo de cada cancha (al menos dos). No tienen que llamarse igual.</li>
+          <li>En <b>Sugerencias</b> aparecen equipos que comparten jugadores o se llaman igual. Nunca se ligan solos: revisa y toca <span class="ui">Ligar</span>.</li>
+          <li>El autogenerador nunca pone a un equipo a la hora en que su equipo ligado juega en otra cancha.</li>
+          <li>Si tú lo pones a mano, la jornada te avisa en rojo («Se empalma: … ya juega en 7 vs 7 a esta hora») y te vuelve a avisar al publicar. Puedes guardarlo, pero mejor muévelo.</li>
+        </ol>
+        <div class="tip"><i class="fa-solid fa-lightbulb"></i><span>Se compara con lo <b>publicado</b> en las otras canchas: publica una cancha antes de armar la siguiente. Si renombras un equipo, la liga sigue al nuevo nombre.</span></div>
         <p>En tablet ves todos los días y el panel <b>EQUIPOS</b> con quién ya tiene partido («Ya juega 1 vez») y quién está <b>Libre esta semana</b>.</p>
         <h3>Autogenerar</h3>
         <ol>
-          <li>Toca <span class="ui">Autogenerar partidos</span>. La app arma los cruces respetando los horarios del torneo.</li>
+          <li>Toca <span class="ui">Autogenerar partidos</span>. La app arma los cruces respetando los horarios del torneo y los equipos ligados de otras canchas.</li>
           <li>Nunca pone más de 2 partidos por equipo y procura que nadie se quede sin jugar.</li>
           <li>Revisa y ajusta lo que quieras a mano.</li>
         </ol>
@@ -566,6 +577,7 @@
           <li><span class="ui">Nuevo gasto</span>: elige la categoría (insumos, arbitraje, limpieza, mantenimiento, luz/agua/internet, sueldos, renta u otros), el monto, la fecha y cómo se pagó.</li>
           <li><b>Del cajón</b>: si el dinero salió de la caja, elige el turno abierto del cajero y se restará en su corte. Págale al cajero <b>después</b> de su corte, o regístralo como salida de su turno.</li>
           <li><b>Sueldos</b>: da de alta a tu personal con el botón <span class="ui">Personal</span> (nombre, puesto y sueldo de referencia). Al pagar, elige a la persona, el monto se llena solo y anotas el periodo que cubre.</li>
+          <li><b>Factura (opcional)</b>: si el gasto tiene factura, anota el <b>RFC</b> de quien factura y el <b>folio fiscal</b> (el UUID de 36 caracteres que viene en la factura). Salen en el libro para el contador, que así sabe qué gastos son deducibles.</li>
           <li>Un gasto mal registrado no se borra: tócalo y elige <span class="ui">Cancelar</span>.</li>
           <li>En <b>Estadísticas</b> verás los <b>Gastos</b>, la <b>Ganancia real</b> (ventas − costo de lo vendido − gastos) y los gastos por categoría.</li>
         </ul>
@@ -664,7 +676,7 @@
             <li><b>Cuotas:</b> en Torneos → editar → <span class="ui">Cobranza y refuerzos</span> pones la inscripción, el arbitraje por partido y la <b>fecha límite de refuerzos</b>.</li>
             <li><b>Precio por hora</b> de cada cancha: botón de etiqueta en Rentas; se sugiere al apartar.</li>
             <li><b>Cancelar un cobro</b> (si se registró mal o se devolvió): Historial → <span class="ui">Cancelar</span>. Queda en la bitácora.</li>
-            <li><b>Tienda → Resultados:</b> todo lo que entró en el mes (tienda, cuotas, rentas, escuelita) menos costo y gastos, cuánto entró y salió por <b>forma de pago</b> (para cuadrar con el banco) y <span class="ui">Exportar libro del mes (CSV)</span> para mandarlo al contador o abrirlo en Excel (en la app se comparte; en el panel web se descarga).</li>
+            <li><b>Tienda → Resultados:</b> todo lo que entró en el mes (tienda, cuotas, rentas, escuelita) menos costo y gastos, cuánto entró y salió por <b>forma de pago</b> (para cuadrar con el banco) y <span class="ui">Exportar libro del mes (CSV)</span> para mandarlo al contador o abrirlo en Excel (en la app se comparte; en el panel web se descarga). El libro trae las ventas de la tienda <b>por día y forma de pago</b> (para la factura global), cada cobro, pago de la escuelita y gasto, y cada <b>compra a proveedor</b> con su RFC, folio y si ya se pagó, más las columnas <b>RFC</b> y <b>Folio fiscal</b>. Las filas de tipo <b>Compra</b> son mercancía: su costo ya va en «Costo de lo vendido», así que no se suman a los egresos.</li>
             <li><b>Cuenta → Bitácora:</b> quién canceló, ajustó, cambió usuarios o cuotas, o autorizó a un jugador fuera de regla.</li>
             <li><b>Jugadores fuera de regla:</b> si un jugador ya está en otro equipo del torneo o pasó la fecha límite, la app no lo deja agregar. Tú puedes <span class="ui">Autorizar</span>; el árbitro no.</li>
           </ul>

@@ -107,6 +107,14 @@ await caso('el resumen no acepta otros campos', () =>
 await caso('el árbitro no borra el resumen', () => assertFails(deleteDoc(doc(db('rafa'), 'resumen/jugadores'))));
 await caso('otros documentos de resumen quedan cerrados', () => assertFails(setDoc(doc(db('ana'), 'resumen/otro'), { a: 1 })));
 await caso('el árbitro publica el marcador en vivo', () => assertSucceeds(setDoc(doc(db('rafa'), 'en_vivo/f7'), { status: 'live' })));
+const ligado = { nombre: 'Tigres', miembros: [{ cancha: 'rapido', equipo: 'Tigres' }, { cancha: 'f7', equipo: 'Tigres FC' }] };
+await caso('el admin liga equipos entre canchas', () => assertSucceeds(setDoc(doc(db('ana'), 'equipos_ligados/g1'), ligado)));
+await caso('un grupo ligado necesita al menos dos equipos', () =>
+  assertFails(setDoc(doc(db('ana'), 'equipos_ligados/g2'), { nombre: 'Solo', miembros: [{ cancha: 'rapido', equipo: 'A' }] })));
+await caso('un grupo ligado no acepta otros campos', () => assertFails(setDoc(doc(db('ana'), 'equipos_ligados/g3'), { ...ligado, otro: 1 })));
+await caso('el árbitro lee los equipos ligados', () => assertSucceeds(getDoc(doc(db('rafa'), 'equipos_ligados/g1'))));
+await caso('el árbitro no liga equipos', () => assertFails(setDoc(doc(db('rafa'), 'equipos_ligados/g4'), ligado)));
+await caso('sin sesión no se leen los equipos ligados', () => assertFails(getDoc(doc(db(null), 'equipos_ligados/g1'))));
 await caso('el admin edita torneos', () => assertSucceeds(updateDoc(doc(db('ana'), 'torneos/t1'), { nombre: 'Nuevo nombre' })));
 await caso('un usuario sin perfil no escribe', () => assertFails(setDoc(doc(db('zoe'), 'en_vivo/partido'), { status: 'live' })));
 
@@ -263,6 +271,12 @@ await caso('el admin no liga el gasto a un cajero que no es el del turno', () =>
   assertFails(setDoc(doc(db('ana'), 'pos_gastos/g13'), gasto({ cajeroId: 'ana', registradoPor: 'ana' }))));
 await caso('gasto fuera del cajón con turno se rechaza', () =>
   assertFails(setDoc(doc(db('ana'), 'pos_gastos/g14'), gasto({ pago: 'transferencia', registradoPor: 'ana' }))));
+await caso('el admin anota RFC y folio fiscal de la factura del gasto', () =>
+  assertSucceeds(setDoc(doc(db('ana'), 'pos_gastos/g15'), limpio(gasto({ ...sinCajon, registradoPor: 'ana', rfc: 'CFE370814QI0', folioFiscal: '6F9619FF-8B86-D011-B42D-00C04FC964FF' })))));
+await caso('gasto con RFC mal escrito se rechaza', () =>
+  assertFails(setDoc(doc(db('ana'), 'pos_gastos/g16'), limpio(gasto({ ...sinCajon, registradoPor: 'ana', rfc: 'NOESRFC' })))));
+await caso('gasto con folio fiscal mal escrito se rechaza', () =>
+  assertFails(setDoc(doc(db('ana'), 'pos_gastos/g17'), limpio(gasto({ ...sinCajon, registradoPor: 'ana', folioFiscal: '12345' })))));
 await caso('el cajero no lee gastos del negocio', () => assertFails(getDoc(doc(db('caja'), 'pos_gastos/g11'))));
 await caso('el cajero no cancela gastos', () => assertFails(updateDoc(doc(db('caja'), 'pos_gastos/g1'), { estado: 'cancelado' })));
 await caso('el admin cancela un gasto', () =>

@@ -3,6 +3,7 @@ import { crearPagina } from '../comun/marco.js';
 import { horaDe, diaDe } from '../comun/formato.js';
 import { escucharTurnosAbiertos, escucharGastosMes, registrarGasto, cancelarGasto, escucharPersonal, guardarPersonal } from './datos.js';
 import { dinero, isoDia, parseCentavos, centavosATexto, CATEGORIAS_GASTO, PAGOS_GASTO, PERIODICIDADES, resumenGastos } from './resumen.js';
+import { rfcValido, folioFiscalValido } from './compras-calc.js';
 
 const { reactive, computed, watch } = Vue;
 
@@ -37,7 +38,7 @@ crearPagina({
         function abrirGasto() {
             s.gastos.nuevo = {
                 categoria: 'insumos', monto: '', descripcion: '', dia: hoy, pago: 'transferencia',
-                turnoId: s.gastos.abiertos.length === 1 ? s.gastos.abiertos[0].id : '', personaId: '', periodo: '', error: '', enviando: false,
+                turnoId: s.gastos.abiertos.length === 1 ? s.gastos.abiertos[0].id : '', personaId: '', periodo: '', rfc: '', folioFiscal: '', error: '', enviando: false,
             };
         }
         function elegirPersona(id) {
@@ -51,17 +52,20 @@ crearPagina({
             const sueldo = g.categoria === 'sueldos';
             const persona = sueldo ? s.gastos.personal.find(p => p.id === g.personaId) : null;
             const turno = g.pago === 'caja' ? s.gastos.abiertos.find(t => t.id === g.turnoId) : null;
+            const rfc = g.rfc.trim().toUpperCase(), folioFiscal = g.folioFiscal.trim().toUpperCase();
             g.error = !montoCent ? 'Escribe el monto.'
                 : !g.dia || g.dia > hoy ? 'Elige una fecha que no sea futura.'
                 : sueldo && !persona ? 'Elige a quién se le paga el sueldo.'
                 : !sueldo && !g.descripcion.trim() ? 'Escribe en qué se gastó.'
                 : g.pago === 'caja' && !turno ? 'Elige de qué caja (turno abierto) salió el dinero.'
+                : !rfcValido(rfc) ? 'El RFC no tiene el formato correcto (12 o 13 caracteres).'
+                : !folioFiscalValido(folioFiscal) ? 'El folio fiscal debe tener 36 caracteres con guiones (está en la factura).'
                 : '';
             if (g.error) return;
             g.enviando = true;
             try {
                 await registrarGasto({
-                    dia: g.dia, montoCent, categoria: g.categoria, pago: g.pago, turno, persona, periodo: sueldo ? g.periodo : '',
+                    dia: g.dia, montoCent, categoria: g.categoria, pago: g.pago, turno, persona, periodo: sueldo ? g.periodo : '', rfc, folioFiscal,
                     descripcion: g.descripcion.trim() || (sueldo ? `Sueldo ${persona.nombre}` : ''),
                 }, usuario());
                 avisar(`Gasto de ${dinero(montoCent)} registrado`);

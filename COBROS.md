@@ -64,7 +64,18 @@ Folio del recibo: los primeros 8 caracteres del id del cobro.
 
 Menos el **costo de lo vendido** (`pos_resumen_mensual.costoCent`) y los **gastos** del mes (`pos_gastos`, sin cancelados). Cuesta 1 + cobros del mes + gastos del mes + 1 lecturas. Por ahora solo está en la app; la web `/pos` sigue mostrando la ganancia de la tienda.
 
-También muestra **por forma de pago** lo que entró (tienda por `pos_resumen_mensual.metodos`, cobros y escuelita) y lo que salió en gastos, y **exporta el libro del mes en CSV** (`EstadoResultados.libroCsv`): una fila por cobro, pago de escuelita y gasto, la tienda resumida por método y su costo. El libro se arma con lo ya leído; solo lee los alumnos de la escuelita para poner sus nombres.
+También muestra **por forma de pago** lo que entró (tienda por `pos_resumen_mensual.metodos`, cobros y escuelita) y lo que salió en gastos, y **exporta el libro del mes en CSV** (`EstadoResultados.libroCsv` y `libroCsv` en `resultados-calc.js`). Columnas: Fecha, Tipo, Concepto, Detalle, Forma de pago, Ingreso, Egreso, Folio, RFC, Folio fiscal.
+
+| Filas | De dónde |
+|---|---|
+| Tienda, **una por día y forma de pago** (con tickets), para la factura global | `pos_resumen_diario` del mes (`ventasPorDia`); si no hay, una por forma de pago del mes |
+| Costo de lo vendido | `pos_resumen_mensual.costoCent` |
+| Cobros, escuelita y gastos (gastos con su RFC y folio fiscal si los tienen) | Lo ya leído para la pantalla |
+| **Compras a proveedor** (Tipo «Compra»): proveedor, piezas, si se pagó o cuánto debe, RFC y folio del proveedor | `pos_compras` con `mes` (sin canceladas) |
+
+Las compras son mercancía: su costo entra en «Costo de lo vendido» cuando se vende, así que el contador no debe sumarlas a los egresos.
+
+La pantalla no cambia de costo. **Solo al exportar** se leen los resúmenes diarios del mes (1 consulta, hasta 31 lecturas), las compras del mes (1 consulta) y los alumnos de la escuelita (para poner sus nombres).
 
 ## Elegibilidad de jugadores
 

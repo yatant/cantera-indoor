@@ -10,6 +10,9 @@ export const DIAS_CREDITO_DEFAULT = 7;
 /** RFC de México: 12 caracteres (empresa) o 13 (persona física). Vacío también se acepta. */
 export const rfcValido = (rfc) => !rfc || /^[A-ZÑ&]{3,4}[0-9]{6}[A-Z0-9]{3}$/.test(rfc);
 
+/** Folio fiscal (UUID del CFDI): 36 caracteres, p. ej. 6F9619FF-8B86-D011-B42D-00C04FC964FF. Vacío también se acepta. */
+export const folioFiscalValido = (uuid) => !uuid || /^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$/.test(uuid);
+
 /** Total de los renglones [{ cantidad, costoCent }] en centavos. */
 export const totalCompra = (items) => (items || []).reduce((t, i) => t + i.cantidad * i.costoCent, 0);
 

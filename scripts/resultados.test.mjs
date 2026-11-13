@@ -1,7 +1,7 @@
 // Estado de resultados (public/js/admin/tienda/resultados-calc.js). Mismos casos que EstadoResultadosTest.kt de la app.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { estadoResultados, libroCsv } from '../public/js/admin/tienda/resultados-calc.js';
+import { estadoResultados, libroCsv, ventasPorDia } from '../public/js/admin/tienda/resultados-calc.js';
 
 const cobro = (concepto, montoCent, estado = 'ok') => ({
     id: `c${concepto}${montoCent}${estado}`, tipo: concepto === 'renta' ? 'renta' : 'equipo', concepto, montoCent, metodo: 'efectivo', dia: '2026-11-06', estado,
@@ -61,9 +61,44 @@ test('libro csv trae una fila por movimiento, sin cancelados y con comillas cuan
     });
     assert.ok(csv.startsWith('﻿'));
     const lineas = csv.slice(1).trim().split('\n');
-    assert.equal(lineas[0], 'Fecha,Tipo,Concepto,Detalle,Forma de pago,Ingreso,Egreso,Folio');
+    assert.equal(lineas[0], 'Fecha,Tipo,Concepto,Detalle,Forma de pago,Ingreso,Egreso,Folio,RFC,Folio fiscal');
     assert.equal(lineas.length, 6); // encabezado + tienda + costo + cobro + escuelita + gasto
     assert.ok(lineas.some(l => l.startsWith('2026-11,Ingreso,Tienda,') && l.includes(',123.45,')));
     assert.ok(lineas.some(l => l.includes('Cuota 2026-11 · ANA') && l.includes(',600.00,')));
-    assert.ok(lineas.some(l => l.includes('"Cal, pintura"') && l.endsWith(',20.00,G1')));
+    assert.ok(lineas.some(l => l.includes('"Cal, pintura"') && l.endsWith(',20.00,G1,,')));
+});
+
+test('ventas por día salen de los resúmenes diarios, sin métodos en cero, por día y método', () => {
+    const dias = ventasPorDia([
+        { id: '2026-11-07', metodos: { tarjeta: { cent: 5_000, tickets: 2 }, efectivo: { cent: 0, tickets: 0 } } },
+        { id: '2026-11-06', metodos: { transferencia: { cent: 1_000, tickets: 1 }, efectivo: { cent: 3_000, tickets: 3 } } },
+        { id: '2026-11-08' },
+    ]);
+    assert.deepEqual(dias, [
+        { dia: '2026-11-06', metodo: 'efectivo', cent: 3_000, tickets: 3 },
+        { dia: '2026-11-06', metodo: 'transferencia', cent: 1_000, tickets: 1 },
+        { dia: '2026-11-07', metodo: 'tarjeta', cent: 5_000, tickets: 2 },
+    ]);
+});
+
+test('libro csv con ventas por día, compras a proveedor y datos de la factura de los gastos', () => {
+    const csv = libroCsv({
+        mes: '2026-11',
+        ventasPorMetodo: { efectivo: 4_000 },
+        dias: [{ dia: '2026-11-06', metodo: 'efectivo', cent: 3_000, tickets: 3 }, { dia: '2026-11-07', metodo: 'efectivo', cent: 1_000, tickets: 1 }],
+        gastos: [{ id: 'g2', dia: '2026-11-05', montoCent: 50_000, categoria: 'servicios', descripcion: 'Luz', pago: 'transferencia', estado: 'ok', rfc: 'CFE370814QI0', folioFiscal: '6F9619FF-8B86-D011-B42D-00C04FC964FF' }],
+        compras: [
+            { id: 'compra01x', dia: '2026-11-04', proveedorNombre: 'Refrescos SA', proveedorRfc: 'RBA010101AB1', folio: 'A-123', items: [{ cantidad: 24 }, { cantidad: 1 }], totalCent: 30_000, pagadoCent: 10_000, credito: true, vence: '2026-11-11', estado: 'pendiente' },
+            { id: 'compra02x', dia: '2026-11-05', proveedorNombre: 'Botanas', items: [{ cantidad: 1 }], totalCent: 5_000, pagadoCent: 5_000, credito: false, estado: 'pagada' },
+            { id: 'compra03x', dia: '2026-11-05', proveedorNombre: 'Cancelada', items: [], totalCent: 9_900, pagadoCent: 0, credito: false, estado: 'cancelada' },
+        ],
+    });
+    const lineas = csv.slice(1).trim().split('\n');
+    assert.equal(lineas.length, 6); // encabezado + 2 días de tienda (no el resumen del mes) + gasto + 2 compras
+    assert.ok(!lineas.some(l => l.includes('Ventas del mes')));
+    assert.equal(lineas[1], '2026-11-04,Compra,Mercancía,"Refrescos SA · 25 piezas · debe $200.00, vence 2026-11-11",Crédito,,300.00,COMPRA01,RBA010101AB1,A-123');
+    assert.equal(lineas[2], '2026-11-05,Egreso,"Luz, agua e internet",Luz,Transferencia,,500.00,G2,CFE370814QI0,6F9619FF-8B86-D011-B42D-00C04FC964FF');
+    assert.equal(lineas[3], '2026-11-05,Compra,Mercancía,Botanas · 1 pieza · pagada,Contado,,50.00,COMPRA02,,');
+    assert.equal(lineas[4], '2026-11-06,Ingreso,Tienda,Ventas del día · 3 tickets,Efectivo,30.00,,,,');
+    assert.equal(lineas[5], '2026-11-07,Ingreso,Tienda,Ventas del día · 1 ticket,Efectivo,10.00,,,,');
 });
