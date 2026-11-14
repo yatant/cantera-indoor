@@ -6,6 +6,7 @@ import {
     minutosPara, textoCuentaRegresiva, tablaConMovimiento, figurasDeTorneo, laminasDeEspera, torneoPorNombre,
     eventosNuevos, eventosIniciales, textoEvento, agregarEventos, goleadoresDelPartido, itemsMarquesina,
     claveDePartido, MAX_EVENTOS, DURACION_CORTA_MS,
+    previaDePartido, recordsDeTorneos, esHorarioNocturno, proximaApertura, firmaDeTexto,
 } from '../public/js/public-index/tv-pantalla.js';
 
 const j = (nombre, extra = {}) => ({ nombre, ...extra });
@@ -71,6 +72,7 @@ test('el carrusel se salta las láminas sin datos', () => {
     assert.deepEqual(l.map(x => x.id), ['proximos', 'tabla:t1', 'figuras:t1', 'resultados', 'patrocinador', 'promo']);
     assert.equal(l.find(x => x.tipo === 'patrocinador').dur, DURACION_CORTA_MS);
     assert.deepEqual(laminasDeEspera({ promos: 0 }).map(x => x.id), ['bienvenida']);
+    assert.deepEqual(laminasDeEspera({ proximos: [{}], previa: true, promos: 0 }).map(x => x.id), ['previa', 'proximos']);
     assert.equal(torneoPorNombre([conPartidos], ' liga ').id, 't1');
     assert.equal(torneoPorNombre([conPartidos], 'Otra'), null);
 });
@@ -119,7 +121,77 @@ test('la marquesina junta otras canchas en vivo, el siguiente partido, resultado
         proximos: [{ hora: '21:00', local: 'E', visitor: 'F' }],
         ultimos: [{ local: 'G', golesLocal: 1, golesVisitor: 1, visitor: 'H' }],
         patrocinadores: [{ id: 'p', nombre: 'Refaccionaria', imagenUrl: 'https://x.com/l.png' }],
+        records: [{ tipo: 'record', icono: 'x', texto: 'Tigres lleva 3 victorias seguidas' }],
     });
-    assert.deepEqual(items.map(i => i.texto), ['En vivo Mini 6: A 2–0 B', 'Siguiente 21:00: E vs F', 'G 1–1 H', 'Refaccionaria']);
+    assert.deepEqual(items.map(i => i.texto), ['En vivo Mini 6: A 2–0 B', 'Siguiente 21:00: E vs F', 'Tigres lleva 3 victorias seguidas', 'G 1–1 H', 'Refaccionaria']);
     assert.deepEqual(itemsMarquesina(), []);
+});
+
+test('previa: lugar, goleador e historial entre los dos equipos', () => {
+    const torneo = {
+        nombre: 'Liga',
+        equipos: [{ nombre: 'Tigres' }, { nombre: 'Lobos' }, { nombre: 'Halcones' }],
+        games: [
+            partido('Tigres', 3, 'Lobos', 1, '2026-10-01'),
+            partido('Lobos', 2, 'Tigres', 2, '2026-10-08'),
+            { ...partido('Tigres', 1, 'Lobos', 1, '2026-10-15'), ganadorShootouts: 'Lobos' },
+            partido('Halcones', 0, 'Tigres', 5, '2026-10-22'),
+        ],
+    };
+    const p = previaDePartido(torneo, 'Lobos', 'Tigres');
+    assert.equal(p.local.nombre, 'Lobos');
+    assert.equal(p.visitor.pos, 1);
+    assert.equal(p.visitor.goleador.nombre, 'Tigres 9');
+    assert.equal(p.visitor.goleador.goles, 11);
+    assert.deepEqual(p.h2h, { jugados: 3, ganaLocal: 1, ganaVisitor: 1, empates: 1 });
+    assert.equal(p.ultimo.ganador, 'Lobos');
+    assert.equal(previaDePartido({ games: [] }, 'A', 'B'), null);
+});
+
+test('rachas y récords para la marquesina', () => {
+    const ahora = new Date('2026-11-14T22:00:00');
+    const torneo = {
+        nombre: 'Liga',
+        equipos: [{ nombre: 'Tigres' }, { nombre: 'Lobos' }],
+        games: [
+            partido('Lobos', 1, 'Tigres', 0, '2026-10-01'),
+            partido('Tigres', 2, 'Lobos', 1, '2026-10-08'),
+            partido('Lobos', 0, 'Tigres', 3, '2026-10-15'),
+            partido('Tigres', 9, 'Lobos', 1, '2026-11-12'),
+        ],
+    };
+    const textos = recordsDeTorneos([torneo], ahora).map(r => r.texto);
+    assert.ok(textos.includes('Tigres lleva 3 victorias seguidas'));
+    assert.ok(textos.includes('Tigres 9 (Tigres) lidera el goleo con 14 goles'));
+    assert.ok(textos.includes('Tigres, el equipo más goleador: 14 goles'));
+    assert.ok(textos.includes('Mayor goleada: Tigres 9–1 Lobos'));
+    assert.ok(textos.includes('9 goles de Tigres 9 contra Lobos'));
+    // Con varios torneos se dice de cuál es cada dato
+    const otro = { ...torneo, id: 'b', nombre: 'Copa' };
+    assert.ok(recordsDeTorneos([torneo, otro], ahora).every(r => r.texto.includes(' · ') || r.texto.includes(' contra ')));
+    assert.deepEqual(recordsDeTorneos([], ahora), []);
+    assert.equal(textos.length, new Set(textos).size);
+});
+
+test('modo nocturno fuera del horario de la cancha', () => {
+    const horas = ['15:00', '21:40'];
+    const a = (h, m) => new Date(2026, 10, 16, h, m);
+    assert.equal(esHorarioNocturno(a(13, 59), horas), true);
+    assert.equal(esHorarioNocturno(a(14, 0), horas), false);
+    assert.equal(esHorarioNocturno(a(23, 40), horas), false);
+    assert.equal(esHorarioNocturno(a(23, 41), horas), true);
+    assert.equal(esHorarioNocturno(a(18, 0), []), true);
+
+    const dias = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+    const esquema = { Lunes: ['15:00', '21:40'], 'Sábado': ['09:00'] };
+    // Lunes 16 nov 2026 a las 10:00: abre hoy
+    assert.deepEqual(proximaApertura(a(10, 0), esquema, dias), { dia: 'Lunes', hora: '15:00', hoy: true });
+    // Lunes en la noche: el siguiente día con horarios es el sábado
+    assert.deepEqual(proximaApertura(a(23, 50), esquema, dias), { dia: 'Sábado', hora: '09:00', hoy: false });
+    assert.equal(proximaApertura(a(10, 0), {}, dias), null);
+});
+
+test('la firma cambia si cambia el archivo', () => {
+    assert.equal(firmaDeTexto('abc'), firmaDeTexto('abc'));
+    assert.notEqual(firmaDeTexto('abc'), firmaDeTexto('abd'));
 });

@@ -70,6 +70,10 @@ Definidas en `public/js/public-index/canchas.js` y `CanteraAndroid/…/data/Canc
 - **Espera:** carrusel de láminas (próximos con cuenta regresiva, tabla con movimientos del último partido de hoy, figuras —goleadores y MVP—, últimos resultados, patrocinador y promo). Las promos son fijas (`PROMOS` en `tv-pantalla.js`).
 - **Marquesina** inferior: otras canchas en vivo (escucha `en_vivo` de las tres canchas), siguiente partido, resultados y patrocinadores. No suma lecturas de Firestore: usa los torneos, la jornada y los patrocinadores que la TV ya escuchaba.
 - Fondo con movimiento lento y anti-quemado (el contenido se mueve unos píxeles cada 2 min).
+- **Previa** (`previaDePartido`): lámina que sale primero `PREVIA_MIN` (45) minutos antes del siguiente partido de la jornada.
+- **Rachas y récords** (`recordsDeTorneos`) en la marquesina: victorias seguidas (3+), sin perder (4+), líder de goleo, más goleador, mayor goleada y hat-tricks de la última semana.
+- **Modo nocturno** (`esHorarioNocturno`): sin partido y fuera del horario del día (`ESQUEMA` de `admin/comun/horarios.js` más la jornada; 1 h antes del primero a 2 h después del último; domingo sin horarios) solo reloj, logo y siguiente apertura, moviéndose cada minuto. `?nocturno=no` lo desactiva.
+- **Actualización automática**: cada 5 min firma los archivos de la TV (`ARCHIVOS_VERSION` en `tv.js`); si cambian o cambia el día, recarga en cuanto el estado es de espera.
 
 ### Web pública
 - Torneos activos: tabla, resultados, goleadores, plantillas, liguilla e historial.

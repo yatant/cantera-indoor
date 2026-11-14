@@ -194,6 +194,40 @@
     .promo p { margin: 2.4vh 0 0; font-size: 2.2vw; color: #d4d4d4; max-width: 50vw; }
     .promo .web { display: inline-block; margin-top: 3vh; padding: 1.2vh 2vw; border-radius: 999px; background: #fff; color: #0a0a0a; font-weight: 800; font-size: 2vw; }
 
+    /* Previa del siguiente partido */
+    .previa { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 26vw 1fr; gap: 2vw; align-items: stretch; }
+    .pv-eq { border-radius: 1.8vw; background: rgba(255, 255, 255, .04); border: 1px solid rgba(255, 255, 255, .07); padding: 2.4vh 2vw; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 1.4vh; min-width: 0; }
+    .pv-eq.l { border-top: .5vh solid #0ea5e9; } .pv-eq.v { border-top: .5vh solid #d946ef; }
+    .pv-eq .crest { width: 8vw; height: 8vw; font-size: 3.4vw; }
+    .pv-eq.l .crest { background: linear-gradient(135deg, #0ea5e9, #0369a1); box-shadow: 0 0 4vw rgba(14, 165, 233, .35); }
+    .pv-eq.v .crest { background: linear-gradient(135deg, #d946ef, #86198f); box-shadow: 0 0 4vw rgba(217, 70, 239, .35); }
+    .pv-eq .nm { font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: 3.4vw; line-height: .95; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pv-eq .lugar { font-size: 1.5vw; font-weight: 800; color: #d4d4d4; }
+    .pv-eq .lugar b { font-family: var(--display); font-size: 1.6em; color: #fff; }
+    .pv-eq .gol { font-size: 1.3vw; font-weight: 700; color: #a3a3a3; }
+    .pv-eq .gol i { color: #4ade80; margin-right: .4vw; }
+    .pv-eq .gol b { color: #fff; text-transform: uppercase; }
+    .pv-centro { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.6vh; text-align: center; }
+    .pv-centro .vs { font-family: var(--display); font-weight: 900; font-style: italic; font-size: 6vw; line-height: .9; color: rgba(255, 255, 255, .2); }
+    .pv-centro .falta { padding: 1vh 1.6vw; border-radius: 999px; background: #ef4444; font-weight: 800; font-size: 1.8vw; animation: latido 2s ease-in-out infinite; }
+    .pv-centro small { font-size: 1vw; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: #737373; }
+    .pv-h2h { display: flex; gap: 1.6vw; align-items: flex-end; }
+    .pv-h2h div { display: flex; flex-direction: column; align-items: center; }
+    .pv-h2h b { font-family: var(--display); font-weight: 900; font-size: 4vw; line-height: 1; }
+    .pv-h2h span { font-size: .9vw; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #a3a3a3; }
+    .pv-h2h .l b { color: #38bdf8; } .pv-h2h .v b { color: #e879f9; }
+    .pv-ult { font-size: 1.2vw; font-weight: 700; color: #a3a3a3; }
+    .pv-ult b { color: #fff; text-transform: uppercase; }
+
+    /* ---------- Modo nocturno ---------- */
+    .dormida .bg::before, .dormida .bg::after { animation-play-state: paused; opacity: .3; }
+    .nocturno { position: absolute; transform: translate(-50%, -50%); transition: left 3s ease-in-out, top 3s ease-in-out; display: flex; flex-direction: column; align-items: center; gap: 1.6vh; text-align: center; opacity: .75; }
+    .nocturno img { width: 7vw; height: 7vw; object-fit: contain; }
+    .nocturno .hora { font-family: var(--display); font-weight: 800; font-size: 10vw; line-height: .9; color: #d4d4d4; font-variant-numeric: tabular-nums; }
+    .nocturno .marca { font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: 2.4vw; color: #a3a3a3; }
+    .nocturno .marca span { color: #f87171; }
+    .nocturno .abre { font-size: 1.6vw; font-weight: 700; color: #737373; }
+
     /* ---------- Final ---------- */
     .final { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.6vh; text-align: center; min-height: 0; }
     .final .copa { font-size: 7vw; color: #fbbf24; filter: drop-shadow(0 0 3vw rgba(251, 191, 36, .5)); animation: float 2.4s ease-in-out infinite; }
@@ -229,6 +263,7 @@
     .mq-item.mq-vivo i { color: #fb7185; animation: parpadeoPunto 1.2s ease-in-out infinite; }
     .mq-item.mq-vivo { color: #fff; }
     @keyframes parpadeoPunto { 50% { opacity: .25; } }
+    .mq-item.mq-record i { color: #fbbf24; }
     .mq-item .mq-logo { box-sizing: border-box; height: 5.4vh; padding: .4vh .5vw; border-radius: .5vw; background: #fff; display: inline-flex; align-items: center; }
     .mq-item .mq-logo img { height: 100%; width: auto; max-width: 9vw; display: block; object-fit: contain; }
 
@@ -273,10 +308,18 @@
   </style>
 </head>
 <body>
-<div id="app" v-cloak @dblclick="pantallaCompleta">
+<div id="app" v-cloak :class="{ dormida: nocturno }" @dblclick="pantallaCompleta">
   <div class="bg"></div>
 
-  <div class="escena" :style="{ transform: `translate(${desplazamiento.x}px, ${desplazamiento.y}px)` }">
+  <!-- Modo nocturno: fuera del horario de la cancha solo reloj y logo, cambiando de lugar -->
+  <div v-if="nocturno" class="nocturno" :style="{ left: posNocturno.x + '%', top: posNocturno.y + '%' }">
+    <img src="/icons/logo.svg" alt="La Cantera Indoor">
+    <div class="hora">{{ reloj }}</div>
+    <div class="marca">Cantera <span>Indoor</span></div>
+    <div v-if="apertura" class="abre">{{ apertura }}</div>
+  </div>
+
+  <div v-else class="escena" :style="{ transform: `translate(${desplazamiento.x}px, ${desplazamiento.y}px)` }">
     <header class="tv-top">
       <div class="tv-brand"><img class="mark" src="/icons/logo.svg" alt="La Cantera Indoor">Cantera <span>Indoor</span><button class="tv-cancha" title="Cambiar la cancha de esta TV" @click.stop="eligiendoCancha = true" @dblclick.stop>{{ cancha.nombre }}<i class="fa-solid fa-chevron-down"></i></button></div>
       <span v-if="estado === 'live'" class="tv-live"><span class="live-dot"></span> En vivo · {{ partido.torneo }}</span>
@@ -374,6 +417,34 @@
                 <h1>Bienvenidos a <span>Cantera Indoor</span></h1>
                 <p>El marcador aparecerá aquí automáticamente cuando empiece el siguiente partido.</p>
               </div>
+
+              <template v-else-if="lamina.tipo === 'previa' && previa">
+                <div class="lam-tit"><small>Previa · {{ previa.torneo }}</small><h2>Siguiente partido · {{ previa.hora }}</h2></div>
+                <div class="previa">
+                  <div v-for="(eq, i) in [previa.local, previa.visitor]" :key="eq.nombre" class="pv-eq entra" :class="i === 0 ? 'l' : 'v'" :style="{ order: i === 0 ? 0 : 2, '--i': i * 2 }">
+                    <div class="crest">{{ iniciales(eq.nombre) }}</div>
+                    <div class="nm">{{ eq.nombre }}</div>
+                    <div v-if="eq.pos" class="lugar"><b>{{ eq.pos }}°</b> de {{ eq.total }} · {{ eq.pts }} pts</div>
+                    <div v-else class="lugar">Sin partidos en el torneo</div>
+                    <span v-if="eq.racha.length" class="racha"><b v-for="(r, k) in eq.racha" :key="k" :class="r.res">{{ r.res[0] }}</b></span>
+                    <div v-if="eq.goleador" class="gol"><i class="fa-solid fa-futbol"></i><b>{{ eq.goleador.nombre }}</b> · {{ eq.goleador.goles }} goles</div>
+                  </div>
+                  <div class="pv-centro entra" style="order: 1; --i: 1">
+                    <div class="vs">VS</div>
+                    <div class="falta">{{ previa.falta }}</div>
+                    <template v-if="previa.h2h.jugados">
+                      <small>Entre ellos · {{ previa.h2h.jugados }} {{ previa.h2h.jugados === 1 ? 'partido' : 'partidos' }}</small>
+                      <div class="pv-h2h">
+                        <div class="l"><b>{{ previa.h2h.ganaLocal }}</b><span>Gana</span></div>
+                        <div><b>{{ previa.h2h.empates }}</b><span>Empates</span></div>
+                        <div class="v"><b>{{ previa.h2h.ganaVisitor }}</b><span>Gana</span></div>
+                      </div>
+                      <div v-if="previa.ultimo" class="pv-ult">Último: <b>{{ previa.ultimo.local }}</b> {{ previa.ultimo.golesLocal }}–{{ previa.ultimo.golesVisitor }} <b>{{ previa.ultimo.visitor }}</b></div>
+                    </template>
+                    <small v-else>Primera vez que se enfrentan</small>
+                  </div>
+                </div>
+              </template>
 
               <template v-else-if="lamina.tipo === 'proximos'">
                 <div class="lam-tit"><small>Hoy · {{ diaHoy }}</small><h2>Próximos partidos</h2></div>
@@ -523,8 +594,8 @@
   </div>
 
   <div v-if="sinConexion" class="offline"><i class="fa-solid fa-wifi"></i> Sin conexión con el marcador · reintentando…</div>
-  <button v-if="!sonido" class="sound-btn" @click.stop="activarSonido"><i class="fa-solid fa-volume-xmark"></i> Activar sonido de goles</button>
-  <div class="fs-hint" v-if="!esPantallaCompleta">Doble clic para pantalla completa</div>
+  <button v-if="!sonido && !nocturno" class="sound-btn" @click.stop="activarSonido"><i class="fa-solid fa-volume-xmark"></i> Activar sonido de goles</button>
+  <div class="fs-hint" v-if="!esPantallaCompleta && !nocturno">Doble clic para pantalla completa</div>
 </div>
 <script type="module" src="js/tv.js"></script>
 </body>

@@ -1,7 +1,8 @@
 import { db, rtdb } from './firebase-config.js';
 import { collection, doc, onSnapshot, query, where } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 import { ref, onValue } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-database.js";
-import { obtenerIdSemana, diaDeHoy, iniciales } from './public-index/utils.js';
+import { obtenerIdSemana, diaDeHoy, iniciales, DIAS } from './public-index/utils.js';
+import { ESQUEMA } from './admin/comun/horarios.js';
 import { golesDe, ganadorDe } from './public-index/stats-engine.js';
 import { CANCHAS, canchaDe, canchaDeTorneo, jornadaId, enVivoId } from './public-index/canchas.js';
 import { RUTA_PATROCINADORES, patrocinadoresDe, activos as patrocinadoresActivos } from './public-index/patrocinadores.js';
@@ -10,6 +11,7 @@ import {
     minutosPara, textoCuentaRegresiva, tablaConMovimiento, figurasDeTorneo, laminasDeEspera, torneoPorNombre,
     eventosNuevos, eventosIniciales, textoEvento, agregarEventos, claveDePartido, faltasDe,
     goleadoresDelPartido, itemsMarquesina,
+    PREVIA_MIN, REVISAR_VERSION_MS, previaDePartido, recordsDeTorneos, esHorarioNocturno, proximaApertura, firmaDeTexto,
 } from './public-index/tv-pantalla.js';
 
 const { createApp, reactive, computed, onMounted, toRefs, watch } = Vue;
@@ -22,7 +24,9 @@ const { createApp, reactive, computed, onMounted, toRefs, watch } = Vue;
  * { status: 'live' | 'finished', torneo, local: { nombre, goles, jugadores[] }, visitor: {…}, winner, desempate, mvp: { nombre, equipo }, actualizado }
  *
  * Sin partido, la pantalla de espera es un carrusel (próximos, tabla y figuras de cada torneo,
- * resultados, patrocinador y promo). Abajo corre una marquesina con las otras canchas en vivo.
+ * resultados, patrocinador y promo; antes del siguiente partido, su previa). Abajo corre una
+ * marquesina con las otras canchas en vivo, rachas y récords. Fuera del horario de la cancha entra en
+ * modo nocturno (`?nocturno=no` lo desactiva). Se recarga sola si hay versión nueva o cambia el día.
  */
 const CLAVE_CANCHA = 'tvCancha';
 const CLAVE_LINEA = 'tvLinea';
@@ -30,10 +34,11 @@ const leer = (k) => { try { return localStorage.getItem(k); } catch { return nul
 const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } };
 const urlDeCancha = (id) => `${location.pathname}?cancha=${id}`;
 
+const SIN_NOCTURNO_URL = new URLSearchParams(location.search).get('nocturno') === 'no';
 const CANCHA = canchaDe(new URLSearchParams(location.search).get('cancha') ?? leer(CLAVE_CANCHA));
 guardar(CLAVE_CANCHA, CANCHA.id);
 // La dirección siempre muestra la cancha, para poder copiarla o guardarla como favorito en esa TV
-history.replaceState(null, '', urlDeCancha(CANCHA.id) + location.hash);
+history.replaceState(null, '', urlDeCancha(CANCHA.id) + (SIN_NOCTURNO_URL ? '&nocturno=no' : '') + location.hash);
 document.title = `Cantera Indoor TV · ${CANCHA.nombre}`;
 const OTRAS_CANCHAS = CANCHAS.filter(c => c.id !== CANCHA.id);
 const VIVO_CADUCA_MS = 3 * 60 * 60 * 1000;
@@ -43,6 +48,11 @@ const VIVO_CADUCA_MS = 3 * 60 * 60 * 1000;
  */
 const FINAL_CADUCA_MS = 90 * 1000;
 const DURACION_GOL = 4500;
+/** Domingo a sábado, como Date.getDay (DIAS no trae domingo: la semana de juego es de lunes a sábado). */
+const DIAS_SEMANA = ['Domingo', ...DIAS];
+/** Archivos de la TV: si alguno cambia en el servidor, hay versión nueva. */
+const ARCHIVOS_VERSION = [location.pathname, '/js/tv.js', '/js/public-index/tv-pantalla.js', '/js/public-index/stats-engine.js',
+    '/js/public-index/utils.js', '/js/public-index/canchas.js', '/js/public-index/patrocinadores.js', '/js/admin/comun/horarios.js', '/css/cantera.css'];
 const COLORES_CONFETI = ['#ef4444', '#f87171', '#fbbf24', '#ffffff', '#0ea5e9', '#d946ef', '#4ade80'];
 
 /** Un marcador en vivo caducado (la app se cerró sin limpiarlo) cuenta como sin partido. */
@@ -86,6 +96,7 @@ createApp({
             pasada: 0,              // vueltas completas del carrusel (rota patrocinador y promo)
             confeti: [],
             desplazamiento: { x: 0, y: 0 },
+            posNocturno: { x: 50, y: 50 }, // en %, se mueve cada minuto en modo nocturno
         });
 
         let anterior = null;
@@ -146,6 +157,14 @@ createApp({
                 state.desplazamiento = { x: r(), y: r() };
             }, ANTI_QUEMADO_MS);
 
+            // Modo nocturno: el bloque del reloj cambia de lugar cada minuto (protector de pantalla)
+            setInterval(() => {
+                if (nocturno.value) state.posNocturno = { x: 25 + Math.random() * 50, y: 25 + Math.random() * 45 };
+            }, 60 * 1000);
+
+            revisarVersion(true);
+            setInterval(() => revisarVersion(false), REVISAR_VERSION_MS);
+
             programarLamina();
             mantenerEncendida();
             // El bloqueo se pierde al cambiar de pestaña o minimizar; se pide de nuevo al volver
@@ -179,6 +198,35 @@ createApp({
             }
             anterior = data ? JSON.parse(JSON.stringify(data)) : null;
             state.partido = data;
+        }
+
+        // ---------- Actualización automática ----------
+
+        const diaDeCarga = new Date().toDateString();
+        let firmaInicial = null;
+        let recargaPendiente = false;
+
+        async function firmaActual() {
+            const textos = await Promise.all(ARCHIVOS_VERSION.map(u =>
+                fetch(u, { cache: 'no-store' }).then(r => (r.ok ? r.text() : Promise.reject(new Error(u))))));
+            return firmaDeTexto(textos.join('\n'));
+        }
+
+        /** Nunca recarga a media jugada: espera a la pantalla de espera (o al modo nocturno). */
+        const puedeRecargar = () => estado.value === 'waiting' && !state.gol && !state.eligiendoCancha;
+        function recargarSiToca() {
+            if (recargaPendiente && puedeRecargar()) location.reload();
+        }
+
+        /** Recarga si se publicó una versión nueva o cambió el día (la jornada es de la semana en curso). */
+        async function revisarVersion(primera) {
+            try {
+                const firma = await firmaActual();
+                if (primera || firmaInicial == null) firmaInicial = firma;
+                else if (firma !== firmaInicial) recargaPendiente = true;
+            } catch { /* sin conexión: se intenta en la siguiente vuelta */ }
+            if (!primera && new Date().toDateString() !== diaDeCarga) recargaPendiente = true;
+            recargarSiToca();
         }
 
         // ---------- Cancha de esta TV ----------
@@ -325,6 +373,7 @@ createApp({
         }
 
         watch(estado, (nuevo, viejo) => {
+            recargarSiToca();
             if (nuevo === 'finished') {
                 lanzarConfeti();
                 sonarFinal();
@@ -350,7 +399,8 @@ createApp({
 
         const anotadores = (lado) => goleadoresDelPartido(state.partido, lado);
 
-        const diaHoy = diaDeHoy();
+        /** Día de la jornada (los domingos ya muestra el lunes). */
+        const diaHoy = computed(() => diaDeHoy(new Date(state.ahora)));
 
         /** Partidos de hoy que faltan por jugar, a partir de la hora actual (con 30 min de margen). */
         const proximos = computed(() => {
@@ -365,7 +415,7 @@ createApp({
                     local: v.local?.nombre, visitor: v.visitor?.nombre, torneo: v.nombreTorneo,
                     finalizado: v.status === 'finalizado',
                 }))
-                .filter(p => p.dia === diaHoy && p.visitor && !p.finalizado)
+                .filter(p => p.dia === diaHoy.value && p.visitor && !p.finalizado)
                 .filter(p => {
                     if (esDomingo) return true;
                     const [h, m] = p.hora.split(':').map(Number);
@@ -418,9 +468,19 @@ createApp({
 
         // ---------- Carrusel de espera ----------
 
+        /** Previa del siguiente partido: sale PREVIA_MIN minutos antes y hasta que empieza. */
+        const previa = computed(() => {
+            const p = proximos.value[0];
+            if (!p || !p.falta) return null;
+            const min = minutosPara(p.hora, new Date(state.ahora));
+            if (min == null || min > PREVIA_MIN || min < -15) return null;
+            const datos = previaDePartido(torneoPorNombre(state.torneos, p.torneo), p.local, p.visitor);
+            return datos && { ...datos, hora: p.hora, falta: p.falta };
+        });
+
         const laminas = computed(() => laminasDeEspera({
             proximos: proximos.value, ultimos: ultimos.value, torneos: state.torneos,
-            patrocinadores: logosVisibles.value.length,
+            patrocinadores: logosVisibles.value.length, previa: !!previa.value,
         }));
         const lamina = computed(() => laminas.value[state.iLamina % laminas.value.length]);
         const torneoLamina = computed(() => state.torneos.find(t => t.id === lamina.value?.torneoId) || null);
@@ -456,14 +516,33 @@ createApp({
 
         // ---------- Marquesina ----------
 
+        /** Rachas y récords: solo cambian cuando cambian los torneos. */
+        const records = computed(() => recordsDeTorneos(state.torneos, Date.now()));
+
         const marquesina = computed(() => itemsMarquesina({
             otras: OTRAS_CANCHAS.map(c => ({ cancha: c, partido: estadoDe(state.otras[c.id], state.ahora) === 'live' ? state.otras[c.id] : null })),
             proximos: estado.value === 'waiting' ? [] : proximos.value,
             ultimos: ultimos.value,
             patrocinadores: logosVisibles.value,
+            records: records.value,
         }));
         /** La velocidad no cambia con el largo: unos 9 s por elemento. */
         const duracionMarquesina = computed(() => `${Math.max(20, marquesina.value.length * 9)}s`);
+
+        // ---------- Modo nocturno ----------
+
+        /** Horas de juego del día real: el esquema de la cancha más los partidos de la jornada de hoy. */
+        const horasHoy = computed(() => {
+            const dia = DIAS_SEMANA[new Date(state.ahora).getDay()];
+            const deJornada = Object.keys(state.jornada).filter(k => k.split('-')[0] === dia).map(k => k.split('-').slice(1).join('-'));
+            return [...(ESQUEMA[dia] || []), ...deJornada];
+        });
+        const nocturno = computed(() => !SIN_NOCTURNO_URL && estado.value === 'waiting' && esHorarioNocturno(state.ahora, horasHoy.value));
+        const apertura = computed(() => {
+            const a = proximaApertura(state.ahora, ESQUEMA, DIAS_SEMANA);
+            if (!a) return null;
+            return a.hoy ? `Abrimos hoy a las ${a.hora}` : `Abrimos el ${a.dia.toLowerCase()} a las ${a.hora}`;
+        });
 
         const iconoEvento = { gol: 'fa-solid fa-futbol', amarilla: 'tarjeta y', roja: 'tarjeta r', faltas: 'fa-solid fa-triangle-exclamation' };
 
@@ -471,7 +550,7 @@ createApp({
             ...toRefs(state), cancha: CANCHA, canchas: CANCHAS, cambiarCancha, estado, faltas, ordenados, anotadores,
             proximos, ultimos, diaHoy, iniciales, pantallaCompleta, activarSonido, logosVisibles, logoRoto,
             laminas, lamina, torneoLamina, tablaLamina, figurasLamina, patrocinadorLamina, promo, host,
-            marquesina, duracionMarquesina, textoEvento, iconoEvento, FALTAS_AVISO,
+            marquesina, duracionMarquesina, textoEvento, iconoEvento, FALTAS_AVISO, previa, nocturno, apertura,
         };
     }
 }).mount('#app');

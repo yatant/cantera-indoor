@@ -1,6 +1,6 @@
 // Lógica pura de la pantalla de TV (/tv): carrusel de espera, marquesina, línea de tiempo y final.
 // Sin Firebase ni DOM para poder probarla en Node (scripts/tv-pantalla.test.mjs).
-import { procesarEstadisticas } from './stats-engine.js';
+import { procesarEstadisticas, golesDe, ganadorDe } from './stats-engine.js';
 
 const norm = (s) => (s || '').trim().toUpperCase();
 
@@ -8,6 +8,8 @@ const norm = (s) => (s || '').trim().toUpperCase();
 export const DURACION_LAMINA_MS = 12 * 1000;
 /** El patrocinador a pantalla completa y las promos duran menos que las tablas. */
 export const DURACION_CORTA_MS = 8 * 1000;
+/** La previa del siguiente partido dura más: tiene más que leer. */
+export const DURACION_PREVIA_MS = 15 * 1000;
 /** Filas de la tabla de posiciones que caben en una lámina. */
 export const FILAS_TABLA = 10;
 /** Cada cuánto se mueve el contenido unos píxeles para que la TV no se queme. */
@@ -103,11 +105,12 @@ export function figurasDeTorneo(torneo) {
 
 /**
  * Láminas del carrusel en orden, sin las que no tienen nada que mostrar:
- * próximos → tabla y figuras de cada torneo → resultados → patrocinador → promo.
+ * previa (si el siguiente partido está cerca) → próximos → tabla y figuras de cada torneo → resultados → patrocinador → promo.
  * `torneos`: [{ id, nombre, games, equipos }] de esta cancha.
  */
-export function laminasDeEspera({ proximos = [], ultimos = [], torneos = [], patrocinadores = 0, promos = PROMOS.length } = {}) {
+export function laminasDeEspera({ proximos = [], ultimos = [], torneos = [], patrocinadores = 0, promos = PROMOS.length, previa = false } = {}) {
     const l = [];
+    if (previa) l.push({ id: 'previa', tipo: 'previa', dur: DURACION_PREVIA_MS });
     if (proximos.length) l.push({ id: 'proximos', tipo: 'proximos', dur: DURACION_LAMINA_MS });
     torneos.filter(t => (t.games || []).length).forEach(t => {
         l.push({ id: 'tabla:' + t.id, tipo: 'tabla', torneoId: t.id, dur: DURACION_LAMINA_MS });
@@ -202,10 +205,10 @@ export function goleadoresDelPartido(partido, lado) {
 
 /**
  * Lo que corre en la franja inferior: partidos en vivo de otras canchas, el próximo partido,
- * los últimos resultados y los patrocinadores. [{ tipo, icono, texto }]
+ * rachas y récords (recordsDeTorneos), los últimos resultados y los patrocinadores. [{ tipo, icono, texto }]
  * `otras`: [{ cancha: { corto }, partido }] con el marcador en vivo de las demás canchas.
  */
-export function itemsMarquesina({ otras = [], proximos = [], ultimos = [], patrocinadores = [] } = {}) {
+export function itemsMarquesina({ otras = [], proximos = [], ultimos = [], patrocinadores = [], records = [] } = {}) {
     const items = [];
     otras.filter(o => o.partido?.status === 'live').forEach(({ cancha, partido: p }) => {
         items.push({
@@ -215,6 +218,7 @@ export function itemsMarquesina({ otras = [], proximos = [], ultimos = [], patro
     });
     const sig = proximos[0];
     if (sig) items.push({ tipo: 'proximo', icono: 'fa-regular fa-clock', texto: `Siguiente ${sig.hora}: ${sig.local} vs ${sig.visitor}` });
+    items.push(...records);
     ultimos.slice(0, 3).forEach(r => {
         items.push({ tipo: 'resultado', icono: 'fa-solid fa-flag-checkered', texto: `${r.local} ${r.golesLocal}–${r.golesVisitor} ${r.visitor}` });
     });
@@ -222,3 +226,168 @@ export function itemsMarquesina({ otras = [], proximos = [], ultimos = [], patro
     return items;
 }
 
+
+// ---------- Previa del siguiente partido ----------
+
+/** Minutos antes del partido en que aparece la lámina «Previa». */
+export const PREVIA_MIN = 45;
+
+/** Resultado de un partido desde el punto de vista de un equipo: 'G', 'P' o 'E' (empate sin ganador). */
+function resultadoDe(g, equipo) {
+    const ganador = norm(ganadorDe(g));
+    if (!ganador) return 'E';
+    return ganador === norm(equipo) ? 'G' : 'P';
+}
+
+/**
+ * Datos para la previa de [local] vs [visitor] en su torneo: lugar, puntos, racha y goleador de cada
+ * equipo, y su historial entre ellos (contando el desempate). null si el torneo no tiene partidos.
+ */
+export function previaDePartido(torneo, local, visitor) {
+    const games = (torneo?.games || []).filter(g => g?.local?.nombre && g?.visitor?.nombre);
+    if (!games.length || !local || !visitor) return null;
+    const { tabla, topGoleadores } = procesarEstadisticas(games, torneo.equipos || []);
+    const equipo = (nombre) => {
+        const i = tabla.findIndex(f => norm(f.nombre) === norm(nombre));
+        const f = i < 0 ? null : tabla[i];
+        const gol = topGoleadores.find(g => norm(g.equipo) === norm(nombre));
+        return {
+            nombre, pos: i < 0 ? null : i + 1, total: tabla.length,
+            pts: f?.pts ?? 0, pj: f?.pj ?? 0, racha: f?.racha || [],
+            goleador: gol ? { nombre: gol.nombre, goles: gol.goles } : null,
+        };
+    };
+    const entre = games
+        .filter(g => {
+            const a = norm(g.local.nombre), b = norm(g.visitor.nombre);
+            return (a === norm(local) && b === norm(visitor)) || (a === norm(visitor) && b === norm(local));
+        })
+        .sort((a, b) => new Date(b.timestamp || 0) - new Date(a.timestamp || 0));
+    const h2h = { jugados: entre.length, ganaLocal: 0, ganaVisitor: 0, empates: 0 };
+    entre.forEach(g => {
+        const r = resultadoDe(g, local);
+        if (r === 'G') h2h.ganaLocal++; else if (r === 'P') h2h.ganaVisitor++; else h2h.empates++;
+    });
+    const u = entre[0];
+    const ultimo = u ? {
+        local: u.local.nombre, visitor: u.visitor.nombre,
+        golesLocal: golesDe(u.local), golesVisitor: golesDe(u.visitor),
+        ganador: ganadorDe(u), timestamp: u.timestamp || null,
+    } : null;
+    return { torneo: torneo.nombre, local: equipo(local), visitor: equipo(visitor), h2h, ultimo };
+}
+
+// ---------- Rachas y récords (marquesina) ----------
+
+const HAT_TRICK_DIAS = 7;
+const MAX_RECORDS = 8;
+
+/**
+ * Datos curiosos de los torneos para la marquesina: rachas de victorias (3+) o sin perder (4+),
+ * líder de goleo, equipo más goleador, mayor goleada y hat-tricks de la última semana.
+ * [{ tipo: 'record', icono, texto }], como máximo MAX_RECORDS.
+ */
+export function recordsDeTorneos(torneos, ahora) {
+    const conPartidos = (torneos || []).filter(t => (t.games || []).length);
+    const sufijo = (t) => (conPartidos.length > 1 ? ` · ${t.nombre}` : '');
+    const items = [];
+    const add = (icono, texto) => { if (!items.some(i => i.texto === texto)) items.push({ tipo: 'record', icono, texto }); };
+
+    conPartidos.forEach(t => {
+        const games = t.games.filter(g => g?.local?.nombre && g?.visitor?.nombre)
+            .sort((a, b) => new Date(a.timestamp || 0) - new Date(b.timestamp || 0));
+        const { tabla, topGoleadores } = procesarEstadisticas(games, t.equipos || []);
+
+        // Rachas: se cuentan desde el partido más reciente hacia atrás
+        tabla.forEach(f => {
+            const suyos = games.filter(g => norm(g.local.nombre) === norm(f.nombre) || norm(g.visitor.nombre) === norm(f.nombre));
+            const res = suyos.map(g => resultadoDe(g, f.nombre)).reverse();
+            const ganadas = res.findIndex(r => r !== 'G');
+            const nGanadas = ganadas < 0 ? res.length : ganadas;
+            const sinPerder = res.findIndex(r => r === 'P');
+            const nSinPerder = sinPerder < 0 ? res.length : sinPerder;
+            if (nGanadas >= 3) add('fa-solid fa-fire', `${f.nombre} lleva ${nGanadas} victorias seguidas${sufijo(t)}`);
+            else if (nSinPerder >= 4) add('fa-solid fa-shield-halved', `${f.nombre} lleva ${nSinPerder} partidos sin perder${sufijo(t)}`);
+        });
+
+        const lider = topGoleadores[0];
+        if (lider && lider.goles >= 3) add('fa-solid fa-futbol', `${lider.nombre} (${lider.equipo}) lidera el goleo con ${lider.goles} goles${sufijo(t)}`);
+
+        const masGoleador = [...tabla].sort((a, b) => b.gf - a.gf)[0];
+        if (masGoleador && masGoleador.gf >= 10) add('fa-solid fa-bullseye', `${masGoleador.nombre}, el equipo más goleador: ${masGoleador.gf} goles${sufijo(t)}`);
+
+        const goleada = games.reduce((m, g) => {
+            const d = Math.abs(golesDe(g.local) - golesDe(g.visitor));
+            return d > (m?.d ?? 0) ? { g, d } : m;
+        }, null);
+        if (goleada && goleada.d >= 4) {
+            const g = goleada.g;
+            add('fa-solid fa-trophy', `Mayor goleada: ${g.local.nombre} ${golesDe(g.local)}–${golesDe(g.visitor)} ${g.visitor.nombre}${sufijo(t)}`);
+        }
+
+        games.filter(g => g.timestamp && (ahora - new Date(g.timestamp)) / 86400000 <= HAT_TRICK_DIAS).forEach(g => {
+            [[g.local, g.visitor], [g.visitor, g.local]].forEach(([eq, rival]) => {
+                (eq.jugadores || []).filter(j => (j.goles || 0) >= 3).forEach(j => {
+                    add('fa-solid fa-hat-wizard', `${j.goles >= 4 ? `${j.goles} goles` : 'Hat-trick'} de ${j.nombre} contra ${rival.nombre}`);
+                });
+            });
+        });
+    });
+    return items.slice(0, MAX_RECORDS);
+}
+
+// ---------- Modo nocturno ----------
+
+/** Minutos antes del primer partido del día en que la TV despierta. */
+export const DESPIERTA_ANTES_MIN = 60;
+/** Minutos después de la hora del último partido en que la TV se duerme (partido + margen). */
+export const DUERME_DESPUES_MIN = 120;
+
+const aMinutos = (hora) => {
+    const [h, m] = String(hora).split(':').map(Number);
+    return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : null;
+};
+
+/**
+ * true si a esta hora la cancha está cerrada: sin horarios hoy, antes de DESPIERTA_ANTES_MIN del
+ * primero o después de DUERME_DESPUES_MIN del último. [horasHoy]: ["HH:MM"] del esquema y la jornada.
+ */
+export function esHorarioNocturno(ahora, horasHoy) {
+    const mins = (horasHoy || []).map(aMinutos).filter(m => m != null);
+    if (!mins.length) return true;
+    const a = new Date(ahora);
+    const ya = a.getHours() * 60 + a.getMinutes();
+    return ya < Math.min(...mins) - DESPIERTA_ANTES_MIN || ya > Math.max(...mins) + DUERME_DESPUES_MIN;
+}
+
+/**
+ * Siguiente apertura según el esquema de horarios ({ Lunes: ['15:00', …] }): hoy si todavía no
+ * abre, si no el siguiente día con horarios. { dia, hora, hoy } o null.
+ */
+export function proximaApertura(ahora, esquema, dias) {
+    const a = new Date(ahora);
+    const ya = a.getHours() * 60 + a.getMinutes();
+    // dias: nombres de domingo a sábado (como Date.getDay)
+    for (let i = 0; i < 7; i++) {
+        const dia = dias[(a.getDay() + i) % 7];
+        const mins = (esquema[dia] || []).map(aMinutos).filter(m => m != null);
+        if (!mins.length) continue;
+        const primero = Math.min(...mins);
+        if (i === 0 && primero - DESPIERTA_ANTES_MIN <= ya) continue;
+        const hora = `${String(Math.floor(primero / 60)).padStart(2, '0')}:${String(primero % 60).padStart(2, '0')}`;
+        return { dia, hora, hoy: i === 0 };
+    }
+    return null;
+}
+
+// ---------- Actualización automática ----------
+
+/** Cada cuánto la TV revisa si hay una versión nueva publicada. */
+export const REVISAR_VERSION_MS = 5 * 60 * 1000;
+
+/** Firma corta de un texto (djb2) para saber si un archivo cambió. */
+export function firmaDeTexto(texto) {
+    let h = 5381;
+    for (let i = 0; i < texto.length; i++) h = ((h << 5) + h + texto.charCodeAt(i)) | 0;
+    return (h >>> 0).toString(36);
+}
