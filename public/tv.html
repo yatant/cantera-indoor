@@ -27,14 +27,14 @@
     .tv-brand .mark { width: 3.6vw; height: 3.6vw; flex: none; display: block; object-fit: contain; }
     .tv-brand span { color: #f87171; }
     .tv-der { display: flex; align-items: center; gap: 2vw; }
-    .tv-patro { display: grid; place-items: center; height: 5.4vh; min-width: 8vw; max-width: 14vw; padding: .5vh .8vw; border-radius: .8vw; background: #fff; animation: patro-in .6s ease; }
-    .tv-patro img { max-height: 100%; max-width: 100%; object-fit: contain; }
+    .tv-patro { display: flex; align-items: center; justify-content: center; overflow: hidden; box-sizing: border-box; height: 5.4vh; min-width: 8vw; max-width: 14vw; padding: .5vh .8vw; border-radius: .8vw; background: #fff; animation: patro-in .6s ease; }
+    .tv-patro img { display: block; max-height: 100%; max-width: 100%; width: auto; height: auto; object-fit: contain; }
     @keyframes patro-in { from { opacity: 0; transform: translateY(-.6vh); } to { opacity: 1; transform: none; } }
     .patros { margin-top: 4vh; }
     .patros small { display: block; color: #737373; font-size: 1.1vw; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; margin-bottom: 1.4vh; }
     .patros .fila { display: flex; flex-wrap: wrap; gap: 1.2vw; }
-    .patros .lg { display: grid; place-items: center; width: 9vw; height: 9vh; padding: 1vh .8vw; border-radius: .8vw; background: #fff; }
-    .patros .lg img { max-width: 100%; max-height: 100%; object-fit: contain; }
+    .patros .lg { display: flex; align-items: center; justify-content: center; overflow: hidden; box-sizing: border-box; width: 9vw; height: 9vh; padding: 1vh .8vw; border-radius: .8vw; background: #fff; }
+    .patros .lg img { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
     .tv-clock { font-family: var(--display); font-weight: 800; font-size: 2.4vw; color: #d4d4d4; font-variant-numeric: tabular-nums; }
     .tv-live { display: inline-flex; align-items: center; gap: .8vw; padding: .6vh 1.2vw; border-radius: 999px; background: rgba(244, 63, 94, .16); color: #fda4af; font-weight: 800; font-size: 1.2vw; letter-spacing: .14em; text-transform: uppercase; }
     .tv-live .live-dot { width: .8vw; height: .8vw; background: #fb7185; }
