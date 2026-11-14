@@ -4,7 +4,7 @@ import { ref, onValue } from "https://www.gstatic.com/firebasejs/12.19.0/firebas
 import { obtenerIdSemana, diaDeHoy, iniciales } from './public-index/utils.js';
 import { golesDe, ganadorDe } from './public-index/stats-engine.js';
 import { CANCHAS, canchaDe, canchaDeTorneo, jornadaId, enVivoId } from './public-index/canchas.js';
-import { RUTA_PATROCINADORES, ROTACION_MS, patrocinadoresDe, activos as patrocinadoresActivos, patrocinadorEnTurno } from './public-index/patrocinadores.js';
+import { RUTA_PATROCINADORES, patrocinadoresDe, activos as patrocinadoresActivos } from './public-index/patrocinadores.js';
 import {
     PROMOS, FILAS_TABLA, ANTI_QUEMADO_MS, FALTAS_AVISO,
     minutosPara, textoCuentaRegresiva, tablaConMovimiento, figurasDeTorneo, laminasDeEspera, torneoPorNombre,
@@ -78,7 +78,6 @@ createApp({
             sonido: false,          // el navegador solo permite audio después de un toque o clic
             eligiendoCancha: false,
             patrocinadores: [],     // activos, en el orden del admin (publico/patrocinadores)
-            rotacion: Date.now(),   // cambia cada ROTACION_MS para rotar el logo de la barra
             logosRotos: {},         // id → true si su imagen no cargó
             otras: {},              // canchaId → marcador en vivo de las demás canchas
             linea: [],              // eventos del partido en vivo (línea de tiempo)
@@ -129,7 +128,6 @@ createApp({
             onSnapshot(doc(db, ...RUTA_PATROCINADORES), snap => {
                 state.patrocinadores = patrocinadoresActivos(patrocinadoresDe(snap.data()));
             }, e => console.error("Patrocinadores:", e));
-            setInterval(() => { state.rotacion = Date.now(); }, ROTACION_MS);
 
             const tic = () => {
                 state.ahora = Date.now();
@@ -416,8 +414,6 @@ createApp({
 
         // ---------- Patrocinadores ----------
         const logosVisibles = computed(() => state.patrocinadores.filter(p => !state.logosRotos[p.id]));
-        /** Logo de la barra superior: rota entre los patrocinadores cada pocos segundos. */
-        const patrocinador = computed(() => patrocinadorEnTurno(logosVisibles.value, state.rotacion));
         const logoRoto = (id) => { state.logosRotos = { ...state.logosRotos, [id]: true }; };
 
         // ---------- Carrusel de espera ----------
@@ -473,7 +469,7 @@ createApp({
 
         return {
             ...toRefs(state), cancha: CANCHA, canchas: CANCHAS, cambiarCancha, estado, faltas, ordenados, anotadores,
-            proximos, ultimos, diaHoy, iniciales, pantallaCompleta, activarSonido, logosVisibles, patrocinador, logoRoto,
+            proximos, ultimos, diaHoy, iniciales, pantallaCompleta, activarSonido, logosVisibles, logoRoto,
             laminas, lamina, torneoLamina, tablaLamina, figurasLamina, patrocinadorLamina, promo, host,
             marquesina, duracionMarquesina, textoEvento, iconoEvento, FALTAS_AVISO,
         };

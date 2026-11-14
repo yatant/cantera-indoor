@@ -78,7 +78,7 @@ Definidas en `public/js/public-index/canchas.js` y `CanteraAndroid/…/data/Canc
 - Ficha de cada jugador con enlace propio `/jugador/{id}` (el hosting reescribe todo a `index.html`): estadísticas, torneos con títulos y MVP, y todos sus partidos (`historialJugador` en `stats-engine.js`). Los enlaces viejos `?s=jugadores&j={id}` siguen sirviendo.
 - **Mi equipo**: cada visitante elige un equipo (se guarda en `localStorage`, sin cuenta) y la portada muestra primero su próximo partido, su lugar en la tabla y su último resultado.
 - **Calendario de Mi equipo** (`public-index/calendario.js`): descarga un `.ics` con sus partidos pendientes de esta semana y la siguiente (aviso 1 hora antes, UID fijo por semana y horario). Usa la jornada que ya está cargada; solo lee la que falte (0 a 2 lecturas, al tocar el botón).
-- **Patrocinadores** (`public-index/patrocinadores.js`): logos al pie de la web y en la TV (rotan en la barra de arriba y en la marquesina; en el carrusel de espera sale uno grande por vuelta con su nombre). Un solo documento, `publico/patrocinadores`; la web lo guarda en el navegador y lo pide de nuevo cada 6 horas, la TV lo escucha. El admin los da de alta en Cuenta → Patrocinadores (app y web).
+- **Patrocinadores** (`public-index/patrocinadores.js`): logos al pie de la web y en la TV (en la marquesina; en el carrusel de espera sale uno grande por vuelta con su nombre). Un solo documento, `publico/patrocinadores`; la web lo guarda en el navegador y lo pide de nuevo cada 6 horas, la TV lo escucha. El admin los da de alta en Cuenta → Patrocinadores (app y web).
 - PWA con service worker (`public/sw.js`) y caché offline de Firestore.
 
 ### Punto de venta (POS)

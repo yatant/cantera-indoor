@@ -45,9 +45,6 @@
     .tv-brand .mark { width: 3.6vw; height: 3.6vw; flex: none; display: block; object-fit: contain; }
     .tv-brand span { color: #f87171; }
     .tv-der { display: flex; align-items: center; gap: 2vw; }
-    .tv-patro { display: flex; align-items: center; justify-content: center; overflow: hidden; box-sizing: border-box; height: 12vh; min-width: 12vh; max-width: 24vw; padding: .5vh .6vw; border-radius: 1vw; margin: -1.2vh 0; background: #fff; animation: patro-in .6s ease; }
-    .tv-patro img { display: block; max-height: 100%; max-width: 100%; width: auto; height: auto; object-fit: contain; }
-    @keyframes patro-in { from { opacity: 0; transform: translateY(-.6vh); } to { opacity: 1; transform: none; } }
     .tv-clock { font-family: var(--display); font-weight: 800; font-size: 2.4vw; color: #d4d4d4; font-variant-numeric: tabular-nums; }
     .tv-live { display: inline-flex; align-items: center; gap: .8vw; padding: .6vh 1.2vw; border-radius: 999px; background: rgba(244, 63, 94, .16); color: #fda4af; font-weight: 800; font-size: 1.2vw; letter-spacing: .14em; text-transform: uppercase; }
     .tv-live .live-dot { width: .8vw; height: .8vw; background: #fb7185; }
@@ -284,7 +281,6 @@
       <div class="tv-brand"><img class="mark" src="/icons/logo.svg" alt="La Cantera Indoor">Cantera <span>Indoor</span><button class="tv-cancha" title="Cambiar la cancha de esta TV" @click.stop="eligiendoCancha = true" @dblclick.stop>{{ cancha.nombre }}<i class="fa-solid fa-chevron-down"></i></button></div>
       <span v-if="estado === 'live'" class="tv-live"><span class="live-dot"></span> En vivo · {{ partido.torneo }}</span>
       <div class="tv-der">
-        <div v-if="patrocinador && !(estado === 'waiting' && lamina?.tipo === 'patrocinador')" :key="patrocinador.id" class="tv-patro"><img :src="patrocinador.imagenUrl" :alt="patrocinador.nombre" referrerpolicy="no-referrer" @error="logoRoto(patrocinador.id)"></div>
         <div class="tv-clock">{{ reloj }}</div>
       </div>
     </header>
