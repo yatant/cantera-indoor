@@ -229,8 +229,8 @@
     @keyframes correr { to { transform: translateX(-50%); } }
     .mq-item { display: inline-flex; align-items: center; gap: .8vw; margin-right: 4vw; font-size: 1.7vw; font-weight: 800; text-transform: uppercase; color: #e5e5e5; }
     .mq-item i { color: #737373; font-size: .8em; }
-    .mq-item.vivo i { color: #fb7185; animation: parpadeoPunto 1.2s ease-in-out infinite; }
-    .mq-item.vivo { color: #fff; }
+    .mq-item.mq-vivo i { color: #fb7185; animation: parpadeoPunto 1.2s ease-in-out infinite; }
+    .mq-item.mq-vivo { color: #fff; }
     @keyframes parpadeoPunto { 50% { opacity: .25; } }
     .mq-item .mq-logo { box-sizing: border-box; height: 5.4vh; padding: .4vh .5vw; border-radius: .5vw; background: #fff; display: inline-flex; align-items: center; }
     .mq-item .mq-logo img { height: 100%; width: auto; max-width: 9vw; display: block; object-fit: contain; }
@@ -483,7 +483,7 @@
       <div class="mq-vent">
         <div class="mq-pista" :key="marquesina.map(m => m.texto).join('|')" :style="{ animationDuration: duracionMarquesina }">
           <template v-for="copia in 2" :key="copia">
-            <span v-for="m in marquesina" :key="copia + m.tipo + m.texto" class="mq-item" :class="m.tipo">
+            <span v-for="m in marquesina" :key="copia + m.tipo + m.texto" class="mq-item" :class="'mq-' + m.tipo">
               <span v-if="m.imagenUrl" class="mq-logo"><img :src="m.imagenUrl" :alt="m.texto" referrerpolicy="no-referrer"></span>
               <i v-else :class="m.icono"></i>{{ m.texto }}
             </span>
