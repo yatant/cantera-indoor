@@ -27,14 +27,17 @@
     .tv-brand .mark { width: 3.6vw; height: 3.6vw; flex: none; display: block; object-fit: contain; }
     .tv-brand span { color: #f87171; }
     .tv-der { display: flex; align-items: center; gap: 2vw; }
-    .tv-patro { display: flex; align-items: center; justify-content: center; overflow: hidden; box-sizing: border-box; height: 5.4vh; min-width: 8vw; max-width: 14vw; padding: .5vh .8vw; border-radius: .8vw; background: #fff; animation: patro-in .6s ease; }
+    .tv-patro { display: flex; align-items: center; justify-content: center; overflow: hidden; box-sizing: border-box; height: 12vh; min-width: 12vh; max-width: 24vw; padding: .5vh .6vw; border-radius: 1vw; margin: -1.2vh 0; background: #fff; animation: patro-in .6s ease; }
     .tv-patro img { display: block; max-height: 100%; max-width: 100%; width: auto; height: auto; object-fit: contain; }
     @keyframes patro-in { from { opacity: 0; transform: translateY(-.6vh); } to { opacity: 1; transform: none; } }
     .patros { margin-top: 4vh; }
     .patros small { display: block; color: #737373; font-size: 1.1vw; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; margin-bottom: 1.4vh; }
-    .patros .fila { display: flex; flex-wrap: wrap; gap: 1.2vw; }
-    .patros .lg { display: flex; align-items: center; justify-content: center; overflow: hidden; box-sizing: border-box; width: 9vw; height: 9vh; padding: 1vh .8vw; border-radius: .8vw; background: #fff; }
-    .patros .lg img { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
+    .patros .destacado { display: flex; align-items: center; justify-content: center; overflow: hidden; box-sizing: border-box; width: 30vw; height: 26vh; padding: 1.6vh 1.4vw; border-radius: 1.4vw; background: #fff; box-shadow: 0 1.5vh 4vh rgba(0, 0, 0, .45); animation: patro-in .6s ease; }
+    .patros .destacado img { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
+    .patros .patro-nombre { margin-top: 1.4vh; font-family: var(--display); font-weight: 800; font-style: italic; text-transform: uppercase; font-size: 2vw; color: #e5e5e5; }
+    .patros .puntos { display: flex; gap: .6vw; margin-top: 1.2vh; }
+    .patros .puntos i { width: .7vw; height: .7vw; border-radius: 50%; background: #404040; }
+    .patros .puntos i.on { background: #f87171; }
     .tv-clock { font-family: var(--display); font-weight: 800; font-size: 2.4vw; color: #d4d4d4; font-variant-numeric: tabular-nums; }
     .tv-live { display: inline-flex; align-items: center; gap: .8vw; padding: .6vh 1.2vw; border-radius: 999px; background: rgba(244, 63, 94, .16); color: #fda4af; font-weight: 800; font-size: 1.2vw; letter-spacing: .14em; text-transform: uppercase; }
     .tv-live .live-dot { width: .8vw; height: .8vw; background: #fb7185; }
@@ -222,9 +225,11 @@
     <div>
       <h1>Bienvenidos a <span>Cantera Indoor</span></h1>
       <p>El marcador aparecerá aquí automáticamente cuando empiece el siguiente partido.</p>
-      <div v-if="logosVisibles.length" class="patros">
+      <div v-if="patrocinador" class="patros">
         <small>Gracias a nuestros patrocinadores</small>
-        <div class="fila"><div v-for="p in logosVisibles" :key="p.id" class="lg"><img :src="p.imagenUrl" :alt="p.nombre" referrerpolicy="no-referrer" @error="logoRoto(p.id)"></div></div>
+        <div :key="patrocinador.id" class="destacado"><img :src="patrocinador.imagenUrl" :alt="patrocinador.nombre" referrerpolicy="no-referrer" @error="logoRoto(patrocinador.id)"></div>
+        <div class="patro-nombre">{{ patrocinador.nombre }}</div>
+        <div v-if="logosVisibles.length > 1" class="puntos"><i v-for="p in logosVisibles" :key="p.id" :class="{ on: p.id === patrocinador.id }"></i></div>
       </div>
     </div>
     <div class="cols">
