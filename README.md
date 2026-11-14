@@ -63,6 +63,14 @@ Definidas en `public/js/public-index/canchas.js` y `CanteraAndroid/…/data/Canc
 - El árbitro lleva goles, faltas y asistencia desde la sección **Partidos**.
 - Se publica en **Realtime Database** `en_vivo/{partido|mini6|f7}` (no en Firestore: no cobra por lectura); la TV (`/tv`) y el banner "En vivo" de la web lo leen en tiempo real. Reglas en [`database.rules.json`](database.rules.json): lectura pública, escribe cualquier usuario con sesión de la app.
 
+### Pantalla de TV (`/tv`)
+- Lógica pura en `public-index/tv-pantalla.js` (pruebas en `scripts/tv-pantalla.test.mjs`); la TV solo existe en la web, sin espejo en la app.
+- **En vivo:** marcador, línea del partido (goles, tarjetas y 6.ª falta, sin minuto; se guarda en `localStorage` para no perder el orden al recargar; si la TV se abre a medio partido se arma con lo que ya trae el marcador) y plantillas.
+- **Final:** ganador con confeti, anotadores de cada equipo y MVP. Al volver a la espera, el carrusel abre con la tabla del torneo de ese partido.
+- **Espera:** carrusel de láminas (próximos con cuenta regresiva, tabla con movimientos del último partido de hoy, figuras —goleadores y MVP—, últimos resultados, patrocinador y promo). Las promos son fijas (`PROMOS` en `tv-pantalla.js`).
+- **Marquesina** inferior: otras canchas en vivo (escucha `en_vivo` de las tres canchas), siguiente partido, resultados y patrocinadores. No suma lecturas de Firestore: usa los torneos, la jornada y los patrocinadores que la TV ya escuchaba.
+- Fondo con movimiento lento y anti-quemado (el contenido se mueve unos píxeles cada 2 min).
+
 ### Web pública
 - Torneos activos: tabla, resultados, goleadores, plantillas, liguilla e historial.
 - Jornada de la semana y semanas anteriores; líderes de jugadores.
@@ -70,7 +78,7 @@ Definidas en `public/js/public-index/canchas.js` y `CanteraAndroid/…/data/Canc
 - Ficha de cada jugador con enlace propio `/jugador/{id}` (el hosting reescribe todo a `index.html`): estadísticas, torneos con títulos y MVP, y todos sus partidos (`historialJugador` en `stats-engine.js`). Los enlaces viejos `?s=jugadores&j={id}` siguen sirviendo.
 - **Mi equipo**: cada visitante elige un equipo (se guarda en `localStorage`, sin cuenta) y la portada muestra primero su próximo partido, su lugar en la tabla y su último resultado.
 - **Calendario de Mi equipo** (`public-index/calendario.js`): descarga un `.ics` con sus partidos pendientes de esta semana y la siguiente (aviso 1 hora antes, UID fijo por semana y horario). Usa la jornada que ya está cargada; solo lee la que falte (0 a 2 lecturas, al tocar el botón).
-- **Patrocinadores** (`public-index/patrocinadores.js`): logos al pie de la web y en la TV (rotan en la barra durante el partido; en la pantalla de espera sale uno grande a la vez con su nombre). Un solo documento, `publico/patrocinadores`; la web lo guarda en el navegador y lo pide de nuevo cada 6 horas, la TV lo escucha. El admin los da de alta en Cuenta → Patrocinadores (app y web).
+- **Patrocinadores** (`public-index/patrocinadores.js`): logos al pie de la web y en la TV (rotan en la barra de arriba y en la marquesina; en el carrusel de espera sale uno grande por vuelta con su nombre). Un solo documento, `publico/patrocinadores`; la web lo guarda en el navegador y lo pide de nuevo cada 6 horas, la TV lo escucha. El admin los da de alta en Cuenta → Patrocinadores (app y web).
 - PWA con service worker (`public/sw.js`) y caché offline de Firestore.
 
 ### Punto de venta (POS)
@@ -140,7 +148,7 @@ cantera/
 │       ├── firebase-config.js   ← configuración web de Firebase
 │       ├── public-app.js        ← app Vue de la web pública
 │       ├── tv.js                ← app Vue de la TV
-│       ├── public-index/        ← canchas, estadísticas, utilidades, imagen de resultado
+│       ├── public-index/        ← canchas, estadísticas, utilidades, imagen de resultado, lógica de la TV
 │       └── pos/                 ← app, datos y resúmenes del POS
 └── CanteraAndroid/           ← app admin (ver su README)
     └── app/src/

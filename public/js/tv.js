@@ -5,8 +5,14 @@ import { obtenerIdSemana, diaDeHoy, iniciales } from './public-index/utils.js';
 import { golesDe, ganadorDe } from './public-index/stats-engine.js';
 import { CANCHAS, canchaDe, canchaDeTorneo, jornadaId, enVivoId } from './public-index/canchas.js';
 import { RUTA_PATROCINADORES, ROTACION_MS, patrocinadoresDe, activos as patrocinadoresActivos, patrocinadorEnTurno } from './public-index/patrocinadores.js';
+import {
+    PROMOS, FILAS_TABLA, ANTI_QUEMADO_MS, FALTAS_AVISO,
+    minutosPara, textoCuentaRegresiva, tablaConMovimiento, figurasDeTorneo, laminasDeEspera, torneoPorNombre,
+    eventosNuevos, eventosIniciales, textoEvento, agregarEventos, claveDePartido, faltasDe,
+    goleadoresDelPartido, itemsMarquesina,
+} from './public-index/tv-pantalla.js';
 
-const { createApp, reactive, computed, onMounted, toRefs } = Vue;
+const { createApp, reactive, computed, onMounted, toRefs, watch } = Vue;
 
 /**
  * Pantalla de una cancha: tv?cancha=rapido, tv?cancha=mini6 o tv?cancha=f7 (una TV por cancha).
@@ -14,17 +20,22 @@ const { createApp, reactive, computed, onMounted, toRefs } = Vue;
  * así cada TV se configura una sola vez desde el selector en pantalla o con las teclas 1, 2 y 3.
  * La app Android publica el marcador en Realtime Database `en_vivo/{partido|mini6|f7}`:
  * { status: 'live' | 'finished', torneo, local: { nombre, goles, jugadores[] }, visitor: {…}, winner, desempate, mvp: { nombre, equipo }, actualizado }
+ *
+ * Sin partido, la pantalla de espera es un carrusel (próximos, tabla y figuras de cada torneo,
+ * resultados, patrocinador y promo). Abajo corre una marquesina con las otras canchas en vivo.
  */
 const CLAVE_CANCHA = 'tvCancha';
-const leerCancha = () => { try { return localStorage.getItem(CLAVE_CANCHA); } catch { return null; } };
-const guardarCancha = (id) => { try { localStorage.setItem(CLAVE_CANCHA, id); } catch { /* sin almacenamiento */ } };
+const CLAVE_LINEA = 'tvLinea';
+const leer = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } };
 const urlDeCancha = (id) => `${location.pathname}?cancha=${id}`;
 
-const CANCHA = canchaDe(new URLSearchParams(location.search).get('cancha') ?? leerCancha());
-guardarCancha(CANCHA.id);
+const CANCHA = canchaDe(new URLSearchParams(location.search).get('cancha') ?? leer(CLAVE_CANCHA));
+guardar(CLAVE_CANCHA, CANCHA.id);
 // La dirección siempre muestra la cancha, para poder copiarla o guardarla como favorito en esa TV
 history.replaceState(null, '', urlDeCancha(CANCHA.id) + location.hash);
 document.title = `Cantera Indoor TV · ${CANCHA.nombre}`;
+const OTRAS_CANCHAS = CANCHAS.filter(c => c.id !== CANCHA.id);
 const VIVO_CADUCA_MS = 3 * 60 * 60 * 1000;
 /**
  * La app borra el resultado final 20 s después de mostrarlo; si se cerró antes de borrarlo,
@@ -32,6 +43,24 @@ const VIVO_CADUCA_MS = 3 * 60 * 60 * 1000;
  */
 const FINAL_CADUCA_MS = 90 * 1000;
 const DURACION_GOL = 4500;
+const COLORES_CONFETI = ['#ef4444', '#f87171', '#fbbf24', '#ffffff', '#0ea5e9', '#d946ef', '#4ade80'];
+
+/** Un marcador en vivo caducado (la app se cerró sin limpiarlo) cuenta como sin partido. */
+function estadoDe(p, ahora) {
+    if (!p) return 'waiting';
+    const edad = p.actualizado ? ahora - new Date(p.actualizado) : 0;
+    if (p.status === 'live') return edad > VIVO_CADUCA_MS ? 'waiting' : 'live';
+    if (p.status === 'finished') return edad > FINAL_CADUCA_MS ? 'waiting' : 'finished';
+    return 'waiting';
+}
+
+/** Línea de tiempo guardada en esta TV, para no perder el orden si se recarga a medio partido. */
+function lineaGuardada(clave) {
+    try {
+        const g = JSON.parse(leer(CLAVE_LINEA) || 'null');
+        return g?.clave === clave && Array.isArray(g.eventos) ? g.eventos : null;
+    } catch { return null; }
+}
 
 createApp({
     setup() {
@@ -51,20 +80,20 @@ createApp({
             patrocinadores: [],     // activos, en el orden del admin (publico/patrocinadores)
             rotacion: Date.now(),   // cambia cada ROTACION_MS para rotar el logo de la barra
             logosRotos: {},         // id → true si su imagen no cargó
+            otras: {},              // canchaId → marcador en vivo de las demás canchas
+            linea: [],              // eventos del partido en vivo (línea de tiempo)
+            alertaFaltas: null,     // 'local' | 'visitor' mientras parpadea su marcador de faltas
+            iLamina: 0,             // lámina del carrusel de espera
+            pasada: 0,              // vueltas completas del carrusel (rota patrocinador y promo)
+            confeti: [],
+            desplazamiento: { x: 0, y: 0 },
         });
 
         let anterior = null;
         const colaGoles = [];
         let mostrandoGol = false;
 
-        const estado = computed(() => {
-            const p = state.partido;
-            if (!p) return 'waiting';
-            const edad = p.actualizado ? state.ahora - new Date(p.actualizado) : 0;
-            if (p.status === 'live') return edad > VIVO_CADUCA_MS ? 'waiting' : 'live';
-            if (p.status === 'finished') return edad > FINAL_CADUCA_MS ? 'waiting' : 'finished';
-            return 'waiting';
-        });
+        const estado = computed(() => estadoDe(state.partido, state.ahora));
 
         onMounted(() => {
             // Sin conexión = Realtime Database perdió la conexión (.info/connected). Al abrir vale false
@@ -75,15 +104,16 @@ createApp({
                 else if (conectadaAntes) state.sinConexion = true;
             });
             onValue(ref(rtdb, `en_vivo/${enVivoId(CANCHA.id)}`), snap => {
-                const data = snap.val() || null;
-                if (data?.status === 'live' && anterior?.status === 'live' && mismoPartido(data, anterior)) {
-                    detectarEventos(data, anterior);
-                }
-                anterior = data ? JSON.parse(JSON.stringify(data)) : null;
-                state.partido = data;
+                recibirMarcador(snap.val() || null);
             }, e => {
                 console.error("Marcador en vivo:", e);
                 state.sinConexion = true;
+            });
+            // Las otras canchas, para la marquesina (Realtime Database no cobra por lectura)
+            OTRAS_CANCHAS.forEach(c => {
+                onValue(ref(rtdb, `en_vivo/${enVivoId(c.id)}`), snap => {
+                    state.otras = { ...state.otras, [c.id]: snap.val() || null };
+                }, e => console.error("Marcador de otra cancha:", e));
             });
 
             onSnapshot(doc(db, "jornadas_semanales", jornadaId(obtenerIdSemana(), CANCHA.id)), snap => {
@@ -112,10 +142,46 @@ createApp({
             document.addEventListener('fullscreenchange', () => { state.esPantallaCompleta = !!document.fullscreenElement; });
             document.addEventListener('keydown', teclaCancha);
 
+            // Anti-quemado: el contenido se mueve unos píxeles cada pocos minutos
+            setInterval(() => {
+                const r = () => Math.round((Math.random() * 2 - 1) * 8);
+                state.desplazamiento = { x: r(), y: r() };
+            }, ANTI_QUEMADO_MS);
+
+            programarLamina();
             mantenerEncendida();
             // El bloqueo se pierde al cambiar de pestaña o minimizar; se pide de nuevo al volver
             document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') mantenerEncendida(); });
         });
+
+        // ---------- Marcador en vivo y línea de tiempo ----------
+
+        /** Cada evento lleva un número para animar solo los nuevos en la línea de tiempo. */
+        const numerar = (linea, eventos) => {
+            let n = linea.at(-1)?.n ?? 0;
+            return eventos.map(e => ({ ...e, n: ++n }));
+        };
+
+        function recibirMarcador(data) {
+            if (data?.status === 'live') {
+                const clave = claveDePartido(data);
+                const seguido = anterior?.status === 'live' && mismoPartido(data, anterior);
+                if (seguido) {
+                    const nuevos = eventosNuevos(data, anterior);
+                    if (nuevos.length) {
+                        state.linea = agregarEventos(state.linea, numerar(state.linea, nuevos));
+                        guardar(CLAVE_LINEA, JSON.stringify({ clave, eventos: state.linea }));
+                        anunciar(nuevos);
+                    }
+                } else {
+                    // Partido nuevo, o la TV se abrió a medio partido
+                    state.linea = lineaGuardada(clave) ?? agregarEventos([], numerar([], eventosIniciales(data)));
+                    guardar(CLAVE_LINEA, JSON.stringify({ clave, eventos: state.linea }));
+                }
+            }
+            anterior = data ? JSON.parse(JSON.stringify(data)) : null;
+            state.partido = data;
+        }
 
         // ---------- Cancha de esta TV ----------
 
@@ -123,7 +189,7 @@ createApp({
         function cambiarCancha(id) {
             state.eligiendoCancha = false;
             if (id === CANCHA.id) return;
-            guardarCancha(id);
+            guardar(CLAVE_CANCHA, id);
             // Se recarga para dejar de escuchar el marcador, la jornada y los torneos de la cancha anterior
             location.href = urlDeCancha(id);
         }
@@ -186,34 +252,38 @@ createApp({
             nota(523, 0.42, 0.9, 0.15, 'sawtooth');
         }
 
-        /** Silbato corto para tarjetas. */
+        /** Silbato corto para tarjetas y la sexta falta. */
         function sonarTarjeta() {
             if (!state.sonido || !audio) return;
             nota(2100, 0, 0.18, 0.12, 'square');
             nota(2100, 0.24, 0.35, 0.12, 'square');
         }
 
+        /** Acordes de cierre para el resultado final. */
+        function sonarFinal() {
+            if (!state.sonido || !audio) return;
+            [392, 523, 659, 784].forEach((f, i) => nota(f, i * 0.18, 0.5, 0.2));
+            nota(1047, 0.8, 1.4, 0.25);
+        }
+
         const mismoPartido = (a, b) =>
             (a.partidoKey && a.partidoKey === b.partidoKey) ||
             (a.local?.nombre === b.local?.nombre && a.visitor?.nombre === b.visitor?.nombre);
 
-        // ---------- Eventos: goles y tarjetas ----------
+        // ---------- Eventos: goles, tarjetas y faltas ----------
 
-        function detectarEventos(nuevo, viejo) {
-            ['local', 'visitor'].forEach(lado => {
-                const antes = Object.fromEntries((viejo[lado]?.jugadores || []).map(j => [j.jugadorId || j.nombre, j]));
-                let golesDeJugadores = 0;
-                (nuevo[lado]?.jugadores || []).forEach(j => {
-                    const prev = antes[j.jugadorId || j.nombre] || {};
-                    const g = (j.goles || 0) - (prev.goles || 0);
-                    for (let i = 0; i < g; i++) colaGoles.push({ lado, jugador: j.nombre, equipo: nuevo[lado].nombre });
-                    if (g > 0) golesDeJugadores += g;
-                    if ((j.rojas || 0) > (prev.rojas || 0)) avisar(`Roja · ${j.nombre}`, '#ef4444');
-                    else if ((j.amarillas || 0) > (prev.amarillas || 0)) avisar(`Amarilla · ${j.nombre}`, '#facc15');
-                });
-                // Por si el marcador sube sin un jugador identificado
-                const extra = (nuevo[lado]?.goles || 0) - (viejo[lado]?.goles || 0) - golesDeJugadores;
-                for (let i = 0; i < extra; i++) colaGoles.push({ lado, jugador: null, equipo: nuevo[lado].nombre });
+        let quitarAlertaFaltas = null;
+        function anunciar(eventos) {
+            eventos.forEach(e => {
+                if (e.tipo === 'gol') colaGoles.push(e);
+                else if (e.tipo === 'roja') avisar(textoEvento(e), '#ef4444');
+                else if (e.tipo === 'amarilla') avisar(textoEvento(e), '#facc15');
+                else if (e.tipo === 'faltas') {
+                    avisar(`${e.equipo} llegó a ${FALTAS_AVISO} faltas`, '#ef4444');
+                    state.alertaFaltas = e.lado;
+                    clearTimeout(quitarAlertaFaltas);
+                    quitarAlertaFaltas = setTimeout(() => { state.alertaFaltas = null; }, 6000);
+                }
             });
             siguienteGol();
         }
@@ -240,13 +310,47 @@ createApp({
             setTimeout(() => { state.avisos = state.avisos.filter(a => a.id !== id); }, 5000);
         }
 
+        // ---------- Resultado final ----------
+
+        /** Confeti en CSS: piezas con posición, color, giro y retraso al azar. */
+        function lanzarConfeti() {
+            state.confeti = Array.from({ length: 90 }, (_, i) => ({
+                id: i,
+                left: Math.random() * 100,
+                color: COLORES_CONFETI[i % COLORES_CONFETI.length],
+                delay: Math.random() * 2.5,
+                dur: 3.5 + Math.random() * 3,
+                giro: Math.round(Math.random() * 720 - 360),
+                ancho: 0.5 + Math.random() * 0.6,
+                deriva: Math.round(Math.random() * 16 - 8),
+            }));
+        }
+
+        watch(estado, (nuevo, viejo) => {
+            if (nuevo === 'finished') {
+                lanzarConfeti();
+                sonarFinal();
+            } else state.confeti = [];
+            // Al terminar un partido, el carrusel empieza por la tabla ya actualizada de su torneo
+            if (nuevo === 'waiting' && viejo !== 'waiting') {
+                const t = torneoPorNombre(state.torneos, anterior?.torneo || ultimoTorneo);
+                const i = t ? laminas.value.findIndex(l => l.id === 'tabla:' + t.id) : -1;
+                state.iLamina = Math.max(0, i);
+                programarLamina();
+            }
+        });
+        let ultimoTorneo = null;
+        watch(() => state.partido?.torneo, (t) => { if (t) ultimoTorneo = t; });
+
         // ---------- Helpers de la vista ----------
 
-        const faltas = (lado) => (state.partido?.[lado]?.jugadores || []).reduce((s, j) => s + (j.faltas || 0), 0);
+        const faltas = (lado) => faltasDe(state.partido, lado);
 
         /** Goleadores primero; expulsados al final. */
         const ordenados = (lado) => [...(state.partido?.[lado]?.jugadores || [])]
             .sort((a, b) => (a.rojas ? 1 : 0) - (b.rojas ? 1 : 0) || (b.goles || 0) - (a.goles || 0));
+
+        const anotadores = (lado) => goleadoresDelPartido(state.partido, lado);
 
         const diaHoy = diaDeHoy();
 
@@ -270,15 +374,16 @@ createApp({
                     return h * 60 + m >= minutos;
                 })
                 .sort((a, b) => a.hora.localeCompare(b.hora))
-                .slice(0, 3);
+                .slice(0, 4)
+                .map(p => ({ ...p, falta: esDomingo ? null : textoCuentaRegresiva(minutosPara(p.hora, ahora)) }));
         });
 
-        /** Los 3 partidos terminados más recientes de los torneos de esta cancha. */
+        /** Los 5 partidos terminados más recientes de los torneos de esta cancha. */
         const ultimos = computed(() =>
             state.torneos.flatMap(t => (t.games || []).map(g => ({ ...g, torneo: t.nombre })))
                 .filter(g => g.timestamp && g.local?.nombre && g.visitor?.nombre)
                 .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
-                .slice(0, 3)
+                .slice(0, 5)
                 .map(g => ({
                     key: g.timestamp + g.local.nombre,
                     local: g.local.nombre,
@@ -315,6 +420,62 @@ createApp({
         const patrocinador = computed(() => patrocinadorEnTurno(logosVisibles.value, state.rotacion));
         const logoRoto = (id) => { state.logosRotos = { ...state.logosRotos, [id]: true }; };
 
-        return { ...toRefs(state), cancha: CANCHA, canchas: CANCHAS, cambiarCancha, estado, faltas, ordenados, proximos, ultimos, diaHoy, iniciales, pantallaCompleta, activarSonido, logosVisibles, patrocinador, logoRoto };
+        // ---------- Carrusel de espera ----------
+
+        const laminas = computed(() => laminasDeEspera({
+            proximos: proximos.value, ultimos: ultimos.value, torneos: state.torneos,
+            patrocinadores: logosVisibles.value.length,
+        }));
+        const lamina = computed(() => laminas.value[state.iLamina % laminas.value.length]);
+        const torneoLamina = computed(() => state.torneos.find(t => t.id === lamina.value?.torneoId) || null);
+        const tablaLamina = computed(() => {
+            if (lamina.value?.tipo !== 'tabla' || !torneoLamina.value) return null;
+            const r = tablaConMovimiento(torneoLamina.value, state.ahora);
+            return { ...r, filas: r.filas.slice(0, FILAS_TABLA), mas: Math.max(0, r.filas.length - FILAS_TABLA) };
+        });
+        const figurasLamina = computed(() =>
+            lamina.value?.tipo === 'figuras' && torneoLamina.value ? figurasDeTorneo(torneoLamina.value) : null);
+        /** El patrocinador grande y la promo cambian en cada vuelta del carrusel. */
+        const patrocinadorLamina = computed(() => {
+            const l = logosVisibles.value;
+            return l.length ? l[state.pasada % l.length] : null;
+        });
+        const promo = computed(() => PROMOS[state.pasada % PROMOS.length]);
+        const host = location.host;
+
+        let temporizadorLamina = null;
+        function programarLamina() {
+            clearTimeout(temporizadorLamina);
+            temporizadorLamina = setTimeout(() => {
+                // Solo avanza en la pantalla de espera; en vivo se queda esperando
+                if (estado.value === 'waiting') {
+                    const n = laminas.value.length;
+                    const siguiente = (state.iLamina % n) + 1;
+                    if (siguiente >= n) state.pasada++;
+                    state.iLamina = siguiente % n;
+                }
+                programarLamina();
+            }, lamina.value?.dur || 12000);
+        }
+
+        // ---------- Marquesina ----------
+
+        const marquesina = computed(() => itemsMarquesina({
+            otras: OTRAS_CANCHAS.map(c => ({ cancha: c, partido: estadoDe(state.otras[c.id], state.ahora) === 'live' ? state.otras[c.id] : null })),
+            proximos: estado.value === 'waiting' ? [] : proximos.value,
+            ultimos: ultimos.value,
+            patrocinadores: logosVisibles.value,
+        }));
+        /** La velocidad no cambia con el largo: unos 9 s por elemento. */
+        const duracionMarquesina = computed(() => `${Math.max(20, marquesina.value.length * 9)}s`);
+
+        const iconoEvento = { gol: 'fa-solid fa-futbol', amarilla: 'tarjeta y', roja: 'tarjeta r', faltas: 'fa-solid fa-triangle-exclamation' };
+
+        return {
+            ...toRefs(state), cancha: CANCHA, canchas: CANCHAS, cambiarCancha, estado, faltas, ordenados, anotadores,
+            proximos, ultimos, diaHoy, iniciales, pantallaCompleta, activarSonido, logosVisibles, patrocinador, logoRoto,
+            laminas, lamina, torneoLamina, tablaLamina, figurasLamina, patrocinadorLamina, promo, host,
+            marquesina, duracionMarquesina, textoEvento, iconoEvento, FALTAS_AVISO,
+        };
     }
 }).mount('#app');

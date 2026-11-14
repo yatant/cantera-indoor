@@ -8,9 +8,9 @@
  *
  * Cambia VERSION para borrar las copias guardadas de versiones anteriores.
  */
-const VERSION = 'cantera-v9';
+const VERSION = 'cantera-v10';
 const ESENCIALES = ['/', '/css/cantera.css', '/js/public-app.js', '/js/tv.js', '/js/firebase-config.js',
-    '/js/public-index/utils.js', '/js/public-index/stats-engine.js', '/js/public-index/imagen-resultado.js', '/js/public-index/imagen-jugador.js', '/js/public-index/canchas.js', '/js/public-index/calendario.js', '/js/public-index/patrocinadores.js', '/manifest.webmanifest', '/icons/icono-192.png', '/icons/logo.svg'];
+    '/js/public-index/utils.js', '/js/public-index/stats-engine.js', '/js/public-index/imagen-resultado.js', '/js/public-index/imagen-jugador.js', '/js/public-index/canchas.js', '/js/public-index/calendario.js', '/js/public-index/patrocinadores.js', '/js/public-index/tv-pantalla.js', '/manifest.webmanifest', '/icons/icono-192.png', '/icons/logo.svg'];
 const EXTERNOS = ['unpkg.com', 'cdnjs.cloudflare.com', 'fonts.googleapis.com', 'fonts.gstatic.com', 'www.gstatic.com'];
 
 self.addEventListener('install', (e) => {
