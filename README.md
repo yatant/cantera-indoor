@@ -69,10 +69,13 @@ Definidas en `public/js/public-index/canchas.js` y `CanteraAndroid/…/data/Canc
 - Enlaces para compartir e imagen del resultado (`imagen-resultado.js`).
 - Ficha de cada jugador con enlace propio `/jugador/{id}` (el hosting reescribe todo a `index.html`): estadísticas, torneos con títulos y MVP, y todos sus partidos (`historialJugador` en `stats-engine.js`). Los enlaces viejos `?s=jugadores&j={id}` siguen sirviendo.
 - **Mi equipo**: cada visitante elige un equipo (se guarda en `localStorage`, sin cuenta) y la portada muestra primero su próximo partido, su lugar en la tabla y su último resultado.
+- **Calendario de Mi equipo** (`public-index/calendario.js`): descarga un `.ics` con sus partidos pendientes de esta semana y la siguiente (aviso 1 hora antes, UID fijo por semana y horario). Usa la jornada que ya está cargada; solo lee la que falte (0 a 2 lecturas, al tocar el botón).
+- **Patrocinadores** (`public-index/patrocinadores.js`): logos al pie de la web y en la TV (rotan en la barra durante el partido y salen todos en la pantalla de espera). Un solo documento, `publico/patrocinadores`; la web lo guarda en el navegador y lo pide de nuevo cada 6 horas, la TV lo escucha. El admin los da de alta en Cuenta → Patrocinadores (app y web).
 - PWA con service worker (`public/sw.js`) y caché offline de Firestore.
 
 ### Punto de venta (POS)
 - **Puntos de venta dinámicos** (Tienda → Puntos, admin): cada punto tiene su **propio stock** y su **caja**; los productos y precios se comparten. El cajero elige el punto al abrir su turno, las compras eligen a qué punto entran y en Inventario hay **traspasos** entre puntos. El stock de antes quedó en el punto **Principal**.
+- **Pedido sugerido** (Tienda → Compras, app y web): cuánto comprar de cada producto para cubrir N días según lo vendido el mes pasado y este, más el stock mínimo; crea la compra ya llena. 2 lecturas. Ver [POS.md](POS.md#pedido-sugerido).
 - **Catálogo de categorías**: al dar de alta un producto se elige la categoría de una lista; si no existe se escribe y queda guardada como disponible.
 - **Caja** en la app (cajero y admin), también sin conexión. Se cobra dentro de un **turno** y al cerrarlo se hace el **corte de caja**: el cajero cuenta el efectivo y la app le dice si cuadra con el fondo + ventas en efectivo. El admin ve los cortes en Tienda → Cortes.
 - **Cortesías** (Caja → Cortesía): lo que sale sin cobrarse (p. ej. lo que toma el jefe) con el **PIN de un admin**. Baja del inventario, no descuadra el corte, va a la bitácora y Estadísticas muestra su costo y quién autorizó. Cada admin crea su PIN en Cuenta. Ver [`POS.md`](POS.md#cortesías).
@@ -83,6 +86,7 @@ Definidas en `public/js/public-index/canchas.js` y `CanteraAndroid/…/data/Canc
 ### Cobros, rentas y resultados (app)
 - **Cuotas de equipos** (cajero y admin): cada torneo tiene inscripción y arbitraje por partido; la app calcula lo que debe cada equipo a partir de los partidos jugados y permite cobrar, mandar adeudos por WhatsApp y enviar el recibo.
 - **Rentas de cancha** por hora con fecha exacta: avisa y no deja apartar si choca con un partido de liga u otra renta; anticipo y resto como cobros. La Jornada también avisa si un partido cae encima de una renta, y el autogenerador se salta esos horarios.
+- **Ocupación** (Cobros → Ocupación, solo admin, app y web): horas usadas de cada cancha (liga, rentas y pádel) contra las de su horario, por día de la semana, e ingresos de rentas y pádel por hora rentada. Ver [COBROS.md](COBROS.md#ocupación-de-canchas-solo-admin).
 - **Pádel** (Cobros → Pádel, solo admin, app y web): rentas de 1 hora en las canchas Negra y Azul con nombre y teléfono; horario de lunes a domingo y precio en `padel_config/general`, apartados en un documento por mes (`padel_apartados/2026-11`).
 - Lo cobrado en efectivo con turno abierto **entra al corte de caja**.
 - **Estado de resultados** (Tienda → Resultados, admin, app y web): tienda + cuotas + rentas + escuelita − costo − gastos.
@@ -189,6 +193,7 @@ Detalles importantes:
 | `resumen/jugadores` | Todos los jugadores en 1 documento | Pública |
 | `usuarios/{uid}` | `email`, `nombre`, `rol`, `activo` | El propio usuario, admin |
 | `sistema/config` | Marca de que ya existe el primer admin | Pública |
+| `publico/patrocinadores` | Patrocinadores de la TV y la web: `lista` (`id`, `nombre`, `imagenUrl` https, `enlace`, `activo`), máximo 20 | Pública (escribe el admin) |
 | `pos_productos`, `pos_ventas`, `pos_resumen_diario`, `pos_resumen_mensual`, `pos_movimientos`, `pos_turnos`, `pos_gastos`, `pos_personal` | Punto de venta ([POS.md](POS.md)); cada producto lleva su stock por punto en `existencias.{puntoId}` | Admin (el cajero lee el catálogo, sus ventas y sus turnos) |
 | `pos_puntos/{id}`, `pos_config/categorias` | Puntos de venta (`nombre`, `activo`) y catálogo de categorías (`lista`) ([POS.md](POS.md#puntos-de-venta)) | Puntos: admin y cajero (escribe el admin). Categorías: admin |
 | `escuela_alumnos`, `escuela_pagos`, `escuela_config` | Escuelita ([ESCUELA.md](ESCUELA.md)) | Admin |

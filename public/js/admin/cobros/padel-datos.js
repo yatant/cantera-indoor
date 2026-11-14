@@ -3,11 +3,15 @@
 import { db, bitacora } from '../comun/firebase.js';
 import { configPadelDe, apartadosPadelDe, idApartadoPadel, mesPadelDe, limpiarTelefono, canchaPadelDe, DIAS_PADEL, DURACION_PADEL_MIN } from './padel-calc.js';
 import {
-    doc, onSnapshot, setDoc, runTransaction, writeBatch, deleteField, serverTimestamp,
+    doc, getDoc, onSnapshot, setDoc, runTransaction, writeBatch, deleteField, serverTimestamp,
 } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
 
 const configRef = doc(db, 'padel_config', 'general');
 const mesRef = (mes) => doc(db, 'padel_apartados', mes);
+
+/** Una sola lectura de la configuración y del mes (para Cobros → Ocupación). */
+export const leerConfigPadel = async () => { const s = await getDoc(configRef); return configPadelDe(s.exists() ? s.data() : null); };
+export const leerApartadosPadel = async (mes) => { const s = await getDoc(mesRef(mes)); return apartadosPadelDe(s.exists() ? s.data() : null); };
 
 export const escucharConfigPadel = (cb, onError) => onSnapshot(configRef, (s) => cb(configPadelDe(s.exists() ? s.data() : null)), onError);
 

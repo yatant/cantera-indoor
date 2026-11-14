@@ -459,6 +459,10 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
 
     // ---------- Jornada semanal ----------
 
+    /** Partidos de la jornada publicada de esa semana y cancha, leídos una vez (para Cobros → Ocupación). */
+    suspend fun leerJornada(semanaId: String, cancha: Cancha): Map<String, PartidoSemana> =
+        partidosSemanaFrom(jornadaRef(semanaId, cancha).get().await().data)
+
     fun jornada(semanaId: String, cancha: Cancha): Flow<Map<String, PartidoSemana>> = callbackFlow {
         val registration = jornadaRef(semanaId, cancha).addSnapshotListener { snap, error ->
             if (error != null) {

@@ -4,6 +4,7 @@ import { ref, onValue } from "https://www.gstatic.com/firebasejs/12.19.0/firebas
 import { obtenerIdSemana, diaDeHoy, iniciales } from './public-index/utils.js';
 import { golesDe, ganadorDe } from './public-index/stats-engine.js';
 import { CANCHAS, canchaDe, canchaDeTorneo, jornadaId, enVivoId } from './public-index/canchas.js';
+import { RUTA_PATROCINADORES, ROTACION_MS, patrocinadoresDe, activos as patrocinadoresActivos, patrocinadorEnTurno } from './public-index/patrocinadores.js';
 
 const { createApp, reactive, computed, onMounted, toRefs } = Vue;
 
@@ -47,6 +48,9 @@ createApp({
             ahora: Date.now(),
             sonido: false,          // el navegador solo permite audio después de un toque o clic
             eligiendoCancha: false,
+            patrocinadores: [],     // activos, en el orden del admin (publico/patrocinadores)
+            rotacion: Date.now(),   // cambia cada ROTACION_MS para rotar el logo de la barra
+            logosRotos: {},         // id → true si su imagen no cargó
         });
 
         let anterior = null;
@@ -90,6 +94,12 @@ createApp({
             onSnapshot(query(collection(db, "torneos"), where("status", "in", ["activo", "liguilla"])), snap => {
                 state.torneos = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(t => canchaDeTorneo(t) === CANCHA.id);
             }, e => console.error("Torneos:", e));
+
+            // Patrocinadores: 1 lectura al abrir y otra cada vez que el admin cambia la lista
+            onSnapshot(doc(db, ...RUTA_PATROCINADORES), snap => {
+                state.patrocinadores = patrocinadoresActivos(patrocinadoresDe(snap.data()));
+            }, e => console.error("Patrocinadores:", e));
+            setInterval(() => { state.rotacion = Date.now(); }, ROTACION_MS);
 
             const tic = () => {
                 state.ahora = Date.now();
@@ -299,6 +309,12 @@ createApp({
             else document.documentElement.requestFullscreen?.();
         };
 
-        return { ...toRefs(state), cancha: CANCHA, canchas: CANCHAS, cambiarCancha, estado, faltas, ordenados, proximos, ultimos, diaHoy, iniciales, pantallaCompleta, activarSonido };
+        // ---------- Patrocinadores ----------
+        const logosVisibles = computed(() => state.patrocinadores.filter(p => !state.logosRotos[p.id]));
+        /** Logo de la barra superior: rota entre los patrocinadores cada pocos segundos. */
+        const patrocinador = computed(() => patrocinadorEnTurno(logosVisibles.value, state.rotacion));
+        const logoRoto = (id) => { state.logosRotos = { ...state.logosRotos, [id]: true }; };
+
+        return { ...toRefs(state), cancha: CANCHA, canchas: CANCHAS, cambiarCancha, estado, faltas, ordenados, proximos, ultimos, diaHoy, iniciales, pantallaCompleta, activarSonido, logosVisibles, patrocinador, logoRoto };
     }
 }).mount('#app');

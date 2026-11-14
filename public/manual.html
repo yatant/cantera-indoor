@@ -586,6 +586,7 @@
         <ul>
           <li><span class="ui">Proveedores</span>: da de alta a quien te surte (refrescos, botanas, dulces…) con su contacto, teléfono, RFC (opcional) y <b>días de crédito</b>. Al tocarlo ves cuánto se le debe. No se borran: se desactivan.</li>
           <li><span class="ui">Compras → Nueva compra</span>: elige el proveedor, la fecha, el folio de la nota o factura y, si hay varios, <b>a qué punto de venta entra</b> la mercancía. Busca o escanea cada producto y pon las piezas y el <b>costo por pieza</b>. Al registrarla <b>sube el stock</b> y se actualiza el costo de cada producto (así la ganancia sale bien).</li>
+          <li><span class="ui">Pedido sugerido</span>: la app calcula qué comprar según lo que se vendió el mes pasado y este, para que alcance los <b>días que pongas</b> (14 si no cambias nada), más el <b>stock mínimo</b> de cada punto de venta. Elige el proveedor para ver primero lo que le compraste la última vez. Cada producto dice cuánto hay, para cuántos días alcanza y cuánto se vende al día. Palomea lo que vas a pedir, ajusta las piezas y toca <span class="ui">Crear compra con esto</span>: se abre la nueva compra ya llena para revisarla y registrarla. Con varios puntos se calcula con el stock de todos; después traspasa en Inventario.</li>
           <li><b>De contado</b>: elige cómo se pagó. Si salió <b>del cajón</b>, elige el turno abierto y se resta en su corte.</li>
           <li><b>A crédito</b>: se queda debiendo hasta la fecha límite (se calcula con los días de crédito del proveedor). Arriba ves <b>Por pagar</b>, lo <b>vencido</b> y lo que vence en 7 días; toca <span class="ui">Abonar</span> cuando le pagues, en uno o varios pagos.</li>
           <li>Una compra mal registrada no se borra: ábrela y toca <span class="ui">Cancelar compra</span>. Se resta del stock del punto donde había entrado y se cancelan sus pagos. Un abono equivocado también se puede cancelar.</li>
@@ -709,6 +710,7 @@
             <li><b>Precio por hora</b> de cada cancha: botón de etiqueta en Rentas; se sugiere al apartar.</li>
             <li><b>Pádel</b> (Cobros → <span class="ui">Pádel</span>): rentas de 1 hora en las canchas <b>Negra</b> y <b>Azul</b>. Elige el día con las flechas o el calendario; cada renglón es una hora y cada columna una cancha. Toca <span class="ui">Apartar</span> en un hueco libre y escribe el <b>nombre</b> y el <b>teléfono</b> (el precio se llena solo). Toca un apartado para llamar, abrir WhatsApp o <span class="ui">Cancelar apartado</span> (libera la hora y queda en la bitácora). No se puede apartar una hora que ya empezó ni la misma cancha y hora dos veces.</li>
             <li><b>Horario y precio del pádel:</b> botón de engrane en la app o <span class="ui">Horario y precio</span> en el panel web. Marca qué días abre, a qué hora abre y cierra (de lunes a domingo) y el precio por hora. Mientras no se guarde, se usa de 08:00 a 22:00 todos los días.</li>
+            <li><b>Ocupación</b> (Cobros → <span class="ui">Ocupación</span>): cuántas horas se usó cada cancha en el mes (liga, rentas y pádel) contra las horas de su horario, con una barra por cancha, la tabla <b>por día de la semana</b> (para ver qué días están flojos y meter promociones) y lo que dejaron las rentas y el pádel, también por hora rentada. En el mes en curso cuenta hasta hoy. «Fuera de horario» son rentas antes o después del horario de juego o en domingo. La liga se cuenta en horas; su dinero está en Tienda → Resultados.</li>
             <li><b>Cancelar un cobro</b> (si se registró mal o se devolvió): Historial → <span class="ui">Cancelar</span>. Queda en la bitácora.</li>
             <li><b>Tienda → Resultados:</b> todo lo que entró en el mes (tienda, cuotas, rentas, escuelita) menos costo y gastos, cuánto entró y salió por <b>forma de pago</b> (para cuadrar con el banco) y <span class="ui">Exportar libro del mes (CSV)</span> para mandarlo al contador o abrirlo en Excel (en la app se comparte; en el panel web se descarga). El libro trae las ventas de la tienda <b>por día y forma de pago</b> (para la factura global), cada cobro, pago de la escuelita y gasto, y cada <b>compra a proveedor</b> con su RFC, folio y si ya se pagó, más las columnas <b>RFC</b> y <b>Folio fiscal</b>. Las filas de tipo <b>Compra</b> son mercancía: su costo ya va en «Costo de lo vendido», así que no se suman a los egresos.</li>
             <li><b>Cuenta → Bitácora:</b> quién canceló, ajustó, dio cortesías (y quién las autorizó), cambió usuarios o cuotas, o autorizó a un jugador fuera de regla.</li>
@@ -761,6 +763,16 @@
             <li><span class="ui">Cambiar PIN</span> o <span class="ui">Quitar</span> cuando quieras. Si otro administrador olvidó el suyo, quítaselo y que cree uno nuevo.</li>
             <li>Crear, cambiar y quitar un PIN queda en la bitácora.</li>
           </ul>
+          <h3>Patrocinadores (solo administrador)</h3>
+          <ol>
+            <li>En la app, Cuenta → <b>Patrocinadores</b> → <span class="ui">Administrar patrocinadores</span>; en el panel web, Cuenta → <span class="ui">Patrocinadores</span>.</li>
+            <li>Toca <span class="ui">Agregar</span> y escribe el nombre, la <b>dirección del logo</b> (debe empezar con https://; en su página o en Facebook, mantén presionado o haz clic derecho sobre el logo → «Copiar dirección de imagen») y, si quieres, un enlace a su página.</li>
+            <li>Guarda. El logo sale en la TV (en la barra durante el partido y abajo entre partidos) y al pie de la web pública.</li>
+          </ol>
+          <ul>
+            <li>Con las flechas cambias el orden; con el ojo lo ocultas por un tiempo sin borrarlo.</li>
+            <li>La TV cambia al momento. La web pública puede tardar hasta 6 horas en mostrar el cambio a quien ya la había abierto.</li>
+          </ul>
           <h3>Usuarios (solo administrador)</h3>
           <ol>
             <li>En Cuenta → <b>Usuarios</b> toca <span class="ui">Nuevo usuario</span>.</li>
@@ -812,6 +824,8 @@
           <li><b>Esta semana:</b> partidos programados y resultados. También puedes ver semanas anteriores.</li>
           <li><b>Tabla de posiciones</b>, <b>Últimos resultados</b>, <b>Goleadores</b>, <b>Plantillas</b>, <b>Liguilla</b> e <b>Historial</b>.</li>
           <li><b>Mi equipo:</b> toca <span class="ui">Elige tu equipo</span> en la portada y verás primero su próximo partido, su lugar en la tabla y su último resultado. Se guarda solo en tu teléfono, sin cuenta; el lápiz lo cambia.</li>
+          <li><b>Calendario:</b> en la tarjeta de Mi equipo toca <span class="ui">Agregar sus partidos a mi calendario</span>. Se descarga un archivo con sus partidos pendientes de esta semana y de la siguiente (si ya se publicó), con aviso 1 hora antes; ábrelo para agregarlos a Google Calendar o al calendario del iPhone. Si cambia un horario, vuelve a descargarlo.</li>
+          <li><b>Patrocinadores:</b> al pie de la página están los logos de quienes apoyan a la liga; toca uno para ir a su página.</li>
           <li><b>Jugadores y líderes:</b> busca a cualquier jugador y abre su ficha: estadísticas (incluidos los promedios de goles y faltas por partido, que también se ven en su tarjeta), torneos jugados (con títulos y MVP) y todos sus partidos. El botón de compartir de la ficha genera una imagen con el logo de Cantera y el resumen del jugador, y la acompaña con un texto con ese mismo resumen y el enlace a su ficha (<code>/jugador/…</code>). En computadora, la imagen se descarga y el texto se copia.</li>
           <li>Cuando hay un partido transmitiéndose, aparece el banner <b>En vivo</b>.</li>
           <li>Comparte un torneo o resultado con el botón de compartir; puedes descargar la imagen del resultado.</li>
@@ -826,6 +840,7 @@
         <ul>
           <li>Abre <b>cantera-indoor.web.app/tv</b> en la pantalla de la cancha (o el enlace <span class="ui">Modo TV</span> al pie de la web). Para otra cancha: <span class="ui">/tv?cancha=mini6</span> o <span class="ui">/tv?cancha=f7</span>.</li>
           <li>Muestra el marcador en vivo cuando el árbitro transmite, con sonido en los goles.</li>
+          <li>Los logos de los <b>patrocinadores</b> rotan en la barra de arriba durante el partido y salen todos juntos en la pantalla de espera.</li>
           <li>Pon el navegador en pantalla completa (F11 en computadora).</li>
         </ul>
       </section>

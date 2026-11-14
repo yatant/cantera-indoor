@@ -24,6 +24,7 @@
       <div><h1>Compras</h1><p>Mercancía que se compra a los proveedores. Al registrarla sube el stock y se actualiza el costo de cada producto.</p></div>
       <div class="toolbar" style="margin:0">
         <label class="field" style="flex:0 0 170px">Mes<input type="month" v-model="s.mes" :max="mesActual"></label>
+        <button class="btn" style="align-self:flex-end" @click="abrirPedido"><i class="fa-solid fa-wand-magic-sparkles"></i> Pedido sugerido</button>
         <button class="btn primary" style="align-self:flex-end" @click="abrirNueva"><i class="fa-solid fa-plus"></i> Nueva compra</button>
       </div>
     </div>
@@ -84,6 +85,50 @@
   </section>
 
 <!-- Nueva compra -->
+<div v-if="s.pedido" class="modal-bg" @click.self="s.pedido = null">
+  <div class="card modal ancho">
+    <h3>Pedido sugerido</h3>
+    <p class="muted" style="margin-top:-6px">Lo que conviene comprar para aguantar los días que pongas, según lo que se vendió el mes pasado y este, más el stock mínimo de cada punto de venta. Palomea lo que vas a pedir y ajusta las piezas.</p>
+    <div class="form">
+      <label class="field">Proveedor
+        <select v-model="s.pedido.proveedorId">
+          <option value="">Todos</option>
+          <option v-for="p in proveedoresActivos" :key="p.id" :value="p.id">{{ p.nombre }}</option>
+        </select>
+      </label>
+      <label class="field">Días que debe alcanzar<input type="number" min="1" max="90" v-model="s.pedido.cobertura" inputmode="numeric"></label>
+      <p v-if="puntos.length > 1" class="faint full" style="margin:0;font-size:13px">Se calcula con el stock de todos los puntos. La compra entra al punto que elijas; después puedes traspasar en Inventario.</p>
+    </div>
+    <div v-if="s.pedido.cargando" class="spinner"></div>
+    <div v-else-if="s.pedido.error" class="error">{{ s.pedido.error }}</div>
+    <div v-else-if="!sugerido.length" class="empty"><i class="fa-solid fa-circle-check"></i><h3>No hace falta comprar nada</h3><p>Con lo que hay alcanza para esos días y nada está bajo su mínimo.</p></div>
+    <div v-else class="tabla-wrap">
+      <table class="renglones">
+        <thead><tr><th></th><th>Producto</th><th class="r opc">Stock</th><th class="r opc">Vende al día</th><th>Piezas</th><th class="r opc">Subtotal</th></tr></thead>
+        <tbody>
+          <tr v-for="r in sugerido" :key="r.productoId" :class="{ faint: !r.elegido }">
+            <td><input type="checkbox" :checked="r.elegido" @change="cambiarPedido(r, 'elegido', $event.target.checked)" :aria-label="'Pedir ' + r.nombre"></td>
+            <td>{{ r.nombre }}
+              <div class="faint" style="font-size:12px">
+                <template v-if="r.alcanzaDias != null">alcanza {{ r.alcanzaDias }} {{ r.alcanzaDias === 1 ? 'día' : 'días' }}</template><template v-else>no se ha vendido</template>
+                <template v-if="r.minimo"> · mínimo {{ r.minimo }}</template>
+                <template v-if="r.proveedorId && r.proveedorId !== s.pedido.proveedorId"> · la última vez a {{ nombreProveedor(r.proveedorId) }}</template>
+              </div></td>
+            <td class="r opc">{{ r.stock }}</td>
+            <td class="r opc">{{ (r.porDiaDecimas / 10).toFixed(1) }}</td>
+            <td class="num"><input class="input" :value="r.cantidadTxt" @input="cambiarPedido(r, 'cantidad', $event.target.value)" inputmode="numeric" aria-label="Piezas"></td>
+            <td class="r opc">{{ dinero((Math.floor(Number(r.cantidadTxt)) || 0) * r.costoCent) }}</td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="total-compra"><span>{{ elegidosPedido.length }} {{ elegidosPedido.length === 1 ? 'producto' : 'productos' }} · total</span><b>{{ dinero(totalSugerido) }}</b></div>
+    </div>
+    <div class="acciones">
+      <button type="button" class="btn" @click="s.pedido = null">Cerrar</button>
+      <button type="button" class="btn primary" :disabled="!elegidosPedido.length" @click="crearCompraDePedido"><i class="fa-solid fa-cart-plus"></i> Crear compra con esto</button>
+    </div>
+  </div>
+</div>
 <div v-if="s.nueva" class="modal-bg" @click.self="s.nueva = null">
   <form class="card modal ancho" @submit.prevent="guardarNueva">
     <h3>Nueva compra</h3>

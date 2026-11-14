@@ -81,6 +81,11 @@ class CobrosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
 
     // ---------- Rentas ----------
 
+    /** Rentas de todas las canchas de [desde] a [hasta], leídas una vez (para Cobros → Ocupación). */
+    suspend fun leerRentas(desde: String, hasta: String): List<Renta> =
+        rentasRef.whereGreaterThanOrEqualTo("fecha", desde).whereLessThanOrEqualTo("fecha", hasta).get().await()
+            .documents.map { rentaFrom(it.id, it.data.orEmpty()) }
+
     /** Rentas de todas las canchas de [desde] a [hasta] ("2026-11-09"), en vivo. */
     fun rentas(desde: String, hasta: String): Flow<List<Renta>> = callbackFlow {
         val reg = rentasRef.whereGreaterThanOrEqualTo("fecha", desde).whereLessThanOrEqualTo("fecha", hasta)

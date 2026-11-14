@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Ocupación · Cantera Panel</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="/icons/icono.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
+  <link rel="stylesheet" href="/css/cantera.css">
+  <link rel="stylesheet" href="/css/admin.css">
+  <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
+  <script>try { var t = localStorage.getItem('tema'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+</head>
+<body>
+<div id="app" v-cloak>
+<pos-marco>
+  <section>
+    <div class="page-head">
+      <div><h1>Ocupación</h1><p>Cuántas horas se usó cada cancha (liga, rentas y pádel) contra las horas de su horario, y lo que dejaron las rentas.</p></div>
+      <label class="field" style="flex:0 0 170px">Mes<input type="month" v-model="s.mes" :max="mesActual"></label>
+    </div>
+    <div v-if="s.error" class="card empty"><i class="fa-solid fa-circle-exclamation"></i><h3>No se pudo calcular</h3><p>{{ s.error }}</p><button class="btn" @click="cargar">Reintentar</button></div>
+    <div v-else-if="!s.r" class="spinner"></div>
+    <template v-else>
+      <div class="kpis">
+        <div class="card kpi"><div class="faint">Ocupación · {{ rango() }}</div><div class="valor">{{ s.r.total.pct == null ? '—' : s.r.total.pct + '%' }}</div>
+          <div class="vs">{{ horas(s.r.total.ocupadoMin) }} de {{ horas(s.r.total.horarioMin) }} de horario</div></div>
+        <div class="card kpi"><div class="faint">Rentas y pádel</div><div class="valor">{{ dinero(s.r.total.ingresosCent) }}</div>
+          <div class="vs">precio acordado de lo apartado</div></div>
+      </div>
+
+      <h2 class="sec" style="margin-top:28px">Por cancha</h2>
+      <div class="card tabla-wrap">
+        <table class="tabla">
+          <thead><tr><th>Cancha</th><th class="r">Ocupación</th><th class="r opc">Liga</th><th class="r opc">Rentas</th><th class="r opc">Fuera de horario</th><th class="r">Ingresos</th><th class="r opc">Por hora rentada</th></tr></thead>
+          <tbody>
+            <tr v-for="c in s.r.canchas" :key="c.id">
+              <td><b>{{ c.nombre }}</b><div class="barra-pct"><span :style="{ width: (c.pct || 0) + '%' }"></span></div></td>
+              <td class="r"><b>{{ c.pct == null ? '—' : c.pct + '%' }}</b><div class="faint" style="font-size:12px">{{ horas(c.ocupadoMin) }} de {{ horas(c.horarioMin) }}</div></td>
+              <td class="r opc">{{ c.tipo === 'padel' ? '—' : horas(c.ligaMin) }}</td>
+              <td class="r opc">{{ horas(c.rentaMin) }}</td>
+              <td class="r opc">{{ c.fueraMin ? horas(c.fueraMin) : '—' }}</td>
+              <td class="r">{{ dinero(c.ingresosCent) }}</td>
+              <td class="r opc">{{ c.rentaHoraCent == null ? '—' : dinero(c.rentaHoraCent) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 class="sec" style="margin-top:28px">Por día de la semana</h2>
+      <div class="card tabla-wrap">
+        <table class="tabla calor">
+          <thead><tr><th>Cancha</th><th v-for="d in DIAS_CORTOS" :key="d" class="r" style="text-align:center">{{ d }}</th></tr></thead>
+          <tbody>
+            <tr v-for="c in s.r.canchas" :key="c.id">
+              <td>{{ c.nombre }}</td>
+              <td v-for="(d, i) in c.dias" :key="i" class="c" :style="{ background: colorPct(d.pct) }" :title="d.horarioMin ? `${horas(d.ocupadoMin)} de ${horas(d.horarioMin)}` : 'Sin horario'">{{ d.pct == null ? '—' : d.pct + '%' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="faint" style="font-size:13px;margin-top:12px">Horario de fútbol: del primer al último horario de juego de cada día (lunes a sábado). Pádel: el horario de Cobros → Pádel. «Fuera de horario» son rentas antes o después del horario o en domingo. Ingresos: el precio de cada renta y apartado de pádel (la liga se cobra por equipo; ve Tienda → Resultados). Las jornadas de hace más de 8 semanas se borran, así que en meses viejos la liga puede salir en cero.</p>
+    </template>
+  </section>
+</pos-marco>
+</div>
+<script type="module" src="/js/admin/cobros/ocupacion.js"></script>
+</body>
+</html>

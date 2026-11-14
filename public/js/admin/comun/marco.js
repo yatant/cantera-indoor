@@ -45,6 +45,8 @@ export const SECCIONES = [
             { id: 'rentas', nombre: 'Rentas', icono: 'fa-clock', roles: ['admin', 'cajero'] },
             // Rentas de pádel (canchas Negra y Azul): solo el admin
             { id: 'padel', nombre: 'Pádel', icono: 'fa-table-tennis-paddle-ball' },
+            // Horas usadas de cada cancha contra su horario: solo el admin
+            { id: 'ocupacion', nombre: 'Ocupación', icono: 'fa-chart-pie' },
             { id: 'historial', nombre: 'Historial', icono: 'fa-clock-rotate-left', roles: ['admin', 'cajero'] },
         ],
     },
@@ -55,14 +57,16 @@ export const SECCIONES = [
             { id: 'index', nombre: 'Mi cuenta', icono: 'fa-circle-user', roles: ['admin', 'arbitro', 'cajero'] },
             { id: 'usuarios', nombre: 'Usuarios', icono: 'fa-user-gear' },
             { id: 'bitacora', nombre: 'Bitácora', icono: 'fa-list-check' },
+            // Logos de la TV y de la web pública
+            { id: 'patrocinadores', nombre: 'Patrocinadores', icono: 'fa-handshake' },
         ],
     },
 ];
 
 /** Páginas que ya existen en la web. Las demás no salen en la navegación. */
 const LISTAS = new Set([
-    'torneos', 'jornada', 'partidos/index', 'partidos/marcador', 'cobros/equipos', 'cobros/rentas', 'cobros/padel', 'cobros/historial',
-    'escuela', 'jugadores', 'cuenta/index', 'cuenta/usuarios', 'cuenta/bitacora',
+    'torneos', 'jornada', 'partidos/index', 'partidos/marcador', 'cobros/equipos', 'cobros/rentas', 'cobros/padel', 'cobros/ocupacion', 'cobros/historial',
+    'escuela', 'jugadores', 'cuenta/index', 'cuenta/usuarios', 'cuenta/bitacora', 'cuenta/patrocinadores',
     'tienda/caja', 'tienda/estadisticas', 'tienda/ventas', 'tienda/cortes', 'tienda/gastos', 'tienda/resultados', 'tienda/catalogo', 'tienda/inventario', 'tienda/compras', 'tienda/proveedores', 'tienda/puntos',
 ]);
 

@@ -119,6 +119,16 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Patrocinadores que salen en la TV y al pie de la web pública (Cuenta → Patrocinadores).
+    // Un solo documento con la lista; lo lee cualquiera y solo el admin lo cambia.
+    match /publico/patrocinadores {
+      allow read: if true;
+      allow write: if esAdmin()
+        && request.resource.data.keys().hasOnly(['lista', 'actualizado', 'actualizadoPor'])
+        && request.resource.data.lista is list
+        && request.resource.data.lista.size() <= 20;
+    }
+
     // Usuarios y sus roles.
     match /usuarios/{uid} {
       // Cada quien ve su perfil; el admin ve todos.

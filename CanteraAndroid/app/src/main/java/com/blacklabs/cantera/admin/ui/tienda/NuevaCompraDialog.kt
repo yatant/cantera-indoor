@@ -82,16 +82,25 @@ private fun centavosTexto(c: Long) = "%.2f".format(Locale.US, c / 100.0)
 /** Pantalla completa para registrar una compra: proveedor, productos con piezas y costo, y cómo se paga. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-internal fun NuevaCompraDialog(state: ComprasUiState, onRegistrar: (CompraNueva) -> Unit, onDismiss: () -> Unit) {
+internal fun NuevaCompraDialog(
+    state: ComprasUiState,
+    onRegistrar: (CompraNueva) -> Unit,
+    onDismiss: () -> Unit,
+    /** Del pedido sugerido: proveedor y productos con sus piezas ya puestos. */
+    proveedorInicial: Proveedor? = null,
+    inicial: List<Pair<Producto, Long>> = emptyList(),
+) {
     val hoy = LocalDate.now()
     val activos = state.proveedoresActivos
-    var proveedor by remember { mutableStateOf(activos.singleOrNull()) }
+    var proveedor by remember { mutableStateOf(proveedorInicial ?: activos.singleOrNull()) }
     var menuProveedor by remember { mutableStateOf(false) }
     var dia by remember { mutableStateOf(hoy) }
     var folio by rememberSaveable { mutableStateOf("") }
     var nota by rememberSaveable { mutableStateOf("") }
     var busqueda by rememberSaveable { mutableStateOf("") }
-    val renglones = remember { mutableStateListOf<Renglon>() }
+    val renglones = remember {
+        mutableStateListOf<Renglon>().apply { inicial.forEach { (p, n) -> add(Renglon(p, n.toString(), centavosTexto(p.costoCent))) } }
+    }
     var credito by remember { mutableStateOf(false) }
     var vence by remember { mutableStateOf<LocalDate?>(null) }
     var venceTocado by remember { mutableStateOf(false) }

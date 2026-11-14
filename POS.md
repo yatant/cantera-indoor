@@ -157,6 +157,17 @@ App: **Tienda → Compras** y **Tienda → Proveedores** (`ui/tienda/ComprasScre
 - Cálculos puros duplicados: `data/Compras.kt` (`ComprasCalc`, pruebas `ComprasCalcTest`) y `public/js/admin/tienda/compras-calc.js` (pruebas `scripts/compras.test.mjs`, mismos casos). **Si cambias uno, cambia el otro.**
 - Costo: abrir Compras = compras del mes + compras pendientes + proveedores. Registrar una compra = 1 lectura y 2 escrituras por producto, más 1 o 2.
 
+### Pedido sugerido
+
+Botón **Pedido sugerido** en Compras (app: `ui/tienda/PedidoSugeridoDialog.kt`; web: el mismo modal en `/admin/tienda/compras`). Solo admin.
+
+- **Cálculo** (por producto activo): *objetivo* = piezas que se venden en los días que pide el admin (14 por omisión, de 1 a 90; redondeado hacia arriba) + `stockMinimo` × puntos de venta activos; *sugerido* = objetivo − existencias de todos los puntos. Solo salen los que dan más de 0.
+- **Ventas:** `productos.{id}.unidades` de los resúmenes mensuales del mes pasado y del actual; el mes actual cuenta hasta hoy y un mes sin resumen no cuenta días. Las cortesías no cuentan (no suman `unidades`).
+- **Proveedor:** el de la compra más reciente de cada producto, con las compras que la pantalla ya tiene (mes y pendientes). Los del proveedor elegido van primero; después los que se acaban antes.
+- **Crear compra con esto** abre la nueva compra con el proveedor y los renglones (piezas y último costo) ya puestos; ahí se revisa y se registra igual que siempre.
+- **Costo:** 2 lecturas (los dos resúmenes mensuales), solo la primera vez que se abre en la pantalla.
+- Cálculo espejo: `data/PedidoSugerido.kt` (pruebas `PedidoSugeridoTest`) y `public/js/admin/tienda/pedido-calc.js` (pruebas `scripts/pedido.test.mjs`, mismos casos). **Si cambias uno, cambia el otro.**
+
 ## Reglas (`firestore.rules`)
 
 - El catálogo lo leen admin y cajero; solo el admin lo edita. La caja solo puede **bajar** el stock de **un** punto por venta (`existencias.{puntoUltimaVenta}`) y `vendidos` debe subir exactamente lo mismo.

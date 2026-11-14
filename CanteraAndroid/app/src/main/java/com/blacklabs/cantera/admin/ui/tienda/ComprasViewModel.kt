@@ -39,6 +39,9 @@ data class ComprasUiState(
     val turnosAbiertos: List<Turno> = emptyList(),
     /** Puntos de venta guardados; la compra elige a cuál entra la mercancía. */
     val puntosGuardados: List<com.blacklabs.cantera.admin.data.PuntoVenta> = emptyList(),
+    /** Ventas del mes pasado y este para el pedido sugerido (null hasta que se abre la primera vez). */
+    val ventasPedido: com.blacklabs.cantera.admin.data.PedidoSugerido.Ventas? = null,
+    val errorPedido: String? = null,
     /** Pagos de la compra abierta en el detalle (null mientras se leen). */
     val pagosDetalle: List<PagoProveedor>? = null,
     val op: Operacion = Operacion(),
@@ -130,6 +133,23 @@ class ComprasViewModel(
         ejecutar(if (liquida) "Compra liquidada con ${dinero(monto)}" else "Abono de ${dinero(monto)} registrado", {
             onDone(); cargarPagos(compra.id)
         }) { repo.abonar(compra, monto, pago, turno.takeIf { pago == PagoGasto.Caja }, usuario) }
+    }
+
+    /** Lee los 2 resúmenes mensuales del pedido sugerido, solo la primera vez. */
+    fun cargarVentasPedido() {
+        if (_state.value.ventasPedido != null) return
+        _state.update { it.copy(errorPedido = null) }
+        viewModelScope.launch {
+            val hoy = LocalDate.now()
+            val (desde, hasta) = com.blacklabs.cantera.admin.data.PedidoSugerido.meses(hoy)
+            runCatching { pos.leerResumenes(mensual = true, desde = desde, hasta = hasta) }
+                .onSuccess { l ->
+                    @Suppress("UNCHECKED_CAST")
+                    val resumenes = l.map { r -> r.id to ((r.datos["productos"] as? Map<String, Any?>) ?: emptyMap()) }
+                    _state.update { it.copy(ventasPedido = com.blacklabs.cantera.admin.data.PedidoSugerido.ventas(resumenes, hoy)) }
+                }
+                .onFailure { e -> _state.update { it.copy(errorPedido = mensajeDeError(e)) } }
+        }
     }
 
     fun cargarPagos(compraId: String) {

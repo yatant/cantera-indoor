@@ -487,6 +487,18 @@ await caso('el cajero lee el precio por hora', () => assertSucceeds(getDoc(doc(d
 await caso('el cajero no cambia el precio por hora', () =>
   assertFails(setDoc(doc(db('caja'), 'rentas_config/general'), { precioHoraCent: { rapido: 1 } })));
 
+console.log('Patrocinadores (TV y web pública)');
+const patro = { lista: [{ id: 'a', nombre: 'Tacos', imagenUrl: 'https://x.com/l.png', enlace: '', activo: true }], actualizado: serverTimestamp(), actualizadoPor: 'ana' };
+await caso('el admin guarda los patrocinadores', () => assertSucceeds(setDoc(doc(db('ana'), 'publico/patrocinadores'), patro)));
+await caso('cualquiera lee los patrocinadores, sin sesión', () => assertSucceeds(getDoc(doc(db(null), 'publico/patrocinadores'))));
+await caso('el cajero no cambia los patrocinadores', () => assertFails(setDoc(doc(db('caja'), 'publico/patrocinadores'), patro)));
+await caso('sin sesión no se cambian los patrocinadores', () => assertFails(setDoc(doc(db(null), 'publico/patrocinadores'), patro)));
+await caso('la lista de patrocinadores tiene máximo 20', () =>
+  assertFails(setDoc(doc(db('ana'), 'publico/patrocinadores'), { lista: Array.from({ length: 21 }, (_, i) => ({ id: 'p' + i })) })));
+await caso('el documento de patrocinadores no acepta otros campos', () =>
+  assertFails(setDoc(doc(db('ana'), 'publico/patrocinadores'), { ...patro, extra: 1 })));
+await caso('no hay otros documentos públicos escribibles', () => assertFails(setDoc(doc(db('ana'), 'publico/otro'), { lista: [] })));
+
 console.log('Pádel (solo admin)');
 const horarioPadel = Object.fromEntries(['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo'].map(d => [d, { abierto: true, abre: '08:00', cierra: '22:00' }]));
 const apartadoPadel = { cancha: 'negra', fecha: '2026-11-14', inicio: '18:00', minutos: 60, nombre: 'Ana', telefono: '5512345678', precioCent: 30000, creadoPor: 'ana', creadoNombre: 'ana' };
