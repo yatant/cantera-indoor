@@ -103,6 +103,7 @@ Definidas en `public/js/public-index/canchas.js` y `CanteraAndroid/…/data/Canc
 - Lo cobrado en efectivo con turno abierto **entra al corte de caja**.
 - **Estado de resultados** (Tienda → Resultados, admin, app y web): tienda + cuotas + rentas + escuelita − costo − gastos.
 - **Elegibilidad**: un jugador no puede estar en dos equipos del torneo ni entrar después de la fecha límite de refuerzos, salvo que el admin lo autorice.
+- **Suspensión por roja** (`domain/Suspensiones.kt` / `partidos/suspensiones.js`): el expulsado no puede jugar el siguiente partido de su equipo en el torneo; el marcador no deja marcarlo presente salvo que el admin lo autorice. Ver [COBROS.md](COBROS.md#suspensión-por-tarjeta-roja).
 - **Bitácora** (Cuenta → Bitácora, admin): cancelaciones, mermas y ajustes, cortesías, cambios de usuarios y cuotas, autorizaciones. Detalles en [`COBROS.md`](COBROS.md).
 
 ### Escuelita (app, solo admin)

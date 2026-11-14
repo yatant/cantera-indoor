@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.blacklabs.cantera.admin.data.Cancha
 import com.blacklabs.cantera.admin.data.CanteraRepository
 import com.blacklabs.cantera.admin.data.EnVivoRepository
+import com.blacklabs.cantera.admin.domain.Suspensiones
 import com.blacklabs.cantera.admin.domain.TamanoTorneo
 import com.blacklabs.cantera.admin.data.Canchas
 import com.blacklabs.cantera.admin.data.Game
@@ -45,7 +46,10 @@ data class JugadorPartido(
     val refuerzo: Boolean = false,
     /** Registro en la colección `jugadores`; null en plantillas viejas (no acumula estadísticas). */
     val jugadorId: String? = null,
+    /** Expulsado en el partido anterior de su equipo (ver domain/Suspensiones.kt): no puede jugar este. */
+    val suspension: String? = null,
 ) {
+    val suspendido get() = suspension != null
     fun toLive() = LivePlayer(nombre, goles, faltas, amarillas, rojas, jugadorId)
 }
 
@@ -78,6 +82,8 @@ data class MatchUiState(
     val limiteRefuerzos: String? = null,
     /** Refuerzo que no cumple la elegibilidad, esperando a que el admin lo autorice. */
     val refuerzoBloqueado: RefuerzoBloqueado? = null,
+    /** Suspendido que intentaron marcar como presente, esperando a que el admin lo autorice. */
+    val suspendidoBloqueado: SuspendidoBloqueado? = null,
 ) {
     val golesLocal get() = local.sumOf { it.goles }
     val golesVisitor get() = visitor.sumOf { it.goles }
@@ -93,6 +99,11 @@ data class RefuerzoBloqueado(
     val motivos: List<com.blacklabs.cantera.admin.domain.Elegibilidad.Motivo>,
 ) {
     val texto get() = com.blacklabs.cantera.admin.domain.Elegibilidad.texto(jugador.nombre, motivos)
+}
+
+/** Jugador suspendido por roja que intentaron marcar como presente. */
+data class SuspendidoBloqueado(val lado: Lado, val index: Int, val nombre: String, val motivo: String) {
+    val texto get() = "$nombre no puede jugar este partido (${motivo.removePrefix("Suspendido: ")})"
 }
 
 /** Jugador elegido como MVP: su lado y su posición en la lista de ese lado. */
@@ -171,10 +182,18 @@ class MatchViewModel(
                 val partido = jornada[key] ?: error("El partido ya no existe en la jornada")
                 val torneo = withTimeoutOrNull(TIEMPO_MAXIMO) { buscarTorneo(partido) }
                     ?: error("No se encontró el torneo de este partido")
-                // Nadie cuenta como presente hasta que se marca (o anota/comete falta)
-                fun plantilla(nombre: String?) =
-                    torneo.equipos.firstOrNull { mismoNombre(it.nombre, nombre) }?.jugadores.orEmpty()
-                        .map { JugadorPartido(it.nombre, asistencia = false, jugadorId = it.jugadorId) }
+                // Nadie cuenta como presente hasta que se marca (o anota/comete falta).
+                // Los expulsados en el partido anterior del equipo llegan suspendidos.
+                fun plantilla(nombre: String?): List<JugadorPartido> {
+                    val expulsados = nombre?.let { Suspensiones.pendientes(torneo.games, it) }.orEmpty()
+                    return torneo.equipos.firstOrNull { mismoNombre(it.nombre, nombre) }?.jugadores.orEmpty()
+                        .map {
+                            JugadorPartido(
+                                it.nombre, asistencia = false, jugadorId = it.jugadorId,
+                                suspension = Suspensiones.buscar(expulsados, it.jugadorId, it.nombre)?.motivo,
+                            )
+                        }
+                }
                 _state.update {
                     it.copy(
                         cargando = false,
@@ -231,7 +250,44 @@ class MatchViewModel(
         sincronizarTV()
     }
 
-    fun cambiarStat(lado: Lado, index: Int, stat: Stat, delta: Int) = editar(lado, index) { j0 ->
+    /**
+     * Un suspendido no puede marcarse como presente (ni sumando gol o falta): se pide la
+     * autorización del admin. Devuelve true si se bloqueó.
+     */
+    private fun bloqueadoPorSuspension(lado: Lado, index: Int): Boolean {
+        val j = _state.value.jugadores(lado).getOrNull(index) ?: return false
+        if (j.asistencia || j.suspension == null) return false
+        _state.update { it.copy(suspendidoBloqueado = SuspendidoBloqueado(lado, index, j.nombre, j.suspension)) }
+        return true
+    }
+
+    fun descartarSuspendido() = _state.update { it.copy(suspendidoBloqueado = null) }
+
+    /** Solo admin: deja jugar al suspendido (queda presente) y lo registra en la bitácora. */
+    fun forzarSuspendido() {
+        val b = _state.value.suspendidoBloqueado ?: return
+        val u = usuario?.takeIf { it.esAdmin } ?: return descartarSuspendido()
+        _state.update { it.copy(suspendidoBloqueado = null) }
+        editar(b.lado, b.index) { it.copy(suspension = null, asistencia = true) }
+        val s = _state.value
+        val equipo = s.partido?.let { if (b.lado == Lado.Local) it.local else it.visitor }.orEmpty()
+        viewModelScope.launch {
+            runCatching {
+                cobrosRepo.registrarEnBitacora(
+                    u, com.blacklabs.cantera.admin.data.AccionBitacora.ElegibilidadForzada,
+                    "${s.nombreTorneo} · $equipo: ${b.nombre} jugó suspendido (${b.motivo.removePrefix("Suspendido: ")})",
+                    "torneos/${s.torneoId}",
+                )
+            }
+        }
+    }
+
+    fun cambiarStat(lado: Lado, index: Int, stat: Stat, delta: Int) {
+        if (delta > 0 && bloqueadoPorSuspension(lado, index)) return
+        sumarStat(lado, index, stat, delta)
+    }
+
+    private fun sumarStat(lado: Lado, index: Int, stat: Stat, delta: Int) = editar(lado, index) { j0 ->
         var j = if (!j0.asistencia && delta > 0) j0.copy(asistencia = true) else j0
         j = when (stat) {
             Stat.Goles -> j.copy(goles = (j.goles + delta).coerceAtLeast(0))
@@ -260,7 +316,12 @@ class MatchViewModel(
         }
     }
 
-    fun toggleAsistencia(lado: Lado, index: Int) = editar(lado, index) { j ->
+    fun toggleAsistencia(lado: Lado, index: Int) {
+        if (bloqueadoPorSuspension(lado, index)) return
+        cambiarAsistencia(lado, index)
+    }
+
+    private fun cambiarAsistencia(lado: Lado, index: Int) = editar(lado, index) { j ->
         if (j.asistencia) j.copy(asistencia = false, goles = 0, faltas = 0, amarillas = 0, rojas = 0)
         else j.copy(asistencia = true)
     }
@@ -404,7 +465,7 @@ class MatchViewModel(
         viewModelScope.launch {
             runCatching {
                 fun procesar(lista: List<JugadorPartido>) =
-                    lista.filter { it.asistencia || it.goles > 0 }.map { GamePlayer(it.nombre, it.goles, it.faltas, it.jugadorId) }
+                    lista.filter { it.asistencia || it.goles > 0 }.map { GamePlayer(it.nombre, it.goles, it.faltas, it.jugadorId, it.rojas) }
 
                 val game = Game(
                     local = GameTeam(p.local, procesar(s.local)),

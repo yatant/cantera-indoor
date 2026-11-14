@@ -131,7 +131,7 @@ internal fun JugadorFila(
     Surface(
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainer,
-        border = if (expulsado) BorderStroke(1.dp, Red500.copy(alpha = 0.6f)) else null,
+        border = if (expulsado || jugador.suspendido) BorderStroke(1.dp, Red500.copy(alpha = 0.6f)) else null,
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -172,12 +172,13 @@ internal fun JugadorFila(
                     Text(
                         when {
                             expulsado -> "Expulsado"
+                            jugador.suspension != null -> jugador.suspension
                             jugador.refuerzo -> "Refuerzo · más opciones"
                             else -> "Más opciones"
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = when {
-                            expulsado -> Red500
+                            expulsado || jugador.suspendido -> Red500
                             jugador.refuerzo -> MaterialTheme.colorScheme.tertiary
                             else -> MaterialTheme.colorScheme.onSurfaceVariant
                         },

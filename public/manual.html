@@ -368,6 +368,7 @@
           <li><b>Asistencia:</b> marca <span class="ui">Vino al partido</span> a cada jugador presente. Solo los presentes suman partidos jugados.</li>
           <li><b>Gol</b> y <b>falta</b>: un toque en los botones del jugador.</li>
           <li><b>Tarjetas automáticas:</b> 3 faltas = amarilla; 6 faltas o 2 amarillas = roja (expulsado). También puedes marcar <span class="ui">Amarilla</span> o <span class="ui">Roja</span> a mano desde las opciones del jugador (toca su nombre).</li>
+          <li><b>Suspendidos:</b> quien vio la roja en el partido anterior de su equipo en el torneo no puede jugar este. Sale en rojo con <i>Suspendido: roja contra …</i> y no se puede marcar como presente. Cumple con un partido de su equipo; no se acumulan amarillas.</li>
           <li><span class="ui">Deshacer</span> revierte el último cambio.</li>
           <li>En teléfono cambias entre <b>LOCAL</b> y <b>VISITANTE</b> con pestañas; en tablet ves ambos lados.</li>
         </ul>
@@ -861,6 +862,7 @@
         <details data-roles="admin cajero"><summary>Un producto no aparece en la caja</summary><p>Puede estar inactivo o no existir en el catálogo. El administrador lo da de alta o lo activa en Tienda → Catálogo.</p></details>
         <details data-roles="admin cajero"><summary>Cobré mal una venta</summary><p>No la repitas. El administrador la cancela en Tienda → Ventas (o en la web /pos) y se regresa el stock.</p></details>
         <details data-roles="admin"><summary>El stock no cuadra</summary><p>Haz un conteo físico y registra un «Ajuste de stock» en Inventario. Las mermas (roto, caducado) regístralas como «Merma» para que se vean en el historial.</p></details>
+        <details data-roles="admin arbitro"><summary>No me deja marcar a un jugador como presente</summary><p>Está suspendido: lo expulsaron en el partido anterior de su equipo. Solo un administrador puede dejarlo jugar (queda en la bitácora).</p></details>
         <details data-roles="admin arbitro"><summary>No me deja agregar un refuerzo</summary><p>El jugador ya está en otro equipo del torneo o ya pasó la fecha límite de refuerzos. Solo un administrador puede autorizarlo (queda en la bitácora).</p></details>
         <details data-roles="admin cajero"><summary>No me deja cobrar una cuota o renta</summary><p>El cajero necesita su turno de caja abierto (Caja → Abrir turno). Así lo cobrado en efectivo entra a su corte.</p></details>
         <details data-roles="admin"><summary>¿Cómo agrego a un nuevo árbitro o cajero?</summary><p>Cuenta → Usuarios → Nuevo usuario, con el rol correspondiente.</p></details>

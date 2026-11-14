@@ -200,6 +200,26 @@ fun MatchScreen(
             }
         }
 
+        // Suspendido por roja: el admin puede dejarlo jugar; el árbitro no
+        state.suspendidoBloqueado?.let { b ->
+            if (usuario.esAdmin) {
+                ConfirmDialog(
+                    title = "¿Dejarlo jugar?",
+                    text = "${b.texto}. Si lo autorizas, quedará registrado en la bitácora con tu nombre.",
+                    confirmLabel = "Autorizar",
+                    onConfirm = vm::forzarSuspendido,
+                    onDismiss = vm::descartarSuspendido,
+                )
+            } else {
+                AlertDialog(
+                    onDismissRequest = vm::descartarSuspendido,
+                    title = { Text("Jugador suspendido") },
+                    text = { Text("${b.texto}. Solo un administrador puede autorizarlo.") },
+                    confirmButton = { TextButton(onClick = vm::descartarSuspendido) { Text("Entendido") } },
+                )
+            }
+        }
+
         if (confirmarSalir) {
             ConfirmDialog(
                 title = "¿Salir del marcador?",

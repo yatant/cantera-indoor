@@ -113,6 +113,16 @@ Aplica en el editor de plantillas y en los refuerzos del marcador. El **árbitro
 
 > Las reglas de Firestore no validan la elegibilidad (las plantillas son listas dentro del torneo): es control de la app + registro en bitácora.
 
+### Suspensión por tarjeta roja
+
+`domain/Suspensiones.kt` / `public/js/admin/partidos/suspensiones.js` (pruebas en `SuspensionesTest` y `scripts/suspensiones.test.mjs`). El expulsado **no puede jugar el siguiente partido de su equipo en el torneo**:
+
+- Al finalizar, el marcador guarda `rojas: 1` en el jugador del partido (`games[].local/visitor.jugadores[]`).
+- Al abrir un partido se mira el **último partido del equipo** en el torneo: quien tenga roja ahí llega *suspendido*. En cuanto el equipo juega otro partido, ya cumplió.
+- Partidos guardados antes del campo `rojas`: cuenta como roja llegar a 6 faltas (la regla automática).
+- Solo rojas (las amarillas no se acumulan) y no pasan de un torneo a otro.
+- El marcador no deja marcarlo presente (ni sumarle gol o falta). El **admin** puede autorizarlo y queda en la bitácora (`elegibilidad_forzada`, "jugó suspendido").
+
 ## Bitácora (`bitacora/{id}`)
 
 Campos exactos: `fecha` (servidor), `uid`, `nombre`, `accion`, `detalle`, `ref`. Cualquier usuario activo escribe a su nombre; **solo el admin la lee; nadie la edita ni la borra.** Se escribe en el mismo batch o transacción que la acción cuando se puede.
