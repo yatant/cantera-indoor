@@ -101,6 +101,9 @@ private fun TurnoCard(t: Turno) {
                     if (v.salidas > 0) {
                         Text("${v.salidas} salidas de efectivo por ${dinero(v.salidasCent)} (ya restadas de lo que debía haber)", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
                     }
+                    if (v.cortesias > 0) {
+                        Text("${v.cortesias} cortesías (${v.cortesiasUnidades} pzas, costo ${dinero(v.cortesiasCostoCent)}) salieron sin cobrar con PIN de admin; no cuentan en el efectivo", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                    }
                     if (v.canceladas > 0) {
                         Text("${v.canceladas} canceladas (${dinero(v.canceladasCent)}) no cuentan", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
                     }

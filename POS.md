@@ -16,7 +16,8 @@ Todos los importes van en **centavos** (enteros): $25.50 se guarda como `2550`. 
 | `pos_productos/{id}` | producto | `nombre`, `codigo` (barras), `categoria`, `precioCent`, `costoCent`, `existencias` (piezas por punto de venta: `{ principal: 20, cancha: 8 }`), `stockMinimo` (por punto), `activo`, `vendidos` (piezas vendidas en la caja, para ordenar los más vendidos), `puntoUltimaVenta` (punto de la última venta, para las reglas), `imagenUrl` (foto; vacía si no tiene). Los productos de antes de los puntos solo tienen `stock` (es del principal) |
 | `pos_puntos/{id}` | punto de venta | `nombre`, `activo`. El `principal` existe aunque no tenga documento |
 | `pos_config/categorias` | catálogo de categorías | `lista` (textos). Si no existe se usan las base: Bebidas, Botanas, Dulces, Comida, Artículos deportivos |
-| `pos_ventas/{id}` | venta (ticket) | `fecha` (servidor), `fechaLocal`, `dia`, `mes`, `hora`, `diaSemana`, `items[]`, `totalCent`, `costoCent`, `unidades`, `metodo`, `cajeroId`, `cajeroNombre`, `estado` (`ok`/`cancelada`), `pagoConCent`, `cambioCent`, `turnoId`, `puntoId`, `puntoNombre` |
+| `pos_ventas/{id}` | venta (ticket) | `fecha` (servidor), `fechaLocal`, `dia`, `mes`, `hora`, `diaSemana`, `items[]`, `totalCent`, `costoCent`, `unidades`, `metodo` (`efectivo`/`tarjeta`/`transferencia`, o `cortesia`), `cajeroId`, `cajeroNombre`, `estado` (`ok`/`cancelada`), `pagoConCent`, `cambioCent`, `turnoId`, `puntoId`, `puntoNombre`; las cortesías llevan `totalCent: 0`, `autorizoId`, `autorizoNombre` y `motivo` |
+| `pos_pines/{uid}` | admin con PIN de cortesías | `nombre`, `sal` (16 bytes en hex), `hash` (PBKDF2-SHA256 en hex), `iteraciones`, `actualizado`. Nunca el PIN |
 | `pos_resumen_diario/{2026-11-06}` | día | totales del día (ver abajo) |
 | `pos_resumen_mensual/{2026-11}` | mes | totales del mes, más `dias`, `diasSemana` y `diaHora` |
 | `pos_turnos/{id}` | turno de un cajero | `puntoId`, `puntoNombre` (punto de venta donde vende), `cajeroId`, `cajeroNombre`, `fondoCent`, `estado` (`abierto`/`cerrado`), `apertura` (servidor), `aperturaLocal`; al cerrar: `cierre`, `cierreLocal`, `cerradoPor`, `contadoCent`, `esperadoEfectivoCent`, `diferenciaCent`, `ventas` (resumen por método), `conteo` (piezas por denominación), `nota` |
@@ -48,7 +49,9 @@ Contadores de cada resumen (todos con `cent` y `tickets`, o `unidades` y `cent`)
 | `categorias.{nombre}` | reparto por categoría |
 | `cajeros.{uid}` | ventas por cajero |
 | `puntos.{puntoId}` | ventas por punto de venta (`nombre`, `cent`, `tickets`; las ventas de antes de los puntos no lo llevan) |
-| `cancelaciones` | tickets y dinero cancelados |
+| `cancelaciones` | tickets y dinero cancelados (las cortesías no cuentan aquí) |
+| `cortesias` | `tickets`, `unidades`, `costoCent`, `valorCent` (a precio de lista) de lo que salió sin cobrar |
+| `cortesiasPor.{uid}` | por admin que autorizó: `nombre`, `tickets`, `unidades`, `cent` (costo) |
 | solo mensual: `dias.{01-31}`, `diasSemana.{0-6}`, `diaHora.{dow_h}` | gráfica del mes, mapa de calor día × hora |
 
 Sumar 30 contadores en el mismo documento cuesta **1 escritura**. Cada venta cuesta 3 escrituras más 1 por producto distinto del ticket.
@@ -116,6 +119,19 @@ El cálculo está en `data/Pos.kt` (`CorteCaja`) con pruebas en `CorteCajaTest.k
 
 Si una venta del turno se cancela **después** del corte, el corte guardado no cambia (refleja lo que había en ese momento).
 
+## Cortesías
+
+Lo que sale de la tienda **sin cobrarse** (por ejemplo, el refresco que toma el jefe) con el **PIN de un admin**. Así baja del inventario sin descuadrarle el corte al cajero. App: botón **Cortesía** del ticket (`ui/caja/CortesiaDialog.kt`) y Cuenta → **PIN de cortesías** (`ui/cuenta/PinCortesiaSeccion.kt`). Web: los mismos en `/admin/tienda/caja` y `/admin/cuenta`.
+
+- **PIN:** cada admin crea el suyo (4 a 6 números, no obvios) en Cuenta. Se guarda en `pos_pines/{uid}` solo como hash **PBKDF2-HMAC-SHA256** (100,000 iteraciones, sal propia). Cualquier admin puede quitar el PIN de otro que lo olvidó. Crear, cambiar o quitar queda en la bitácora (`pin_cortesia`).
+- **En la caja:** el cajero arma el ticket, toca **Cortesía**, elige quién autoriza y el admin escribe su PIN (y un motivo opcional). La caja revisa el PIN contra el hash (funciona sin conexión). Tras 5 fallos seguidos se bloquea 1 minuto en ese dispositivo.
+- **Se guarda como una venta** con `metodo: cortesia`, `totalCent: 0`, `autorizoId`, `autorizoNombre` y `motivo`, en el mismo batch que baja el stock del punto (y sube `vendidos`), los resúmenes y la entrada `cortesia` de la bitácora.
+- **Resúmenes:** una cortesía **no** suma tickets, ventas, piezas vendidas ni métodos; solo `cortesias` y `cortesiasPor.{uid}`. Cancelarla resta eso y regresa el stock, sin contar en `cancelaciones`.
+- **Corte:** no toca el efectivo esperado; el turno guarda `cortesias`, `cortesiasUnidades` y `cortesiasCostoCent` en `ventas`, y Cortes lo muestra.
+- **Estadísticas:** KPI **Cortesías** (costo y valor) y **Cortesías por quién autorizó**; la **ganancia real** resta su costo. *Resultados* (estado de resultados mensual) todavía no las incluye.
+- **Seguridad:** las reglas exigen total $0, sin pago, y que `autorizoId` sea un admin activo con PIN guardado. Las reglas no pueden calcular PBKDF2, así que el PIN se revisa en la caja: alguien que manipule la app podría saltárselo, pero la cortesía quedaría a nombre de un admin en la bitácora y en Estadísticas.
+- Cálculos espejo: `data/Cortesias.kt` y `ResumenPos`/`CorteCaja` (`Pos.kt`), pruebas `CortesiasTest`; web `public/js/admin/tienda/cortesias-calc.js` y `deltasVenta` (`resumen.js`), pruebas `scripts/cortesias.test.mjs`. Mismo vector de prueba del hash en los dos lados.
+
 ## Gastos y sueldos
 
 - **Categorías:** insumos, arbitraje, limpieza, mantenimiento, servicios (luz, agua, internet), sueldos, renta y otros.
@@ -146,7 +162,8 @@ App: **Tienda → Compras** y **Tienda → Proveedores** (`ui/tienda/ComprasScre
 - El catálogo lo leen admin y cajero; solo el admin lo edita. La caja solo puede **bajar** el stock de **un** punto por venta (`existencias.{puntoUltimaVenta}`) y `vendidos` debe subir exactamente lo mismo.
 - Puntos de venta: los lee admin y cajero, los escribe el admin (`nombre` de 1 a 40 letras y `activo`); nadie los borra. Un turno solo se abre en un punto activo (o en el principal sin documento).
 - `pos_config/categorias`: solo el admin, con un solo campo `lista`.
-- La caja solo crea ventas a su nombre, con `fecha` del servidor y `estado: ok`. Además, cada venta tiene que ir con sus dos resúmenes en el mismo batch (`ultimaVenta` apunta a ella), y cada resumen solo puede sumar exactamente 1 ticket de una venta que exista.
+- La caja solo crea ventas a su nombre, con `fecha` del servidor y `estado: ok`. Una cortesía (`metodo: cortesia`) va con total 0, sin pago y autorizada por un admin activo con `pos_pines/{uid}`; su resumen suma 1 a `cortesias.tickets` en vez de `numTickets`.
+- `pos_pines`: lo leen admin y cajero; cada admin escribe solo el suyo (`nombre`, `sal` y `hash` en hex, `iteraciones`, `actualizado` del servidor); cualquier admin lo borra. Además, cada venta tiene que ir con sus dos resúmenes en el mismo batch (`ultimaVenta` apunta a ella), y cada resumen solo puede sumar exactamente 1 ticket de una venta que exista.
 - Los resúmenes los lee solo el admin. Las ventas las lee el admin, y cada cajero solo las suyas (para su corte). Nadie borra ventas; el admin solo las cancela.
 - Gastos: el admin registra cualquiera. El cajero solo salidas del cajón de **su** turno abierto, nunca sueldos ni renta. Un gasto del cajón debe apuntar a un turno abierto y a su cajero. Solo el admin cancela y nadie borra. `pos_personal` es solo del admin.
 - Turnos: cada cajero abre y cierra solo los suyos, con `apertura`/`cierre` del servidor y `diferenciaCent` igual a contado − esperado. Un turno cerrado no cambia y nadie los borra.

@@ -482,6 +482,20 @@
           <li>El stock que ves es el <b>de tu punto de venta</b>. Los productos <b>SIN STOCK</b> en tu punto aparecen marcados (se pueden cobrar igual; avisa al administrador para que te pase mercancía).</li>
           <li>Puedes filtrar por categoría con los chips de arriba (<span class="ui">Todos</span>, Bebidas, Botanas…).</li>
         </ul>
+        <h3>Cortesía (sin cobrar)</h3>
+        <p>Para lo que sale de la tienda sin pagarse, por ejemplo el refresco que toma el jefe. Así baja del inventario y tu corte no se descuadra.</p>
+        <ol>
+          <li>Arma el ticket como siempre (toca o escanea los productos).</li>
+          <li>En el ticket toca <span class="ui"><i class="fa-solid fa-gift"></i> Cortesía</span> (junto a <span class="ui">Vaciar</span>).</li>
+          <li>En <b>¿Quién autoriza?</b> elige al administrador y pídele que escriba <b>su PIN</b>. Escribe el motivo si quieres (por ejemplo «Consumo del jefe»).</li>
+          <li>Toca <span class="ui">Registrar cortesía</span>. El stock baja, el ticket queda en $0 y la cortesía queda registrada con el nombre de quien la autorizó.</li>
+        </ol>
+        <ul>
+          <li>La cortesía <b>no cuenta en tu efectivo</b>: en el corte aparece aparte («Cortesías … no cuentan»).</li>
+          <li>Si el PIN está mal 5 veces seguidas, se bloquea un minuto en ese dispositivo.</li>
+          <li>Si dice «Ningún administrador tiene PIN», el administrador debe crearlo primero en Cuenta → PIN de cortesías.</li>
+        </ul>
+        <div class="ojo"><i class="fa-solid fa-triangle-exclamation"></i><span>El PIN es del administrador: que lo escriba él. Nunca lo anotes ni lo guardes.</span></div>
         <h3>Salida de efectivo</h3>
         <ol>
           <li>Si pagas algo con el dinero de la caja (hielo, garrafones, el árbitro…), toca <span class="ui">Salida</span>, arriba del buscador.</li>
@@ -493,7 +507,7 @@
         <ol>
           <li>Toca <span class="ui">Corte</span>, arriba del buscador.</li>
           <li>Cuenta <b>todo</b> el efectivo del cajón, incluido el fondo: con los botones <b>+</b> y <b>−</b> de cada billete y moneda marca cuántos hay (al lado ves cuánto suman), o escribe el total en <span class="ui">O escribe el total contado</span>.</li>
-          <li>Toca <span class="ui">Ver diferencia</span>. La app muestra cuánto <b>debía haber</b> (fondo + ventas y cuotas en efectivo del turno − salidas − pagos a proveedores del cajón) y si <b>cuadra</b>, <b>sobra</b> o <b>falta</b>. También verás lo cobrado con tarjeta y transferencia.</li>
+          <li>Toca <span class="ui">Ver diferencia</span>. La app muestra cuánto <b>debía haber</b> (fondo + ventas y cuotas en efectivo del turno − salidas − pagos a proveedores del cajón) y si <b>cuadra</b>, <b>sobra</b> o <b>falta</b>. También verás lo cobrado con tarjeta y transferencia, y las cortesías del turno (no cuentan en el efectivo).</li>
           <li>Si no cuadra, puedes <span class="ui">Volver a contar</span> o escribir una nota con el motivo.</li>
           <li>Toca <span class="ui">Cerrar turno</span>. El corte queda guardado para el administrador en <span class="ui">Tienda → Cortes</span>.</li>
         </ol>
@@ -541,11 +555,13 @@
           <li>Elige el periodo (día, semana, mes o año) y muévete con las flechas.</li>
           <li>Ves ventas, tickets, ticket promedio, piezas vendidas, <b>ganancia bruta</b> y margen, comparados con el periodo anterior.</li>
           <li>Gráficas de ventas por hora, formas de pago, categorías, <b>productos más vendidos</b> (por piezas, dinero o ganancia), ventas <b>por punto de venta</b> y <b>por cajero</b>. En el mes, horas y días más fuertes y más flojos.</li>
+          <li><b>Cortesías</b>: lo que salió sin cobrarse con PIN de administrador, a costo (y cuánto valía a precio de venta), y <b>Cortesías por quién autorizó</b>. No cuentan como ventas ni tickets; su costo sí se resta de la <b>ganancia real</b>.</li>
         </ul>
         <h3>Ventas</h3>
         <ul>
           <li>Lista de tickets del día con hora, productos, total, forma de pago, cajero y punto de venta.</li>
           <li><span class="ui">Cancelar venta</span>: marca el ticket como cancelado, resta de las estadísticas y regresa el stock al punto donde se vendió. Las ventas nunca se borran.</li>
+          <li>Las cortesías salen con forma de pago <b>Cortesía</b>, total $0, quién la autorizó y el motivo. También se pueden cancelar (el stock regresa).</li>
         </ul>
         <h3>Catálogo</h3>
         <ol>
@@ -577,7 +593,7 @@
         </ul>
         <h3>Cortes</h3>
         <ul>
-          <li>Turnos de todos los cajeros, con el punto de venta de cada uno: fondo, lo que debía haber, lo contado y si <b>cuadra</b>, <b>sobra</b> o <b>falta</b>, con las ventas por forma de pago, las salidas de efectivo y la nota del cajero.</li>
+          <li>Turnos de todos los cajeros, con el punto de venta de cada uno: fondo, lo que debía haber, lo contado y si <b>cuadra</b>, <b>sobra</b> o <b>falta</b>, con las ventas por forma de pago, las salidas de efectivo, las cortesías (piezas y costo) y la nota del cajero.</li>
         </ul>
         <h3>Puntos de venta</h3>
         <ul>
@@ -695,7 +711,7 @@
             <li><b>Horario y precio del pádel:</b> botón de engrane en la app o <span class="ui">Horario y precio</span> en el panel web. Marca qué días abre, a qué hora abre y cierra (de lunes a domingo) y el precio por hora. Mientras no se guarde, se usa de 08:00 a 22:00 todos los días.</li>
             <li><b>Cancelar un cobro</b> (si se registró mal o se devolvió): Historial → <span class="ui">Cancelar</span>. Queda en la bitácora.</li>
             <li><b>Tienda → Resultados:</b> todo lo que entró en el mes (tienda, cuotas, rentas, escuelita) menos costo y gastos, cuánto entró y salió por <b>forma de pago</b> (para cuadrar con el banco) y <span class="ui">Exportar libro del mes (CSV)</span> para mandarlo al contador o abrirlo en Excel (en la app se comparte; en el panel web se descarga). El libro trae las ventas de la tienda <b>por día y forma de pago</b> (para la factura global), cada cobro, pago de la escuelita y gasto, y cada <b>compra a proveedor</b> con su RFC, folio y si ya se pagó, más las columnas <b>RFC</b> y <b>Folio fiscal</b>. Las filas de tipo <b>Compra</b> son mercancía: su costo ya va en «Costo de lo vendido», así que no se suman a los egresos.</li>
-            <li><b>Cuenta → Bitácora:</b> quién canceló, ajustó, cambió usuarios o cuotas, o autorizó a un jugador fuera de regla.</li>
+            <li><b>Cuenta → Bitácora:</b> quién canceló, ajustó, dio cortesías (y quién las autorizó), cambió usuarios o cuotas, o autorizó a un jugador fuera de regla.</li>
             <li><b>Jugadores fuera de regla:</b> si un jugador ya está en otro equipo del torneo o pasó la fecha límite, la app no lo deja agregar. Tú puedes <span class="ui">Autorizar</span>; el árbitro no.</li>
           </ul>
         </div>
@@ -735,6 +751,16 @@
           <li><span class="ui">Cerrar sesión</span> al terminar si el dispositivo es compartido.</li>
         </ul>
         <div data-roles="admin">
+          <h3>PIN de cortesías (solo administrador)</h3>
+          <ol>
+            <li>En Cuenta → <b>PIN de cortesías</b> toca <span class="ui">Crear PIN</span>.</li>
+            <li>Escribe un PIN de 4 a 6 números dos veces (no se aceptan 1234, 0000 ni parecidos) y toca <span class="ui">Guardar</span>.</li>
+            <li>Con ese PIN autorizas en la caja que algo salga sin cobrarse (ver Caja → Cortesía). Solo se guarda cifrado: nadie puede verlo.</li>
+          </ol>
+          <ul>
+            <li><span class="ui">Cambiar PIN</span> o <span class="ui">Quitar</span> cuando quieras. Si otro administrador olvidó el suyo, quítaselo y que cree uno nuevo.</li>
+            <li>Crear, cambiar y quitar un PIN queda en la bitácora.</li>
+          </ul>
           <h3>Usuarios (solo administrador)</h3>
           <ol>
             <li>En Cuenta → <b>Usuarios</b> toca <span class="ui">Nuevo usuario</span>.</li>

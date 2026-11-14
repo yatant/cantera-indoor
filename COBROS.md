@@ -116,6 +116,8 @@ Campos exactos: `fecha` (servidor), `uid`, `nombre`, `accion`, `detalle`, `ref`.
 | `cuotas_cambiadas` | Cambiar inscripción o arbitraje de un torneo |
 | `elegibilidad_forzada` | El admin autoriza a un jugador fuera de regla |
 | `torneo_eliminado` | Eliminar un torneo |
+| `cortesia` | Un producto sale sin cobrarse con el PIN de un admin (caja, app y web): piezas, costo, quién autorizó y motivo |
+| `pin_cortesia` | Un admin crea, cambia o quita su PIN de cortesías, o quita el de otro |
 
 Los textos están en `AccionBitacora` (`data/Bitacora.kt`) y en `bitacora()` de `public/js/admin/comun/firebase.js` (y `ACCIONES` en `public/js/admin/cuenta/datos.js`): si agregas una acción, agrégala en los dos lados.
 

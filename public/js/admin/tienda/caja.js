@@ -4,8 +4,9 @@ import { crearPagina } from '../comun/marco.js';
 import { normalizarNombre } from '../comun/nombres.js';
 import {
     escucharProductos, registrarVenta, inicializarVendidos, escucharMiTurno, abrirTurno, escucharSalidas, calcularCorte,
-    cerrarTurno, registrarGasto, escucharPuntos, DENOMINACIONES,
+    cerrarTurno, registrarGasto, escucharPuntos, escucharPines, DENOMINACIONES,
 } from './datos.js';
+import { autorizadores, verificarPin, registrarFallo, intentosIniciales, segundosBloqueo, INTENTOS_MAX } from './cortesias-calc.js';
 import { PUNTO_PRINCIPAL, puntosDisponibles, nombrePunto, conStockDe } from './puntos-calc.js';
 import { dinero, parseCentavos, METODOS, CATEGORIAS_GASTO, SIN_CATEGORIA } from './resumen.js';
 
@@ -19,8 +20,10 @@ crearPagina({
         const s = reactive({
             productos: [], cargando: true, carrito: [], busqueda: '', categoria: null, cobrando: false, cobro: null,
             turno: null, cargandoTurno: true, fondo: '', abriendo: false, salidas: [], salida: null, corte: null,
-            turnoCent: 0, turnoTickets: 0, puntosGuardados: [], puntoId: null, catalogo: [],
+            turnoCent: 0, turnoTickets: 0, puntosGuardados: [], puntoId: null, catalogo: [], pines: [], cortesia: null,
         });
+        // Intentos fallidos del PIN en esta pestaña (tras INTENTOS_MAX seguidos se bloquea un minuto)
+        let intentosPin = intentosIniciales();
         // Productos de la caja con el stock del punto del turno (los del catálogo se comparten entre puntos)
         const puntoTurno = () => s.turno?.puntoId || PUNTO_PRINCIPAL;
         function aplicarCatalogo() {
@@ -48,6 +51,7 @@ crearPagina({
                 if (!mismo) { s.turnoCent = 0; s.turnoTickets = 0; quitarSalidas?.(); s.salidas = []; if (t) quitarSalidas = escucharSalidas(t.id, u.uid, (l) => (s.salidas = l)); }
             }, (e) => { s.cargandoTurno = false; avisar(msj(e), true); }),
             escucharPuntos((l) => (s.puntosGuardados = l)),
+            escucharPines((l) => (s.pines = l)),
             () => quitarSalidas?.(),
         ]);
         const puntos = computed(() => puntosDisponibles(s.puntosGuardados));
@@ -104,6 +108,40 @@ crearPagina({
                 avisar(`Venta de ${dinero(v.totalCent)} registrada${v.cambioCent > 0 ? ' · Cambio ' + dinero(v.cambioCent) : ''}`);
             } catch (e) { c.error = 'No se pudo registrar la venta: ' + msj(e); }
             finally { s.cobrando = false; }
+        }
+
+        // ----- Cortesía: sale sin cobrarse con el PIN de un admin (ver POS.md → «Cortesías») -----
+        const admins = computed(() => autorizadores(s.pines));
+        const costoCarrito = computed(() => s.carrito.reduce((t, x) => t + (x.producto.costoCent || 0) * x.cantidad, 0));
+        function abrirCortesia() {
+            if (!s.carrito.length) return;
+            s.cortesia = { autorizoId: admins.value.length === 1 ? admins.value[0].id : null, pin: '', motivo: '', error: '', enviando: false };
+        }
+        async function darCortesia() {
+            const c = s.cortesia;
+            if (!s.turno) { c.error = 'Abre tu turno antes de dar una cortesía.'; return; }
+            const espera = segundosBloqueo(intentosPin, Date.now());
+            if (espera) { c.error = `Demasiados intentos. Espera ${espera} s.`; return; }
+            const admin = admins.value.find(a => a.id === c.autorizoId);
+            if (!admin) { c.error = 'Elige quién autoriza.'; return; }
+            if (!c.pin) { c.error = 'Escribe el PIN.'; return; }
+            c.enviando = true; c.error = '';
+            try {
+                if (!(await verificarPin(c.pin, admin))) {
+                    intentosPin = registrarFallo(intentosPin, Date.now());
+                    const bloqueo = segundosBloqueo(intentosPin, Date.now());
+                    c.error = bloqueo ? `PIN incorrecto. Espera ${bloqueo} s para volver a intentar.` : `PIN incorrecto. Te quedan ${INTENTOS_MAX - intentosPin.fallos} intentos.`;
+                    c.pin = ''; return;
+                }
+                intentosPin = intentosIniciales();
+                const items = s.carrito.map(x => ({ productoId: x.producto.id, nombre: x.producto.nombre, categoria: x.producto.categoria, cantidad: x.cantidad, precioCent: x.producto.precioCent, costoCent: x.producto.costoCent || 0 }));
+                const productos = Object.fromEntries(s.carrito.map(x => [x.producto.id, x.producto]));
+                const punto = { id: puntoTurno(), nombre: nombrePuntoTurno.value };
+                const v = await registrarVenta({ items, turnoId: s.turno.id, punto, productos, cortesia: { autorizoId: admin.id, autorizoNombre: admin.nombre, motivo: c.motivo } }, usuario());
+                s.carrito = []; s.cortesia = null;
+                avisar(`Cortesía registrada: ${v.unidades} piezas (costo ${dinero(v.costoCent)}), autorizó ${admin.nombre}`);
+            } catch (e) { c.error = 'No se pudo registrar la cortesía: ' + msj(e); }
+            finally { if (s.cortesia) s.cortesia.enviando = false; }
         }
 
         // ----- Turno, salidas y corte -----
@@ -171,7 +209,7 @@ crearPagina({
             s, TODOS, METODOS, categorias, usaMasVendidos, visibles, total, unidades, salidasCent, agregar, cambiarCantidad, enter,
             abrirCobro, cambio, cobrar, abrir, categoriasSalida, abrirSalida, guardarSalida, prepararCorte, leerCorte, contado, piezasDe, sumarPieza, verResultado, cerrar,
             DENOMINACIONES, denom, dinero, horaDe, esAdmin: () => usuario()?.rol === 'admin',
-            puntos, variosPuntos, puntoElegido, nombrePuntoTurno,
+            puntos, variosPuntos, puntoElegido, nombrePuntoTurno, admins, costoCarrito, abrirCortesia, darCortesia,
         };
     },
 });

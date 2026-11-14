@@ -168,7 +168,8 @@ service cloud.firestore {
         && d.totalCent is int && d.totalCent >= 0
         && d.costoCent is int && d.costoCent >= 0
         && d.unidades is int && d.unidades > 0
-        && d.metodo in ['efectivo', 'tarjeta', 'transferencia']
+        // Cortesía: sale sin cobrarse con el PIN de un admin (ver cortesiaValida)
+        && (d.metodo in ['efectivo', 'tarjeta', 'transferencia'] || (d.metodo == 'cortesia' && cortesiaValida(d)))
         && d.cajeroId == request.auth.uid
         && d.estado == 'ok'
         && (!('turnoId' in d) || d.turnoId is string)
@@ -180,11 +181,30 @@ service cloud.firestore {
     }
 
     /**
-     * Lo que la caja puede hacer en un resumen: sumar exactamente un ticket, junto con la venta que
+     * Cortesía: total $0, sin pago, y la autoriza un admin activo que tiene PIN (`pos_pines/{uid}`). El PIN se revisa
+     * en la caja contra su hash (las reglas no pueden calcular PBKDF2); aquí se exige que el autorizador exista y sea admin.
+     */
+    function cortesiaValida(d) {
+      return d.totalCent == 0
+        && !('pagoConCent' in d) && !('cambioCent' in d)
+        && d.autorizoId is string
+        && exists(rutaPos('pos_pines', d.autorizoId))
+        && exists(rutaUsuario(d.autorizoId))
+        && get(rutaUsuario(d.autorizoId)).data.rol == 'admin'
+        && get(rutaUsuario(d.autorizoId)).data.activo == true
+        && d.autorizoNombre is string && d.autorizoNombre.size() > 0 && d.autorizoNombre.size() <= 60
+        && d.motivo is string && d.motivo.size() <= 120;
+    }
+
+    /**
+     * Lo que la caja puede hacer en un resumen: sumar exactamente un ticket (o una cortesía), junto con la venta que
      * lo origina (`ultimaVenta`, que debe existir al terminar el batch). El admin además resta al cancelar.
      */
     function cajaSumaUnTicket() {
-      return request.resource.data.numTickets == (resource == null ? 0 : resource.data.numTickets) + 1
+      let antes = resource == null ? {} : resource.data;
+      let d = request.resource.data;
+      return (d.get('numTickets', 0) == antes.get('numTickets', 0) + 1
+              || d.get('cortesias', {}).get('tickets', 0) == antes.get('cortesias', {}).get('tickets', 0) + 1)
         && request.resource.data.ultimaVenta is string
         && existsAfter(rutaPos('pos_ventas', request.resource.data.ultimaVenta));
     }
@@ -206,6 +226,22 @@ service cloud.firestore {
       return id is string && (exists(rutaPos('pos_puntos', id))
         ? get(rutaPos('pos_puntos', id)).data.activo == true
         : id == 'principal');
+    }
+
+    // PIN de cortesías de cada admin: solo su hash PBKDF2 (nunca el PIN). Lo lee la caja para revisar el PIN; cada admin
+    // escribe el suyo y cualquier admin puede quitar uno (si alguien lo olvida). Ver POS.md → «Cortesías».
+    match /pos_pines/{uid} {
+      allow read: if puedeVender();
+      allow create, update: if esAdmin() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['nombre', 'sal', 'hash', 'iteraciones', 'actualizado'])
+        && request.resource.data.nombre is string
+        && request.resource.data.nombre.size() > 0 && request.resource.data.nombre.size() <= 60
+        && request.resource.data.sal is string && request.resource.data.sal.matches('^[0-9a-f]{32}$')
+        && request.resource.data.hash is string && request.resource.data.hash.matches('^[0-9a-f]{64}$')
+        && request.resource.data.iteraciones is int
+        && request.resource.data.iteraciones >= 10000 && request.resource.data.iteraciones <= 1000000
+        && request.resource.data.actualizado == request.time;
+      allow delete: if esAdmin();
     }
 
     // Configuración del punto de venta. `categorias`: catálogo de categorías de productos (`lista`). Solo el admin.

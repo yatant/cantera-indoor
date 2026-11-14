@@ -222,6 +222,7 @@ internal fun CorteDialog(
                         Fila("Transferencia", dinero(corte.transferenciaCent))
                         if (corte.canceladas > 0) Fila("Canceladas (${corte.canceladas}, no cuentan)", dinero(corte.canceladasCent))
                         if (corte.cobros > 0) Fila("Cuotas y rentas (${corte.cobros}, todas las formas)", dinero(corte.cobrosCent))
+                        if (corte.cortesias > 0) Fila("Cortesías (${corte.cortesias}, ${corte.cortesiasUnidades} pzas, no cuentan)", "costo ${dinero(corte.cortesiasCostoCent)}")
                         OutlinedTextField(
                             value = nota,
                             onValueChange = { nota = it.take(300) },

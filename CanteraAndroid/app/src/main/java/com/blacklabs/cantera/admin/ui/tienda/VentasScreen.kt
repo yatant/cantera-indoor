@@ -90,7 +90,7 @@ fun VentasContenido(
             )
             if (state.ventas.isNotEmpty()) {
                 Text(
-                    "${state.ventas.count { !it.cancelada }} TICKETS${if (state.hayMas) "+" else ""} · ${dinero(state.totalDia)}",
+                    "${state.ticketsDia} TICKETS${if (state.hayMas) "+" else ""} · ${dinero(state.totalDia)}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 20.dp),
@@ -150,7 +150,7 @@ fun VentasContenido(
             title = { Text("Cancelar venta") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("${dinero(v.totalCent)} de las ${v.horaTexto}. Se resta de las estadísticas y los productos regresan al stock. El ticket queda marcado como cancelado.")
+                    Text("${if (v.esCortesia) "Cortesía" else dinero(v.totalCent)} de las ${v.horaTexto}. Se resta de las estadísticas y los productos regresan al stock. El ticket queda marcado como cancelado.")
                     OutlinedTextField(motivo, { motivo = it }, label = { Text("Motivo (opcional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     state.cancelar.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
@@ -184,7 +184,13 @@ private fun VentaCard(v: VentaGuardada, abierta: Boolean, onClick: () -> Unit, o
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(listOfNotNull(MetodoPago.etiqueta(v.metodoValue), v.cajeroNombre, v.puntoNombre.ifBlank { null }).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, modifier = Modifier.weight(1f))
+                Text(
+                    listOfNotNull(
+                        MetodoPago.etiqueta(v.metodoValue), v.autorizoNombre.ifBlank { null }?.let { "autorizó $it" },
+                        v.cajeroNombre, v.puntoNombre.ifBlank { null },
+                    ).joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, modifier = Modifier.weight(1f),
+                )
                 if (v.cancelada) Pill("Cancelada", c.errorContainer, c.onErrorContainer)
             }
             if (abierta) {
@@ -194,6 +200,12 @@ private fun VentaCard(v: VentaGuardada, abierta: Boolean, onClick: () -> Unit, o
                         Text("${it.cantidad} × ${it.nombre} (${dinero(it.precioCent)})", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                         Text(dinero(it.subtotalCent), style = MaterialTheme.typography.bodySmall)
                     }
+                }
+                if (v.esCortesia) {
+                    Text(
+                        "Cortesía sin cobrar · costo ${dinero(v.costoCent)}" + v.motivo.ifBlank { null }?.let { " · $it" }.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant,
+                    )
                 }
                 if (v.pagoConCent != null) {
                     Text("Pagó con ${dinero(v.pagoConCent)} · cambio ${dinero(v.cambioCent ?: 0)}", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)

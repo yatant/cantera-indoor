@@ -143,6 +143,14 @@
               <div class="track"><div class="fill" :style="{ width: c.pct * 100 + '%' }"></div></div>
             </div>
           </template>
+          <template v-if="cortesiasPor.length">
+            <h2 class="sec" style="margin-top:22px">Cortesías por quién autorizó</h2>
+            <div v-for="c in cortesiasPor" :key="c.id" class="hbar">
+              <span class="nombre truncate">{{ c.etiqueta }} <span class="sub">{{ c.unidades }} pzas · {{ c.tickets }} veces</span></span>
+              <span class="val">{{ dinero(c.cent) }} <span class="sub">a costo</span></span>
+              <div class="track"><div class="fill" :style="{ width: c.pct * 100 + '%' }"></div></div>
+            </div>
+          </template>
         </div>
 
         <div v-if="s.stats.gastos?.totalCent" class="card panel">

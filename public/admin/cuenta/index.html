@@ -42,6 +42,21 @@
         <button class="btn" @click="salir"><i class="fa-solid fa-right-from-bracket"></i> Cerrar sesión</button>
       </div>
     </div>
+    <div v-if="esAdmin" class="card panel" style="margin-top:16px">
+      <h2 class="sec">PIN de cortesías</h2>
+      <p class="muted" style="margin-top:0">Con tu PIN autorizas en la caja que un producto salga sin cobrarse (por ejemplo, lo que tomas tú). Baja del inventario, no le descuadra el corte al cajero y queda en la bitácora con tu nombre. No se lo des a nadie.</p>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <span class="chip" :class="{ on: miPin }">{{ miPin ? 'Tienes PIN' : 'Sin PIN' }}</span>
+        <button class="btn primary" @click="abrirPin"><i class="fa-solid fa-lock"></i> {{ miPin ? 'Cambiar PIN' : 'Crear PIN' }}</button>
+        <button v-if="miPin" class="btn" @click="quitar(miPin)">Quitar</button>
+      </div>
+      <template v-if="otrosPines.length">
+        <p class="faint" style="font-size:13px;margin:14px 0 6px">Otros administradores con PIN (si alguien olvida el suyo, quítalo y que cree otro):</p>
+        <div v-for="p in otrosPines" :key="p.id" style="display:flex;justify-content:space-between;align-items:center;padding:4px 0">
+          <span>{{ p.nombre }}</span><button class="btn sm" @click="quitar(p)">Quitar</button>
+        </div>
+      </template>
+    </div>
   </section>
   <div v-if="s.nombre" class="modal-bg" @click.self="s.nombre = null">
     <form class="card modal" @submit.prevent="guardarNombre">
@@ -61,6 +76,18 @@
       </div>
       <div v-if="s.password.error" class="error">{{ s.password.error }}</div>
       <div class="acciones"><button type="button" class="btn" @click="s.password = null">Cancelar</button><button class="btn primary" :disabled="s.password.enviando">{{ s.password.enviando ? 'Guardando…' : 'Cambiar' }}</button></div>
+    </form>
+  </div>
+  <div v-if="s.pin" class="modal-bg" @click.self="s.pin = null">
+    <form class="card modal" @submit.prevent="guardarMiPin">
+      <h3>{{ miPin ? 'Cambiar PIN de cortesías' : 'Crear PIN de cortesías' }}</h3>
+      <p class="muted" style="margin-top:-6px">De 4 a 6 números. Evita 1234, 0000 o tu fecha de nacimiento.</p>
+      <div style="display:grid;gap:14px">
+        <label class="field">PIN nuevo<input v-model="s.pin.pin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" pattern="[0-9]*" v-foco></label>
+        <label class="field">Repite el PIN<input v-model="s.pin.confirmacion" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" pattern="[0-9]*"></label>
+      </div>
+      <div v-if="s.pin.error" class="error">{{ s.pin.error }}</div>
+      <div class="acciones"><button type="button" class="btn" @click="s.pin = null">Cancelar</button><button class="btn primary" :disabled="s.pin.enviando">{{ s.pin.enviando ? 'Guardando…' : 'Guardar' }}</button></div>
     </form>
   </div>
 </pos-marco>

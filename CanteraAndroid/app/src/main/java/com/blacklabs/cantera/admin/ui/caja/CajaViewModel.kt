@@ -2,7 +2,11 @@ package com.blacklabs.cantera.admin.ui.caja
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.blacklabs.cantera.admin.data.Autorizacion
+import com.blacklabs.cantera.admin.data.IntentosPin
 import com.blacklabs.cantera.admin.data.MasVendidos
+import com.blacklabs.cantera.admin.data.PinAdmin
+import com.blacklabs.cantera.admin.data.PinCortesia
 import com.blacklabs.cantera.admin.data.CategoriaGasto
 import com.blacklabs.cantera.admin.data.CorteCaja
 import com.blacklabs.cantera.admin.data.Gasto
@@ -32,6 +36,8 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import java.time.LocalDateTime
 
 /** Renglón del carrito; el precio se toma del catálogo al cobrar. */
@@ -65,7 +71,14 @@ data class CajaUiState(
     val puntos: List<PuntoVenta> = PuntosVenta.disponibles(emptyList()),
     /** Todos los puntos guardados (también inactivos), para el nombre del punto del turno. */
     val puntosGuardados: List<PuntoVenta> = emptyList(),
+    /** Admins con PIN de cortesías (pueden autorizar que algo salga sin cobrarse). */
+    val autorizadores: List<PinAdmin> = emptyList(),
+    val dandoCortesia: Boolean = false,
+    /** Error de la cortesía en curso (PIN incorrecto, bloqueo…), para mostrarlo dentro del diálogo. */
+    val errorCortesia: String? = null,
 ) {
+    val costoCarritoCent get() = carrito.sumOf { it.producto.costoCent * it.cantidad }
+
     /** Nombre del punto donde vende el turno abierto. */
     val nombrePunto get() = turno?.let { t -> t.puntoNombre.ifBlank { PuntosVenta.nombre(puntosGuardados, t.punto) } }.orEmpty()
     val variosPuntos get() = PuntosVenta.disponibles(puntosGuardados, inactivos = true).size > 1
@@ -114,6 +127,7 @@ class CajaViewModel(
     // Antes del init: los colectores pueden correr de inmediato al arrancar
     private var inicializandoVendidos = false
     private var activosCatalogo: List<Producto> = emptyList()
+    private var intentosPin = IntentosPin()
 
     init {
         viewModelScope.launch {
@@ -144,6 +158,9 @@ class CajaViewModel(
         }
         viewModelScope.launch {
             repo.puntos.collect { l -> _state.update { it.copy(puntos = PuntosVenta.disponibles(l), puntosGuardados = l) } }
+        }
+        viewModelScope.launch {
+            repo.pines().collect { l -> _state.update { it.copy(autorizadores = PinCortesia.autorizadores(l)) } }
         }
         viewModelScope.launch {
             repo.catalogo.collect { cat ->
@@ -321,6 +338,60 @@ class CajaViewModel(
         }
     }
 
+    // ---------- Cortesía (sale sin cobrarse con el PIN de un admin; ver POS.md → «Cortesías») ----------
+
+    fun limpiarErrorCortesia() = _state.update { it.copy(errorCortesia = null) }
+
+    /** Revisa el PIN de [admin] y registra el carrito como cortesía: baja del stock, total $0, no cuenta en el efectivo. */
+    fun darCortesia(admin: PinAdmin?, pin: String, motivo: String, onDone: () -> Unit) {
+        val s = _state.value
+        if (s.dandoCortesia || s.carrito.isEmpty()) return
+        val turno = s.turno ?: return _state.update { it.copy(errorCortesia = "Abre tu turno antes de dar una cortesía.") }
+        val espera = intentosPin.segundosBloqueo(System.currentTimeMillis())
+        if (espera > 0) return _state.update { it.copy(errorCortesia = "Demasiados intentos. Espera $espera s.") }
+        if (admin == null) return _state.update { it.copy(errorCortesia = "Elige quién autoriza.") }
+        if (pin.isEmpty()) return _state.update { it.copy(errorCortesia = "Escribe el PIN.") }
+        _state.update { it.copy(dandoCortesia = true, errorCortesia = null) }
+        viewModelScope.launch {
+            // PBKDF2 tarda un poco a propósito: fuera del hilo principal
+            val correcto = withContext(Dispatchers.Default) { PinCortesia.verificar(pin, admin) }
+            if (!correcto) {
+                intentosPin = intentosPin.fallo(System.currentTimeMillis())
+                val bloqueo = intentosPin.segundosBloqueo(System.currentTimeMillis())
+                val msg = if (bloqueo > 0) "PIN incorrecto. Espera $bloqueo s para volver a intentar."
+                else "PIN incorrecto. Te quedan ${PinCortesia.INTENTOS_MAX - intentosPin.fallos} intentos."
+                _state.update { it.copy(dandoCortesia = false, errorCortesia = msg) }
+                return@launch
+            }
+            intentosPin = IntentosPin()
+            val venta = VentaNueva(
+                items = s.carrito.map {
+                    ItemVenta(it.producto.id, it.producto.nombre, it.producto.categoria, it.cantidad, it.producto.precioCent, it.producto.costoCent)
+                },
+                metodo = MetodoPago.Efectivo,
+                cajeroId = usuario.uid,
+                cajeroNombre = usuario.nombreVisible,
+                momento = LocalDateTime.now(),
+                turnoId = turno.id,
+                puntoId = turno.punto,
+                puntoNombre = s.nombrePunto,
+                cortesia = Autorizacion(admin.uid, admin.nombre, motivo.trim()),
+            )
+            runCatching {
+                repo.registrarVenta(venta, s.carrito.associate { it.producto.id to it.producto }, usuario) { e ->
+                    _mensajes.tryEmit("Una cortesía guardada sin conexión fue rechazada: ${mensajeDeError(e)}")
+                }
+            }.onSuccess { confirmada ->
+                _state.update { it.copy(dandoCortesia = false, carrito = emptyList()) }
+                onDone()
+                val txt = "Cortesía registrada: ${venta.unidades} piezas (costo ${dinero(venta.costoCent)}), autorizó ${admin.nombre}"
+                _mensajes.emit(if (confirmada) txt else "$txt · guardada sin conexión; se subirá sola")
+            }.onFailure { e ->
+                _state.update { it.copy(dandoCortesia = false, errorCortesia = "No se pudo registrar la cortesía: ${mensajeDeError(e)}") }
+            }
+        }
+    }
+
     fun cobrar(metodo: MetodoPago, pagoConCent: Long?, onDone: () -> Unit) {
         val s = _state.value
         if (s.cobrando || s.carrito.isEmpty()) return
@@ -349,7 +420,7 @@ class CajaViewModel(
         viewModelScope.launch {
             _state.update { it.copy(cobrando = true) }
             runCatching {
-                repo.registrarVenta(venta, productos) { e ->
+                repo.registrarVenta(venta, productos, usuario) { e ->
                     _mensajes.tryEmit("Una venta guardada sin conexión fue rechazada: ${mensajeDeError(e)}")
                 }
             }.onSuccess { confirmada ->

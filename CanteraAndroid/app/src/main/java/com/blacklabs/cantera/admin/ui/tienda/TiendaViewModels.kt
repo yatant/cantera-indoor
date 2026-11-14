@@ -112,7 +112,9 @@ class EstadisticasViewModel(private val repo: PosRepository = PosRepository.inst
                     it.copy(
                         cargando = false,
                         gastos = gastos,
-                        gananciaNetaCent = ResumenGastos.gananciaNeta(n("ventasCent"), n("costoCent"), gastos?.totalCent ?: 0),
+                        // Las cortesías (a costo) también salen de la ganancia, igual que en la web
+                        gananciaNetaCent = ResumenGastos.gananciaNeta(n("ventasCent"), n("costoCent"), gastos?.totalCent ?: 0) -
+                            (((total["cortesias"] as? Map<*, *>)?.get("costoCent") as? Number)?.toLong() ?: 0L),
                     )
                 }
                 recalcular()
@@ -138,6 +140,8 @@ data class VentasUiState(
     val cancelar: Operacion = Operacion(),
 ) {
     val totalDia get() = ventas.filterNot { it.cancelada }.sumOf { it.totalCent }
+    /** Tickets cobrados del día (sin canceladas ni cortesías). */
+    val ticketsDia get() = ventas.count { !it.cancelada && !it.esCortesia }
 }
 
 class VentasViewModel(
@@ -197,7 +201,7 @@ class VentasViewModel(
                         )
                     }
                     onDone()
-                    _mensajes.emit("Venta de ${dinero(v.totalCent)} cancelada; el stock se regresó")
+                    _mensajes.emit(if (v.esCortesia) "Cortesía cancelada; el stock se regresó" else "Venta de ${dinero(v.totalCent)} cancelada; el stock se regresó")
                 }
                 .onFailure { e -> _state.update { it.copy(cancelar = Operacion(error = mensajeDeError(e))) } }
         }

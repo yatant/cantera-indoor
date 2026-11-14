@@ -1,7 +1,7 @@
 // Recalculo de los resúmenes del POS a partir de las ventas (funciones puras, sin Firebase).
 // Usa `deltasVenta` de la web (public/js/admin/tienda/resumen.js), que es el mismo cálculo que hace
 // la app al cobrar y al cancelar (data/Pos.kt · ResumenPos). Así hay una sola fórmula en JS.
-import { deltasVenta, sumarResumenes } from '../public/js/admin/tienda/resumen.js';
+import { deltasVenta, deltasCancelacion, sumarResumenes } from '../public/js/admin/tienda/resumen.js';
 
 /** Campos de un resumen que no son contadores y no se comparan. */
 const NO_CONTADORES = new Set(['ultimaVenta']);
@@ -20,7 +20,7 @@ export function resumenesEsperados(ventas, mensual) {
         partes.push(deltasVenta(v, 1, mensual));
         if (v.estado === 'cancelada') {
             partes.push(deltasVenta(v, -1, mensual));
-            partes.push({ cancelaciones: { tickets: 1, cent: v.totalCent } });
+            partes.push(deltasCancelacion(v));
         }
         grupos.set(id, partes);
     }

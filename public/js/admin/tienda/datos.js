@@ -5,7 +5,8 @@ import {
     collection, doc, getDoc, getDocs, onSnapshot, query, where, orderBy, limit, startAfter,
     documentId, runTransaction, writeBatch, updateDoc, setDoc, increment, serverTimestamp, arrayUnion, arrayRemove,
 } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
-import { deltasVenta } from './resumen.js';
+import { deltasVenta, deltasCancelacion, esCortesia, METODO_CORTESIA } from './resumen.js';
+import { cortesiasDelTurno, detalleCortesia } from './cortesias-calc.js';
 import { totalCompra, estadoConPagado, pagosDelCajon } from './compras-calc.js';
 import {
     PUNTO_PRINCIPAL, NOMBRE_PRINCIPAL, CATEGORIAS_BASE, esDeAntes, existencia, existenciasCon, cambiosVenta, deltaMovimiento, errorTraspaso,
@@ -22,6 +23,7 @@ const comprasRef = collection(db, 'pos_compras');
 const pagosProvRef = collection(db, 'pos_pagos_proveedor');
 const puntosRef = collection(db, 'pos_puntos');
 const categoriasRef = doc(db, 'pos_config', 'categorias');
+const pinesRef = collection(db, 'pos_pines');
 const dineroTxt = (c) => '$' + (c / 100).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const resumenRef = (tipo, id) => doc(db, tipo === 'diario' ? 'pos_resumen_diario' : 'pos_resumen_mensual', id);
@@ -199,7 +201,7 @@ export async function cancelarVenta(ventaId, motivo, usuario) {
         for (const id of Object.keys(porProducto)) prods.push(await tx.get(doc(productosRef, id)));
 
         tx.update(ref, { estado: 'cancelada', canceladaPor: usuario.uid, canceladaEn: serverTimestamp(), motivoCancelacion: motivo || '' });
-        const cancelacion = { cancelaciones: { tickets: 1, cent: v.totalCent } };
+        const cancelacion = deltasCancelacion(v);
         tx.set(resumenRef('diario', v.dia), incrementos({ ...deltasVenta(v, -1, false), ...cancelacion }), { merge: true });
         tx.set(resumenRef('mensual', v.mes), incrementos({ ...deltasVenta(v, -1, true), ...cancelacion }), { merge: true });
         const punto = v.puntoId || PUNTO_PRINCIPAL;
@@ -208,8 +210,9 @@ export async function cancelarVenta(ventaId, motivo, usuario) {
             tx.update(ps.ref, { existencias: existenciasCon(ps.data(), punto, cant), vendidos: increment(-cant) });
         }
         const hora = (v.fechaLocal || '').slice(11, 16);
-        bitacora(tx, usuario, 'venta_cancelada',
-            `Ticket ${ventaId.slice(0, 8)} de ${v.cajeroNombre} por ${dineroTxt(v.totalCent)} (${v.dia} ${hora})${conMotivo(motivo)}`, 'pos_ventas/' + ventaId);
+        const que = esCortesia(v) ? `Cortesía ${ventaId.slice(0, 8)} de ${v.cajeroNombre} (autorizó ${v.autorizoNombre}, costo ${dineroTxt(v.costoCent)})`
+            : `Ticket ${ventaId.slice(0, 8)} de ${v.cajeroNombre} por ${dineroTxt(v.totalCent)}`;
+        bitacora(tx, usuario, 'venta_cancelada', `${que} (${v.dia} ${hora})${conMotivo(motivo)}`, 'pos_ventas/' + ventaId);
     });
 }
 
@@ -316,17 +319,21 @@ const ahoraLocalTxt = (d = new Date()) => new Date(d.getTime() - d.getTimezoneOf
  * del mes (con `ultimaVenta`, que exigen las reglas) y el stock del punto y `vendidos` de cada producto.
  * [items]: [{ productoId, nombre, categoria, cantidad, precioCent, costoCent }].
  * [productos]: { id: producto } del carrito (con sus existencias); [punto]: { id, nombre } del turno.
+ * [cortesia]: { autorizoId, autorizoNombre, motivo } si el producto sale sin cobrarse con el PIN de un admin:
+ * total $0, baja el stock igual y queda en la bitácora. Igual que PosRepository.registrarVenta en la app.
  */
-export async function registrarVenta({ items, metodo, pagoConCent, turnoId, punto, productos }, usuario) {
+export async function registrarVenta({ items, metodo, pagoConCent, turnoId, punto, productos, cortesia = null }, usuario) {
     const ahora = new Date(), local = ahoraLocalTxt(ahora), dia = local.slice(0, 10);
-    const totalCent = items.reduce((t, i) => t + i.cantidad * i.precioCent, 0);
+    const totalCent = cortesia ? 0 : items.reduce((t, i) => t + i.cantidad * i.precioCent, 0);
     const v = {
         fechaLocal: local, dia, mes: dia.slice(0, 7), hora: ahora.getHours(), diaSemana: ahora.getDay(), items, totalCent,
         costoCent: items.reduce((t, i) => t + i.cantidad * (i.costoCent || 0), 0), unidades: items.reduce((t, i) => t + i.cantidad, 0),
-        metodo, cajeroId: usuario.uid, cajeroNombre: usuario.nombre, estado: 'ok', turnoId, puntoId: punto.id, puntoNombre: punto.nombre,
-        ...(metodo === 'efectivo' && pagoConCent != null ? { pagoConCent, cambioCent: Math.max(0, pagoConCent - totalCent) } : {}),
+        metodo: cortesia ? METODO_CORTESIA : metodo, cajeroId: usuario.uid, cajeroNombre: usuario.nombre, estado: 'ok', turnoId, puntoId: punto.id, puntoNombre: punto.nombre,
+        ...(!cortesia && metodo === 'efectivo' && pagoConCent != null ? { pagoConCent, cambioCent: Math.max(0, pagoConCent - totalCent) } : {}),
+        ...(cortesia ? { autorizoId: cortesia.autorizoId, autorizoNombre: cortesia.autorizoNombre, motivo: (cortesia.motivo || '').trim() } : {}),
     };
     const ref = doc(ventasRef), b = writeBatch(db);
+    if (cortesia) bitacora(b, usuario, 'cortesia', detalleCortesia(items, v.costoCent, cortesia.autorizoNombre, cortesia.motivo, dineroTxt), 'pos_ventas/' + ref.id);
     b.set(ref, { ...v, fecha: serverTimestamp() });
     b.set(resumenRef('diario', v.dia), { ...incrementos(deltasVenta(v, 1, false)), ultimaVenta: ref.id }, { merge: true });
     b.set(resumenRef('mensual', v.mes), { ...incrementos(deltasVenta(v, 1, true)), ultimaVenta: ref.id }, { merge: true });
@@ -384,7 +391,8 @@ export async function calcularCorte(turno, uid) {
         getDocs(query(pagosProvRef, where('turnoId', '==', turno.id), where('cajeroId', '==', uid))),
     ]).then(r => r.map(conId));
     const prov = pagosDelCajon(pagosProv);
-    const ok = ventas.filter(v => v.estado === 'ok'), canc = ventas.filter(v => v.estado !== 'ok');
+    // Las cortesías no son ventas: no suman tickets ni efectivo, se informan aparte
+    const ok = ventas.filter(v => v.estado === 'ok' && !esCortesia(v)), canc = ventas.filter(v => v.estado !== 'ok' && !esCortesia(v));
     const sal = salidas.filter(g => g.estado === 'ok' && g.pago === 'caja'), cob = cobros.filter(c => c.estado === 'ok');
     const por = (m) => ok.filter(v => v.metodo === m).reduce((t, v) => t + v.totalCent, 0);
     const sum = (l, k) => l.reduce((t, x) => t + (x[k] || 0), 0);
@@ -393,6 +401,7 @@ export async function calcularCorte(turno, uid) {
         canceladas: canc.length, canceladasCent: sum(canc, 'totalCent'), salidas: sal.length, salidasCent: sum(sal, 'montoCent'),
         cobros: cob.length, cobrosCent: sum(cob, 'montoCent'), cobrosEfectivoCent: sum(cob.filter(x => x.metodo === 'efectivo'), 'montoCent'),
         pagosProveedor: prov.length, pagosProveedorCent: sum(prov, 'montoCent'),
+        ...cortesiasDelTurno(ventas),
     };
     return { ...c, fondoCent: turno.fondoCent, esperadoEfectivoCent: turno.fondoCent + c.efectivoCent + c.cobrosEfectivoCent - c.salidasCent - c.pagosProveedorCent };
 }
@@ -407,6 +416,30 @@ export async function cerrarTurno(turno, corte, contadoCent, conteo, nota, usuar
         esperadoEfectivoCent, diferenciaCent: contadoCent - esperadoEfectivoCent, ventas,
         conteo: Object.fromEntries(Object.entries(conteo).filter(([, n]) => n > 0).map(([d, n]) => [String(d), n])), nota: (nota || '').trim(),
     });
+}
+
+// ---------- PIN de cortesías (`pos_pines/{uid}`) ----------
+// Cada admin crea su PIN en Cuenta; la caja lo pide para dar una cortesía. Igual que PosRepository.kt (pines).
+
+/** PIN de los admins (sin el PIN, solo su hash), en vivo. Sin permiso, la lista queda vacía. */
+export function escucharPines(cb) {
+    return onSnapshot(pinesRef, (snap) => cb(conId(snap)), () => cb([]));
+}
+
+/** Guarda el PIN de [usuario] (admin). [datos]: { nombre, sal, hash, iteraciones } de datosPin(). Queda en la bitácora. */
+export async function guardarPin(usuario, datos, nuevo) {
+    const b = writeBatch(db);
+    b.set(doc(pinesRef, usuario.uid), { ...datos, actualizado: serverTimestamp() });
+    bitacora(b, usuario, 'pin_cortesia', nuevo ? 'Creó su PIN de cortesías' : 'Cambió su PIN de cortesías', 'pos_pines/' + usuario.uid);
+    await b.commit();
+}
+
+/** Quita el PIN de un admin ([uid]; el propio o el de otro que lo olvidó). Queda en la bitácora. */
+export async function quitarPin(uid, nombre, usuario) {
+    const b = writeBatch(db);
+    b.delete(doc(pinesRef, uid));
+    bitacora(b, usuario, 'pin_cortesia', uid === usuario.uid ? 'Quitó su PIN de cortesías' : `Quitó el PIN de cortesías de ${nombre}`, 'pos_pines/' + uid);
+    await b.commit();
 }
 
 // ---------- Proveedores, compras y cuentas por pagar ----------

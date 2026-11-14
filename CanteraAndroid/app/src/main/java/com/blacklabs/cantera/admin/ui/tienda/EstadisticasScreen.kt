@@ -108,7 +108,10 @@ fun EstadisticasContenido(modifier: Modifier = Modifier, vm: EstadisticasViewMod
                         item(key = "gastos") { KpiCard(Kpi("Gastos", dinero(g.totalCent), sinVs = true, nota = "Sueldos, renta, compras…"), state.periodo.vsTexto) }
                         item(key = "neta") {
                             KpiCard(
-                                Kpi("Ganancia real", dinero(state.gananciaNetaCent), sinVs = true, nota = "Ventas − costo − gastos"),
+                                Kpi(
+                                    "Ganancia real", dinero(state.gananciaNetaCent), sinVs = true,
+                                    nota = if (stats.cortesiasCostoCent > 0) "Ventas − costo − gastos − cortesías" else "Ventas − costo − gastos",
+                                ),
                                 state.periodo.vsTexto,
                             )
                         }
@@ -145,6 +148,9 @@ fun EstadisticasContenido(modifier: Modifier = Modifier, vm: EstadisticasViewMod
                         }
                         if (stats.cajeros.size > 1) item(span = { GridItemSpan(maxLineSpan) }) {
                             SectionCard("Por cajero") { stats.cajeros.forEach { BarraReparto(it) } }
+                        }
+                        if (stats.cortesiasPor.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+                            SectionCard("Cortesías por quién autorizó") { stats.cortesiasPor.forEach { BarraReparto(it) } }
                         }
                     }
                 }

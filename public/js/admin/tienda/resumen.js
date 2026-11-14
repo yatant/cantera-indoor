@@ -5,6 +5,11 @@
 export const DIAS_SEMANA = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 export const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 export const METODOS = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 'Transferencia' };
+/** Producto que sale sin cobrarse con la autorización (PIN) de un admin. No es forma de pago: no va en METODOS. */
+export const METODO_CORTESIA = 'cortesia';
+export const esCortesia = (v) => v?.metodo === METODO_CORTESIA;
+/** "efectivo" → "Efectivo", "cortesia" → "Cortesía". */
+export const etiquetaMetodo = (m) => METODOS[m] || (m === METODO_CORTESIA ? 'Cortesía' : m);
 export const SIN_CATEGORIA = 'Sin categoría';
 
 // ---------- Importes (centavos) ----------
@@ -120,6 +125,15 @@ export function sumarResumenes(lista) {
  */
 export function deltasVenta(v, signo, mensual) {
     const s = signo;
+    // Una cortesía no es venta: no suma tickets, ventas ni piezas vendidas. Solo cuenta aparte lo regalado
+    // (a costo y a precio de lista) y quién lo autorizó. Igual que ResumenPos.cortesia en la app.
+    if (esCortesia(v)) {
+        const valor = (v.items || []).reduce((t, i) => t + i.cantidad * i.precioCent, 0);
+        return {
+            cortesias: { tickets: s, unidades: s * v.unidades, costoCent: s * (v.costoCent || 0), valorCent: s * valor },
+            cortesiasPor: { [v.autorizoId]: { nombre: v.autorizoNombre, tickets: s, unidades: s * v.unidades, cent: s * (v.costoCent || 0) } },
+        };
+    }
     const par = () => ({ cent: s * v.totalCent, tickets: s });
     const productos = {}, categorias = {};
     for (const it of v.items || []) {
@@ -152,6 +166,9 @@ export function deltasVenta(v, signo, mensual) {
     }
     return r;
 }
+
+/** Lo que suma cancelar una venta además de restar lo suyo: cuenta en `cancelaciones` (las cortesías no). */
+export const deltasCancelacion = (v) => (esCortesia(v) ? {} : { cancelaciones: { tickets: 1, cent: v.totalCent } });
 
 /** Variación porcentual; null si no hay contra qué comparar. */
 export const variacion = (actual, anterior) => (anterior ? (actual - anterior) / Math.abs(anterior) : null);

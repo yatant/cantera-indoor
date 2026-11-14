@@ -153,10 +153,11 @@ fun CuentaScreen(usuario: Usuario, onLogout: () -> Unit, vm: CuentaViewModel = v
                     }
                 }
                 if (usuario.esAdmin) {
+                    item { PinCortesiaSeccion(usuario, snackbar) }
                     item {
                         SectionCard(title = "Bitácora") {
                             Text(
-                                "Quién canceló ventas, gastos, cobros o rentas, ajustó inventario, cambió usuarios o cuotas, o autorizó jugadores fuera de regla.",
+                                "Quién canceló ventas, gastos, cobros o rentas, ajustó inventario, dio cortesías, cambió usuarios o cuotas, o autorizó jugadores fuera de regla.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

@@ -57,7 +57,7 @@
           </div>
         </div>
         <aside class="card carrito">
-          <h2 class="sec" style="justify-content:space-between">Ticket <button v-if="s.carrito.length" class="btn sm" @click="s.carrito = []">Vaciar</button></h2>
+          <h2 class="sec" style="justify-content:space-between">Ticket <span v-if="s.carrito.length" style="display:flex;gap:6px"><button class="btn sm" title="Sale sin cobrarse con el PIN de un admin" @click="abrirCortesia"><i class="fa-solid fa-gift"></i> Cortesía</button><button class="btn sm" @click="s.carrito = []">Vaciar</button></span></h2>
           <div v-if="!s.carrito.length" class="faint" style="padding:20px 0;text-align:center">Toca un producto o escanéalo.</div>
           <div v-for="x in s.carrito" :key="x.producto.id" class="linea">
             <div style="min-width:0"><b class="truncate" style="display:block">{{ x.producto.nombre }}</b><span class="faint" style="font-size:12px">{{ dinero(x.producto.precioCent) }} c/u</span></div>
@@ -81,6 +81,21 @@
       </template>
       <div v-if="s.cobro.error" class="error">{{ s.cobro.error }}</div>
       <div class="acciones"><button type="button" class="btn" @click="s.cobro = null">Cancelar</button><button class="btn primary" :disabled="s.cobrando">{{ s.cobrando ? 'Cobrando…' : 'Cobrar' }}</button></div>
+    </form>
+  </div>
+
+  <div v-if="s.cortesia" class="modal-bg" @click.self="s.cortesia.enviando || (s.cortesia = null)">
+    <form class="card modal" @submit.prevent="darCortesia">
+      <h3>Cortesía · {{ unidades }} piezas</h3>
+      <p class="muted" style="margin-top:-6px">Sale sin cobrarse: baja del inventario, no cuenta en tu efectivo y queda registrada con quién la autorizó. Valor {{ dinero(total) }} · costo {{ dinero(costoCarrito) }}.</p>
+      <div v-if="!admins.length" class="error">Ningún administrador tiene PIN. Cada admin lo crea en Cuenta → PIN de cortesías.</div>
+      <div v-else style="display:grid;gap:14px">
+        <div class="field">¿Quién autoriza?<div class="chips"><button type="button" v-for="a in admins" :key="a.id" :class="{ on: s.cortesia.autorizoId === a.id }" @click="s.cortesia.autorizoId = a.id">{{ a.nombre }}</button></div></div>
+        <label class="field">PIN del administrador<input v-model="s.cortesia.pin" type="password" inputmode="numeric" autocomplete="off" maxlength="6" pattern="[0-9]*" v-foco></label>
+        <label class="field">Motivo (opcional)<input v-model="s.cortesia.motivo" maxlength="120" placeholder="Consumo del jefe, premio al árbitro…"></label>
+      </div>
+      <div v-if="s.cortesia.error" class="error">{{ s.cortesia.error }}</div>
+      <div class="acciones"><button type="button" class="btn" :disabled="s.cortesia.enviando" @click="s.cortesia = null">Cancelar</button><button class="btn primary" :disabled="s.cortesia.enviando || !admins.length">{{ s.cortesia.enviando ? 'Revisando…' : 'Registrar cortesía' }}</button></div>
     </form>
   </div>
 
@@ -139,6 +154,7 @@
           <div><span>Tarjeta</span><b>{{ dinero(s.corte.datos.tarjetaCent) }}</b></div>
           <div><span>Transferencia</span><b>{{ dinero(s.corte.datos.transferenciaCent) }}</b></div>
           <div v-if="s.corte.datos.canceladas"><span>Canceladas ({{ s.corte.datos.canceladas }})</span><b>{{ dinero(s.corte.datos.canceladasCent) }}</b></div>
+          <div v-if="s.corte.datos.cortesias"><span>Cortesías ({{ s.corte.datos.cortesias }}, {{ s.corte.datos.cortesiasUnidades }} pzas, no cuentan)</span><b>costo {{ dinero(s.corte.datos.cortesiasCostoCent) }}</b></div>
         </div>
         <label class="field" style="margin-top:12px">Nota (opcional)<input v-model="s.corte.nota" maxlength="200"></label>
         <div class="acciones"><button class="btn" @click="s.corte.paso = 'contar'">Volver a contar</button><button class="btn primary" :disabled="s.corte.enviando" @click="cerrar">{{ s.corte.enviando ? 'Cerrando…' : 'Cerrar turno' }}</button></div>

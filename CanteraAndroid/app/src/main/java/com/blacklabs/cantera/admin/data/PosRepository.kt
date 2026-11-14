@@ -37,6 +37,7 @@ class PosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
     private val personalRef get() = db.collection("pos_personal")
     private val puntosRef get() = db.collection("pos_puntos")
     private val categoriasRef get() = db.collection("pos_config").document("categorias")
+    private val pinesRef get() = db.collection("pos_pines")
     private fun resumenDiarioRef(dia: String) = db.collection("pos_resumen_diario").document(dia)
     private fun resumenMensualRef(mes: String) = db.collection("pos_resumen_mensual").document(mes)
 
@@ -143,11 +144,24 @@ class PosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
      * Devuelve true si el servidor ya la confirmó y false si quedó guardada para subirse después.
      * Si el servidor la rechaza más tarde (p. ej. le quitaron el permiso al cajero), se llama [onRechazoTardio].
      * [productos]: los del carrito (con sus existencias), para saber cómo bajar el stock del punto de la venta.
+     * Una cortesía ([VentaNueva.cortesia]) va igual, con total $0 y su entrada en la bitácora (igual que la web).
      */
-    suspend fun registrarVenta(venta: VentaNueva, productos: Map<String, Producto>, onRechazoTardio: (Exception) -> Unit): Boolean {
+    suspend fun registrarVenta(
+        venta: VentaNueva,
+        productos: Map<String, Producto>,
+        usuario: Usuario? = null,
+        onRechazoTardio: (Exception) -> Unit,
+    ): Boolean {
         val ventaRef = ventasRef.document()
         val batch = db.batch()
         batch.set(ventaRef, venta.toMap() + ("fecha" to FieldValue.serverTimestamp()))
+        val c = venta.cortesia
+        if (c != null && usuario != null) {
+            Bitacora.en(
+                batch, db, usuario, AccionBitacora.Cortesia,
+                PinCortesia.detalle(venta.items, venta.costoCent, c.autorizoNombre, c.motivo), "pos_ventas/${ventaRef.id}",
+            )
+        }
         // `ultimaVenta` liga cada resumen con este ticket: las reglas no aceptan uno sin el otro.
         batch.set(
             resumenDiarioRef(venta.dia),
@@ -521,7 +535,7 @@ class PosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
                     "canceladaEn" to FieldValue.serverTimestamp(), "motivoCancelacion" to motivo.trim(),
                 ),
             )
-            val cancelacion = mapOf("cancelaciones" to mapOf("tickets" to 1L, "cent" to v.totalCent))
+            val cancelacion = ResumenPos.cancelacion(v)
             tx.set(resumenDiarioRef(v.dia), incrementos(ResumenPos.diario(v, -1) + cancelacion), SetOptions.merge())
             tx.set(resumenMensualRef(v.mes), incrementos(ResumenPos.mensual(v, -1) + cancelacion), SetOptions.merge())
             val punto = v.puntoId ?: PuntosVenta.PRINCIPAL
@@ -532,11 +546,46 @@ class PosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
             }
             Bitacora.en(
                 tx, db, usuario, AccionBitacora.VentaCancelada,
-                "Ticket ${v.id.take(8)} de ${v.cajeroNombre} por ${dinero(v.totalCent)} (${v.dia} ${v.horaTexto})" +
+                (if (v.esCortesia) "Cortesía ${v.id.take(8)} de ${v.cajeroNombre} (autorizó ${v.autorizoNombre}, costo ${dinero(v.costoCent)})"
+                else "Ticket ${v.id.take(8)} de ${v.cajeroNombre} por ${dinero(v.totalCent)}") + " (${v.dia} ${v.horaTexto})" +
                     motivo.trim().takeIf { it.isNotEmpty() }?.let { ". Motivo: $it" }.orEmpty(),
                 "pos_ventas/${v.id}",
             )
         }.await()
+    }
+
+    // ---------- PIN de cortesías (`pos_pines/{uid}`) ----------
+    // Cada admin crea su PIN en Cuenta; la caja lo pide para dar una cortesía. Igual que la web (escucharPines, guardarPin, quitarPin).
+
+    /** PIN de los admins (solo su hash), en vivo; sin permiso la lista queda vacía. Sin conexión sale de la copia local. */
+    fun pines(): Flow<List<PinAdmin>> = callbackFlow {
+        val registration = pinesRef.addSnapshotListener { snap, error ->
+            if (error != null) {
+                trySend(emptyList())
+                return@addSnapshotListener
+            }
+            trySend(snap?.documents.orEmpty().map { pinAdminFrom(it.id, it.data.orEmpty()) })
+        }
+        awaitClose { registration.remove() }
+    }
+
+    /** Guarda el PIN de [usuario] (admin) con su hash. Queda en la bitácora. */
+    suspend fun guardarPin(usuario: Usuario, pin: String, nuevo: Boolean) {
+        val b = db.batch()
+        b.set(pinesRef.document(usuario.uid), PinCortesia.datos(pin, usuario.nombreVisible) + ("actualizado" to FieldValue.serverTimestamp()))
+        Bitacora.en(b, db, usuario, AccionBitacora.PinCortesia, if (nuevo) "Creó su PIN de cortesías" else "Cambió su PIN de cortesías", "pos_pines/${usuario.uid}")
+        b.commit().await()
+    }
+
+    /** Quita el PIN de un admin (el propio, o el de otro que lo olvidó). Queda en la bitácora. */
+    suspend fun quitarPin(pin: PinAdmin, usuario: Usuario) {
+        val b = db.batch()
+        b.delete(pinesRef.document(pin.uid))
+        Bitacora.en(
+            b, db, usuario, AccionBitacora.PinCortesia,
+            if (pin.uid == usuario.uid) "Quitó su PIN de cortesías" else "Quitó el PIN de cortesías de ${pin.nombre}", "pos_pines/${pin.uid}",
+        )
+        b.commit().await()
     }
 
     // ---------- Resúmenes (estadísticas) ----------

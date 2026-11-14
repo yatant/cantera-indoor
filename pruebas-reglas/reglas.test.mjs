@@ -196,6 +196,52 @@ await caso('el admin cancela una venta y resta del resumen', async () => {
 await caso('una venta cancelada no se vuelve a cancelar', () =>
   assertFails(updateDoc(doc(db('ana'), 'pos_ventas/v1'), { estado: 'cancelada', motivoCancelacion: 'x' })));
 await caso('el admin no cambia el total de una venta', () => assertFails(updateDoc(doc(db('ana'), 'pos_ventas/v2'), { totalCent: 1 })));
+
+console.log('Cortesías con PIN de admin');
+const pin = (extra = {}) => ({ nombre: 'ana', sal: '0'.repeat(32), hash: 'a'.repeat(64), iteraciones: 100000, actualizado: serverTimestamp(), ...extra });
+await caso('el admin crea su PIN (solo el hash)', () => assertSucceeds(setDoc(doc(db('ana'), 'pos_pines/ana'), pin())));
+await caso('el admin no crea el PIN de otro', () => assertFails(setDoc(doc(db('ana'), 'pos_pines/beto'), pin())));
+await caso('el cajero no crea PIN', () => assertFails(setDoc(doc(db('caja'), 'pos_pines/caja'), pin({ nombre: 'caja' }))));
+await caso('no se guarda el PIN en claro ni campos de más', () => assertFails(setDoc(doc(db('ana'), 'pos_pines/ana'), pin({ pin: '4829' }))));
+await caso('el hash debe ser hexadecimal de 64', () => assertFails(setDoc(doc(db('ana'), 'pos_pines/ana'), pin({ hash: '4829' }))));
+await caso('el cajero lee los PIN (hash) para revisar', () => assertSucceeds(getDoc(doc(db('caja'), 'pos_pines/ana'))));
+await caso('el árbitro no lee los PIN', () => assertFails(getDoc(doc(db('rafa'), 'pos_pines/ana'))));
+const cortesia = (extra = {}) => venta({ metodo: 'cortesia', totalCent: 0, autorizoId: 'ana', autorizoNombre: 'ana', motivo: 'Consumo del jefe', turnoId: 't1', ...extra });
+const sumaCortesia = (id) => ({ cortesias: { tickets: increment(1), costoCent: increment(2400) }, ultimaVenta: id });
+await caso('el cajero registra una cortesía autorizada por un admin con PIN', () =>
+  assertSucceeds(batchVenta('caja', 'c1', { v: cortesia(), dia: sumaCortesia('c1'), mes: sumaCortesia('c1') })));
+await caso('una cortesía no puede cobrar nada', () =>
+  assertFails(batchVenta('caja', 'c2', { v: cortesia({ totalCent: 4000 }), dia: sumaCortesia('c2'), mes: sumaCortesia('c2') })));
+await caso('una cortesía no lleva pago', () =>
+  assertFails(batchVenta('caja', 'c3', { v: cortesia({ pagoConCent: 5000 }), dia: sumaCortesia('c3'), mes: sumaCortesia('c3') })));
+await caso('no la autoriza quien no es admin', () =>
+  assertFails(batchVenta('caja', 'c4', { v: cortesia({ autorizoId: 'caja' }), dia: sumaCortesia('c4'), mes: sumaCortesia('c4') })));
+await caso('no la autoriza un admin sin PIN', async () => {
+  await assertSucceeds(setDoc(doc(db('ana'), 'usuarios/beto'), perfil('admin')));
+  await assertFails(batchVenta('caja', 'c5', { v: cortesia({ autorizoId: 'beto', autorizoNombre: 'beto' }), dia: sumaCortesia('c5'), mes: sumaCortesia('c5') }));
+});
+await caso('la cortesía no suma dos de golpe', () =>
+  assertFails(batchVenta('caja', 'c6', { v: cortesia(), dia: { ...sumaCortesia('c6'), cortesias: { tickets: increment(2) } }, mes: sumaCortesia('c6') })));
+await caso('un día con solo cortesías acepta después una venta normal', async () => {
+  const d = db('caja');
+  const dia9 = { dia: '2026-11-09', mes: '2026-11', diaSemana: 1 };
+  let b = writeBatch(d);
+  b.set(doc(d, 'pos_ventas/c7'), cortesia(dia9));
+  b.set(doc(d, 'pos_resumen_diario/2026-11-09'), sumaCortesia('c7'), { merge: true });
+  b.set(doc(d, 'pos_resumen_mensual/2026-11'), sumaCortesia('c7'), { merge: true });
+  b.update(doc(d, 'pos_productos/coca'), { stock: increment(-2) });
+  await assertSucceeds(b.commit());
+  b = writeBatch(d);
+  b.set(doc(d, 'pos_ventas/v15'), venta(dia9));
+  b.set(doc(d, 'pos_resumen_diario/2026-11-09'), suma('v15'), { merge: true });
+  b.set(doc(d, 'pos_resumen_mensual/2026-11'), suma('v15'), { merge: true });
+  b.update(doc(d, 'pos_productos/coca'), { stock: increment(-2) });
+  await assertSucceeds(b.commit());
+});
+await caso('el cajero no quita un PIN', () => assertFails(deleteDoc(doc(db('caja'), 'pos_pines/ana'))));
+await caso('otro admin quita un PIN olvidado', () => assertSucceeds(deleteDoc(doc(db('beto'), 'pos_pines/ana'))));
+await caso('sin PIN ya no se autorizan cortesías', () =>
+  assertFails(batchVenta('caja', 'c8', { v: cortesia(), dia: sumaCortesia('c8'), mes: sumaCortesia('c8') })));
 await caso('el admin registra una entrada de inventario', () =>
   assertSucceeds(setDoc(doc(db('ana'), 'pos_movimientos/m1'), { productoId: 'coca', tipo: 'entrada', cantidad: 24 })));
 await caso('el cajero no registra movimientos', () =>

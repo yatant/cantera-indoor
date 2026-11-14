@@ -95,7 +95,8 @@ enum class MetodoPago(val value: String, val label: String) {
     ;
 
     companion object {
-        fun etiqueta(value: String) = entries.firstOrNull { it.value == value }?.label ?: value
+        /** "efectivo" → "Efectivo", "cortesia" → "Cortesía" (igual que etiquetaMetodo en la web). */
+        fun etiqueta(value: String) = entries.firstOrNull { it.value == value }?.label ?: if (value == METODO_CORTESIA) "Cortesía" else value
     }
 }
 
@@ -114,6 +115,10 @@ interface DatosVenta {
     /** Punto de venta donde se cobró; null en las ventas de antes de los puntos. */
     val puntoId: String?
     val puntoNombre: String
+    /** Solo en cortesías: el admin que la autorizó con su PIN. */
+    val autorizoId: String? get() = null
+    val autorizoNombre: String get() = ""
+    val esCortesia get() = metodoValue == METODO_CORTESIA
 }
 
 /** Renglón del ticket. Guarda nombre, precio y costo del momento de la venta (pueden cambiar después). */
@@ -147,9 +152,15 @@ data class VentaNueva(
     val turnoId: String? = null,
     override val puntoId: String? = null,
     override val puntoNombre: String = "",
+    /** Cortesía: sale sin cobrarse con el PIN de [Autorizacion.autorizoId]; total $0 ([metodo] se ignora). */
+    val cortesia: Autorizacion? = null,
 ) : DatosVenta {
-    override val metodoValue get() = metodo.value
-    override val totalCent get() = items.sumOf { it.subtotalCent }
+    override val metodoValue get() = if (cortesia != null) METODO_CORTESIA else metodo.value
+    override val autorizoId get() = cortesia?.autorizoId
+    override val autorizoNombre get() = cortesia?.autorizoNombre.orEmpty()
+    override val totalCent get() = if (cortesia != null) 0L else items.sumOf { it.subtotalCent }
+    /** Lo que valen los productos a precio de lista (en una cortesía, lo que se regaló). */
+    val valorCent get() = items.sumOf { it.subtotalCent }
     override val costoCent get() = items.sumOf { it.costoTotalCent }
     override val unidades get() = items.sumOf { it.cantidad }
     val cambioCent get() = pagoConCent?.let { (it - totalCent).coerceAtLeast(0) }
@@ -175,7 +186,7 @@ data class VentaNueva(
         put("totalCent", totalCent)
         put("costoCent", costoCent)
         put("unidades", unidades)
-        put("metodo", metodo.value)
+        put("metodo", metodoValue)
         put("cajeroId", cajeroId)
         put("cajeroNombre", cajeroNombre)
         put("estado", "ok")
@@ -184,9 +195,15 @@ data class VentaNueva(
             put("puntoId", it)
             put("puntoNombre", puntoNombre.ifBlank { it })
         }
-        pagoConCent?.let {
-            put("pagoConCent", it)
-            put("cambioCent", cambioCent)
+        if (cortesia == null) {
+            pagoConCent?.let {
+                put("pagoConCent", it)
+                put("cambioCent", cambioCent)
+            }
+        } else {
+            put("autorizoId", cortesia.autorizoId)
+            put("autorizoNombre", cortesia.autorizoNombre)
+            put("motivo", cortesia.motivo.trim())
         }
     }
 }
@@ -200,9 +217,10 @@ data class VentaNueva(
  */
 object ResumenPos {
 
-    fun diario(v: DatosVenta, signo: Int = 1): Map<String, Any> = comunes(v, signo)
+    fun diario(v: DatosVenta, signo: Int = 1): Map<String, Any> = if (v.esCortesia) cortesia(v, signo) else comunes(v, signo)
 
     fun mensual(v: DatosVenta, signo: Int = 1): Map<String, Any> {
+        if (v.esCortesia) return cortesia(v, signo)
         val s = signo.toLong()
         val par = mapOf("cent" to s * v.totalCent, "tickets" to s)
         return comunes(v, signo) + mapOf(
@@ -211,6 +229,27 @@ object ResumenPos {
             "diaHora" to mapOf("${v.diaSemana}_${v.hora}" to par),
         )
     }
+
+    /**
+     * Una cortesía no es venta: no suma tickets, ventas ni piezas vendidas. Solo cuenta aparte lo regalado (a costo y a
+     * precio de lista) y quién lo autorizó (`cortesiasPor.{uid}.cent` es el costo). Igual que deltasVenta en la web.
+     */
+    private fun cortesia(v: DatosVenta, signo: Int): Map<String, Any> {
+        val s = signo.toLong()
+        return mapOf(
+            "cortesias" to mapOf(
+                "tickets" to s, "unidades" to s * v.unidades, "costoCent" to s * v.costoCent,
+                "valorCent" to s * v.items.sumOf { it.subtotalCent },
+            ),
+            "cortesiasPor" to mapOf(
+                v.autorizoId.orEmpty() to mapOf("nombre" to v.autorizoNombre, "tickets" to s, "unidades" to s * v.unidades, "cent" to s * v.costoCent),
+            ),
+        )
+    }
+
+    /** Lo que suma cancelar además de restar lo de la venta: cuenta en `cancelaciones` (las cortesías no). */
+    fun cancelacion(v: DatosVenta): Map<String, Any> =
+        if (v.esCortesia) emptyMap() else mapOf("cancelaciones" to mapOf("tickets" to 1L, "cent" to v.totalCent))
 
     private fun comunes(v: DatosVenta, signo: Int): Map<String, Any> {
         val s = signo.toLong()
@@ -266,6 +305,9 @@ data class VentaGuardada(
     val turnoId: String? = null,
     override val puntoId: String? = null,
     override val puntoNombre: String = "",
+    override val autorizoId: String? = null,
+    override val autorizoNombre: String = "",
+    val motivo: String = "",
 ) : DatosVenta {
     val cancelada get() = estado != "ok"
 }
@@ -304,6 +346,9 @@ fun ventaFrom(id: String, d: Map<String, Any?>): VentaGuardada {
         turnoId = d["turnoId"] as? String,
         puntoId = d["puntoId"] as? String,
         puntoNombre = d["puntoNombre"] as? String ?: "",
+        autorizoId = d["autorizoId"] as? String,
+        autorizoNombre = d["autorizoNombre"] as? String ?: "",
+        motivo = d["motivo"] as? String ?: "",
     )
 }
 
@@ -373,6 +418,9 @@ fun turnoFrom(id: String, d: Map<String, Any?>): Turno {
                 cobrosEfectivoCent = it["cobrosEfectivoCent"].aLong(),
                 pagosProveedor = it["pagosProveedor"].aLong().toInt(),
                 pagosProveedorCent = it["pagosProveedorCent"].aLong(),
+                cortesias = it["cortesias"].aLong().toInt(),
+                cortesiasUnidades = it["cortesiasUnidades"].aLong(),
+                cortesiasCostoCent = it["cortesiasCostoCent"].aLong(),
             )
         },
         nota = d["nota"] as? String ?: "",
@@ -404,6 +452,10 @@ object CorteCaja {
         /** Pagos a proveedores (compras) hechos con el efectivo de la caja durante el turno. */
         val pagosProveedor: Int = 0,
         val pagosProveedorCent: Long = 0,
+        /** Cortesías del turno (salieron sin cobrarse con PIN de admin): no tocan el efectivo, solo se informan. */
+        val cortesias: Int = 0,
+        val cortesiasUnidades: Long = 0,
+        val cortesiasCostoCent: Long = 0,
     ) {
         /** Lo que debe haber en el cajón: el fondo más lo cobrado en efectivo, menos lo que se pagó de ahí. */
         val esperadoEfectivoCent get() = fondoCent + efectivoCent + cobrosEfectivoCent - salidasCent - pagosProveedorCent
@@ -418,6 +470,7 @@ object CorteCaja {
             "salidas" to salidas, "salidasCent" to salidasCent,
             "cobros" to cobros, "cobrosCent" to cobrosCent, "cobrosEfectivoCent" to cobrosEfectivoCent,
             "pagosProveedor" to pagosProveedor, "pagosProveedorCent" to pagosProveedorCent,
+            "cortesias" to cortesias, "cortesiasUnidades" to cortesiasUnidades, "cortesiasCostoCent" to cortesiasCostoCent,
         )
     }
 
@@ -435,9 +488,12 @@ object CorteCaja {
     ): Corte {
         val prov = ComprasCalc.pagosDelCajon(pagosProveedor)
         val cobrosOk = cobros.filterNot { it.cancelado }
-        val ok = ventas.filterNot { it.cancelada }
+        // Las cortesías no son ventas: no suman tickets ni efectivo, se informan aparte (igual que cortesiasDelTurno en la web)
+        val (cortesias, vendidas) = ventas.partition { it.esCortesia }
+        val ok = vendidas.filterNot { it.cancelada }
         val salidas = gastos.filter { !it.cancelado && it.pago == PagoGasto.Caja }
-        val canceladas = ventas.filter { it.cancelada }
+        val canceladas = vendidas.filter { it.cancelada }
+        val cortesiasOk = cortesias.filterNot { it.cancelada }
         fun por(m: MetodoPago) = ok.filter { it.metodoValue == m.value }.sumOf { it.totalCent }
         return Corte(
             fondoCent = fondoCent,
@@ -455,6 +511,9 @@ object CorteCaja {
             cobrosEfectivoCent = cobrosOk.filter { it.metodo == MetodoPago.Efectivo.value }.sumOf { it.montoCent },
             pagosProveedor = prov.size,
             pagosProveedorCent = prov.sumOf { it.montoCent },
+            cortesias = cortesiasOk.size,
+            cortesiasUnidades = cortesiasOk.sumOf { it.unidades },
+            cortesiasCostoCent = cortesiasOk.sumOf { it.costoCent },
         )
     }
 

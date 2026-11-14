@@ -26,6 +26,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Inventory2
@@ -103,6 +104,7 @@ fun CajaContenido(
     var verCarrito by remember { mutableStateOf(false) }
     var corte by remember { mutableStateOf(false) }
     var salida by remember { mutableStateOf(false) }
+    var cortesia by remember { mutableStateOf(false) }
     val buscador = remember { FocusRequester() }
 
     LaunchedEffect(Unit) { vm.mensajes.collect { snackbar.showSnackbar(it) } }
@@ -136,6 +138,7 @@ fun CajaContenido(
                     onCantidad = vm::cambiarCantidad,
                     onVaciar = vm::vaciar,
                     onCobrar = { cobrar = true },
+                    onCortesia = { vm.limpiarErrorCortesia(); cortesia = true },
                     modifier = Modifier.width(panelAncho).fillMaxHeight(),
                 )
             }
@@ -158,6 +161,7 @@ fun CajaContenido(
                 onCantidad = vm::cambiarCantidad,
                 onVaciar = { vm.vaciar(); verCarrito = false },
                 onCobrar = { verCarrito = false; cobrar = true },
+                onCortesia = { verCarrito = false; vm.limpiarErrorCortesia(); cortesia = true },
                 modifier = Modifier.fillMaxWidth().height(520.dp).navigationBarsPadding(),
             )
         }
@@ -177,6 +181,19 @@ fun CajaContenido(
             onPreparar = vm::prepararCorte,
             onCerrar = { contado, conteo, nota -> vm.cerrarTurno(contado, conteo, nota) { corte = false } },
             onDismiss = { vm.cancelarCorte(); corte = false },
+        )
+    }
+
+    if (cortesia && state.carrito.isNotEmpty()) {
+        CortesiaDialog(
+            unidades = state.unidades,
+            valorCent = state.totalCent,
+            costoCent = state.costoCarritoCent,
+            autorizadores = state.autorizadores,
+            enviando = state.dandoCortesia,
+            error = state.errorCortesia,
+            onRegistrar = { admin, pin, motivo -> vm.darCortesia(admin, pin, motivo) { cortesia = false } },
+            onDismiss = { cortesia = false },
         )
     }
 
@@ -327,12 +344,19 @@ private fun PanelCarrito(
     onCantidad: (String, Long) -> Unit,
     onVaciar: () -> Unit,
     onCobrar: () -> Unit,
+    onCortesia: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("TICKET", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
             if (state.carrito.isNotEmpty()) {
+                // Sale sin cobrarse con el PIN de un admin
+                TextButton(onClick = onCortesia, enabled = !state.cobrando && !state.dandoCortesia) {
+                    Icon(Icons.Default.CardGiftcard, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Cortesía")
+                }
                 TextButton(onClick = onVaciar) {
                     Icon(Icons.Outlined.DeleteSweep, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
