@@ -141,7 +141,8 @@ class PosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
      * día y del mes, y el stock de cada producto. Funciona sin conexión: Firestore la guarda en el
      * dispositivo y la sube sola al volver la conexión.
      *
-     * Devuelve true si el servidor ya la confirmó y false si quedó guardada para subirse después.
+     * Devuelve el id de la venta (para el folio del ticket) y si el servidor ya la confirmó
+     * ([VentaRegistrada.confirmada] = false si quedó guardada para subirse después).
      * Si el servidor la rechaza más tarde (p. ej. le quitaron el permiso al cajero), se llama [onRechazoTardio].
      * [productos]: los del carrito (con sus existencias), para saber cómo bajar el stock del punto de la venta.
      * Una cortesía ([VentaNueva.cortesia]) va igual, con total $0 y su entrada en la bitácora (igual que la web).
@@ -151,7 +152,7 @@ class PosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
         productos: Map<String, Producto>,
         usuario: Usuario? = null,
         onRechazoTardio: (Exception) -> Unit,
-    ): Boolean {
+    ): VentaRegistrada {
         val ventaRef = ventasRef.document()
         val batch = db.batch()
         batch.set(ventaRef, venta.toMap() + ("fecha" to FieldValue.serverTimestamp()))
@@ -188,7 +189,7 @@ class PosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
         val task = batch.commit()
         val confirmada = withTimeoutOrNull(CONFIRMACION_MS) { task.await(); true } ?: false
         if (!confirmada) task.addOnFailureListener(onRechazoTardio)
-        return confirmada
+        return VentaRegistrada(ventaRef.id, confirmada)
     }
 
     /**

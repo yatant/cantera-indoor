@@ -19,7 +19,9 @@ import com.blacklabs.cantera.admin.data.PosRepository
 import com.blacklabs.cantera.admin.data.Producto
 import com.blacklabs.cantera.admin.data.PuntoVenta
 import com.blacklabs.cantera.admin.data.PuntosVenta
+import com.blacklabs.cantera.admin.data.TicketVenta
 import com.blacklabs.cantera.admin.data.Usuario
+import com.blacklabs.cantera.admin.data.ticket
 import com.blacklabs.cantera.admin.data.VentaNueva
 import com.blacklabs.cantera.admin.data.dinero
 import com.blacklabs.cantera.admin.data.mensajeDeError
@@ -76,6 +78,8 @@ data class CajaUiState(
     val dandoCortesia: Boolean = false,
     /** Error de la cortesía en curso (PIN incorrecto, bloqueo…), para mostrarlo dentro del diálogo. */
     val errorCortesia: String? = null,
+    /** Último ticket cobrado en este dispositivo, para reimprimirlo. */
+    val ultimoTicket: TicketVenta? = null,
 ) {
     val costoCarritoCent get() = carrito.sumOf { it.producto.costoCent * it.cantidad }
 
@@ -123,6 +127,10 @@ class CajaViewModel(
 
     private val _mensajes = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val mensajes = _mensajes.asSharedFlow()
+
+    /** Ticket recién cobrado: la pantalla lo manda a la impresora si «Imprimir al cobrar» está activo. */
+    private val _imprimir = MutableSharedFlow<TicketVenta>(extraBufferCapacity = 2)
+    val imprimir = _imprimir.asSharedFlow()
 
     // Antes del init: los colectores pueden correr de inmediato al arrancar
     private var inicializandoVendidos = false
@@ -381,7 +389,8 @@ class CajaViewModel(
                 repo.registrarVenta(venta, s.carrito.associate { it.producto.id to it.producto }, usuario) { e ->
                     _mensajes.tryEmit("Una cortesía guardada sin conexión fue rechazada: ${mensajeDeError(e)}")
                 }
-            }.onSuccess { confirmada ->
+            }.onSuccess { r ->
+                val confirmada = r.confirmada
                 _state.update { it.copy(dandoCortesia = false, carrito = emptyList()) }
                 onDone()
                 val txt = "Cortesía registrada: ${venta.unidades} piezas (costo ${dinero(venta.costoCent)}), autorizó ${admin.nombre}"
@@ -423,17 +432,22 @@ class CajaViewModel(
                 repo.registrarVenta(venta, productos, usuario) { e ->
                     _mensajes.tryEmit("Una venta guardada sin conexión fue rechazada: ${mensajeDeError(e)}")
                 }
-            }.onSuccess { confirmada ->
+            }.onSuccess { r ->
+                val confirmada = r.confirmada
+                val ticket = venta.ticket(r.id, punto = if (s.variosPuntos) s.nombrePunto else "")
                 _state.update {
-                    it.copy(cobrando = false, carrito = emptyList(), turnoCent = it.turnoCent + venta.totalCent, turnoTickets = it.turnoTickets + 1)
+                    it.copy(
+                        cobrando = false, carrito = emptyList(), turnoCent = it.turnoCent + venta.totalCent, turnoTickets = it.turnoTickets + 1,
+                        ultimoTicket = ticket,
+                    )
                 }
+                _imprimir.tryEmit(ticket)
                 onDone()
                 val cambio = venta.cambioCent?.takeIf { it > 0 }?.let { " · Cambio ${dinero(it)}" }.orEmpty()
                 _mensajes.emit(
                     if (confirmada) "Venta de ${dinero(venta.totalCent)} registrada$cambio"
                     else "Venta de ${dinero(venta.totalCent)} guardada sin conexión; se subirá sola$cambio"
                 )
-                // TODO(ticket): imprimir el ticket cuando se elija la impresora (ESC/POS por Bluetooth/USB o SDK del equipo).
             }.onFailure { e ->
                 _state.update { it.copy(cobrando = false) }
                 _mensajes.emit("No se pudo registrar la venta: ${mensajeDeError(e)}")

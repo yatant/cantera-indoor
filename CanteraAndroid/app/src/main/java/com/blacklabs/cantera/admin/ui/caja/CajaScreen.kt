@@ -105,9 +105,12 @@ fun CajaContenido(
     var corte by remember { mutableStateOf(false) }
     var salida by remember { mutableStateOf(false) }
     var cortesia by remember { mutableStateOf(false) }
+    var impresora by remember { mutableStateOf(false) }
+    val control = rememberControlImpresora(snackbar)
     val buscador = remember { FocusRequester() }
 
     LaunchedEffect(Unit) { vm.mensajes.collect { snackbar.showSnackbar(it) } }
+    LaunchedEffect(Unit) { vm.imprimir.collect { control.alCobrar(it) } }
 
     BoxWithConstraints(modifier.fillMaxSize()) {
         val ancho = widthClassOf(maxWidth) != WidthClass.Compact
@@ -123,6 +126,7 @@ fun CajaContenido(
                 onAgregar = vm::agregar,
                 onCorte = { corte = true },
                 onSalida = { salida = true },
+                onImpresora = { impresora = true },
                 buscador = buscador,
                 modifier = mod,
             )
@@ -197,6 +201,8 @@ fun CajaContenido(
         )
     }
 
+    if (impresora) ImpresoraDialog(control, state.ultimoTicket, onDismiss = { impresora = false })
+
     if (cobrar && state.carrito.isNotEmpty()) {
         CobrarDialog(
             totalCent = state.totalCent,
@@ -218,6 +224,7 @@ private fun Catalogo(
     onAgregar: (Producto) -> Unit,
     onCorte: () -> Unit,
     onSalida: () -> Unit,
+    onImpresora: () -> Unit,
     buscador: FocusRequester,
     modifier: Modifier = Modifier,
 ) {
@@ -235,6 +242,7 @@ private fun Catalogo(
                     maxLines = 2,
                     modifier = Modifier.weight(1f),
                 )
+                TextButton(onClick = onImpresora) { Text("Impresora") }
                 TextButton(onClick = onSalida) { Text("Salida") }
                 TextButton(onClick = onCorte) { Text("Corte") }
             }
@@ -466,11 +474,6 @@ internal fun CobrarDialog(
                         )
                     }
                 }
-                Text(
-                    "Impresión de ticket: pendiente de configurar la impresora.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
         },
         confirmButton = {

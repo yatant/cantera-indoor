@@ -93,7 +93,7 @@ domain/         Lógica pura sin Firebase ni Android → fácil de probar
 - Al cambiar una librería, sube `VERSION` en `public/sw.js` para que el service worker borre las copias viejas.
 - Módulos ES compartidos en `public/js/public-index/` y `public/js/admin/`. Evita duplicar entre páginas dentro de la web.
 - **Lógica espejo con Android** (`canchas.js` ↔ `Canchas.kt`, `admin/tienda/resumen.js` ↔ `Pos.kt`, `admin/torneos/dominio.js` ↔ `domain/*.kt`, `admin/jornada/generador.js` ↔ `JornadaGenerator.kt`, `stats-engine.js` ↔ `TablaPosiciones.kt` y estadísticas): cambia ambos lados en el mismo commit y deja un comentario que apunte al otro archivo.
-- **Lógica espejo con Android** también en `admin/tienda/compras-calc.js` ↔ `data/Compras.kt`, `admin/tienda/resultados-calc.js` ↔ `domain/EstadoResultados.kt` y `admin/tienda/puntos-calc.js` ↔ `data/Puntos.kt` (puntos de venta, existencias y categorías), con los mismos casos de prueba en `scripts/*.test.mjs`.
+- **Lógica espejo con Android** también en `admin/tienda/compras-calc.js` ↔ `data/Compras.kt`, `admin/tienda/resultados-calc.js` ↔ `domain/EstadoResultados.kt` y `admin/tienda/puntos-calc.js` ↔ `data/Puntos.kt` (puntos de venta, existencias y categorías) y `admin/tienda/ticket-calc.js` ↔ `data/Ticket.kt` (ticket impreso), con los mismos casos de prueba en `scripts/*.test.mjs`.
 - Service worker: si cambias archivos esenciales, sube `VERSION` en `sw.js` para invalidar la caché.
 - La web pública es de **solo lectura**; cualquier escritura nueva desde la web debe pasar por roles y reglas.
 - Prueba en teléfono: la mayoría del público entra desde el celular.

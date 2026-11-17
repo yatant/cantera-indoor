@@ -9,6 +9,8 @@ import {
 import { autorizadores, verificarPin, registrarFallo, intentosIniciales, segundosBloqueo, INTENTOS_MAX } from './cortesias-calc.js';
 import { PUNTO_PRINCIPAL, puntosDisponibles, nombrePunto, conStockDe } from './puntos-calc.js';
 import { dinero, parseCentavos, METODOS, CATEGORIAS_GASTO, SIN_CATEGORIA } from './resumen.js';
+import { columnas, lineasTicket, lineasPrueba, ticketDeVenta } from './ticket-calc.js';
+import { leerAjustes, guardarAjustes, imprimirLineas } from './ticket-imprimir.js';
 
 const { reactive, computed, watch } = Vue;
 const MAS_VENDIDOS = 20, TODOS = '\u0000todos';
@@ -21,6 +23,7 @@ crearPagina({
             productos: [], cargando: true, carrito: [], busqueda: '', categoria: null, cobrando: false, cobro: null,
             turno: null, cargandoTurno: true, fondo: '', abriendo: false, salidas: [], salida: null, corte: null,
             turnoCent: 0, turnoTickets: 0, puntosGuardados: [], puntoId: null, catalogo: [], pines: [], cortesia: null,
+            impresora: false, ajustesImpresora: leerAjustes(), ultimoTicket: null,
         });
         // Intentos fallidos del PIN en esta pestaña (tras INTENTOS_MAX seguidos se bloquea un minuto)
         let intentosPin = intentosIniciales();
@@ -105,10 +108,17 @@ crearPagina({
                 const punto = { id: puntoTurno(), nombre: nombrePuntoTurno.value };
                 const v = await registrarVenta({ items, metodo: c.metodo, pagoConCent, turnoId: s.turno.id, punto, productos }, usuario());
                 s.carrito = []; s.cobro = null; s.turnoCent += v.totalCent; s.turnoTickets++;
+                s.ultimoTicket = ticketDeVenta(v, variosPuntos.value ? nombrePuntoTurno.value : '');
+                if (s.ajustesImpresora.alCobrar) imprimirTicket(s.ultimoTicket);
                 avisar(`Venta de ${dinero(v.totalCent)} registrada${v.cambioCent > 0 ? ' · Cambio ' + dinero(v.cambioCent) : ''}`);
             } catch (e) { c.error = 'No se pudo registrar la venta: ' + msj(e); }
             finally { s.cobrando = false; }
         }
+
+        // ----- Ticket: la impresora del sistema (USB con su driver). La app imprime los mismos renglones por Bluetooth. -----
+        const imprimirTicket = (t) => imprimirLineas(lineasTicket(t, columnas(s.ajustesImpresora.anchoMm)), s.ajustesImpresora.anchoMm);
+        const imprimirPrueba = () => { const h = new Date(); h.setMinutes(h.getMinutes() - h.getTimezoneOffset()); imprimirLineas(lineasPrueba(columnas(s.ajustesImpresora.anchoMm), h.toISOString().slice(0, 19)), s.ajustesImpresora.anchoMm); };
+        watch(() => ({ ...s.ajustesImpresora }), guardarAjustes);
 
         // ----- Cortesía: sale sin cobrarse con el PIN de un admin (ver POS.md → «Cortesías») -----
         const admins = computed(() => autorizadores(s.pines));
@@ -210,6 +220,7 @@ crearPagina({
             abrirCobro, cambio, cobrar, abrir, categoriasSalida, abrirSalida, guardarSalida, prepararCorte, leerCorte, contado, piezasDe, sumarPieza, verResultado, cerrar,
             DENOMINACIONES, denom, dinero, horaDe, esAdmin: () => usuario()?.rol === 'admin',
             puntos, variosPuntos, puntoElegido, nombrePuntoTurno, admins, costoCarrito, abrirCortesia, darCortesia,
+            imprimirTicket, imprimirPrueba,
         };
     },
 });

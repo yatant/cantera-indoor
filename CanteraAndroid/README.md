@@ -82,7 +82,7 @@ Si la app se cierra sola, el reporte llega a **Firebase Console → Crashlytics*
 
 ## Punto de venta
 
-La sección **Tienda** tiene la caja para cobrar y, para administradores, estadísticas, ventas, catálogo (con catálogo de categorías), inventario por punto de venta con traspasos y la pestaña **Puntos** (lo mismo que la web `/admin/tienda`). Puntos, existencias y categorías: `data/Puntos.kt` (espejo de `public/js/admin/tienda/puntos-calc.js`, pruebas `PuntosTest`); pantallas `ui/tienda/InventarioScreen.kt` y `PuntosScreen.kt`. El rol `cajero` solo ve la caja y Cuenta. Detalles, colecciones y resúmenes en [`POS.md`](../POS.md).
+La sección **Tienda** tiene la caja para cobrar y, para administradores, estadísticas, ventas, catálogo (con catálogo de categorías), inventario por punto de venta con traspasos y la pestaña **Puntos** (lo mismo que la web `/admin/tienda`). Puntos, existencias y categorías: `data/Puntos.kt` (espejo de `public/js/admin/tienda/puntos-calc.js`, pruebas `PuntosTest`); pantallas `ui/tienda/InventarioScreen.kt` y `PuntosScreen.kt`. La caja imprime el ticket en una impresora térmica ESC/POS por Bluetooth (Caja → Impresora): `data/Ticket.kt` (espejo de `ticket-calc.js`, pruebas `TicketTest`), `data/ImpresoraBluetooth.kt` y `ui/caja/ImpresoraTicket.kt`; ver [`POS.md`](../POS.md#ticket-impreso). El rol `cajero` solo ve la caja y Cuenta. Detalles, colecciones y resúmenes en [`POS.md`](../POS.md).
 
 ## Cobros, rentas y bitácora
 

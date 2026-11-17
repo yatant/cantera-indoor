@@ -204,7 +204,16 @@ Con más de 20 productos activos, la caja abre en **Más vendidos**: los 20 con 
 ## Pendiente
 
 - **Lector de código de barras:** el buscador de la caja ya acepta cualquier lector USB o Bluetooth que funcione como teclado (escribe el código y manda Enter). Falta, si se quiere, leer con la cámara.
-- **Impresión de ticket:** falta elegir la impresora. En el código está marcado con `TODO(ticket)` en `CajaViewModel.kt`.
+- **Impresión de ticket:** falta probarla con la impresora real (acentos con la página 850, ancho y corte). Ver [Ticket impreso](#ticket-impreso).
+
+## Ticket impreso
+
+Caja → **Impresora** (app y web): elegir papel (80 o 58 mm), **Imprimir al cobrar**, **Imprimir prueba** y **Reimprimir último ticket**. Los ajustes son de cada dispositivo (app: `SharedPreferences` `impresora_ticket`; web: `localStorage` `impresoraTicket`); no se guardan en Firestore ni cuestan lecturas.
+
+- **Renglones del ticket** (lógica espejo, mismos casos de prueba): `data/Ticket.kt` (`Ticket.lineas`, `TicketTest.kt`) ↔ `public/js/admin/tienda/ticket-calc.js` (`lineasTicket`, `scripts/ticket.test.mjs`). Negocio, punto (si hay varios), folio (últimos 6 caracteres del id de la venta), fecha, cajero, productos, total, piezas y forma de pago, pagó con y cambio. 48 columnas en 80 mm y 32 en 58 mm.
+- **App:** impresora térmica **ESC/POS por Bluetooth** (perfil SPP, sin SDK del fabricante), ya vinculada en los ajustes de Android. `EscPos.ticket` arma los bytes (acentos en la página de códigos 850; opción **Sin acentos** si la impresora no la trae) y `data/ImpresoraBluetooth.kt` los manda. Pide el permiso «Dispositivos cercanos» (`BLUETOOTH_CONNECT`, Android 12+). Pantalla: `ui/caja/ImpresoraTicket.kt`.
+- **Web:** imprime los mismos renglones como HTML del ancho del papel con la impresora del sistema (USB con su driver), desde un iframe oculto (`ticket-imprimir.js`). El navegador muestra el cuadro de impresión; en Chrome con `--kiosk-printing` sale directo.
+- Las cortesías no imprimen ticket.
 
 ## Panel web (`/admin`)
 
