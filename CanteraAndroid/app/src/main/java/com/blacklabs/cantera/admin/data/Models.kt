@@ -134,11 +134,19 @@ data class Torneo(
 
 // ---------- Partidos jugados (torneos/{id}.games) ----------
 
-data class GamePlayer(val nombre: String, val goles: Int = 0, val faltas: Int = 0, val jugadorId: String? = null) {
+/** [rojas]: 1 si lo expulsaron (ver domain/Suspensiones.kt); los partidos viejos no traen el campo. */
+data class GamePlayer(
+    val nombre: String,
+    val goles: Int = 0,
+    val faltas: Int = 0,
+    val jugadorId: String? = null,
+    val rojas: Int = 0,
+) {
     fun toMap(): Map<String, Any?> = buildMap {
         put("nombre", nombre)
         if (goles > 0) put("goles", goles)
         if (faltas > 0) put("faltas", faltas)
+        if (rojas > 0) put("rojas", rojas)
         if (jugadorId != null) put("jugadorId", jugadorId)
     }
 }
@@ -286,7 +294,7 @@ private fun gameTeamFrom(m: Map<String, Any?>?): GameTeam? {
         jugadores = m["jugadores"].asList().mapNotNull { j ->
             val jm = j.asMap()
             val nombre = j.nombre() ?: return@mapNotNull null
-            GamePlayer(nombre, jm?.get("goles").asInt(), jm?.get("faltas").asInt(), jm?.get("jugadorId") as? String)
+            GamePlayer(nombre, jm?.get("goles").asInt(), jm?.get("faltas").asInt(), jm?.get("jugadorId") as? String, jm?.get("rojas").asInt())
         },
     )
 }

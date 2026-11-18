@@ -23,7 +23,7 @@
     <div class="page-head" style="margin-top:16px">
       <a class="btn sm" href="/admin/partidos"><i class="fa-solid fa-arrow-left"></i> Partidos</a>
     </div>
-    <div v-if="s.cargando" class="spinner"></div>
+    <div v-if="s.cargando" class="esqueleto" role="status" aria-label="Cargando…"></div>
     <div v-else-if="s.error" class="card empty"><i class="fa-solid fa-triangle-exclamation"></i><h3>No se pudo abrir el partido</h3><p>{{ s.error }}</p><a class="btn" href="/admin/partidos">Volver</a></div>
     <template v-else>
       <div class="marcador">
@@ -44,11 +44,11 @@
       <div class="lados">
         <div v-for="lado in ['local', 'visitor']" :key="lado" class="card panel">
           <h2 class="sec" style="justify-content:space-between">{{ lado === 'local' ? s.partido.local : s.partido.visitor }} <span class="faint">{{ presentes(lado) }} presentes</span></h2>
-          <div v-for="(j, i) in s[lado]" :key="(j.jugadorId || j.nombre) + i" class="jugador-partido" :class="{ ausente: !j.asistencia }">
+          <div v-for="(j, i) in s[lado]" :key="(j.jugadorId || j.nombre) + i" class="jugador-partido" :class="{ ausente: !j.asistencia, suspendido: j.suspension && !j.asistencia }">
             <button class="asistencia" :class="{ on: j.asistencia }" :disabled="s.terminado" @click="toggleAsistencia(lado, i)" :title="j.asistencia ? 'Presente' : 'No vino'"><i class="fa-solid" :class="j.asistencia ? 'fa-check' : 'fa-minus'"></i></button>
             <button class="nombre-j" :disabled="s.terminado" @click="abrirJugador(lado, i)">
               <b class="truncate">{{ j.nombre }}</b>
-              <span class="tarjetas"><i v-for="n in j.amarillas" :key="'a' + n" class="card-y"></i><i v-if="j.rojas" class="card-r"></i><span v-if="j.refuerzo" class="faint" style="font-size:11px">refuerzo</span><span v-if="!j.jugadorId" class="faint" style="font-size:11px">sin vincular</span></span>
+              <span class="tarjetas"><i v-for="n in j.amarillas" :key="'a' + n" class="card-y"></i><i v-if="j.rojas" class="card-r"></i><span v-if="j.refuerzo" class="faint" style="font-size:11px">refuerzo</span><span v-if="!j.jugadorId" class="faint" style="font-size:11px">sin vincular</span><span v-if="j.suspension && !j.asistencia" class="txt-suspendido">{{ j.suspension }}</span></span>
             </button>
             <button class="contador" :disabled="s.terminado" @click="cambiarStat(lado, i, 'goles', 1)" data-tip="+ gol"><b>{{ j.goles }}</b><small>GOL</small></button>
             <button class="contador falta" :disabled="s.terminado" @click="cambiarStat(lado, i, 'faltas', 1)" data-tip="+ falta"><b>{{ j.faltas }}</b><small>FALTA</small></button>
@@ -63,7 +63,8 @@
   <div v-if="jugadorAbierto" class="modal-bg" @click.self="s.abierto = null">
     <div class="card modal">
       <h3>{{ jugadorAbierto.nombre }}</h3>
-      <label class="check" style="margin-bottom:14px"><input type="checkbox" :checked="jugadorAbierto.asistencia" @change="toggleAsistencia(s.abierto.lado, s.abierto.i)"> Vino al partido</label>
+      <label class="check" style="margin-bottom:14px"><input type="checkbox" :checked="jugadorAbierto.asistencia" @change="toggleAsistencia(s.abierto.lado, s.abierto.i); $event.target.checked = jugadorAbierto.asistencia"> Vino al partido</label>
+      <p v-if="jugadorAbierto.suspension && !jugadorAbierto.asistencia" class="txt-suspendido" style="margin:-6px 0 14px">{{ jugadorAbierto.suspension }}. No puede jugar este partido.</p>
       <div class="ajustes">
         <div class="ajuste"><span class="label">Goles</span><div class="ajuste-num"><button class="btn" @click="cambiarStat(s.abierto.lado, s.abierto.i, 'goles', -1)">−</button><b>{{ jugadorAbierto.goles }}</b><button class="btn" @click="cambiarStat(s.abierto.lado, s.abierto.i, 'goles', 1)">+</button></div></div>
         <div class="ajuste"><span class="label">Faltas</span><div class="ajuste-num"><button class="btn" @click="cambiarStat(s.abierto.lado, s.abierto.i, 'faltas', -1)">−</button><b>{{ jugadorAbierto.faltas }}</b><button class="btn" @click="cambiarStat(s.abierto.lado, s.abierto.i, 'faltas', 1)">+</button></div></div>
@@ -103,6 +104,14 @@
       <h3>{{ esAdmin() ? '¿Autorizar de todos modos?' : 'No se puede agregar' }}</h3>
       <p class="muted">{{ s.bloqueado.texto }}. {{ esAdmin() ? 'Si lo autorizas queda en la bitácora.' : 'Solo un administrador puede autorizarlo.' }}</p>
       <div class="acciones"><button class="btn" @click="s.bloqueado = null">{{ esAdmin() ? 'No' : 'Entendido' }}</button><button v-if="esAdmin()" class="btn primary" @click="forzarRefuerzo">Autorizar</button></div>
+    </div>
+  </div>
+
+  <div v-if="s.suspendido" class="modal-bg" @click.self="s.suspendido = null">
+    <div class="card modal">
+      <h3>{{ esAdmin() ? '¿Dejarlo jugar?' : 'Jugador suspendido' }}</h3>
+      <p class="muted">{{ s.suspendido.texto }}. {{ esAdmin() ? 'Si lo autorizas, queda en la bitácora con tu nombre.' : 'Solo un administrador puede autorizarlo.' }}</p>
+      <div class="acciones"><button class="btn" @click="s.suspendido = null">{{ esAdmin() ? 'No' : 'Entendido' }}</button><button v-if="esAdmin()" class="btn primary" @click="forzarSuspendido">Autorizar</button></div>
     </div>
   </div>
 

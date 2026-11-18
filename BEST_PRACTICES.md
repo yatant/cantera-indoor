@@ -75,6 +75,7 @@ domain/         Lógica pura sin Firebase ni Android → fácil de probar
 - Reutiliza `ui/components/Common.kt` y el tema (`ui/theme/`); no pongas colores en duro.
 - Controles comunes en `ui/components/Diseno.kt`: `BarraSuperior`, `PestanasPildora`, `ControlSegmentado` (1 de 2–4 opciones), `ChipFiltro`, `ChipAccion`, `NavegadorPeriodo`, `BotonFlotante` y `AltoBotonGrande`. No uses `TopAppBar`, `FilterChip`, `SegmentedButton` ni `ExtendedFloatingActionButton` directamente. Lo elegido va en `inverseSurface`; el rojo de marca es solo para acciones.
 - Avisa antes de salir con cambios sin guardar en editores.
+- **Fluidez:** `items(...)` siempre con `key`; si la lista cambia en pantalla, envuelve el elemento con `Modifier.animateItem()`. Para cargar usa `LoadingBox` (esqueleto) y en pantallas que leen una sola vez, `RefrescarAlDeslizar` con su espejo «Actualizar» en la web.
 
 ### Roles en la UI
 - Ocultar una sección **no** es seguridad, es comodidad. Toda restricción debe existir también en las reglas.
@@ -92,8 +93,9 @@ domain/         Lógica pura sin Firebase ni Android → fácil de probar
 - Las etiquetas `<script>` y `<link>` de CDN llevan **`integrity` (SRI) y `crossorigin="anonymous"`**: si el archivo del CDN cambia, el navegador no lo ejecuta. Al cambiar de versión, recalcula el hash: `curl -s URL | openssl dgst -sha384 -binary | openssl base64 -A`. Los módulos de Firebase (`import … from "https://www.gstatic.com/…"`) no admiten `integrity`; vienen de Google.
 - Al cambiar una librería, sube `VERSION` en `public/sw.js` para que el service worker borre las copias viejas.
 - Módulos ES compartidos en `public/js/public-index/` y `public/js/admin/`. Evita duplicar entre páginas dentro de la web.
+- En el panel, **no uses `confirm()` ni `alert()`**: usa `confirmar(texto, { titulo, boton, peligro })` de `admin/comun/dialogo.js` (espejo de `ConfirmDialog` de la app, con los mismos títulos y botones). Para cargar usa `<div class="esqueleto" role="status" aria-label="Cargando…">`, no la ruedita.
 - **Lógica espejo con Android** (`canchas.js` ↔ `Canchas.kt`, `admin/tienda/resumen.js` ↔ `Pos.kt`, `admin/torneos/dominio.js` ↔ `domain/*.kt`, `admin/jornada/generador.js` ↔ `JornadaGenerator.kt`, `stats-engine.js` ↔ `TablaPosiciones.kt` y estadísticas): cambia ambos lados en el mismo commit y deja un comentario que apunte al otro archivo.
-- **Lógica espejo con Android** también en `admin/tienda/compras-calc.js` ↔ `data/Compras.kt` y `admin/tienda/resultados-calc.js` ↔ `domain/EstadoResultados.kt`, con los mismos casos de prueba en `scripts/*.test.mjs`.
+- **Lógica espejo con Android** también en `admin/tienda/compras-calc.js` ↔ `data/Compras.kt`, `admin/tienda/resultados-calc.js` ↔ `domain/EstadoResultados.kt` y `admin/tienda/puntos-calc.js` ↔ `data/Puntos.kt` (puntos de venta, existencias y categorías) y `admin/tienda/ticket-calc.js` ↔ `data/Ticket.kt` (ticket impreso), con los mismos casos de prueba en `scripts/*.test.mjs`.
 - Service worker: si cambias archivos esenciales, sube `VERSION` en `sw.js` para invalidar la caché.
 - La web pública es de **solo lectura**; cualquier escritura nueva desde la web debe pasar por roles y reglas.
 - Prueba en teléfono: la mayoría del público entra desde el celular.

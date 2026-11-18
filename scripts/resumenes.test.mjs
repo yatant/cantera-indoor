@@ -52,6 +52,12 @@ test('el corregido conserva ultimaVenta y siempre lleva numTickets', () => {
     assert.deepEqual(resumenCorregido({ ultimaVenta: 'v9', numTickets: 7 }, { ventasCent: 1 }), { ventasCent: 1, ultimaVenta: 'v9', numTickets: 0 });
 });
 
+test('las ventas con punto de venta suman a su punto; las de antes no', () => {
+    const d = resumenesEsperados([venta({ puntoId: 'cancha', puntoNombre: 'Barra cancha' }), venta({ puntoId: 'cancha', puntoNombre: 'Barra cancha' }), venta()], false).get('2026-11-06');
+    assert.deepEqual(d.puntos, { cancha: { nombre: 'Barra cancha', cent: 10000, tickets: 2 } });
+    assert.equal(d.numTickets, 3);
+});
+
 test('contadores ignora textos', () => {
     assert.deepEqual(contadores({ cajeros: { c1: { nombre: 'Ana', cent: 5 } } }), { 'cajeros.c1.cent': 5 });
 });

@@ -63,16 +63,35 @@ Definidas en `public/js/public-index/canchas.js` y `CanteraAndroid/…/data/Canc
 - El árbitro lleva goles, faltas y asistencia desde la sección **Partidos**.
 - Se publica en **Realtime Database** `en_vivo/{partido|mini6|f7}` (no en Firestore: no cobra por lectura); la TV (`/tv`) y el banner "En vivo" de la web lo leen en tiempo real. Reglas en [`database.rules.json`](database.rules.json): lectura pública, escribe cualquier usuario con sesión de la app.
 
+### Pantalla de TV (`/tv`)
+- Lógica pura en `public-index/tv-pantalla.js` (pruebas en `scripts/tv-pantalla.test.mjs`); la TV solo existe en la web, sin espejo en la app.
+- **En vivo:** marcador, línea del partido (goles, tarjetas y 6.ª falta, sin minuto; se guarda en `localStorage` para no perder el orden al recargar; si la TV se abre a medio partido se arma con lo que ya trae el marcador) y plantillas.
+- **Final:** ganador con confeti, anotadores de cada equipo y MVP. Al volver a la espera, el carrusel abre con la tabla del torneo de ese partido.
+- **Espera:** carrusel de láminas (próximos con cuenta regresiva, tabla con movimientos del último partido de hoy, figuras —goleadores y MVP—, últimos resultados, patrocinador y promo). Las promos son fijas (`PROMOS` en `tv-pantalla.js`).
+- **Marquesina** inferior: otras canchas en vivo (escucha `en_vivo` de las tres canchas), siguiente partido, resultados y patrocinadores. No suma lecturas de Firestore: usa los torneos, la jornada y los patrocinadores que la TV ya escuchaba.
+- Fondo con movimiento lento y anti-quemado (el contenido se mueve unos píxeles cada 2 min).
+- **Previa** (`previaDePartido`): lámina que sale primero `PREVIA_MIN` (45) minutos antes del siguiente partido de la jornada.
+- **Rachas y récords** (`recordsDeTorneos`) en la marquesina: victorias seguidas (3+), sin perder (4+), líder de goleo, más goleador, mayor goleada y hat-tricks de la última semana.
+- **Modo nocturno** (`esHorarioNocturno`): sin partido y fuera del horario del día (`ESQUEMA` de `admin/comun/horarios.js` más la jornada; 1 h antes del primero a 2 h después del último; domingo sin horarios) solo reloj, logo y siguiente apertura, moviéndose cada minuto. `?nocturno=no` lo desactiva.
+- **Actualización automática**: cada 5 min firma los archivos de la TV (`ARCHIVOS_VERSION` en `tv.js`); si cambian o cambia el día, recarga en cuanto el estado es de espera.
+
 ### Web pública
 - Torneos activos: tabla, resultados, goleadores, plantillas, liguilla e historial.
 - Jornada de la semana y semanas anteriores; líderes de jugadores.
 - Enlaces para compartir e imagen del resultado (`imagen-resultado.js`).
 - Ficha de cada jugador con enlace propio `/jugador/{id}` (el hosting reescribe todo a `index.html`): estadísticas, torneos con títulos y MVP, y todos sus partidos (`historialJugador` en `stats-engine.js`). Los enlaces viejos `?s=jugadores&j={id}` siguen sirviendo.
 - **Mi equipo**: cada visitante elige un equipo (se guarda en `localStorage`, sin cuenta) y la portada muestra primero su próximo partido, su lugar en la tabla y su último resultado.
+- **Calendario de Mi equipo** (`public-index/calendario.js`): descarga un `.ics` con sus partidos pendientes de esta semana y la siguiente (aviso 1 hora antes, UID fijo por semana y horario). Usa la jornada que ya está cargada; solo lee la que falte (0 a 2 lecturas, al tocar el botón).
+- **Patrocinadores** (`public-index/patrocinadores.js`): logos al pie de la web y en la TV (en la marquesina; en el carrusel de espera sale uno grande por vuelta con su nombre). Un solo documento, `publico/patrocinadores`; la web lo guarda en el navegador y lo pide de nuevo cada 6 horas, la TV lo escucha. El admin los da de alta en Cuenta → Patrocinadores (app y web).
 - PWA con service worker (`public/sw.js`) y caché offline de Firestore.
 
 ### Punto de venta (POS)
+- **Puntos de venta dinámicos** (Tienda → Puntos, admin): cada punto tiene su **propio stock** y su **caja**; los productos y precios se comparten. El cajero elige el punto al abrir su turno, las compras eligen a qué punto entran y en Inventario hay **traspasos** entre puntos. El stock de antes quedó en el punto **Principal**.
+- **Pedido sugerido** (Tienda → Compras, app y web): cuánto comprar de cada producto para cubrir N días según lo vendido el mes pasado y este, más el stock mínimo; crea la compra ya llena. 2 lecturas. Ver [POS.md](POS.md#pedido-sugerido).
+- **Catálogo de categorías**: al dar de alta un producto se elige la categoría de una lista; si no existe se escribe y queda guardada como disponible.
 - **Caja** en la app (cajero y admin), también sin conexión. Se cobra dentro de un **turno** y al cerrarlo se hace el **corte de caja**: el cajero cuenta el efectivo y la app le dice si cuadra con el fondo + ventas en efectivo. El admin ve los cortes en Tienda → Cortes.
+- **Ticket impreso** (Caja → Impresora, app y web): impresora térmica ESC/POS de 80 o 58 mm; la app imprime por Bluetooth y la web con la impresora del sistema (USB). Imprimir al cobrar, prueba y reimprimir el último. Ver [`POS.md`](POS.md#ticket-impreso).
+- **Cortesías** (Caja → Cortesía): lo que sale sin cobrarse (p. ej. lo que toma el jefe) con el **PIN de un admin**. Baja del inventario, no descuadra el corte, va a la bitácora y Estadísticas muestra su costo y quién autorizó. Cada admin crea su PIN en Cuenta. Ver [`POS.md`](POS.md#cortesías).
 - **Gastos y sueldos** (Tienda → Gastos, admin): renta, servicios, compras, sueldos por persona; las salidas de efectivo de la caja se restan en el corte. Estadísticas muestra la ganancia real (ventas − costo − gastos).
 - **Tienda** (admin): estadísticas, ventas, catálogo e inventario en la app y en `/admin/tienda`.
 - Importes en centavos, resúmenes diarios y mensuales precalculados. Detalles en [`POS.md`](POS.md).
@@ -80,11 +99,13 @@ Definidas en `public/js/public-index/canchas.js` y `CanteraAndroid/…/data/Canc
 ### Cobros, rentas y resultados (app)
 - **Cuotas de equipos** (cajero y admin): cada torneo tiene inscripción y arbitraje por partido; la app calcula lo que debe cada equipo a partir de los partidos jugados y permite cobrar, mandar adeudos por WhatsApp y enviar el recibo.
 - **Rentas de cancha** por hora con fecha exacta: avisa y no deja apartar si choca con un partido de liga u otra renta; anticipo y resto como cobros. La Jornada también avisa si un partido cae encima de una renta, y el autogenerador se salta esos horarios.
+- **Ocupación** (Cobros → Ocupación, solo admin, app y web): horas usadas de cada cancha (liga, rentas y pádel) contra las de su horario, por día de la semana, e ingresos de rentas y pádel por hora rentada. Ver [COBROS.md](COBROS.md#ocupación-de-canchas-solo-admin).
 - **Pádel** (Cobros → Pádel, solo admin, app y web): rentas de 1 hora en las canchas Negra y Azul con nombre y teléfono; horario de lunes a domingo y precio en `padel_config/general`, apartados en un documento por mes (`padel_apartados/2026-11`).
 - Lo cobrado en efectivo con turno abierto **entra al corte de caja**.
 - **Estado de resultados** (Tienda → Resultados, admin, app y web): tienda + cuotas + rentas + escuelita − costo − gastos.
 - **Elegibilidad**: un jugador no puede estar en dos equipos del torneo ni entrar después de la fecha límite de refuerzos, salvo que el admin lo autorice.
-- **Bitácora** (Cuenta → Bitácora, admin): cancelaciones, mermas y ajustes, cambios de usuarios y cuotas, autorizaciones. Detalles en [`COBROS.md`](COBROS.md).
+- **Suspensión por roja** (`domain/Suspensiones.kt` / `partidos/suspensiones.js`): el expulsado no puede jugar el siguiente partido de su equipo en el torneo; el marcador no deja marcarlo presente salvo que el admin lo autorice. Ver [COBROS.md](COBROS.md#suspensión-por-tarjeta-roja).
+- **Bitácora** (Cuenta → Bitácora, admin): cancelaciones, mermas y ajustes, cortesías, cambios de usuarios y cuotas, autorizaciones. Detalles en [`COBROS.md`](COBROS.md).
 
 ### Escuelita (app, solo admin)
 - Alumnos, cuota mensual, día límite y estado de pago (pagado / pendiente / vencido).
@@ -133,7 +154,7 @@ cantera/
 │       ├── firebase-config.js   ← configuración web de Firebase
 │       ├── public-app.js        ← app Vue de la web pública
 │       ├── tv.js                ← app Vue de la TV
-│       ├── public-index/        ← canchas, estadísticas, utilidades, imagen de resultado
+│       ├── public-index/        ← canchas, estadísticas, utilidades, imagen de resultado, lógica de la TV
 │       └── pos/                 ← app, datos y resúmenes del POS
 └── CanteraAndroid/           ← app admin (ver su README)
     └── app/src/
@@ -162,6 +183,7 @@ Los roles viven en `usuarios/{uid}` (`rol` y `activo`). Las reglas están en [`f
 | Cobrar cuotas y rentas, apartar rentas | — | — | ✅ (con turno abierto) | ✅ |
 | Cancelar cobros, cuotas del torneo, estado de resultados | — | — | — | ✅ |
 | Rentas de pádel (horario, precio, apartar y liberar) | — | — | — | ✅ |
+| Puntos de venta, traspasos y catálogo de categorías (el cajero solo elige su punto al abrir turno) | — | — | — | ✅ |
 | Leer la bitácora (todos escriben a su nombre) | — | — | — | ✅ |
 | Dar de alta usuarios | — | — | — | ✅ |
 
@@ -185,7 +207,9 @@ Detalles importantes:
 | `resumen/jugadores` | Todos los jugadores en 1 documento | Pública |
 | `usuarios/{uid}` | `email`, `nombre`, `rol`, `activo` | El propio usuario, admin |
 | `sistema/config` | Marca de que ya existe el primer admin | Pública |
-| `pos_productos`, `pos_ventas`, `pos_resumen_diario`, `pos_resumen_mensual`, `pos_movimientos`, `pos_turnos`, `pos_gastos`, `pos_personal` | Punto de venta ([POS.md](POS.md)) | Admin (el cajero lee el catálogo, sus ventas y sus turnos) |
+| `publico/patrocinadores` | Patrocinadores de la TV y la web: `lista` (`id`, `nombre`, `imagenUrl` https, `enlace`, `activo`), máximo 20 | Pública (escribe el admin) |
+| `pos_productos`, `pos_ventas`, `pos_resumen_diario`, `pos_resumen_mensual`, `pos_movimientos`, `pos_turnos`, `pos_gastos`, `pos_personal` | Punto de venta ([POS.md](POS.md)); cada producto lleva su stock por punto en `existencias.{puntoId}` | Admin (el cajero lee el catálogo, sus ventas y sus turnos) |
+| `pos_puntos/{id}`, `pos_config/categorias` | Puntos de venta (`nombre`, `activo`) y catálogo de categorías (`lista`) ([POS.md](POS.md#puntos-de-venta)) | Puntos: admin y cajero (escribe el admin). Categorías: admin |
 | `escuela_alumnos`, `escuela_pagos`, `escuela_config` | Escuelita ([ESCUELA.md](ESCUELA.md)) | Admin |
 | `cobros`, `rentas`, `rentas_config` | Cuotas de equipos y rentas ([COBROS.md](COBROS.md)) | Admin y cajero |
 | `padel_config/general`, `padel_apartados/{AAAA-MM}` | Pádel: horario y precio; apartados del mes en un documento ([COBROS.md](COBROS.md#rentas-de-pádel-solo-admin)) | Admin |

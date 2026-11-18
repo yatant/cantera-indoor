@@ -81,7 +81,7 @@ fun ProveedoresContenido(
                             ChipFiltro(selected = verInactivos, onClick = { verInactivos = !verInactivos }, label = { Text("Ver inactivos") })
                         }
                     }
-                    items(lista.filter { verInactivos || it.activo }, key = { it.id }) { p ->
+                    items(lista.filter { verInactivos || it.activo }, key = { it.id }) { p -> Box(Modifier.animateItem()) {
                         val s = saldos[p.id]
                         val c = MaterialTheme.colorScheme
                         ElevatedCard(onClick = { vm.limpiarError(); editar = p }, modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth()) {
@@ -102,7 +102,7 @@ fun ProveedoresContenido(
                                 }
                             }
                         }
-                    }
+                    } }
                 }
             }
         }

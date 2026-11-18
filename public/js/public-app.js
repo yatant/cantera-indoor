@@ -1,6 +1,6 @@
 import { db, rtdb } from './firebase-config.js';
 import { ref, onValue, goOffline, goOnline } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-database.js";
-import { collection, doc, getDocs, getDocsFromCache, onSnapshot, query, where } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
+import { collection, doc, getDoc, getDocs, getDocsFromCache, onSnapshot, query, where } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 import {
     DIAS, obtenerIdSemana, diaDeHoy, fechasDeLaSemana, inicioDeSemana,
     normalizar, coincide, cercania, nombreDe, idDe, edad, coloresDeTorneos, iniciales,
@@ -8,6 +8,8 @@ import {
 import { imagenResultado } from './public-index/imagen-resultado.js';
 import { imagenJugador, textoJugador } from './public-index/imagen-jugador.js';
 import { CANCHAS, RAPIDO, canchaDe, canchaDeTorneo, jornadaId, enVivoId } from './public-index/canchas.js';
+import { RUTA_PATROCINADORES, patrocinadoresDe, activos as patrocinadoresActivos, hayQueRefrescar } from './public-index/patrocinadores.js';
+import { partidosDelEquipo, icsPartidos, nombreArchivoIcs } from './public-index/calendario.js';
 import { procesarEstadisticas, buscarResultadoPartido, cuadroLiguilla, golesDe, ganadorDe, historialJugador, mvpPorJugador } from './public-index/stats-engine.js';
 
 const { createApp, reactive, computed, watch, onMounted, toRefs } = Vue;
@@ -58,6 +60,7 @@ createApp({
             aviso: null,
             semanaOffset: 0,              // 0 = esta semana, -1 = la anterior…
             generandoImagen: false,
+            patrocinadores: [],
         });
 
         // ---------- Semana que se está viendo ----------
@@ -150,8 +153,27 @@ createApp({
                 state.cargandoJugadores = false;
             }, e => { console.error(e); state.cargandoJugadores = false; });
 
+            cargarPatrocinadores();
             aplicarTema();
         });
+
+        // ---------- Patrocinadores (pie de la página) ----------
+        // A lo más 1 lectura cada 6 horas por visitante: la lista se guarda en el navegador.
+
+        const CLAVE_PATROCINADORES = 'patrocinadores';
+        async function cargarPatrocinadores() {
+            let guardado = null;
+            try { guardado = JSON.parse(localStorage.getItem(CLAVE_PATROCINADORES) || 'null'); } catch { /* sin almacenamiento */ }
+            if (guardado) state.patrocinadores = patrocinadoresActivos(patrocinadoresDe({ lista: guardado.lista }));
+            if (guardado && !hayQueRefrescar(guardado.t, Date.now())) return;
+            try {
+                const lista = patrocinadoresDe((await getDoc(doc(db, ...RUTA_PATROCINADORES))).data());
+                state.patrocinadores = patrocinadoresActivos(lista);
+                try { localStorage.setItem(CLAVE_PATROCINADORES, JSON.stringify({ t: Date.now(), lista })); } catch { /* sin almacenamiento */ }
+            } catch (e) { console.error('Patrocinadores:', e); }
+        }
+        /** Un logo que no carga (enlace roto) no deja un hueco. */
+        const ocultarPatrocinador = (id) => { state.patrocinadores = state.patrocinadores.filter(p => p.id !== id); };
 
         // ---------- Tema claro / oscuro ----------
 
@@ -515,6 +537,34 @@ createApp({
             };
         });
 
+        /**
+         * Descarga un .ics con los partidos que le faltan a Mi equipo esta semana y la siguiente (si ya se publicó).
+         * Usa la jornada que ya está en pantalla; solo lee (1 o 2 documentos) la que no está cargada.
+         */
+        async function descargarCalendario() {
+            const info = miEquipoInfo.value;
+            if (!info || info.perdido) return;
+            const hoy = new Date();
+            const semanas = [0, 7].map(d => new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + d, 12));
+            try {
+                const listas = await Promise.all(semanas.map(async (ref) => {
+                    const sem = obtenerIdSemana(ref);
+                    const cargada = info.cancha.id === state.cancha && sem === semana.value && !state.cargandoJornada;
+                    const jornada = cargada ? state.jornada
+                        : (await getDoc(doc(db, 'jornadas_semanales', jornadaId(sem, info.cancha.id)))).data()?.partidos || {};
+                    return partidosDelEquipo({ jornada, fechas: fechasDeLaSemana(ref), semana: sem, equipo: info.equipo, torneoId: info.torneoId, desde: hoy });
+                }));
+                const partidos = listas.flat();
+                if (!partidos.length) { avisar(`${info.equipo} no tiene partidos pendientes publicados esta semana ni la siguiente`); return; }
+                const ics = icsPartidos({ partidos, equipo: info.equipo, cancha: info.cancha, ahora: hoy });
+                const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
+                const a = Object.assign(document.createElement('a'), { href: url, download: nombreArchivoIcs(info.equipo) });
+                document.body.appendChild(a); a.click(); a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+                avisar(partidos.length === 1 ? 'Abre el archivo para agregar el partido a tu calendario' : `Abre el archivo para agregar los ${partidos.length} partidos a tu calendario`);
+            } catch (e) { console.error(e); avisar('No se pudo armar el calendario. Revisa tu conexión.'); }
+        }
+
         const irATorneo = (id) => {
             if (state.torneos[id]) state.cancha = canchaDeTorneo(state.torneos[id]);
             state.torneoSel = id; state.seccion = 'torneos'; state.detalle = null; window.scrollTo({ top: 0 }); };
@@ -707,7 +757,7 @@ createApp({
             torneoActual, statsActual, cuadroActual, resultadosRecientes, proximosDelTorneo,
             listaJugadores, jugadoresFiltrados, lideres, jugadorAbierto, equiposDeJugador, promedioGoles, promedioFaltas,
             irATorneo, fechaPartido, historialAbierto, fechaLarga,
-            esMiEquipo, elegirMiEquipo, abrirElegirEquipo, torneosParaElegir, miEquipoInfo,
+            esMiEquipo, elegirMiEquipo, abrirElegirEquipo, torneosParaElegir, miEquipoInfo, descargarCalendario, ocultarPatrocinador,
             detalleVisible, compartirPartido, compartirJugador, compartirTorneo, compartirImagen,
         };
     }

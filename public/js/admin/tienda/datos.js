@@ -3,10 +3,14 @@
 import { db, bitacora, conMotivo, conId } from '../comun/firebase.js';
 import {
     collection, doc, getDoc, getDocs, onSnapshot, query, where, orderBy, limit, startAfter,
-    documentId, runTransaction, writeBatch, updateDoc, setDoc, increment, serverTimestamp,
+    documentId, runTransaction, writeBatch, updateDoc, setDoc, increment, serverTimestamp, arrayUnion, arrayRemove,
 } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
-import { deltasVenta } from './resumen.js';
+import { deltasVenta, deltasCancelacion, esCortesia, METODO_CORTESIA } from './resumen.js';
+import { cortesiasDelTurno, detalleCortesia } from './cortesias-calc.js';
 import { totalCompra, estadoConPagado, pagosDelCajon } from './compras-calc.js';
+import {
+    PUNTO_PRINCIPAL, NOMBRE_PRINCIPAL, CATEGORIAS_BASE, esDeAntes, existencia, existenciasCon, cambiosVenta, deltaMovimiento, errorTraspaso,
+} from './puntos-calc.js';
 
 const productosRef = collection(db, 'pos_productos');
 const ventasRef = collection(db, 'pos_ventas');
@@ -17,6 +21,9 @@ const personalRef = collection(db, 'pos_personal');
 const proveedoresRef = collection(db, 'pos_proveedores');
 const comprasRef = collection(db, 'pos_compras');
 const pagosProvRef = collection(db, 'pos_pagos_proveedor');
+const puntosRef = collection(db, 'pos_puntos');
+const categoriasRef = doc(db, 'pos_config', 'categorias');
+const pinesRef = collection(db, 'pos_pines');
 const dineroTxt = (c) => '$' + (c / 100).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const resumenRef = (tipo, id) => doc(db, tipo === 'diario' ? 'pos_resumen_diario' : 'pos_resumen_mensual', id);
@@ -30,58 +37,132 @@ export function escucharProductos(cb, onError) {
     }, onError);
 }
 
-/** Alta de producto. Si trae stock inicial, queda también en el historial de inventario. */
-export async function crearProducto(datos, usuario) {
+/**
+ * Alta de producto con su stock inicial en [punto] ({ id, nombre }; en los demás puntos empieza en 0). Si trae
+ * stock, queda en el historial. [categoriaNueva]: categorías a agregar al catálogo en el mismo batch (o null).
+ */
+export async function crearProducto(datos, punto, usuario, categoriaNueva = null) {
+    const { stock = 0, ...resto } = datos;
     const ref = doc(productosRef);
     const batch = writeBatch(db);
-    batch.set(ref, { ...datos, creado: serverTimestamp(), actualizado: serverTimestamp() });
-    if (datos.stock) {
-        batch.set(doc(movimientosRef), movimiento(ref.id, datos.nombre, 'inicial', datos.stock, 0, datos.stock, '', usuario));
-    }
+    batch.set(ref, { ...resto, existencias: { [punto.id]: stock }, creado: serverTimestamp(), actualizado: serverTimestamp() });
+    if (stock) batch.set(doc(movimientosRef), movimiento(ref.id, datos.nombre, 'inicial', stock, 0, stock, '', usuario, null, punto));
+    if (categoriaNueva) batch.set(categoriasRef, { lista: arrayUnion(...categoriaNueva) }, { merge: true });
     await batch.commit();
     return ref.id;
 }
 
 /** Edita los datos del producto (no el stock: ese cambia con ventas y movimientos de inventario). */
-export async function guardarProducto(id, datos) {
-    const { stock, ...resto } = datos;
-    await updateDoc(doc(productosRef, id), { ...resto, actualizado: serverTimestamp() });
+export async function guardarProducto(id, datos, categoriaNueva = null) {
+    const { stock, existencias, ...resto } = datos;
+    const batch = writeBatch(db);
+    batch.update(doc(productosRef, id), { ...resto, actualizado: serverTimestamp() });
+    if (categoriaNueva) batch.set(categoriasRef, { lista: arrayUnion(...categoriaNueva) }, { merge: true });
+    await batch.commit();
+}
+
+// ---------- Puntos de venta y categorías ----------
+// Igual que PosRepository.kt (puntos, guardarPunto, categorias, migrarExistencias). Ver POS.md → «Puntos de venta».
+
+/** Puntos de venta guardados (también los inactivos), en vivo. Sin permiso, la lista queda vacía (el principal es virtual). */
+export function escucharPuntos(cb) {
+    return onSnapshot(puntosRef, (snap) => cb(conId(snap)), () => cb([]));
+}
+
+/** Alta o cambio de un punto de venta ([p] sin id = nuevo). No se borran: se desactivan. */
+export async function guardarPunto(p) {
+    await setDoc(p.id ? doc(puntosRef, p.id) : doc(puntosRef), { nombre: p.nombre.trim(), activo: p.activo !== false, actualizado: serverTimestamp() }, { merge: true });
+}
+
+/** Catálogo de categorías guardado, en vivo; null si aún no existe (se usan las base). */
+export function escucharCategorias(cb, onError) {
+    return onSnapshot(categoriasRef, (s) => cb(s.exists() ? (s.get('lista') || []).filter(x => typeof x === 'string') : null), onError);
+}
+
+/** Agrega [categoria]; si la lista aún no existe, nace con las categorías base. */
+export async function agregarCategoria(guardadas, categoria) {
+    await setDoc(categoriasRef, { lista: arrayUnion(...(guardadas == null ? CATEGORIAS_BASE : []), categoria) }, { merge: true });
+}
+
+/** Quita [categoria] del catálogo (solo las que ningún producto usa). */
+export async function quitarCategoria(guardadas, categoria) {
+    if (guardadas == null) await setDoc(categoriasRef, { lista: CATEGORIAS_BASE.filter(c => c !== categoria) });
+    else await updateDoc(categoriasRef, { lista: arrayRemove(categoria) });
+}
+
+/**
+ * Pasa los productos de antes de los puntos (solo `stock`) a `existencias.principal`, en transacciones para no
+ * pisar una venta que entre al mismo tiempo. Lo hace el admin una vez.
+ */
+export async function migrarExistencias(productos) {
+    const ids = productos.filter(esDeAntes).map(p => p.id);
+    for (let i = 0; i < ids.length; i += 100) {
+        const grupo = ids.slice(i, i + 100);
+        await runTransaction(db, async (tx) => {
+            const snaps = [];
+            for (const id of grupo) snaps.push(await tx.get(doc(productosRef, id)));
+            for (const s of snaps) if (s.exists() && s.get('existencias') == null) tx.update(s.ref, { existencias: { [PUNTO_PRINCIPAL]: s.get('stock') || 0 } });
+        });
+    }
 }
 
 // ---------- Inventario ----------
 
-function movimiento(productoId, nombre, tipo, cantidad, stockAntes, stockDespues, nota, usuario, costoCent) {
+function movimiento(productoId, nombre, tipo, cantidad, stockAntes, stockDespues, nota, usuario, costoCent, punto) {
     return {
         productoId, nombre, tipo, cantidad, stockAntes, stockDespues, nota: nota || '',
+        puntoId: punto?.id || PUNTO_PRINCIPAL, puntoNombre: punto?.nombre || NOMBRE_PRINCIPAL,
         ...(costoCent != null ? { costoCent } : {}),
         usuarioId: usuario.uid, usuarioNombre: usuario.nombre, fecha: serverTimestamp(),
     };
 }
 
 /**
- * Entrada (compra), merma o ajuste por conteo físico, en una transacción con su movimiento.
+ * Entrada (compra), merma o ajuste por conteo físico en el stock de [punto] ({ id, nombre }), en una
+ * transacción con su movimiento. Escribe el mapa de existencias completo (así un producto de antes se migra).
  * - entrada: suma [cantidad]; si trae [costoCent], actualiza el costo del producto
  * - merma: resta [cantidad]
  * - ajuste: deja el stock en [cantidad] (lo que se contó)
  */
-export async function moverInventario(productoId, tipo, cantidad, nota, usuario, costoCent = null) {
+export async function moverInventario(productoId, punto, tipo, cantidad, nota, usuario, costoCent = null) {
     const ref = doc(productosRef, productoId);
     await runTransaction(db, async (tx) => {
         const snap = await tx.get(ref);
         if (!snap.exists()) throw new Error('El producto ya no existe');
         const p = snap.data();
-        const antes = p.stock || 0;
-        const delta = tipo === 'entrada' ? cantidad : tipo === 'merma' ? -cantidad : cantidad - antes;
+        const antes = existencia(p, punto.id);
+        const delta = deltaMovimiento(tipo, cantidad, antes);
         if (delta === 0) throw new Error('El stock ya es ' + antes + '; no hay nada que ajustar');
-        const cambios = { stock: increment(delta), actualizado: serverTimestamp() };
+        const cambios = { existencias: existenciasCon(p, punto.id, delta), actualizado: serverTimestamp() };
         if (tipo === 'entrada' && costoCent != null) cambios.costoCent = costoCent;
         tx.update(ref, cambios);
-        tx.set(doc(movimientosRef), movimiento(productoId, p.nombre, tipo, delta, antes, antes + delta, nota, usuario, costoCent));
+        tx.set(doc(movimientosRef), movimiento(productoId, p.nombre, tipo, delta, antes, antes + delta, nota, usuario, costoCent, punto));
         // Mermas y ajustes quedan en la bitácora (las entradas son compras normales)
         if (tipo === 'merma' || tipo === 'ajuste') {
             const etiqueta = tipo === 'merma' ? 'Merma' : 'Ajuste';
-            bitacora(tx, usuario, 'inventario', `${etiqueta} de ${p.nombre}: ${antes} → ${antes + delta}${(nota || '').trim() ? '. ' + nota.trim() : ''}`, 'pos_productos/' + productoId);
+            bitacora(tx, usuario, 'inventario', `${etiqueta} de ${p.nombre} en ${punto.nombre}: ${antes} → ${antes + delta}${(nota || '').trim() ? '. ' + nota.trim() : ''}`, 'pos_productos/' + productoId);
         }
+    });
+}
+
+/**
+ * Traspaso de [cantidad] piezas de [origen] a [destino] ({ id, nombre }), en una transacción: baja en uno, sube
+ * en el otro y deja dos movimientos. No deja pasar más de lo que hay en el origen.
+ */
+export async function traspasar(productoId, origen, destino, cantidad, nota, usuario) {
+    const ref = doc(productosRef, productoId);
+    await runTransaction(db, async (tx) => {
+        const snap = await tx.get(ref);
+        if (!snap.exists()) throw new Error('El producto ya no existe');
+        const p = snap.data();
+        const enOrigen = existencia(p, origen.id), enDestino = existencia(p, destino.id);
+        const error = errorTraspaso({ origen: origen.id, destino: destino.id, cantidad, disponible: enOrigen, nombreOrigen: origen.nombre });
+        if (error) throw new Error(error);
+        const existencias = { ...existenciasCon(p, origen.id, -cantidad), [destino.id]: enDestino + cantidad };
+        tx.update(ref, { existencias, actualizado: serverTimestamp() });
+        const texto = (nota || '').trim() || `${origen.nombre} → ${destino.nombre}`;
+        tx.set(doc(movimientosRef), movimiento(productoId, p.nombre, 'traspaso_salida', -cantidad, enOrigen, enOrigen - cantidad, texto, usuario, null, origen));
+        tx.set(doc(movimientosRef), movimiento(productoId, p.nombre, 'traspaso_entrada', cantidad, enDestino, enDestino + cantidad, texto, usuario, null, destino));
     });
 }
 
@@ -113,17 +194,25 @@ export async function cancelarVenta(ventaId, motivo, usuario) {
         if (!snap.exists()) throw new Error('La venta no existe');
         const v = snap.data();
         if (v.estado !== 'ok') throw new Error('Esta venta ya estaba cancelada');
-
-        tx.update(ref, { estado: 'cancelada', canceladaPor: usuario.uid, canceladaEn: serverTimestamp(), motivoCancelacion: motivo || '' });
-        const cancelacion = { cancelaciones: { tickets: 1, cent: v.totalCent } };
-        tx.set(resumenRef('diario', v.dia), incrementos({ ...deltasVenta(v, -1, false), ...cancelacion }), { merge: true });
-        tx.set(resumenRef('mensual', v.mes), incrementos({ ...deltasVenta(v, -1, true), ...cancelacion }), { merge: true });
+        // Las lecturas van antes que las escrituras: los productos, para regresar el stock a su punto
         const porProducto = {};
         for (const it of v.items) porProducto[it.productoId] = (porProducto[it.productoId] || 0) + it.cantidad;
-        for (const [id, cant] of Object.entries(porProducto)) tx.update(doc(productosRef, id), { stock: increment(cant), vendidos: increment(-cant) });
+        const prods = [];
+        for (const id of Object.keys(porProducto)) prods.push(await tx.get(doc(productosRef, id)));
+
+        tx.update(ref, { estado: 'cancelada', canceladaPor: usuario.uid, canceladaEn: serverTimestamp(), motivoCancelacion: motivo || '' });
+        const cancelacion = deltasCancelacion(v);
+        tx.set(resumenRef('diario', v.dia), incrementos({ ...deltasVenta(v, -1, false), ...cancelacion }), { merge: true });
+        tx.set(resumenRef('mensual', v.mes), incrementos({ ...deltasVenta(v, -1, true), ...cancelacion }), { merge: true });
+        const punto = v.puntoId || PUNTO_PRINCIPAL;
+        for (const ps of prods.filter(x => x.exists())) {
+            const cant = porProducto[ps.id];
+            tx.update(ps.ref, { existencias: existenciasCon(ps.data(), punto, cant), vendidos: increment(-cant) });
+        }
         const hora = (v.fechaLocal || '').slice(11, 16);
-        bitacora(tx, usuario, 'venta_cancelada',
-            `Ticket ${ventaId.slice(0, 8)} de ${v.cajeroNombre} por ${dineroTxt(v.totalCent)} (${v.dia} ${hora})${conMotivo(motivo)}`, 'pos_ventas/' + ventaId);
+        const que = esCortesia(v) ? `Cortesía ${ventaId.slice(0, 8)} de ${v.cajeroNombre} (autorizó ${v.autorizoNombre}, costo ${dineroTxt(v.costoCent)})`
+            : `Ticket ${ventaId.slice(0, 8)} de ${v.cajeroNombre} por ${dineroTxt(v.totalCent)}`;
+        bitacora(tx, usuario, 'venta_cancelada', `${que} (${v.dia} ${hora})${conMotivo(motivo)}`, 'pos_ventas/' + ventaId);
     });
 }
 
@@ -227,25 +316,35 @@ const ahoraLocalTxt = (d = new Date()) => new Date(d.getTime() - d.getTimezoneOf
 
 /**
  * Registra la venta en un solo batch (todo o nada): el ticket, lo que suma a los resúmenes del día y
- * del mes (con `ultimaVenta`, que exigen las reglas) y el stock y `vendidos` de cada producto.
+ * del mes (con `ultimaVenta`, que exigen las reglas) y el stock del punto y `vendidos` de cada producto.
  * [items]: [{ productoId, nombre, categoria, cantidad, precioCent, costoCent }].
+ * [productos]: { id: producto } del carrito (con sus existencias); [punto]: { id, nombre } del turno.
+ * [cortesia]: { autorizoId, autorizoNombre, motivo } si el producto sale sin cobrarse con el PIN de un admin:
+ * total $0, baja el stock igual y queda en la bitácora. Igual que PosRepository.registrarVenta en la app.
  */
-export async function registrarVenta({ items, metodo, pagoConCent, turnoId }, usuario) {
+export async function registrarVenta({ items, metodo, pagoConCent, turnoId, punto, productos, cortesia = null }, usuario) {
     const ahora = new Date(), local = ahoraLocalTxt(ahora), dia = local.slice(0, 10);
-    const totalCent = items.reduce((t, i) => t + i.cantidad * i.precioCent, 0);
+    const totalCent = cortesia ? 0 : items.reduce((t, i) => t + i.cantidad * i.precioCent, 0);
     const v = {
         fechaLocal: local, dia, mes: dia.slice(0, 7), hora: ahora.getHours(), diaSemana: ahora.getDay(), items, totalCent,
         costoCent: items.reduce((t, i) => t + i.cantidad * (i.costoCent || 0), 0), unidades: items.reduce((t, i) => t + i.cantidad, 0),
-        metodo, cajeroId: usuario.uid, cajeroNombre: usuario.nombre, estado: 'ok', turnoId,
-        ...(metodo === 'efectivo' && pagoConCent != null ? { pagoConCent, cambioCent: Math.max(0, pagoConCent - totalCent) } : {}),
+        metodo: cortesia ? METODO_CORTESIA : metodo, cajeroId: usuario.uid, cajeroNombre: usuario.nombre, estado: 'ok', turnoId, puntoId: punto.id, puntoNombre: punto.nombre,
+        ...(!cortesia && metodo === 'efectivo' && pagoConCent != null ? { pagoConCent, cambioCent: Math.max(0, pagoConCent - totalCent) } : {}),
+        ...(cortesia ? { autorizoId: cortesia.autorizoId, autorizoNombre: cortesia.autorizoNombre, motivo: (cortesia.motivo || '').trim() } : {}),
     };
     const ref = doc(ventasRef), b = writeBatch(db);
+    if (cortesia) bitacora(b, usuario, 'cortesia', detalleCortesia(items, v.costoCent, cortesia.autorizoNombre, cortesia.motivo, dineroTxt), 'pos_ventas/' + ref.id);
     b.set(ref, { ...v, fecha: serverTimestamp() });
     b.set(resumenRef('diario', v.dia), { ...incrementos(deltasVenta(v, 1, false)), ultimaVenta: ref.id }, { merge: true });
     b.set(resumenRef('mensual', v.mes), { ...incrementos(deltasVenta(v, 1, true)), ultimaVenta: ref.id }, { merge: true });
     const piezas = {};
     for (const i of items) piezas[i.productoId] = (piezas[i.productoId] || 0) + i.cantidad;
-    for (const [id, n] of Object.entries(piezas)) b.update(doc(productosRef, id), { stock: increment(-n), vendidos: increment(n) });
+    for (const [id, n] of Object.entries(piezas)) {
+        // `puntoUltimaVenta` les dice a las reglas de qué punto bajó el stock (y `vendidos` debe subir lo mismo)
+        const c = cambiosVenta(productos[id] || { existencias: {} }, punto.id, n);
+        const incs = Object.fromEntries(Object.entries(c.incrementos).map(([k, x]) => [k, increment(x)]));
+        b.update(doc(productosRef, id), { ...c.campos, ...incs, vendidos: increment(n), puntoUltimaVenta: punto.id });
+    }
     await b.commit();
     return { id: ref.id, ...v };
 }
@@ -274,8 +373,9 @@ export function escucharMiTurno(uid, cb, onError) {
         (s) => cb(conId(s).sort((a, b) => (b.aperturaLocal || '').localeCompare(a.aperturaLocal || ''))[0] || null), onError);
 }
 
-export const abrirTurno = (usuario, fondoCent) => setDoc(doc(turnosRef), {
-    cajeroId: usuario.uid, cajeroNombre: usuario.nombre, fondoCent, estado: 'abierto', apertura: serverTimestamp(), aperturaLocal: ahoraLocalTxt(),
+/** Abre el turno de [usuario] en la caja del punto [punto] ({ id, nombre }). */
+export const abrirTurno = (usuario, fondoCent, punto) => setDoc(doc(turnosRef), {
+    puntoId: punto.id, puntoNombre: punto.nombre, cajeroId: usuario.uid, cajeroNombre: usuario.nombre, fondoCent, estado: 'abierto', apertura: serverTimestamp(), aperturaLocal: ahoraLocalTxt(),
 });
 
 /** Salidas del cajón de un turno, en vivo (se restan en el corte). */
@@ -291,7 +391,8 @@ export async function calcularCorte(turno, uid) {
         getDocs(query(pagosProvRef, where('turnoId', '==', turno.id), where('cajeroId', '==', uid))),
     ]).then(r => r.map(conId));
     const prov = pagosDelCajon(pagosProv);
-    const ok = ventas.filter(v => v.estado === 'ok'), canc = ventas.filter(v => v.estado !== 'ok');
+    // Las cortesías no son ventas: no suman tickets ni efectivo, se informan aparte
+    const ok = ventas.filter(v => v.estado === 'ok' && !esCortesia(v)), canc = ventas.filter(v => v.estado !== 'ok' && !esCortesia(v));
     const sal = salidas.filter(g => g.estado === 'ok' && g.pago === 'caja'), cob = cobros.filter(c => c.estado === 'ok');
     const por = (m) => ok.filter(v => v.metodo === m).reduce((t, v) => t + v.totalCent, 0);
     const sum = (l, k) => l.reduce((t, x) => t + (x[k] || 0), 0);
@@ -300,6 +401,7 @@ export async function calcularCorte(turno, uid) {
         canceladas: canc.length, canceladasCent: sum(canc, 'totalCent'), salidas: sal.length, salidasCent: sum(sal, 'montoCent'),
         cobros: cob.length, cobrosCent: sum(cob, 'montoCent'), cobrosEfectivoCent: sum(cob.filter(x => x.metodo === 'efectivo'), 'montoCent'),
         pagosProveedor: prov.length, pagosProveedorCent: sum(prov, 'montoCent'),
+        ...cortesiasDelTurno(ventas),
     };
     return { ...c, fondoCent: turno.fondoCent, esperadoEfectivoCent: turno.fondoCent + c.efectivoCent + c.cobrosEfectivoCent - c.salidasCent - c.pagosProveedorCent };
 }
@@ -314,6 +416,30 @@ export async function cerrarTurno(turno, corte, contadoCent, conteo, nota, usuar
         esperadoEfectivoCent, diferenciaCent: contadoCent - esperadoEfectivoCent, ventas,
         conteo: Object.fromEntries(Object.entries(conteo).filter(([, n]) => n > 0).map(([d, n]) => [String(d), n])), nota: (nota || '').trim(),
     });
+}
+
+// ---------- PIN de cortesías (`pos_pines/{uid}`) ----------
+// Cada admin crea su PIN en Cuenta; la caja lo pide para dar una cortesía. Igual que PosRepository.kt (pines).
+
+/** PIN de los admins (sin el PIN, solo su hash), en vivo. Sin permiso, la lista queda vacía. */
+export function escucharPines(cb) {
+    return onSnapshot(pinesRef, (snap) => cb(conId(snap)), () => cb([]));
+}
+
+/** Guarda el PIN de [usuario] (admin). [datos]: { nombre, sal, hash, iteraciones } de datosPin(). Queda en la bitácora. */
+export async function guardarPin(usuario, datos, nuevo) {
+    const b = writeBatch(db);
+    b.set(doc(pinesRef, usuario.uid), { ...datos, actualizado: serverTimestamp() });
+    bitacora(b, usuario, 'pin_cortesia', nuevo ? 'Creó su PIN de cortesías' : 'Cambió su PIN de cortesías', 'pos_pines/' + usuario.uid);
+    await b.commit();
+}
+
+/** Quita el PIN de un admin ([uid]; el propio o el de otro que lo olvidó). Queda en la bitácora. */
+export async function quitarPin(uid, nombre, usuario) {
+    const b = writeBatch(db);
+    b.delete(doc(pinesRef, uid));
+    bitacora(b, usuario, 'pin_cortesia', uid === usuario.uid ? 'Quitó su PIN de cortesías' : `Quitó el PIN de cortesías de ${nombre}`, 'pos_pines/' + uid);
+    await b.commit();
 }
 
 // ---------- Proveedores, compras y cuentas por pagar ----------
@@ -363,7 +489,8 @@ function datosPago(compraId, c, montoCent, pago, turno, dia, usuario) {
 /**
  * Registra una compra en una transacción: la compra, la entrada de cada producto (sube el stock,
  * actualiza su costo y queda en el historial de inventario) y, si es de contado, su pago.
- * [c]: { proveedor, folio, dia, nota, items: [{ productoId, cantidad, costoCent }], credito, vence, pago, turno }
+ * [c]: { proveedor, folio, dia, nota, items: [{ productoId, cantidad, costoCent }], credito, vence, pago, turno, punto }
+ * La mercancía entra al stock de [c.punto] ({ id, nombre }).
  */
 export async function registrarCompra(c, usuario) {
     const ref = doc(comprasRef);
@@ -381,14 +508,19 @@ export async function registrarCompra(c, usuario) {
             fecha: serverTimestamp(), fechaLocal: ahoraLocalTxt(), dia: c.dia, mes: c.dia.slice(0, 7),
             credito: !!c.credito, vence: c.credito ? c.vence : c.dia,
             pagadoCent: c.credito ? 0 : totalCent, estado: c.credito ? 'pendiente' : 'pagada',
-            registradoPor: usuario.uid, registradoNombre: usuario.nombre,
+            registradoPor: usuario.uid, registradoNombre: usuario.nombre, puntoId: c.punto.id, puntoNombre: c.punto.nombre,
         };
         tx.set(ref, compra);
         const nota = `Compra a ${c.proveedor.nombre}${compra.folio ? ' · ' + compra.folio : ''}`;
-        items.forEach((i, k) => {
-            const antes = snaps[k].get('stock') || 0;
-            tx.update(snaps[k].ref, { stock: increment(i.cantidad), costoCent: i.costoCent, actualizado: serverTimestamp() });
-            tx.set(doc(movimientosRef), { ...movimiento(i.productoId, i.nombre, 'entrada', i.cantidad, antes, antes + i.cantidad, nota, usuario, i.costoCent), compraId: ref.id });
+        // Existencias de cada producto (si se repite en la compra, se acumula)
+        const actuales = Object.fromEntries(snaps.map(s => [s.id, s.data()]));
+        items.forEach((i) => {
+            const prod = actuales[i.productoId];
+            const antes = existencia(prod, c.punto.id);
+            const existencias = existenciasCon(prod, c.punto.id, i.cantidad);
+            actuales[i.productoId] = { ...prod, existencias, deAntes: false };
+            tx.update(doc(productosRef, i.productoId), { existencias, costoCent: i.costoCent, actualizado: serverTimestamp() });
+            tx.set(doc(movimientosRef), { ...movimiento(i.productoId, i.nombre, 'entrada', i.cantidad, antes, antes + i.cantidad, nota, usuario, i.costoCent, c.punto), compraId: ref.id });
         });
         if (!c.credito) tx.set(doc(pagosProvRef), datosPago(ref.id, compra, totalCent, c.pago, c.turno, c.dia, usuario));
     });
@@ -446,11 +578,17 @@ export async function cancelarCompra(compra, motivo, usuario) {
         for (const p of pagos) pagoSnaps.push(await tx.get(doc(pagosProvRef, p.id)));
 
         tx.update(ref, { estado: 'cancelada', canceladoPor: usuario.uid, canceladoEn: serverTimestamp(), motivoCancelacion: (motivo || '').trim() });
-        c.items.forEach((i, k) => {
-            if (!prods[k].exists()) return;
-            const antes = prods[k].get('stock') || 0;
-            tx.update(prods[k].ref, { stock: increment(-i.cantidad), actualizado: serverTimestamp() });
-            tx.set(doc(movimientosRef), { ...movimiento(i.productoId, i.nombre, 'compra_cancelada', -i.cantidad, antes, antes - i.cantidad, `Compra a ${c.proveedorNombre} cancelada`, usuario), compraId: compra.id });
+        // El stock sale del punto al que entró la compra (las de antes, del principal)
+        const punto = { id: c.puntoId || PUNTO_PRINCIPAL, nombre: c.puntoNombre || (c.puntoId ? c.puntoId : NOMBRE_PRINCIPAL) };
+        const actuales = Object.fromEntries(prods.filter(x => x.exists()).map(x => [x.id, x.data()]));
+        c.items.forEach((i) => {
+            const prod = actuales[i.productoId];
+            if (!prod) return;
+            const antes = existencia(prod, punto.id);
+            const existencias = existenciasCon(prod, punto.id, -i.cantidad);
+            actuales[i.productoId] = { ...prod, existencias, deAntes: false };
+            tx.update(doc(productosRef, i.productoId), { existencias, actualizado: serverTimestamp() });
+            tx.set(doc(movimientosRef), { ...movimiento(i.productoId, i.nombre, 'compra_cancelada', -i.cantidad, antes, antes - i.cantidad, `Compra a ${c.proveedorNombre} cancelada`, usuario, null, punto), compraId: compra.id });
         });
         pagoSnaps.filter(ps => ps.exists() && ps.get('estado') === 'ok').forEach(ps =>
             tx.update(ps.ref, { estado: 'cancelado', canceladoPor: usuario.uid, canceladoEn: serverTimestamp(), motivoCancelacion: 'Compra cancelada' }));

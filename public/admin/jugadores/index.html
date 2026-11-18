@@ -38,7 +38,7 @@
       <div class="search"><i class="fa-solid fa-magnifying-glass"></i><input class="input" v-model="s.busqueda" placeholder="Buscar jugador…" @input="s.limite = 100"></div>
       <div class="seg"><button v-for="(n, k) in ORDENES" :key="k" :class="{ on: s.orden === k }" @click="s.orden = k">{{ n }}</button></div>
     </div>
-    <div v-if="s.cargando" class="spinner"></div>
+    <div v-if="s.cargando" class="esqueleto" role="status" aria-label="Cargando…"></div>
     <div v-else-if="!filtrados.length" class="card empty">
       <i class="fa-solid fa-users"></i><h3>{{ s.busqueda ? 'No existe en la base de jugadores' : 'Aún no hay jugadores' }}</h3>
       <button v-if="s.busqueda" class="btn primary" @click="abrir()">Crear “{{ s.busqueda.trim().toUpperCase() }}”</button>

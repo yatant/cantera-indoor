@@ -66,6 +66,9 @@ data class Compra(
     val estado: EstadoCompra,
     val registradoNombre: String = "",
     val motivoCancelacion: String = "",
+    /** Punto de venta al que entró la mercancía; null en las compras de antes de los puntos = principal. */
+    val puntoId: String? = null,
+    val puntoNombre: String = "",
 ) {
     val saldoCent get() = ComprasCalc.saldo(totalCent, pagadoCent, estado)
     val piezas get() = items.sumOf { it.cantidad }
@@ -92,6 +95,8 @@ fun compraFrom(id: String, d: Map<String, Any?>) = Compra(
     estado = EstadoCompra.de(d["estado"] as? String),
     registradoNombre = d["registradoNombre"] as? String ?: "",
     motivoCancelacion = d["motivoCancelacion"] as? String ?: "",
+    puntoId = d["puntoId"] as? String,
+    puntoNombre = d["puntoNombre"] as? String ?: "",
 )
 
 data class PagoProveedor(
@@ -137,6 +142,8 @@ data class CompraNueva(
     val vence: LocalDate?,
     val pago: PagoGasto,
     val turno: Turno? = null,
+    /** Punto de venta al que entra la mercancía (sube su stock). */
+    val punto: PuntoVenta = PuntoVenta(PuntosVenta.PRINCIPAL, PuntosVenta.NOMBRE_PRINCIPAL),
 )
 
 /**

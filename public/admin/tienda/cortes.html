@@ -29,17 +29,17 @@
       <span>Sobrantes: <b class="estado-corte sobra">{{ dinero(totalesCortes.sobrante) }}</b></span>
     </div>
     <div class="card tabla-wrap">
-      <div v-if="s.cortes.cargando" class="spinner"></div>
+      <div v-if="s.cortes.cargando" class="esqueleto" role="status" aria-label="Cargando…"></div>
       <div v-else-if="!s.cortes.lista.length" class="empty"><i class="fa-solid fa-calculator"></i><h3>Aún no hay turnos</h3><p>Cada cajero abre su turno en la Caja de la app y al terminar hace el corte.</p></div>
       <table v-else class="tabla">
         <thead><tr><th>Turno</th><th>Cajero</th><th class="r opc">Fondo</th><th class="r opc">Ventas</th><th class="r opc">Salidas</th><th class="r">Debía haber</th><th class="r">Contado</th><th class="r">Resultado</th></tr></thead>
         <tbody>
           <tr v-for="t in s.cortes.lista" :key="t.id">
             <td style="white-space:nowrap">{{ diaDe(t.aperturaLocal) }}<div class="faint" style="font-size:12px">{{ horaDe(t.aperturaLocal) }}<template v-if="t.cierreLocal"> – {{ horaDe(t.cierreLocal) }}</template></div></td>
-            <td>{{ t.cajeroNombre }}<div v-if="t.nota" class="nota-corte">“{{ t.nota }}”</div></td>
+            <td>{{ t.cajeroNombre }}<div v-if="t.puntoNombre" class="faint" style="font-size:12px">{{ t.puntoNombre }}</div><div v-if="t.nota" class="nota-corte">“{{ t.nota }}”</div></td>
             <td class="r opc">{{ dinero(t.fondoCent) }}</td>
             <td class="r opc">
-              <template v-if="t.ventas">{{ dinero(t.ventas.ventasCent) }}<div class="faint" style="font-size:12px">{{ t.ventas.tickets }} tickets · efvo {{ dinero(t.ventas.efectivoCent) }}</div><div v-if="t.ventas.cobros" class="faint" style="font-size:12px">+ cuotas/rentas {{ dinero(t.ventas.cobrosCent) }} (efvo {{ dinero(t.ventas.cobrosEfectivoCent) }})</div></template>
+              <template v-if="t.ventas">{{ dinero(t.ventas.ventasCent) }}<div class="faint" style="font-size:12px">{{ t.ventas.tickets }} tickets · efvo {{ dinero(t.ventas.efectivoCent) }}</div><div v-if="t.ventas.cobros" class="faint" style="font-size:12px">+ cuotas/rentas {{ dinero(t.ventas.cobrosCent) }} (efvo {{ dinero(t.ventas.cobrosEfectivoCent) }})</div><div v-if="t.ventas.cortesias" class="faint" style="font-size:12px">{{ t.ventas.cortesias }} cortesías · {{ t.ventas.cortesiasUnidades }} pzas · costo {{ dinero(t.ventas.cortesiasCostoCent) }}</div></template>
               <span v-else class="faint">—</span>
             </td>
             <td class="r opc">{{ t.ventas?.salidasCent ? dinero(t.ventas.salidasCent) : '—' }}<div v-if="t.ventas?.pagosProveedorCent" class="faint" style="font-size:12px">+ proveedores {{ dinero(t.ventas.pagosProveedorCent) }}</div></td>

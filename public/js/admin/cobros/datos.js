@@ -99,6 +99,12 @@ export const minutosDe = (h) => { const m = /^(\d{1,2}):(\d{2})$/.exec(h || '');
 export const textoHora = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 export const finDe = (r) => textoHora(minutosDe(r.inicio) + (r.minutos || 60));
 
+/** Rentas de [desde] a [hasta] ("2026-11-01"), leídas una vez (para Cobros → Ocupación). */
+export const leerRentas = async (desde, hasta) => conId(await getDocs(query(rentasRef, where('fecha', '>=', desde), where('fecha', '<=', hasta))));
+
+/** Partidos de la jornada publicada de esa semana y cancha ({} si no hay), leídos una vez. */
+export const leerJornada = async (semana, canchaId) => (await getDoc(doc(db, 'jornadas_semanales', jornadaId(semana, canchaId)))).get('partidos') || {};
+
 export const escucharRentas = (desde, hasta, cb, onError) =>
     onSnapshot(query(rentasRef, where('fecha', '>=', desde), where('fecha', '<=', hasta)),
         (s) => cb(conId(s).sort((a, b) => (a.fecha + a.inicio).localeCompare(b.fecha + b.inicio))), onError);

@@ -16,23 +16,43 @@
     html, body { height: 100%; overflow: hidden; }
     body { background: #080808; color: #fff; }
     #app { position: fixed; inset: 0; display: flex; flex-direction: column; }
-    .bg { position: absolute; inset: 0; z-index: -1; background:
-      radial-gradient(60vw 60vh at 0% 0%, rgba(210, 42, 45, .26), transparent 70%),
-      radial-gradient(60vw 60vh at 100% 100%, rgba(255, 255, 255, .06), transparent 70%),
-      #080808; }
+
+    /* ---------- Fondo con movimiento lento (solo transform: barato para la TV) ---------- */
+    .bg { position: absolute; inset: 0; z-index: -1; overflow: hidden; background: #080808; }
+    .bg::before, .bg::after { content: ''; position: absolute; border-radius: 50%; will-change: transform; }
+    .bg::before { width: 90vw; height: 90vh; left: -25vw; top: -30vh; background: radial-gradient(closest-side, rgba(210, 42, 45, .32), transparent); animation: deriva1 38s ease-in-out infinite alternate; }
+    .bg::after { width: 80vw; height: 80vh; right: -25vw; bottom: -30vh; background: radial-gradient(closest-side, rgba(255, 255, 255, .08), transparent); animation: deriva2 46s ease-in-out infinite alternate; }
+    @keyframes deriva1 { to { transform: translate(30vw, 25vh) scale(1.15); } }
+    @keyframes deriva2 { to { transform: translate(-35vw, -20vh) scale(1.2); } }
+
+    /* Anti-quemado: todo el contenido se mueve unos píxeles cada pocos minutos */
+    .escena { flex: 1; min-height: 0; display: flex; flex-direction: column; transition: transform 4s ease-in-out; }
+    .contenido { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+
+    /* Transiciones entre en vivo / final / espera y entre láminas */
+    .estado-enter-active, .estado-leave-active { transition: opacity .5s ease, transform .5s ease; }
+    .estado-enter-from { opacity: 0; transform: scale(.97); }
+    .estado-leave-to { opacity: 0; transform: scale(1.03); }
+    .lam-enter-active, .lam-leave-active { transition: opacity .45s ease, transform .45s ease; }
+    .lam-enter-from { opacity: 0; transform: translateX(5vw); }
+    .lam-leave-to { opacity: 0; transform: translateX(-5vw); }
+    .entra { animation: entra .55s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--i, 0) * 80ms + .25s); }
+    @keyframes entra { from { opacity: 0; transform: translateY(2vh); } }
 
     /* ---------- Barra superior ---------- */
     .tv-top { display: flex; align-items: center; justify-content: space-between; padding: 2.2vh 3vw; }
     .tv-brand { display: flex; align-items: center; gap: 1vw; font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: 2.2vw; }
     .tv-brand .mark { width: 3.6vw; height: 3.6vw; flex: none; display: block; object-fit: contain; }
     .tv-brand span { color: #f87171; }
+    .tv-der { display: flex; align-items: center; gap: 2vw; }
     .tv-clock { font-family: var(--display); font-weight: 800; font-size: 2.4vw; color: #d4d4d4; font-variant-numeric: tabular-nums; }
     .tv-live { display: inline-flex; align-items: center; gap: .8vw; padding: .6vh 1.2vw; border-radius: 999px; background: rgba(244, 63, 94, .16); color: #fda4af; font-weight: 800; font-size: 1.2vw; letter-spacing: .14em; text-transform: uppercase; }
     .tv-live .live-dot { width: .8vw; height: .8vw; background: #fb7185; }
     .tv-live .live-dot::after { border-color: #fb7185; }
 
-    /* ---------- Marcador ---------- */
-    .board { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 2vw; padding: 1vh 3vw 2vh; }
+    /* ---------- En vivo ---------- */
+    .vivo { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+    .board { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 2vw; padding: 1vh 3vw 1.5vh; }
     .side { display: flex; align-items: center; gap: 1.6vw; min-width: 0; }
     .side.v { flex-direction: row-reverse; text-align: right; }
     .crest { width: 7vw; height: 7vw; border-radius: 1.8vw; display: grid; place-items: center; flex: none; font-family: var(--display); font-weight: 900; font-size: 3vw; color: #fff; }
@@ -45,15 +65,35 @@
     .fouls i.on { background: #facc15; box-shadow: 0 0 .8vw rgba(250, 204, 21, .6); }
     .fouls i.on.max { background: #ef4444; box-shadow: 0 0 .8vw rgba(239, 68, 68, .7); }
     .fouls span { font-size: 1vw; font-weight: 800; letter-spacing: .1em; color: #a3a3a3; margin: 0 .6vw; text-transform: uppercase; }
+    /* Sexta falta: el marcador de faltas de ese equipo parpadea */
+    .side.flash .fouls { animation: parpadeo .5s ease-in-out 10 alternate; border-radius: 999px; }
+    .side.flash .fouls span { color: #fca5a5; }
+    @keyframes parpadeo { from { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); background: transparent; } to { box-shadow: 0 0 2vw .4vw rgba(239, 68, 68, .55); background: rgba(239, 68, 68, .25); } }
 
     .score { display: flex; align-items: center; gap: 1.4vw; padding: 1vh 2.6vw; border-radius: 2vw; background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .08); }
-    .score b { font-family: var(--display); font-weight: 900; font-size: 13vw; line-height: .9; font-variant-numeric: tabular-nums; min-width: 8vw; text-align: center; transition: transform .3s; }
+    .score b { font-family: var(--display); font-weight: 900; font-size: 12vw; line-height: .9; font-variant-numeric: tabular-nums; min-width: 8vw; text-align: center; transition: transform .3s; }
     .score b.bump { animation: bump .7s ease; }
     @keyframes bump { 0% { transform: scale(1); } 30% { transform: scale(1.25); color: #4ade80; } 100% { transform: scale(1); } }
     .score .sep { font-family: var(--display); font-size: 6vw; color: rgba(255, 255, 255, .25); }
 
+    /* Línea de tiempo: lo más nuevo a la derecha; lo viejo se va saliendo por la izquierda */
+    .linea { display: flex; align-items: center; gap: 1.2vw; margin: 0 3vw 1.6vh; padding: 1vh 1.2vw; border-radius: 1.2vw; background: rgba(255, 255, 255, .035); border: 1px solid rgba(255, 255, 255, .07); overflow: hidden; }
+    .linea > small { flex: none; font-size: .95vw; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: #737373; }
+    .linea-pista { flex: 1; min-width: 0; display: flex; justify-content: flex-end; gap: .8vw; overflow: hidden; }
+    .linea-vacia { flex: 1; color: #737373; font-size: 1.2vw; font-weight: 700; }
+    .ev { flex: none; display: inline-flex; align-items: center; gap: .6vw; padding: .7vh 1vw; border-radius: 999px; background: rgba(255, 255, 255, .06); font-size: 1.25vw; font-weight: 800; text-transform: uppercase; white-space: nowrap; border-left: .35vw solid; }
+    .ev.local { border-color: #0ea5e9; } .ev.visitor { border-color: #d946ef; }
+    .ev .fa-futbol { color: #4ade80; }
+    .ev .fa-triangle-exclamation { color: #f87171; }
+    .ev .tarjeta { width: .8vw; height: 1.15vw; border-radius: .15vw; display: inline-block; }
+    .tarjeta.y { background: #facc15; } .tarjeta.r { background: #ef4444; }
+    .ev:last-child { background: rgba(255, 255, 255, .13); }
+    .ev-enter-active { transition: all .6s cubic-bezier(.2, 1.3, .4, 1); }
+    .ev-enter-from { opacity: 0; transform: translateX(3vw) scale(.7); }
+    .ev-move { transition: transform .5s ease; }
+
     /* ---------- Plantillas ---------- */
-    .rosters { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 2vw; padding: 0 3vw 3vh; }
+    .rosters { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 2vw; padding: 0 3vw 2vh; }
     .roster { min-height: 0; border-radius: 1.6vw; background: rgba(255, 255, 255, .035); border: 1px solid rgba(255, 255, 255, .07); padding: 1.6vh 1.4vw; display: flex; flex-direction: column; gap: .8vh; overflow: hidden; }
     .roster.l { border-top: .4vh solid #0ea5e9; }
     .roster.v { border-top: .4vh solid #d946ef; }
@@ -67,40 +107,165 @@
     .p .cy { background: #facc15; } .p .cr { background: #ef4444; }
     .roster .empty-r { color: #737373; font-size: 1.4vw; margin: auto; }
 
-    /* ---------- Espera ---------- */
-    .wait { flex: 1; display: grid; grid-template-columns: 1fr 1.05fr; gap: 4vw; align-items: center; padding: 0 5vw 4vh; min-height: 0; }
-    .wait h1 { margin: 0; font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: 7.5vw; line-height: .9; }
-    .wait h1 span { background: linear-gradient(90deg, #ffffff, #fca5a5, #ef4444); -webkit-background-clip: text; background-clip: text; color: transparent; }
-    .wait p { color: #a3a3a3; font-size: 1.8vw; margin: 2vh 0 0; }
-    .next { border-radius: 2vw; background: rgba(255, 255, 255, .04); border: 1px solid rgba(255, 255, 255, .08); padding: 2vh 2vw 1vh; }
-    .next h2 { margin: 0 0 .8vh; font-size: 1.2vw; letter-spacing: .16em; text-transform: uppercase; color: #a3a3a3; }
-    .nx { display: grid; grid-template-columns: 7vw 1fr; gap: 1vw; align-items: center; padding: 1.1vh 0; border-top: 1px solid rgba(255, 255, 255, .06); }
-    .nx .h { font-family: var(--display); font-weight: 800; font-size: 2.6vw; color: #f87171; }
-    .nx .t { font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: 2.2vw; line-height: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .nx .t em { font-style: normal; color: #737373; font-size: .7em; margin: 0 .6vw; }
-    .nx .tn { font-size: 1.1vw; color: #737373; margin-top: .4vh; font-weight: 700; }
-    .cols { display: flex; flex-direction: column; gap: 2vh; min-width: 0; }
-    .rs { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: .4vh 1.2vw; padding: 1.1vh 0; border-top: 1px solid rgba(255, 255, 255, .06); }
-    .rs-t { font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: 2vw; line-height: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+    /* ---------- Espera: carrusel de láminas ---------- */
+    .espera { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 4vw 1.6vh; }
+    .lam { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+    .lam-tit { margin-bottom: 2.2vh; }
+    .lam-tit small { display: block; font-size: 1.15vw; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; color: #f87171; }
+    .lam-tit h2 { margin: .4vh 0 0; font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: 4.4vw; line-height: .95; }
+    .lam-pie { margin-top: auto; padding-top: 1.4vh; text-align: center; font-size: 1.1vw; color: #737373; font-weight: 700; }
+    .progreso { display: flex; gap: .6vw; justify-content: center; padding-top: 1.4vh; }
+    .progreso i { position: relative; width: 2.6vw; height: .5vh; border-radius: 999px; background: rgba(255, 255, 255, .14); overflow: hidden; }
+    .progreso i.hecho { background: rgba(255, 255, 255, .4); }
+    .progreso i b { position: absolute; inset: 0; background: #f87171; transform-origin: left; animation: llenar linear both; }
+    @keyframes llenar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+    .bienvenida { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+    .bienvenida h1 { margin: 0; font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: 9vw; line-height: .88; }
+    .bienvenida h1 span { background: linear-gradient(90deg, #ffffff, #fca5a5, #ef4444); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .bienvenida p { color: #a3a3a3; font-size: 2vw; margin: 3vh 0 0; }
+
+    /* Próximos partidos */
+    .px { display: grid; grid-template-columns: 10vw 1fr auto; gap: 2vw; align-items: center; padding: 2vh 2vw; border-radius: 1.6vw; background: rgba(255, 255, 255, .04); border: 1px solid rgba(255, 255, 255, .07); margin-bottom: 1.4vh; }
+    .px.primero { background: linear-gradient(90deg, rgba(239, 68, 68, .2), rgba(255, 255, 255, .04)); border-color: rgba(239, 68, 68, .35); padding: 3vh 2vw; }
+    .px .h { font-family: var(--display); font-weight: 900; font-size: 3.6vw; color: #f87171; font-variant-numeric: tabular-nums; }
+    .px .t { font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: 3vw; line-height: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .px.primero .t { font-size: 3.8vw; }
+    .px .t em { font-style: normal; color: #737373; font-size: .6em; margin: 0 1vw; }
+    .px .tn { font-size: 1.2vw; color: #a3a3a3; margin-top: .6vh; font-weight: 700; }
+    .px .falta { padding: 1vh 1.4vw; border-radius: 999px; background: rgba(255, 255, 255, .08); font-weight: 800; font-size: 1.5vw; white-space: nowrap; }
+    .px.primero .falta { background: #ef4444; font-size: 1.9vw; animation: latido 2s ease-in-out infinite; }
+    @keyframes latido { 50% { transform: scale(1.06); } }
+
+    /* Tabla de posiciones */
+    .tabla { width: 100%; border-collapse: separate; border-spacing: 0 .5vh; font-size: 1.7vw; font-weight: 700; }
+    .tabla th { font-size: 1vw; letter-spacing: .14em; text-transform: uppercase; color: #737373; font-weight: 800; text-align: center; padding: 0 .6vw .4vh; }
+    .tabla td { padding: .9vh .8vw; background: rgba(255, 255, 255, .04); text-align: center; font-variant-numeric: tabular-nums; }
+    .tabla td:first-child { border-radius: .9vw 0 0 .9vw; } .tabla td:last-child { border-radius: 0 .9vw .9vw 0; }
+    .tabla .eq { text-align: left; text-transform: uppercase; font-family: var(--display); font-weight: 900; font-style: italic; font-size: 2.1vw; max-width: 30vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tabla th.eq { font-family: inherit; font-style: normal; font-size: 1vw; }
+    .tabla .pos { font-family: var(--display); font-weight: 900; font-size: 2.1vw; width: 4vw; }
+    .tabla .pts { font-family: var(--display); font-weight: 900; font-size: 2.3vw; color: #fff; }
+    .tabla td.pts { background: rgba(239, 68, 68, .16); }
+    .tabla .mov { width: 4vw; font-size: 1.2vw; font-weight: 800; }
+    .mov .sube { color: #4ade80; } .mov .baja { color: #f87171; } .mov .igual { color: #525252; }
+    .tabla tr.jugo td { background: rgba(250, 204, 21, .1); }
+    .tabla tr.jugo td.pts { background: rgba(250, 204, 21, .22); }
+    .racha { display: inline-flex; gap: .3vw; }
+    .racha b { width: 1.5vw; height: 1.5vw; border-radius: .3vw; display: grid; place-items: center; font-size: .8vw; font-weight: 800; color: #0a0a0a; }
+    .racha .G, .racha .GS { background: #4ade80; } .racha .ES, .racha .PS { background: #fbbf24; } .racha .P { background: #f87171; }
+
+    /* Figuras del torneo */
+    .figuras { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 2.4vw; }
+    .fig-col { border-radius: 1.8vw; background: rgba(255, 255, 255, .04); border: 1px solid rgba(255, 255, 255, .07); padding: 2vh 1.8vw; overflow: hidden; }
+    .fig-col h3 { margin: 0 0 1.4vh; font-size: 1.2vw; letter-spacing: .16em; text-transform: uppercase; color: #a3a3a3; display: flex; align-items: center; gap: .8vw; }
+    .fig { display: grid; grid-template-columns: 3vw 1fr auto; gap: 1vw; align-items: center; padding: 1.2vh 0; border-top: 1px solid rgba(255, 255, 255, .06); }
+    .fig .n { font-family: var(--display); font-weight: 900; font-size: 2.2vw; color: #737373; }
+    .fig:first-of-type .n { color: #fbbf24; }
+    .fig b { display: block; font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: 2.3vw; line-height: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .fig small { display: block; color: #a3a3a3; font-size: 1.1vw; font-weight: 700; margin-top: .4vh; }
+    .fig .cant { font-family: var(--display); font-weight: 900; font-size: 2.8vw; display: flex; align-items: center; gap: .6vw; }
+    .fig .cant i { font-size: .6em; }
+    .fig-col.goles .cant i { color: #4ade80; } .fig-col.mvp .cant i { color: #fbbf24; }
+    .fig-vacia { color: #737373; font-size: 1.3vw; padding-top: 2vh; }
+
+    /* Últimos resultados */
+    .rs { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: .4vh 1.6vw; padding: 1.5vh 1.6vw; margin-bottom: 1vh; border-radius: 1.4vw; background: rgba(255, 255, 255, .04); }
+    .rs-t { font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: 2.6vw; line-height: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
     .rs-t.r { text-align: right; }
     .rs-t.dim { opacity: .45; }
-    .rs-s { font-family: var(--display); font-weight: 900; font-size: 2.6vw; line-height: 1; padding: .5vh 1vw; border-radius: .8vw; background: rgba(255, 255, 255, .07); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .rs-s { font-family: var(--display); font-weight: 900; font-size: 3.2vw; line-height: 1; padding: .6vh 1.4vw; border-radius: .9vw; background: rgba(255, 255, 255, .08); font-variant-numeric: tabular-nums; white-space: nowrap; }
     .rs-s span { color: #737373; margin: 0 .5vw; }
-    .rs-m { grid-column: 1 / -1; text-align: center; font-size: 1.05vw; color: #737373; font-weight: 700; }
+    .rs-m { grid-column: 1 / -1; text-align: center; font-size: 1.1vw; color: #737373; font-weight: 700; }
+
+    /* Patrocinador a pantalla completa */
+    .patro-grande { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.4vh; }
+    .patro-grande small { font-size: 1.3vw; font-weight: 800; letter-spacing: .24em; text-transform: uppercase; color: #a3a3a3; }
+    .patro-grande .caja { display: flex; align-items: center; justify-content: center; overflow: hidden; box-sizing: border-box; width: 30vw; height: 28vh; padding: 2vh 2vw; border-radius: 1.8vw; background: #fff; box-shadow: 0 3vh 8vh rgba(0, 0, 0, .55); animation: acercar 8s ease-out both; }
+    .patro-grande .caja img { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
+    @keyframes acercar { from { transform: scale(.92); } to { transform: scale(1); } }
+    .patro-grande .nombre { font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: 2.4vw; }
+
+    /* Promo */
+    .promo { flex: 1; display: grid; grid-template-columns: auto 1fr; gap: 4vw; align-items: center; padding: 0 4vw; }
+    .promo .ico { width: 22vw; height: 22vw; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 30% 30%, #f87171, #991b1b); box-shadow: 0 0 8vw rgba(239, 68, 68, .35); font-size: 9vw; animation: float 3s ease-in-out infinite; }
+    .promo small { font-size: 1.3vw; font-weight: 800; letter-spacing: .24em; text-transform: uppercase; color: #f87171; }
+    .promo h2 { margin: 1vh 0 0; font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: 7vw; line-height: .9; }
+    .promo p { margin: 2.4vh 0 0; font-size: 2.2vw; color: #d4d4d4; max-width: 50vw; }
+    .promo .web { display: inline-block; margin-top: 3vh; padding: 1.2vh 2vw; border-radius: 999px; background: #fff; color: #0a0a0a; font-weight: 800; font-size: 2vw; }
+
+    /* Previa del siguiente partido */
+    .previa { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 26vw 1fr; gap: 2vw; align-items: stretch; }
+    .pv-eq { border-radius: 1.8vw; background: rgba(255, 255, 255, .04); border: 1px solid rgba(255, 255, 255, .07); padding: 2.4vh 2vw; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 1.4vh; min-width: 0; }
+    .pv-eq.l { border-top: .5vh solid #0ea5e9; } .pv-eq.v { border-top: .5vh solid #d946ef; }
+    .pv-eq .crest { width: 8vw; height: 8vw; font-size: 3.4vw; }
+    .pv-eq.l .crest { background: linear-gradient(135deg, #0ea5e9, #0369a1); box-shadow: 0 0 4vw rgba(14, 165, 233, .35); }
+    .pv-eq.v .crest { background: linear-gradient(135deg, #d946ef, #86198f); box-shadow: 0 0 4vw rgba(217, 70, 239, .35); }
+    .pv-eq .nm { font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: 3.4vw; line-height: .95; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pv-eq .lugar { font-size: 1.5vw; font-weight: 800; color: #d4d4d4; }
+    .pv-eq .lugar b { font-family: var(--display); font-size: 1.6em; color: #fff; }
+    .pv-eq .gol { font-size: 1.3vw; font-weight: 700; color: #a3a3a3; }
+    .pv-eq .gol i { color: #4ade80; margin-right: .4vw; }
+    .pv-eq .gol b { color: #fff; text-transform: uppercase; }
+    .pv-centro { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.6vh; text-align: center; }
+    .pv-centro .vs { font-family: var(--display); font-weight: 900; font-style: italic; font-size: 6vw; line-height: .9; color: rgba(255, 255, 255, .2); }
+    .pv-centro .falta { padding: 1vh 1.6vw; border-radius: 999px; background: #ef4444; font-weight: 800; font-size: 1.8vw; animation: latido 2s ease-in-out infinite; }
+    .pv-centro small { font-size: 1vw; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: #737373; }
+    .pv-h2h { display: flex; gap: 1.6vw; align-items: flex-end; }
+    .pv-h2h div { display: flex; flex-direction: column; align-items: center; }
+    .pv-h2h b { font-family: var(--display); font-weight: 900; font-size: 4vw; line-height: 1; }
+    .pv-h2h span { font-size: .9vw; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #a3a3a3; }
+    .pv-h2h .l b { color: #38bdf8; } .pv-h2h .v b { color: #e879f9; }
+    .pv-ult { font-size: 1.2vw; font-weight: 700; color: #a3a3a3; }
+    .pv-ult b { color: #fff; text-transform: uppercase; }
+
+    /* ---------- Modo nocturno ---------- */
+    .dormida .bg::before, .dormida .bg::after { animation-play-state: paused; opacity: .3; }
+    .nocturno { position: absolute; transform: translate(-50%, -50%); transition: left 3s ease-in-out, top 3s ease-in-out; display: flex; flex-direction: column; align-items: center; gap: 1.6vh; text-align: center; opacity: .75; }
+    .nocturno img { width: 7vw; height: 7vw; object-fit: contain; }
+    .nocturno .hora { font-family: var(--display); font-weight: 800; font-size: 10vw; line-height: .9; color: #d4d4d4; font-variant-numeric: tabular-nums; }
+    .nocturno .marca { font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: 2.4vw; color: #a3a3a3; }
+    .nocturno .marca span { color: #f87171; }
+    .nocturno .abre { font-size: 1.6vw; font-weight: 700; color: #737373; }
 
     /* ---------- Final ---------- */
-    .final { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2vh; text-align: center; }
-    .final i { font-size: 9vw; color: #fbbf24; filter: drop-shadow(0 0 3vw rgba(251, 191, 36, .5)); animation: float 2.4s ease-in-out infinite; }
+    .final { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.6vh; text-align: center; min-height: 0; }
+    .final .copa { font-size: 7vw; color: #fbbf24; filter: drop-shadow(0 0 3vw rgba(251, 191, 36, .5)); animation: float 2.4s ease-in-out infinite; }
     @keyframes float { 50% { transform: translateY(-1.5vh); } }
     .final .lbl { font-size: 1.6vw; font-weight: 800; letter-spacing: .3em; text-transform: uppercase; color: #a3a3a3; }
-    .final .winner { font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: 8vw; line-height: .9; }
-    .final .res { display: flex; gap: 3vw; align-items: center; font-family: var(--display); font-weight: 900; font-size: 4vw; margin-top: 2vh; padding: 1.4vh 3vw; border-radius: 999px; background: rgba(255, 255, 255, .05); }
+    .final .winner { font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: 7.5vw; line-height: .9; animation: zoom .7s cubic-bezier(.2, 1.4, .4, 1) .2s both; }
+    .final-goles { display: grid; grid-template-columns: 1fr auto 1fr; gap: 2.4vw; align-items: start; width: 92vw; margin-top: 1vh; }
+    .final .res { display: flex; gap: 3vw; align-items: center; font-family: var(--display); font-weight: 900; font-size: 4vw; padding: 1.4vh 3vw; border-radius: 999px; background: rgba(255, 255, 255, .05); white-space: nowrap; }
     .final .res small { font-size: .45em; color: #a3a3a3; font-style: italic; text-transform: uppercase; }
-    .final .mvp { margin-top: 3vh; display: flex; align-items: center; gap: 1.6vw; padding: 1.6vh 3vw; border-radius: 2vw; background: rgba(251, 191, 36, .1); border: 1px solid rgba(251, 191, 36, .3); }
-    .final .mvp i { font-size: 3.4vw; animation: none; filter: none; }
+    .anot { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .8vh; font-size: 1.6vw; font-weight: 800; text-transform: uppercase; }
+    .anot.l { align-items: flex-end; } .anot.v { align-items: flex-start; }
+    .anot li { display: inline-flex; align-items: center; gap: .6vw; padding: .6vh 1.2vw; border-radius: 999px; background: rgba(255, 255, 255, .06); }
+    .anot.l li { border-right: .35vw solid #0ea5e9; } .anot.v li { border-left: .35vw solid #d946ef; }
+    .anot li i { color: #4ade80; font-size: .85em; }
+    .anot li b { font-family: var(--display); font-size: 1.3em; color: #4ade80; }
+    .final .mvp { margin-top: 1.6vh; display: flex; align-items: center; gap: 1.6vw; padding: 1.4vh 3vw; border-radius: 2vw; background: rgba(251, 191, 36, .1); border: 1px solid rgba(251, 191, 36, .3); }
+    .final .mvp i { font-size: 3vw; color: #fbbf24; }
     .final .mvp .lbl { font-size: 1.1vw; color: #fbbf24; text-align: left; }
-    .final .mvp b { display: block; font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: 3.6vw; line-height: 1; text-align: left; }
+    .final .mvp b { display: block; font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: 3.2vw; line-height: 1; text-align: left; }
     .final .mvp small { display: block; font-size: 1.2vw; color: #a3a3a3; text-align: left; margin-top: .4vh; }
+    .confeti { position: fixed; inset: 0; z-index: 30; pointer-events: none; overflow: hidden; }
+    .confeti i { position: absolute; top: -4vh; height: 1.6vh; border-radius: .15vw; animation: cae linear infinite; will-change: transform; }
+    @keyframes cae { to { transform: translate(var(--deriva), 112vh) rotate(var(--giro)); } }
+
+    /* ---------- Marquesina ---------- */
+    .marquesina { flex: none; display: flex; align-items: stretch; height: 7vh; background: rgba(0, 0, 0, .55); border-top: 1px solid rgba(255, 255, 255, .08); }
+    .mq-etq { flex: none; display: flex; align-items: center; gap: .8vw; padding: 0 1.6vw; background: #dc2626; font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: 1.8vw; }
+    .mq-vent { flex: 1; min-width: 0; overflow: hidden; display: flex; align-items: center; }
+    .mq-pista { display: inline-flex; align-items: center; white-space: nowrap; animation: correr linear infinite; will-change: transform; }
+    @keyframes correr { to { transform: translateX(-50%); } }
+    .mq-item { display: inline-flex; align-items: center; gap: .8vw; margin-right: 4vw; font-size: 1.7vw; font-weight: 800; text-transform: uppercase; color: #e5e5e5; }
+    .mq-item i { color: #737373; font-size: .8em; }
+    .mq-item.mq-vivo i { color: #fb7185; animation: parpadeoPunto 1.2s ease-in-out infinite; }
+    .mq-item.mq-vivo { color: #fff; }
+    @keyframes parpadeoPunto { 50% { opacity: .25; } }
+    .mq-item.mq-record i { color: #fbbf24; }
+    .mq-item .mq-logo { box-sizing: border-box; height: 5.4vh; padding: .4vh .5vw; border-radius: .5vw; background: #fff; display: inline-flex; align-items: center; }
+    .mq-item .mq-logo img { height: 100%; width: auto; max-width: 9vw; display: block; object-fit: contain; }
 
     /* ---------- Gol ---------- */
     .goal { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2vh; background: radial-gradient(circle at center, rgba(var(--gc), .55), rgba(8, 8, 8, .92) 70%); animation: goalIn .35s ease-out; }
@@ -112,16 +277,16 @@
     @keyframes zoom { from { transform: scale(.3); opacity: 0; } }
     @keyframes spinBall { from { transform: translateX(-60vw) rotate(-720deg); } }
 
-    /* ---------- Avisos (tarjetas) ---------- */
-    .toasts { position: fixed; left: 50%; bottom: 4vh; transform: translateX(-50%); z-index: 40; display: flex; flex-direction: column; gap: 1vh; align-items: center; }
+    /* ---------- Avisos (tarjetas y faltas) ---------- */
+    .toasts { position: fixed; left: 50%; bottom: 11vh; transform: translateX(-50%); z-index: 40; display: flex; flex-direction: column; gap: 1vh; align-items: center; }
     .toast { display: flex; align-items: center; gap: 1.2vw; padding: 1.4vh 2vw; border-radius: 1.2vw; background: rgba(15, 22, 38, .95); border: 1px solid rgba(255, 255, 255, .1); font-size: 2vw; font-weight: 800; text-transform: uppercase; box-shadow: 0 2vh 5vh rgba(0, 0, 0, .5); }
     .toast .c { width: 1.6vw; height: 2.3vw; border-radius: .3vw; }
     .t-enter-active, .t-leave-active { transition: all .35s ease; }
     .t-enter-from, .t-leave-to { opacity: 0; transform: translateY(2vh); }
 
     .offline { position: fixed; top: 1.5vh; left: 50%; transform: translateX(-50%); background: #7f1d1d; color: #fecaca; padding: .8vh 1.6vw; border-radius: 999px; font-size: 1.1vw; font-weight: 700; z-index: 60; }
-    .fs-hint { position: fixed; right: 2vw; bottom: 2vh; font-size: .9vw; color: #525252; }
-    .sound-btn { position: fixed; left: 2vw; bottom: 2vh; z-index: 45; display: inline-flex; align-items: center; gap: .6vw; padding: .8vh 1.2vw; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .15); background: rgba(15, 22, 38, .9); color: #d4d4d4; font: inherit; font-size: 1vw; font-weight: 700; cursor: pointer; }
+    .fs-hint { position: fixed; right: 2vw; bottom: 9vh; font-size: .9vw; color: #525252; }
+    .sound-btn { position: fixed; left: 2vw; bottom: 9vh; z-index: 45; display: inline-flex; align-items: center; gap: .6vw; padding: .8vh 1.2vw; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .15); background: rgba(15, 22, 38, .9); color: #d4d4d4; font: inherit; font-size: 1vw; font-weight: 700; cursor: pointer; }
     .tv-cancha { margin-left: .8em; padding: .5vh 1vw; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .15); background: rgba(255, 255, 255, .06); color: #e5e5e5; font: inherit; font-size: .55em; font-style: normal; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; cursor: pointer; display: inline-flex; align-items: center; gap: .6vw; }
     .tv-cancha i { font-size: .8em; opacity: .6; }
     .picker { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; background: rgba(8, 8, 8, .88); backdrop-filter: blur(6px); }
@@ -135,104 +300,270 @@
     .picker-opt b { font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: 2.6vw; line-height: 1; }
     .picker-opt small { font-size: 1vw; color: #a3a3a3; font-weight: 700; }
     .picker p { margin: 0; font-size: 1vw; color: #737373; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .bg::before, .bg::after, .confeti, .promo .ico, .px.primero .falta { animation: none !important; }
+      .confeti { display: none; }
+    }
   </style>
 </head>
 <body>
-<div id="app" v-cloak @dblclick="pantallaCompleta">
+<div id="app" v-cloak :class="{ dormida: nocturno }" @dblclick="pantallaCompleta">
   <div class="bg"></div>
 
-  <header class="tv-top">
-    <div class="tv-brand"><img class="mark" src="/icons/logo.svg" alt="La Cantera Indoor">Cantera <span>Indoor</span><button class="tv-cancha" title="Cambiar la cancha de esta TV" @click.stop="eligiendoCancha = true" @dblclick.stop>{{ cancha.nombre }}<i class="fa-solid fa-chevron-down"></i></button></div>
-    <span v-if="estado === 'live'" class="tv-live"><span class="live-dot"></span> En vivo · {{ partido.torneo }}</span>
-    <div class="tv-clock">{{ reloj }}</div>
-  </header>
+  <!-- Modo nocturno: fuera del horario de la cancha solo reloj y logo, cambiando de lugar -->
+  <div v-if="nocturno" class="nocturno" :style="{ left: posNocturno.x + '%', top: posNocturno.y + '%' }">
+    <img src="/icons/logo.svg" alt="La Cantera Indoor">
+    <div class="hora">{{ reloj }}</div>
+    <div class="marca">Cantera <span>Indoor</span></div>
+    <div v-if="apertura" class="abre">{{ apertura }}</div>
+  </div>
 
-  <!-- ===== En vivo ===== -->
-  <template v-if="estado === 'live'">
-    <section class="board">
-      <div class="side l">
-        <div class="crest">{{ iniciales(partido.local?.nombre) }}</div>
-        <div style="min-width: 0">
-          <div class="name">{{ partido.local?.nombre }}</div>
-          <div class="fouls"><i v-for="n in 6" :key="n" :class="{ on: n <= faltas('local'), max: faltas('local') >= 6 }"></i><span>{{ faltas('local') }} faltas</span></div>
+  <div v-else class="escena" :style="{ transform: `translate(${desplazamiento.x}px, ${desplazamiento.y}px)` }">
+    <header class="tv-top">
+      <div class="tv-brand"><img class="mark" src="/icons/logo.svg" alt="La Cantera Indoor">Cantera <span>Indoor</span><button class="tv-cancha" title="Cambiar la cancha de esta TV" @click.stop="eligiendoCancha = true" @dblclick.stop>{{ cancha.nombre }}<i class="fa-solid fa-chevron-down"></i></button></div>
+      <span v-if="estado === 'live'" class="tv-live"><span class="live-dot"></span> En vivo · {{ partido.torneo }}</span>
+      <div class="tv-der">
+        <div class="tv-clock">{{ reloj }}</div>
+      </div>
+    </header>
+
+    <main class="contenido">
+      <transition name="estado" mode="out-in">
+        <!-- ===== En vivo ===== -->
+        <div v-if="estado === 'live'" key="vivo" class="vivo">
+          <section class="board">
+            <div class="side l" :class="{ flash: alertaFaltas === 'local' }">
+              <div class="crest">{{ iniciales(partido.local?.nombre) }}</div>
+              <div style="min-width: 0">
+                <div class="name">{{ partido.local?.nombre }}</div>
+                <div class="fouls"><i v-for="n in FALTAS_AVISO" :key="n" :class="{ on: n <= faltas('local'), max: faltas('local') >= FALTAS_AVISO }"></i><span>{{ faltas('local') }} faltas</span></div>
+              </div>
+            </div>
+            <div class="score">
+              <b :class="{ bump: bump === 'local' }">{{ partido.local?.goles || 0 }}</b>
+              <span class="sep">:</span>
+              <b :class="{ bump: bump === 'visitor' }">{{ partido.visitor?.goles || 0 }}</b>
+            </div>
+            <div class="side v" :class="{ flash: alertaFaltas === 'visitor' }">
+              <div class="crest">{{ iniciales(partido.visitor?.nombre) }}</div>
+              <div style="min-width: 0">
+                <div class="name">{{ partido.visitor?.nombre }}</div>
+                <div class="fouls"><span>{{ faltas('visitor') }} faltas</span><i v-for="n in FALTAS_AVISO" :key="n" :class="{ on: n <= faltas('visitor'), max: faltas('visitor') >= FALTAS_AVISO }"></i></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Línea de tiempo: solo el acontecimiento, sin minuto -->
+          <section class="linea">
+            <small>Partido</small>
+            <div v-if="!linea.length" class="linea-vacia">Sin goles ni tarjetas todavía</div>
+            <transition-group v-else name="ev" tag="div" class="linea-pista">
+              <div v-for="e in linea" :key="e.n" class="ev" :class="[e.lado, e.tipo]">
+                <span v-if="e.tipo === 'amarilla' || e.tipo === 'roja'" :class="iconoEvento[e.tipo]"></span>
+                <i v-else :class="iconoEvento[e.tipo]"></i>{{ textoEvento(e).split(' · ')[1] }}<template v-if="e.tipo === 'faltas'">&nbsp;· {{ FALTAS_AVISO }} faltas</template>
+              </div>
+            </transition-group>
+          </section>
+
+          <section class="rosters">
+            <div v-for="lado in ['local', 'visitor']" :key="lado" class="roster" :class="lado === 'local' ? 'l' : 'v'">
+              <div v-for="j in ordenados(lado)" :key="j.nombre" class="p" :class="{ out: j.rojas }">
+                <span class="nm">{{ j.nombre }}</span>
+                <span v-for="n in (j.amarillas || 0)" :key="'y' + n" class="cy"></span>
+                <span v-if="j.rojas" class="cr"></span>
+                <span v-if="j.faltas" class="f">{{ j.faltas }}F</span>
+                <span v-if="j.goles" class="g"><i class="fa-solid fa-futbol"></i><b>{{ j.goles }}</b></span>
+              </div>
+              <div v-if="!(partido[lado]?.jugadores || []).length" class="empty-r">Sin jugadores marcados</div>
+            </div>
+          </section>
         </div>
-      </div>
-      <div class="score">
-        <b :class="{ bump: bump === 'local' }">{{ partido.local?.goles || 0 }}</b>
-        <span class="sep">:</span>
-        <b :class="{ bump: bump === 'visitor' }">{{ partido.visitor?.goles || 0 }}</b>
-      </div>
-      <div class="side v">
-        <div class="crest">{{ iniciales(partido.visitor?.nombre) }}</div>
-        <div style="min-width: 0">
-          <div class="name">{{ partido.visitor?.nombre }}</div>
-          <div class="fouls"><span>{{ faltas('visitor') }} faltas</span><i v-for="n in 6" :key="n" :class="{ on: n <= faltas('visitor'), max: faltas('visitor') >= 6 }"></i></div>
-        </div>
-      </div>
-    </section>
 
-    <section class="rosters">
-      <div v-for="lado in ['local', 'visitor']" :key="lado" class="roster" :class="lado === 'local' ? 'l' : 'v'">
-        <div v-for="j in ordenados(lado)" :key="j.nombre" class="p" :class="{ out: j.rojas }">
-          <span class="nm">{{ j.nombre }}</span>
-          <span v-for="n in (j.amarillas || 0)" :key="'y' + n" class="cy"></span>
-          <span v-if="j.rojas" class="cr"></span>
-          <span v-if="j.faltas" class="f">{{ j.faltas }}F</span>
-          <span v-if="j.goles" class="g"><i class="fa-solid fa-futbol"></i><b>{{ j.goles }}</b></span>
-        </div>
-        <div v-if="!(partido[lado]?.jugadores || []).length" class="empty-r">Sin jugadores marcados</div>
-      </div>
-    </section>
-  </template>
-
-  <!-- ===== Resultado final ===== -->
-  <section v-else-if="estado === 'finished'" class="final">
-    <i class="fa-solid fa-trophy"></i>
-    <template v-if="partido.empate">
-      <div class="lbl">Empate también en {{ partido.desempate }}</div>
-      <div class="winner">2 puntos c/u</div>
-    </template>
-    <template v-else>
-      <div class="lbl">Ganador<template v-if="partido.desempate"> en {{ partido.desempate }}</template></div>
-      <div class="winner">{{ partido.winner }}</div>
-    </template>
-    <div class="res">
-      <small>{{ partido.local?.nombre }}</small>{{ partido.local?.goles || 0 }} – {{ partido.visitor?.goles || 0 }}<small>{{ partido.visitor?.nombre }}</small>
-    </div>
-    <div v-if="partido.mvp?.nombre" class="mvp">
-      <i class="fa-solid fa-star"></i>
-      <div><div class="lbl">Jugador del partido</div><b>{{ partido.mvp.nombre }}</b><small>{{ partido.mvp.equipo }}</small></div>
-    </div>
-  </section>
-
-  <!-- ===== Esperando ===== -->
-  <section v-else class="wait">
-    <div>
-      <h1>Bienvenidos a <span>Cantera Indoor</span></h1>
-      <p>El marcador aparecerá aquí automáticamente cuando empiece el siguiente partido.</p>
-    </div>
-    <div class="cols">
-      <div class="next">
-        <h2>{{ proximos.length ? 'Próximos partidos · ' + diaHoy : 'Sin más partidos hoy' }}</h2>
-        <div v-for="p in proximos" :key="p.key" class="nx">
-          <div class="h">{{ p.hora }}</div>
-          <div style="min-width: 0">
-            <div class="t">{{ p.local }}<em>vs</em>{{ p.visitor }}</div>
-            <div class="tn">{{ p.torneo }}</div>
+        <!-- ===== Resultado final ===== -->
+        <section v-else-if="estado === 'finished'" key="final" class="final">
+          <i class="fa-solid fa-trophy copa"></i>
+          <template v-if="partido.empate">
+            <div class="lbl">Empate también en {{ partido.desempate }}</div>
+            <div class="winner">2 puntos c/u</div>
+          </template>
+          <template v-else>
+            <div class="lbl">Ganador<template v-if="partido.desempate"> en {{ partido.desempate }}</template></div>
+            <div class="winner">{{ partido.winner }}</div>
+          </template>
+          <div class="final-goles">
+            <ul class="anot l">
+              <li v-for="(g, i) in anotadores('local')" :key="g.nombre" class="entra" :style="{ '--i': i + 4 }"><i class="fa-solid fa-futbol"></i>{{ g.nombre }}<b v-if="g.goles > 1">×{{ g.goles }}</b></li>
+            </ul>
+            <div class="res entra" style="--i: 2">
+              <small>{{ partido.local?.nombre }}</small>{{ partido.local?.goles || 0 }} – {{ partido.visitor?.goles || 0 }}<small>{{ partido.visitor?.nombre }}</small>
+            </div>
+            <ul class="anot v">
+              <li v-for="(g, i) in anotadores('visitor')" :key="g.nombre" class="entra" :style="{ '--i': i + 4 }"><i class="fa-solid fa-futbol"></i>{{ g.nombre }}<b v-if="g.goles > 1">×{{ g.goles }}</b></li>
+            </ul>
           </div>
+          <div v-if="partido.mvp?.nombre" class="mvp entra" style="--i: 8">
+            <i class="fa-solid fa-star"></i>
+            <div><div class="lbl">Jugador del partido</div><b>{{ partido.mvp.nombre }}</b><small>{{ partido.mvp.equipo }}</small></div>
+          </div>
+        </section>
+
+        <!-- ===== Espera: carrusel ===== -->
+        <section v-else key="espera" class="espera">
+          <transition name="lam" mode="out-in">
+            <div :key="lamina.id + ':' + pasada + ':' + iLamina" class="lam">
+
+              <div v-if="lamina.tipo === 'bienvenida'" class="bienvenida">
+                <h1>Bienvenidos a <span>Cantera Indoor</span></h1>
+                <p>El marcador aparecerá aquí automáticamente cuando empiece el siguiente partido.</p>
+              </div>
+
+              <template v-else-if="lamina.tipo === 'previa' && previa">
+                <div class="lam-tit"><small>Previa · {{ previa.torneo }}</small><h2>Siguiente partido · {{ previa.hora }}</h2></div>
+                <div class="previa">
+                  <div v-for="(eq, i) in [previa.local, previa.visitor]" :key="eq.nombre" class="pv-eq entra" :class="i === 0 ? 'l' : 'v'" :style="{ order: i === 0 ? 0 : 2, '--i': i * 2 }">
+                    <div class="crest">{{ iniciales(eq.nombre) }}</div>
+                    <div class="nm">{{ eq.nombre }}</div>
+                    <div v-if="eq.pos" class="lugar"><b>{{ eq.pos }}°</b> de {{ eq.total }} · {{ eq.pts }} pts</div>
+                    <div v-else class="lugar">Sin partidos en el torneo</div>
+                    <span v-if="eq.racha.length" class="racha"><b v-for="(r, k) in eq.racha" :key="k" :class="r.res">{{ r.res[0] }}</b></span>
+                    <div v-if="eq.goleador" class="gol"><i class="fa-solid fa-futbol"></i><b>{{ eq.goleador.nombre }}</b> · {{ eq.goleador.goles }} goles</div>
+                  </div>
+                  <div class="pv-centro entra" style="order: 1; --i: 1">
+                    <div class="vs">VS</div>
+                    <div class="falta">{{ previa.falta }}</div>
+                    <template v-if="previa.h2h.jugados">
+                      <small>Entre ellos · {{ previa.h2h.jugados }} {{ previa.h2h.jugados === 1 ? 'partido' : 'partidos' }}</small>
+                      <div class="pv-h2h">
+                        <div class="l"><b>{{ previa.h2h.ganaLocal }}</b><span>Gana</span></div>
+                        <div><b>{{ previa.h2h.empates }}</b><span>Empates</span></div>
+                        <div class="v"><b>{{ previa.h2h.ganaVisitor }}</b><span>Gana</span></div>
+                      </div>
+                      <div v-if="previa.ultimo" class="pv-ult">Último: <b>{{ previa.ultimo.local }}</b> {{ previa.ultimo.golesLocal }}–{{ previa.ultimo.golesVisitor }} <b>{{ previa.ultimo.visitor }}</b></div>
+                    </template>
+                    <small v-else>Primera vez que se enfrentan</small>
+                  </div>
+                </div>
+              </template>
+
+              <template v-else-if="lamina.tipo === 'proximos'">
+                <div class="lam-tit"><small>Hoy · {{ diaHoy }}</small><h2>Próximos partidos</h2></div>
+                <div v-for="(p, i) in proximos" :key="p.key" class="px entra" :class="{ primero: i === 0 }" :style="{ '--i': i }">
+                  <div class="h">{{ p.hora }}</div>
+                  <div style="min-width: 0">
+                    <div class="t">{{ p.local }}<em>vs</em>{{ p.visitor }}</div>
+                    <div class="tn">{{ p.torneo }}</div>
+                  </div>
+                  <div v-if="p.falta" class="falta">{{ p.falta }}</div>
+                </div>
+              </template>
+
+              <template v-else-if="lamina.tipo === 'tabla' && tablaLamina">
+                <div class="lam-tit"><small>{{ torneoLamina.nombre }}</small><h2>Tabla de posiciones</h2></div>
+                <table class="tabla">
+                  <thead><tr><th>#</th><th></th><th class="eq">Equipo</th><th>PJ</th><th>G</th><th>P</th><th>DG</th><th>Pts</th><th>Racha</th></tr></thead>
+                  <tbody>
+                    <tr v-for="(f, i) in tablaLamina.filas" :key="f.nombre" class="entra" :class="{ jugo: f.jugoUltimo }" :style="{ '--i': i }">
+                      <td class="pos">{{ f.pos }}</td>
+                      <td class="mov">
+                        <span v-if="f.cambio > 0" class="sube"><i class="fa-solid fa-caret-up"></i> {{ f.cambio }}</span>
+                        <span v-else-if="f.cambio < 0" class="baja"><i class="fa-solid fa-caret-down"></i> {{ -f.cambio }}</span>
+                        <span v-else class="igual">–</span>
+                      </td>
+                      <td class="eq">{{ f.nombre }}</td>
+                      <td>{{ f.pj }}</td>
+                      <td>{{ f.pg + f.pgs }}</td>
+                      <td>{{ f.pp + f.pps }}</td>
+                      <td>{{ f.dg > 0 ? '+' + f.dg : f.dg }}</td>
+                      <td class="pts">{{ f.pts }}</td>
+                      <td><span class="racha"><b v-for="(r, k) in f.racha" :key="k" :class="r.res">{{ r.res[0] }}</b></span></td>
+                    </tr>
+                  </tbody>
+                </table>
+                <div class="lam-pie">
+                  <template v-if="tablaLamina.ultimo">Movimientos tras {{ tablaLamina.ultimo.local.nombre }} vs {{ tablaLamina.ultimo.visitor.nombre }}. </template>
+                  <template v-if="tablaLamina.mas">Y {{ tablaLamina.mas }} equipos más en la página.</template>
+                </div>
+              </template>
+
+              <template v-else-if="lamina.tipo === 'figuras' && figurasLamina">
+                <div class="lam-tit"><small>{{ torneoLamina.nombre }}</small><h2>Figuras del torneo</h2></div>
+                <div class="figuras">
+                  <div class="fig-col goles">
+                    <h3><i class="fa-solid fa-futbol"></i> Goleadores</h3>
+                    <div v-for="(g, i) in figurasLamina.goleadores" :key="g.key" class="fig entra" :style="{ '--i': i }">
+                      <span class="n">{{ i + 1 }}</span>
+                      <div style="min-width: 0"><b>{{ g.nombre }}</b><small>{{ g.equipo }}</small></div>
+                      <span class="cant">{{ g.goles }}<i class="fa-solid fa-futbol"></i></span>
+                    </div>
+                    <div v-if="!figurasLamina.goleadores.length" class="fig-vacia">Todavía no hay goles.</div>
+                  </div>
+                  <div class="fig-col mvp">
+                    <h3><i class="fa-solid fa-star"></i> Más veces jugador del partido</h3>
+                    <div v-for="(m, i) in figurasLamina.mvps" :key="m.key" class="fig entra" :style="{ '--i': i + 2 }">
+                      <span class="n">{{ i + 1 }}</span>
+                      <div style="min-width: 0"><b>{{ m.nombre }}</b><small>{{ m.equipo }}</small></div>
+                      <span class="cant">{{ m.veces }}<i class="fa-solid fa-star"></i></span>
+                    </div>
+                    <div v-if="!figurasLamina.mvps.length" class="fig-vacia">Todavía no hay jugadores del partido.</div>
+                  </div>
+                </div>
+              </template>
+
+              <template v-else-if="lamina.tipo === 'resultados'">
+                <div class="lam-tit"><small>{{ cancha.nombre }}</small><h2>Últimos resultados</h2></div>
+                <div v-for="(r, i) in ultimos" :key="r.key" class="rs entra" :style="{ '--i': i }">
+                  <div class="rs-t r" :class="{ dim: r.ganador && r.ganador !== r.local }">{{ r.local }}</div>
+                  <div class="rs-s">{{ r.golesLocal }}<span>–</span>{{ r.golesVisitor }}</div>
+                  <div class="rs-t" :class="{ dim: r.ganador && r.ganador !== r.visitor }">{{ r.visitor }}</div>
+                  <div class="rs-m">{{ r.cuando }} · {{ r.torneo }}<template v-if="r.shootouts"> · ganó {{ r.ganador }} en {{ cancha.desempate }}</template><template v-if="r.mvp"> · <i class="fa-solid fa-star" style="color: #fbbf24"></i> {{ r.mvp }}</template></div>
+                </div>
+              </template>
+
+              <div v-else-if="lamina.tipo === 'patrocinador' && patrocinadorLamina" class="patro-grande">
+                <small>Gracias a nuestros patrocinadores</small>
+                <div class="caja"><img :src="patrocinadorLamina.imagenUrl" :alt="patrocinadorLamina.nombre" referrerpolicy="no-referrer" @error="logoRoto(patrocinadorLamina.id)"></div>
+                <div class="nombre entra">{{ patrocinadorLamina.nombre }}</div>
+              </div>
+
+              <div v-else-if="lamina.tipo === 'promo'" class="promo">
+                <div class="ico"><i :class="promo.icono"></i></div>
+                <div>
+                  <small class="entra">Cantera Indoor</small>
+                  <h2 class="entra" style="--i: 1">{{ promo.titulo }}</h2>
+                  <p class="entra" style="--i: 2">{{ promo.texto }}</p>
+                  <div v-if="promo.web" class="web entra" style="--i: 3"><i class="fa-solid fa-globe"></i> {{ host }}</div>
+                </div>
+              </div>
+            </div>
+          </transition>
+          <div v-if="laminas.length > 1" class="progreso">
+            <i v-for="(l, i) in laminas" :key="l.id" :class="{ hecho: i < iLamina }"><b v-if="i === iLamina" :key="lamina.id + pasada" :style="{ animationDuration: lamina.dur + 'ms' }"></b></i>
+          </div>
+        </section>
+      </transition>
+    </main>
+
+    <!-- Marquesina: otras canchas en vivo, siguiente partido, resultados y patrocinadores -->
+    <footer v-if="marquesina.length" class="marquesina">
+      <div class="mq-etq"><i class="fa-solid fa-bolt"></i> Al momento</div>
+      <div class="mq-vent">
+        <div class="mq-pista" :key="marquesina.map(m => m.texto).join('|')" :style="{ animationDuration: duracionMarquesina }">
+          <template v-for="copia in 2" :key="copia">
+            <span v-for="m in marquesina" :key="copia + m.tipo + m.texto" class="mq-item" :class="'mq-' + m.tipo">
+              <span v-if="m.imagenUrl" class="mq-logo"><img :src="m.imagenUrl" :alt="m.texto" referrerpolicy="no-referrer"></span>
+              <i v-else :class="m.icono"></i>{{ m.texto }}
+            </span>
+          </template>
         </div>
       </div>
-      <div v-if="ultimos.length" class="next">
-        <h2>Últimos resultados</h2>
-        <div v-for="r in ultimos" :key="r.key" class="rs">
-          <div class="rs-t r" :class="{ dim: r.ganador && r.ganador !== r.local }">{{ r.local }}</div>
-          <div class="rs-s">{{ r.golesLocal }}<span>–</span>{{ r.golesVisitor }}</div>
-          <div class="rs-t" :class="{ dim: r.ganador && r.ganador !== r.visitor }">{{ r.visitor }}</div>
-          <div class="rs-m">{{ r.cuando }} · {{ r.torneo }}<template v-if="r.shootouts"> · ganó {{ r.ganador }} en {{ cancha.desempate }}</template><template v-if="r.mvp"> · <i class="fa-solid fa-star" style="color: #fbbf24"></i> {{ r.mvp }}</template></div>
-        </div>
-      </div>
-    </div>
-  </section>
+    </footer>
+  </div>
+
+  <!-- Confeti del resultado final -->
+  <div v-if="confeti.length" class="confeti">
+    <i v-for="c in confeti" :key="c.id" :style="{ left: c.left + '%', width: c.ancho + 'vw', background: c.color, animationDuration: c.dur + 's', animationDelay: c.delay + 's', '--giro': c.giro + 'deg', '--deriva': c.deriva + 'vw' }"></i>
+  </div>
 
   <!-- Gol -->
   <div v-if="gol" class="goal" :style="{ '--gc': gol.lado === 'local' ? '14,165,233' : '217,70,239' }">
@@ -242,7 +573,7 @@
     <div class="team-n">{{ gol.equipo }}</div>
   </div>
 
-  <!-- Tarjetas -->
+  <!-- Tarjetas y faltas -->
   <div class="toasts">
     <transition-group name="t">
       <div v-for="t in avisos" :key="t.id" class="toast"><span class="c" :style="{ background: t.color }"></span>{{ t.texto }}</div>
@@ -263,8 +594,8 @@
   </div>
 
   <div v-if="sinConexion" class="offline"><i class="fa-solid fa-wifi"></i> Sin conexión con el marcador · reintentando…</div>
-  <button v-if="!sonido" class="sound-btn" @click.stop="activarSonido"><i class="fa-solid fa-volume-xmark"></i> Activar sonido de goles</button>
-  <div class="fs-hint" v-if="!esPantallaCompleta">Doble clic para pantalla completa</div>
+  <button v-if="!sonido && !nocturno" class="sound-btn" @click.stop="activarSonido"><i class="fa-solid fa-volume-xmark"></i> Activar sonido de goles</button>
+  <div class="fs-hint" v-if="!esPantallaCompleta && !nocturno">Doble clic para pantalla completa</div>
 </div>
 <script type="module" src="js/tv.js"></script>
 </body>

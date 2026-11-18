@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.EventAvailable
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material.icons.filled.SportsTennis
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -75,6 +76,8 @@ enum class PestanaCobros(val label: String, val icon: ImageVector, val soloAdmin
     Rentas("Rentas", Icons.Default.EventAvailable),
     /** Rentas de pádel (canchas Negra y Azul): solo el admin. */
     Padel("Pádel", Icons.Default.SportsTennis, soloAdmin = true),
+    /** Horas usadas de cada cancha contra su horario: solo el admin. */
+    Ocupacion("Ocupación", Icons.Default.PieChart, soloAdmin = true),
     Historial("Historial", Icons.Default.History),
 }
 
@@ -107,8 +110,8 @@ fun CobrosScreen(
                     icono = { it.icon },
                 )
                 SeparadorBarra()
-                // El pádel no se cobra en caja: no aplica el aviso del turno
-                if (pestana != PestanaCobros.Padel) AvisoTurno(state, usuario)
+                // El pádel y la ocupación no se cobran en caja: no aplica el aviso del turno
+                if (pestana != PestanaCobros.Padel && pestana != PestanaCobros.Ocupacion) AvisoTurno(state, usuario)
             }
         },
     ) { padding ->
@@ -117,6 +120,7 @@ fun CobrosScreen(
             PestanaCobros.Equipos -> EquiposContenido(state, vm, usuario, mod)
             PestanaCobros.Rentas -> RentasContenido(state, vm, usuario, mod)
             PestanaCobros.Padel -> PadelContenido(usuario, { snackbar.showSnackbar(it) }, mod)
+            PestanaCobros.Ocupacion -> OcupacionContenido(mod)
             PestanaCobros.Historial -> HistorialContenido(state, vm, usuario, mod)
         }
     }

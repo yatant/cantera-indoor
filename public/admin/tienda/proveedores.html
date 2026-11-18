@@ -29,7 +29,7 @@
       <label class="check"><input type="checkbox" v-model="s.verInactivos"> Ver inactivos</label>
     </div>
     <div class="card tabla-wrap">
-      <div v-if="s.lista === null" class="spinner"></div>
+      <div v-if="s.lista === null" class="esqueleto" role="status" aria-label="Cargando…"></div>
       <div v-else-if="!filtrados.length" class="empty"><i class="fa-solid fa-truck"></i><h3>{{ s.lista.length ? 'Ningún proveedor coincide' : 'Aún no hay proveedores' }}</h3><p v-if="!s.lista.length">Da de alta al refresquero, al de las botanas, al de los dulces…</p></div>
       <table v-else class="tabla">
         <thead><tr><th>Proveedor</th><th class="opc">Contacto</th><th class="r opc">Crédito</th><th class="r">Se le debe</th></tr></thead>

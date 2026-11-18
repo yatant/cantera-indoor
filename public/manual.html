@@ -368,6 +368,7 @@
           <li><b>Asistencia:</b> marca <span class="ui">Vino al partido</span> a cada jugador presente. Solo los presentes suman partidos jugados.</li>
           <li><b>Gol</b> y <b>falta</b>: un toque en los botones del jugador.</li>
           <li><b>Tarjetas automáticas:</b> 3 faltas = amarilla; 6 faltas o 2 amarillas = roja (expulsado). También puedes marcar <span class="ui">Amarilla</span> o <span class="ui">Roja</span> a mano desde las opciones del jugador (toca su nombre).</li>
+          <li><b>Suspendidos:</b> quien vio la roja en el partido anterior de su equipo en el torneo no puede jugar este. Sale en rojo con <i>Suspendido: roja contra …</i> y no se puede marcar como presente. Cumple con un partido de su equipo; no se acumulan amarillas.</li>
           <li><span class="ui">Deshacer</span> revierte el último cambio.</li>
           <li>En teléfono cambias entre <b>LOCAL</b> y <b>VISITANTE</b> con pestañas; en tablet ves ambos lados.</li>
         </ul>
@@ -464,7 +465,9 @@
         <h3>Abrir tu turno</h3>
         <ol>
           <li>Al entrar a la caja sin turno abierto aparece <b>Abre tu turno</b>.</li>
+          <li>Si hay más de un punto de venta, elige en cuál estás en <b>¿En qué punto de venta estás?</b> (Principal, Barra cancha…). Tus ventas bajarán el stock de ese punto y tu corte será de esa caja.</li>
           <li>Cuenta el efectivo con el que empiezas (el <b>fondo</b> para dar cambio), escríbelo y toca <span class="ui">Abrir turno</span>.</li>
+          <li>Arriba del buscador verás el punto y la hora de tu turno. Para cambiar de punto, haz el corte y abre otro turno en el nuevo punto.</li>
           <li>Sin turno abierto no se puede cobrar. El turno es tuyo: lo ves igual en cualquier teléfono donde entres con tu cuenta.</li>
         </ol>
         <h3>Hacer una venta</h3>
@@ -477,9 +480,37 @@
           <li>Toca <span class="ui">Confirmar</span>. La venta se registra y el stock baja solo.</li>
         </ol>
         <ul>
-          <li>Los productos <b>SIN STOCK</b> aparecen marcados.</li>
+          <li>El stock que ves es el <b>de tu punto de venta</b>. Los productos <b>SIN STOCK</b> en tu punto aparecen marcados (se pueden cobrar igual; avisa al administrador para que te pase mercancía).</li>
           <li>Puedes filtrar por categoría con los chips de arriba (<span class="ui">Todos</span>, Bebidas, Botanas…).</li>
         </ul>
+        <h3>Imprimir el ticket</h3>
+        <p>La caja imprime el ticket en una impresora térmica de 80 mm o 58 mm (compatible con <b>ESC/POS</b>): nombre del negocio, folio, fecha, cajero, productos, total, forma de pago y, en efectivo, con cuánto pagó y el cambio.</p>
+        <ol>
+          <li>Toca <span class="ui"><i class="fa-solid fa-print"></i> Impresora</span>, arriba del buscador (junto a <span class="ui">Salida</span> y <span class="ui">Corte</span>).</li>
+          <li><b>En la app (Bluetooth):</b> vincula primero la impresora en los ajustes de Bluetooth del teléfono (el PIN suele ser 0000 o 1234). Si la app lo pide, toca <span class="ui">Permitir dispositivos cercanos</span>. Luego elige la impresora en la lista.</li>
+          <li><b>En la web (USB):</b> conecta la impresora a la computadora e instala su driver. La primera vez, en el cuadro de impresión elígela como impresora y quita márgenes, encabezados y pies de página.</li>
+          <li>Elige el <b>Papel</b> (80 mm o 58 mm) y toca <span class="ui">Imprimir prueba</span> para revisar que se lea bien.</li>
+          <li>Con <span class="ui">Imprimir al cobrar</span> activo, el ticket sale solo al confirmar cada venta. Si se atoró el papel, usa <span class="ui">Reimprimir último ticket</span>.</li>
+        </ol>
+        <ul>
+          <li>Si en la app los acentos o la ñ salen como símbolos raros, activa <span class="ui">Sin acentos</span>.</li>
+          <li>Los ajustes de la impresora son de cada teléfono o computadora: si cambias de equipo, elígela de nuevo.</li>
+          <li>En la web el navegador muestra el cuadro de impresión en cada ticket; basta con tocar <b>Imprimir</b>.</li>
+        </ul>
+        <h3>Cortesía (sin cobrar)</h3>
+        <p>Para lo que sale de la tienda sin pagarse, por ejemplo el refresco que toma el jefe. Así baja del inventario y tu corte no se descuadra.</p>
+        <ol>
+          <li>Arma el ticket como siempre (toca o escanea los productos).</li>
+          <li>En el ticket toca <span class="ui"><i class="fa-solid fa-gift"></i> Cortesía</span> (junto a <span class="ui">Vaciar</span>).</li>
+          <li>En <b>¿Quién autoriza?</b> elige al administrador y pídele que escriba <b>su PIN</b>. Escribe el motivo si quieres (por ejemplo «Consumo del jefe»).</li>
+          <li>Toca <span class="ui">Registrar cortesía</span>. El stock baja, el ticket queda en $0 y la cortesía queda registrada con el nombre de quien la autorizó.</li>
+        </ol>
+        <ul>
+          <li>La cortesía <b>no cuenta en tu efectivo</b>: en el corte aparece aparte («Cortesías … no cuentan»).</li>
+          <li>Si el PIN está mal 5 veces seguidas, se bloquea un minuto en ese dispositivo.</li>
+          <li>Si dice «Ningún administrador tiene PIN», el administrador debe crearlo primero en Cuenta → PIN de cortesías.</li>
+        </ul>
+        <div class="ojo"><i class="fa-solid fa-triangle-exclamation"></i><span>El PIN es del administrador: que lo escriba él. Nunca lo anotes ni lo guardes.</span></div>
         <h3>Salida de efectivo</h3>
         <ol>
           <li>Si pagas algo con el dinero de la caja (hielo, garrafones, el árbitro…), toca <span class="ui">Salida</span>, arriba del buscador.</li>
@@ -491,7 +522,7 @@
         <ol>
           <li>Toca <span class="ui">Corte</span>, arriba del buscador.</li>
           <li>Cuenta <b>todo</b> el efectivo del cajón, incluido el fondo: con los botones <b>+</b> y <b>−</b> de cada billete y moneda marca cuántos hay (al lado ves cuánto suman), o escribe el total en <span class="ui">O escribe el total contado</span>.</li>
-          <li>Toca <span class="ui">Ver diferencia</span>. La app muestra cuánto <b>debía haber</b> (fondo + ventas y cuotas en efectivo del turno − salidas − pagos a proveedores del cajón) y si <b>cuadra</b>, <b>sobra</b> o <b>falta</b>. También verás lo cobrado con tarjeta y transferencia.</li>
+          <li>Toca <span class="ui">Ver diferencia</span>. La app muestra cuánto <b>debía haber</b> (fondo + ventas y cuotas en efectivo del turno − salidas − pagos a proveedores del cajón) y si <b>cuadra</b>, <b>sobra</b> o <b>falta</b>. También verás lo cobrado con tarjeta y transferencia, y las cortesías del turno (no cuentan en el efectivo).</li>
           <li>Si no cuadra, puedes <span class="ui">Volver a contar</span> o escribir una nota con el motivo.</li>
           <li>Toca <span class="ui">Cerrar turno</span>. El corte queda guardado para el administrador en <span class="ui">Tienda → Cortes</span>.</li>
         </ol>
@@ -538,22 +569,30 @@
         <ul>
           <li>Elige el periodo (día, semana, mes o año) y muévete con las flechas.</li>
           <li>Ves ventas, tickets, ticket promedio, piezas vendidas, <b>ganancia bruta</b> y margen, comparados con el periodo anterior.</li>
-          <li>Gráficas de ventas por hora, formas de pago, categorías, <b>productos más vendidos</b> (por piezas, dinero o ganancia) y ventas <b>por cajero</b>. En el mes, horas y días más fuertes y más flojos.</li>
+          <li>Gráficas de ventas por hora, formas de pago, categorías, <b>productos más vendidos</b> (por piezas, dinero o ganancia), ventas <b>por punto de venta</b> y <b>por cajero</b>. En el mes, horas y días más fuertes y más flojos.</li>
+          <li><b>Cortesías</b>: lo que salió sin cobrarse con PIN de administrador, a costo (y cuánto valía a precio de venta), y <b>Cortesías por quién autorizó</b>. No cuentan como ventas ni tickets; su costo sí se resta de la <b>ganancia real</b>.</li>
         </ul>
+        <div class="tip"><i class="fa-solid fa-rotate"></i><span><b>Estadísticas, Ventas, Resultados y Ocupación</b> leen los datos al abrirlas. Para ver lo más reciente sin salir, <b>desliza hacia abajo</b> en la app o toca <span class="ui"><i class="fa-solid fa-rotate"></i></span> (Actualizar) en el panel web; lo que ya ves se queda en pantalla mientras se actualiza. Las demás pantallas se actualizan solas.</span></div>
         <h3>Ventas</h3>
         <ul>
-          <li>Lista de tickets del día con hora, productos, total, forma de pago y cajero.</li>
-          <li><span class="ui">Cancelar venta</span>: marca el ticket como cancelado, resta de las estadísticas y regresa el stock. Las ventas nunca se borran.</li>
+          <li>Lista de tickets del día con hora, productos, total, forma de pago, cajero y punto de venta.</li>
+          <li><span class="ui">Cancelar venta</span>: marca el ticket como cancelado, resta de las estadísticas y regresa el stock al punto donde se vendió. Las ventas nunca se borran.</li>
+          <li>Las cortesías salen con forma de pago <b>Cortesía</b>, total $0, quién la autorizó y el motivo. También se pueden cancelar (el stock regresa).</li>
         </ul>
         <h3>Catálogo</h3>
         <ol>
-          <li><span class="ui">Nuevo producto</span>: nombre, precio, categoría y opcionalmente código de barras, costo por pieza, stock inicial y stock mínimo.</li>
+          <li><span class="ui">Nuevo producto</span>: nombre, precio, categoría y opcionalmente código de barras, costo por pieza, stock inicial y stock mínimo. Con varios puntos de venta, elige a cuál entra el stock inicial (en los demás empieza en 0). El precio es el mismo en todos los puntos.</li>
+          <li><b>Categoría:</b> elígela de la lista. Si no existe, escríbela: al guardar queda en el catálogo de categorías para los siguientes productos (si escribes «bebidas» y ya existe «Bebidas», se usa la que ya está).</li>
+          <li><span class="ui">Categorías</span>: ves las categorías disponibles y cuántos productos tiene cada una. Puedes agregar nuevas y quitar las que ningún producto usa.</li>
           <li><b>Con código de barras es más rápido:</b> escanéalo o escríbelo primero. La app lo busca en Open Food Facts (una base gratuita de productos) y llena sola el nombre, la foto y, si la reconoce, la categoría. Solo llena lo que esté vacío; el precio, el costo y el stock los pones tú. Si dice <span class="ui">No está en Open Food Facts</span>, llénalo a mano.</li>
           <li><span class="ui">Foto (enlace, opcional)</span>: la foto que se ve en el catálogo y en la caja. Puedes pegar otro enlace que empiece con <b>https://</b> o quitarla con la <b>×</b>.</li>
           <li>Desmarca <span class="ui">Activo (se vende en la caja)</span> para dejar de venderlo sin borrarlo.</li>
+          <li>La columna <b>Stock total</b> suma todos los puntos; al editar el producto ves el stock de cada punto.</li>
         </ol>
         <h3>Inventario</h3>
         <ul>
+          <li>Con varios puntos de venta, arriba eliges <b>de qué punto</b> ves el stock. Entradas, mermas y ajustes cambian el stock de ese punto.</li>
+          <li><b>Traspaso:</b> pasa piezas de un punto a otro (por ejemplo, del almacén Principal a la Barra cancha). Eliges de dónde sale, a dónde entra y cuántas piezas; no deja pasar más de las que hay. Queda en <b>Últimos movimientos</b> como «Traspaso (sale)» y «Traspaso (entra)».</li>
           <li><b>Entrada:</b> piezas que llegan sin pasar por un proveedor. Lo que te surte un proveedor regístralo mejor en <b>Compras</b>.</li>
           <li><b>Merma:</b> piezas perdidas (caducado, roto…).</li>
           <li><b>Ajuste de stock:</b> corrige al contar físicamente (conteo de fin de mes).</li>
@@ -562,15 +601,24 @@
         <h3>Compras y proveedores</h3>
         <ul>
           <li><span class="ui">Proveedores</span>: da de alta a quien te surte (refrescos, botanas, dulces…) con su contacto, teléfono, RFC (opcional) y <b>días de crédito</b>. Al tocarlo ves cuánto se le debe. No se borran: se desactivan.</li>
-          <li><span class="ui">Compras → Nueva compra</span>: elige el proveedor, la fecha y el folio de la nota o factura. Busca o escanea cada producto y pon las piezas y el <b>costo por pieza</b>. Al registrarla <b>sube el stock</b> y se actualiza el costo de cada producto (así la ganancia sale bien).</li>
+          <li><span class="ui">Compras → Nueva compra</span>: elige el proveedor, la fecha, el folio de la nota o factura y, si hay varios, <b>a qué punto de venta entra</b> la mercancía. Busca o escanea cada producto y pon las piezas y el <b>costo por pieza</b>. Al registrarla <b>sube el stock</b> y se actualiza el costo de cada producto (así la ganancia sale bien).</li>
+          <li><span class="ui">Pedido sugerido</span>: la app calcula qué comprar según lo que se vendió el mes pasado y este, para que alcance los <b>días que pongas</b> (14 si no cambias nada), más el <b>stock mínimo</b> de cada punto de venta. Elige el proveedor para ver primero lo que le compraste la última vez. Cada producto dice cuánto hay, para cuántos días alcanza y cuánto se vende al día. Palomea lo que vas a pedir, ajusta las piezas y toca <span class="ui">Crear compra con esto</span>: se abre la nueva compra ya llena para revisarla y registrarla. Con varios puntos se calcula con el stock de todos; después traspasa en Inventario.</li>
           <li><b>De contado</b>: elige cómo se pagó. Si salió <b>del cajón</b>, elige el turno abierto y se resta en su corte.</li>
           <li><b>A crédito</b>: se queda debiendo hasta la fecha límite (se calcula con los días de crédito del proveedor). Arriba ves <b>Por pagar</b>, lo <b>vencido</b> y lo que vence en 7 días; toca <span class="ui">Abonar</span> cuando le pagues, en uno o varios pagos.</li>
-          <li>Una compra mal registrada no se borra: ábrela y toca <span class="ui">Cancelar compra</span>. Se resta del stock lo que había entrado y se cancelan sus pagos. Un abono equivocado también se puede cancelar.</li>
+          <li>Una compra mal registrada no se borra: ábrela y toca <span class="ui">Cancelar compra</span>. Se resta del stock del punto donde había entrado y se cancelan sus pagos. Un abono equivocado también se puede cancelar.</li>
           <li>La mercancía para vender <b>no</b> se registra en Gastos: la ganancia ya resta el costo de lo vendido. En Gastos → Insumos van las cosas que se usan (hielo, vasos, balones…).</li>
         </ul>
         <h3>Cortes</h3>
         <ul>
-          <li>Turnos de todos los cajeros: fondo, lo que debía haber, lo contado y si <b>cuadra</b>, <b>sobra</b> o <b>falta</b>, con las ventas por forma de pago, las salidas de efectivo y la nota del cajero.</li>
+          <li>Turnos de todos los cajeros, con el punto de venta de cada uno: fondo, lo que debía haber, lo contado y si <b>cuadra</b>, <b>sobra</b> o <b>falta</b>, con las ventas por forma de pago, las salidas de efectivo, las cortesías (piezas y costo) y la nota del cajero.</li>
+        </ul>
+        <h3>Puntos de venta</h3>
+        <ul>
+          <li>Pestaña <span class="ui">Puntos</span>: los lugares donde se vende (Principal, Barra cancha, Palapa…). Cada uno tiene su <b>propio stock</b> y su <b>caja</b>; los productos y precios son los mismos para todos.</li>
+          <li><span class="ui">Nuevo punto</span>: escribe el nombre. Empieza sin stock: pásale mercancía con un <b>traspaso</b> en Inventario o con una <b>compra</b>.</li>
+          <li>Toca un punto para renombrarlo o desactivarlo. Desactivarlo no borra su stock ni sus ventas; solo deja de salir al abrir turno. Siempre debe quedar al menos uno activo.</li>
+          <li>El punto <b>Principal</b> ya existe: ahí quedó todo el stock que había antes de los puntos de venta.</li>
+          <li>Cada punto muestra cuántos productos tienen stock ahí y su inventario a costo.</li>
         </ul>
         <h3>Gastos y sueldos</h3>
         <ul>
@@ -582,7 +630,7 @@
           <li>Un gasto mal registrado no se borra: tócalo y elige <span class="ui">Cancelar</span>.</li>
           <li>En <b>Estadísticas</b> verás los <b>Gastos</b>, la <b>Ganancia real</b> (ventas − costo de lo vendido − gastos) y los gastos por categoría.</li>
         </ul>
-        <div class="tip"><i class="fa-solid fa-laptop"></i><span><b>Web /admin</b> <span class="plat"><i class="fa-solid fa-globe"></i> web</span>: entra a <b>cantera-indoor.web.app/pos</b> desde una computadora con tu cuenta de administrador. Tiene las mismas pestañas: Estadísticas, Ventas, Cortes, Gastos (con Personal), Catálogo, Inventario, Compras y Proveedores. Cómoda para capturar productos y revisar números en pantalla grande.</span></div>
+        <div class="tip"><i class="fa-solid fa-laptop"></i><span><b>Web /admin</b> <span class="plat"><i class="fa-solid fa-globe"></i> web</span>: entra a <b>cantera-indoor.web.app/pos</b> desde una computadora con tu cuenta de administrador. Tiene las mismas pestañas: Estadísticas, Ventas, Cortes, Gastos (con Personal), Resultados, Catálogo, Inventario, Compras, Proveedores y Puntos. Cómoda para capturar productos y revisar números en pantalla grande.</span></div>
         <p>Para dar de alta a un cajero, ve a <a href="#cuenta">Cuenta → Usuarios</a>.</p>
       </section>
 
@@ -678,9 +726,10 @@
             <li><b>Precio por hora</b> de cada cancha: botón de etiqueta en Rentas; se sugiere al apartar.</li>
             <li><b>Pádel</b> (Cobros → <span class="ui">Pádel</span>): rentas de 1 hora en las canchas <b>Negra</b> y <b>Azul</b>. Elige el día con las flechas o el calendario; cada renglón es una hora y cada columna una cancha. Toca <span class="ui">Apartar</span> en un hueco libre y escribe el <b>nombre</b> y el <b>teléfono</b> (el precio se llena solo). Toca un apartado para llamar, abrir WhatsApp o <span class="ui">Cancelar apartado</span> (libera la hora y queda en la bitácora). No se puede apartar una hora que ya empezó ni la misma cancha y hora dos veces.</li>
             <li><b>Horario y precio del pádel:</b> botón de engrane en la app o <span class="ui">Horario y precio</span> en el panel web. Marca qué días abre, a qué hora abre y cierra (de lunes a domingo) y el precio por hora. Mientras no se guarde, se usa de 08:00 a 22:00 todos los días.</li>
+            <li><b>Ocupación</b> (Cobros → <span class="ui">Ocupación</span>): cuántas horas se usó cada cancha en el mes (liga, rentas y pádel) contra las horas de su horario, con una barra por cancha, la tabla <b>por día de la semana</b> (para ver qué días están flojos y meter promociones) y lo que dejaron las rentas y el pádel, también por hora rentada. En el mes en curso cuenta hasta hoy. «Fuera de horario» son rentas antes o después del horario de juego o en domingo. La liga se cuenta en horas; su dinero está en Tienda → Resultados. Desliza hacia abajo (app) o toca Actualizar (web) para recalcular.</li>
             <li><b>Cancelar un cobro</b> (si se registró mal o se devolvió): Historial → <span class="ui">Cancelar</span>. Queda en la bitácora.</li>
             <li><b>Tienda → Resultados:</b> todo lo que entró en el mes (tienda, cuotas, rentas, escuelita) menos costo y gastos, cuánto entró y salió por <b>forma de pago</b> (para cuadrar con el banco) y <span class="ui">Exportar libro del mes (CSV)</span> para mandarlo al contador o abrirlo en Excel (en la app se comparte; en el panel web se descarga). El libro trae las ventas de la tienda <b>por día y forma de pago</b> (para la factura global), cada cobro, pago de la escuelita y gasto, y cada <b>compra a proveedor</b> con su RFC, folio y si ya se pagó, más las columnas <b>RFC</b> y <b>Folio fiscal</b>. Las filas de tipo <b>Compra</b> son mercancía: su costo ya va en «Costo de lo vendido», así que no se suman a los egresos.</li>
-            <li><b>Cuenta → Bitácora:</b> quién canceló, ajustó, cambió usuarios o cuotas, o autorizó a un jugador fuera de regla.</li>
+            <li><b>Cuenta → Bitácora:</b> quién canceló, ajustó, dio cortesías (y quién las autorizó), cambió usuarios o cuotas, o autorizó a un jugador fuera de regla.</li>
             <li><b>Jugadores fuera de regla:</b> si un jugador ya está en otro equipo del torneo o pasó la fecha límite, la app no lo deja agregar. Tú puedes <span class="ui">Autorizar</span>; el árbitro no.</li>
           </ul>
         </div>
@@ -720,6 +769,26 @@
           <li><span class="ui">Cerrar sesión</span> al terminar si el dispositivo es compartido.</li>
         </ul>
         <div data-roles="admin">
+          <h3>PIN de cortesías (solo administrador)</h3>
+          <ol>
+            <li>En Cuenta → <b>PIN de cortesías</b> toca <span class="ui">Crear PIN</span>.</li>
+            <li>Escribe un PIN de 4 a 6 números dos veces (no se aceptan 1234, 0000 ni parecidos) y toca <span class="ui">Guardar</span>.</li>
+            <li>Con ese PIN autorizas en la caja que algo salga sin cobrarse (ver Caja → Cortesía). Solo se guarda cifrado: nadie puede verlo.</li>
+          </ol>
+          <ul>
+            <li><span class="ui">Cambiar PIN</span> o <span class="ui">Quitar</span> cuando quieras. Si otro administrador olvidó el suyo, quítaselo y que cree uno nuevo.</li>
+            <li>Crear, cambiar y quitar un PIN queda en la bitácora.</li>
+          </ul>
+          <h3>Patrocinadores (solo administrador)</h3>
+          <ol>
+            <li>En la app, Cuenta → <b>Patrocinadores</b> → <span class="ui">Administrar patrocinadores</span>; en el panel web, Cuenta → <span class="ui">Patrocinadores</span>.</li>
+            <li>Toca <span class="ui">Agregar</span> y escribe el nombre, la <b>dirección del logo</b> (debe empezar con https://; en su página o en Facebook, mantén presionado o haz clic derecho sobre el logo → «Copiar dirección de imagen») y, si quieres, un enlace a su página.</li>
+            <li>Guarda. El logo sale en la TV (en la franja «Al momento» y en grande entre partidos) y al pie de la web pública.</li>
+          </ol>
+          <ul>
+            <li>Con las flechas cambias el orden; con el ojo lo ocultas por un tiempo sin borrarlo.</li>
+            <li>La TV cambia al momento. La web pública puede tardar hasta 6 horas en mostrar el cambio a quien ya la había abierto.</li>
+          </ul>
           <h3>Usuarios (solo administrador)</h3>
           <ol>
             <li>En Cuenta → <b>Usuarios</b> toca <span class="ui">Nuevo usuario</span>.</li>
@@ -771,6 +840,8 @@
           <li><b>Esta semana:</b> partidos programados y resultados. También puedes ver semanas anteriores.</li>
           <li><b>Tabla de posiciones</b>, <b>Últimos resultados</b>, <b>Goleadores</b>, <b>Plantillas</b>, <b>Liguilla</b> e <b>Historial</b>.</li>
           <li><b>Mi equipo:</b> toca <span class="ui">Elige tu equipo</span> en la portada y verás primero su próximo partido, su lugar en la tabla y su último resultado. Se guarda solo en tu teléfono, sin cuenta; el lápiz lo cambia.</li>
+          <li><b>Calendario:</b> en la tarjeta de Mi equipo toca <span class="ui">Agregar sus partidos a mi calendario</span>. Se descarga un archivo con sus partidos pendientes de esta semana y de la siguiente (si ya se publicó), con aviso 1 hora antes; ábrelo para agregarlos a Google Calendar o al calendario del iPhone. Si cambia un horario, vuelve a descargarlo.</li>
+          <li><b>Patrocinadores:</b> al pie de la página están los logos de quienes apoyan a la liga; toca uno para ir a su página.</li>
           <li><b>Jugadores y líderes:</b> busca a cualquier jugador y abre su ficha: estadísticas (incluidos los promedios de goles y faltas por partido, que también se ven en su tarjeta), torneos jugados (con títulos y MVP) y todos sus partidos. El botón de compartir de la ficha genera una imagen con el logo de Cantera y el resumen del jugador, y la acompaña con un texto con ese mismo resumen y el enlace a su ficha (<code>/jugador/…</code>). En computadora, la imagen se descarga y el texto se copia.</li>
           <li>Cuando hay un partido transmitiéndose, aparece el banner <b>En vivo</b>.</li>
           <li>Comparte un torneo o resultado con el botón de compartir; puedes descargar la imagen del resultado.</li>
@@ -784,7 +855,14 @@
         <h3>Modo TV</h3>
         <ul>
           <li>Abre <b>cantera-indoor.web.app/tv</b> en la pantalla de la cancha (o el enlace <span class="ui">Modo TV</span> al pie de la web). Para otra cancha: <span class="ui">/tv?cancha=mini6</span> o <span class="ui">/tv?cancha=f7</span>.</li>
-          <li>Muestra el marcador en vivo cuando el árbitro transmite, con sonido en los goles.</li>
+          <li>Muestra el marcador en vivo cuando el árbitro transmite, con sonido en los goles. Debajo del marcador corre la <b>línea del partido</b>: goles, tarjetas y cuando un equipo llega a 6 faltas (sin minuto). Al llegar a 6 faltas, el marcador de faltas de ese equipo parpadea.</li>
+          <li>Al finalizar sale el ganador con confeti, quién anotó en cada equipo y el jugador del partido. Después, la pantalla de espera abre con la <b>tabla actualizada</b> de ese torneo, con flechas de cuántos lugares subió o bajó cada equipo.</li>
+          <li>Sin partido, la pantalla de espera pasa sola por varias láminas: <b>próximos partidos</b> con cuenta regresiva («En 12 min»), <b>tabla de posiciones</b> y <b>figuras</b> (goleadores y jugadores del partido) de cada torneo de la cancha, <b>últimos resultados</b>, un <b>patrocinador</b> en grande y una <b>promo</b> de la cancha. Las barritas de abajo marcan en cuál va.</li>
+          <li>45 minutos antes del siguiente partido sale primero su <b>previa</b>: lugar en la tabla, racha y goleador de cada equipo, y cómo les ha ido entre ellos.</li>
+          <li>Abajo corre la franja <b>«Al momento»</b> con el marcador de las otras canchas si hay partido en vivo, el siguiente partido, <b>rachas y récords</b> (victorias seguidas, líder de goleo, mayor goleada, hat-tricks de la semana…), los últimos resultados y los patrocinadores.</li>
+          <li><b>Modo nocturno:</b> fuera del horario de la cancha (desde 1 hora antes del primer partido hasta 2 horas después del último), la TV solo muestra el reloj, el logo y a qué hora abre, y cambia de lugar cada minuto. Si empieza un partido, se despierta sola. Para tenerla siempre encendida (un evento), abre <span class="ui">/tv?nocturno=no</span>.</li>
+          <li>La TV se <b>actualiza sola</b>: si se publica una versión nueva o cambia el día, se recarga en cuanto no haya partido en curso. No hace falta tocarla.</li>
+          <li>Para cuidar la pantalla, el contenido se mueve unos milímetros cada 2 minutos (evita que se quede marcado el logo).</li>
           <li>Pon el navegador en pantalla completa (F11 en computadora).</li>
         </ul>
       </section>
@@ -799,6 +877,7 @@
         <details data-roles="admin cajero"><summary>Un producto no aparece en la caja</summary><p>Puede estar inactivo o no existir en el catálogo. El administrador lo da de alta o lo activa en Tienda → Catálogo.</p></details>
         <details data-roles="admin cajero"><summary>Cobré mal una venta</summary><p>No la repitas. El administrador la cancela en Tienda → Ventas (o en la web /pos) y se regresa el stock.</p></details>
         <details data-roles="admin"><summary>El stock no cuadra</summary><p>Haz un conteo físico y registra un «Ajuste de stock» en Inventario. Las mermas (roto, caducado) regístralas como «Merma» para que se vean en el historial.</p></details>
+        <details data-roles="admin arbitro"><summary>No me deja marcar a un jugador como presente</summary><p>Está suspendido: lo expulsaron en el partido anterior de su equipo. Solo un administrador puede dejarlo jugar (queda en la bitácora).</p></details>
         <details data-roles="admin arbitro"><summary>No me deja agregar un refuerzo</summary><p>El jugador ya está en otro equipo del torneo o ya pasó la fecha límite de refuerzos. Solo un administrador puede autorizarlo (queda en la bitácora).</p></details>
         <details data-roles="admin cajero"><summary>No me deja cobrar una cuota o renta</summary><p>El cajero necesita su turno de caja abierto (Caja → Abrir turno). Así lo cobrado en efectivo entra a su corte.</p></details>
         <details data-roles="admin"><summary>¿Cómo agrego a un nuevo árbitro o cajero?</summary><p>Cuenta → Usuarios → Nuevo usuario, con el rol correspondiente.</p></details>

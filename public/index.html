@@ -297,6 +297,11 @@
     .res-chip.G { background: var(--win); } .res-chip.GS { background: color-mix(in srgb, var(--win) 60%, #a3a3a3); }
     .res-chip.ES { background: #a3a3a3; } .res-chip.PS { background: color-mix(in srgb, var(--red-card) 55%, #a3a3a3); } .res-chip.P { background: var(--red-card); }
 
+    .patrocinadores { margin-top: 28px; text-align: center; }
+    .patrocinadores h2 { font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--text-3); margin: 0 0 12px; }
+    .patrocinadores .logos { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
+    .patrocinadores .logo { display: flex; align-items: center; justify-content: center; overflow: hidden; box-sizing: border-box; width: 132px; height: 72px; padding: 10px; border-radius: 14px; background: #fff; border: 1px solid var(--border); }
+    .patrocinadores .logo img { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
     .footer { text-align: center; color: var(--text-3); font-size: 13px; padding: 30px 0 10px; }
     .footer a { color: var(--primary); font-weight: 700; text-decoration: none; }
   </style>
@@ -390,6 +395,11 @@
               <i class="fa-regular fa-calendar faint"></i>
               <div class="grow"><div class="lbl">Próximo partido</div><div class="faint">{{ cargandoJornada ? 'Cargando…' : 'Sin partido pendiente esta semana' }}</div></div>
             </div>
+            <button class="me-row" @click="descargarCalendario">
+              <i class="fa-regular fa-calendar-plus faint"></i>
+              <div class="grow"><div class="lbl">Calendario</div><div>Agregar sus partidos a mi calendario</div></div>
+              <i class="fa-solid fa-download faint"></i>
+            </button>
             <button v-if="miEquipoInfo.ultimo" class="me-row" @click="irATorneo(miEquipoInfo.torneoId)">
               <span class="me-res" :class="miEquipoInfo.ultimo.res">{{ miEquipoInfo.ultimo.pro }}–{{ miEquipoInfo.ultimo.contra }}</span>
               <div class="grow">
@@ -667,6 +677,15 @@
           </button>
         </div>
       </template>
+    </section>
+
+    <section v-if="patrocinadores.length" class="patrocinadores" aria-label="Patrocinadores">
+      <h2>Nuestros patrocinadores</h2>
+      <div class="logos">
+        <component :is="p.enlace ? 'a' : 'div'" v-for="p in patrocinadores" :key="p.id" class="logo" :href="p.enlace || undefined" :target="p.enlace ? '_blank' : undefined" :rel="p.enlace ? 'noopener sponsored' : undefined" :title="p.nombre">
+          <img :src="p.imagenUrl" :alt="p.nombre" loading="lazy" referrerpolicy="no-referrer" @error="ocultarPatrocinador(p.id)">
+        </component>
+      </div>
     </section>
 
     <footer class="footer">

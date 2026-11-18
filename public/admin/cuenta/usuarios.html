@@ -25,7 +25,7 @@
       <button class="btn primary" @click="abrirNuevo"><i class="fa-solid fa-user-plus"></i> Nuevo usuario</button>
     </div>
     <div class="card tabla-wrap">
-      <div v-if="s.cargando" class="spinner"></div>
+      <div v-if="s.cargando" class="esqueleto" role="status" aria-label="Cargando…"></div>
       <table v-else class="tabla">
         <thead><tr><th>Nombre</th><th class="opc">Correo</th><th>Rol</th><th>Estado</th></tr></thead>
         <tbody>

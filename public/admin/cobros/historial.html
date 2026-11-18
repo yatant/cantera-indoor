@@ -28,7 +28,7 @@
         <button class="btn sm" aria-label="Mes siguiente" :disabled="s.mes === actual" @click="moverMes(1)"><i class="fa-solid fa-chevron-right"></i></button>
       </div>
     </div>
-    <div v-if="s.lista === null" class="spinner"></div>
+    <div v-if="s.lista === null" class="esqueleto" role="status" aria-label="Cargando…"></div>
     <template v-else>
       <div class="grid2" style="margin-top:0;margin-bottom:16px">
         <div class="card panel"><div class="label">Cobrado</div><div class="kpi"><div class="valor" style="padding:0">{{ dinero(total) }}</div></div>

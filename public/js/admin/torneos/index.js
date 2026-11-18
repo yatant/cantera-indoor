@@ -1,5 +1,6 @@
 // Torneos (admin/torneos): lista de torneos de una cancha y editor (equipos y plantillas, horarios,
 // cobranza, liguilla). Igual que TorneosScreen/TorneoEditor de la app. Solo admin.
+import { confirmar } from '../comun/dialogo.js';
 import { crearPagina, guardado, guardar } from '../comun/marco.js';
 import {
     escucharTorneosActivos, escucharJugadores, crearJugador, torneosInactivos, crearTorneo, actualizarTorneo, eliminarTorneo,
@@ -61,15 +62,15 @@ crearPagina({
         // Avisar antes de salir con cambios sin guardar
         avisarAlSalir(() => hayCambios.value);
 
-        function abrir(t) {
-            if (hayCambios.value && !confirm('Tienes cambios sin guardar. ¿Descartarlos?')) return;
+        async function abrir(t) {
+            if (hayCambios.value && !await confirmar('Tienes cambios sin guardar. ¿Descartarlos?', { titulo: 'Cambios sin guardar', boton: 'Descartar', peligro: true })) return;
             const d = t ? draftDe(t) : draftDe({ cancha: s.cancha });
             s.draft = d; s.original = copia(d);
             s.cuotaInsc = centavosATexto(d.cuotas.inscripcionCent); s.cuotaArb = centavosATexto(d.cuotas.arbitrajeCent);
             scrollTo({ top: 0, behavior: 'smooth' });
         }
-        function cerrar() {
-            if (hayCambios.value && !confirm('Tienes cambios sin guardar. ¿Descartarlos?')) return;
+        async function cerrar() {
+            if (hayCambios.value && !await confirmar('Tienes cambios sin guardar. ¿Descartarlos?', { titulo: 'Cambios sin guardar', boton: 'Descartar', peligro: true })) return;
             s.draft = null; s.original = null;
         }
         const descartar = () => { s.draft = copia(s.original); s.cuotaInsc = centavosATexto(s.draft.cuotas.inscripcionCent); s.cuotaArb = centavosATexto(s.draft.cuotas.arbitrajeCent); };
@@ -103,9 +104,10 @@ crearPagina({
             }
             s.dialogo = null;
         }
-        function quitarEquipo(i) {
+        async function quitarEquipo(i) {
             const e = s.draft.equipos[i];
-            if (!confirm(`¿Quitar ${e.nombre}? Sus partidos jugados se conservan en el historial.`)) return;
+            if (!await confirmar('Sus partidos jugados se conservan en el historial.', { titulo: `¿Quitar ${e.nombre}?`, boton: 'Quitar', peligro: true })) return;
+            if (s.draft?.equipos[i] !== e) return;  // la lista cambió mientras se preguntaba
             s.draft.equipos.splice(i, 1);
             s.draft.renombres = Object.fromEntries(Object.entries(s.draft.renombres).filter(([, v]) => v !== e.nombre));
         }
@@ -190,7 +192,7 @@ crearPagina({
         }
         async function eliminar() {
             const d = s.draft;
-            if (!confirm(`¿Eliminar ${d.nombre}? Se borran sus equipos y partidos. No se puede deshacer.`)) return;
+            if (!await confirmar(`Se borran los equipos y partidos de ${d.nombre}. No se puede deshacer.`, { titulo: '¿Eliminar torneo?', boton: 'Eliminar', peligro: true })) return;
             try { await eliminarTorneo(d.id, d.nombre, usuario()); s.draft = null; s.original = null; avisar('Torneo eliminado'); }
             catch (e) { avisar('No se pudo eliminar: ' + msj(e), true); }
         }

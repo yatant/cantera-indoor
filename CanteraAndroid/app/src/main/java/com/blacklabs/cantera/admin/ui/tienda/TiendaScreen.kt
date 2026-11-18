@@ -12,6 +12,7 @@ import androidx.compose.material.icons.filled.Inventory
 import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.LocalShipping
 import androidx.compose.material.icons.filled.Storefront
+import androidx.compose.material.icons.filled.Store
 import androidx.compose.material.icons.filled.PointOfSale
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -47,6 +48,8 @@ enum class PestanaTienda(val label: String, val icon: ImageVector) {
     /** Compras a proveedores (suben el stock) y cuentas por pagar. */
     Compras("Compras", Icons.Default.LocalShipping),
     Proveedores("Proveedores", Icons.Default.Storefront),
+    /** Puntos de venta: cada uno con su stock y su caja; los productos se comparten. */
+    Puntos("Puntos", Icons.Default.Store),
 }
 
 /**
@@ -91,6 +94,7 @@ fun TiendaScreen(usuario: Usuario, onLogout: () -> Unit) {
             PestanaTienda.Inventario -> InventarioContenido(usuario, snackbar, mod)
             PestanaTienda.Compras -> ComprasContenido(usuario, snackbar, mod)
             PestanaTienda.Proveedores -> ProveedoresContenido(usuario, snackbar, mod)
+            PestanaTienda.Puntos -> PuntosContenido(usuario, snackbar, mod)
         }
     }
 }

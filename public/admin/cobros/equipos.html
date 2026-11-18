@@ -22,11 +22,11 @@
   <section>
     <div class="page-head"><div><h1>Cobros a equipos</h1><p>Inscripción y arbitraje por partido jugado, menos lo que han pagado.</p></div></div>
     <div v-if="!puedeCobrar()" class="card aviso-turno"><i class="fa-solid fa-circle-info"></i> Abre tu turno en Caja para poder cobrar.</div>
-    <div v-if="s.torneos === null" class="spinner"></div>
+    <div v-if="s.torneos === null" class="esqueleto" role="status" aria-label="Cargando…"></div>
     <div v-else-if="!s.torneos.length" class="card empty"><i class="fa-solid fa-people-group"></i><h3>No hay torneos activos</h3><p>Las cuotas se configuran en cada torneo (Torneos → editar → Cobranza y refuerzos).</p></div>
     <template v-else>
       <div class="chips" style="margin-bottom:16px"><button v-for="t in s.torneos" :key="t.id" :class="{ on: t.id === s.torneoId }" @click="s.torneoId = t.id">{{ t.nombre }} · {{ canchaDe(t.cancha).corto }}</button></div>
-      <div v-if="!estados" class="spinner"></div>
+      <div v-if="!estados" class="esqueleto" role="status" aria-label="Cargando…"></div>
       <div v-else-if="!cobra(torneo)" class="card empty"><i class="fa-solid fa-people-group"></i><h3>Este torneo no tiene cuotas</h3><p>{{ esAdmin() ? 'Ponlas en Torneos → ' + torneo.nombre + ' → Cobranza y refuerzos.' : 'Pídele al administrador que las configure.' }}</p></div>
       <template v-else>
         <div class="card panel" style="margin-bottom:16px">

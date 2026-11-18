@@ -1,6 +1,7 @@
 // Partidos · Marcador (admin/partidos/marcador?c=cancha&k=Lunes-20:00): goles, faltas, tarjetas, asistencia,
 // refuerzos, TV en vivo y finalizar con desempate y MVP. Reglas de MatchViewModel.kt: 3 faltas → amarilla,
-// 6 faltas → roja, 2 amarillas → roja. Admin y árbitro.
+// 6 faltas → roja, 2 amarillas → roja. Admin y árbitro. Los expulsados en el partido anterior de su equipo
+// llegan suspendidos (suspensiones.js): no se pueden marcar presentes salvo que un admin lo autorice.
 import { crearPagina } from '../comun/marco.js';
 import { jornadaRef, torneosRef, escucharJugadores, escucharTorneosActivos, crearJugador, registrarEnBitacora, getDoc, doc, coincide } from '../comun/liga.js';
 import { normalizarNombre, limpiarNombre } from '../comun/nombres.js';
@@ -8,6 +9,7 @@ import { obtenerIdSemana } from '../comun/horarios.js';
 import { canchaDe } from '../../public-index/canchas.js';
 import { isoDia } from '../tienda/resumen.js';
 import { elegibilidad, avisoTamano } from '../torneos/dominio.js';
+import { suspendidosPendientes, buscarSuspendido, motivoSuspension } from './suspensiones.js';
 import { guardarResultado, PartidoYaFinalizado, localEnVivo, publicarEnVivo, finalizarEnVivo } from './datos.js';
 
 const { reactive, computed } = Vue;
@@ -24,7 +26,7 @@ crearPagina({
         const semana = obtenerIdSemana();
         const s = reactive({
             cargando: true, error: '', partido: null, torneo: null, local: [], visitor: [], enVivo: false, guardando: false, terminado: false,
-            jugadores: [], historial: [], abierto: null, refuerzo: null, bloqueado: null, desempate: false, ganadorDesempate: null, empate: false, mvp: null,
+            jugadores: [], historial: [], abierto: null, refuerzo: null, bloqueado: null, suspendido: null, desempate: false, ganadorDesempate: null, empate: false, mvp: null,
         });
         let torneosActivos = [];
 
@@ -47,9 +49,15 @@ crearPagina({
                 const t = await buscarTorneo(p);
                 if (!t) throw new Error('No se encontró el torneo de este partido');
                 p.torneoId = t.id;
-                // Nadie cuenta como presente hasta que se marca (o anota o comete falta)
-                const plantilla = (n) => ((t.equipos || []).find(e => mismo(e.nombre, n))?.jugadores || [])
-                    .map(j => ({ nombre: nombreDe(j), jugadorId: j?.jugadorId || null, goles: 0, faltas: 0, amarillas: 0, rojas: 0, asistencia: false, refuerzo: false }));
+                // Nadie cuenta como presente hasta que se marca (o anota o comete falta).
+                // Los expulsados en el partido anterior del equipo llegan suspendidos.
+                const plantilla = (n) => {
+                    const expulsados = n ? suspendidosPendientes(t.games, n) : [];
+                    return ((t.equipos || []).find(e => mismo(e.nombre, n))?.jugadores || []).map(j => {
+                        const exp = buscarSuspendido(expulsados, j?.jugadorId || null, nombreDe(j));
+                        return { nombre: nombreDe(j), jugadorId: j?.jugadorId || null, goles: 0, faltas: 0, amarillas: 0, rojas: 0, asistencia: false, refuerzo: false, suspension: exp ? motivoSuspension(exp) : null };
+                    });
+                };
                 Object.assign(s, { partido: p, torneo: t, local: plantilla(p.local), visitor: plantilla(p.visitor), cargando: false, terminado: p.status === 'finalizado' });
                 localEnVivo(canchaId).then(l => { if (l && mismo(l, p.local)) s.enVivo = true; }).catch(() => {});
             } catch (e) { s.cargando = false; s.error = msj(e); }
@@ -70,7 +78,23 @@ crearPagina({
             const h = s.historial.pop(); if (!h) return;
             [s.local, s.visitor] = h; sincronizarTV();
         }
-        const cambiarStat = (lado, i, stat, d) => editar(lado, i, (j) => {
+        /** Un suspendido no se marca presente (ni sumando gol o falta): se pide la autorización del admin. */
+        function bloqueadoPorSuspension(lado, i) {
+            const j = s[lado][i];
+            if (!j || j.asistencia || !j.suspension) return false;
+            s.suspendido = { lado, i, nombre: j.nombre, motivo: j.suspension, texto: `${j.nombre} no puede jugar este partido (${j.suspension.replace('Suspendido: ', '')})` };
+            return true;
+        }
+        /** Solo admin: deja jugar al suspendido (queda presente) y lo registra en la bitácora. */
+        function forzarSuspendido() {
+            const b = s.suspendido; s.suspendido = null;
+            if (!b || !esAdmin()) return;
+            editar(b.lado, b.i, (j) => ({ ...j, suspension: null, asistencia: true }));
+            const equipo = b.lado === 'local' ? s.partido.local : s.partido.visitor;
+            registrarEnBitacora(usuario(), 'elegibilidad_forzada', `${s.torneo.nombre} · ${equipo}: ${b.nombre} jugó suspendido (${b.motivo.replace('Suspendido: ', '')})`, `torneos/${s.torneo.id}`).catch(() => {});
+        }
+        const cambiarStat = (lado, i, stat, d) => (d > 0 && bloqueadoPorSuspension(lado, i)) || sumarStat(lado, i, stat, d);
+        const sumarStat = (lado, i, stat, d) => editar(lado, i, (j) => {
             if (!j.asistencia && d > 0) j.asistencia = true;
             j[stat] = Math.max(0, j[stat] + d);
             if (stat === 'faltas') { if (j.faltas === 3 && j.amarillas < 1) j.amarillas = 1; if (j.faltas >= 6) j.rojas = 1; }
@@ -82,7 +106,7 @@ crearPagina({
             return j;
         });
         const quitarTarjeta = (lado, i, t) => editar(lado, i, (j) => { if (t === 'amarilla') j.amarillas = Math.max(0, j.amarillas - 1); else j.rojas = 0; return j; });
-        const toggleAsistencia = (lado, i) => editar(lado, i, (j) => (j.asistencia ? { ...j, asistencia: false, goles: 0, faltas: 0, amarillas: 0, rojas: 0 } : { ...j, asistencia: true }));
+        const toggleAsistencia = (lado, i) => bloqueadoPorSuspension(lado, i) || editar(lado, i, (j) => (j.asistencia ? { ...j, asistencia: false, goles: 0, faltas: 0, amarillas: 0, rojas: 0 } : { ...j, asistencia: true }));
 
         // ----- Refuerzos -----
         const abrirRefuerzo = (lado) => (s.refuerzo = { lado, busqueda: '', anio: '' });
@@ -158,7 +182,7 @@ crearPagina({
             const mvp = j?.asistencia ? { nombre: j.nombre, equipo: sel.lado === 'local' ? p.local : p.visitor, ...(j.jugadorId ? { jugadorId: j.jugadorId } : {}) } : null;
             s.guardando = true; s.mvp = null; clearTimeout(tvTimer);
             try {
-                const procesar = (l) => l.filter(x => x.asistencia || x.goles > 0).map(x => ({ nombre: x.nombre, ...(x.goles ? { goles: x.goles } : {}), ...(x.faltas ? { faltas: x.faltas } : {}), ...(x.jugadorId ? { jugadorId: x.jugadorId } : {}) }));
+                const procesar = (l) => l.filter(x => x.asistencia || x.goles > 0).map(x => ({ nombre: x.nombre, ...(x.goles ? { goles: x.goles } : {}), ...(x.faltas ? { faltas: x.faltas } : {}), ...(x.rojas ? { rojas: x.rojas } : {}), ...(x.jugadorId ? { jugadorId: x.jugadorId } : {}) }));
                 const game = { timestamp: new Date().toISOString(), local: { nombre: p.local, jugadores: procesar(s.local) }, visitor: { nombre: p.visitor, jugadores: procesar(s.visitor) }, ...(des ? { ganadorShootouts: des } : {}), ...(mvp ? { mvp } : {}), ...(empate ? { empateDesempate: true } : {}) };
                 const stats = {};
                 for (const x of [...s.local, ...s.visitor]) if (x.asistencia && x.jugadorId) stats[x.jugadorId] = { partidos: 1, goles: x.goles, faltas: x.faltas };
@@ -187,7 +211,7 @@ crearPagina({
 
         return {
             s, canchaId, goles, faltas, presentes, cambiarStat, agregarTarjeta, quitarTarjeta, toggleAsistencia, deshacer,
-            abrirRefuerzo, resultados, ocupados, agregarRefuerzo, crearRefuerzo, forzarRefuerzo, esAdmin, iniciarTV,
+            abrirRefuerzo, resultados, ocupados, agregarRefuerzo, crearRefuerzo, forzarRefuerzo, forzarSuspendido, esAdmin, iniciarTV,
             empezarFinalizar, elegirDesempate, empatarDesempate, enLiguilla, finalizar, abrirJugador, jugadorAbierto, desempateTexto, canchaDe,
         };
     },

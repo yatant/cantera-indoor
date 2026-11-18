@@ -61,6 +61,8 @@ crearPagina({
             const a = actual.value, b = anterior.value;
             const ticket = (r) => (r.numTickets ? r.ventasCent / r.numTickets : 0);
             const ganancia = (r) => (r.ventasCent || 0) - (r.costoCent || 0);
+            // Cortesías: lo regalado con PIN de admin, a costo (igual que EstadisticasPos.kt)
+            const cort = a.cortesias?.tickets > 0 ? a.cortesias : null;
             return [
                 { label: 'Ventas', valor: dinero(a.ventasCent), vs: variacion(a.ventasCent || 0, b.ventasCent || 0) },
                 { label: 'Tickets', valor: (a.numTickets || 0).toLocaleString('es-MX'), vs: variacion(a.numTickets || 0, b.numTickets || 0) },
@@ -74,9 +76,13 @@ crearPagina({
                     label: 'Cancelaciones', valor: (a.cancelaciones?.tickets || 0).toLocaleString('es-MX'),
                     nota: a.cancelaciones?.cent ? dinero(a.cancelaciones.cent) : '', sinVs: true,
                 },
+                ...(cort ? [{ label: 'Cortesías', valor: dinero(cort.costoCent), nota: `${cort.unidades} pzas a costo · valían ${dinero(cort.valorCent)}`, sinVs: true }] : []),
                 ...(s.stats.gastos ? [
                     { label: 'Gastos', valor: dinero(s.stats.gastos.totalCent), nota: 'Sueldos, renta, compras…', sinVs: true },
-                    { label: 'Ganancia real', valor: dinero(ganancia(a) - s.stats.gastos.totalCent), nota: 'Ventas − costo − gastos', sinVs: true },
+                    {
+                        label: 'Ganancia real', valor: dinero(ganancia(a) - s.stats.gastos.totalCent - (cort?.costoCent || 0)),
+                        nota: cort ? 'Ventas − costo − gastos − cortesías' : 'Ventas − costo − gastos', sinVs: true,
+                    },
                 ] : []),
             ];
         });
@@ -170,10 +176,12 @@ crearPagina({
         const metodos = computed(() => reparto(actual.value.metodos, METODOS));
         const categorias = computed(() => reparto(actual.value.categorias));
         const cajeros = computed(() => reparto(actual.value.cajeros));
+        const puntos = computed(() => reparto(actual.value.puntos));
+        const cortesiasPor = computed(() => reparto(actual.value.cortesiasPor));
 
         return {
-            s, per, mover, esActual, kpis, serie, calor, productosTop, sinVentas, metodos, categorias, cajeros, actual,
-            dinero, pct, irAHoy: () => (s.stats.fecha = hoy),
+            s, per, mover, esActual, kpis, serie, calor, productosTop, sinVentas, metodos, categorias, cajeros, puntos, cortesiasPor, actual,
+            dinero, pct, irAHoy: () => (s.stats.fecha = hoy), cargarStats,
         };
     },
 });

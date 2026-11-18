@@ -26,7 +26,8 @@ export const ACCIONES = {
     pago_escuela_quitado: 'Pago de escuelita quitado', usuario_modificado: 'Usuario modificado',
     elegibilidad_forzada: 'Jugador autorizado fuera de regla', torneo_eliminado: 'Torneo eliminado',
     torneo_archivado: 'Torneo archivado', jugador_editado: 'Jugador editado', cuotas_cambiadas: 'Cuotas del torneo cambiadas',
-    resumen_recalculado: 'Resumen recalculado',
+    resumen_recalculado: 'Resumen recalculado', compra_cancelada: 'Compra cancelada', pago_proveedor_cancelado: 'Pago a proveedor cancelado',
+    cortesia: 'Cortesía (sin cobrar)', pin_cortesia: 'PIN de cortesías',
 };
 
 const usuariosRef = collection(db, 'usuarios');

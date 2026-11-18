@@ -5,6 +5,7 @@
 | **Cobros → Equipos**: estado de cuenta y cobro de inscripción/arbitraje | App, sección **Cobros** (`ui/cobros/EquiposCobros.kt`) | Cajero y admin |
 | **Cobros → Rentas**: apartar, cambiar, cancelar y cobrar rentas de cancha | App, **Cobros → Rentas** (`ui/cobros/RentasCobros.kt`) | Cajero y admin |
 | **Cobros → Pádel**: apartar y liberar horas de las canchas de pádel Negra y Azul; horario y precio | App, **Cobros → Pádel** (`ui/cobros/PadelCobros.kt`) y web `/admin/cobros/padel` | Solo admin |
+| **Cobros → Ocupación**: horas usadas de cada cancha contra su horario, por día de la semana, e ingresos de rentas y pádel | App, **Cobros → Ocupación** (`ui/cobros/OcupacionCobros.kt`) y web `/admin/cobros/ocupacion` | Solo admin |
 | **Cobros → Historial**: cobros del mes, recibos y cancelación | App, **Cobros → Historial** | Cajero (solo ve) y admin (cancela) |
 | **Cuotas y fecha límite de refuerzos** de cada torneo | App, **Torneos → editar → Cobranza y refuerzos** (`ui/torneos/TorneoCobranza.kt`) | Admin |
 | **Estado de resultados** del mes | App y web, **Tienda → Resultados** (`ui/tienda/ResultadosScreen.kt`, `/admin/tienda/resultados`) | Admin |
@@ -45,6 +46,18 @@ Dos canchas de pádel, **Negra** (`negra`) y **Azul** (`azul`), con rentas de **
 - **Cancelar** quita la entrada del mapa (la hora queda libre) y deja `padel_cancelado` en la bitácora con nombre, teléfono, cancha y hora.
 - Por ahora el pádel **no genera cobros** ni entra al corte de caja o a Resultados: el precio queda guardado en cada apartado como referencia.
 - Reglas: solo el admin lee y escribe; el id del documento debe ser un mes válido igual al campo `mes`, y nadie borra el documento del mes.
+
+## Ocupación de canchas (solo admin)
+
+Cuántas horas se usó cada cancha en un mes contra las de su horario. Lógica pura espejo: `domain/OcupacionCanchas.kt` ↔ `public/js/admin/cobros/ocupacion-calc.js` (pruebas `OcupacionCanchasTest.kt` ↔ `scripts/ocupacion.test.mjs`).
+
+- **Horario de fútbol** (lunes a sábado): del primer horario de juego del día al último + 50 min (`Horarios.esquema`). El domingo no hay horario.
+- **Horario de pádel:** el de `padel_config/general`, en horas completas (de 08:00 a 22:30 cuenta hasta las 22:00).
+- **Ocupado:** la unión de los partidos de la jornada publicada que tienen rival (cada uno hasta el siguiente horario, igual que `AgendaRentas`), las rentas apartadas y los apartados de pádel. Lo que cae fuera del horario (rentas tempranas o en domingo) se muestra aparte como **fuera de horario** y no sube el porcentaje.
+- **Periodo:** el mes completo, o hasta hoy si es el mes en curso. Hay tabla por día de la semana (lunes a domingo).
+- **Ingresos:** el `precioCent` de cada renta y apartado de pádel, y lo que dejó cada hora rentada. La liga **no** se convierte a dinero aquí (se cobra por equipo): para eso está Resultados.
+- **Costo por mes consultado:** 1 lectura por semana y cancha de fútbol (~5 × 3), la consulta de rentas del mes y 2 del pádel. Se lee una vez al abrir o cambiar de mes; no se queda escuchando. No lee cobros ni torneos.
+- Las jornadas de hace más de 8 semanas se borran al archivar torneos (`limpiarJornadasViejas`), así que en meses viejos la liga puede salir en cero.
 
 ## Cobros (`cobros/{id}`)
 
@@ -100,6 +113,16 @@ Aplica en el editor de plantillas y en los refuerzos del marcador. El **árbitro
 
 > Las reglas de Firestore no validan la elegibilidad (las plantillas son listas dentro del torneo): es control de la app + registro en bitácora.
 
+### Suspensión por tarjeta roja
+
+`domain/Suspensiones.kt` / `public/js/admin/partidos/suspensiones.js` (pruebas en `SuspensionesTest` y `scripts/suspensiones.test.mjs`). El expulsado **no puede jugar el siguiente partido de su equipo en el torneo**:
+
+- Al finalizar, el marcador guarda `rojas: 1` en el jugador del partido (`games[].local/visitor.jugadores[]`).
+- Al abrir un partido se mira el **último partido del equipo** en el torneo: quien tenga roja ahí llega *suspendido*. En cuanto el equipo juega otro partido, ya cumplió.
+- Partidos guardados antes del campo `rojas`: cuenta como roja llegar a 6 faltas (la regla automática).
+- Solo rojas (las amarillas no se acumulan) y no pasan de un torneo a otro.
+- El marcador no deja marcarlo presente (ni sumarle gol o falta). El **admin** puede autorizarlo y queda en la bitácora (`elegibilidad_forzada`, "jugó suspendido").
+
 ## Bitácora (`bitacora/{id}`)
 
 Campos exactos: `fecha` (servidor), `uid`, `nombre`, `accion`, `detalle`, `ref`. Cualquier usuario activo escribe a su nombre; **solo el admin la lee; nadie la edita ni la borra.** Se escribe en el mismo batch o transacción que la acción cuando se puede.
@@ -116,6 +139,8 @@ Campos exactos: `fecha` (servidor), `uid`, `nombre`, `accion`, `detalle`, `ref`.
 | `cuotas_cambiadas` | Cambiar inscripción o arbitraje de un torneo |
 | `elegibilidad_forzada` | El admin autoriza a un jugador fuera de regla |
 | `torneo_eliminado` | Eliminar un torneo |
+| `cortesia` | Un producto sale sin cobrarse con el PIN de un admin (caja, app y web): piezas, costo, quién autorizó y motivo |
+| `pin_cortesia` | Un admin crea, cambia o quita su PIN de cortesías, o quita el de otro |
 
 Los textos están en `AccionBitacora` (`data/Bitacora.kt`) y en `bitacora()` de `public/js/admin/comun/firebase.js` (y `ACCIONES` en `public/js/admin/cuenta/datos.js`): si agregas una acción, agrégala en los dos lados.
 
