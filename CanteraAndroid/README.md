@@ -60,6 +60,13 @@ app/src/main/java/com/blacklabs/cantera/admin/
 
 Cada pantalla tiene su `ViewModel` (estado + acciones) y su `Screen` (solo UI). Los textos están directamente en los composables para encontrarlos fácil.
 
+## Fluidez
+
+- **Perfil de arranque** (`app/src/main/baseline-prof.txt` + `androidx.profileinstaller`): Android compila por adelantado el código de la app al instalarla, aunque el APK no venga de Play. Las reglas usan comodines por paquete. Para un perfil medido en un teléfono real habría que agregar un módulo `:baselineprofile` con Macrobenchmark y correrlo en un dispositivo; por ahora no hace falta.
+- **Listas:** todo `items(...)` lleva `key` y, si los elementos cambian (carrito, catálogo, cobros…), `Modifier.animateItem()` para que entren y salgan con animación.
+- **Cargas:** `LoadingBox` muestra un esqueleto (tarjetas que laten) en vez de la ruedita; `esqueleto = false` para cargas que no son una lista (la sesión).
+- **Deslizar para refrescar:** `RefrescarAlDeslizar` (`ui/components/Refrescar.kt`) solo en pantallas que leen una vez (Estadísticas, Ventas, Resultados, Ocupación). Las que escuchan Firestore en vivo no lo necesitan. En la web es el botón «Actualizar» de esas páginas.
+
 ## Firebase
 
 El marcador en vivo se publica en Firestore `en_vivo/partido` (lo leen `public/tv.html` y el banner "En vivo" de la web). Antes usaba Realtime Database (`live_match`), que llegó a quedar desactivada por Firebase y dejaba la TV sin señal.

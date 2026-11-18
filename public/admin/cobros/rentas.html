@@ -34,7 +34,7 @@
       <button class="btn sm" aria-label="Semana siguiente" @click="moverSemana(1)"><i class="fa-solid fa-chevron-right"></i></button>
       <span class="titulo">{{ etiquetaSemana }}</span>
     </div>
-    <div v-if="s.rentas === null" class="spinner"></div>
+    <div v-if="s.rentas === null" class="esqueleto" role="status" aria-label="Cargando…"></div>
     <div v-else-if="!s.rentas.length" class="card empty"><i class="fa-solid fa-calendar-check"></i><h3>Sin rentas esta semana</h3><p>Aparta una con «Apartar renta». Avisa si choca con un partido de liga o con otra renta.</p></div>
     <template v-else>
       <template v-for="d in porDia" :key="d.dia">

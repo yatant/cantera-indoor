@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -47,6 +48,7 @@ import com.blacklabs.cantera.admin.domain.OcupacionCanchas
 import com.blacklabs.cantera.admin.ui.components.EmptyState
 import com.blacklabs.cantera.admin.ui.components.LoadingBox
 import com.blacklabs.cantera.admin.ui.components.NavegadorPeriodo
+import com.blacklabs.cantera.admin.ui.components.RefrescarAlDeslizar
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -65,6 +67,7 @@ data class OcupacionUiState(
     val dias: List<String> = emptyList(),
     val resultado: OcupacionCanchas.Resultado? = null,
     val error: String? = null,
+    val cargando: Boolean = false,
 ) {
     val esMesActual get() = mes == YearMonth.now()
 }
@@ -87,7 +90,7 @@ class OcupacionViewModel(
     fun moverMes(paso: Long) {
         val nuevo = _state.value.mes.plusMonths(paso)
         if (nuevo.isAfter(YearMonth.now())) return
-        _state.update { it.copy(mes = nuevo) }
+        _state.update { it.copy(mes = nuevo, resultado = null) }
         cargar()
     }
 
@@ -95,7 +98,8 @@ class OcupacionViewModel(
         carga?.cancel()
         val mes = _state.value.mes
         val dias = OcupacionCanchas.diasDelPeriodo(mes, LocalDate.now())
-        _state.update { it.copy(resultado = null, error = null) }
+        // Lo calculado se queda en pantalla mientras se recalcula (deslizar para refrescar)
+        _state.update { it.copy(error = null, cargando = true) }
         carga = viewModelScope.launch {
             runCatching {
                 val domingos = OcupacionCanchas.domingosDe(dias)
@@ -123,8 +127,8 @@ class OcupacionViewModel(
                     ),
                 )
             }
-                .onSuccess { r -> _state.update { if (it.mes == mes) it.copy(resultado = r, dias = dias) else it } }
-                .onFailure { e -> _state.update { if (it.mes == mes) it.copy(error = mensajeDeError(e)) else it } }
+                .onSuccess { r -> _state.update { if (it.mes == mes) it.copy(resultado = r, dias = dias, cargando = false) else it } }
+                .onFailure { e -> _state.update { if (it.mes == mes) it.copy(error = mensajeDeError(e), cargando = false) else it } }
         }
     }
 }
@@ -144,58 +148,60 @@ private fun textoPct(p: Int?) = p?.let { "$it%" } ?: "—"
 internal fun OcupacionContenido(modifier: Modifier = Modifier, vm: OcupacionViewModel = viewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     val r = state.resultado
-    LazyColumn(
-        modifier = modifier,
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        item {
-            NavegadorPeriodo(
-                etiqueta = state.mes.format(DateTimeFormatter.ofPattern("MMMM yyyy", ES_OCUPACION)).replaceFirstChar { it.uppercase() },
-                onAnterior = { vm.moverMes(-1) },
-                onSiguiente = { vm.moverMes(1) },
-                siguienteHabilitado = !state.esMesActual,
-                descripcionAnterior = "Mes anterior",
-                descripcionSiguiente = "Mes siguiente",
-                modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth(),
-            )
-        }
-        when {
-            state.error != null -> item {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    EmptyState(Icons.Default.ErrorOutline, "No se pudo calcular", subtitle = state.error)
-                    Button(onClick = { vm.cargar() }) { Text("Reintentar") }
-                }
+    RefrescarAlDeslizar(state.cargando, { vm.cargar() }, modifier) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            item {
+                NavegadorPeriodo(
+                    etiqueta = state.mes.format(DateTimeFormatter.ofPattern("MMMM yyyy", ES_OCUPACION)).replaceFirstChar { it.uppercase() },
+                    onAnterior = { vm.moverMes(-1) },
+                    onSiguiente = { vm.moverMes(1) },
+                    siguienteHabilitado = !state.esMesActual,
+                    descripcionAnterior = "Mes anterior",
+                    descripcionSiguiente = "Mes siguiente",
+                    modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth(),
+                )
             }
-            r == null -> item { LoadingBox(Modifier.padding(32.dp), "Calculando ocupación…") }
-            else -> {
-                item {
-                    ElevatedCard(Modifier.widthIn(max = 720.dp).fillMaxWidth()) {
-                        Column(Modifier.padding(16.dp)) {
-                            val f = DateTimeFormatter.ofPattern("d MMM", ES_OCUPACION)
-                            val rango = if (state.dias.isEmpty()) "" else
-                                "${LocalDate.parse(state.dias.first()).format(f)} al ${LocalDate.parse(state.dias.last()).format(f)}".replace(".", "")
-                            Text("Ocupación · $rango", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(textoPct(r.total.pct), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
-                            Text("${horas(r.total.ocupadoMin)} de ${horas(r.total.horarioMin)} de horario", style = MaterialTheme.typography.bodySmall)
-                            Text(
-                                "Rentas y pádel: ${dinero(r.total.ingresosCent)} (precio acordado de lo apartado)",
-                                style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp),
-                            )
-                        }
+            when {
+                state.error != null -> item {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        EmptyState(Icons.Default.ErrorOutline, "No se pudo calcular", subtitle = state.error)
+                        Button(onClick = { vm.cargar() }) { Text("Reintentar") }
                     }
                 }
-                item { Titulo("Por cancha") }
-                items(r.canchas, key = { it.id }) { c -> FilaCancha(c) }
-                item { Titulo("Por día de la semana") }
-                item { TablaDias(r.canchas) }
-                item {
-                    Text(
-                        "Horario de fútbol: del primer al último horario de juego de cada día (lunes a sábado). Pádel: el horario de Cobros → Pádel. «Fuera de horario» son rentas antes o después del horario o en domingo. Ingresos: el precio de cada renta y apartado de pádel (la liga se cobra por equipo; ve Tienda → Resultados). Las jornadas de hace más de 8 semanas se borran, así que en meses viejos la liga puede salir en cero.",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.widthIn(max = 720.dp),
-                    )
+                r == null -> item { LoadingBox(Modifier.padding(32.dp), "Calculando ocupación…") }
+                else -> {
+                    item {
+                        ElevatedCard(Modifier.widthIn(max = 720.dp).fillMaxWidth()) {
+                            Column(Modifier.padding(16.dp)) {
+                                val f = DateTimeFormatter.ofPattern("d MMM", ES_OCUPACION)
+                                val rango = if (state.dias.isEmpty()) "" else
+                                    "${LocalDate.parse(state.dias.first()).format(f)} al ${LocalDate.parse(state.dias.last()).format(f)}".replace(".", "")
+                                Text("Ocupación · $rango", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(textoPct(r.total.pct), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
+                                Text("${horas(r.total.ocupadoMin)} de ${horas(r.total.horarioMin)} de horario", style = MaterialTheme.typography.bodySmall)
+                                Text(
+                                    "Rentas y pádel: ${dinero(r.total.ingresosCent)} (precio acordado de lo apartado)",
+                                    style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp),
+                                )
+                            }
+                        }
+                    }
+                    item { Titulo("Por cancha") }
+                    items(r.canchas, key = { it.id }) { c -> FilaCancha(c) }
+                    item { Titulo("Por día de la semana") }
+                    item { TablaDias(r.canchas) }
+                    item {
+                        Text(
+                            "Horario de fútbol: del primer al último horario de juego de cada día (lunes a sábado). Pádel: el horario de Cobros → Pádel. «Fuera de horario» son rentas antes o después del horario o en domingo. Ingresos: el precio de cada renta y apartado de pádel (la liga se cobra por equipo; ve Tienda → Resultados). Las jornadas de hace más de 8 semanas se borran, así que en meses viejos la liga puede salir en cero.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.widthIn(max = 720.dp),
+                        )
+                    }
                 }
             }
         }

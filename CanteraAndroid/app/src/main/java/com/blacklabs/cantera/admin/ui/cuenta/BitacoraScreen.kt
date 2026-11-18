@@ -2,6 +2,7 @@ package com.blacklabs.cantera.admin.ui.cuenta
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -96,7 +97,7 @@ fun BitacoraDialog(onDismiss: () -> Unit, vm: BitacoraViewModel = viewModel()) {
                 when {
                     lista == null -> item { LoadingBox(Modifier.padding(32.dp), "Cargando bitácora…") }
                     lista.isEmpty() -> item { EmptyState(Icons.Default.Policy, "Sin movimientos registrados") }
-                    else -> items(lista.filter { filtro == null || it.accion == filtro }, key = { it.id }) { e -> EntradaCard(e) }
+                    else -> items(lista.filter { filtro == null || it.accion == filtro }, key = { it.id }) { e -> Box(Modifier.animateItem()) { EntradaCard(e) } }
                 }
             }
         }

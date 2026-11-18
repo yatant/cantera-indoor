@@ -29,7 +29,7 @@
       <span>Sobrantes: <b class="estado-corte sobra">{{ dinero(totalesCortes.sobrante) }}</b></span>
     </div>
     <div class="card tabla-wrap">
-      <div v-if="s.cortes.cargando" class="spinner"></div>
+      <div v-if="s.cortes.cargando" class="esqueleto" role="status" aria-label="Cargando…"></div>
       <div v-else-if="!s.cortes.lista.length" class="empty"><i class="fa-solid fa-calculator"></i><h3>Aún no hay turnos</h3><p>Cada cajero abre su turno en la Caja de la app y al terminar hace el corte.</p></div>
       <table v-else class="tabla">
         <thead><tr><th>Turno</th><th>Cajero</th><th class="r opc">Fondo</th><th class="r opc">Ventas</th><th class="r opc">Salidas</th><th class="r">Debía haber</th><th class="r">Contado</th><th class="r">Resultado</th></tr></thead>

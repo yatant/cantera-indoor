@@ -124,7 +124,7 @@ fun GastosContenido(
                 }
                 else -> {
                     item { ResumenMes(state) }
-                    items(lista, key = { it.id }) { g -> GastoCard(g, onCancelar = { vm.limpiarError(); cancelar = g }) }
+                    items(lista, key = { it.id }) { g -> Box(Modifier.animateItem()) { GastoCard(g, onCancelar = { vm.limpiarError(); cancelar = g }) } }
                 }
             }
         }

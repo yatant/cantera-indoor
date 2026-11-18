@@ -135,7 +135,7 @@ fun ComprasContenido(
                             modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth(),
                         )
                     }
-                    items(lista, key = { it.id }) { c -> CompraCard(c, onClick = { detalleId = c.id; vm.cargarPagos(c.id) }) }
+                    items(lista, key = { it.id }) { c -> Box(Modifier.animateItem()) { CompraCard(c, onClick = { detalleId = c.id; vm.cargarPagos(c.id) }) } }
                 }
             }
         }

@@ -1,5 +1,6 @@
 // Jornada (admin/jornada): tablero de la semana de una cancha. Se edita en el navegador y se publica
 // con un botón (jornadas_semanales/{semana}). Igual que JornadaScreen/JornadaViewModel de la app. Solo admin.
+import { confirmar } from '../comun/dialogo.js';
 import { crearPagina, guardado, guardar } from '../comun/marco.js';
 import { escucharTorneosActivos, jornadaRef, onSnapshot, setDoc, escucharLigados, guardarGrupoLigado, borrarGrupoLigado } from '../comun/liga.js';
 import { DIAS, ESQUEMA, slotKey, diaDeSlot, horaDeSlot, obtenerIdSemana } from '../comun/horarios.js';
@@ -60,9 +61,9 @@ crearPagina({
             s.remotos = {}; s.locales = {};
             if (activa) { escucharJornada(); escucharOtras(); }
         });
-        function cambiarCancha(c) {
+        async function cambiarCancha(c) {
             if (c === s.cancha) return;
-            if (hayCambios.value && !confirm('Hay cambios sin publicar en esta cancha. ¿Descartarlos?')) return;
+            if (hayCambios.value && !await confirmar('Hay cambios sin publicar en esta cancha. ¿Descartarlos?', { titulo: 'Cambios sin guardar', boton: 'Descartar', peligro: true })) return;
             s.cancha = c;
         }
         avisarAlSalir(() => hayCambios.value);
@@ -113,7 +114,7 @@ crearPagina({
             catch (e) { avisar('No se pudo guardar: ' + msj(e), true); }
         }
         async function borrarGrupo(g) {
-            if (!confirm(`¿Quitar «${g.nombre}»? Estos equipos dejarán de estar ligados: ${textoMiembros(g.miembros)}.`)) return;
+            if (!await confirmar(`Estos equipos dejarán de estar ligados: ${textoMiembros(g.miembros)}.`, { titulo: `¿Quitar «${g.nombre}»?`, boton: 'Quitar', peligro: true })) return;
             try { await borrarGrupoLigado(g.id); avisar(`Se quitó «${g.nombre}»`); }
             catch (e) { avisar('No se pudo quitar: ' + msj(e), true); }
         }
@@ -152,9 +153,10 @@ crearPagina({
             s.locales = n; s.editar = null;
             if (emp.length) avisar(`Ojo: ${textoEmpalmes(emp)}.`, true);
         }
-        function quitarSlot() {
+        async function quitarSlot() {
             const e = s.editar;
-            if (e.finalizado && !confirm('Este partido ya se jugó. ¿Quitarlo del tablero? Su resultado se queda en el torneo.')) return;
+            if (e.finalizado && !await confirmar('Este partido ya se jugó. Su resultado se queda en el torneo.', { titulo: '¿Quitarlo del tablero?', boton: 'Quitar', peligro: true })) return;
+            if (s.editar !== e) return;
             const n = { ...s.locales }; delete n[e.k]; s.locales = n; s.editar = null;
         }
 
@@ -171,12 +173,14 @@ crearPagina({
                 + (conRenta ? ` Se saltaron ${conRenta} horarios con renta.` : '')
                 + (Object.keys(bloqueos).length && r.agregados > 0 ? ' Sin empalmes con otras canchas.' : '') + (r.agregados > 0 ? ' Revisa y publica.' : ''));
         }
-        const limpiar = () => { if (confirm('¿Quitar todos los partidos del tablero? No se publica hasta que pulses Publicar.')) s.locales = {}; };
+        const limpiar = async () => {
+            if (await confirmar('Se quitan todos los partidos del tablero. No se publica hasta que pulses Publicar.', { titulo: '¿Limpiar tablero?', boton: 'Limpiar', peligro: true })) s.locales = {};
+        };
         const descartar = () => (s.locales = JSON.parse(JSON.stringify(s.remotos)));
         async function publicar() {
             const emp = Object.entries(choquesLigados.value);
-            if (emp.length && !confirm(`${emp.length === 1 ? '1 partido se empalma' : emp.length + ' partidos se empalman'} con equipos ligados de otra cancha:\n`
-                + emp.map(([k, l]) => `• ${k.replace('-', ' ')}: ${textoEmpalmes(l)}`).join('\n') + '\n\n¿Publicar de todos modos?')) return;
+            if (emp.length && !await confirmar(`${emp.length === 1 ? '1 partido se empalma' : emp.length + ' partidos se empalman'} con equipos ligados de otra cancha:\n`
+                + emp.map(([k, l]) => `• ${k.replace('-', ' ')}: ${textoEmpalmes(l)}`).join('\n'), { titulo: '¿Publicar con choques?', boton: 'Publicar de todos modos' })) return;
             s.publicando = true;
             try {
                 await setDoc(jornadaRef(semana, s.cancha), { partidos: aFirestore(s.locales), ultimaActualizacion: new Date().toISOString() });

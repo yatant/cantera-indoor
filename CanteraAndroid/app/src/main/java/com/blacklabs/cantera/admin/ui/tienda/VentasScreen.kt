@@ -1,6 +1,7 @@
 package com.blacklabs.cantera.admin.ui.tienda
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -9,6 +10,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -49,6 +52,7 @@ import com.blacklabs.cantera.admin.ui.components.EmptyState
 import com.blacklabs.cantera.admin.ui.components.LoadingBox
 import com.blacklabs.cantera.admin.ui.components.MaxWidth
 import com.blacklabs.cantera.admin.ui.components.Pill
+import com.blacklabs.cantera.admin.ui.components.RefrescarAlDeslizar
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -96,27 +100,32 @@ fun VentasContenido(
                     modifier = Modifier.padding(horizontal = 20.dp),
                 )
             }
-            when {
-                state.cargando && state.ventas.isEmpty() -> LoadingBox(message = "Cargando ventas…")
-                state.ventas.isEmpty() -> EmptyState(Icons.AutoMirrored.Filled.ReceiptLong, "Sin ventas este día")
-                else -> LazyColumn(
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    items(state.ventas, key = { it.id }) { v ->
-                        VentaCard(
-                            v, abierta = abierta == v.id,
-                            onClick = { abierta = if (abierta == v.id) null else v.id },
-                            onCancelar = { vm.limpiarError(); cancelar = v },
-                        )
+            RefrescarAlDeslizar(state.cargando, { vm.cargar() }, Modifier.fillMaxSize()) {
+                when {
+                    state.cargando && state.ventas.isEmpty() -> LoadingBox(message = "Cargando ventas…")
+                    // Desplazable para que también aquí se pueda deslizar para refrescar
+                    state.ventas.isEmpty() -> Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                        EmptyState(Icons.AutoMirrored.Filled.ReceiptLong, "Sin ventas este día")
                     }
-                    if (state.hayMas) item {
-                        OutlinedButton(onClick = { vm.cargar(mas = true) }, enabled = !state.cargando, modifier = Modifier.fillMaxWidth()) {
-                            Text(if (state.cargando) "Cargando…" else "Cargar más")
+                    else -> LazyColumn(
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        items(state.ventas, key = { it.id }) { v -> Box(Modifier.animateItem()) {
+                            VentaCard(
+                                v, abierta = abierta == v.id,
+                                onClick = { abierta = if (abierta == v.id) null else v.id },
+                                onCancelar = { vm.limpiarError(); cancelar = v },
+                            )
+                        } }
+                        if (state.hayMas) item {
+                            OutlinedButton(onClick = { vm.cargar(mas = true) }, enabled = !state.cargando, modifier = Modifier.fillMaxWidth()) {
+                                Text(if (state.cargando) "Cargando…" else "Cargar más")
+                            }
                         }
+                        if (state.cargando) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
                     }
-                    if (state.cargando) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
                 }
             }
         }

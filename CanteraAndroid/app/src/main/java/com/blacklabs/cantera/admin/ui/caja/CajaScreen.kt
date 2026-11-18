@@ -1,6 +1,7 @@
 package com.blacklabs.cantera.admin.ui.caja
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -297,7 +298,7 @@ private fun Catalogo(
                 } else {
                     item { ChipFiltro(selected = categoria == null, onClick = { onCategoria(null) }, label = { Text("Todos") }) }
                 }
-                items(state.categorias) { c ->
+                items(state.categorias, key = { it }) { c ->
                     ChipFiltro(selected = categoria == c, onClick = { onCategoria(if (categoria == c) null else c) }, label = { Text(c) })
                 }
             }
@@ -316,7 +317,7 @@ private fun Catalogo(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
-                items(lista, key = { it.id }) { p -> ProductoCard(p, onClick = { onAgregar(p) }) }
+                items(lista, key = { it.id }) { p -> Box(Modifier.animateItem()) { ProductoCard(p, onClick = { onAgregar(p) }) } }
             }
         }
     }
@@ -376,7 +377,7 @@ private fun PanelCarrito(
             EmptyState(Icons.Default.ShoppingCart, "Ticket vacío", Modifier.weight(1f), subtitle = "Toca un producto o escanea su código.")
         } else {
             LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(vertical = 4.dp)) {
-                items(state.carrito, key = { it.producto.id }) { l ->
+                items(state.carrito, key = { it.producto.id }) { l -> Box(Modifier.animateItem()) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(l.producto.nombre, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -396,7 +397,7 @@ private fun PanelCarrito(
                             modifier = Modifier.width(88.dp),
                         )
                     }
-                }
+                } }
             }
         }
         HorizontalDivider()

@@ -28,7 +28,7 @@
       <button :class="{ on: !s.filtro }" @click="s.filtro = ''">Todo</button>
       <button v-for="a in presentes" :key="a" :class="{ on: s.filtro === a }" @click="s.filtro = a">{{ etiqueta(a) }}</button>
     </div>
-    <div v-if="s.cargando" class="spinner"></div>
+    <div v-if="s.cargando" class="esqueleto" role="status" aria-label="Cargando…"></div>
     <div v-else-if="!filtradas.length" class="card empty"><i class="fa-solid fa-list-check"></i><h3>Sin entradas</h3></div>
     <div v-else class="card">
       <div v-for="e in filtradas" :key="e.id" class="entrada">

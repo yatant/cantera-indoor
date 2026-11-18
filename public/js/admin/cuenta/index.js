@@ -1,5 +1,6 @@
 // Cuenta · Mi cuenta (admin/cuenta): nombre, contraseña y cerrar sesión. La ven todos los roles.
 // Los admins además crean su PIN de cortesías (igual que CuentaScreen/PinCortesiaDialog en la app).
+import { confirmar } from '../comun/dialogo.js';
 import { crearPagina } from '../comun/marco.js';
 import { salir } from '../comun/firebase.js';
 import { ROLES, PASSWORD_MINIMO, cambiarMiNombre, cambiarPassword, enviarRestablecer } from './datos.js';
@@ -31,7 +32,8 @@ crearPagina({
         }
         async function quitar(p) {
             const mio = p.id === usuario().uid;
-            if (!confirm(mio ? '¿Quitar tu PIN? Ya no podrás autorizar cortesías hasta crear otro.' : `¿Quitar el PIN de ${p.nombre}? Tendrá que crear uno nuevo.`)) return;
+            if (!await confirmar(mio ? 'Ya no podrás autorizar cortesías hasta crear otro.' : 'Tendrá que crear uno nuevo.',
+                { titulo: mio ? '¿Quitar tu PIN?' : `¿Quitar el PIN de ${p.nombre}?`, boton: 'Quitar', peligro: true })) return;
             try { await quitarPin(p.id, p.nombre, usuario()); avisar(mio ? 'Quitaste tu PIN de cortesías' : `Se quitó el PIN de ${p.nombre}`); }
             catch (e) { avisar(msj(e), true); }
         }

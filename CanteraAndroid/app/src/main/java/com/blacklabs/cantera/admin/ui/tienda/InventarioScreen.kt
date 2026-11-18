@@ -1,6 +1,7 @@
 package com.blacklabs.cantera.admin.ui.tienda
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -106,7 +107,7 @@ fun InventarioContenido(usuario: Usuario, snackbar: SnackbarHostState, modifier:
             when {
                 state.cargando -> item { LoadingBox(Modifier.padding(32.dp), "Cargando inventario…") }
                 lista.isEmpty() -> item { EmptyState(Icons.Default.Inventory2, if (soloBajo) "Ningún producto con stock bajo" else "Sin productos", Modifier.padding(16.dp)) }
-                else -> items(lista, key = { it.id }) { p ->
+                else -> items(lista, key = { it.id }) { p -> Box(Modifier.animateItem()) {
                     ElevatedCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
                         Row(Modifier.padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
@@ -125,7 +126,7 @@ fun InventarioContenido(usuario: Usuario, snackbar: SnackbarHostState, modifier:
                             }
                         }
                     }
-                }
+                } }
             }
             item {
                 SectionCard("Últimos movimientos", Modifier.padding(16.dp)) {

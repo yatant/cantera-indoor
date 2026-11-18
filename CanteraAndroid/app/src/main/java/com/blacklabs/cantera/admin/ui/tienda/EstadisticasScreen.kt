@@ -60,6 +60,7 @@ import com.blacklabs.cantera.admin.ui.components.EmptyState
 import com.blacklabs.cantera.admin.ui.components.LoadingBox
 import com.blacklabs.cantera.admin.ui.components.MaxWidth
 import com.blacklabs.cantera.admin.ui.components.Pill
+import com.blacklabs.cantera.admin.ui.components.RefrescarAlDeslizar
 import com.blacklabs.cantera.admin.ui.components.SectionCard
 import com.blacklabs.cantera.admin.ui.theme.Emerald500
 import kotlin.math.roundToInt
@@ -75,82 +76,84 @@ fun EstadisticasContenido(modifier: Modifier = Modifier, vm: EstadisticasViewMod
     val stats = state.stats
 
     MaxWidth(max = 1100.dp, modifier = modifier) {
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(160.dp),
-            contentPadding = PaddingValues(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                SelectorPeriodo(
-                    tipo = state.tipo,
-                    titulo = state.periodo.titulo,
-                    esActual = state.esActual,
-                    onTipo = vm::elegirTipo,
-                    onMover = vm::mover,
-                    onHoy = vm::irAHoy,
-                )
-            }
-            when {
-                state.error != null -> item(span = { GridItemSpan(maxLineSpan) }) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(32.dp)) {
-                        Text("No se pudieron cargar las estadísticas", style = MaterialTheme.typography.titleSmall)
-                        Text(state.error.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-                        TextButton(onClick = vm::recargar) { Text("Reintentar") }
-                    }
+        RefrescarAlDeslizar(state.cargando, vm::recargar, Modifier.fillMaxSize()) {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(160.dp),
+                contentPadding = PaddingValues(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    SelectorPeriodo(
+                        tipo = state.tipo,
+                        titulo = state.periodo.titulo,
+                        esActual = state.esActual,
+                        onTipo = vm::elegirTipo,
+                        onMover = vm::mover,
+                        onHoy = vm::irAHoy,
+                    )
                 }
-                stats == null -> item(span = { GridItemSpan(maxLineSpan) }) { LoadingBox(Modifier.height(300.dp), "Cargando estadísticas…") }
-                else -> {
-                    if (state.cargando) item(span = { GridItemSpan(maxLineSpan) }) { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-                    items(stats.kpis, key = { it.label }) { KpiCard(it, state.periodo.vsTexto) }
-                    state.gastos?.let { g ->
-                        item(key = "gastos") { KpiCard(Kpi("Gastos", dinero(g.totalCent), sinVs = true, nota = "Sueldos, renta, compras…"), state.periodo.vsTexto) }
-                        item(key = "neta") {
-                            KpiCard(
-                                Kpi(
-                                    "Ganancia real", dinero(state.gananciaNetaCent), sinVs = true,
-                                    nota = if (stats.cortesiasCostoCent > 0) "Ventas − costo − gastos − cortesías" else "Ventas − costo − gastos",
-                                ),
-                                state.periodo.vsTexto,
-                            )
+                when {
+                    state.error != null -> item(span = { GridItemSpan(maxLineSpan) }) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(32.dp)) {
+                            Text("No se pudieron cargar las estadísticas", style = MaterialTheme.typography.titleSmall)
+                            Text(state.error.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                            TextButton(onClick = vm::recargar) { Text("Reintentar") }
                         }
                     }
-                    if (stats.numTickets == 0L) {
-                        item(span = { GridItemSpan(maxLineSpan) }) {
-                            EmptyState(
-                                Icons.Default.BarChart, "Sin ventas en este periodo",
-                                Modifier.height(260.dp),
-                                subtitle = "Las ventas se cobran en la pestaña Caja y aparecen aquí al momento.",
-                            )
+                    stats == null -> item(span = { GridItemSpan(maxLineSpan) }) { LoadingBox(Modifier.height(300.dp), "Cargando estadísticas…") }
+                    else -> {
+                        if (state.cargando) item(span = { GridItemSpan(maxLineSpan) }) { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+                        items(stats.kpis, key = { it.label }) { KpiCard(it, state.periodo.vsTexto) }
+                        state.gastos?.let { g ->
+                            item(key = "gastos") { KpiCard(Kpi("Gastos", dinero(g.totalCent), sinVs = true, nota = "Sueldos, renta, compras…"), state.periodo.vsTexto) }
+                            item(key = "neta") {
+                                KpiCard(
+                                    Kpi(
+                                        "Ganancia real", dinero(state.gananciaNetaCent), sinVs = true,
+                                        nota = if (stats.cortesiasCostoCent > 0) "Ventas − costo − gastos − cortesías" else "Ventas − costo − gastos",
+                                    ),
+                                    state.periodo.vsTexto,
+                                )
+                            }
                         }
-                    } else {
-                        item(span = { GridItemSpan(maxLineSpan) }) { GraficaSerie(stats, state.tipo) }
-                        stats.calor?.let { c -> item(span = { GridItemSpan(maxLineSpan) }) { MapaCalor(c) } }
-                        item(span = { GridItemSpan(maxLineSpan) }) { MasVendidos(stats) }
-                        item(span = { GridItemSpan(maxLineSpan) }) {
-                            SectionCard("Formas de pago") { stats.metodos.forEach { BarraReparto(it) } }
-                        }
-                        item(span = { GridItemSpan(maxLineSpan) }) {
-                            SectionCard("Categorías") { stats.categorias.forEach { BarraReparto(it) } }
-                        }
-                        state.gastos?.takeIf { it.totalCent > 0 }?.let { g ->
+                        if (stats.numTickets == 0L) {
                             item(span = { GridItemSpan(maxLineSpan) }) {
-                                SectionCard("Gastos por categoría") {
-                                    g.porCategoria.forEach { (c, cent) ->
-                                        BarraReparto(Reparto(c.label, cent, "", cent.toDouble() / g.totalCent))
+                                EmptyState(
+                                    Icons.Default.BarChart, "Sin ventas en este periodo",
+                                    Modifier.height(260.dp),
+                                    subtitle = "Las ventas se cobran en la pestaña Caja y aparecen aquí al momento.",
+                                )
+                            }
+                        } else {
+                            item(span = { GridItemSpan(maxLineSpan) }) { GraficaSerie(stats, state.tipo) }
+                            stats.calor?.let { c -> item(span = { GridItemSpan(maxLineSpan) }) { MapaCalor(c) } }
+                            item(span = { GridItemSpan(maxLineSpan) }) { MasVendidos(stats) }
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                SectionCard("Formas de pago") { stats.metodos.forEach { BarraReparto(it) } }
+                            }
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                SectionCard("Categorías") { stats.categorias.forEach { BarraReparto(it) } }
+                            }
+                            state.gastos?.takeIf { it.totalCent > 0 }?.let { g ->
+                                item(span = { GridItemSpan(maxLineSpan) }) {
+                                    SectionCard("Gastos por categoría") {
+                                        g.porCategoria.forEach { (c, cent) ->
+                                            BarraReparto(Reparto(c.label, cent, "", cent.toDouble() / g.totalCent))
+                                        }
                                     }
                                 }
                             }
-                        }
-                        if (stats.puntos.size > 1) item(span = { GridItemSpan(maxLineSpan) }) {
-                            SectionCard("Por punto de venta") { stats.puntos.forEach { BarraReparto(it) } }
-                        }
-                        if (stats.cajeros.size > 1) item(span = { GridItemSpan(maxLineSpan) }) {
-                            SectionCard("Por cajero") { stats.cajeros.forEach { BarraReparto(it) } }
-                        }
-                        if (stats.cortesiasPor.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
-                            SectionCard("Cortesías por quién autorizó") { stats.cortesiasPor.forEach { BarraReparto(it) } }
+                            if (stats.puntos.size > 1) item(span = { GridItemSpan(maxLineSpan) }) {
+                                SectionCard("Por punto de venta") { stats.puntos.forEach { BarraReparto(it) } }
+                            }
+                            if (stats.cajeros.size > 1) item(span = { GridItemSpan(maxLineSpan) }) {
+                                SectionCard("Por cajero") { stats.cajeros.forEach { BarraReparto(it) } }
+                            }
+                            if (stats.cortesiasPor.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+                                SectionCard("Cortesías por quién autorizó") { stats.cortesiasPor.forEach { BarraReparto(it) } }
+                            }
                         }
                     }
                 }

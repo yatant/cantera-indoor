@@ -28,7 +28,7 @@
         <button class="btn primary" style="align-self:flex-end" @click="abrirGasto"><i class="fa-solid fa-plus"></i> Nuevo gasto</button>
       </div>
     </div>
-    <div v-if="s.gastos.lista === null" class="spinner"></div>
+    <div v-if="s.gastos.lista === null" class="esqueleto" role="status" aria-label="Cargando…"></div>
     <template v-else>
       <div v-if="!s.gastos.lista.length" class="card empty"><i class="fa-solid fa-money-bill-wave"></i><h3>Sin gastos este mes</h3><p>Registra renta, servicios, insumos o sueldos con «Nuevo gasto».</p></div>
       <div v-else class="grid2" style="margin-top:0">

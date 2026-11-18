@@ -1,6 +1,7 @@
 package com.blacklabs.cantera.admin.ui.tienda
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -49,7 +50,7 @@ fun CortesContenido(modifier: Modifier = Modifier, repo: PosRepository = PosRepo
             verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            items(lista, key = { it.id }) { TurnoCard(it) }
+            items(lista, key = { it.id }) { Box(Modifier.animateItem()) { TurnoCard(it) } }
         }
     }
 }

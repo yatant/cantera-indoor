@@ -34,7 +34,7 @@
       <input type="date" v-model="s.fecha" class="btn sm" aria-label="Elegir día" style="font-weight:600">
       <span class="titulo" style="text-transform:capitalize">{{ fechaLarga(s.fecha) }}</span>
     </div>
-    <div v-if="s.apartados === null || !s.config" class="spinner"></div>
+    <div v-if="s.apartados === null || !s.config" class="esqueleto" role="status" aria-label="Cargando…"></div>
     <template v-else>
       <p class="faint" style="margin:0 0 10px;font-size:13px">{{ resumenDia }}</p>
       <div v-if="!tabla.length" class="card empty"><i class="fa-solid fa-door-closed"></i><h3>Cerrado este día</h3><p>Cambia el horario en «Horario y precio».</p></div>

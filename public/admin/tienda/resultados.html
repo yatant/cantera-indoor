@@ -24,11 +24,12 @@
       <div><h1>Resultados</h1><p>Todo lo que entró en el mes (tienda, cuotas, rentas y escuelita) menos el costo de lo vendido y los gastos.</p></div>
       <div class="toolbar" style="margin:0">
         <label class="field" style="flex:0 0 170px">Mes<input type="month" v-model="s.mes" :max="mesActual"></label>
+        <span style="align-self:flex-end"><button class="btn" :disabled="s.cargando" @click="cargar(false)" title="Actualizar" aria-label="Actualizar"><i class="fa-solid fa-rotate" :class="{ 'fa-spin': s.cargando }"></i></button></span>
         <button class="btn" style="align-self:flex-end" :disabled="!s.datos || s.exportando" @click="exportar"><i class="fa-solid fa-file-arrow-down"></i> {{ s.exportando ? 'Preparando…' : 'Exportar libro del mes (CSV)' }}</button>
       </div>
     </div>
-    <div v-if="s.error" class="card empty"><i class="fa-solid fa-circle-exclamation"></i><h3>No se pudo calcular</h3><p>{{ s.error }}</p><button class="btn" @click="cargar">Reintentar</button></div>
-    <div v-else-if="!r" class="spinner"></div>
+    <div v-if="s.error" class="card empty"><i class="fa-solid fa-circle-exclamation"></i><h3>No se pudo calcular</h3><p>{{ s.error }}</p><button class="btn" @click="cargar()">Reintentar</button></div>
+    <div v-else-if="!r" class="esqueleto" role="status" aria-label="Cargando…"></div>
     <div v-else class="grid2" style="margin-top:0">
       <div class="card panel full">
         <h2 class="sec">{{ r.utilidadCent >= 0 ? 'Utilidad del mes' : 'Pérdida del mes' }}</h2>

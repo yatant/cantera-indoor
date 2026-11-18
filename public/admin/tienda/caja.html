@@ -20,7 +20,7 @@
 <div id="app" v-cloak>
 <pos-marco>
   <section>
-    <div v-if="s.cargandoTurno || s.cargando" class="spinner"></div>
+    <div v-if="s.cargandoTurno || s.cargando" class="esqueleto" role="status" aria-label="Cargando…"></div>
     <div v-else-if="!s.turno" class="card login" style="text-align:center">
       <i class="fa-solid fa-cash-register" style="font-size:40px;color:var(--primary)"></i>
       <h1>Abre tu turno</h1>
@@ -152,7 +152,7 @@
           <div class="error" style="margin:0 0 6px">{{ s.corte.errorLectura }}</div>
           <p class="muted" style="margin:0">Revisa tu conexión a internet y vuelve a intentar. Lo que contaste no se pierde.</p>
         </template>
-        <div v-else class="spinner"></div>
+        <div v-else class="esqueleto" role="status" aria-label="Cargando…"></div>
         <div class="acciones"><button class="btn" @click="s.corte.paso = 'contar'">Volver a contar</button><button class="btn primary" :disabled="s.corte.leyendo" @click="leerCorte">{{ s.corte.leyendo ? 'Leyendo…' : 'Reintentar' }}</button></div>
       </template>
       <template v-else>

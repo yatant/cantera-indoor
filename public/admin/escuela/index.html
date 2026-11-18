@@ -32,7 +32,7 @@
         <button class="btn primary" @click="abrirAlumno()"><i class="fa-solid fa-user-plus"></i> Inscribir</button>
       </div>
     </div>
-    <div v-if="s.cargando" class="spinner"></div>
+    <div v-if="s.cargando" class="esqueleto" role="status" aria-label="Cargando…"></div>
     <template v-else>
       <div class="kpis" style="margin-bottom:16px">
         <div class="card kpi"><div class="label">Pagaron</div><div class="valor">{{ conteos.pagados }} <span class="faint" style="font-size:18px">de {{ conteos.todos }}</span></div></div>

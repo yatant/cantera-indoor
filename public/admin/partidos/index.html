@@ -27,7 +27,7 @@
     <div class="dias-semana">
       <button v-for="d in DIAS" :key="d" :class="{ on: s.dia === d }" @click="s.dia = d"><b>{{ d.slice(0, 3) }}</b><span>{{ fechaDia(d) }}</span><small v-if="cuantos(d)">{{ cuantos(d) }}</small></button>
     </div>
-    <div v-if="s.cargando" class="spinner"></div>
+    <div v-if="s.cargando" class="esqueleto" role="status" aria-label="Cargando…"></div>
     <div v-else-if="!delDia.length" class="card empty"><i class="fa-solid fa-futbol"></i><h3>Sin partidos el {{ s.dia.toLowerCase() }}</h3><p>La jornada se arma y se publica en Jornada.</p></div>
     <template v-else>
       <h2 v-if="pendientes.length" class="sec">Por jugar · {{ pendientes.length }}</h2>

@@ -65,7 +65,7 @@
 
     <h2 class="sec" style="margin-top:28px">Compras del mes</h2>
     <div class="card tabla-wrap">
-      <div v-if="s.lista === null" class="spinner"></div>
+      <div v-if="s.lista === null" class="esqueleto" role="status" aria-label="Cargando…"></div>
       <div v-else-if="!s.lista.length" class="empty"><i class="fa-solid fa-truck-ramp-box"></i><h3>Sin compras este mes</h3>
         <p v-if="!proveedoresActivos.length">Primero da de alta a tus proveedores en la pestaña Proveedores.</p>
         <p v-else>Registra lo que te surten los proveedores con «Nueva compra».</p></div>
@@ -99,7 +99,7 @@
       <label class="field">Días que debe alcanzar<input type="number" min="1" max="90" v-model="s.pedido.cobertura" inputmode="numeric"></label>
       <p v-if="puntos.length > 1" class="faint full" style="margin:0;font-size:13px">Se calcula con el stock de todos los puntos. La compra entra al punto que elijas; después puedes traspasar en Inventario.</p>
     </div>
-    <div v-if="s.pedido.cargando" class="spinner"></div>
+    <div v-if="s.pedido.cargando" class="esqueleto" role="status" aria-label="Cargando…"></div>
     <div v-else-if="s.pedido.error" class="error">{{ s.pedido.error }}</div>
     <div v-else-if="!sugerido.length" class="empty"><i class="fa-solid fa-circle-check"></i><h3>No hace falta comprar nada</h3><p>Con lo que hay alcanza para esos días y nada está bajo su mínimo.</p></div>
     <div v-else class="tabla-wrap">
@@ -236,7 +236,7 @@
       </tbody>
     </table>
     <h2 class="sec" style="margin-top:20px">Pagos</h2>
-    <div v-if="s.detalle.pagos === null" class="spinner"></div>
+    <div v-if="s.detalle.pagos === null" class="esqueleto" role="status" aria-label="Cargando…"></div>
     <p v-else-if="!s.detalle.pagos.length" class="faint" style="margin:0">Aún no hay pagos.</p>
     <table v-else class="tabla">
       <tbody>

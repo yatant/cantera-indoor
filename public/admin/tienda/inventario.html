@@ -31,7 +31,7 @@
       <label class="check"><input type="checkbox" v-model="s.inventario.soloBajo"> Solo stock bajo</label>
     </div>
     <div class="card tabla-wrap">
-      <div v-if="s.cargandoProductos" class="spinner"></div>
+      <div v-if="s.cargandoProductos" class="esqueleto" role="status" aria-label="Cargando…"></div>
       <div v-else-if="!inventarioFiltrado.length" class="empty"><i class="fa-solid fa-boxes-stacked"></i><h3>{{ s.inventario.soloBajo ? 'Ningún producto con stock bajo' : 'Sin productos' }}</h3></div>
       <table v-else class="tabla">
         <thead><tr><th>Producto</th><th class="r">Stock</th><th class="r opc">Mínimo</th><th v-if="variosPuntos" class="r opc">Total</th><th class="r">Movimiento</th></tr></thead>

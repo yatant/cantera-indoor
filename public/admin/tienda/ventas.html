@@ -22,10 +22,13 @@
   <section>
     <div class="page-head">
       <div><h1>Ventas</h1><p>Tickets del día. Toca uno para ver el detalle o cancelarlo.</p></div>
-      <label class="field" style="flex:0 0 190px">Día<input type="date" v-model="s.ventas.dia" :max="hoy"></label>
+      <div class="toolbar" style="margin:0">
+        <label class="field" style="flex:0 0 190px">Día<input type="date" v-model="s.ventas.dia" :max="hoy"></label>
+        <span style="align-self:flex-end"><button class="btn" :disabled="s.ventas.cargando" @click="cargarVentas()" title="Actualizar" aria-label="Actualizar"><i class="fa-solid fa-rotate" :class="{ 'fa-spin': s.ventas.cargando }"></i></button></span>
+      </div>
     </div>
     <div class="card tabla-wrap">
-      <div v-if="s.ventas.cargando && !s.ventas.lista.length" class="spinner"></div>
+      <div v-if="s.ventas.cargando && !s.ventas.lista.length" class="esqueleto" role="status" aria-label="Cargando…"></div>
       <div v-else-if="!s.ventas.lista.length" class="empty"><i class="fa-solid fa-receipt"></i><h3>Sin ventas este día</h3></div>
       <table v-else class="tabla">
         <thead><tr><th>Hora</th><th>Productos</th><th class="opc">Pago</th><th class="opc">Cajero</th><th class="r">Total</th></tr></thead>

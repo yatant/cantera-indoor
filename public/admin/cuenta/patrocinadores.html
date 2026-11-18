@@ -24,7 +24,7 @@
       <div><h1>Patrocinadores</h1><p>Sus logos salen en la TV (en la barra durante el partido y abajo entre partidos) y al pie de la web pública, en el orden de esta lista.</p></div>
       <button class="btn primary" style="align-self:flex-end" :disabled="s.lista == null" @click="abrir()"><i class="fa-solid fa-plus"></i> Agregar</button>
     </div>
-    <div v-if="s.lista == null" class="spinner"></div>
+    <div v-if="s.lista == null" class="esqueleto" role="status" aria-label="Cargando…"></div>
     <div v-else-if="!s.lista.length" class="card empty"><i class="fa-solid fa-handshake"></i><h3>Sin patrocinadores</h3><p>Agrega el nombre y la dirección del logo de cada patrocinador.</p></div>
     <div v-else class="card">
       <div v-for="(p, i) in s.lista" :key="p.id" class="patro-fila" :class="{ apagado: !p.activo }">

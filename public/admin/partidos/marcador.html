@@ -23,7 +23,7 @@
     <div class="page-head" style="margin-top:16px">
       <a class="btn sm" href="/admin/partidos"><i class="fa-solid fa-arrow-left"></i> Partidos</a>
     </div>
-    <div v-if="s.cargando" class="spinner"></div>
+    <div v-if="s.cargando" class="esqueleto" role="status" aria-label="Cargando…"></div>
     <div v-else-if="s.error" class="card empty"><i class="fa-solid fa-triangle-exclamation"></i><h3>No se pudo abrir el partido</h3><p>{{ s.error }}</p><a class="btn" href="/admin/partidos">Volver</a></div>
     <template v-else>
       <div class="marcador">

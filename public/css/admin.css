@@ -421,3 +421,64 @@ h2.sec { font-size: 13px; font-weight: 800; letter-spacing: .1em; text-transform
 .barra-pct { height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; margin-top: 6px; }
 .barra-pct span { display: block; height: 100%; background: var(--primary); border-radius: 999px; }
 .calor td.c { text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; border-radius: 6px; }
+
+/* ---------- Fluidez: transiciones, foco, esqueletos, diálogos ---------- */
+/* La animación se apaga sola con prefers-reduced-motion (regla global en cantera.css). */
+
+/* Transiciones suaves en todo lo que se toca */
+.btn, .icon-btn, .tabs a, .tabs button, .seg button, .chips button, .pestanas a, .bottom-nav a, .bottom-nav button,
+.slots button, .dias-semana button, .roles button, .mas-secciones > button, .item-torneo, .field input, .input {
+  transition: background-color .15s ease, color .15s ease, border-color .15s ease, box-shadow .15s ease, transform .1s ease, filter .15s ease;
+}
+.btn:active:not(:disabled), .icon-btn:active, .chips button:active, .seg button:active, .slots button:active { transform: scale(.97); }
+
+/* Foco visible al navegar con teclado (con el mouse no sale) */
+:where(a, button, summary, [tabindex]):focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+:where(a, button, summary, [tabindex]):focus:not(:focus-visible) { outline: none; }
+
+/* Esqueleto de carga: tarjetas grises que laten con la forma de una lista.
+   Espejo de la app: Esqueleto/LoadingBox en ui/components/Common.kt. */
+.esqueleto {
+  --fila: 74px;
+  height: calc(5 * var(--fila) - 10px); max-width: 720px; margin: 16px auto;
+  background-image:
+    linear-gradient(to bottom, var(--border) 0 40px, transparent 40px),
+    linear-gradient(to bottom, var(--border) 0 12px, transparent 12px),
+    linear-gradient(to bottom, var(--border) 0 10px, transparent 10px),
+    linear-gradient(to bottom, var(--surface-2) 0 64px, transparent 64px);
+  background-size: 40px var(--fila), 45% var(--fila), 28% var(--fila), 100% var(--fila);
+  background-position: 12px 12px, 64px 18px, 64px 38px, 0 0;
+  background-repeat: repeat-y;
+  border-radius: 16px;
+  animation: latido 1.6s ease-in-out infinite;
+}
+.card > .esqueleto, .tabla-wrap > .esqueleto { width: calc(100% - 32px); margin: 16px auto; }
+.vista-imagen .esqueleto { height: 240px; background-size: 100% 100%; background-image: linear-gradient(var(--surface-2) 0 0); }
+@keyframes latido { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+
+/* Diálogos y avisos entran en vez de aparecer de golpe */
+.modal-bg { animation: fundido .15s ease-out; }
+.modal-bg > .modal, dialog.dialogo[open] { animation: subir .18s cubic-bezier(.2, .8, .2, 1); }
+.toast { animation: subir-toast .2s cubic-bezier(.2, .8, .2, 1); }
+.menu-secciones { animation: fundido .12s ease-out; }
+@keyframes fundido { from { opacity: 0; } }
+@keyframes subir { from { opacity: 0; transform: translateY(12px) scale(.98); } }
+@keyframes subir-toast { from { opacity: 0; transform: translate(-50%, 12px); } }
+
+/* Diálogo de confirmación (comun/dialogo.js), en lugar del confirm() del navegador */
+dialog.dialogo { border: 1px solid var(--border); color: var(--text); width: min(440px, calc(100% - 32px)); }
+dialog.dialogo::backdrop { background: rgba(0, 0, 0, .45); animation: fundido .15s ease-out; }
+dialog.dialogo h3 { font-size: 22px; margin-bottom: 8px; }
+.dialogo-texto { margin: 0; color: var(--text-2); white-space: pre-line; line-height: 1.45; }
+.btn.peligro { background: var(--primary); color: var(--on-primary); border-color: transparent; }
+.btn.peligro:hover { filter: brightness(1.06); }
+
+/* Cambio de sección: fundido corto. La barra de arriba y la de abajo se quedan quietas.
+   Navegación sin recargar: marco.js usa document.startViewTransition; recarga normal: @view-transition. */
+@view-transition { navigation: auto; }
+.topbar { view-transition-name: barra-superior; }
+.bottom-nav { view-transition-name: barra-inferior; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .18s; }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}

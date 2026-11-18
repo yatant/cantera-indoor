@@ -181,7 +181,7 @@ crearPagina({
 
         return {
             s, per, mover, esActual, kpis, serie, calor, productosTop, sinVentas, metodos, categorias, cajeros, puntos, cortesiasPor, actual,
-            dinero, pct, irAHoy: () => (s.stats.fecha = hoy),
+            dinero, pct, irAHoy: () => (s.stats.fecha = hoy), cargarStats,
         };
     },
 });

@@ -30,7 +30,7 @@
     <div class="dos-columnas">
       <aside class="lista-torneos" :class="{ oculta: s.draft }">
         <label class="check" style="margin-bottom:10px"><input type="checkbox" :checked="s.mostrarInactivos" @change="toggleInactivos"> Mostrar inactivos</label>
-        <div v-if="s.cargando || s.cargandoInactivos" class="spinner"></div>
+        <div v-if="s.cargando || s.cargandoInactivos" class="esqueleto" role="status" aria-label="Cargando…"></div>
         <div v-else-if="!visibles.length" class="card empty"><i class="fa-solid fa-trophy"></i><h3>No hay torneos</h3><p>Pulsa “Nuevo torneo” para crear uno.</p></div>
         <button v-for="t in visibles" :key="t.id" class="card item-torneo" :class="{ on: s.draft?.id === t.id }" @click="abrir(t)">
           <div style="display:flex;justify-content:space-between;gap:8px"><b class="truncate">{{ t.nombre }}</b><span class="estado-t" :class="t.status">{{ ESTADOS[t.status] }}</span></div>

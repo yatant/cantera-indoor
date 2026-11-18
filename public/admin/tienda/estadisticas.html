@@ -34,6 +34,7 @@
           <button class="btn sm" :disabled="esActual" @click="irAHoy">Hoy</button>
           <button class="btn sm" aria-label="Periodo siguiente" :disabled="esActual" @click="mover(1)"><i class="fa-solid fa-chevron-right"></i></button>
         </div>
+        <button class="btn sm" :disabled="s.stats.cargando" @click="cargarStats" title="Actualizar" aria-label="Actualizar"><i class="fa-solid fa-rotate" :class="{ 'fa-spin': s.stats.cargando }"></i></button>
       </div>
     </div>
 

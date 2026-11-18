@@ -68,7 +68,7 @@ fun PuntosContenido(usuario: Usuario, snackbar: SnackbarHostState, modifier: Mod
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                items(state.puntosTodos, key = { it.id }) { p ->
+                items(state.puntosTodos, key = { it.id }) { p -> Box(Modifier.animateItem()) {
                     val conStock = state.activos.count { Existencias.en(it, p.id) > 0 }
                     val valor = state.activos.sumOf { Existencias.en(it, p.id).coerceAtLeast(0) * it.costoCent }
                     ElevatedCard(onClick = { vm.limpiarError(); editar = p }, modifier = Modifier.fillMaxWidth()) {
@@ -90,7 +90,7 @@ fun PuntosContenido(usuario: Usuario, snackbar: SnackbarHostState, modifier: Mod
                             }
                         }
                     }
-                }
+                } }
             }
         }
         BotonFlotante(

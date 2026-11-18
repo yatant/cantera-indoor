@@ -17,13 +17,16 @@ crearPagina({
     seccion: 'cobros', sub: 'ocupacion',
     setup({ msj, alEntrar }) {
         const hoy = isoDia(new Date());
-        const s = reactive({ mes: hoy.slice(0, 7), r: null, dias: [], error: '' });
+        const s = reactive({ mes: hoy.slice(0, 7), r: null, dias: [], error: '', cargando: false });
         let activa = false;
 
-        async function cargar() {
+        // [limpiar] false (botón Actualizar): lo calculado se queda en pantalla mientras se recalcula.
+        // Espejo de la app: deslizar para refrescar en OcupacionCobros.kt.
+        async function cargar(limpiar = true) {
             if (!activa || !s.mes) return;
             const mes = s.mes, dias = diasDelPeriodo(mes, hoy);
-            s.r = null; s.error = '';
+            if (limpiar) s.r = null;
+            s.error = ''; s.cargando = true;
             try {
                 const domingos = domingosDe(dias);
                 const [jornadas, rentas, config, apartados] = await Promise.all([
@@ -39,9 +42,10 @@ crearPagina({
                 });
                 if (s.mes === mes) { s.r = r; s.dias = dias; }
             } catch (e) { if (s.mes === mes) s.error = msj(e); }
+            finally { if (s.mes === mes) s.cargando = false; }
         }
         alEntrar(() => { activa = true; cargar(); return () => { activa = false; }; });
-        watch(() => s.mes, cargar);
+        watch(() => s.mes, () => cargar());
 
         const horas = (min) => { const h = min / 60; return `${Number.isInteger(h) ? h : h.toFixed(1)} h`; };
         const colorPct = (p) => (p == null ? 'transparent' : `color-mix(in srgb, var(--primary) ${Math.max(6, p)}%, transparent)`);

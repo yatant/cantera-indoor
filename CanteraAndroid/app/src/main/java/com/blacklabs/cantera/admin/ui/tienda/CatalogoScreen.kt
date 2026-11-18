@@ -139,7 +139,7 @@ fun CatalogoContenido(usuario: Usuario, snackbar: SnackbarHostState, modifier: M
                         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        items(lista, key = { it.id }) { p ->
+                        items(lista, key = { it.id }) { p -> Box(Modifier.animateItem()) {
                             ElevatedCard(onClick = { vm.limpiarError(); editar = p }, modifier = Modifier.fillMaxWidth()) {
                                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                                     ImagenProducto(p.imagenUrl, 48.dp)
@@ -163,7 +163,7 @@ fun CatalogoContenido(usuario: Usuario, snackbar: SnackbarHostState, modifier: M
                                     }
                                 }
                             }
-                        }
+                        } }
                     }
                 }
             }

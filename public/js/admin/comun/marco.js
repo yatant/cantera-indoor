@@ -6,6 +6,7 @@
 // y cambia la URL (ver «Navegación sin recargar»). Firebase, Vue, la sesión y los estilos se quedan cargados.
 import { enEmulador, escucharSesion, entrar, salir, restablecer, msj } from './firebase.js';
 import { cuantasCaben, cabenSecciones } from './barra-secciones.js';
+import { confirmar } from './dialogo.js';
 
 const { createApp, reactive, computed, watch, ref, nextTick, onMounted, onBeforeUnmount } = Vue;
 
@@ -223,7 +224,7 @@ export function navegar(url, { reemplazar = false, historial = true } = {}) {
 
 async function abrirPagina(url, reemplazar, historial) {
     const u = new URL(url, location.href);
-    if (hayCambiosSinGuardar() && !confirm('Tienes cambios sin guardar. ¿Salir de todos modos?')) {
+    if (hayCambiosSinGuardar() && !await confirmar('Tienes cambios sin guardar. ¿Salir de todos modos?', { titulo: 'Cambios sin guardar', boton: 'Salir', peligro: true })) {
         if (!historial && pagina) history.pushState(null, '', pagina.url);  // regresa la URL del botón atrás
         return;
     }
@@ -247,10 +248,17 @@ async function abrirPagina(url, reemplazar, historial) {
         montarEn = el;
         try { await import(modulo.href); } finally { montarEn = null; }
 
-        anterior?.app.unmount();
-        document.getElementById('app').replaceWith(el);
-        document.title = html.title;
-        scrollTo(0, 0);
+        const cambiar = () => {
+            anterior?.app.unmount();
+            document.getElementById('app').replaceWith(el);
+            document.title = html.title;
+            scrollTo(0, 0);
+        };
+        // Fundido corto entre páginas (las barras se quedan quietas, ver admin.css). Sin soporte o con
+        // «reducir movimiento», el cambio es directo.
+        if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            await document.startViewTransition(cambiar).updateCallbackDone;
+        } else cambiar();
     } catch (e) {
         console.warn('No se pudo abrir sin recargar; se abre normal.', e);
         location.assign(u.href);

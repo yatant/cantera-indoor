@@ -22,10 +22,13 @@
   <section>
     <div class="page-head">
       <div><h1>Ocupación</h1><p>Cuántas horas se usó cada cancha (liga, rentas y pádel) contra las horas de su horario, y lo que dejaron las rentas.</p></div>
-      <label class="field" style="flex:0 0 170px">Mes<input type="month" v-model="s.mes" :max="mesActual"></label>
+      <div class="toolbar" style="margin:0">
+        <label class="field" style="flex:0 0 170px">Mes<input type="month" v-model="s.mes" :max="mesActual"></label>
+        <span style="align-self:flex-end"><button class="btn" :disabled="s.cargando" @click="cargar(false)" title="Actualizar" aria-label="Actualizar"><i class="fa-solid fa-rotate" :class="{ 'fa-spin': s.cargando }"></i></button></span>
+      </div>
     </div>
-    <div v-if="s.error" class="card empty"><i class="fa-solid fa-circle-exclamation"></i><h3>No se pudo calcular</h3><p>{{ s.error }}</p><button class="btn" @click="cargar">Reintentar</button></div>
-    <div v-else-if="!s.r" class="spinner"></div>
+    <div v-if="s.error" class="card empty"><i class="fa-solid fa-circle-exclamation"></i><h3>No se pudo calcular</h3><p>{{ s.error }}</p><button class="btn" @click="cargar()">Reintentar</button></div>
+    <div v-else-if="!s.r" class="esqueleto" role="status" aria-label="Cargando…"></div>
     <template v-else>
       <div class="kpis">
         <div class="card kpi"><div class="faint">Ocupación · {{ rango() }}</div><div class="valor">{{ s.r.total.pct == null ? '—' : s.r.total.pct + '%' }}</div>

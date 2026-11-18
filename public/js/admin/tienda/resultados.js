@@ -15,13 +15,16 @@ crearPagina({
     seccion: 'tienda', sub: 'resultados',
     setup({ msj, avisar, alEntrar }) {
         const mesActual = isoMes(new Date());
-        const s = reactive({ mes: mesActual, datos: null, error: '', exportando: false });
+        const s = reactive({ mes: mesActual, datos: null, error: '', exportando: false, cargando: false });
         let activa = false;
 
-        async function cargar() {
+        // [limpiar] false (botón Actualizar): lo calculado se queda en pantalla mientras se vuelve a leer.
+        // Espejo de la app: deslizar para refrescar en ResultadosScreen.kt.
+        async function cargar(limpiar = true) {
             if (!activa || !s.mes) return;
             const mes = s.mes;
-            s.datos = null; s.error = '';
+            if (limpiar) s.datos = null;
+            s.error = ''; s.cargando = true;
             try {
                 const [resumenes, cobros, pagos, gastos] = await Promise.all([
                     leerResumenes('mensual', mes, mes), cobrosDelMes(mes), pagosDelMes(mes), gastosEntre(true, mes, mes),
@@ -31,9 +34,10 @@ crearPagina({
                     .filter(([, v]) => typeof v?.cent === 'number').map(([k, v]) => [k, v.cent]));
                 if (s.mes === mes) s.datos = { mes, ventasCent: r.ventasCent || 0, costoCent: r.costoCent || 0, ventasPorMetodo, cobros, pagos, gastos };
             } catch (e) { if (s.mes === mes) s.error = msj(e); }
+            finally { if (s.mes === mes) s.cargando = false; }
         }
         alEntrar(() => { activa = true; cargar(); return [() => (activa = false)]; });
-        watch(() => s.mes, cargar);
+        watch(() => s.mes, () => cargar());
 
         const r = computed(() => s.datos && estadoResultados({ ...s.datos, pagosEscuela: Object.values(s.datos.pagos) }));
 

@@ -192,13 +192,13 @@ fun CuentaScreen(usuario: Usuario, onLogout: () -> Unit, vm: CuentaViewModel = v
                             }
                         }
                     }
-                    items(usuariosState.usuarios, key = { it.uid }) { u ->
+                    items(usuariosState.usuarios, key = { it.uid }) { u -> Box(Modifier.animateItem()) {
                         UsuarioFila(
                             u,
                             esYo = u.uid == usuario.uid,
                             onClick = { usuariosVm.limpiarError(); editando = u },
                         )
-                    }
+                    } }
                 }
             }
         }

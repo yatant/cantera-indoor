@@ -32,7 +32,7 @@
       <label class="check"><input type="checkbox" v-model="s.catalogo.inactivos"> Mostrar inactivos</label>
     </div>
     <div class="card tabla-wrap">
-      <div v-if="s.cargandoProductos" class="spinner"></div>
+      <div v-if="s.cargandoProductos" class="esqueleto" role="status" aria-label="Cargando…"></div>
       <div v-else-if="!productosFiltrados.length" class="empty"><i class="fa-solid fa-tags"></i><h3>{{ s.productos.length ? 'Sin coincidencias' : 'Aún no hay productos' }}</h3><p v-if="!s.productos.length">Da de alta el primero con "Nuevo producto".</p></div>
       <table v-else class="tabla">
         <thead><tr><th>Producto</th><th class="opc">Código</th><th class="opc">Categoría</th><th class="r">Precio</th><th class="r opc">Costo</th><th class="r">{{ variosPuntos ? 'Stock total' : 'Stock' }}</th></tr></thead>

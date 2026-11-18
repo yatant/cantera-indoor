@@ -100,7 +100,7 @@ fun CanteraRoot(vm: SesionViewModel = viewModel()) {
         label = "sesion",
     ) { s ->
         when (s) {
-            Sesion.Cargando -> LoadingBox(message = "Cargando tu cuenta…")
+            Sesion.Cargando -> LoadingBox(message = "Cargando tu cuenta…", esqueleto = false)
             Sesion.SinSesion -> LoginScreen()
             is Sesion.SinAcceso -> SinAccesoScreen(s, onReintentar = vm::reintentar, onLogout = vm::cerrarSesion)
             // El perfil puede cambiar (rol, nombre) sin salir del panel

@@ -248,7 +248,7 @@ private fun TorneosList(
                         EmptyState(Icons.Default.EmojiEvents, "No hay torneos", subtitle = "Pulsa “Nuevo torneo” para crear el primero.")
                     }
                 }
-                items(state.visibles, key = { it.id }) { torneo ->
+                items(state.visibles, key = { it.id }) { torneo -> Box(Modifier.animateItem()) {
                     TorneoCard(
                         torneo,
                         seleccionado = torneo.id == seleccion,
@@ -256,7 +256,7 @@ private fun TorneosList(
                         onClick = { onOpen(torneo.id) },
                         onVerJornada = { onVerJornada(torneo.id) },
                     )
-                }
+                } }
             }
         }
     }
