@@ -99,6 +99,7 @@ export const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch { /
 
 const PLANTILLA = /* html */ `
 <div @mouseover="mostrarTip" @mouseleave="ocultarTip" @focusin="mostrarTip" @focusout="ocultarTip">
+  <div v-if="ses.destino" class="cargando-pagina" aria-hidden="true"></div>
   <div v-if="enEmulador" class="dev">Modo desarrollo · emuladores locales</div>
   <div v-if="ses.estado === 'cargando'" class="spinner"></div>
 
@@ -137,7 +138,7 @@ const PLANTILLA = /* html */ `
         <a class="brand" href="/admin/"><img src="/icons/logo.svg" alt=""><span class="brand-name">Cantera <span>Panel</span></span></a>
         <div class="hueco-secciones" ref="hueco">
           <nav class="tabs secciones" aria-label="Secciones">
-            <a v-for="x in visibles" :key="x.id" :href="x.url" :class="{ on: x.id === seccion }"><i class="fa-solid" :class="x.icono"></i><span>{{ etiqueta(x) }}</span></a>
+            <a v-for="x in visibles" :key="x.id" :href="x.url" :class="{ on: x.id === secVista }"><i class="fa-solid" :class="x.icono"></i><span>{{ etiqueta(x) }}</span></a>
             <div v-if="ocultas.length" class="mas-secciones" ref="masSecciones">
               <button type="button" :class="{ on: menuMas }" aria-haspopup="true" :aria-expanded="menuMas" @click="menuMas = !menuMas">
                 <i class="fa-solid fa-bars"></i><span>Más</span><i class="fa-solid fa-chevron-down flecha"></i>
@@ -149,7 +150,7 @@ const PLANTILLA = /* html */ `
           </nav>
           <!-- Copia invisible para medir cuánto ocupa cada sección y decidir cuáles caben -->
           <nav class="tabs secciones medir" ref="medir" aria-hidden="true">
-            <a v-for="x in secciones" :key="x.id" tabindex="-1" :class="{ on: x.id === seccion }"><i class="fa-solid" :class="x.icono"></i><span>{{ etiqueta(x) }}</span></a>
+            <a v-for="x in secciones" :key="x.id" tabindex="-1" :class="{ on: x.id === secVista }"><i class="fa-solid" :class="x.icono"></i><span>{{ etiqueta(x) }}</span></a>
             <button type="button" tabindex="-1"><i class="fa-solid fa-bars"></i><span>Más</span><i class="fa-solid fa-chevron-down flecha"></i></button>
           </nav>
         </div>
@@ -161,7 +162,7 @@ const PLANTILLA = /* html */ `
       </div>
       <div v-if="actual && actual.subs.length > 1" class="subnav">
         <div class="wrap"><nav class="pestanas">
-          <a v-for="x in actual.subs" :key="x.id" :href="x.url" :class="{ on: x.id === sub }"><i class="fa-solid" :class="x.icono"></i>{{ x.nombre }}</a>
+          <a v-for="x in actual.subs" :key="x.id" :href="x.url" :class="{ on: x.id === subVista }"><i class="fa-solid" :class="x.icono"></i>{{ x.nombre }}</a>
         </nav></div>
       </div>
     </header>
@@ -169,14 +170,14 @@ const PLANTILLA = /* html */ `
     <main class="wrap"><slot></slot></main>
 
     <nav class="bottom-nav">
-      <a v-for="x in enBarra" :key="x.id" :href="x.url" :class="{ on: x.id === seccion }"><i class="fa-solid" :class="x.icono"></i>{{ etiqueta(x) }}</a>
-      <button v-if="enMas.length" type="button" :class="{ on: enMas.some(x => x.id === seccion) }" @click="mas = !mas">
-        <i class="fa-solid fa-ellipsis"></i>{{ enMas.find(x => x.id === seccion) ? etiqueta(enMas.find(x => x.id === seccion)) : 'Más' }}
+      <a v-for="x in enBarra" :key="x.id" :href="x.url" :class="{ on: x.id === secVista }"><i class="fa-solid" :class="x.icono"></i>{{ etiqueta(x) }}</a>
+      <button v-if="enMas.length" type="button" :class="{ on: enMas.some(x => x.id === secVista) }" @click="mas = !mas">
+        <i class="fa-solid fa-ellipsis"></i>{{ enMas.find(x => x.id === secVista) ? etiqueta(enMas.find(x => x.id === secVista)) : 'Más' }}
       </button>
     </nav>
     <div v-if="mas" class="modal-bg" @click.self="mas = false">
       <div class="card modal hoja-mas">
-        <a v-for="x in enMas" :key="x.id" :href="x.url" :class="{ on: x.id === seccion }"><i class="fa-solid" :class="x.icono"></i>{{ etiqueta(x) }}</a>
+        <a v-for="x in enMas" :key="x.id" :href="x.url" :class="{ on: x.id === secVista }"><i class="fa-solid" :class="x.icono"></i>{{ etiqueta(x) }}</a>
       </div>
     </div>
   </template>
@@ -191,6 +192,7 @@ const ses = reactive({
     motivo: '',
     usuario: null,       // { uid, nombre, email, rol }
     aviso: null,
+    destino: null,       // ruta de la página que se está abriendo (el menú la marca al instante)
 });
 let avisoTimer = null;
 export function avisar(texto, error = false) {
@@ -200,6 +202,8 @@ export function avisar(texto, error = false) {
 }
 
 const MAX_BARRA = 5;
+/** Secciones que cupieron en la barra de la página anterior (la nueva arranca igual y no brinca). */
+let ultimasCuantas = Infinity;
 
 // ---------- Navegación sin recargar ----------
 
@@ -209,6 +213,52 @@ let pagina = null;
 let montarEn = null;
 let navegaciones = 0;
 let cola = Promise.resolve();
+
+/** HTML de las páginas ya traídas (son estáticas): ruta → Promise<string>. */
+const htmls = new Map();
+/** Script de página ya precargado y listo para ejecutarse: URL del script → { href, link }. */
+const modulos = new Map();
+let precargas = 0;
+
+const esDelPanel = (u) => u.origin === location.origin && /^\/admin(\/|$)/.test(u.pathname);
+const scriptDe = (doc, u) => {
+    const src = doc.querySelector('script[type="module"][src]')?.getAttribute('src');
+    return src ? new URL(src, u).href : null;
+};
+function traerHtml(ruta) {
+    let p = htmls.get(ruta);
+    if (!p) {
+        p = fetch(ruta, { headers: { Accept: 'text/html' } }).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.text(); });
+        p.catch(() => htmls.delete(ruta));
+        htmls.set(ruta, p);
+    }
+    return p;
+}
+
+/**
+ * Trae de antemano el HTML y el script de otra página del panel (al pasar el mouse o tocar un enlace, y en
+ * ratos libres con los del menú). Así al hacer clic ya no hay que esperar a la red. El script se descarga con
+ * modulepreload bajo una URL nueva (?nav=p…), que se usa una sola vez para volver a ejecutarlo.
+ */
+export function precargar(url) {
+    const u = new URL(url, location.href);
+    if (!esDelPanel(u)) return;
+    const ruta = u.pathname + u.search;
+    if (ruta === location.pathname + location.search) return;
+    traerHtml(ruta).then(texto => {
+        const script = scriptDe(new DOMParser().parseFromString(texto, 'text/html'), u);
+        if (!script || modulos.has(script)) return;
+        const m = new URL(script);
+        m.searchParams.set('nav', 'p' + (++precargas));
+        const link = document.createElement('link');
+        link.rel = 'modulepreload';
+        link.href = m.href;
+        document.head.append(link);
+        modulos.set(script, { href: m.href, link });
+    }).catch(() => {});
+}
+const precargarMenu = () => (window.requestIdleCallback || setTimeout)(() =>
+    document.querySelectorAll('.secciones:not(.medir) a[href], .bottom-nav a[href], .pestanas a[href]').forEach(a => precargar(a.href)));
 
 const hayCambiosSinGuardar = () => !!pagina?.salidas.some(f => { try { return f(); } catch { return false; } });
 addEventListener('beforeunload', (e) => { if (hayCambiosSinGuardar()) { e.preventDefault(); e.returnValue = ''; } });
@@ -229,13 +279,12 @@ async function abrirPagina(url, reemplazar, historial) {
         return;
     }
     const n = ++navegaciones;
+    ses.destino = u.pathname + u.search;  // el menú marca el destino y aparece la barrita de carga
     try {
-        const r = await fetch(u.pathname + u.search, { headers: { Accept: 'text/html' } });
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        const html = new DOMParser().parseFromString(await r.text(), 'text/html');
+        const html = new DOMParser().parseFromString(await traerHtml(u.pathname + u.search), 'text/html');
         const nuevo = html.getElementById('app');
-        const src = html.querySelector('script[type="module"][src]')?.getAttribute('src');
-        if (!nuevo || !src) throw new Error('No es una página del panel');
+        const script = scriptDe(html, u);
+        if (!nuevo || !script) throw new Error('No es una página del panel');
 
         if (historial) history[reemplazar ? 'replaceState' : 'pushState'](null, '', u.href);
         const anterior = pagina;
@@ -243,8 +292,12 @@ async function abrirPagina(url, reemplazar, historial) {
         // El script de la página se vuelve a ejecutar con otra URL (?nav=n); sus imports (marco, Firebase,
         // datos) son los mismos módulos ya cargados. crearPagina monta en [montarEn].
         const el = document.importNode(nuevo, true);
-        const modulo = new URL(src, u);
-        modulo.searchParams.set('nav', n);
+        // Si ya se precargó, se usa esa URL (ya descargada); si no, una nueva.
+        const pre = modulos.get(script);
+        modulos.delete(script);
+        pre?.link.remove();
+        const modulo = new URL(pre?.href || script);
+        if (!pre) modulo.searchParams.set('nav', n);
         montarEn = el;
         try { await import(modulo.href); } finally { montarEn = null; }
 
@@ -259,6 +312,8 @@ async function abrirPagina(url, reemplazar, historial) {
         if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
             await document.startViewTransition(cambiar).updateCallbackDone;
         } else cambiar();
+        ses.destino = null;
+        precargarMenu();
     } catch (e) {
         console.warn('No se pudo abrir sin recargar; se abre normal.', e);
         location.assign(u.href);
@@ -276,6 +331,10 @@ document.addEventListener('click', (e) => {
     if (u.pathname === location.pathname && u.search === location.search) return;  // ya estás ahí
     navegar(u.href);
 });
+// Al acercarse a un enlace del panel (mouse, dedo o teclado) se empieza a traer la página
+for (const tipo of ['pointerover', 'touchstart', 'focusin']) {
+    document.addEventListener(tipo, (e) => { const a = e.target.closest?.('a[href]'); if (a) precargar(a.href); }, { passive: true });
+}
 addEventListener('popstate', () => navegar(location.href, { historial: false }));
 
 /**
@@ -307,6 +366,10 @@ export function crearPagina({ seccion, sub = 'index', setup = () => ({}), rediri
             const enBarra = computed(() => secciones.value.length > MAX_BARRA ? secciones.value.slice(0, MAX_BARRA - 1) : secciones.value);
             const enMas = computed(() => secciones.value.length > MAX_BARRA ? secciones.value.slice(MAX_BARRA - 1) : []);
             const inicio = computed(() => ses.usuario ? inicioPara(ses.usuario.rol) : null);
+            // Al tocar el menú se marca la sección destino al instante, sin esperar a que cargue la página
+            const partesDestino = computed(() => ses.destino ? ses.destino.split('?')[0].split('/').filter(Boolean) : null);
+            const secVista = computed(() => partesDestino.value?.[1] || seccion);
+            const subVista = computed(() => partesDestino.value ? (partesDestino.value[1] === seccion ? partesDestino.value[2] || 'index' : null) : sub);
             const etiqueta = (x) => (x.id === 'tienda' && ses.usuario?.rol === 'cajero' ? 'Caja' : x.nombre);
 
             async function hacerLogin() {
@@ -346,16 +409,17 @@ export function crearPagina({ seccion, sub = 'index', setup = () => ({}), rediri
             // Barra de secciones (escritorio): las que caben se ven; las demás van al menú «Más».
             // La sección abierta siempre se ve. Se recalcula al cambiar el ancho de la ventana.
             const hueco = ref(null), medir = ref(null), masSecciones = ref(null);
-            const cuantas = ref(Infinity);
+            const cuantas = ref(ultimasCuantas);
             const menuMas = ref(false);
             const visibles = computed(() => cabenSecciones(secciones.value, seccion, cuantas.value));
             const ocultas = computed(() => secciones.value.filter(x => !visibles.value.includes(x)));
             function acomodar() {
-                if (!hueco.value || !medir.value) return;
+                // Mientras la página se arma fuera de pantalla no hay anchos que medir: se queda lo de la anterior
+                if (!hueco.value?.isConnected || !medir.value) return;
                 const hijos = [...medir.value.children];
                 const anchos = hijos.slice(0, -1).map(el => el.offsetWidth);
                 const anchoMas = hijos.at(-1).offsetWidth;
-                cuantas.value = cuantasCaben(anchos, secciones.value.findIndex(x => x.id === seccion), hueco.value.clientWidth, anchoMas);
+                cuantas.value = ultimasCuantas = cuantasCaben(anchos, secciones.value.findIndex(x => x.id === seccion), hueco.value.clientWidth, anchoMas);
             }
             const obs = new ResizeObserver(() => acomodar());
             watch(hueco, (el, antes) => { if (antes) obs.unobserve(antes); if (el) { obs.observe(el); nextTick(acomodar); } });
@@ -370,7 +434,7 @@ export function crearPagina({ seccion, sub = 'index', setup = () => ({}), rediri
             // La presentación lee la misma sesión y solo muestra lo del rol; en desarrollo sigue en los emuladores
             const urlPresentacion = '/presentacion' + (enEmulador ? '?emulador=' + (sessionStorage.getItem('pos-emulador') || '') : '');
             return {
-                ses, login, secciones, actual, enBarra, enMas, inicio, etiqueta, seccion, sub, enEmulador,
+                ses, login, secciones, actual, secVista, subVista, enBarra, enMas, inicio, etiqueta, seccion, sub, enEmulador,
                 hacerLogin, olvide, salir, tip, mostrarTip, ocultarTip: () => (tip.visible = false), oscuro, cambiarTema,
                 mas, urlPresentacion, hueco, medir, masSecciones, menuMas, visibles, ocultas, reintentar: () => location.reload(),
             };
@@ -409,6 +473,7 @@ export function crearPagina({ seccion, sub = 'index', setup = () => ({}), rediri
         }
         ses.estado = 'ok';
         iniciada = true;
+        precargarMenu();
         for (const fn of alEntrarFns) {
             const r2 = fn(nuevo);
             if (typeof r2 === 'function') quitar.push(r2);
