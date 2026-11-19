@@ -537,12 +537,21 @@
       <section class="card sec" id="tienda" data-roles="admin" data-titulo="Tienda: ventas e inventario">
         <h2><i class="fa-solid fa-store"></i> Tienda: estadísticas, ventas, inventario y compras</h2>
         <p class="donde">App → Tienda · también en la web <span class="ui">/admin</span></p>
+        <p>Las pestañas van en <b>grupos</b>. Arriba eliges el grupo y debajo salen sus pestañas:</p>
+        <ul>
+          <li><span class="ui">Vender</span>: Caja, Ventas y Cortes.</li>
+          <li><span class="ui">Productos</span>: Catálogo, Inventario, Compras y Proveedores.</li>
+          <li><span class="ui">Dinero</span>: Estadísticas, Resultados y Gastos.</li>
+          <li><span class="ui"><i class="fa-solid fa-gear"></i></span> (Ajustes): Puntos de venta.</li>
+        </ul>
+        <p>Cada grupo recuerda la última pestaña que abriste en él.</p>
         <figure class="demo">
           <div class="tel">
             <div class="estado"><span>18:30</span><span><i class="fa-solid fa-wifi"></i> <i class="fa-solid fa-battery-three-quarters"></i></span></div>
             <div class="cuerpo">
               <div class="a-top"><h4>Tienda</h4></div>
-              <div class="a-tabs"><div>Caja</div><div class="on">Estadísticas</div><div>Ventas</div><div>Catálogo</div></div>
+              <div class="a-tabs"><div>Vender</div><div>Productos</div><div class="on">Dinero</div><div aria-label="Ajustes"><i class="fa-solid fa-gear"></i></div></div>
+              <div class="a-tabs" style="font-size:.9em;opacity:.85"><div class="on">Estadísticas</div><div>Resultados</div><div>Gastos</div></div>
               <div class="a-chips"><span class="a-chip">Día</span><span class="a-chip">Semana</span><span class="a-chip on">Mes</span><span class="a-chip">Año</span></div>
               <div class="a-row" style="margin-bottom:8px"><i class="fa-solid fa-chevron-left"></i><div class="crece a-centro a-t">Noviembre 2026</div><i class="fa-solid fa-chevron-right"></i></div>
               <div class="a-kpis">
@@ -614,7 +623,7 @@
         </ul>
         <h3>Puntos de venta</h3>
         <ul>
-          <li>Pestaña <span class="ui">Puntos</span>: los lugares donde se vende (Principal, Barra cancha, Palapa…). Cada uno tiene su <b>propio stock</b> y su <b>caja</b>; los productos y precios son los mismos para todos.</li>
+          <li>Pestaña <span class="ui">Puntos</span> (en el engrane <i class="fa-solid fa-gear"></i>): los lugares donde se vende (Principal, Barra cancha, Palapa…). Cada uno tiene su <b>propio stock</b> y su <b>caja</b>; los productos y precios son los mismos para todos.</li>
           <li><span class="ui">Nuevo punto</span>: escribe el nombre. Empieza sin stock: pásale mercancía con un <b>traspaso</b> en Inventario o con una <b>compra</b>.</li>
           <li>Toca un punto para renombrarlo o desactivarlo. Desactivarlo no borra su stock ni sus ventas; solo deja de salir al abrir turno. Siempre debe quedar al menos uno activo.</li>
           <li>El punto <b>Principal</b> ya existe: ahí quedó todo el stock que había antes de los puntos de venta.</li>
@@ -630,7 +639,7 @@
           <li>Un gasto mal registrado no se borra: tócalo y elige <span class="ui">Cancelar</span>.</li>
           <li>En <b>Estadísticas</b> verás los <b>Gastos</b>, la <b>Ganancia real</b> (ventas − costo de lo vendido − gastos) y los gastos por categoría.</li>
         </ul>
-        <div class="tip"><i class="fa-solid fa-laptop"></i><span><b>Web /admin</b> <span class="plat"><i class="fa-solid fa-globe"></i> web</span>: entra a <b>cantera-indoor.web.app/pos</b> desde una computadora con tu cuenta de administrador. Tiene las mismas pestañas: Estadísticas, Ventas, Cortes, Gastos (con Personal), Resultados, Catálogo, Inventario, Compras, Proveedores y Puntos. Cómoda para capturar productos y revisar números en pantalla grande.</span></div>
+        <div class="tip"><i class="fa-solid fa-laptop"></i><span><b>Web /admin</b> <span class="plat"><i class="fa-solid fa-globe"></i> web</span>: entra a <b>cantera-indoor.web.app/pos</b> desde una computadora con tu cuenta de administrador. Tiene los mismos grupos y pestañas que la app: Vender (Caja, Ventas, Cortes), Productos (Catálogo, Inventario, Compras, Proveedores), Dinero (Estadísticas, Resultados, Gastos con Personal) y el engrane con Puntos. Cómoda para capturar productos y revisar números en pantalla grande.</span></div>
         <p>Para dar de alta a un cajero, ve a <a href="#cuenta">Cuenta → Usuarios</a>.</p>
       </section>
 

@@ -169,6 +169,19 @@ h2.sec { font-size: 13px; font-weight: 800; letter-spacing: .1em; text-transform
 .pestanas { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
 .pestanas a { display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 999px; font-weight: 700; font-size: 13px; color: var(--text-2); text-decoration: none; white-space: nowrap; border: 1px solid var(--border); background: var(--surface); }
 .pestanas a.on { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+/* Pestañas en grupos (Tienda): arriba los grupos, abajo las pestañas del grupo abierto, más discretas */
+.subnav .wrap.agrupadas { display: flex; flex-direction: column; gap: 6px; }
+.pestanas.grupos a { font-size: 14px; padding: 8px 16px; }
+.pestanas.grupos a.solo-icono { padding: 8px 12px; }
+.pestanas.sub a { font-size: 12.5px; padding: 5px 12px; gap: 6px; border-color: transparent; background: transparent; }
+.pestanas.sub a.on { background: var(--primary-soft); border-color: transparent; color: var(--primary); }
+/* En teléfono los cuatro grupos caben en una fila: se reparten el ancho y sin icono (menos el engrane) */
+@media (max-width: 480px) {
+  .pestanas.grupos { gap: 4px; }
+  .pestanas.grupos a { flex: 1 1 auto; justify-content: center; padding: 8px 10px; font-size: 13.5px; }
+  .pestanas.grupos a:not(.solo-icono) i { display: none; }
+  .pestanas.grupos a.solo-icono { flex: 0 0 auto; }
+}
 .bottom-nav a { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 4px; border-radius: 14px; font-size: 11px; font-weight: 700; color: var(--text-3); text-decoration: none; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bottom-nav a i { font-size: 18px; }
 .bottom-nav a.on { color: var(--primary); background: var(--primary-soft); }

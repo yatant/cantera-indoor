@@ -7,6 +7,7 @@
 import { enEmulador, escucharSesion, entrar, salir, restablecer, msj } from './firebase.js';
 import { cuantasCaben, cabenSecciones } from './barra-secciones.js';
 import { confirmar } from './dialogo.js';
+import { agrupar } from './grupos.js';
 
 const { createApp, reactive, computed, watch, ref, nextTick, onMounted, onBeforeUnmount } = Vue;
 
@@ -25,19 +26,28 @@ export const SECCIONES = [
         ],
     },
     {
-        id: 'tienda', nombre: 'Tienda', icono: 'fa-cash-register', roles: ['admin', 'cajero'], subs: [
-            { id: 'caja', nombre: 'Caja', icono: 'fa-cash-register', roles: ['admin', 'cajero'] },
-            { id: 'estadisticas', nombre: 'Estadísticas', icono: 'fa-chart-column' },
-            { id: 'ventas', nombre: 'Ventas', icono: 'fa-receipt' },
-            { id: 'cortes', nombre: 'Cortes', icono: 'fa-calculator' },
-            { id: 'gastos', nombre: 'Gastos', icono: 'fa-money-bill-wave' },
-            { id: 'resultados', nombre: 'Resultados', icono: 'fa-scale-balanced' },
-            { id: 'catalogo', nombre: 'Catálogo', icono: 'fa-tags' },
-            { id: 'inventario', nombre: 'Inventario', icono: 'fa-boxes-stacked' },
-            { id: 'compras', nombre: 'Compras', icono: 'fa-truck-ramp-box' },
-            { id: 'proveedores', nombre: 'Proveedores', icono: 'fa-truck' },
+        id: 'tienda', nombre: 'Tienda', icono: 'fa-cash-register', roles: ['admin', 'cajero'],
+        // Las pestañas van en grupos (arriba los grupos, abajo las pestañas del grupo abierto): mismo orden que
+        // GrupoTienda y PestanaTienda en TiendaScreen.kt. Ajustes sale solo con el icono.
+        grupos: [
+            { id: 'vender', nombre: 'Vender', icono: 'fa-cart-shopping' },
+            { id: 'productos', nombre: 'Productos', icono: 'fa-box-open' },
+            { id: 'dinero', nombre: 'Dinero', icono: 'fa-dollar-sign' },
+            { id: 'ajustes', nombre: 'Ajustes', icono: 'fa-gear', soloIcono: true },
+        ],
+        subs: [
+            { id: 'caja', nombre: 'Caja', icono: 'fa-cash-register', grupo: 'vender', roles: ['admin', 'cajero'] },
+            { id: 'ventas', nombre: 'Ventas', icono: 'fa-receipt', grupo: 'vender' },
+            { id: 'cortes', nombre: 'Cortes', icono: 'fa-calculator', grupo: 'vender' },
+            { id: 'catalogo', nombre: 'Catálogo', icono: 'fa-tags', grupo: 'productos' },
+            { id: 'inventario', nombre: 'Inventario', icono: 'fa-boxes-stacked', grupo: 'productos' },
+            { id: 'compras', nombre: 'Compras', icono: 'fa-truck-ramp-box', grupo: 'productos' },
+            { id: 'proveedores', nombre: 'Proveedores', icono: 'fa-truck', grupo: 'productos' },
+            { id: 'estadisticas', nombre: 'Estadísticas', icono: 'fa-chart-column', grupo: 'dinero' },
+            { id: 'resultados', nombre: 'Resultados', icono: 'fa-scale-balanced', grupo: 'dinero' },
+            { id: 'gastos', nombre: 'Gastos', icono: 'fa-money-bill-wave', grupo: 'dinero' },
             // Puntos de venta: cada uno con su stock y su caja; los productos se comparten
-            { id: 'puntos', nombre: 'Puntos', icono: 'fa-store' },
+            { id: 'puntos', nombre: 'Puntos', icono: 'fa-store', grupo: 'ajustes' },
         ],
     },
     {
@@ -161,7 +171,15 @@ const PLANTILLA = /* html */ `
         <button class="icon-btn" :title="'Cerrar sesión (' + ses.usuario.email + ')'" aria-label="Cerrar sesión" @click="salir"><i class="fa-solid fa-right-from-bracket"></i></button>
       </div>
       <div v-if="actual && actual.subs.length > 1" class="subnav">
-        <div class="wrap"><nav class="pestanas">
+        <div v-if="agrupadas" class="wrap agrupadas">
+          <nav class="pestanas grupos" aria-label="Grupos">
+            <a v-for="g in agrupadas.grupos" :key="g.id" :href="g.url" :class="{ on: g.on, 'solo-icono': g.soloIcono }" :title="g.nombre" :aria-label="g.soloIcono ? g.nombre : null"><i class="fa-solid" :class="g.icono"></i><template v-if="!g.soloIcono">{{ g.nombre }}</template></a>
+          </nav>
+          <nav v-if="agrupadas.pestanas.length" class="pestanas sub">
+            <a v-for="x in agrupadas.pestanas" :key="x.id" :href="x.url" :class="{ on: x.id === subVista }"><i class="fa-solid" :class="x.icono"></i>{{ x.nombre }}</a>
+          </nav>
+        </div>
+        <div v-else class="wrap"><nav class="pestanas">
           <a v-for="x in actual.subs" :key="x.id" :href="x.url" :class="{ on: x.id === subVista }"><i class="fa-solid" :class="x.icono"></i>{{ x.nombre }}</a>
         </nav></div>
       </div>
@@ -370,6 +388,15 @@ export function crearPagina({ seccion, sub = 'index', setup = () => ({}), rediri
             const partesDestino = computed(() => ses.destino ? ses.destino.split('?')[0].split('/').filter(Boolean) : null);
             const secVista = computed(() => partesDestino.value?.[1] || seccion);
             const subVista = computed(() => partesDestino.value ? (partesDestino.value[1] === seccion ? partesDestino.value[2] || 'index' : null) : sub);
+            // Pestañas en grupos (Tienda): cada grupo recuerda la última pestaña que abriste en él
+            const subAbierta = SECCIONES.find(x => x.id === seccion)?.subs.find(x => x.id === sub);
+            if (subAbierta?.grupo) guardar(`pestana:${seccion}:${subAbierta.grupo}`, sub);
+            const agrupadas = computed(() => {
+                const sec = actual.value;
+                if (!sec?.grupos || sec.subs.length < 2) return null;
+                const recordadas = Object.fromEntries(sec.grupos.map(g => [g.id, guardado(`pestana:${seccion}:${g.id}`, null)]));
+                return agrupar(sec.subs, sec.grupos, subVista.value, recordadas);
+            });
             const etiqueta = (x) => (x.id === 'tienda' && ses.usuario?.rol === 'cajero' ? 'Caja' : x.nombre);
 
             async function hacerLogin() {
@@ -434,7 +461,7 @@ export function crearPagina({ seccion, sub = 'index', setup = () => ({}), rediri
             // La presentación lee la misma sesión y solo muestra lo del rol; en desarrollo sigue en los emuladores
             const urlPresentacion = '/presentacion' + (enEmulador ? '?emulador=' + (sessionStorage.getItem('pos-emulador') || '') : '');
             return {
-                ses, login, secciones, actual, secVista, subVista, enBarra, enMas, inicio, etiqueta, seccion, sub, enEmulador,
+                ses, login, secciones, actual, agrupadas, secVista, subVista, enBarra, enMas, inicio, etiqueta, seccion, sub, enEmulador,
                 hacerLogin, olvide, salir, tip, mostrarTip, ocultarTip: () => (tip.visible = false), oscuro, cambiarTema,
                 mas, urlPresentacion, hueco, medir, masSecciones, menuMas, visibles, ocultas, reintentar: () => location.reload(),
             };
