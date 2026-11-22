@@ -220,3 +220,24 @@ export const DIFICULTAD = [
 ];
 
 export const dificultadDe = (nivel) => DIFICULTAD[limitar(nivel, 0, NIVELES)];
+
+/**
+ * Dificultad dinámica: si el rival pierde por 3 o más goles, cada gol que recibe lo pone más difícil.
+ * `pasos` = cuántos goles ha recibido así; regresa una copia de `dif` más rápida, precisa y agresiva.
+ */
+export function endurecer(dif, pasos) {
+    if (pasos <= 0) return { ...dif };
+    const f = (base, por, tope) => Math.min(tope, base + por * pasos);
+    return {
+        reaccion: Math.max(0.08, dif.reaccion * 0.85 ** pasos),
+        velocidad: f(dif.velocidad, 0.04, 1.22),
+        precision: f(dif.precision, 0.03, 0.97),
+        presion: Math.min(3, dif.presion + (pasos >= 2 ? 1 : 0)),
+        entrada: f(dif.entrada, 0.15, 2.1),
+        reflejos: f(dif.reflejos, 0.05, 0.95),
+        lectura: f(dif.lectura, 0.05, 0.98),
+    };
+}
+
+/** ¿Este gol endurece al rival? Solo cuenta si, ya con el gol, el participante gana por 3 o más. */
+export const golEndurece = (golesMios, golesRival) => golesMios - golesRival >= 3;

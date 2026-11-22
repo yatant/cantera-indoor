@@ -679,6 +679,40 @@ service cloud.firestore {
       allow delete: if esAdmin();
     }
 
+    // Goleadores de la Copa: un solo documento { goles: { jugadorId: n }, ultimos: [ids que anotaron] }.
+    // Al terminar cada partido cualquiera (sin sesión) suma de 1 a 15 goles a los jugadores de `ultimos`
+    // (de 1 a 6, sin repetir, que existan en resumen/jugadores) y a nadie más; no se puede restar ni borrar.
+    function sumaGoles(nuevo, viejo, k) {
+      return nuevo[k] is int
+        && nuevo[k] > viejo.get(k, 0)
+        && nuevo[k] <= viejo.get(k, 0) + 15
+        && k in get(/databases/$(database)/documents/resumen/jugadores).data.jugadores;
+    }
+
+    function golesValidos(d, viejo) {
+      let ids = d.ultimos;
+      let nuevo = d.goles;
+      return d.keys().hasOnly(['goles', 'ultimos'])
+        && nuevo is map && ids is list
+        && ids.size() >= 1 && ids.size() <= 6
+        && ids.toSet().size() == ids.size()
+        && nuevo.diff(viejo).affectedKeys().hasOnly(ids)
+        && nuevo.diff(viejo).affectedKeys().size() == ids.size()
+        && sumaGoles(nuevo, viejo, ids[0])
+        && (ids.size() < 2 || sumaGoles(nuevo, viejo, ids[1]))
+        && (ids.size() < 3 || sumaGoles(nuevo, viejo, ids[2]))
+        && (ids.size() < 4 || sumaGoles(nuevo, viejo, ids[3]))
+        && (ids.size() < 5 || sumaGoles(nuevo, viejo, ids[4]))
+        && (ids.size() < 6 || sumaGoles(nuevo, viejo, ids[5]));
+    }
+
+    match /juego/goleadores {
+      allow read: if true;
+      allow create: if golesValidos(request.resource.data, {});
+      allow update: if golesValidos(request.resource.data, resource.data.goles);
+      allow delete: if esAdmin();
+    }
+
     // Mejores puntuaciones. Se crean sin sesión con forma y rangos fijos (la puntuación se calcula en
     // el teléfono, así que el tope por partidos ganados frena trampas burdas); nadie las cambia y
     // solo el admin las borra (p. ej. una puntuación falsa).

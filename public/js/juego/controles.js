@@ -1,14 +1,16 @@
-// Copa Cantera: controles táctiles (joystick que aparece donde tocas en la mitad izquierda y dos
-// botones a la derecha) y de teclado (flechas/WASD, J = pase/cambiar, K = tiro/entrada).
+// Copa Cantera: controles táctiles (joystick que aparece donde tocas en la mitad izquierda y tres
+// botones a la derecha: pase, tiro y correr) y de teclado (flechas/WASD, J = pase/cambiar,
+// K = tiro/entrada, L o Shift = correr).
 // Entrega al motor la dirección en metros de cancha: la pantalla muestra la cancha de lado, así que
 // derecha en pantalla = hacia la portería rival (y baja) y abajo en pantalla = lado cercano (x sube).
 
 const RADIO_JOYSTICK = 56;
 
-export function crearControles({ zona, palanca, base, botonA, botonB }) {
+export function crearControles({ zona, palanca, base, botonA, botonB, botonC }) {
     const estado = {
         jx: 0, jy: 0, toqueJoystick: null, origen: null,
-        aPulsado: false, bPulsado: false, bSuelto: false, bSostenido: false,
+        aPulsado: false, aSuelto: false, aSostenido: false, bPulsado: false, bSuelto: false, bSostenido: false,
+        correr: false,
         teclas: new Set(), activo: true,
     };
 
@@ -58,22 +60,26 @@ export function crearControles({ zona, palanca, base, botonA, botonB }) {
         el.addEventListener('pointercancel', fin);
         el.addEventListener('contextmenu', (e) => e.preventDefault());
     }
-    boton(botonA, () => { estado.aPulsado = true; }, () => {});
+    boton(botonA, () => { estado.aPulsado = true; estado.aSostenido = true; }, () => { estado.aSostenido = false; estado.aSuelto = true; });
+    if (botonC) boton(botonC, () => { estado.correr = true; }, () => { estado.correr = false; });
     boton(botonB, () => { estado.bPulsado = true; estado.bSostenido = true; }, () => { estado.bSostenido = false; estado.bSuelto = true; });
 
-    const TECLAS_A = ['j', 'z', ' '], TECLAS_B = ['k', 'x'];
+    const TECLAS_A = ['j', 'z', ' '], TECLAS_B = ['k', 'x'], TECLAS_C = ['l', 'c', 'shift'];
     const alBajar = (e) => {
         const t = e.key.toLowerCase();
         if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(t)) e.preventDefault();
         if (e.repeat) return;
         estado.teclas.add(t);
-        if (TECLAS_A.includes(t)) estado.aPulsado = true;
+        if (TECLAS_A.includes(t)) { estado.aPulsado = true; estado.aSostenido = true; }
+        if (TECLAS_C.includes(t)) estado.correr = true;
         if (TECLAS_B.includes(t)) { estado.bPulsado = true; estado.bSostenido = true; }
     };
     const alSubir = (e) => {
         const t = e.key.toLowerCase();
         estado.teclas.delete(t);
         if (TECLAS_B.includes(t)) { estado.bSostenido = false; estado.bSuelto = true; }
+        if (TECLAS_A.includes(t)) { estado.aSostenido = false; estado.aSuelto = true; }
+        if (TECLAS_C.includes(t)) estado.correr = false;
     };
     window.addEventListener('keydown', alBajar);
     window.addEventListener('keyup', alSubir);
@@ -95,13 +101,15 @@ export function crearControles({ zona, palanca, base, botonA, botonB }) {
             const entrada = {
                 mx: sy,          // abajo en pantalla = lado cercano (x de la cancha)
                 my: -sx,         // derecha en pantalla = hacia la portería rival (y baja)
-                a: estado.aPulsado, b: estado.bPulsado, bSuelto: estado.bSuelto, bSostenido: estado.bSostenido,
+                a: estado.aPulsado, aSuelto: estado.aSuelto, aSostenido: estado.aSostenido,
+                b: estado.bPulsado, bSuelto: estado.bSuelto, bSostenido: estado.bSostenido, correr: estado.correr,
             };
-            estado.aPulsado = estado.bPulsado = estado.bSuelto = false;
+            estado.aPulsado = estado.aSuelto = estado.bPulsado = estado.bSuelto = false;
             return entrada;
         },
         reiniciar() {
-            estado.aPulsado = estado.bPulsado = estado.bSuelto = estado.bSostenido = false;
+            estado.aPulsado = estado.aSuelto = estado.aSostenido = estado.bPulsado = estado.bSuelto = estado.bSostenido = false;
+            estado.correr = false;
             estado.jx = estado.jy = 0;
             estado.teclas.clear();
         },

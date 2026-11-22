@@ -145,6 +145,8 @@ input { font: inherit; }
 .boton-juego.presionado { transform: translateY(4px) scale(.96); box-shadow: 0 2px 0 rgba(0, 0, 0, .35); }
 .boton-juego.a { left: 0; bottom: 0; background: rgba(37, 99, 235, .85); }
 .boton-juego.b { right: 0; top: 0; width: 96px; height: 96px; background: rgba(226, 59, 62, .9); font-size: 15px; }
+.boton-juego.c { right: 6px; bottom: -4px; width: 64px; height: 64px; font-size: 11px; --energia: 100%; background: linear-gradient(to top, rgba(34, 197, 94, .9) var(--energia), rgba(20, 30, 24, .75) var(--energia)); }
+.boton-juego.c.cansado { background: linear-gradient(to top, rgba(239, 68, 68, .9) var(--energia), rgba(30, 20, 20, .75) var(--energia)); }
 .girar { display: none; position: fixed; inset: 0; z-index: 60; background: var(--fondo); flex-direction: column; align-items: center; justify-content: center; gap: 12px; font-weight: 700; color: var(--texto-2); }
 .girar i { font-size: 56px; color: var(--texto); animation: girar 1.6s ease-in-out infinite; }
 @keyframes girar { 50% { transform: rotate(-90deg); } }
@@ -227,6 +229,7 @@ input { font: inherit; }
 @media (max-height: 420px) {
   .boton-juego.a { width: 72px; height: 72px; }
   .boton-juego.b { width: 82px; height: 82px; }
+  .boton-juego.c { width: 56px; height: 56px; }
   .botones-juego { width: 172px; height: 148px; }
   .versus { font-size: 12px; }
   .previa .rival-nombre { font-size: 40px; }
@@ -293,3 +296,33 @@ input { font: inherit; }
 .confeti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .confeti i { position: absolute; top: -20px; width: 8px; height: 14px; border-radius: 2px; animation: caer linear infinite; }
 @keyframes caer { to { transform: translateY(110vh) rotate(720deg); } }
+
+/* ---------- Torneo a medias ---------- */
+.continuar { background: var(--panel); border: 1px solid var(--oro); border-radius: 14px; padding: 10px 12px; margin: 4px 0 8px; width: min(420px, 100%); }
+.continuar p { margin: 0 0 8px; display: grid; gap: 2px; color: var(--oro); }
+.continuar p span { color: var(--texto-2); font-size: 14px; }
+.continuar .botones { margin: 0; }
+
+/* ---------- Narrador, rival endurecido y práctica ---------- */
+.narrador { position: absolute; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom)); transform: translate(-50%, 12px); max-width: min(58%, 520px); background: rgba(0, 0, 0, .62); border-left: 3px solid var(--oro); border-radius: 10px; padding: 6px 12px; font-weight: 700; font-size: 14px; text-align: center; pointer-events: none; opacity: 0; transition: opacity .2s, transform .2s; }
+.narrador::before { content: '\f130'; font-family: 'Font Awesome 6 Free'; font-weight: 900; color: var(--oro); margin-right: 6px; }
+.narrador.ver { opacity: 1; transform: translate(-50%, 0); }
+.hud-refuerzo { color: #fb923c; font-size: 13px; font-weight: 800; animation: latido 1.2s ease-in-out infinite; }
+.practica-paso { display: none; position: absolute; top: calc(52px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: min(460px, 70%); background: rgba(11, 13, 18, .82); border: 1px solid var(--oro); border-radius: 14px; padding: 8px 12px; text-align: center; z-index: 2; }
+.practicando .practica-paso { display: block; }
+.practica-paso small { color: var(--oro); font-weight: 800; text-transform: uppercase; letter-spacing: .08em; font-size: 11px; }
+.practica-paso p { margin: 2px 0 6px; font-size: 15px; }
+.practica-paso p b { color: var(--oro); }
+.practica-paso .btn { min-height: 32px; font-size: 12px; padding: 0 12px; }
+.practica-paso.nuevo { animation: entrar .45s cubic-bezier(.2, 1.4, .4, 1); }
+.practicando .hud-puntos { visibility: hidden; }
+
+/* ---------- Repetición ---------- */
+.repitiendo .zona-joystick, .repitiendo .botones-juego, .repitiendo .hud, .repitiendo .narrador { pointer-events: none; opacity: 0; }
+.repitiendo .narrador { opacity: 0 !important; }
+
+/* ---------- Compartir y goleadores ---------- */
+.btn.compartir { width: 100%; margin-bottom: 12px; border-color: var(--verde); color: #bbf7d0; }
+.pestanas-top { margin-bottom: 10px; }
+.top .t-puntos small { font-size: 12px; color: var(--texto-3); }
+.goles-copa { color: #bbf7d0; font-weight: 700; }

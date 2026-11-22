@@ -1,17 +1,23 @@
-// Copa Cantera: pantallas del juego (inicio, selección, previa, partido, penales, resultado, fin y
-// top 10) y el flujo del torneo. La lógica está en estadisticas.js, puntos.js, penales.js y motor.js.
+// Copa Cantera: pantallas del juego (inicio, práctica, selección, previa, partido, penales, resultado,
+// fin y top 10) y el flujo del torneo. La lógica está en estadisticas.js, puntos.js, penales.js,
+// motor.js, guardado.js, practica.js y compartir.js.
 import {
     calcularEstadisticas, armarRivales, ordenarConPortero, mediaEquipo, leyendas, POR_EQUIPO, NIVELES,
-    RIVALES, dificultadDe,
+    RIVALES, dificultadDe, DIFICULTAD,
 } from './estadisticas.js';
 import {
     puntuarPartido, totalTorneo, entraEnTop, lugarEnTop, limpiarNombreJugador, anotar,
     ETIQUETAS, PUNTOS, FINAL, PUNTOS_MAXIMOS,
 } from './puntos.js';
 import { crearTanda, turno, zonaMaquina, tirarPenal, registrar, marcadorTanda } from './penales.js';
-import { cargarJugadores, cargarElecciones, sumarElecciones, cargarTop, guardarPuntuacion } from './datos.js';
+import {
+    cargarJugadores, cargarElecciones, sumarElecciones, cargarTop, guardarPuntuacion, cargarGoleadores, sumarGoles,
+} from './datos.js';
 import { crearControles } from './controles.js';
-import { iniciarPartida } from './partida.js';
+import { iniciarPartida, alternarVoz, vozActiva } from './partida.js';
+import { CLAVE_TORNEO, serializarTorneo, restaurarTorneo } from './guardado.js';
+import { PASOS, CLAVE_PRACTICA, DURACION_PRACTICA, crearPractica, avanzarPractica } from './practica.js';
+import { compartirResultado, resumenTorneo, hastaDonde } from './compartir.js';
 import { activar as activarSonido, sonar, alternarSilencio, estaSilenciado } from './sonido.js';
 import { corto } from './dibujo.js';
 import { PODERES } from './poderes.js';
@@ -36,6 +42,7 @@ const chipPoder = (clave) => {
 const estado = {
     jugadores: [],        // con estadísticas de juego
     elecciones: {},       // { id: veces }
+    goleadores: {},       // { id: goles en la Copa }
     leyendasIds: new Set(),
     seleccion: [],        // ids en el orden en que se eligieron
     porteroId: null,
@@ -44,11 +51,24 @@ const estado = {
     torneo: null,         // { equipo, rivales, nivel, partidos: [puntuación], semilla }
     partida: null,
     top: [],
+    practica: null,       // { pr } durante el partido de práctica
+    guardado: null,       // torneo a medias guardado en el teléfono (ya rearmado)
 };
+
+// ---------------------------------------------------------------- Almacenamiento local
+const leerLocal = (clave) => { try { return localStorage.getItem(clave); } catch { return null; } };
+const escribirLocal = (clave, valor) => { try { localStorage.setItem(clave, valor); } catch { /* sin almacenamiento */ } };
+const borrarLocal = (clave) => { try { localStorage.removeItem(clave); } catch { /* sin almacenamiento */ } };
+
+/** Guarda el torneo para seguirlo después (`nivel` = el siguiente partido por jugar). */
+function guardarTorneo(t, nivel = t.nivel) {
+    escribirLocal(CLAVE_TORNEO, JSON.stringify(serializarTorneo({ ...t, nivel })));
+}
+const borrarTorneo = () => { borrarLocal(CLAVE_TORNEO); estado.guardado = null; };
 
 const controles = crearControles({
     zona: $('zona-joystick'), palanca: $('joystick-palanca'), base: $('joystick-base'),
-    botonA: $('boton-a'), botonB: $('boton-b'),
+    botonA: $('boton-a'), botonB: $('boton-b'), botonC: $('boton-c'),
 });
 
 // ---------------------------------------------------------------- Navegación
@@ -58,6 +78,7 @@ function ir(pantalla) {
     document.body.classList.toggle('horizontal', pantalla === 'partido');
     if (pantalla === 'seleccion') { if (estado.torneo) estado.torneo = null; pintarSeleccion(); }
     if (pantalla === 'top') pintarTop();
+    if (pantalla === 'inicio') pintarContinuar();
     if (pantalla === 'ayuda') pintarAyuda();
 }
 
@@ -90,9 +111,10 @@ async function cargar() {
     reintentar.hidden = true;
     $('btn-jugar').disabled = true;
     try {
-        const [{ jugadores: crudos, deServidor }, elecciones] = await Promise.all([cargarJugadores(), cargarElecciones()]);
+        const [{ jugadores: crudos, deServidor }, elecciones, goleadores] = await Promise.all([cargarJugadores(), cargarElecciones(), cargarGoleadores()]);
         estado.jugadores = calcularEstadisticas(crudos);
         estado.elecciones = elecciones;
+        estado.goleadores = goleadores;
         estado.leyendasIds = new Set(leyendas(estado.jugadores).map(j => j.id));
         const n = estado.jugadores.length;
         if (n < POR_EQUIPO) {
@@ -104,6 +126,9 @@ async function cargar() {
         }
         aviso.textContent = deServidor ? `${n} jugadores listos` : `${n} jugadores listos (sin conexión, datos guardados)`;
         $('btn-jugar').disabled = false;
+        try { estado.guardado = restaurarTorneo(JSON.parse(leerLocal(CLAVE_TORNEO) || 'null'), estado.jugadores); } catch { estado.guardado = null; }
+        if (!estado.guardado) borrarLocal(CLAVE_TORNEO);
+        pintarContinuar();
     } catch (e) {
         console.error(e);
         aviso.textContent = 'No se pudieron cargar los jugadores. Revisa tu conexión.';
@@ -112,6 +137,100 @@ async function cargar() {
 }
 
 $('btn-reintentar').addEventListener('click', cargar);
+
+// ---------------------------------------------------------------- Torneo a medias
+
+function pintarContinuar() {
+    const g = estado.guardado, caja = $('continuar');
+    caja.hidden = !g;
+    if (!g) return;
+    const ganados = g.partidos.length;
+    $('continuar-detalle').textContent = `${RONDAS[g.nivel - 1]} · ${ganados} ${ganados === 1 ? 'partido ganado' : 'partidos ganados'} · ${fmt(totalTorneo(g.partidos, false))} pts`;
+}
+
+$('btn-continuar-torneo').addEventListener('click', () => {
+    if (!estado.guardado) return;
+    activarSonido();
+    sonar('boton');
+    estado.torneo = estado.guardado;
+    estado.guardado = null;
+    antesDelPartido();
+});
+$('btn-descartar-torneo').addEventListener('click', () => {
+    sonar('boton');
+    borrarTorneo();
+    pintarContinuar();
+});
+
+// ---------------------------------------------------------------- Jugar (con práctica la primera vez)
+
+$('btn-jugar').addEventListener('click', () => {
+    sonar('boton');
+    if (leerLocal(CLAVE_PRACTICA)) return ir('seleccion');
+    $('modal-practica').hidden = false;
+});
+$('btn-practicar').addEventListener('click', async () => {
+    escribirLocal(CLAVE_PRACTICA, '1');
+    $('modal-practica').hidden = true;
+    activarSonido();
+    sonar('boton');
+    await pantallaCompletaHorizontal();
+    jugarPractica();
+});
+$('btn-sin-practica').addEventListener('click', () => {
+    escribirLocal(CLAVE_PRACTICA, '1');
+    $('modal-practica').hidden = true;
+    sonar('boton');
+    ir('seleccion');
+});
+
+/** Partido de práctica: tu equipo con jugadores de media normal contra un rival fácil, con pasos. */
+function jugarPractica() {
+    // Jugadores de media normal (sin los 6 mejores si alcanzan); con pocos registrados, de todos
+    const porMedia = [...estado.jugadores].sort((a, b) => b.media - a.media);
+    const medios = porMedia.length >= 12 ? porMedia.slice(6, 24) : porMedia;
+    const elegidos = medios.sort(() => Math.random() - 0.5).slice(0, POR_EQUIPO);
+    const equipo = ordenarConPortero(elegidos);
+    const rival = armarRivales(estado.jugadores, equipo.map(j => j.id), Date.now() >>> 0)[0];
+    const facil = { ...DIFICULTAD[1], reaccion: 0.65, velocidad: 0.85, entrada: 0.35, presion: 1, lectura: 0.3 };
+    const pr = crearPractica();
+    estado.practica = { pr };
+    ir('partido');
+    $('p-partido').classList.add('practicando');
+    pintarPaso(pr);
+    estado.partida = iniciarPartida({
+        controles, miEquipo: equipo, rival, nivel: 1, semilla: Date.now() >>> 0, duracion: DURACION_PRUEBA || DURACION_PRACTICA,
+        nombreRival: 'Práctica', difRival: facil,
+        alEvento: (e, partido) => { if (avanzarPractica(pr, e, partido)) { pintarPaso(pr); sonar('victoria'); } },
+        alTerminar: () => terminarPractica(),
+    });
+    // Los pasos que miran el partido (moverse, correr) se revisan cada cuadro
+    const revisar = () => {
+        if (!estado.practica || estado.practica.pr !== pr) return;
+        if (estado.partida && !estado.partida.pausado && avanzarPractica(pr, null, estado.partida.partido)) { pintarPaso(pr); sonar('victoria'); }
+        requestAnimationFrame(revisar);
+    };
+    requestAnimationFrame(revisar);
+}
+
+function pintarPaso(pr) {
+    $('practica-num').textContent = pr.terminada ? '¡Listo!' : `Paso ${pr.paso + 1} de ${PASOS.length - 1}`;
+    $('practica-texto').innerHTML = PASOS[pr.paso].texto;
+    $('practica-paso').classList.remove('nuevo');
+    void $('practica-paso').offsetWidth;
+    $('practica-paso').classList.add('nuevo');
+}
+
+function terminarPractica() {
+    estado.partida?.detener();
+    estado.partida = null;
+    estado.practica = null;
+    $('p-partido').classList.remove('practicando');
+    $('modal-pausa').hidden = true;
+    salirPantallaCompleta();
+    ir('seleccion');
+}
+$('btn-terminar-practica').addEventListener('click', () => { sonar('boton'); terminarPractica(); });
 
 // ---------------------------------------------------------------- Selección
 
@@ -126,6 +245,7 @@ function ordenados() {
         media: (a, b) => b.media - a.media,
         veces: (a, b) => veces(b) - veces(a) || b.media - a.media,
         goles: (a, b) => b.registros.goles - a.registros.goles || b.media - a.media,
+        copa: (a, b) => (estado.goleadores[b.id] || 0) - (estado.goleadores[a.id] || 0) || b.media - a.media,
         nombre: (a, b) => a.nombre.localeCompare(b.nombre, 'es'),
     }[estado.orden];
     lista = lista.sort(porOrden);
@@ -137,13 +257,14 @@ function carta(j) {
     const elegida = estado.seleccion.includes(j.id);
     const r = j.registros;
     const veces = estado.elecciones[j.id] || 0;
+    const golesCopa = estado.goleadores[j.id] || 0;
     const clase = j.media >= 75 ? 'oro' : j.media >= 62 ? 'plata' : '';
     return `<button class="carta ${elegida ? 'elegida' : ''} ${estado.leyendasIds.has(j.id) ? 'leyenda' : ''}" data-id="${esc(j.id)}" aria-pressed="${elegida}">
       <div class="media ${clase}">${j.media}</div>
       <div class="nombre">${esc(j.nombre)}</div>
       <div class="registro">${r.partidos} PJ · ${r.goles} G · ${r.mvp} MVP · ${r.campeonatos} <i class="fa-solid fa-trophy"></i></div>
       <div class="barras">${ETIQUETAS_STATS.map(([k, t]) => `<div>${t}<b>${j[k]}</b><i style="--v:${j[k]}%;--c:${colorStat(j[k])}"></i></div>`).join('')}</div>
-      <div class="veces"><span>${veces ? `Elegido ${fmt(veces)} ${veces === 1 ? 'vez' : 'veces'}` : 'Nadie lo ha elegido todavía'}</span>${chipPoder(j.poder)}</div>
+      <div class="veces"><span>${veces ? `Elegido ${fmt(veces)} ${veces === 1 ? 'vez' : 'veces'}` : 'Nadie lo ha elegido todavía'}${golesCopa ? ` · <b class="goles-copa"><i class="fa-solid fa-futbol"></i> ${fmt(golesCopa)} en la Copa</b>` : ''}</span>${chipPoder(j.poder)}</div>
     </button>`;
 }
 
@@ -210,6 +331,8 @@ $('btn-empezar').addEventListener('click', () => {
     // Cuenta las veces que se elige a cada jugador (una escritura por torneo)
     sumarElecciones(estado.seleccion);
     estado.seleccion.forEach(id => { estado.elecciones[id] = (estado.elecciones[id] || 0) + 1; });
+    guardarTorneo(estado.torneo);
+    estado.guardado = null;
     antesDelPartido();
 });
 
@@ -345,6 +468,8 @@ function pausar() {
     if (!estado.partida || estado.partida.terminado) return;
     estado.partida.pausar();
     $('btn-sonido').querySelector('span').textContent = estaSilenciado() ? 'Activar sonido' : 'Silenciar';
+    $('btn-voz').querySelector('span').textContent = vozActiva() ? 'Quitar voz del narrador' : 'Voz del narrador';
+    $('btn-abandonar').querySelector('span').textContent = estado.practica ? 'Terminar práctica' : 'Abandonar torneo';
     $('modal-pausa').hidden = false;
 }
 
@@ -357,8 +482,13 @@ $('btn-sonido').addEventListener('click', () => {
     const silencio = alternarSilencio();
     $('btn-sonido').querySelector('span').textContent = silencio ? 'Activar sonido' : 'Silenciar';
 });
+$('btn-voz').addEventListener('click', () => {
+    const v = alternarVoz();
+    $('btn-voz').querySelector('span').textContent = v ? 'Quitar voz del narrador' : 'Voz del narrador';
+});
 $('btn-abandonar').addEventListener('click', () => {
     $('modal-pausa').hidden = true;
+    if (estado.practica) return terminarPractica();
     estado.partida?.detener();
     estado.partida = null;
     terminarTorneo(false, true);
@@ -452,6 +582,10 @@ function cerrarPartido(partido, ganoPenales) {
     const p = puntuarPartido(partido.puntos, { golesFavor: gf, golesContra: gc, ganoPenales }, t.nivel);
     p.marcador = `${gf}-${gc}`;
     t.partidos.push(p);
+    // Goleadores de la Copa (una escritura por partido) y torneo guardado para seguir después
+    sumarGoles(partido.golesPor);
+    for (const [id, n] of Object.entries(partido.golesPor)) estado.goleadores[id] = (estado.goleadores[id] || 0) + n;
+    if (p.gano && t.nivel < NIVELES) guardarTorneo(t, t.nivel + 1); else borrarTorneo();
     const rival = t.rivales[t.nivel - 1];
     salirPantallaCompleta();
     if (p.gano && t.nivel === NIVELES) {
@@ -512,6 +646,19 @@ async function terminarTorneo(campeon, abandono = false) {
     $('fin-aviso').textContent = 'Revisando las mejores puntuaciones…';
     $('fin-top').innerHTML = '';
     estado.torneo = { ...t, cerrado: true };
+    borrarTorneo();
+    $('btn-compartir').hidden = !t.partidos.length;
+    $('btn-compartir').onclick = async () => {
+        sonar('boton');
+        const b = $('btn-compartir');
+        b.disabled = true;
+        const r = await compartirResultado({
+            campeon, ronda: hastaDonde(t, RONDAS, campeon), puntos: total, partidos: resumenTorneo(t, RONDAS),
+            equipo: t.equipo.map(j => corto(j.nombre)).join(' · '),
+        }, `${location.origin}/juego`);
+        b.disabled = false;
+        if (r === 'descargado') $('fin-aviso').textContent = 'Imagen descargada y texto copiado: pégalo donde quieras.';
+    };
 
     try {
         estado.top = await cargarTop();
@@ -562,7 +709,30 @@ function pintarListaTop(ol, top, mio = null) {
     }).join('') || '<p class="estado">Todavía nadie entra al top. ¡Sé el primero!</p>';
 }
 
+let vistaTop = 'puntos';
+document.querySelectorAll('[data-top]').forEach(b => b.addEventListener('click', () => {
+    vistaTop = b.dataset.top;
+    document.querySelectorAll('[data-top]').forEach(o => o.classList.toggle('on', o === b));
+    sonar('boton');
+    pintarTop();
+}));
+
+/** Los 10 jugadores reales con más goles en la Copa. */
+async function pintarGoleadores() {
+    $('top-estado').textContent = 'Cargando…';
+    estado.goleadores = { ...estado.goleadores, ...(await cargarGoleadores()) };
+    const porId = new Map(estado.jugadores.map(j => [j.id, j]));
+    const lista = Object.entries(estado.goleadores).filter(([id, n]) => n > 0 && porId.has(id))
+        .sort((a, b) => b[1] - a[1]).slice(0, 10);
+    $('top-estado').textContent = '';
+    $('top-lista').innerHTML = lista.map(([id, n]) => {
+        const j = porId.get(id);
+        return `<li><span class="t-nombre">${esc(j.nombre)}</span><span class="t-puntos">${fmt(n)} <small>goles</small></span><span class="t-detalle">Media ${j.media} · ${j.registros.goles} goles reales</span></li>`;
+    }).join('') || '<p class="estado">Todavía nadie anota en la Copa. ¡Juega y mete el primero!</p>';
+}
+
 async function pintarTop() {
+    if (vistaTop === 'goleadores') return pintarGoleadores();
     $('top-estado').textContent = 'Cargando…';
     try {
         estado.top = await cargarTop();

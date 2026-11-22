@@ -18,13 +18,19 @@ export const PUNTOS = {
     paseAdelante: 25,          // extra si el pase avanzó más de 7 m hacia la portería rival
     paseLargo: 25,             // extra si el pase recorrió más de 16 m
     paseFiltrado: 50,          // extra si el pase pasó entre rivales y el compañero recibió solo
+    paseHueco: 40,             // extra si el pase al hueco llegó a un compañero
     paseCortado: -20,          // el rival interceptó el pase
     intercepcion: 120,         // cortar un pase del rival
     robo: 100,                 // quitar el balón con una entrada limpia
     parada: 200,               // atajada del portero propio
     despeje: 40,               // el portero sale y despeja un balón suelto en su área
     falta: -150,               // entrada sucia
+    golCabeza: 150,            // extra al gol de cabeza (después de un centro)
+    golVaselina: 150,          // extra al gol de vaselina (globo por encima del portero)
+    golTiroLibre: 200,         // extra al gol directo de tiro libre
     golRecibido: -100,
+    amarilla: -100,            // tarjeta amarilla
+    roja: -300,                // segunda amarilla: expulsado 30 s
     penalGol: 250,             // tanda de penales
     penalParado: 300,
     penalFallado: -50,
@@ -45,9 +51,10 @@ export const FINAL = {
 export const ETIQUETAS = {
     gol: 'Gol', asistencia: 'Asistencia', tiroPuerta: 'Tiro a puerta', tiroPoste: 'Al poste',
     tiroFuerte: 'Tiro potente', tiroLejano: 'Tiro de lejos', pase: 'Pase', paseAdelante: 'Pase adelante',
-    paseLargo: 'Pase largo', paseFiltrado: 'Pase filtrado', paseCortado: 'Pase cortado',
+    paseLargo: 'Pase largo', paseFiltrado: 'Pase filtrado', paseHueco: 'Pase al hueco', paseCortado: 'Pase cortado',
     intercepcion: 'Intercepción', robo: 'Robo de balón', parada: 'Atajada', despeje: 'Despeje',
-    falta: 'Falta', golRecibido: 'Gol recibido', penalGol: 'Penal anotado', penalParado: 'Penal atajado',
+    falta: 'Falta', golRecibido: 'Gol recibido', golCabeza: 'Gol de cabeza', golVaselina: 'Gol de vaselina',
+    golTiroLibre: 'Gol de tiro libre', amarilla: 'Tarjeta amarilla', roja: 'Tarjeta roja', penalGol: 'Penal anotado', penalParado: 'Penal atajado',
     penalFallado: 'Penal fallado', victoria: 'Victoria', victoriaPenales: 'Victoria en penales',
     golDiferencia: 'Diferencia de goles', porteriaCero: 'Portería en cero', juegoLimpio: 'Juego limpio',
     sinPerderBalon: 'Sin perder el balón', multiplicador: 'Bono de nivel', campeon: 'Campeón',

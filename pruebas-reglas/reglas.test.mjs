@@ -679,6 +679,25 @@ await caso('no se agregan otros campos', () =>
   assertFails(setDoc(doc(db(null), 'juego/elecciones'), { veces: { g3: increment(1) }, ultimos: ['g3'], otro: 1 }, { merge: true })));
 await caso('sin sesión no se borran las veces', () => assertFails(deleteDoc(doc(db(null), 'juego/elecciones'))));
 
+const goles = (mapa, ultimos = Object.keys(mapa)) => ({ goles: Object.fromEntries(Object.entries(mapa).map(([id, n]) => [id, increment(n)])), ultimos });
+await caso('sin sesión se leen los goleadores', () => assertSucceeds(getDoc(doc(db(null), 'juego/goleadores'))));
+await caso('sin sesión se suman goles de un partido', () =>
+  assertSucceeds(setDoc(doc(db(null), 'juego/goleadores'), goles({ g1: 2, g2: 1 }), { merge: true })));
+await caso('se suman otra vez (hasta 15 por jugador)', () =>
+  assertSucceeds(setDoc(doc(db(null), 'juego/goleadores'), goles({ g1: 15 }), { merge: true })));
+await caso('más de 15 goles de un jugador en un partido se rechaza', () =>
+  assertFails(setDoc(doc(db(null), 'juego/goleadores'), goles({ g1: 16 }), { merge: true })));
+await caso('restar goles se rechaza', () => assertFails(setDoc(doc(db(null), 'juego/goleadores'), goles({ g1: -1 }), { merge: true })));
+await caso('sumar a alguien fuera de ultimos se rechaza', () =>
+  assertFails(setDoc(doc(db(null), 'juego/goleadores'), goles({ g1: 1, g2: 1 }, ['g1']), { merge: true })));
+await caso('sumar a un jugador que no existe se rechaza', () =>
+  assertFails(setDoc(doc(db(null), 'juego/goleadores'), goles({ inventado: 1 }), { merge: true })));
+await caso('poner un número a mano se rechaza', () =>
+  assertFails(setDoc(doc(db(null), 'juego/goleadores'), { goles: { g3: 500 }, ultimos: ['g3'] }, { merge: true })));
+await caso('campos extra en goleadores se rechazan', () =>
+  assertFails(setDoc(doc(db(null), 'juego/goleadores'), { ...goles({ g3: 1 }), otro: 1 }, { merge: true })));
+await caso('sin sesión no se borran los goleadores', () => assertFails(deleteDoc(doc(db(null), 'juego/goleadores'))));
+
 const puntuacion = (extra = {}) => ({ nombre: 'Toño', puntos: 45000, ganados: 3, campeon: false, equipo: 'Uno · Dos', fecha: serverTimestamp(), ...extra });
 await caso('sin sesión se lee el top 10', () =>
   assertSucceeds(getDocs(query(collection(db(null), 'juego_puntuaciones'), orderBy('puntos', 'desc'), limit(10)))));

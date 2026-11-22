@@ -3,14 +3,23 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
     calcularEstadisticas, percentiles, factorEdad, armarRivales, leyendas, ordenarConPortero, mediaEquipo,
-    POR_EQUIPO, NIVELES, DIFICULTAD,
+    POR_EQUIPO, NIVELES, DIFICULTAD, endurecer, golEndurece,
 } from '../public/js/juego/estadisticas.js';
 import {
     nuevoMarcadorPuntos, anotar, puntuarPartido, totalTorneo, entraEnTop, lugarEnTop, limpiarNombreJugador,
     multiplicadorNivel, PUNTOS, FINAL, PUNTOS_MAXIMOS,
 } from '../public/js/juego/puntos.js';
 import { crearTanda, registrar, turno, tirarPenal, marcadorTanda } from '../public/js/juego/penales.js';
-import { crearPartido, paso, ejecutarTiro, ejecutarPase, intentarEntrada, barrerse } from '../public/js/juego/motor.js';
+import {
+    crearPartido, paso, ejecutarTiro, ejecutarPase, intentarEntrada, barrerse, ejecutarPaseHueco, ejecutarVaselina,
+    prepararTiroLibre, probTarjeta, esCentro, EXPULSION,
+} from '../public/js/juego/motor.js';
+import { enCancha, mejorPase } from '../public/js/juego/ia.js';
+import { narrar, puedeHablar, nombreCorto } from '../public/js/juego/narrador.js';
+import { crearGrabadora, indiceGol, velocidadEn, vistaDe } from '../public/js/juego/repeticion.js';
+import { serializarTorneo, restaurarTorneo, VIGENCIA_MS } from '../public/js/juego/guardado.js';
+import { PASOS, crearPractica, avanzarPractica } from '../public/js/juego/practica.js';
+import { textoCompartir, hastaDonde, resumenTorneo } from '../public/js/juego/compartir.js';
 import { PODERES, LISTA_PODERES, poderDe, nuevoEfecto, aplicarEfecto, CHANFLE } from '../public/js/juego/poderes.js';
 import { ANCHO, LARGO, POSTE_DER } from '../public/js/juego/cancha.js';
 
@@ -191,7 +200,7 @@ test('total del torneo: nunca negativo y con bono de campeón', () => {
 test('el máximo realista cabe en lo que aceptan las reglas (60,000 por partido ganado + 1)', () => {
     // Partido absurdo pero posible: 10 goles con asistencias y extras, ×2.
     const m = nuevoMarcadorPuntos();
-    for (let i = 0; i < 10; i++) ['gol', 'asistencia', 'tiroFuerte', 'tiroLejano', 'pase', 'paseAdelante', 'paseLargo', 'paseFiltrado'].forEach(a => anotar(m, a));
+    for (let i = 0; i < 10; i++) ['gol', 'asistencia', 'tiroFuerte', 'tiroLejano', 'pase', 'paseAdelante', 'paseLargo', 'paseFiltrado', 'paseHueco', 'golTiroLibre'].forEach(a => anotar(m, a));
     anotar(m, 'intercepcion', 10); anotar(m, 'parada', 5); anotar(m, 'robo', 5);
     const r = puntuarPartido(m, { golesFavor: 10, golesContra: 0 }, 5);
     assert.ok(r.total < 60000, `total ${r.total}`);
@@ -431,4 +440,353 @@ test('el portero se lanza a los tiros que van lejos de él', () => {
     let seLanzo = false;
     for (let i = 0; i < 120 && p.fase === 'juego'; i++) { paso(p, 1 / 120, {}); if (portero.estirada > 0) seLanzo = true; }
     assert.ok(seLanzo);
+});
+
+// ---------------- Dificultad dinámica
+
+test('endurecer: cada paso es más rápido, preciso y agresivo (con topes)', () => {
+    const base = DIFICULTAD[2];
+    const uno = endurecer(base, 1), tres = endurecer(base, 3);
+    assert.deepEqual(endurecer(base, 0), base);
+    assert.ok(uno.reaccion < base.reaccion && tres.reaccion < uno.reaccion);
+    assert.ok(tres.precision > uno.precision && uno.precision > base.precision);
+    assert.ok(tres.reflejos > base.reflejos && tres.lectura > base.lectura && tres.entrada > base.entrada);
+    const mucho = endurecer(DIFICULTAD[5], 20);
+    assert.ok(mucho.precision <= 0.97 && mucho.reflejos <= 0.95 && mucho.reaccion >= 0.08 && mucho.presion <= 3);
+});
+
+test('solo endurece si, con el gol, el participante gana por 3 o más', () => {
+    assert.equal(golEndurece(2, 0), false);
+    assert.equal(golEndurece(3, 0), true);
+    assert.equal(golEndurece(4, 2), false);
+    assert.equal(golEndurece(5, 2), true);
+});
+
+/** Mete un gol del participante empujando el balón a la red rival. */
+function golMio(p) {
+    p.fase = 'juego';
+    p.jugadores.find(o => o.eq === 1 && o.rol === 'portero').aturdido = 99;
+    const delantero = p.jugadores[4];
+    p.balon.dueno = null; p.balon.tipo = null; p.balon.ultimo = delantero.i;
+    p.balon.x = ANCHO / 2; p.balon.y = 0.5; p.balon.z = 0; p.balon.vx = 0; p.balon.vy = -15;
+    for (let i = 0; i < 30 && p.fase === 'juego'; i++) paso(p, 1 / 120, {});
+}
+
+test('goleado por 3, cada gol que recibe el rival lo pone más difícil', () => {
+    const p = crearPartido({ miEquipo: equipo, rival: rivales[1], nivel: 2, semilla: 3 });
+    const base = { ...p.dif[1] };
+    golMio(p); golMio(p);
+    assert.deepEqual(p.goles, [2, 0]);
+    assert.equal(p.refuerzo, 0);
+    p.eventos.length = 0;
+    golMio(p);
+    assert.equal(p.refuerzo, 1);
+    assert.ok(p.dif[1].reaccion < base.reaccion && p.dif[1].precision > base.precision);
+    assert.ok(p.eventos.some(e => e.tipo === 'jugada' && e.clave === 'endurece'));
+    golMio(p);
+    assert.equal(p.refuerzo, 2);
+    assert.ok(p.dif[1].reaccion < endurecer(base, 1).reaccion);
+});
+
+// ---------------- Correr y energía
+
+test('correr: va más rápido, gasta energía y se recupera al soltar', () => {
+    const medir = (correr) => {
+        const p = crearPartido({ miEquipo: equipo, rival: rivales[0], nivel: 1, semilla: 2 });
+        const j = p.jugadores[3];
+        prepararJugada(p, j, ANCHO / 2, LARGO - 6);
+        for (const o of p.jugadores) if (o.eq === 1) o.aturdido = 99;
+        const y0 = j.y;
+        for (let i = 0; i < 120; i++) paso(p, 1 / 120, { mx: 0, my: -1, correr });
+        return { avance: y0 - j.y, energia: j.energia, p, j };
+    };
+    const normal = medir(false), rapido = medir(true);
+    assert.ok(rapido.avance > normal.avance * 1.15, `${rapido.avance} vs ${normal.avance}`);
+    assert.ok(rapido.energia < 0.8 && normal.energia > 0.99);
+    const { p, j } = rapido;
+    const antes = j.energia;
+    for (let i = 0; i < 240; i++) paso(p, 1 / 120, {});
+    assert.ok(j.energia > antes);
+});
+
+// ---------------- Tiros libres y tarjetas
+
+test('falta cerca del área: tiro libre con barrera de 2 a 4 m y todos quietos', () => {
+    const p = crearPartido({ miEquipo: equipo, rival: rivales[0], nivel: 1, semilla: 6 });
+    const mio = p.jugadores[4];
+    prepararJugada(p, mio, ANCHO / 2 + 3, 12);
+    prepararTiroLibre(p, mio, 1);
+    assert.equal(p.fase, 'tiroLibre');
+    const barrera = p.jugadores.filter(j => j.barrera);
+    assert.equal(barrera.length, 2);
+    for (const b of barrera) assert.ok(Math.abs(Math.hypot(b.x - mio.x, b.y - mio.y) - 4) < 1.3);
+    for (const j of p.jugadores) if (j !== mio && !j.barrera && j.rol !== 'portero') assert.ok(Math.hypot(j.x - mio.x, j.y - mio.y) >= 3.9);
+    const pos = barrera.map(b => ({ x: b.x, y: b.y }));
+    for (let i = 0; i < 400; i++) paso(p, 1 / 120, {});
+    assert.equal(p.fase, 'tiroLibre', 'espera a que el participante cobre');
+    assert.equal(p.balon.dueno, mio.i);
+    barrera.forEach((b, k) => assert.ok(Math.hypot(b.x - pos[k].x, b.y - pos[k].y) < 0.3));
+    paso(p, 1 / 120, { b: true, bSostenido: false });
+    assert.equal(p.fase, 'juego');
+    assert.equal(p.balon.tipo, 'tiro');
+    assert.equal(p.balon.tiro.libre, true);
+    assert.ok(!p.jugadores.some(j => j.barrera));
+});
+
+test('falta dentro del área: el tiro libre se cobra en la orilla del área', () => {
+    const p = crearPartido({ miEquipo: equipo, rival: rivales[0], nivel: 1, semilla: 6 });
+    const mio = p.jugadores[4];
+    prepararJugada(p, mio, ANCHO / 2, 3);
+    prepararTiroLibre(p, mio, 1);
+    assert.ok(Math.hypot(mio.x - ANCHO / 2, mio.y - 0) >= 7.9);
+});
+
+test('el rival cobra su tiro libre solo', () => {
+    const p = crearPartido({ miEquipo: equipo, rival: rivales[0], nivel: 1, semilla: 6 });
+    const suyo = p.jugadores[10];
+    prepararJugada(p, suyo, ANCHO / 2 - 3, LARGO - 13);
+    prepararTiroLibre(p, suyo, 0);
+    for (let i = 0; i < 300 && p.fase === 'tiroLibre'; i++) paso(p, 1 / 120, {});
+    assert.notEqual(p.fase, 'tiroLibre');
+    assert.notEqual(p.balon.dueno, suyo.i);
+});
+
+test('tarjeta: por detrás y barrida es la más probable', () => {
+    assert.ok(probTarjeta({ porDetras: true, barrida: true }) > probTarjeta({ porDetras: true }));
+    assert.ok(probTarjeta({ porDetras: true }) > probTarjeta({ barrida: true }));
+    assert.ok(probTarjeta({ barrida: true }) > probTarjeta({}));
+});
+
+test('dos amarillas = roja: 30 s en la banca, fuera de la jugada, y regresa', () => {
+    let p, mio;
+    for (let s = 1; s < 400; s++) {
+        p = crearPartido({ miEquipo: equipo, rival: rivales[0], nivel: 1, semilla: s });
+        mio = p.jugadores[3];
+        mio.amarillas = 1;
+        const rival = p.jugadores[9];
+        prepararJugada(p, rival, ANCHO / 2, LARGO / 2);
+        mio.x = ANCHO / 2; mio.y = LARGO / 2 - 1;          // por detrás
+        rival.dir = { x: 0, y: 1 };
+        intentarEntrada(p, mio, rival, 0, { barrida: true });
+        if (mio.fuera > 0) break;
+    }
+    assert.equal(mio.fuera, EXPULSION);
+    assert.equal(p.puntos.conteo.roja, 1);
+    assert.ok(!enCancha(p).includes(mio));
+    assert.ok(mio.x > ANCHO, 'en la banca');
+    p.fase = 'juego';
+    for (const j of p.jugadores) j.aturdido = 999;      // que nadie anote mientras pasa el tiempo
+    mio.aturdido = 0;
+    p.duracion = 999;
+    for (let i = 0; i < (EXPULSION + 1) * 30; i++) paso(p, 1 / 30, {});
+    assert.equal(mio.fuera, 0);
+    assert.ok(mio.x <= ANCHO && enCancha(p).includes(mio));
+});
+
+// ---------------- Pase al hueco, vaselina, travesaño y centros
+
+test('pase al hueco: el balón va adelante y el compañero corre a alcanzarlo', () => {
+    const p = crearPartido({ miEquipo: equipo, rival: rivales[0], nivel: 1, semilla: 8 });
+    const [a, b] = [p.jugadores[2], p.jugadores[4]];
+    prepararJugada(p, a, ANCHO / 2, LARGO - 10);
+    b.x = ANCHO / 2 + 2; b.y = LARGO - 20;
+    const y0 = b.y;
+    ejecutarPaseHueco(p, a, b);
+    assert.ok(p.balon.meta.y < b.y - 3, 'la meta está adelante');
+    for (let i = 0; i < 360 && p.balon.dueno !== b.i; i++) paso(p, 1 / 120, {});
+    assert.equal(p.balon.dueno, b.i);
+    assert.ok(b.y < y0 - 2, 'corrió hacia adelante');
+    assert.equal(p.puntos.conteo.paseHueco, 1);
+});
+
+test('mejorPase no usa azar (sirve para la flecha) y elige al que apunta el joystick', () => {
+    const p = crearPartido({ miEquipo: equipo, rival: rivales[0], nivel: 1, semilla: 8 });
+    const a = p.jugadores[3];
+    prepararJugada(p, a, ANCHO / 2, LARGO / 2);
+    p.jugadores[1].x = 4; p.jugadores[1].y = LARGO / 2;
+    p.jugadores[2].x = ANCHO - 4; p.jugadores[2].y = LARGO / 2;
+    const antes = p.rnd();
+    const q = crearPartido({ miEquipo: equipo, rival: rivales[0], nivel: 1, semilla: 8 });
+    q.rnd();
+    assert.equal(mejorPase(p, a, { x: -1, y: 0 }).i, 1);
+    assert.equal(mejorPase(p, a, { x: 1, y: 0 }).i, 2);
+    assert.equal(p.rnd(), q.rnd(), 'no consumió números al azar');
+    assert.ok(antes >= 0);
+});
+
+test('vaselina: pasa por encima del portero adelantado y es gol', () => {
+    const p = crearPartido({ miEquipo: equipo, rival: rivales[0], nivel: 1, semilla: 5 });
+    const delantero = p.jugadores[4];
+    prepararJugada(p, delantero, ANCHO / 2, 14);
+    const portero = p.jugadores.find(o => o.eq === 1 && o.rol === 'portero');
+    portero.x = ANCHO / 2; portero.y = 6;                // salió de su portería
+    delantero.controlado = true;
+    ejecutarVaselina(p, delantero, ANCHO / 2);
+    let altoSobrePortero = 0;
+    for (let i = 0; i < 240 && p.fase === 'juego'; i++) {
+        paso(p, 1 / 120, {});
+        if (Math.abs(p.balon.y - portero.y) < 0.6) altoSobrePortero = Math.max(altoSobrePortero, p.balon.z);
+    }
+    assert.ok(altoSobrePortero > 1.9, `iba a ${altoSobrePortero} m sobre el portero`);
+    assert.equal(p.goles[0], 1);
+    assert.equal(p.puntos.conteo.golVaselina, 1);
+});
+
+test('por encima del travesaño no es gol', () => {
+    const p = crearPartido({ miEquipo: equipo, rival: rivales[0], nivel: 1, semilla: 5 });
+    prepararJugada(p, p.jugadores[4], ANCHO / 2, 10);
+    p.jugadores.find(o => o.eq === 1 && o.rol === 'portero').aturdido = 5;
+    Object.assign(p.balon, { dueno: null, x: ANCHO / 2, y: 2, z: 3, vx: 0, vy: -20, vz: 2, tipo: null });
+    for (let i = 0; i < 40; i++) paso(p, 1 / 120, {});
+    assert.equal(p.goles[0], 0);
+});
+
+test('centro desde la banda: va por el aire y el compañero remata de cabeza', () => {
+    let cabezazos = 0;
+    for (let s = 1; s <= 10; s++) {
+        const p = crearPartido({ miEquipo: equipo, rival: rivales[0], nivel: 1, semilla: s });
+        const [a, b] = [p.jugadores[2], p.jugadores[4]];
+        prepararJugada(p, a, 3, 12);
+        b.x = ANCHO / 2; b.y = 5;
+        assert.ok(esCentro(a, b));
+        ejecutarPase(p, a, b);
+        assert.equal(p.balon.centro, true);
+        assert.ok(p.balon.vz > 5);
+        for (let i = 0; i < 240; i++) {
+            paso(p, 1 / 120, {});
+            if (p.eventos.some(e => e.clave === 'cabezazo')) { cabezazos++; break; }
+        }
+    }
+    assert.ok(cabezazos >= 7, `${cabezazos} de 10`);
+});
+
+test('un pase normal (al centro de la cancha) no es centro', () => {
+    const p = crearPartido({ miEquipo: equipo, rival: rivales[0], nivel: 1, semilla: 1 });
+    assert.equal(esCentro({ eq: 0, x: ANCHO / 2, y: 30 }, { eq: 0, x: ANCHO / 2, y: 20 }), false);
+    assert.ok(p);
+});
+
+test('autopiloto con todo lo nuevo: partidos completos sin valores inválidos', () => {
+    for (let s = 1; s <= 6; s++) {
+        const p = crearPartido({ miEquipo: equipo, rival: rivales[s % 5], nivel: 1 + (s % 5), semilla: s * 13, autopiloto: true, duracion: 60 });
+        let t = 0;
+        while (p.fase !== 'fin' && t < 300) { paso(p, 1 / 60, {}); t += 1 / 60; p.eventos.length = 0; }
+        assert.equal(p.fase, 'fin');
+        for (const j of p.jugadores) assert.ok(Number.isFinite(j.x + j.y + j.energia));
+        assert.ok(Number.isFinite(p.balon.x + p.balon.y + p.balon.z));
+    }
+});
+
+// ---------------- Narrador
+
+test('narrador: frases con el nombre corto y forma del gol', () => {
+    const r = () => 0;
+    assert.equal(nombreCorto('Juan Pérez López'), 'Juan P.');
+    assert.match(narrar({ tipo: 'gol', eq: 0, autor: 'Ana Ruiz', forma: 'cabeza' }, r).texto, /cabeza.*Ana R\./i);
+    assert.match(narrar({ tipo: 'gol', eq: 0, autor: 'Ana Ruiz', forma: 'vaselina' }, r).texto, /Vaselina/);
+    assert.match(narrar({ tipo: 'gol', eq: 1, autor: 'Beto Gil', forma: null }, r).texto, /Beto G\./);
+    assert.match(narrar({ tipo: 'gol', eq: 1, autor: 'Beto Gil', autogol: true }, r).texto, /utogol|propia/);
+    assert.equal(narrar({ tipo: 'gol', eq: 0, autor: 'X' }, r).prioridad, 3);
+    assert.match(narrar({ tipo: 'jugada', clave: 'roja', nombre: 'Leo Paz', eq: 1 }, r).texto, /Leo P\./);
+    assert.equal(narrar({ tipo: 'jugada', clave: 'paseCompleto', nombre: 'x', eq: 0 }, r), null);
+    assert.equal(narrar({ tipo: 'jugada', clave: 'robo', nombre: 'x', eq: 0 }, () => 0.9), null, 'lo común solo a veces');
+});
+
+test('narrador: lo importante interrumpe; lo demás espera su turno', () => {
+    const gol = { prioridad: 3 }, robo = { prioridad: 0 };
+    assert.ok(puedeHablar(robo, null, 0));
+    assert.ok(puedeHablar(gol, robo, 0.1));
+    assert.ok(!puedeHablar(robo, gol, 0.5));
+    assert.ok(puedeHablar(robo, gol, 2));
+});
+
+// ---------------- Repetición
+
+test('repetición: guarda solo los últimos segundos y encuentra el gol', () => {
+    const g = crearGrabadora(1, 30);
+    const p = crearPartido({ miEquipo: equipo, rival: rivales[0], nivel: 1, semilla: 5 });
+    for (let i = 0; i < 90; i++) { p.tiempo = i / 30; g.grabar(p, 1 / 30); }
+    const fotos = g.clip();
+    assert.equal(fotos.length, 30);
+    assert.ok(fotos[0].t > 1.9, 'las más viejas se tiran');
+    assert.equal(indiceGol(fotos), fotos.length - 1);
+    fotos[20].fase = 'gol';
+    assert.equal(indiceGol(fotos), 20);
+    assert.ok(velocidadEn(20, 20) < 1 && velocidadEn(0, 100) === 1);
+    const v = vistaDe(p, fotos[5]);
+    assert.equal(v.repeticion, true);
+    assert.equal(v.jugadores.length, p.jugadores.length);
+    assert.equal(v.jugadores[3].nombre, p.jugadores[3].nombre);
+    assert.equal(v.jugadores[3].x, fotos[5].j[3].x);
+    g.reiniciar();
+    assert.equal(g.clip().length, 0);
+});
+
+// ---------------- Torneo guardado
+
+test('torneo guardado: se rearma igual (equipo, portero, rivales y partidos)', () => {
+    const elegidos = todos.slice(30, 36);
+    const t = { equipo: ordenarConPortero(elegidos, elegidos[4].id), semilla: 77, nivel: 3, partidos: [{ total: 900, gano: true, marcador: '2-1', lineas: [] }, { total: 1200, gano: true, marcador: '3-0', lineas: [] }] };
+    t.rivales = armarRivales(todos, elegidos.map(j => j.id), 77);
+    const g = JSON.parse(JSON.stringify(serializarTorneo(t, 1000)));
+    const r = restaurarTorneo(g, todos, 2000);
+    assert.equal(r.equipo[0].id, elegidos[4].id, 'mismo portero');
+    assert.deepEqual(r.equipo.map(j => j.id).sort(), elegidos.map(j => j.id).sort());
+    assert.equal(r.nivel, 3);
+    assert.deepEqual(r.rivales.map(x => x.jugadores.map(j => j.id)), t.rivales.map(x => x.jugadores.map(j => j.id)));
+    assert.equal(r.partidos[1].marcador, '3-0');
+});
+
+test('torneo guardado: se descarta si es viejo, raro o falta un jugador', () => {
+    const elegidos = todos.slice(30, 36);
+    const t = { equipo: ordenarConPortero(elegidos), semilla: 1, nivel: 2, partidos: [{ total: 10, gano: true, marcador: '1-0' }] };
+    const g = serializarTorneo(t, 0);
+    assert.ok(restaurarTorneo(g, todos, 10));
+    assert.equal(restaurarTorneo(g, todos, VIGENCIA_MS + 1), null);
+    assert.equal(restaurarTorneo({ ...g, nivel: 3 }, todos, 10), null, 'partidos que no cuadran');
+    assert.equal(restaurarTorneo({ ...g, partidos: [{ total: 10, gano: false }] }, todos, 10), null);
+    assert.equal(restaurarTorneo(g, todos.filter(j => j.id !== elegidos[2].id), 10), null);
+    assert.equal(restaurarTorneo(null, todos), null);
+    assert.equal(restaurarTorneo({ ...g, v: 99 }, todos, 10), null);
+});
+
+// ---------------- Práctica
+
+test('práctica: los pasos avanzan con lo que hace el participante', () => {
+    const p = crearPartido({ miEquipo: equipo, rival: rivales[0], nivel: 1, semilla: 5 });
+    p.fase = 'juego';
+    const pr = crearPractica();
+    assert.equal(avanzarPractica(pr, null, p), false);
+    const j = p.jugadores[p.controlado];
+    j.x += 5;
+    assert.equal(avanzarPractica(pr, null, p), true, 'se movió');
+    p.sprint = true;
+    for (let i = 0; i < 70; i++) avanzarPractica(pr, null, p);
+    assert.equal(pr.paso, 2, 'corrió');
+    assert.equal(avanzarPractica(pr, { tipo: 'jugada', clave: 'paseCompleto', humano: false }, p), false, 'pases de la máquina no cuentan');
+    assert.equal(avanzarPractica(pr, { tipo: 'jugada', clave: 'paseCompleto', humano: true }, p), true);
+    avanzarPractica(pr, { tipo: 'jugada', clave: 'paseHueco', humano: true }, p);
+    avanzarPractica(pr, { tipo: 'jugada', clave: 'tiro', humano: true }, p);
+    avanzarPractica(pr, { tipo: 'jugada', clave: 'vaselina', humano: true }, p);
+    assert.equal(pr.terminada, false);
+    avanzarPractica(pr, { tipo: 'jugada', clave: 'robo', eq: 0 }, p);
+    assert.equal(pr.paso, PASOS.length - 1);
+    assert.equal(pr.terminada, true);
+});
+
+// ---------------- Compartir
+
+test('compartir: texto según hasta dónde llegó y lista de partidos', () => {
+    const rondas = ['Ronda 1', 'Octavos', 'Cuartos', 'Semifinal', 'Final'];
+    const t = { partidos: [{ marcador: '2-0', gano: true }, { marcador: '1-3', gano: false }], rivales: rivales };
+    assert.equal(hastaDonde(t, rondas, false), 'Octavos');
+    assert.equal(hastaDonde(t, rondas, true), 'Campeón');
+    const lista = resumenTorneo(t, rondas);
+    assert.deepEqual(lista.map(p => [p.ronda, p.marcador, p.gano]), [['Ronda 1', '2-0', true], ['Octavos', '1-3', false]]);
+    assert.equal(lista[0].rival, rivales[0].nombre);
+    const texto = textoCompartir({ campeon: false, ronda: 'Semifinal', puntos: 12345, url: 'https://x/juego' });
+    assert.match(texto, /la semifinal/);
+    assert.match(texto, /12,345/);
+    assert.match(texto, /https:\/\/x\/juego/);
+    assert.match(textoCompartir({ campeon: true, ronda: 'Campeón', puntos: 1, url: '' }), /Gané la Copa/);
 });

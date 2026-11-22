@@ -43,13 +43,15 @@ export function equipoConBalon(partido) {
     return d === null ? null : partido.jugadores[d].eq;
 }
 
-const rivalesDe = (partido, eq) => partido.jugadores.filter(o => o.eq !== eq);
-const companerosDe = (partido, j) => partido.jugadores.filter(o => o.eq === j.eq && o !== j);
+/** Jugadores en la cancha (sin los expulsados que esperan en la banca). */
+export const enCancha = (partido) => partido.jugadores.filter(o => !(o.fuera > 0));
+const rivalesDe = (partido, eq) => enCancha(partido).filter(o => o.eq !== eq);
+const companerosDe = (partido, j) => enCancha(partido).filter(o => o.eq === j.eq && o !== j);
 
 /** Distancia al rival más cercano de un punto. */
 export function presionEn(partido, eq, p) {
     let min = Infinity;
-    for (const o of partido.jugadores) if (o.eq !== eq) min = Math.min(min, dist(o, p));
+    for (const o of partido.jugadores) if (o.eq !== eq && !(o.fuera > 0)) min = Math.min(min, dist(o, p));
     return min;
 }
 
@@ -78,17 +80,42 @@ export function valorPase(partido, j, c, direccion = null) {
     return v;
 }
 
-/** Mejor compañero para el pase (con `lectura` baja a veces elige uno cualquiera). */
-export function elegirPase(partido, j, lectura = 1, direccion = null) {
-    const opciones = companerosDe(partido, j)
+function opcionesPase(partido, j, direccion) {
+    return companerosDe(partido, j)
         .map(c => ({ c, v: valorPase(partido, j, c, direccion) }))
         .filter(o => o.v > -Infinity)
         .sort((a, b) => b.v - a.v);
+}
+
+/** El mejor compañero para el pase, sin azar (también se usa para la flecha del pase en pantalla). */
+export function mejorPase(partido, j, direccion = null) {
+    return opcionesPase(partido, j, direccion)[0]?.c || null;
+}
+
+/** Mejor compañero para el pase (con `lectura` baja a veces elige uno cualquiera). */
+export function elegirPase(partido, j, lectura = 1, direccion = null) {
+    const opciones = opcionesPase(partido, j, direccion);
     if (!opciones.length) return null;
-    if (partido.rnd() > lectura && opciones.length > 1) {
+    if (lectura < 1 && partido.rnd() > lectura && opciones.length > 1) {
         return opciones[Math.floor(partido.rnd() * Math.min(3, opciones.length))].c;
     }
     return opciones[0].c;
+}
+
+/**
+ * Pase al hueco: el punto adelante de `c` (hacia la portería rival, o hacia donde apunta el
+ * joystick si apunta hacia adelante) a donde va el balón para que el compañero llegue corriendo.
+ */
+export function puntoHueco(j, c, direccion = null, distancia = 4.5) {
+    let d = { x: 0, y: sentido(c.eq) };
+    if (direccion && (direccion.x || direccion.y) && direccion.y * sentido(c.eq) > 0.2) d = normalizar(direccion.x, direccion.y);
+    return dentro({ x: c.x + d.x * distancia, y: c.y + d.y * distancia }, 1);
+}
+
+/** ¿El portero rival está tan adelantado que conviene la vaselina? */
+export function porteroAdelantado(partido, eq) {
+    const g = partido.jugadores.find(o => o.eq !== eq && o.rol === 'portero');
+    return !!g && dist(g, centroArcoRival(eq)) > 2.6;
 }
 
 /** A qué x de la portería conviene tirar: al lado más lejos del portero. */
@@ -123,7 +150,7 @@ export function decidir(partido, j, dif) {
     if (b.dueno !== null && partido.jugadores[b.dueno].rol === 'portero') return marcar(partido, j);
 
     // Balón suelto o del rival: van por él los más cercanos (según la presión del nivel).
-    const delEquipo = partido.jugadores.filter(o => o.eq === j.eq && o.rol !== 'portero' && !o.controlado)
+    const delEquipo = enCancha(partido).filter(o => o.eq === j.eq && o.rol !== 'portero' && !o.controlado)
         .sort((a, c) => dist(a, b) - dist(c, b));
     const lugar = delEquipo.indexOf(j);
     const presion = conBalon === null ? 1 : dif.presion;
@@ -154,6 +181,10 @@ function decidirConBalon(partido, j, dif) {
     const calidad = calidadTiro(j.eq, j);
     const rnd = partido.rnd;
 
+    // Vaselina: el portero salió de más y hay distancia para levantarla
+    if (dGol > 7 && dGol < 20 && porteroAdelantado(partido, j.eq) && rnd() < 0.15 + dif.lectura * 0.35) {
+        return { objetivo: j, correr: 0.6, accion: { tipo: 'vaselina', x: c.x } };
+    }
     // Tirar: buena posición, o desesperado cerca del área
     const umbral = 0.36 - dif.lectura * 0.1;
     if ((calidad > umbral && rnd() < 0.55 + dif.lectura * 0.4) || (dGol < 9 && presion < 1.6 && rnd() < 0.7)) {
@@ -164,7 +195,9 @@ function decidirConBalon(partido, j, dif) {
     if (opcion) {
         const mejor = valorPase(partido, j, opcion) > 4 + (1 - dif.lectura) * 3 && avance(j.eq, j, opcion) > 3;
         if (presion < 1.8 || (mejor && rnd() < 0.2 + dif.lectura * 0.2) || rnd() < 0.05) {
-            return { objetivo: j, correr: 0.5, accion: { tipo: 'pase', a: opcion.i } };
+            // Al delantero con espacio por delante, a veces al hueco
+            const hueco = opcion.slot >= 4 && presionEn(partido, j.eq, puntoHueco(j, opcion)) > 2.5 && rnd() < dif.lectura * 0.35;
+            return { objetivo: j, correr: 0.5, accion: { tipo: hueco ? 'paseHueco' : 'pase', a: opcion.i } };
         }
     }
     // Conducir hacia la portería esquivando al rival más cercano

@@ -10,6 +10,7 @@ export const POSTE_DER = (ANCHO + ARCO) / 2;
 export const RADIO_AREA = 7;                 // área del portero (semicírculo)
 export const RADIO_JUGADOR = 0.55;
 export const RADIO_BALON = 0.22;
+export const ALTO_ARCO = 2.1;                // altura del travesaño
 
 /** Formación 1-2-1-2 en fracciones (x del ancho, y desde la portería propia hacia la rival). */
 export const FORMACION = [

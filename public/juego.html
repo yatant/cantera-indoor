@@ -26,9 +26,16 @@
     <h1 class="titulo">Copa <span>Cantera</span></h1>
     <p class="sub">Arma tu equipo con los jugadores reales de la cancha. Gana 5 partidos y vence a las Leyendas.</p>
     <p id="estado-carga" class="estado" role="status">Cargando jugadores…</p>
+    <div class="continuar" id="continuar" hidden>
+      <p><b>Tienes un torneo a medias</b><span id="continuar-detalle"></span></p>
+      <div class="botones fila">
+        <button class="btn fantasma" id="btn-descartar-torneo"><i class="fa-solid fa-trash"></i> Descartar</button>
+        <button class="btn primario" id="btn-continuar-torneo"><i class="fa-solid fa-play"></i> Continuar</button>
+      </div>
+    </div>
     <button class="btn fantasma" id="btn-reintentar" hidden><i class="fa-solid fa-rotate-right"></i> Reintentar</button>
     <div class="botones">
-      <button class="btn grande primario" data-ir="seleccion" id="btn-jugar" disabled><i class="fa-solid fa-futbol"></i> Jugar</button>
+      <button class="btn grande primario" id="btn-jugar" disabled><i class="fa-solid fa-futbol"></i> Jugar</button>
       <button class="btn" data-ir="top"><i class="fa-solid fa-ranking-star"></i> Mejores 10</button>
       <button class="btn" data-ir="ayuda"><i class="fa-solid fa-circle-question"></i> Cómo se juega</button>
       <a class="btn fantasma" href="/"><i class="fa-solid fa-arrow-left"></i> Volver a la web</a>
@@ -48,6 +55,7 @@
       <button class="chip on" data-orden="media">Media</button>
       <button class="chip" data-orden="veces">Más elegidos</button>
       <button class="chip" data-orden="goles">Goles</button>
+      <button class="chip" data-orden="copa">Goles en la Copa</button>
       <button class="chip" data-orden="nombre">Nombre</button>
     </div>
   </div>
@@ -124,11 +132,18 @@
       <span class="eq mio" id="hud-mio">TÚ</span>
       <b id="hud-goles">0 – 0</b>
       <span class="eq suyo" id="hud-suyo">RIVAL</span>
+      <span class="hud-refuerzo" id="hud-refuerzo" title="El rival se pone más difícil" hidden></span>
     </div>
     <div class="reloj" id="hud-reloj">2:00</div>
     <div class="hud-puntos"><span id="hud-puntos">0</span> pts</div>
   </div>
   <div class="mensaje" id="mensaje"></div>
+  <div class="narrador" id="narrador" role="status" aria-live="polite"></div>
+  <div class="practica-paso" id="practica-paso">
+    <small id="practica-num"></small>
+    <p id="practica-texto"></p>
+    <button class="btn fantasma" id="btn-terminar-practica">Terminar práctica</button>
+  </div>
   <div class="zona-joystick" id="zona-joystick">
     <div class="joystick" id="joystick-base"><div class="palanca" id="joystick-palanca"></div></div>
     <span class="pista">Desliza para moverte</span>
@@ -136,6 +151,7 @@
   <div class="botones-juego">
     <button class="boton-juego b" id="boton-b"><span id="etiqueta-b">Tiro</span></button>
     <button class="boton-juego a" id="boton-a"><span id="etiqueta-a">Pase</span></button>
+    <button class="boton-juego c" id="boton-c"><span>Correr</span></button>
   </div>
 </section>
 
@@ -182,6 +198,7 @@
       <button class="btn primario" id="btn-guardar" type="submit"><i class="fa-solid fa-floppy-disk"></i> Guardar</button>
     </form>
     <p id="fin-aviso" class="estado" role="status"></p>
+    <button class="btn compartir" id="btn-compartir" hidden><i class="fa-solid fa-share-nodes"></i> Compartir resultado</button>
     <ol id="fin-top" class="top"></ol>
     <div class="botones fila">
       <button class="btn" data-ir="inicio"><i class="fa-solid fa-house"></i> Menú</button>
@@ -197,6 +214,10 @@
     <div class="barra-titulo">Mejores 10</div>
   </header>
   <div class="contenido">
+    <div class="chips pestanas-top" role="group" aria-label="Ver">
+      <button class="chip on" data-top="puntos"><i class="fa-solid fa-ranking-star"></i> Puntuaciones</button>
+      <button class="chip" data-top="goleadores"><i class="fa-solid fa-futbol"></i> Goleadores de la Copa</button>
+    </div>
     <p id="top-estado" class="estado" role="status">Cargando…</p>
     <ol id="top-lista" class="top"></ol>
   </div>
@@ -213,11 +234,29 @@
     <p>Elige 6 jugadores (1 portero y 5 de campo). Juegas 5 partidos de 2 minutos contra rivales cada vez más fuertes y listos; el último es contra las <b>Leyendas</b>: los 6 jugadores con mejores estadísticas de la cancha. Si pierdes, se acaba el torneo. Si empatas hay gol de oro y luego penales.</p>
     <h3>Controles</h3>
     <ul>
-      <li><b>Mitad izquierda:</b> desliza el dedo para mover a tu jugador (el del anillo amarillo).</li>
-      <li><b>Con el balón:</b> <b>Pase</b> al compañero hacia donde apuntas; <b>Tiro</b>: mantén para cargar, suelta para tirar. Apunta arriba o abajo para tirar a un poste. Al máximo se activa el poder del jugador.</li>
+      <li><b>Mitad izquierda:</b> desliza el dedo para mover a tu jugador (el del anillo amarillo). Si se sale de la pantalla, una flecha amarilla en la orilla dice dónde está.</li>
+      <li><b>Correr:</b> mantenlo mientras te mueves para ir más rápido. Gasta energía (la barrita bajo tu jugador y el botón); se recupera sola. Cansado corres más lento.</li>
+      <li><b>Pase:</b> toca para pasar al pie del compañero que marca la flecha amarilla (tu compañero se queda quieto esperando). <b>Mantén y suelta</b> para el <b>pase al hueco</b> (flecha azul): el balón va adelante de él y corre a alcanzarlo.</li>
+      <li><b>Centro y cabezazo:</b> si pasas desde la banda, cerca del área, a un compañero en medio del área, el balón va por el aire y remata de cabeza.</li>
+      <li><b>Tiro:</b> mantén para cargar y suelta. Apunta arriba o abajo para tirar a un poste. Al máximo se activa el poder del jugador. Apunta <b>hacia atrás</b> (a la izquierda) al soltar para la <b>vaselina</b>: un globo por encima del portero si salió de su portería.</li>
       <li><b>Sin el balón:</b> <b>Cambiar</b> de jugador y <b>Entrada</b>: pegado al rival, entrada; más lejos, barrida. Por detrás casi siempre es falta.</li>
-      <li>Al pasar, tu compañero se queda quieto esperando el balón.</li>
-      <li>En computadora: flechas o WASD, J = pase/cambiar, K = tiro/entrada.</li>
+      <li>En computadora: flechas o WASD, J = pase/cambiar (mantén para el hueco), K = tiro/entrada, L o Shift = correr.</li>
+    </ul>
+    <h3>Faltas y tarjetas</h3>
+    <ul>
+      <li>Una falta cerca del área es <b>tiro libre</b>: 2 rivales hacen barrera y todos esperan a que cobres (Tiro o Pase; se cobra solo a los 8 s). Si fue dentro del área, se cobra en la orilla del área.</li>
+      <li>El árbitro saca <b>amarilla</b>, sobre todo en barridas por detrás. La segunda es <b>roja</b>: ese jugador se va <b>30 segundos</b> a la banca y juegan con uno menos.</li>
+    </ul>
+    <h3>El rival no se rinde</h3>
+    <ul>
+      <li>Si vas ganando por 3 o más goles, cada gol que le metes pone al rival más rápido y preciso (sale un <i class="fa-solid fa-fire"></i> junto a su nombre).</li>
+    </ul>
+    <h3>Más</h3>
+    <ul>
+      <li>Cada gol tiene <b>repetición</b> en cámara lenta; toca la pantalla para saltarla.</li>
+      <li>Un <b>narrador</b> cuenta las jugadas abajo; en la pausa puedes activar su voz.</li>
+      <li>Si cierras el juego a medio torneo, al volver puedes <b>continuarlo</b> (si cerraste a media partida, ese partido se vuelve a jugar).</li>
+      <li>Al terminar puedes <b>compartir</b> tu resultado como imagen. Los goles que metas cuentan para <b>Goleadores de la Copa</b>.</li>
     </ul>
     <h3>Poderes</h3>
     <p>Cada jugador tiene su poder (sale en su carta). Carga el tiro hasta el máximo y se activa:</p>
@@ -236,7 +275,18 @@
     <h2>Pausa</h2>
     <button class="btn primario" id="btn-reanudar"><i class="fa-solid fa-play"></i> Seguir</button>
     <button class="btn" id="btn-sonido"><i class="fa-solid fa-volume-high"></i> <span>Sonido</span></button>
-    <button class="btn fantasma" id="btn-abandonar"><i class="fa-solid fa-flag"></i> Abandonar torneo</button>
+    <button class="btn" id="btn-voz"><i class="fa-solid fa-microphone"></i> <span>Voz del narrador</span></button>
+    <button class="btn fantasma" id="btn-abandonar"><i class="fa-solid fa-flag"></i> <span>Abandonar torneo</span></button>
+  </div>
+</div>
+
+<!-- Práctica (solo se ofrece la primera vez) -->
+<div class="modal" id="modal-practica" hidden>
+  <div class="caja">
+    <h2>¿Primera vez?</h2>
+    <p class="sub">Juega un partido de práctica contra un rival fácil para aprender los controles paso a paso. No cuenta para el torneo ni para los puntos.</p>
+    <button class="btn primario" id="btn-practicar"><i class="fa-solid fa-graduation-cap"></i> Practicar</button>
+    <button class="btn fantasma" id="btn-sin-practica">Ya sé jugar: ir al torneo</button>
   </div>
 </div>
 
