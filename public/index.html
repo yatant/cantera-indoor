@@ -34,6 +34,10 @@
     .tabs button.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
     .icon-btn { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: var(--text-2); }
     .icon-btn:hover { background: var(--surface-2); }
+    .icon-btn.juego { color: var(--primary); text-decoration: none; }
+    .promo-juego { display: flex; align-items: center; gap: 12px; padding: 14px 16px; margin-bottom: 16px; border-radius: var(--radius); background: linear-gradient(120deg, #111 0%, #2a0d0e 100%); color: #fff; text-decoration: none; box-shadow: var(--shadow); }
+    .promo-juego > i:first-child { font-size: 22px; color: var(--primary); }
+    .promo-juego .grow { flex: 1; font-size: 14px; line-height: 1.35; }
 
     .canchas { display: flex; gap: 4px; margin: 16px 0 0; background: var(--surface-2); padding: 4px; border-radius: 14px; }
     .canchas button { flex: 1; padding: 9px 8px; border-radius: 10px; font-weight: 700; font-size: 14px; color: var(--text-2); transition: background .2s, color .2s; }
@@ -43,7 +47,7 @@
     .bottom-nav { display: none; }
     @media (max-width: 720px) {
       .topbar .tabs { display: none; }
-      .topbar .theme { margin-left: auto; }
+      .topbar .juego { margin-left: auto; }
       .bottom-nav { display: flex; position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 45; background: var(--surface); border: 1px solid var(--border); border-radius: 20px; box-shadow: var(--shadow-lg); padding: 6px; }
       .bottom-nav button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 4px; border-radius: 14px; font-size: 11px; font-weight: 700; color: var(--text-3); }
       .bottom-nav button i { font-size: 18px; }
@@ -322,6 +326,7 @@
         <button :class="{ on: seccion === 'torneos' }" @click="seccion = 'torneos'"><i class="fa-solid fa-trophy"></i> Torneos</button>
         <button :class="{ on: seccion === 'jugadores' }" @click="seccion = 'jugadores'"><i class="fa-solid fa-users"></i> Jugadores</button>
       </nav>
+      <a class="icon-btn juego" href="/juego" title="Copa Cantera: juego de fútbol" aria-label="Jugar Copa Cantera"><i class="fa-solid fa-gamepad"></i></a>
       <button class="icon-btn theme" @click="cambiarTema" :title="oscuroActivo() ? 'Modo claro' : 'Modo oscuro'" aria-label="Cambiar tema">
         <i class="fa-solid" :class="tema === 'dark' || (!tema && oscuroActivo()) ? 'fa-sun' : 'fa-moon'"></i>
       </button>
@@ -624,6 +629,12 @@
           <button v-if="busquedaJugador" @click.prevent="busquedaJugador = ''" aria-label="Borrar búsqueda"><i class="fa-solid fa-xmark"></i></button>
         </label>
       </div>
+
+      <a class="promo-juego" href="/juego">
+        <i class="fa-solid fa-gamepad"></i>
+        <span class="grow"><b>Copa Cantera</b> · Arma tu equipo con estos jugadores, gana 5 partidos y vence a las Leyendas.</span>
+        <i class="fa-solid fa-chevron-right"></i>
+      </a>
 
       <div v-if="cargandoJugadores" class="spinner"></div>
       <div v-else-if="listaJugadores.length === 0" class="empty">

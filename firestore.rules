@@ -637,6 +637,60 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // ---------------- Copa Cantera (juego de la web pública, /juego) ----------------
+    // Veces que se ha elegido a cada jugador: un solo documento
+    // { veces: { jugadorId: n }, ultimos: [ids del último equipo elegido] }.
+    // Cualquiera (sin sesión) suma 1 a los jugadores de `ultimos` (de 1 a 6, sin repetir, que existan en
+    // resumen/jugadores) y a nadie más; no se puede restar, borrar ni poner otro número.
+    function sumaUno(nuevo, viejo, k) {
+      return nuevo[k] == viejo.get(k, 0) + 1
+        && k in get(/databases/$(database)/documents/resumen/jugadores).data.jugadores;
+    }
+
+    function eleccionesValidas(d, viejo) {
+      let ids = d.ultimos;
+      let nuevo = d.veces;
+      return d.keys().hasOnly(['veces', 'ultimos'])
+        && nuevo is map && ids is list
+        && ids.size() >= 1 && ids.size() <= 6
+        && ids.toSet().size() == ids.size()
+        && nuevo.diff(viejo).affectedKeys().hasOnly(ids)
+        && nuevo.diff(viejo).affectedKeys().size() == ids.size()
+        && sumaUno(nuevo, viejo, ids[0])
+        && (ids.size() < 2 || sumaUno(nuevo, viejo, ids[1]))
+        && (ids.size() < 3 || sumaUno(nuevo, viejo, ids[2]))
+        && (ids.size() < 4 || sumaUno(nuevo, viejo, ids[3]))
+        && (ids.size() < 5 || sumaUno(nuevo, viejo, ids[4]))
+        && (ids.size() < 6 || sumaUno(nuevo, viejo, ids[5]));
+    }
+
+    match /juego/elecciones {
+      allow read: if true;
+      allow create: if eleccionesValidas(request.resource.data, {});
+      allow update: if eleccionesValidas(request.resource.data, resource.data.veces);
+      allow delete: if esAdmin();
+    }
+
+    // Mejores puntuaciones. Se crean sin sesión con forma y rangos fijos (la puntuación se calcula en
+    // el teléfono, así que el tope por partidos ganados frena trampas burdas); nadie las cambia y
+    // solo el admin las borra (p. ej. una puntuación falsa).
+    match /juego_puntuaciones/{puntuacionId} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(['nombre', 'puntos', 'ganados', 'campeon', 'equipo', 'fecha'])
+        && request.resource.data.keys().hasAll(['nombre', 'puntos', 'ganados', 'campeon', 'equipo', 'fecha'])
+        && request.resource.data.nombre is string
+        && request.resource.data.nombre.size() >= 1 && request.resource.data.nombre.size() <= 16
+        && request.resource.data.ganados is int
+        && request.resource.data.ganados >= 0 && request.resource.data.ganados <= 5
+        && request.resource.data.campeon == (request.resource.data.ganados == 5)
+        && request.resource.data.puntos is int && request.resource.data.puntos > 0
+        && request.resource.data.puntos <= (request.resource.data.ganados + 1) * 60000 + (request.resource.data.campeon ? 5000 : 0)
+        && request.resource.data.equipo is string && request.resource.data.equipo.size() <= 200
+        && request.resource.data.fecha == request.time;
+      allow update: if false;
+      allow delete: if esAdmin();
+    }
+
     // Cualquier otra colección (incluida la antigua `admins`) queda cerrada.
   }
 }

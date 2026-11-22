@@ -855,6 +855,16 @@
           <li>Cuando hay un partido transmitiéndose, aparece el banner <b>En vivo</b>.</li>
           <li>Comparte un torneo o resultado con el botón de compartir; puedes descargar la imagen del resultado.</li>
         </ul>
+        <h3>Copa Cantera (juego)</h3>
+        <ul>
+          <li>Abre <b>cantera-indoor.web.app/juego</b>, el ícono <i class="fa-solid fa-gamepad"></i> de arriba en la web o el aviso <span class="ui">Copa Cantera</span> en Jugadores. Se juega con el teléfono en horizontal.</li>
+          <li><span class="ui">Jugar</span> → elige a tus <b>6 jugadores</b> de la cancha (toca la <i class="fa-solid fa-hand"></i> para el portero). Cada carta muestra su media y sus estadísticas de juego (tiro, velocidad, pase, defensa, control y portería), que salen de sus registros reales: goles por partido, partidos, torneos, faltas, MVP, campeonatos y edad. También dice cuántas veces lo han elegido.</li>
+          <li>Juegas <b>5 partidos de 2 minutos</b> contra rivales cada vez más fuertes y listos. El último es contra las <b>Leyendas</b>: los 6 de mejores estadísticas que no elegiste. Si pierdes se acaba; si empatas hay gol de oro y luego penales.</li>
+          <li><b>Controles:</b> desliza en la mitad izquierda para moverte. Con el balón: <span class="ui">Pase</span> y <span class="ui">Tiro</span> (mantén para cargar; al máximo sale un tiro de fuego). Sin el balón: <span class="ui">Cambiar</span> de jugador y <span class="ui">Entrada</span> (por detrás es falta).</li>
+          <li><b>Puntos</b> por goles, asistencias, tiros a puerta, buenos pases, intercepciones, robos, atajadas y juego limpio; restan las faltas, los pases cortados y los goles en contra. Al final de cada partido se multiplican por el nivel. La tabla completa está en <span class="ui">Cómo se juega</span>.</li>
+          <li>Si tu puntuación entra en las <b>10 mejores</b>, escribe tu nombre para guardarla. Se ven en <span class="ui">Mejores 10</span>.</li>
+          <li data-roles="admin">Si aparece una puntuación falsa o un nombre ofensivo, bórrala en Firebase Console → Firestore → <code>juego_puntuaciones</code> (solo un administrador puede borrarlas).</li>
+        </ul>
         <h3>Instalar como app</h3>
         <ul>
           <li><b>Android (Chrome):</b> menú ⋮ → <span class="ui">Instalar app</span> / <span class="ui">Agregar a pantalla principal</span>.</li>

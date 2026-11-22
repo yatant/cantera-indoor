@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+  <title>Copa Cantera · Juego de fútbol de Cantera Indoor</title>
+  <meta name="description" content="Arma tu equipo con los jugadores reales de Cantera Indoor y gana la Copa Cantera: 5 partidos, el último contra las Leyendas.">
+  <meta name="theme-color" content="#0b0d12">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/icono.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
+  <link rel="stylesheet" href="/css/juego.css">
+</head>
+<body>
+
+<!-- =========================== INICIO =========================== -->
+<section id="p-inicio" class="pantalla activa">
+  <div class="inicio">
+    <img class="logo" src="/icons/logo.svg" alt="La Cantera Indoor" width="96" height="96">
+    <h1 class="titulo">Copa <span>Cantera</span></h1>
+    <p class="sub">Arma tu equipo con los jugadores reales de la cancha. Gana 5 partidos y vence a las Leyendas.</p>
+    <p id="estado-carga" class="estado" role="status">Cargando jugadores…</p>
+    <div class="botones">
+      <button class="btn grande primario" data-ir="seleccion" id="btn-jugar" disabled><i class="fa-solid fa-futbol"></i> Jugar</button>
+      <button class="btn" data-ir="top"><i class="fa-solid fa-ranking-star"></i> Mejores 10</button>
+      <button class="btn" data-ir="ayuda"><i class="fa-solid fa-circle-question"></i> Cómo se juega</button>
+      <a class="btn fantasma" href="/"><i class="fa-solid fa-arrow-left"></i> Volver a la web</a>
+    </div>
+  </div>
+</section>
+
+<!-- =========================== SELECCIÓN =========================== -->
+<section id="p-seleccion" class="pantalla">
+  <header class="barra">
+    <button class="icono" data-ir="inicio" aria-label="Volver"><i class="fa-solid fa-arrow-left"></i></button>
+    <div class="barra-titulo">Elige a tus 6 <small id="contador">0 de 6</small></div>
+  </header>
+  <div class="filtros">
+    <label class="buscar"><i class="fa-solid fa-magnifying-glass"></i><input id="buscar" type="search" placeholder="Buscar jugador" autocomplete="off"></label>
+    <div class="chips" role="group" aria-label="Ordenar">
+      <button class="chip on" data-orden="media">Media</button>
+      <button class="chip" data-orden="veces">Más elegidos</button>
+      <button class="chip" data-orden="goles">Goles</button>
+      <button class="chip" data-orden="nombre">Nombre</button>
+    </div>
+  </div>
+  <div id="lista-jugadores" class="lista"></div>
+  <footer class="elegidos-barra">
+    <div id="elegidos" class="elegidos"></div>
+    <p class="nota">Toca <i class="fa-solid fa-hand"></i> para elegir al portero.</p>
+    <button id="btn-empezar" class="btn primario" disabled>Empezar torneo <i class="fa-solid fa-arrow-right"></i></button>
+  </footer>
+</section>
+
+<!-- =========================== PREVIA =========================== -->
+<section id="p-previa" class="pantalla">
+  <div class="previa">
+    <div class="etapas" id="etapas"></div>
+    <p class="nivel" id="previa-nivel"></p>
+    <h2 class="rival-nombre" id="previa-rival"></h2>
+    <p class="lema" id="previa-lema"></p>
+    <div class="dificultad" id="previa-dificultad"></div>
+    <div class="versus">
+      <div class="plantilla mia"><h3>Tu equipo <b id="media-mia"></b></h3><ol id="plantilla-mia"></ol></div>
+      <div class="plantilla suya"><h3><span id="nombre-suyo"></span> <b id="media-suya"></b></h3><ol id="plantilla-suya"></ol></div>
+    </div>
+    <div class="botones fila">
+      <button class="btn fantasma" id="btn-abandonar-previa"><i class="fa-solid fa-xmark"></i> Salir</button>
+      <button class="btn grande primario" id="btn-jugar-partido"><i class="fa-solid fa-play"></i> ¡A jugar!</button>
+    </div>
+  </div>
+</section>
+
+<!-- =========================== PARTIDO =========================== -->
+<section id="p-partido" class="pantalla">
+  <canvas id="cancha"></canvas>
+  <div class="hud">
+    <button class="icono pausa" id="btn-pausa" aria-label="Pausa"><i class="fa-solid fa-pause"></i></button>
+    <div class="marcador">
+      <span class="eq mio" id="hud-mio">TÚ</span>
+      <b id="hud-goles">0 – 0</b>
+      <span class="eq suyo" id="hud-suyo">RIVAL</span>
+    </div>
+    <div class="reloj" id="hud-reloj">2:00</div>
+    <div class="hud-puntos"><span id="hud-puntos">0</span> pts</div>
+  </div>
+  <div class="mensaje" id="mensaje"></div>
+  <div class="zona-joystick" id="zona-joystick">
+    <div class="joystick" id="joystick-base"><div class="palanca" id="joystick-palanca"></div></div>
+    <span class="pista">Desliza para moverte</span>
+  </div>
+  <div class="botones-juego">
+    <button class="boton-juego b" id="boton-b"><span id="etiqueta-b">Tiro</span></button>
+    <button class="boton-juego a" id="boton-a"><span id="etiqueta-a">Pase</span></button>
+  </div>
+</section>
+
+<!-- =========================== PENALES =========================== -->
+<section id="p-penales" class="pantalla">
+  <div class="penales">
+    <h2>Penales</h2>
+    <div class="tanda"><div id="tanda-mia" class="tiros"></div><b id="tanda-marcador">0 – 0</b><div id="tanda-suya" class="tiros"></div></div>
+    <p class="instruccion" id="penal-instruccion"></p>
+    <div class="arco-penal" id="arco-penal">
+      <button data-zona="izquierda">Izquierda</button>
+      <button data-zona="centro">Centro</button>
+      <button data-zona="derecha">Derecha</button>
+      <div class="portero-penal" id="portero-penal"></div>
+      <div class="balon-penal" id="balon-penal"></div>
+    </div>
+    <p class="resultado-penal" id="penal-resultado" role="status"></p>
+  </div>
+</section>
+
+<!-- =========================== RESULTADO =========================== -->
+<section id="p-resultado" class="pantalla">
+  <div class="tarjeta-resultado">
+    <p class="nivel" id="res-nivel"></p>
+    <h2 id="res-titulo"></h2>
+    <div class="res-marcador" id="res-marcador"></div>
+    <ul class="desglose" id="res-desglose"></ul>
+    <div class="res-total">Partido <b id="res-total"></b></div>
+    <div class="res-acumulado">Torneo <b id="res-acumulado"></b></div>
+    <button class="btn grande primario" id="btn-continuar"></button>
+  </div>
+</section>
+
+<!-- =========================== FIN DEL TORNEO =========================== -->
+<section id="p-fin" class="pantalla">
+  <div class="fin">
+    <div class="trofeo" id="fin-icono"><i class="fa-solid fa-trophy"></i></div>
+    <h2 id="fin-titulo"></h2>
+    <p id="fin-detalle" class="sub"></p>
+    <div class="fin-puntos"><b id="fin-puntos">0</b> puntos</div>
+    <form id="form-nombre" class="form-nombre" hidden>
+      <p id="fin-lugar"></p>
+      <input id="input-nombre" maxlength="16" placeholder="Tu nombre o apodo" autocomplete="nickname" required>
+      <button class="btn primario" id="btn-guardar" type="submit"><i class="fa-solid fa-floppy-disk"></i> Guardar</button>
+    </form>
+    <p id="fin-aviso" class="estado" role="status"></p>
+    <ol id="fin-top" class="top"></ol>
+    <div class="botones fila">
+      <button class="btn" data-ir="inicio"><i class="fa-solid fa-house"></i> Menú</button>
+      <button class="btn primario" data-ir="seleccion"><i class="fa-solid fa-rotate-right"></i> Jugar otra vez</button>
+    </div>
+  </div>
+</section>
+
+<!-- =========================== TOP 10 =========================== -->
+<section id="p-top" class="pantalla">
+  <header class="barra">
+    <button class="icono" data-ir="inicio" aria-label="Volver"><i class="fa-solid fa-arrow-left"></i></button>
+    <div class="barra-titulo">Mejores 10</div>
+  </header>
+  <div class="contenido">
+    <p id="top-estado" class="estado" role="status">Cargando…</p>
+    <ol id="top-lista" class="top"></ol>
+  </div>
+</section>
+
+<!-- =========================== AYUDA =========================== -->
+<section id="p-ayuda" class="pantalla">
+  <header class="barra">
+    <button class="icono" data-ir="inicio" aria-label="Volver"><i class="fa-solid fa-arrow-left"></i></button>
+    <div class="barra-titulo">Cómo se juega</div>
+  </header>
+  <div class="contenido ayuda">
+    <h3>El torneo</h3>
+    <p>Elige 6 jugadores (1 portero y 5 de campo). Juegas 5 partidos de 2 minutos contra rivales cada vez más fuertes y listos; el último es contra las <b>Leyendas</b>: los 6 jugadores con mejores estadísticas de la cancha. Si pierdes, se acaba el torneo. Si empatas hay gol de oro y luego penales.</p>
+    <h3>Controles</h3>
+    <ul>
+      <li><b>Mitad izquierda:</b> desliza el dedo para mover a tu jugador (el del anillo amarillo).</li>
+      <li><b>Con el balón:</b> <b>Pase</b> al compañero hacia donde apuntas; <b>Tiro</b>: mantén para cargar, suelta para tirar. Apunta arriba o abajo para tirar a un poste. Al máximo sale un tiro de fuego.</li>
+      <li><b>Sin el balón:</b> <b>Cambiar</b> de jugador y <b>Entrada</b> para robar. Por detrás es falta.</li>
+      <li>En computadora: flechas o WASD, J = pase/cambiar, K = tiro/entrada.</li>
+    </ul>
+    <h3>Estadísticas</h3>
+    <p>Salen de los registros reales de cada jugador: goles por partido (tiro y velocidad), partidos y torneos (pase, control y defensa), pocas faltas (defensa y control), MVP y campeonatos (velocidad y portería) y la edad (velocidad).</p>
+    <h3>Puntos</h3>
+    <table class="tabla-puntos" id="tabla-puntos"></table>
+    <p class="nota">Al terminar cada partido todo se multiplica por el nivel: ×1 en el primero hasta ×2 contra las Leyendas. Si tu puntuación entra en las 10 mejores, guárdala con tu nombre.</p>
+  </div>
+</section>
+
+<!-- Pausa -->
+<div class="modal" id="modal-pausa" hidden>
+  <div class="caja">
+    <h2>Pausa</h2>
+    <button class="btn primario" id="btn-reanudar"><i class="fa-solid fa-play"></i> Seguir</button>
+    <button class="btn" id="btn-sonido"><i class="fa-solid fa-volume-high"></i> <span>Sonido</span></button>
+    <button class="btn fantasma" id="btn-abandonar"><i class="fa-solid fa-flag"></i> Abandonar torneo</button>
+  </div>
+</div>
+
+<!-- En vertical durante el partido -->
+<div class="girar" id="girar">
+  <i class="fa-solid fa-mobile-screen-button"></i>
+  <p>Gira tu teléfono para jugar</p>
+</div>
+
+<script type="module" src="/js/juego/juego.js"></script>
+</body>
+</html>

@@ -2,7 +2,7 @@
 // Uso, desde la raíz del repo:  cd pruebas-reglas && npm install && npm test
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
-import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, writeBatch, arrayUnion, increment, serverTimestamp, deleteField, collection, query, where } from 'firebase/firestore';
+import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, writeBatch, arrayUnion, increment, serverTimestamp, deleteField, collection, query, where, orderBy, limit } from 'firebase/firestore';
 
 // emulators:exec deja el puerto real en FIRESTORE_EMULATOR_HOST (por si el 8080 está ocupado).
 const puerto = Number((process.env.FIRESTORE_EMULATOR_HOST || '').split(':').pop()) || 8080;
@@ -634,6 +634,56 @@ await caso('el admin cancela la compra', () =>
 await caso('una compra cancelada ya no cambia', () => assertFails(updateDoc(doc(db('ana'), 'pos_compras/cp1'), { pagadoCent: 0, estado: 'pendiente' })));
 await caso('no se abona a una compra cancelada', () => assertFails(setDoc(doc(db('ana'), 'pos_pagos_proveedor/pp7'), pagoProv())));
 await caso('nadie borra compras', () => assertFails(deleteDoc(doc(db('ana'), 'pos_compras/cp9'))));
+
+console.log('Copa Cantera (juego público)');
+await env.withSecurityRulesDisabled(async (ctx) => {
+  await setDoc(doc(ctx.firestore(), 'resumen/jugadores'), { jugadores: { g1: { nombre: 'Uno' }, g2: { nombre: 'Dos' }, g3: { nombre: 'Tres' }, g4: { nombre: 'Cuatro' }, g5: { nombre: 'Cinco' }, g6: { nombre: 'Seis' }, g7: { nombre: 'Siete' } } }, { merge: true });
+});
+const seis = (ids, ultimos = ids) => ({ veces: Object.fromEntries(ids.map(id => [id, increment(1)])), ultimos });
+await caso('sin sesión se leen las veces elegidas', () => assertSucceeds(getDoc(doc(db(null), 'juego/elecciones'))));
+await caso('sin sesión se crean las veces con 6 jugadores', () =>
+  assertSucceeds(setDoc(doc(db(null), 'juego/elecciones'), seis(['g1', 'g2', 'g3', 'g4', 'g5', 'g6']), { merge: true })));
+await caso('sin sesión se suma 1 a otros 6', () =>
+  assertSucceeds(setDoc(doc(db(null), 'juego/elecciones'), seis(['g1', 'g2', 'g3', 'g4', 'g5', 'g7']), { merge: true })));
+await caso('no se suman 7 a la vez', () =>
+  assertFails(setDoc(doc(db(null), 'juego/elecciones'), seis(['g1', 'g2', 'g3', 'g4', 'g5', 'g6', 'g7']), { merge: true })));
+await caso('no se suma a quien no viene en la lista', () =>
+  assertFails(setDoc(doc(db(null), 'juego/elecciones'), seis(['g1', 'g2'], ['g1']), { merge: true })));
+await caso('la lista no repite jugadores', () =>
+  assertFails(setDoc(doc(db(null), 'juego/elecciones'), seis(['g1'], ['g1', 'g1']), { merge: true })));
+await caso('no se suma más de 1', () =>
+  assertFails(setDoc(doc(db(null), 'juego/elecciones'), { veces: { g1: increment(2) }, ultimos: ['g1'] }, { merge: true })));
+await caso('no se resta', () =>
+  assertFails(setDoc(doc(db(null), 'juego/elecciones'), { veces: { g1: increment(-1) }, ultimos: ['g1'] }, { merge: true })));
+await caso('no se pone un número a mano', () =>
+  assertFails(setDoc(doc(db(null), 'juego/elecciones'), { veces: { g2: 999 }, ultimos: ['g2'] }, { merge: true })));
+await caso('no se suma a un jugador que no existe', () =>
+  assertFails(setDoc(doc(db(null), 'juego/elecciones'), { veces: { inventado: increment(1) }, ultimos: ['inventado'] }, { merge: true })));
+await caso('no se borra un jugador de las veces', () =>
+  assertFails(updateDoc(doc(db(null), 'juego/elecciones'), { 'veces.g1': deleteField(), ultimos: ['g1'] })));
+await caso('no se agregan otros campos', () =>
+  assertFails(setDoc(doc(db(null), 'juego/elecciones'), { veces: { g3: increment(1) }, ultimos: ['g3'], otro: 1 }, { merge: true })));
+await caso('sin sesión no se borran las veces', () => assertFails(deleteDoc(doc(db(null), 'juego/elecciones'))));
+
+const puntuacion = (extra = {}) => ({ nombre: 'Toño', puntos: 45000, ganados: 3, campeon: false, equipo: 'Uno · Dos', fecha: serverTimestamp(), ...extra });
+await caso('sin sesión se lee el top 10', () =>
+  assertSucceeds(getDocs(query(collection(db(null), 'juego_puntuaciones'), orderBy('puntos', 'desc'), limit(10)))));
+await caso('sin sesión se guarda una puntuación', () => assertSucceeds(setDoc(doc(db(null), 'juego_puntuaciones/p1'), puntuacion())));
+await caso('campeón con 5 ganados', () =>
+  assertSucceeds(setDoc(doc(db(null), 'juego_puntuaciones/p2'), puntuacion({ ganados: 5, campeon: true, puntos: 120000 }))));
+await caso('campeón sin 5 ganados se rechaza', () =>
+  assertFails(setDoc(doc(db(null), 'juego_puntuaciones/p3'), puntuacion({ ganados: 4, campeon: true }))));
+await caso('puntos de más para los ganados se rechazan', () =>
+  assertFails(setDoc(doc(db(null), 'juego_puntuaciones/p4'), puntuacion({ ganados: 0, puntos: 90000 }))));
+await caso('puntos no enteros se rechazan', () => assertFails(setDoc(doc(db(null), 'juego_puntuaciones/p5'), puntuacion({ puntos: 10.5 }))));
+await caso('nombre vacío se rechaza', () => assertFails(setDoc(doc(db(null), 'juego_puntuaciones/p6'), puntuacion({ nombre: '' }))));
+await caso('nombre largo se rechaza', () => assertFails(setDoc(doc(db(null), 'juego_puntuaciones/p7'), puntuacion({ nombre: 'x'.repeat(17) }))));
+await caso('fecha inventada se rechaza', () => assertFails(setDoc(doc(db(null), 'juego_puntuaciones/p8'), puntuacion({ fecha: new Date(2020, 0, 1) }))));
+await caso('campos extra se rechazan', () => assertFails(setDoc(doc(db(null), 'juego_puntuaciones/p9'), puntuacion({ uid: 'x' }))));
+await caso('nadie cambia una puntuación', () => assertFails(updateDoc(doc(db(null), 'juego_puntuaciones/p1'), { puntos: 59000 })));
+await caso('sin sesión no se borra una puntuación', () => assertFails(deleteDoc(doc(db(null), 'juego_puntuaciones/p1'))));
+await caso('el árbitro no borra puntuaciones', () => assertFails(deleteDoc(doc(db('rafa'), 'juego_puntuaciones/p1'))));
+await caso('el admin borra una puntuación falsa', () => assertSucceeds(deleteDoc(doc(db('ana'), 'juego_puntuaciones/p1'))));
 
 console.log('Cuenta desactivada');
 await caso('el admin desactiva al árbitro', () => assertSucceeds(updateDoc(doc(db('ana'), 'usuarios/rafa'), { activo: false })));

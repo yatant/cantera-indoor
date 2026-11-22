@@ -19,6 +19,7 @@
   "shortcuts": [
     { "name": "Partidos de la semana", "short_name": "Partidos", "url": "/" },
     { "name": "Tablas de los torneos", "short_name": "Torneos", "url": "/?s=torneos" },
-    { "name": "Jugadores", "short_name": "Jugadores", "url": "/?s=jugadores" }
+    { "name": "Jugadores", "short_name": "Jugadores", "url": "/?s=jugadores" },
+    { "name": "Copa Cantera (juego)", "short_name": "Juego", "url": "/juego" }
   ]
 }

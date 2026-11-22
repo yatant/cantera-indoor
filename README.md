@@ -6,13 +6,14 @@ Sistema de la cancha **La Cantera Indoor**: torneos, jornada semanal, marcador e
 |---|---|---|---|
 | **Web pública** | Jugadores y público | `public/index.html` → `/` | Vue 3 (CDN) + Firestore |
 | **TV** | Pantalla de la cancha | `public/tv.html` → `/tv` | Vue 3 + Firestore |
+| **Copa Cantera** | Público (juego de fútbol para celular) | `public/juego.html` → `/juego` | Canvas + JS (sin librerías) + Firestore |
 | **Panel web** | Admin, árbitro y cajero: lo mismo que la app (torneos, jornada, partidos, tienda y caja, cobros, escuela, jugadores, cuenta) | `public/admin/` → `/admin` (antes `/pos`, redirige) | Vue 3 + Firebase Auth + Firestore + Realtime Database |
 | **Manual de usuario** | Todos (según su rol) | `public/manual.html` → `/manual` | HTML + Firebase Auth |
 | **Aviso de privacidad** | Público, padres y tutores | `public/privacidad.html` → `/privacidad` | HTML (incluye hoja de inscripción para imprimir) |
 | **App admin** | Admin, árbitro, cajero | `CanteraAndroid/` | Kotlin + Jetpack Compose + Firebase |
 | **Reglas** | — | `firestore.rules` | Firestore Security Rules |
 
-La administración se hace desde la app Android o desde el panel web `/admin`, que tienen **las mismas funciones** (ver [Paridad app ↔ panel web](BEST_PRACTICES.md#51-paridad-app--panel-web)); la web pública es de solo lectura.
+La administración se hace desde la app Android o desde el panel web `/admin`, que tienen **las mismas funciones** (ver [Paridad app ↔ panel web](BEST_PRACTICES.md#51-paridad-app--panel-web)); la web pública es de solo lectura (salvo el juego Copa Cantera, que guarda el top 10 y cuántas veces se elige a cada jugador, con reglas estrictas).
 
 ---
 
@@ -85,6 +86,15 @@ Definidas en `public/js/public-index/canchas.js` y `CanteraAndroid/…/data/Canc
 - **Patrocinadores** (`public-index/patrocinadores.js`): logos al pie de la web y en la TV (en la marquesina; en el carrusel de espera sale uno grande por vuelta con su nombre). Un solo documento, `publico/patrocinadores`; la web lo guarda en el navegador y lo pide de nuevo cada 6 horas, la TV lo escucha. El admin los da de alta en Cuenta → Patrocinadores (app y web).
 - PWA con service worker (`public/sw.js`) y caché offline de Firestore.
 
+### Copa Cantera (`/juego`, solo web pública)
+Juego de fútbol arcade para celular (en horizontal) con los jugadores reales de `resumen/jugadores`. Sin espejo en la app Android: es para el público, no para administrar. Código en `public/js/juego/`, pruebas en `scripts/juego.test.mjs`.
+- **Estadísticas** (`estadisticas.js`): tiro, velocidad, pase, defensa, control y portería (1–99) salen de los registros de cada jugador comparados contra todos (percentiles): goles por partido, partidos y torneos, faltas por partido, MVP, campeonatos, títulos de goleador y edad. Los promedios se suavizan para que 1 partido con 1 gol no supere a un goleador constante.
+- **Torneo**: el participante elige 6 (1 portero) y juega 5 partidos de 2 min contra rivales armados con jugadores reales, cada vez de mejor media y con más inteligencia (`DIFICULTAD`: reacción, velocidad, precisión, presión, entradas, reflejos del portero y lectura del juego). El 5.º es contra las **Leyendas**: los 6 de mejor media que no eligió. Empate: gol de oro (45 s) y penales (`penales.js`). Si pierde, termina.
+- **Motor** (`motor.js`, `ia.js`, `cancha.js`): cancha indoor de 30 × 48 m con paredes (el balón rebota), física arcade, pases, tiros cargados (al máximo, tiro de fuego), entradas con falta si es por detrás, atajadas según portería y reflejos. Vista lateral con perspectiva y cámara que sigue al balón (`dibujo.js`); joystick y dos botones (`controles.js`); sonidos sintetizados (`sonido.js`).
+- **Puntos** (`puntos.js`): gol 1000, asistencia 400, atajada 200, tiro a puerta 150 (+ extras por potencia y distancia), intercepción 120, robo 100, pases 25 a 125 (adelante, largo, filtrado), y restan falta, pase cortado y gol recibido. Al final del partido: victoria, diferencia de goles, portería en cero, juego limpio y sin perder el balón; todo lo positivo se multiplica por el nivel (×1 a ×2). Campeón: +5000.
+- **Datos**: al empezar un torneo suma 1 a `juego/elecciones` por cada jugador elegido (la selección muestra «Elegido N veces» y permite ordenar por más elegidos). Al terminar, si la puntuación entra en las 10 mejores, pide un nombre y la guarda en `juego_puntuaciones`. 3 lecturas al abrir (jugadores, elecciones y top 10).
+- En localhost, `/juego.html?duracion=15` acorta los partidos para probar el flujo completo.
+
 ### Punto de venta (POS)
 - **Puntos de venta dinámicos** (Tienda → Puntos, admin): cada punto tiene su **propio stock** y su **caja**; los productos y precios se comparten. El cajero elige el punto al abrir su turno, las compras eligen a qué punto entran y en Inventario hay **traspasos** entre puntos. El stock de antes quedó en el punto **Principal**.
 - **Pedido sugerido** (Tienda → Compras, app y web): cuánto comprar de cada producto para cubrir N días según lo vendido el mes pasado y este, más el stock mínimo; crea la compra ya llena. 2 lecturas. Ver [POS.md](POS.md#pedido-sugerido).
@@ -144,6 +154,7 @@ cantera/
 ├── public/                   ← sitio de Firebase Hosting
 │   ├── index.html            ← web pública
 │   ├── tv.html               ← pantalla de TV
+│   ├── juego.html            ← Copa Cantera, juego de fútbol (js/juego/, css/juego.css)
 │   ├── pos/index.html        ← POS web (admin)
 │   ├── manual.html           ← manual de usuario por rol (js/manual.js)
 │   ├── sw.js                 ← service worker (PWA)
@@ -155,6 +166,7 @@ cantera/
 │       ├── public-app.js        ← app Vue de la web pública
 │       ├── tv.js                ← app Vue de la TV
 │       ├── public-index/        ← canchas, estadísticas, utilidades, imagen de resultado, lógica de la TV
+│       ├── juego/               ← Copa Cantera: estadísticas, puntos, motor, IA, dibujo y pantallas
 │       └── pos/                 ← app, datos y resúmenes del POS
 └── CanteraAndroid/           ← app admin (ver su README)
     └── app/src/
@@ -205,6 +217,8 @@ Detalles importantes:
 | `en_vivo/{partido\|mini6\|f7}` (**Realtime Database**) | Marcador en vivo | Pública |
 | `jugadores/{id}` | Nombre, año de nacimiento, estadísticas acumuladas (incluye `mvp`) | Admin, árbitro |
 | `resumen/jugadores` | Todos los jugadores en 1 documento | Pública |
+| `juego/elecciones` | Copa Cantera: veces que se eligió a cada jugador (`veces.{jugadorId}`) y el último equipo (`ultimos`); solo se suma 1 a jugadores que existen | Pública (cualquiera suma 1, sin sesión) |
+| `juego_puntuaciones/{id}` | Copa Cantera: top 10 (`nombre`, `puntos`, `ganados`, `campeon`, `equipo`, `fecha`); solo se crean, con topes por partidos ganados | Pública (se crean sin sesión; borra el admin) |
 | `usuarios/{uid}` | `email`, `nombre`, `rol`, `activo` | El propio usuario, admin |
 | `sistema/config` | Marca de que ya existe el primer admin | Pública |
 | `publico/patrocinadores` | Patrocinadores de la TV y la web: `lista` (`id`, `nombre`, `imagenUrl` https, `enlace`, `activo`), máximo 20 | Pública (escribe el admin) |

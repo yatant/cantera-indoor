@@ -1,0 +1,71 @@
+// Copa Cantera: medidas de la cancha (en metros) y geometría compartida por el motor y la IA.
+// La cancha es vertical: el equipo del participante (0) defiende abajo (y = LARGO) y ataca hacia
+// arriba (y = 0); el rival (1) al revés. Es fútbol indoor: el balón rebota en las paredes.
+
+export const ANCHO = 30;
+export const LARGO = 48;
+export const ARCO = 7;                       // ancho de la portería
+export const POSTE_IZQ = (ANCHO - ARCO) / 2;
+export const POSTE_DER = (ANCHO + ARCO) / 2;
+export const RADIO_AREA = 7;                 // área del portero (semicírculo)
+export const RADIO_JUGADOR = 0.55;
+export const RADIO_BALON = 0.22;
+
+/** Formación 1-2-1-2 en fracciones (x del ancho, y desde la portería propia hacia la rival). */
+export const FORMACION = [
+    { x: 0.5, y: 0.03 },  // portero
+    { x: 0.27, y: 0.2 }, { x: 0.73, y: 0.2 },
+    { x: 0.5, y: 0.36 },
+    { x: 0.3, y: 0.54 }, { x: 0.7, y: 0.54 },
+];
+
+/** Hacia dónde ataca cada equipo en y (-1 = arriba). */
+export const sentido = (eq) => (eq === 0 ? -1 : 1);
+export const yArcoRival = (eq) => (eq === 0 ? 0 : LARGO);
+export const yArcoPropio = (eq) => (eq === 0 ? LARGO : 0);
+export const centroArcoRival = (eq) => ({ x: ANCHO / 2, y: yArcoRival(eq) });
+export const centroArcoPropio = (eq) => ({ x: ANCHO / 2, y: yArcoPropio(eq) });
+
+/** Avance (en metros) hacia la portería rival al ir de `a` a `b`. */
+export const avance = (eq, a, b) => (b.y - a.y) * sentido(eq);
+
+/** Convierte una posición de formación (fracciones) a metros para un equipo. */
+export function aMetros(eq, fx, fy) {
+    return eq === 0
+        ? { x: fx * ANCHO, y: LARGO - fy * LARGO }
+        : { x: (1 - fx) * ANCHO, y: fy * LARGO };
+}
+
+export const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+export const limitar = (v, min, max) => Math.max(min, Math.min(max, v));
+
+export function normalizar(x, y) {
+    const m = Math.hypot(x, y);
+    return m > 1e-6 ? { x: x / m, y: y / m } : { x: 0, y: 0 };
+}
+
+/** Distancia del punto p al segmento a–b y qué tan avanzado está sobre él (0..1). */
+export function distSegmento(p, a, b) {
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const l2 = dx * dx + dy * dy;
+    const t = l2 ? limitar(((p.x - a.x) * dx + (p.y - a.y) * dy) / l2, 0, 1) : 0;
+    return { d: Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy)), t };
+}
+
+/** ¿El punto está dentro del área del portero del equipo `eq`? */
+export const enArea = (eq, p) => dist(p, centroArcoPropio(eq)) <= RADIO_AREA;
+
+/** Mantiene un punto dentro de la cancha (con margen). */
+export const dentro = (p, m = RADIO_JUGADOR) => ({ x: limitar(p.x, m, ANCHO - m), y: limitar(p.y, m, LARGO - m) });
+
+/**
+ * x donde cruzaría la línea de gol `yLinea` un balón en `p` con velocidad `v`, ignorando rebotes.
+ * null si no va hacia esa línea.
+ */
+export function cruceLinea(p, v, yLinea) {
+    if (Math.abs(v.y) < 1e-6 || Math.sign(yLinea - p.y) !== Math.sign(v.y)) return null;
+    return p.x + v.x * ((yLinea - p.y) / v.y);
+}
+
+/** ¿Una x de cruce entra entre los postes? */
+export const entrePostes = (x) => x !== null && x > POSTE_IZQ + RADIO_BALON && x < POSTE_DER - RADIO_BALON;
