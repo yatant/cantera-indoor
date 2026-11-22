@@ -4,19 +4,37 @@
 // - juego_puntuaciones: mejores puntuaciones (solo se crean; nadie las cambia salvo el admin).
 import { db } from '../firebase-config.js';
 import {
-    collection, doc, getDoc, getDocs, setDoc, addDoc, increment, serverTimestamp, query, orderBy, limit,
+    collection, doc, getDoc, getDocFromServer, getDocFromCache, getDocs, setDoc, addDoc, increment, serverTimestamp, query, orderBy, limit,
 } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
 
 const resumenRef = doc(db, 'resumen', 'jugadores');
 const eleccionesRef = doc(db, 'juego', 'elecciones');
 const puntuacionesRef = collection(db, 'juego_puntuaciones');
 
-/** Todos los jugadores con su registro: [{ id, nombre, anioNacimiento, partidos, goles, ... }]. */
+/** Espera una promesa hasta `ms`; si tarda más, falla (para no quedarse colgado sin avisar). */
+const conLimite = (promesa, ms) => Promise.race([
+    promesa,
+    new Promise((_, rechazar) => setTimeout(() => rechazar(new Error('tiempo agotado')), ms)),
+]);
+
+/**
+ * Todos los jugadores con su registro: { jugadores: [{ id, nombre, partidos, goles, ... }], deServidor }.
+ * Se piden al servidor (getDoc normal puede regresar una copia vieja guardada en el teléfono, p. ej. de
+ * cuando había menos jugadores); solo si no hay conexión se usa la copia guardada.
+ */
 export async function cargarJugadores() {
-    const snap = await getDoc(resumenRef);
-    return Object.entries(snap.get('jugadores') || {})
+    let snap, deServidor = true;
+    try {
+        snap = await conLimite(getDocFromServer(resumenRef), 12000);
+    } catch (e) {
+        console.warn('Sin servidor; se usa la copia guardada de los jugadores', e);
+        deServidor = false;
+        snap = await getDocFromCache(resumenRef).catch(() => { throw e; });
+    }
+    const jugadores = Object.entries(snap.get('jugadores') || {})
         .filter(([, d]) => d?.nombre)
         .map(([id, d]) => ({ id, ...d }));
+    return { jugadores, deServidor };
 }
 
 /** { jugadorId: veces que lo han elegido }. Si falla, el juego sigue sin el dato. */

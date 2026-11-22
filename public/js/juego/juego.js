@@ -62,22 +62,33 @@ document.addEventListener('click', (e) => {
 // ---------------------------------------------------------------- Carga
 
 async function cargar() {
+    const aviso = $('estado-carga'), reintentar = $('btn-reintentar');
+    aviso.textContent = 'Cargando jugadores…';
+    reintentar.hidden = true;
+    $('btn-jugar').disabled = true;
     try {
-        const [crudos, elecciones] = await Promise.all([cargarJugadores(), cargarElecciones()]);
+        const [{ jugadores: crudos, deServidor }, elecciones] = await Promise.all([cargarJugadores(), cargarElecciones()]);
         estado.jugadores = calcularEstadisticas(crudos);
         estado.elecciones = elecciones;
         estado.leyendasIds = new Set(leyendas(estado.jugadores).map(j => j.id));
-        if (estado.jugadores.length < POR_EQUIPO) {
-            $('estado-carga').textContent = 'Todavía no hay suficientes jugadores registrados.';
+        const n = estado.jugadores.length;
+        if (n < POR_EQUIPO) {
+            aviso.textContent = deServidor
+                ? `Solo hay ${n} ${n === 1 ? 'jugador registrado' : 'jugadores registrados'}; se necesitan ${POR_EQUIPO}.`
+                : `Sin conexión: solo hay ${n} ${n === 1 ? 'jugador guardado' : 'jugadores guardados'} en este teléfono. Conéctate y reintenta.`;
+            reintentar.hidden = false;
             return;
         }
-        $('estado-carga').textContent = `${estado.jugadores.length} jugadores listos`;
+        aviso.textContent = deServidor ? `${n} jugadores listos` : `${n} jugadores listos (sin conexión, datos guardados)`;
         $('btn-jugar').disabled = false;
     } catch (e) {
         console.error(e);
-        $('estado-carga').textContent = 'No se pudieron cargar los jugadores. Revisa tu conexión y recarga.';
+        aviso.textContent = 'No se pudieron cargar los jugadores. Revisa tu conexión.';
+        reintentar.hidden = false;
     }
 }
+
+$('btn-reintentar').addEventListener('click', cargar);
 
 // ---------------------------------------------------------------- Selección
 
