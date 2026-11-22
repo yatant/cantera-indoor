@@ -29,7 +29,6 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Remove
@@ -248,19 +247,7 @@ private fun Catalogo(
                 TextButton(onClick = onCorte) { Text("Corte") }
             }
         }
-        if (state.sinConexion) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (state.sinConexion) {
-                    Icon(Icons.Default.CloudOff, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error)
-                    Text(
-                        "SIN CONEXIÓN · LAS VENTAS SE SUBEN SOLAS",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(start = 6.dp).weight(1f),
-                    )
-                }
-            }
-        }
+        // Sin internet lo avisa la franja «Sin conexión» de toda la app (AvisoSinConexion), igual que el panel web
         OutlinedTextField(
             value = texto,
             onValueChange = onTexto,

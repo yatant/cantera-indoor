@@ -99,7 +99,7 @@ Juego de fútbol arcade para celular (en horizontal) con los jugadores reales de
 - **Puntos de venta dinámicos** (Tienda → Puntos, admin): cada punto tiene su **propio stock** y su **caja**; los productos y precios se comparten. El cajero elige el punto al abrir su turno, las compras eligen a qué punto entran y en Inventario hay **traspasos** entre puntos. El stock de antes quedó en el punto **Principal**.
 - **Pedido sugerido** (Tienda → Compras, app y web): cuánto comprar de cada producto para cubrir N días según lo vendido el mes pasado y este, más el stock mínimo; crea la compra ya llena. 2 lecturas. Ver [POS.md](POS.md#pedido-sugerido).
 - **Catálogo de categorías**: al dar de alta un producto se elige la categoría de una lista; si no existe se escribe y queda guardada como disponible.
-- **Caja** en la app (cajero y admin), también sin conexión. Se cobra dentro de un **turno** y al cerrarlo se hace el **corte de caja**: el cajero cuenta el efectivo y la app le dice si cuadra con el fondo + ventas en efectivo. El admin ve los cortes en Tienda → Cortes.
+- **Caja** en la app y en el panel web (cajero y admin), también **sin conexión** (ver «Sin conexión» abajo). Se cobra dentro de un **turno** y al cerrarlo se hace el **corte de caja**: el cajero cuenta el efectivo y la app le dice si cuadra con el fondo + ventas en efectivo. El admin ve los cortes en Tienda → Cortes.
 - **Ticket impreso** (Caja → Impresora, app y web): impresora térmica ESC/POS de 80 o 58 mm; la app imprime por Bluetooth y la web con la impresora del sistema (USB). Imprimir al cobrar, prueba y reimprimir el último. Ver [`POS.md`](POS.md#ticket-impreso).
 - **Cortesías** (Caja → Cortesía): lo que sale sin cobrarse (p. ej. lo que toma el jefe) con el **PIN de un admin**. Baja del inventario, no descuadra el corte, va a la bitácora y Estadísticas muestra su costo y quién autorizó. Cada admin crea su PIN en Cuenta. Ver [`POS.md`](POS.md#cortesías).
 - **Gastos y sueldos** (Tienda → Gastos, admin): renta, servicios, compras, sueldos por persona; las salidas de efectivo de la caja se restan en el corte. Estadísticas muestra la ganancia real (ventas − costo − gastos).
@@ -110,12 +110,20 @@ Juego de fútbol arcade para celular (en horizontal) con los jugadores reales de
 - **Cuotas de equipos** (cajero y admin): cada torneo tiene inscripción y arbitraje por partido; la app calcula lo que debe cada equipo a partir de los partidos jugados y permite cobrar, mandar adeudos por WhatsApp y enviar el recibo.
 - **Rentas de cancha** por hora con fecha exacta: avisa y no deja apartar si choca con un partido de liga u otra renta; anticipo y resto como cobros. La Jornada también avisa si un partido cae encima de una renta, y el autogenerador se salta esos horarios.
 - **Ocupación** (Cobros → Ocupación, solo admin, app y web): horas usadas de cada cancha (liga, rentas y pádel) contra las de su horario, por día de la semana, e ingresos de rentas y pádel por hora rentada. Ver [COBROS.md](COBROS.md#ocupación-de-canchas-solo-admin).
-- **Pádel** (Cobros → Pádel, solo admin, app y web): rentas de 1 hora en las canchas Negra y Azul con nombre y teléfono; horario de lunes a domingo y precio en `padel_config/general`, apartados en un documento por mes (`padel_apartados/2026-11`).
+- **Pádel** (Cobros → Pádel, solo admin, app y web): rentas de 1 hora en las canchas Negra y Azul con nombre y teléfono; horario de lunes a domingo y precio en `padel_config/general`, apartados en un documento por mes (`padel_apartados/2026-11`). Se **cobran** como las rentas (anticipo y resto, recibo, corte de caja y Resultados). Ver [COBROS.md](COBROS.md#rentas-de-pádel-solo-admin).
 - Lo cobrado en efectivo con turno abierto **entra al corte de caja**.
-- **Estado de resultados** (Tienda → Resultados, admin, app y web): tienda + cuotas + rentas + escuelita − costo − gastos.
+- **Tablero** (Tienda → Tablero, admin, app y web): el mes de un vistazo: ingresos y utilidad, contra el mes anterior al mismo día, proyección al cierre, lo de hoy, ingresos por fuente y productos que más ganancia dejan. Ver [COBROS.md](COBROS.md#tablero-del-dueño).
+- **Estado de resultados** (Tienda → Resultados, admin, app y web): tienda + cuotas + rentas + pádel + escuelita − costo − gastos.
 - **Elegibilidad**: un jugador no puede estar en dos equipos del torneo ni entrar después de la fecha límite de refuerzos, salvo que el admin lo autorice.
 - **Suspensión por roja** (`domain/Suspensiones.kt` / `partidos/suspensiones.js`): el expulsado no puede jugar el siguiente partido de su equipo en el torneo; el marcador no deja marcarlo presente salvo que el admin lo autorice. Ver [COBROS.md](COBROS.md#suspensión-por-tarjeta-roja).
 - **Bitácora** (Cuenta → Bitácora, admin): cancelaciones, mermas y ajustes, cortesías, cambios de usuarios y cuotas, autorizaciones. Detalles en [`COBROS.md`](COBROS.md).
+
+### Sin conexión (app y panel web)
+- Firestore guarda las escrituras en el dispositivo (caché persistente en web y Android) y las sube solas al volver internet.
+- **Caja y cobros** no se quedan esperando al servidor: si no confirma en 4 s, la venta, cortesía, salida, cobro o apertura de turno queda «guardada sin conexión; se subirá sola». Si al subirse la rechaza (p. ej. por reglas), sale un aviso en rojo. App: `withTimeoutOrNull` en `PosRepository`/`CobrosRepository`; web: `conConfirmacion` en `admin/comun/conexion.js`.
+- **Aviso fijo** «Sin conexión…» mientras no hay red: en la app abajo de cada sección (`AvisoSinConexion` con `data/Conexion.kt`, que escucha `ConnectivityManager`), en el panel arriba (`.sin-conexion`, eventos `online`/`offline` del navegador).
+- **Marcador:** guardar el resultado es una transacción y necesita internet. Sin conexión el resultado se queda en el marcador («Esperando conexión…») y se guarda solo en cuanto regresa la red (`MatchViewModel.dejarPendiente` ↔ `dejarPendiente` en `partidos/marcador.js`). No hay que cerrar el marcador mientras tanto.
+- Pruebas: `scripts/conexion.test.mjs` ↔ `ConexionTest.kt`.
 
 ### Escuelita (app, solo admin)
 - Alumnos, cuota mensual, día límite y estado de pago (pagado / pendiente / vencido).

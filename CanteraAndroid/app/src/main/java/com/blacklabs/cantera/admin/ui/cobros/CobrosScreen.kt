@@ -81,7 +81,7 @@ enum class PestanaCobros(val label: String, val icon: ImageVector, val soloAdmin
     Historial("Historial", Icons.Default.History),
 }
 
-/** Cuotas de los equipos de liga, rentas de cancha, pádel (solo admin) e historial de cobros (cajero y admin). */
+/** Cuotas de los equipos de liga, rentas de cancha, pádel (solo admin, también se cobra) e historial de cobros (cajero y admin). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CobrosScreen(
@@ -110,8 +110,8 @@ fun CobrosScreen(
                     icono = { it.icon },
                 )
                 SeparadorBarra()
-                // El pádel y la ocupación no se cobran en caja: no aplica el aviso del turno
-                if (pestana != PestanaCobros.Padel && pestana != PestanaCobros.Ocupacion) AvisoTurno(state, usuario)
+                // La ocupación no cobra nada: no aplica el aviso del turno
+                if (pestana != PestanaCobros.Ocupacion) AvisoTurno(state, usuario)
             }
         },
     ) { padding ->
@@ -119,7 +119,7 @@ fun CobrosScreen(
         when (pestana) {
             PestanaCobros.Equipos -> EquiposContenido(state, vm, usuario, mod)
             PestanaCobros.Rentas -> RentasContenido(state, vm, usuario, mod)
-            PestanaCobros.Padel -> PadelContenido(usuario, { snackbar.showSnackbar(it) }, mod)
+            PestanaCobros.Padel -> PadelContenido(usuario, state, vm, { snackbar.showSnackbar(it) }, mod)
             PestanaCobros.Ocupacion -> OcupacionContenido(mod)
             PestanaCobros.Historial -> HistorialContenido(state, vm, usuario, mod)
         }

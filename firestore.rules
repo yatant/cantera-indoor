@@ -523,9 +523,10 @@ service cloud.firestore {
     function cobroValido(d) {
       return d.keys().hasAll(['tipo', 'concepto', 'montoCent', 'metodo', 'fecha', 'fechaLocal', 'dia', 'mes',
                               'registradoPor', 'registradoNombre', 'estado'])
-        && d.tipo in ['equipo', 'renta']
-        && d.concepto in ['inscripcion', 'arbitraje', 'abono', 'renta']
+        && d.tipo in ['equipo', 'renta', 'padel']
+        && d.concepto in ['inscripcion', 'arbitraje', 'abono', 'renta', 'padel']
         && (d.tipo == 'renta') == (d.concepto == 'renta')
+        && (d.tipo == 'padel') == (d.concepto == 'padel')
         && d.montoCent is int && d.montoCent > 0 && d.montoCent <= 10000000
         && d.metodo in ['efectivo', 'tarjeta', 'transferencia']
         && d.fecha == request.time
@@ -540,6 +541,13 @@ service cloud.firestore {
                                    && d.equipo is string && d.equipo.size() > 0 && d.equipo.size() <= 60))
         && (d.tipo != 'renta' || (d.rentaId is string && exists(/databases/$(database)/documents/rentas/$(d.rentaId))
                                   && d.rentaFecha is string))
+        // Pádel: solo el admin, y el apartado debe existir en el documento de su mes
+        && (d.tipo != 'padel' || (esAdmin()
+            && d.padelId is string && d.padelId.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{4}_(negra|azul)$')
+            && d.rentaFecha == d.padelId[0:10]
+            && d.cliente is string && d.cliente.size() <= 60
+            && (!('padelClave' in d) || (d.padelClave is string && d.padelClave.size() <= 20))
+            && d.padelId in get(/databases/$(database)/documents/padel_apartados/$(d.padelId[0:7])).data.apartados))
         // Con turno: debe ser un turno abierto de quien cobra
         && ('turnoId' in d) == ('cajeroId' in d)
         && (!('turnoId' in d) || (d.cajeroId == request.auth.uid

@@ -524,6 +524,20 @@ await caso('el cajero y el árbitro no apartan ni leen pádel', async () => {
   await assertFails(getDoc(doc(db('rafa'), 'padel_apartados/2026-11')));
   await assertFails(setDoc(doc(db('caja'), 'padel_apartados/2026-11'), { mes: '2026-11', apartados: {} }, { merge: true }));
 });
+const cobroPadel = (extra = {}) => cobro({
+  tipo: 'padel', concepto: 'padel', torneoId: undefined, torneoNombre: undefined, equipo: undefined,
+  padelId: '2026-11-14_1800_negra', padelClave: 'ab12cd34', rentaFecha: '2026-11-14', cliente: 'Ana', montoCent: 30000,
+  registradoPor: 'ana', registradoNombre: 'Ana', turnoId: undefined, cajeroId: undefined, ...extra,
+});
+await caso('el admin cobra un apartado de pádel', () => assertSucceeds(setDoc(doc(db('ana'), 'cobros/p1'), cobroPadel())));
+await caso('cobro de pádel de un apartado que no existe se rechaza', () =>
+  assertFails(setDoc(doc(db('ana'), 'cobros/p2'), cobroPadel({ padelId: '2026-11-14_1900_negra' }))));
+await caso('cobro de pádel con fecha distinta a la del apartado se rechaza', () =>
+  assertFails(setDoc(doc(db('ana'), 'cobros/p3'), cobroPadel({ rentaFecha: '2026-11-15' }))));
+await caso('concepto pádel en un cobro de renta se rechaza', () =>
+  assertFails(setDoc(doc(db('ana'), 'cobros/p4'), cobroPadel({ tipo: 'renta' }))));
+await caso('el cajero no cobra pádel', () =>
+  assertFails(setDoc(doc(db('caja'), 'cobros/p5'), cobroPadel({ registradoPor: 'caja', registradoNombre: 'Caja 1', turnoId: 't8', cajeroId: 'caja' }))));
 await caso('el admin libera una hora de pádel', () =>
   assertSucceeds(updateDoc(doc(db('ana'), 'padel_apartados/2026-11'), { 'apartados.2026-11-14_1800_negra': deleteField() })));
 await caso('nadie borra el documento del mes de pádel', () => assertFails(deleteDoc(doc(db('ana'), 'padel_apartados/2026-11'))));

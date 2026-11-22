@@ -391,6 +391,7 @@
           <li>Elige al <b>Jugador del partido</b> (MVP) entre los presentes, o deja <span class="ui">Sin MVP</span>, y toca <span class="ui">Guardar y finalizar</span>.</li>
           <li>El resultado aparece en la tabla de la web y se suman goles, faltas y partidos a cada jugador. El MVP sale en la TV, en la web y en la imagen del resultado, y suma 1 a su estadística de MVP.</li>
         </ol>
+        <div class="tip"><i class="fa-solid fa-wifi"></i><span><b>Sin internet al finalizar:</b> el resultado no se pierde. Sale el aviso <i>«Sin conexión: el resultado se guardará solo en cuanto vuelva internet»</i> y el botón dice <span class="ui">Esperando conexión…</span>. <b>No cierres el marcador</b>: en cuanto regresa la conexión se guarda solo y sale «Resultado guardado».</span></div>
         <div class="ojo"><i class="fa-solid fa-triangle-exclamation"></i><span>Si sales del marcador sin finalizar, <b>las estadísticas que no hayas guardado se perderán</b>. La app te pregunta antes de salir.</span></div>
       </section>
 
@@ -528,7 +529,7 @@
         </ol>
         <div class="tip"><i class="fa-solid fa-lightbulb"></i><span>Primero cuentas y después ves lo esperado, así el conteo es honesto. Las ventas canceladas no cuentan, porque ese dinero se regresó.</span></div>
         <h3>Sin internet</h3>
-        <p>Si ves <b>SIN CONEXIÓN · LAS VENTAS SE SUBEN SOLAS</b>, sigue cobrando normal: las ventas se guardan en el dispositivo y se suben al volver la conexión. No cierres sesión mientras tanto.</p>
+        <p>Si ves la franja <b>«Sin conexión. La caja y los cobros siguen funcionando y se suben solos al volver internet»</b> (abajo en la app, arriba en el panel web), sigue cobrando normal: las ventas, cortesías, salidas, cobros y la apertura del turno se guardan en el dispositivo y se suben al volver la conexión (el aviso dice «guardada sin conexión; se subirá sola»). Si al subirse alguna fuera rechazada, sale un aviso en rojo. No cierres sesión ni borres los datos del navegador mientras tanto.</p>
         <div class="ojo" data-roles="cajero"><i class="fa-solid fa-triangle-exclamation"></i><span>Si te equivocaste en una venta ya cobrada, <b>no la vuelvas a hacer</b>: avisa al administrador, que es el único que puede cancelarla.</span></div>
         <p class="donde">La impresión de ticket todavía no está configurada.</p>
       </section>
@@ -541,7 +542,7 @@
         <ul>
           <li><span class="ui">Vender</span>: Caja, Ventas y Cortes.</li>
           <li><span class="ui">Productos</span>: Catálogo, Inventario, Compras y Proveedores.</li>
-          <li><span class="ui">Dinero</span>: Estadísticas, Resultados y Gastos.</li>
+          <li><span class="ui">Dinero</span>: Tablero, Estadísticas, Resultados y Gastos.</li>
           <li><span class="ui"><i class="fa-solid fa-gear"></i></span> (Ajustes): Puntos de venta.</li>
         </ul>
         <p>Cada grupo recuerda la última pestaña que abriste en él.</p>
@@ -581,7 +582,7 @@
           <li>Gráficas de ventas por hora, formas de pago, categorías, <b>productos más vendidos</b> (por piezas, dinero o ganancia), ventas <b>por punto de venta</b> y <b>por cajero</b>. En el mes, horas y días más fuertes y más flojos.</li>
           <li><b>Cortesías</b>: lo que salió sin cobrarse con PIN de administrador, a costo (y cuánto valía a precio de venta), y <b>Cortesías por quién autorizó</b>. No cuentan como ventas ni tickets; su costo sí se resta de la <b>ganancia real</b>.</li>
         </ul>
-        <div class="tip"><i class="fa-solid fa-rotate"></i><span><b>Estadísticas, Ventas, Resultados y Ocupación</b> leen los datos al abrirlas. Para ver lo más reciente sin salir, <b>desliza hacia abajo</b> en la app o toca <span class="ui"><i class="fa-solid fa-rotate"></i></span> (Actualizar) en el panel web; lo que ya ves se queda en pantalla mientras se actualiza. Las demás pantallas se actualizan solas.</span></div>
+        <div class="tip"><i class="fa-solid fa-rotate"></i><span><b>Tablero, Estadísticas, Ventas, Resultados y Ocupación</b> leen los datos al abrirlas. Para ver lo más reciente sin salir, <b>desliza hacia abajo</b> en la app o toca <span class="ui"><i class="fa-solid fa-rotate"></i></span> (Actualizar) en el panel web; lo que ya ves se queda en pantalla mientras se actualiza. Las demás pantallas se actualizan solas.</span></div>
         <h3>Ventas</h3>
         <ul>
           <li>Lista de tickets del día con hora, productos, total, forma de pago, cajero y punto de venta.</li>
@@ -639,7 +640,7 @@
           <li>Un gasto mal registrado no se borra: tócalo y elige <span class="ui">Cancelar</span>.</li>
           <li>En <b>Estadísticas</b> verás los <b>Gastos</b>, la <b>Ganancia real</b> (ventas − costo de lo vendido − gastos) y los gastos por categoría.</li>
         </ul>
-        <div class="tip"><i class="fa-solid fa-laptop"></i><span><b>Web /admin</b> <span class="plat"><i class="fa-solid fa-globe"></i> web</span>: entra a <b>cantera-indoor.web.app/pos</b> desde una computadora con tu cuenta de administrador. Tiene los mismos grupos y pestañas que la app: Vender (Caja, Ventas, Cortes), Productos (Catálogo, Inventario, Compras, Proveedores), Dinero (Estadísticas, Resultados, Gastos con Personal) y el engrane con Puntos. Cómoda para capturar productos y revisar números en pantalla grande.</span></div>
+        <div class="tip"><i class="fa-solid fa-laptop"></i><span><b>Web /admin</b> <span class="plat"><i class="fa-solid fa-globe"></i> web</span>: entra a <b>cantera-indoor.web.app/pos</b> desde una computadora con tu cuenta de administrador. Tiene los mismos grupos y pestañas que la app: Vender (Caja, Ventas, Cortes), Productos (Catálogo, Inventario, Compras, Proveedores), Dinero (Tablero, Estadísticas, Resultados, Gastos con Personal) y el engrane con Puntos. Cómoda para capturar productos y revisar números en pantalla grande.</span></div>
         <p>Para dar de alta a un cajero, ve a <a href="#cuenta">Cuenta → Usuarios</a>.</p>
       </section>
 
@@ -733,11 +734,13 @@
           <ul>
             <li><b>Cuotas:</b> en Torneos → editar → <span class="ui">Cobranza y refuerzos</span> pones la inscripción, el arbitraje por partido y la <b>fecha límite de refuerzos</b>.</li>
             <li><b>Precio por hora</b> de cada cancha: botón de etiqueta en Rentas; se sugiere al apartar.</li>
-            <li><b>Pádel</b> (Cobros → <span class="ui">Pádel</span>): rentas de 1 hora en las canchas <b>Negra</b> y <b>Azul</b>. Elige el día con las flechas o el calendario; cada renglón es una hora y cada columna una cancha. Toca <span class="ui">Apartar</span> en un hueco libre y escribe el <b>nombre</b> y el <b>teléfono</b> (el precio se llena solo). Toca un apartado para llamar, abrir WhatsApp o <span class="ui">Cancelar apartado</span> (libera la hora y queda en la bitácora). No se puede apartar una hora que ya empezó ni la misma cancha y hora dos veces.</li>
+            <li><b>Pádel</b> (Cobros → <span class="ui">Pádel</span>): rentas de 1 hora en las canchas <b>Negra</b> y <b>Azul</b>. Elige el día con las flechas o el calendario; cada renglón es una hora y cada columna una cancha. Toca <span class="ui">Apartar</span> en un hueco libre y escribe el <b>nombre</b> y el <b>teléfono</b> (el precio se llena solo). Toca un apartado para llamar, abrir WhatsApp, <span class="ui">Cobrar</span> o <span class="ui">Cancelar apartado</span> (libera la hora y queda en la bitácora). No se puede apartar una hora que ya empezó ni la misma cancha y hora dos veces.</li>
+            <li><b>Cobrar el pádel:</b> en el apartado toca <span class="ui">Cobrar</span>; el monto se llena con lo que falta y puedes cobrar un anticipo y luego el resto. Sale el recibo para mandarlo por WhatsApp. Cada apartado dice <b>Pagado</b> o <b>Debe $…</b> y arriba ves cuánto falta por cobrar del día. Si tienes turno de caja abierto, el efectivo entra a tu corte; el cobro sale en Historial y en Tienda → Resultados como «Rentas de pádel». Si liberas una hora que ya pagó, el cobro no se cancela solo: si se le regresa el dinero, cancélalo en Historial.</li>
             <li><b>Horario y precio del pádel:</b> botón de engrane en la app o <span class="ui">Horario y precio</span> en el panel web. Marca qué días abre, a qué hora abre y cierra (de lunes a domingo) y el precio por hora. Mientras no se guarde, se usa de 08:00 a 22:00 todos los días.</li>
             <li><b>Ocupación</b> (Cobros → <span class="ui">Ocupación</span>): cuántas horas se usó cada cancha en el mes (liga, rentas y pádel) contra las horas de su horario, con una barra por cancha, la tabla <b>por día de la semana</b> (para ver qué días están flojos y meter promociones) y lo que dejaron las rentas y el pádel, también por hora rentada. En el mes en curso cuenta hasta hoy. «Fuera de horario» son rentas antes o después del horario de juego o en domingo. La liga se cuenta en horas; su dinero está en Tienda → Resultados. Desliza hacia abajo (app) o toca Actualizar (web) para recalcular.</li>
             <li><b>Cancelar un cobro</b> (si se registró mal o se devolvió): Historial → <span class="ui">Cancelar</span>. Queda en la bitácora.</li>
-            <li><b>Tienda → Resultados:</b> todo lo que entró en el mes (tienda, cuotas, rentas, escuelita) menos costo y gastos, cuánto entró y salió por <b>forma de pago</b> (para cuadrar con el banco) y <span class="ui">Exportar libro del mes (CSV)</span> para mandarlo al contador o abrirlo en Excel (en la app se comparte; en el panel web se descarga). El libro trae las ventas de la tienda <b>por día y forma de pago</b> (para la factura global), cada cobro, pago de la escuelita y gasto, y cada <b>compra a proveedor</b> con su RFC, folio y si ya se pagó, más las columnas <b>RFC</b> y <b>Folio fiscal</b>. Las filas de tipo <b>Compra</b> son mercancía: su costo ya va en «Costo de lo vendido», así que no se suman a los egresos.</li>
+            <li><b>Tienda → Tablero:</b> el mes de un vistazo. Ingresos y utilidad, cómo vas contra el <b>mes anterior al mismo día</b> (por ejemplo, del 1 al 19 de cada mes), la <b>proyección al cierre</b> si sigues al mismo ritmo, lo que entró <b>hoy</b>, una barra por fuente (tienda, inscripciones, arbitrajes, rentas, pádel y escuelita) contra el mes anterior, y los 5 productos que más <b>ganancia</b> dejan. Usa las mismas cuentas que Resultados. Desliza hacia abajo (app) o toca Actualizar (web) para recalcular.</li>
+            <li><b>Tienda → Resultados:</b> todo lo que entró en el mes (tienda, cuotas, rentas, pádel, escuelita) menos costo y gastos, cuánto entró y salió por <b>forma de pago</b> (para cuadrar con el banco) y <span class="ui">Exportar libro del mes (CSV)</span> para mandarlo al contador o abrirlo en Excel (en la app se comparte; en el panel web se descarga). El libro trae las ventas de la tienda <b>por día y forma de pago</b> (para la factura global), cada cobro, pago de la escuelita y gasto, y cada <b>compra a proveedor</b> con su RFC, folio y si ya se pagó, más las columnas <b>RFC</b> y <b>Folio fiscal</b>. Las filas de tipo <b>Compra</b> son mercancía: su costo ya va en «Costo de lo vendido», así que no se suman a los egresos.</li>
             <li><b>Cuenta → Bitácora:</b> quién canceló, ajustó, dio cortesías (y quién las autorizó), cambió usuarios o cuotas, o autorizó a un jugador fuera de regla.</li>
             <li><b>Jugadores fuera de regla:</b> si un jugador ya está en otro equipo del torneo o pasó la fecha límite, la app no lo deja agregar. Tú puedes <span class="ui">Autorizar</span>; el árbitro no.</li>
           </ul>

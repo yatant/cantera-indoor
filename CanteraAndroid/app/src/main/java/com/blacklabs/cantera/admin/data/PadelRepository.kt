@@ -75,7 +75,7 @@ class PadelRepository(private val db: FirebaseFirestore = Firebase.firestore) {
                         id to mapOf(
                             "cancha" to cancha.id, "fecha" to fecha, "inicio" to inicio, "minutos" to Padel.DURACION_MIN,
                             "nombre" to nombre.trim().take(60), "telefono" to Padel.limpiarTelefono(telefono).take(15),
-                            "precioCent" to precioCent, "creadoPor" to usuario.uid, "creadoNombre" to usuario.nombreVisible.take(60),
+                            "precioCent" to precioCent, "clave" to Padel.nuevaClave(), "creadoPor" to usuario.uid, "creadoNombre" to usuario.nombreVisible.take(60),
                             "creado" to FieldValue.serverTimestamp(),
                         ),
                     ),

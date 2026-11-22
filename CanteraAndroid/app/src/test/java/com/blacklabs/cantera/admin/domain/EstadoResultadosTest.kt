@@ -34,6 +34,8 @@ class EstadoResultadosTest {
                 cobro(ConceptoCobro.Abono, 10_000),
                 cobro(ConceptoCobro.Renta, 120_000),
                 cobro(ConceptoCobro.Renta, 50_000, estado = "cancelado"),
+                cobro(ConceptoCobro.Padel, 30_000),
+                cobro(ConceptoCobro.Padel, 9_000, estado = "cancelado"),
             ),
             pagosEscuela = listOf(PagoMes(60_000, "efectivo", "2026-11-03"), PagoMes(60_000, "transferencia", "2026-11-05")),
             gastos = listOf(gasto(CategoriaGasto.Renta, 500_000), gasto(CategoriaGasto.Sueldos, 200_000), gasto(CategoriaGasto.Otros, 1, estado = "cancelado")),
@@ -43,11 +45,12 @@ class EstadoResultadosTest {
         assertEquals(300_000L, porEtiqueta["Inscripciones"])
         assertEquals(100_000L, porEtiqueta["Arbitrajes y abonos"])
         assertEquals(120_000L, porEtiqueta["Rentas de cancha"])
+        assertEquals(30_000L, porEtiqueta["Rentas de pádel"])
         assertEquals(120_000L, porEtiqueta["Escuelita"])
-        assertEquals(1_640_000, r.ingresosCent)
+        assertEquals(1_670_000, r.ingresosCent)
         assertEquals(700_000, r.gastosCent)
-        assertEquals(1_640_000 - 400_000 - 700_000L, r.utilidadCent)
-        assertEquals(540_000 * 100.0 / 1_640_000, r.margenPct!!, 0.0001)
+        assertEquals(1_670_000 - 400_000 - 700_000L, r.utilidadCent)
+        assertEquals(570_000 * 100.0 / 1_670_000, r.margenPct!!, 0.0001)
     }
 
     @Test

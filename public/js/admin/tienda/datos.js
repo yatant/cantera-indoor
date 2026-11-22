@@ -5,6 +5,7 @@ import {
     collection, doc, getDoc, getDocs, onSnapshot, query, where, orderBy, limit, startAfter,
     documentId, runTransaction, writeBatch, updateDoc, setDoc, increment, serverTimestamp, arrayUnion, arrayRemove,
 } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
+import { conConfirmacion } from '../comun/conexion.js';
 import { deltasVenta, deltasCancelacion, esCortesia, METODO_CORTESIA } from './resumen.js';
 import { cortesiasDelTurno, detalleCortesia } from './cortesias-calc.js';
 import { totalCompra, estadoConPagado, pagosDelCajon } from './compras-calc.js';
@@ -272,7 +273,7 @@ export async function gastosEntre(mensual, desde, hasta) {
  * Registra un gasto. [g]: { dia, montoCent, categoria, descripcion, pago, turno?, persona?, periodo? }.
  * Si se pagó del cajón, va ligado al turno abierto y a su cajero (así se resta en su corte).
  */
-export async function registrarGasto(g, usuario) {
+export async function registrarGasto(g, usuario, alRechazar = () => {}) {
     const ahora = new Date();
     const local = new Date(ahora.getTime() - ahora.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
     const datos = {
@@ -285,7 +286,7 @@ export async function registrarGasto(g, usuario) {
     if (g.periodo?.trim()) datos.periodo = g.periodo.trim();
     if (g.rfc) datos.rfc = g.rfc;
     if (g.folioFiscal) datos.folioFiscal = g.folioFiscal;
-    await setDoc(doc(gastosRef), datos);
+    return conConfirmacion(setDoc(doc(gastosRef), datos), { alRechazar });
 }
 
 /** Los gastos no se borran: se cancelan y dejan de contar (queda en la bitácora). [g]: el gasto con su id. */
@@ -322,7 +323,7 @@ const ahoraLocalTxt = (d = new Date()) => new Date(d.getTime() - d.getTimezoneOf
  * [cortesia]: { autorizoId, autorizoNombre, motivo } si el producto sale sin cobrarse con el PIN de un admin:
  * total $0, baja el stock igual y queda en la bitácora. Igual que PosRepository.registrarVenta en la app.
  */
-export async function registrarVenta({ items, metodo, pagoConCent, turnoId, punto, productos, cortesia = null }, usuario) {
+export async function registrarVenta({ items, metodo, pagoConCent, turnoId, punto, productos, cortesia = null }, usuario, alRechazar = () => {}) {
     const ahora = new Date(), local = ahoraLocalTxt(ahora), dia = local.slice(0, 10);
     const totalCent = cortesia ? 0 : items.reduce((t, i) => t + i.cantidad * i.precioCent, 0);
     const v = {
@@ -345,8 +346,9 @@ export async function registrarVenta({ items, metodo, pagoConCent, turnoId, punt
         const incs = Object.fromEntries(Object.entries(c.incrementos).map(([k, x]) => [k, increment(x)]));
         b.update(doc(productosRef, id), { ...c.campos, ...incs, vendidos: increment(n), puntoUltimaVenta: punto.id });
     }
-    await b.commit();
-    return { id: ref.id, ...v };
+    // Sin conexión no se espera al servidor: queda en el navegador y se sube sola (igual que la app)
+    const confirmada = await conConfirmacion(b.commit(), { alRechazar });
+    return { id: ref.id, ...v, confirmada };
 }
 
 /** Llena `vendidos` la primera vez con las piezas de los últimos 3 resúmenes mensuales (solo admin). */
@@ -374,9 +376,10 @@ export function escucharMiTurno(uid, cb, onError) {
 }
 
 /** Abre el turno de [usuario] en la caja del punto [punto] ({ id, nombre }). */
-export const abrirTurno = (usuario, fondoCent, punto) => setDoc(doc(turnosRef), {
+/** Abre un turno. Sin conexión queda guardado en el navegador y se sube después (regresa false). */
+export const abrirTurno = (usuario, fondoCent, punto, alRechazar = () => {}) => conConfirmacion(setDoc(doc(turnosRef), {
     puntoId: punto.id, puntoNombre: punto.nombre, cajeroId: usuario.uid, cajeroNombre: usuario.nombre, fondoCent, estado: 'abierto', apertura: serverTimestamp(), aperturaLocal: ahoraLocalTxt(),
-});
+}), { alRechazar });
 
 /** Salidas del cajón de un turno, en vivo (se restan en el corte). */
 export const escucharSalidas = (turnoId, uid, cb) =>

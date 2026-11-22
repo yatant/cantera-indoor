@@ -183,7 +183,7 @@ Botón **Pedido sugerido** en Compras (app: `ui/tienda/PedidoSugeridoDialog.kt`;
 
 ## Sin conexión
 
-La caja guarda la venta en el dispositivo aunque no haya internet y la sube sola al volver la conexión ("guardada sin conexión; se subirá sola"). El catálogo también se sirve de la copia local.
+La caja (app y panel web) guarda la venta en el dispositivo aunque no haya internet y la sube sola al volver la conexión ("guardada sin conexión; se subirá sola"): se espera al servidor 4 s y, si no responde, sigue. Igual las cortesías, las salidas de efectivo y la apertura del turno. Si al subirse el servidor la rechaza, sale un aviso en rojo. El catálogo también se sirve de la copia local. Mientras no hay red se ve la franja «Sin conexión» en toda la app y el panel. Ver README → «Sin conexión».
 
 ## Alta con código de barras (Open Food Facts)
 

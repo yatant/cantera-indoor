@@ -49,7 +49,6 @@ data class LineaCarrito(val producto: Producto, val cantidad: Long) {
 
 data class CajaUiState(
     val cargando: Boolean = true,
-    val sinConexion: Boolean = false,
     val productos: List<Producto> = emptyList(),
     val carrito: List<LineaCarrito> = emptyList(),
     val cobrando: Boolean = false,
@@ -190,7 +189,7 @@ class CajaViewModel(
                                     .onFailure { e -> _mensajes.emit("No se pudieron ordenar los más vendidos: ${mensajeDeError(e)}") }
                             }
                         }
-                        s.copy(cargando = false, sinConexion = !cat.delServidor)
+                        s.copy(cargando = false)
                     }
                     aplicarCatalogo()
                 }

@@ -10,6 +10,7 @@ import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Inventory
@@ -60,6 +61,8 @@ enum class PestanaTienda(val label: String, val icon: ImageVector, val grupo: Gr
     /** Compras a proveedores (suben el stock) y cuentas por pagar. */
     Compras("Compras", Icons.Default.LocalShipping, GrupoTienda.Productos),
     Proveedores("Proveedores", Icons.Default.Storefront, GrupoTienda.Productos),
+    /** El mes de un vistazo para el dueño: ingresos, utilidad, vs. el mes anterior, proyección y lo de hoy. */
+    Tablero("Tablero", Icons.Default.Speed, GrupoTienda.Dinero),
     Estadisticas("Estadísticas", Icons.Default.BarChart, GrupoTienda.Dinero),
     /** Estado de resultados: todo lo que entró (tienda, cuotas, rentas, escuelita) menos costos y gastos. */
     Resultados("Resultados", Icons.Default.AccountBalance, GrupoTienda.Dinero),
@@ -139,6 +142,7 @@ fun TiendaScreen(usuario: Usuario, onLogout: () -> Unit) {
         val mod = Modifier.fillMaxSize().padding(padding)
         when (pestana) {
             PestanaTienda.Caja -> CajaContenido(usuario, snackbar, mod)
+            PestanaTienda.Tablero -> TableroContenido(mod)
             PestanaTienda.Estadisticas -> EstadisticasContenido(mod)
             PestanaTienda.Ventas -> VentasContenido(usuario, snackbar, mod)
             PestanaTienda.Cortes -> CortesContenido(mod)

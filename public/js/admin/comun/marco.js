@@ -8,6 +8,7 @@ import { enEmulador, escucharSesion, entrar, salir, restablecer, msj } from './f
 import { cuantasCaben, cabenSecciones } from './barra-secciones.js';
 import { confirmar } from './dialogo.js';
 import { agrupar } from './grupos.js';
+import { conexion, TEXTO_SIN_CONEXION } from './conexion.js';
 
 const { createApp, reactive, computed, watch, ref, nextTick, onMounted, onBeforeUnmount } = Vue;
 
@@ -43,6 +44,7 @@ export const SECCIONES = [
             { id: 'inventario', nombre: 'Inventario', icono: 'fa-boxes-stacked', grupo: 'productos' },
             { id: 'compras', nombre: 'Compras', icono: 'fa-truck-ramp-box', grupo: 'productos' },
             { id: 'proveedores', nombre: 'Proveedores', icono: 'fa-truck', grupo: 'productos' },
+            { id: 'tablero', nombre: 'Tablero', icono: 'fa-gauge-high', grupo: 'dinero' },
             { id: 'estadisticas', nombre: 'Estadísticas', icono: 'fa-chart-column', grupo: 'dinero' },
             { id: 'resultados', nombre: 'Resultados', icono: 'fa-scale-balanced', grupo: 'dinero' },
             { id: 'gastos', nombre: 'Gastos', icono: 'fa-money-bill-wave', grupo: 'dinero' },
@@ -78,7 +80,7 @@ export const SECCIONES = [
 const LISTAS = new Set([
     'torneos', 'jornada', 'partidos/index', 'partidos/marcador', 'cobros/equipos', 'cobros/rentas', 'cobros/padel', 'cobros/ocupacion', 'cobros/historial',
     'escuela', 'jugadores', 'cuenta/index', 'cuenta/usuarios', 'cuenta/bitacora', 'cuenta/patrocinadores',
-    'tienda/caja', 'tienda/estadisticas', 'tienda/ventas', 'tienda/cortes', 'tienda/gastos', 'tienda/resultados', 'tienda/catalogo', 'tienda/inventario', 'tienda/compras', 'tienda/proveedores', 'tienda/puntos',
+    'tienda/caja', 'tienda/tablero', 'tienda/estadisticas', 'tienda/ventas', 'tienda/cortes', 'tienda/gastos', 'tienda/resultados', 'tienda/catalogo', 'tienda/inventario', 'tienda/compras', 'tienda/proveedores', 'tienda/puntos',
 ]);
 
 /** Roles que ven una sección o subsección; sin `roles` es solo del admin. */
@@ -185,6 +187,7 @@ const PLANTILLA = /* html */ `
       </div>
     </header>
 
+    <div v-if="!conexion.enLinea" class="sin-conexion" role="status"><i class="fa-solid fa-wifi"></i> {{ TEXTO_SIN_CONEXION }}</div>
     <main class="wrap"><slot></slot></main>
 
     <nav class="bottom-nav">
@@ -464,6 +467,7 @@ export function crearPagina({ seccion, sub = 'index', setup = () => ({}), rediri
                 ses, login, secciones, actual, agrupadas, secVista, subVista, enBarra, enMas, inicio, etiqueta, seccion, sub, enEmulador,
                 hacerLogin, olvide, salir, tip, mostrarTip, ocultarTip: () => (tip.visible = false), oscuro, cambiarTema,
                 mas, urlPresentacion, hueco, medir, masSecciones, menuMas, visibles, ocultas, reintentar: () => location.reload(),
+                conexion, TEXTO_SIN_CONEXION,
             };
         },
     };

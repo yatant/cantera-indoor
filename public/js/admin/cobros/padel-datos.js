@@ -1,7 +1,7 @@
 // Rentas de pádel (solo admin): `padel_config/general` y `padel_apartados/{AAAA-MM}` (un documento por mes).
 // Mismo formato que PadelRepository.kt de la app. Ver COBROS.md → «Rentas de pádel».
 import { db, bitacora } from '../comun/firebase.js';
-import { configPadelDe, apartadosPadelDe, idApartadoPadel, mesPadelDe, limpiarTelefono, canchaPadelDe, DIAS_PADEL, DURACION_PADEL_MIN } from './padel-calc.js';
+import { configPadelDe, apartadosPadelDe, idApartadoPadel, mesPadelDe, limpiarTelefono, canchaPadelDe, nuevaClavePadel, DIAS_PADEL, DURACION_PADEL_MIN } from './padel-calc.js';
 import {
     doc, getDoc, onSnapshot, setDoc, runTransaction, writeBatch, deleteField, serverTimestamp,
 } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
@@ -39,7 +39,7 @@ export async function apartarPadel({ cancha, fecha, inicio, nombre, telefono, pr
             apartados: {
                 [id]: {
                     cancha, fecha, inicio, minutos: DURACION_PADEL_MIN, nombre: nombre.trim().slice(0, 60),
-                    telefono: limpiarTelefono(telefono).slice(0, 15), precioCent,
+                    telefono: limpiarTelefono(telefono).slice(0, 15), precioCent, clave: nuevaClavePadel(),
                     creadoPor: usuario.uid, creadoNombre: (usuario.nombre || '').slice(0, 60), creado: serverTimestamp(),
                 },
             },

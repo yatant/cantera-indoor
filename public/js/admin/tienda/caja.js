@@ -106,11 +106,13 @@ crearPagina({
                 const items = s.carrito.map(x => ({ productoId: x.producto.id, nombre: x.producto.nombre, categoria: x.producto.categoria, cantidad: x.cantidad, precioCent: x.producto.precioCent, costoCent: x.producto.costoCent || 0 }));
                 const productos = Object.fromEntries(s.carrito.map(x => [x.producto.id, x.producto]));
                 const punto = { id: puntoTurno(), nombre: nombrePuntoTurno.value };
-                const v = await registrarVenta({ items, metodo: c.metodo, pagoConCent, turnoId: s.turno.id, punto, productos }, usuario());
+                const v = await registrarVenta({ items, metodo: c.metodo, pagoConCent, turnoId: s.turno.id, punto, productos }, usuario(),
+                    (e) => avisar('Una venta guardada sin conexión fue rechazada: ' + msj(e), true));
                 s.carrito = []; s.cobro = null; s.turnoCent += v.totalCent; s.turnoTickets++;
                 s.ultimoTicket = ticketDeVenta(v, variosPuntos.value ? nombrePuntoTurno.value : '');
                 if (s.ajustesImpresora.alCobrar) imprimirTicket(s.ultimoTicket);
-                avisar(`Venta de ${dinero(v.totalCent)} registrada${v.cambioCent > 0 ? ' · Cambio ' + dinero(v.cambioCent) : ''}`);
+                const cambioTxt = v.cambioCent > 0 ? ' · Cambio ' + dinero(v.cambioCent) : '';
+                avisar(v.confirmada ? `Venta de ${dinero(v.totalCent)} registrada${cambioTxt}` : `Venta de ${dinero(v.totalCent)} guardada sin conexión; se subirá sola${cambioTxt}`);
             } catch (e) { c.error = 'No se pudo registrar la venta: ' + msj(e); }
             finally { s.cobrando = false; }
         }
@@ -147,9 +149,11 @@ crearPagina({
                 const items = s.carrito.map(x => ({ productoId: x.producto.id, nombre: x.producto.nombre, categoria: x.producto.categoria, cantidad: x.cantidad, precioCent: x.producto.precioCent, costoCent: x.producto.costoCent || 0 }));
                 const productos = Object.fromEntries(s.carrito.map(x => [x.producto.id, x.producto]));
                 const punto = { id: puntoTurno(), nombre: nombrePuntoTurno.value };
-                const v = await registrarVenta({ items, turnoId: s.turno.id, punto, productos, cortesia: { autorizoId: admin.id, autorizoNombre: admin.nombre, motivo: c.motivo } }, usuario());
+                const v = await registrarVenta({ items, turnoId: s.turno.id, punto, productos, cortesia: { autorizoId: admin.id, autorizoNombre: admin.nombre, motivo: c.motivo } }, usuario(),
+                    (e) => avisar('Una cortesía guardada sin conexión fue rechazada: ' + msj(e), true));
                 s.carrito = []; s.cortesia = null;
-                avisar(`Cortesía registrada: ${v.unidades} piezas (costo ${dinero(v.costoCent)}), autorizó ${admin.nombre}`);
+                const txt = `Cortesía registrada: ${v.unidades} piezas (costo ${dinero(v.costoCent)}), autorizó ${admin.nombre}`;
+                avisar(v.confirmada ? txt : `${txt} · guardada sin conexión; se subirá sola`);
             } catch (e) { c.error = 'No se pudo registrar la cortesía: ' + msj(e); }
             finally { if (s.cortesia) s.cortesia.enviando = false; }
         }
@@ -162,8 +166,8 @@ crearPagina({
             if (!punto) { avisar('Elige en qué punto de venta estás.', true); return; }
             s.abriendo = true;
             try {
-                await abrirTurno(usuario(), f, { id: punto.id, nombre: punto.nombre });
-                avisar(`Turno abierto${puntos.value.length > 1 ? ' en ' + punto.nombre : ''} con ${dinero(f)} de fondo`); s.fondo = '';
+                const ok = await abrirTurno(usuario(), f, { id: punto.id, nombre: punto.nombre }, (e) => avisar('El turno abierto sin conexión fue rechazado: ' + msj(e), true));
+                avisar(`Turno abierto${puntos.value.length > 1 ? ' en ' + punto.nombre : ''} con ${dinero(f)} de fondo${ok ? '' : ' (sin conexión; se subirá solo)'}`); s.fondo = '';
             }
             catch (e) { s.abriendo = false; avisar('No se pudo abrir el turno: ' + msj(e), true); }
         }
@@ -176,8 +180,9 @@ crearPagina({
             d.enviando = true;
             try {
                 const hoy = new Date(), dia = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
-                await registrarGasto({ dia, montoCent: m, categoria: d.categoria, descripcion: d.descripcion, pago: 'caja', turno: { id: s.turno.id, cajeroId: usuario().uid } }, usuario());
-                avisar(`Salida de ${dinero(m)} registrada; se restará en el corte`); s.salida = null;
+                const ok = await registrarGasto({ dia, montoCent: m, categoria: d.categoria, descripcion: d.descripcion, pago: 'caja', turno: { id: s.turno.id, cajeroId: usuario().uid } }, usuario(),
+                    (e) => avisar('Una salida guardada sin conexión fue rechazada: ' + msj(e), true));
+                avisar(`Salida de ${dinero(m)} ${ok ? 'registrada' : 'guardada sin conexión'}; se restará en el corte`); s.salida = null;
             } catch (e) { d.error = 'No se pudo registrar la salida: ' + msj(e); d.enviando = false; }
         }
         // Las ventas y pagos del turno se leen mientras el cajero cuenta. Si no se pueden leer, el paso del

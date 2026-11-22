@@ -11,6 +11,7 @@ import { isoDia } from '../tienda/resumen.js';
 import { elegibilidad, avisoTamano } from '../torneos/dominio.js';
 import { suspendidosPendientes, buscarSuspendido, motivoSuspension } from './suspensiones.js';
 import { guardarResultado, PartidoYaFinalizado, localEnVivo, publicarEnVivo, finalizarEnVivo } from './datos.js';
+import { conexion, esSinConexion, alVolverConexion } from '../comun/conexion.js';
 
 const { reactive, computed } = Vue;
 const ESPERA_TV_MS = 1200;
@@ -26,6 +27,8 @@ crearPagina({
         const semana = obtenerIdSemana();
         const s = reactive({
             cargando: true, error: '', partido: null, torneo: null, local: [], visitor: [], enVivo: false, guardando: false, terminado: false,
+            /** El resultado no se pudo guardar por falta de internet: se reintenta solo al volver (igual que la app). */
+            pendienteSinConexion: false,
             jugadores: [], historial: [], abierto: null, refuerzo: null, bloqueado: null, suspendido: null, desempate: false, ganadorDesempate: null, empate: false, mvp: null,
         });
         let torneosActivos = [];
@@ -181,6 +184,26 @@ crearPagina({
             const j = sel ? s[sel.lado][sel.i] : null;
             const mvp = j?.asistencia ? { nombre: j.nombre, equipo: sel.lado === 'local' ? p.local : p.visitor, ...(j.jugadorId ? { jugadorId: j.jugadorId } : {}) } : null;
             s.guardando = true; s.mvp = null; clearTimeout(tvTimer);
+            const intento = () => guardarFinal(p, des, empate, mvp, gl, gv);
+            if (!conexion.enLinea) { s.guardando = false; return dejarPendiente(intento); }
+            await intento();
+        }
+
+        /** Sin internet el resultado se queda en esta pantalla y se guarda solo en cuanto regresa la conexión. */
+        let quitarReintento = null;
+        function dejarPendiente(intento) {
+            s.pendienteSinConexion = true;
+            avisar('Sin conexión: el resultado se guardará solo en cuanto vuelva internet. No cierres el marcador.', true);
+            quitarReintento?.();
+            quitarReintento = alVolverConexion(() => {
+                if (s.terminado || s.guardando) return;
+                quitarReintento?.(); quitarReintento = null;
+                s.guardando = true;
+                intento();
+            });
+        }
+
+        async function guardarFinal(p, des, empate, mvp, gl, gv) {
             try {
                 const procesar = (l) => l.filter(x => x.asistencia || x.goles > 0).map(x => ({ nombre: x.nombre, ...(x.goles ? { goles: x.goles } : {}), ...(x.faltas ? { faltas: x.faltas } : {}), ...(x.rojas ? { rojas: x.rojas } : {}), ...(x.jugadorId ? { jugadorId: x.jugadorId } : {}) }));
                 const game = { timestamp: new Date().toISOString(), local: { nombre: p.local, jugadores: procesar(s.local) }, visitor: { nombre: p.visitor, jugadores: procesar(s.visitor) }, ...(des ? { ganadorShootouts: des } : {}), ...(mvp ? { mvp } : {}), ...(empate ? { empateDesempate: true } : {}) };
@@ -195,11 +218,12 @@ crearPagina({
                     const winner = des || (empate ? 'Empate' : gl > gv ? p.local : p.visitor);
                     await Promise.race([finalizarEnVivo(canchaId, { winner, local: p.local, golesLocal: gl, visitor: p.visitor, golesVisitor: gv, porDesempate: !!des || empate, mvp, empate }).catch(() => {}), new Promise(r => setTimeout(r, 5000))]);
                 }
-                s.terminado = true;
+                s.terminado = true; s.pendienteSinConexion = false;
                 const aviso = avisoTamano(s.torneo.nombre, bytes);
                 avisar(aviso ? `Resultado guardado. ${aviso}` : 'Resultado guardado');
             } catch (e) {
-                if (e instanceof PartidoYaFinalizado) { s.terminado = true; avisar(e.message); }
+                if (e instanceof PartidoYaFinalizado) { s.terminado = true; s.pendienteSinConexion = false; avisar(e.message); }
+                else if (esSinConexion(e)) { s.guardando = false; dejarPendiente(() => guardarFinal(p, des, empate, mvp, gl, gv)); }
                 else avisar('No se pudo guardar: ' + msj(e), true);
             } finally { s.guardando = false; }
         }

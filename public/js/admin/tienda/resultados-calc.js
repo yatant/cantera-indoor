@@ -4,7 +4,9 @@
 
 import { METODOS, CATEGORIAS_GASTO, PAGOS_GASTO } from './resumen.js';
 
-const CONCEPTOS = { inscripcion: 'Inscripción', arbitraje: 'Arbitraje', abono: 'Abono', renta: 'Renta de cancha' };
+import { horaYCanchaPadel } from '../cobros/padel-calc.js';
+
+const CONCEPTOS = { inscripcion: 'Inscripción', arbitraje: 'Arbitraje', abono: 'Abono', renta: 'Renta de cancha', padel: 'Renta de pádel' };
 const etiquetaMetodo = (m) => METODOS[m] || m;
 const deMayorAMenor = (mapa) => Object.entries(mapa).sort((a, b) => b[1] - a[1]);
 
@@ -20,6 +22,7 @@ export function estadoResultados({ ventasCent = 0, costoCent = 0, cobros = [], p
         { etiqueta: 'Inscripciones', cent: suma('inscripcion') },
         { etiqueta: 'Arbitrajes y abonos', cent: suma('arbitraje', 'abono') },
         { etiqueta: 'Rentas de cancha', cent: suma('renta') },
+        { etiqueta: 'Rentas de pádel', cent: suma('padel') },
         { etiqueta: 'Escuelita', cent: pagosEscuela.reduce((t, p) => t + (p.montoCent || 0), 0) },
     ];
     const entradas = {};
@@ -94,7 +97,9 @@ export function libroCsv({ mes, ventasPorMetodo = {}, dias = [], costoCent = 0, 
     }
     if (costoCent) fila(mes, 'Costo', 'Costo de lo vendido', 'Tienda', '', 0, costoCent, '');
     cobros.filter(c => c.estado === 'ok').forEach(c => {
-        const detalle = c.tipo === 'renta' ? `${c.cliente || ''} · renta ${c.rentaFecha || ''}`.trim() : `${c.equipo || ''} · ${c.torneoNombre || ''}`;
+        const detalle = c.tipo === 'renta' ? `${c.cliente || ''} · renta ${c.rentaFecha || ''}`.trim()
+            : c.tipo === 'padel' ? `${c.cliente || ''} · pádel ${c.rentaFecha || ''} ${horaYCanchaPadel(c.padelId)}`.trim()
+            : `${c.equipo || ''} · ${c.torneoNombre || ''}`;
         fila(c.dia, 'Ingreso', CONCEPTOS[c.concepto] || c.concepto, detalle, etiquetaMetodo(c.metodo), c.montoCent, 0, (c.id || '').slice(0, 8).toUpperCase());
     });
     Object.entries(pagosEscuela).forEach(([alumnoId, p]) => {

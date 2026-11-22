@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import com.blacklabs.cantera.admin.data.Conexion
 import java.time.Instant
 
 enum class Lado { Local, Visitor }
@@ -73,6 +74,8 @@ data class MatchUiState(
     /** El torneo está en liguilla: el desempate tiene que dar un ganador. */
     val enLiguilla: Boolean = false,
     val terminado: Boolean = false,
+    /** El resultado no se pudo guardar por falta de internet: se reintenta solo al volver (igual que el panel web). */
+    val pendienteSinConexion: Boolean = false,
     val error: String? = null,
     val puedeDeshacer: Boolean = false,
     /** Plantillas de todo el torneo y fecha límite de refuerzos, para revisar la elegibilidad. */
@@ -462,6 +465,8 @@ class MatchViewModel(
         _state.update { it.copy(guardando = true, mostrarShootout = false, elegirMvp = false) }
         // Un marcador pendiente de publicar ya no debe salir después del resultado final
         publicacionTV?.cancel()
+        // Sin internet la transacción no puede leer el torneo: se deja pendiente y se guarda al volver
+        if (!Conexion.enLinea.value) return dejarPendiente(mvpElegido)
         viewModelScope.launch {
             runCatching {
                 fun procesar(lista: List<JugadorPartido>) =
@@ -514,18 +519,36 @@ class MatchViewModel(
                 }
                 TamanoTorneo.aviso(torneo.nombre, bytes)
             }.onSuccess { aviso ->
-                _state.update { it.copy(guardando = false, terminado = true) }
+                _state.update { it.copy(guardando = false, terminado = true, pendienteSinConexion = false) }
                 _mensajes.emit(aviso?.let { "Resultado guardado. $it" } ?: "Resultado guardado")
             }.onFailure { e ->
                 if (e is CanteraRepository.PartidoYaFinalizado) {
                     // Ya estaba guardado: se sale del marcador sin volver a sumar nada
-                    _state.update { it.copy(guardando = false, terminado = true) }
+                    _state.update { it.copy(guardando = false, terminado = true, pendienteSinConexion = false) }
                     _mensajes.emit(e.message.orEmpty())
+                } else if (Conexion.esSinConexion(e)) {
+                    dejarPendiente(mvpElegido)
                 } else {
                     _state.update { it.copy(guardando = false) }
                     _mensajes.emit("No se pudo guardar: ${e.message}")
                 }
             }
+        }
+    }
+
+    private var reintento: kotlinx.coroutines.Job? = null
+
+    /**
+     * Sin internet el resultado se queda en el marcador (en memoria) y se guarda solo en cuanto regresa la
+     * conexión. Igual que dejarPendiente en admin/partidos/marcador.js.
+     */
+    private fun dejarPendiente(mvpElegido: SeleccionMvp?) {
+        _state.update { it.copy(guardando = false, pendienteSinConexion = true) }
+        _mensajes.tryEmit("Sin conexión: el resultado se guardará solo en cuanto vuelva internet. No cierres el marcador.")
+        reintento?.cancel()
+        reintento = viewModelScope.launch {
+            Conexion.enLinea.first { it }
+            if (!_state.value.terminado) finalizar(mvpElegido)
         }
     }
 }
