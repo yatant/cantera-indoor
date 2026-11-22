@@ -14,6 +14,7 @@ import { crearControles } from './controles.js';
 import { iniciarPartida } from './partida.js';
 import { activar as activarSonido, sonar, alternarSilencio, estaSilenciado } from './sonido.js';
 import { corto } from './dibujo.js';
+import { PODERES } from './poderes.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -23,6 +24,14 @@ const normalizar = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '
 // Solo en localhost: ?duracion=15 acorta los partidos para probar el flujo completo.
 const DURACION_PRUEBA = ['localhost', '127.0.0.1'].includes(location.hostname)
     ? Number(new URLSearchParams(location.search).get('duracion')) || undefined : undefined;
+
+/** Nombre de cada ronda de la eliminación directa (un partido por ronda). */
+const RONDAS = ['Ronda 1', 'Octavos', 'Cuartos', 'Semifinal', 'Final'];
+
+const chipPoder = (clave) => {
+    const p = PODERES[clave];
+    return p ? `<span class="poder" style="--c:${p.color}"><i class="fa-solid ${p.icono}"></i> ${p.nombre}</span>` : '';
+};
 
 const estado = {
     jugadores: [],        // con estadísticas de juego
@@ -58,6 +67,20 @@ document.addEventListener('click', (e) => {
     sonar('boton');
     ir(destino.dataset.ir);
 });
+
+// ---------------------------------------------------------------- Pantalla completa
+// El navegador solo deja entrar a pantalla completa después de un toque: se pide con el primero.
+// (En iPhone Safari no existe para páginas; ahí conviene agregar el juego a la pantalla de inicio.)
+async function pantallaCompleta() {
+    try {
+        if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+            await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+        }
+    } catch { /* sin permiso o sin soporte */ }
+}
+const alPrimerToque = () => { pantallaCompleta(); activarSonido(); };
+document.addEventListener('pointerdown', alPrimerToque, { once: true, capture: true });
+document.addEventListener('keydown', alPrimerToque, { once: true, capture: true });
 
 // ---------------------------------------------------------------- Carga
 
@@ -120,7 +143,7 @@ function carta(j) {
       <div class="nombre">${esc(j.nombre)}</div>
       <div class="registro">${r.partidos} PJ · ${r.goles} G · ${r.mvp} MVP · ${r.campeonatos} <i class="fa-solid fa-trophy"></i></div>
       <div class="barras">${ETIQUETAS_STATS.map(([k, t]) => `<div>${t}<b>${j[k]}</b><i style="--v:${j[k]}%;--c:${colorStat(j[k])}"></i></div>`).join('')}</div>
-      <div class="veces">${veces ? `Elegido ${fmt(veces)} ${veces === 1 ? 'vez' : 'veces'}` : 'Nadie lo ha elegido todavía'}</div>
+      <div class="veces"><span>${veces ? `Elegido ${fmt(veces)} ${veces === 1 ? 'vez' : 'veces'}` : 'Nadie lo ha elegido todavía'}</span>${chipPoder(j.poder)}</div>
     </button>`;
 }
 
@@ -187,9 +210,76 @@ $('btn-empezar').addEventListener('click', () => {
     // Cuenta las veces que se elige a cada jugador (una escritura por torneo)
     sumarElecciones(estado.seleccion);
     estado.seleccion.forEach(id => { estado.elecciones[id] = (estado.elecciones[id] || 0) + 1; });
-    pintarPrevia();
-    ir('previa');
+    antesDelPartido();
 });
+
+// ---------------------------------------------------------------- Animaciones entre partidos
+
+/** Llaves de eliminación directa y, antes de la final, la animación de la gran final. */
+function antesDelPartido() {
+    const t = estado.torneo;
+    mostrarAnimacion('llaves', pintarLlaves, 4200, () => {
+        if (t.nivel === NIVELES) mostrarAnimacion('final', pintarFinal, 4500, irAPrevia);
+        else irAPrevia();
+    });
+}
+
+function irAPrevia() { pintarPrevia(); ir('previa'); }
+
+/** Muestra una pantalla animada; sigue sola después de `ms` o al tocarla. */
+function mostrarAnimacion(nombre, pintar, ms, despues) {
+    pintar();
+    ir(nombre);
+    const el = $(`p-${nombre}`);
+    let listo = false;
+    const seguir = () => {
+        if (listo) return;
+        listo = true;
+        clearTimeout(tiempo);
+        el.removeEventListener('click', seguir);
+        sonar('boton');
+        despues();
+    };
+    const tiempo = setTimeout(seguir, ms);
+    // Un toque muy rápido no la salta por accidente
+    setTimeout(() => el.addEventListener('click', seguir), 600);
+}
+
+function pintarLlaves() {
+    const t = estado.torneo;
+    $('llaves-titulo').textContent = t.nivel === NIVELES ? '¡A la final!' : RONDAS[t.nivel - 1];
+    // Cruces de los demás equipos, la mitad arriba y la mitad abajo: tu camino queda en línea recta
+    const fantasmas = [2, 2, 2, 0, 0];
+    $('llaves').innerHTML = RONDAS.map((ronda, i) => {
+        const rival = t.rivales[i];
+        const jugado = t.partidos[i];
+        const clase = jugado ? 'ganado' : i === t.nivel - 1 ? 'actual' : 'futuro';
+        const marcador = jugado ? jugado.marcador.split('-') : ['', ''];
+        const cruce = `<div class="cruce ${clase} ${i === NIVELES - 1 ? 'final' : ''}">
+            <div class="${i === t.nivel - 1 ? 'tu-sube' : ''}"><span class="tu">Tú</span><b>${marcador[0]}</b></div>
+            <div><span>${esc(i <= t.nivel - 1 ? rival.nombre : '?')}</span><b>${marcador[1]}</b></div></div>`;
+        const otro = '<div class="cruce fantasma"><div><span>—</span></div><div><span>—</span></div></div>';
+        const arriba = otro.repeat(fantasmas[i] / 2), abajo = arriba;
+        return `<div class="ronda ${i === t.nivel - 1 ? 'actual' : ''}" style="animation-delay:${i * 0.12}s">
+            <h4>${ronda}</h4>${arriba}${cruce}${abajo}</div>`;
+    }).join('');
+    sonar('silbato');
+}
+
+function pintarFinal() {
+    const ley = estado.torneo.rivales[NIVELES - 1].jugadores;
+    $('final-leyendas').innerHTML = ley.map((j, i) =>
+        `<li style="animation-delay:${1.2 + i * 0.18}s">${esc(j.nombre)} · ${i === 0 ? j.porteria : j.media}</li>`).join('');
+    sonar('victoria');
+}
+
+function pintarCampeon(marcador) {
+    $('campeon-marcador').textContent = marcador;
+    const colores = ['#facc15', '#e23b3e', '#22c55e', '#3b82f6', '#ffffff', '#f97316'];
+    $('confeti').innerHTML = Array.from({ length: 70 }, (_, i) =>
+        `<i style="left:${Math.random() * 100}%;background:${colores[i % colores.length]};animation-duration:${2.2 + Math.random() * 2.5}s;animation-delay:${Math.random() * 2}s"></i>`).join('');
+    sonar('victoria');
+}
 
 // ---------------------------------------------------------------- Previa
 
@@ -200,13 +290,14 @@ function pintarPrevia() {
         const clase = i + 1 < t.nivel ? 'hecha' : i + 1 === t.nivel ? 'actual' : '';
         return `<span class="${clase} ${i === NIVELES - 1 ? 'leyendas' : ''}" title="${esc(r.nombre)}"></span>`;
     }).join('');
-    $('previa-nivel').textContent = t.nivel === NIVELES ? 'Final · Partido 5 de 5' : `Partido ${t.nivel} de ${NIVELES}`;
+    $('previa-nivel').textContent = `${RONDAS[t.nivel - 1]} · Partido ${t.nivel} de ${NIVELES}`;
     $('previa-rival').textContent = rival.nombre;
     $('previa-lema').textContent = rival.lema;
     const estrellas = t.nivel;
     $('previa-dificultad').innerHTML = Array.from({ length: NIVELES }, (_, i) =>
         `<i class="fa-solid fa-brain ${i < estrellas ? '' : 'apagada'}"></i>`).join('') + '<span class="nota">&nbsp;inteligencia</span>';
-    const fila = (j, k) => `<li><span>${k === 0 ? '<i class="fa-solid fa-hand"></i> ' : ''}${esc(j.nombre)}</span><b>${k === 0 ? j.porteria : j.media}</b></li>`;
+    const icono = (j) => { const p = PODERES[j.poder]; return p ? `<i class="fa-solid ${p.icono} poder-icono" style="--c:${p.color}" title="${p.nombre}"></i>` : ''; };
+    const fila = (j, k) => `<li><span>${k === 0 ? '<i class="fa-solid fa-hand"></i> ' : ''}${esc(j.nombre)}${icono(j)}</span><b>${k === 0 ? j.porteria : j.media}</b></li>`;
     $('plantilla-mia').innerHTML = t.equipo.map(fila).join('');
     $('plantilla-suya').innerHTML = rival.jugadores.map(fila).join('');
     $('media-mia').textContent = mediaEquipo(t.equipo);
@@ -224,17 +315,13 @@ $('btn-jugar-partido').addEventListener('click', async () => {
 $('btn-abandonar-previa').addEventListener('click', () => terminarTorneo(false, true));
 
 async function pantallaCompletaHorizontal() {
-    try {
-        if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
-            await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
-        }
-        await screen.orientation?.lock?.('landscape');
-    } catch { /* iPhone y navegadores sin bloqueo: se pide girar el teléfono */ }
+    await pantallaCompleta();
+    try { await screen.orientation?.lock?.('landscape'); } catch { /* iPhone y navegadores sin bloqueo: se pide girar el teléfono */ }
 }
 
+/** Al salir del partido se suelta la orientación, pero se queda en pantalla completa. */
 function salirPantallaCompleta() {
     try { screen.orientation?.unlock?.(); } catch { /* nada */ }
-    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
 }
 
 // ---------------------------------------------------------------- Partido
@@ -363,9 +450,23 @@ function cerrarPartido(partido, ganoPenales) {
     const t = estado.torneo;
     const [gf, gc] = partido.goles;
     const p = puntuarPartido(partido.puntos, { golesFavor: gf, golesContra: gc, ganoPenales }, t.nivel);
+    p.marcador = `${gf}-${gc}`;
     t.partidos.push(p);
     const rival = t.rivales[t.nivel - 1];
     salirPantallaCompleta();
+    if (p.gano && t.nivel === NIVELES) {
+        // Ganó la final: primero la celebración, luego sus puntos
+        const texto = `Tú ${gf} – ${gc} Leyendas${gf === gc ? ' (penales)' : ''}`;
+        mostrarAnimacion('campeon', () => pintarCampeon(texto), 7000, () => mostrarResultado(p, partido, ganoPenales));
+        return;
+    }
+    mostrarResultado(p, partido, ganoPenales);
+}
+
+function mostrarResultado(p, partido, ganoPenales) {
+    const t = estado.torneo;
+    const [gf, gc] = partido.goles;
+    const rival = t.rivales[t.nivel - 1];
     ir('resultado');
     sonar(p.gano ? 'victoria' : 'derrota');
     $('res-nivel').textContent = `Partido ${t.nivel} de ${NIVELES} · ${rival.nombre}`;
@@ -387,7 +488,7 @@ function cerrarPartido(partido, ganoPenales) {
         : 'Ver puntuación final <i class="fa-solid fa-flag-checkered"></i>';
     btn.onclick = () => {
         sonar('boton');
-        if (sigue) { t.nivel++; pintarPrevia(); ir('previa'); } else terminarTorneo(p.gano && t.nivel === NIVELES);
+        if (sigue) { t.nivel++; antesDelPartido(); } else terminarTorneo(p.gano && t.nivel === NIVELES);
     };
 }
 
@@ -476,6 +577,16 @@ async function pintarTop() {
 // ---------------------------------------------------------------- Ayuda
 
 function pintarAyuda() {
+    const efectos = {
+        fuego: 'muy rápido y con fuego; al portero le cuesta más.',
+        chanfle: 'sale abierto y se cierra hacia la portería.',
+        rayo: 'cambia de dirección en zigzag.',
+        fantasma: 'se vuelve casi invisible a medio camino.',
+        canon: 'el más fuerte; si el portero lo para, lo tumba.',
+        hielo: 'congela a los rivales cerca de la línea del tiro.',
+    };
+    $('lista-poderes').innerHTML = Object.entries(PODERES).map(([k, p]) =>
+        `<li style="--c:${p.color}"><i class="fa-solid ${p.icono}"></i><b>${p.nombre}:</b> ${efectos[k]}</li>`).join('');
     const fila = (k, v) => `<tr><td>${ETIQUETAS[k]}</td><td>${v > 0 ? '+' : ''}${fmt(v)}</td></tr>`;
     const grupos = [
         ['Ataque', ['gol', 'asistencia', 'tiroPuerta', 'tiroPoste', 'tiroFuerte', 'tiroLejano']],

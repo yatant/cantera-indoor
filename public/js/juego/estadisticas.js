@@ -1,6 +1,7 @@
 // Copa Cantera (juego de la web pública): estadísticas de juego a partir de los registros reales
 // de cada jugador (resumen/jugadores) y armado de los rivales del torneo. Lógica pura, sin DOM ni
 // Firebase: se prueba en scripts/juego.test.mjs. Solo existe en la web pública (sin espejo en la app).
+import { poderDe } from './poderes.js';
 
 /** Jugadores por equipo: 1 portero y 5 de campo (minifútbol 6 vs 6). */
 export const POR_EQUIPO = 6;
@@ -88,6 +89,7 @@ export function calcularEstadisticas(jugadores, anioActual = new Date().getFullY
         return {
             id: j.id, nombre: j.nombre, ...s,
             media: mediaDe(s),
+            poder: poderDe(j.id),
             registros: {
                 partidos: num(j.partidos), goles: num(j.goles), faltas: num(j.faltas), torneos: num(j.torneos),
                 campeonatos: num(j.campeonatos), campeonGoleador: num(j.campeonGoleador), mvp: num(j.mvp),
@@ -192,7 +194,8 @@ function completar(rival, nivel) {
     const base = 38 + nivel * 9;
     const refuerzos = Array.from({ length: faltan }, (_, k) => {
         const s = { tiro: base, velocidad: base, pase: base, defensa: base, control: base, porteria: base };
-        return { id: `refuerzo-${nivel}-${k}`, nombre: `Refuerzo ${k + 1}`, ...s, media: mediaDe(s), registros: {} };
+        const id = `refuerzo-${nivel}-${k}`;
+        return { id, nombre: `Refuerzo ${k + 1}`, ...s, media: mediaDe(s), poder: poderDe(id), registros: {} };
     });
     return { ...rival, jugadores: ordenarConPortero([...rival.jugadores, ...refuerzos]) };
 }
@@ -209,11 +212,11 @@ function completar(rival, nivel) {
  */
 export const DIFICULTAD = [
     { reaccion: 0.28, velocidad: 1.0, precision: 0.76, presion: 2, entrada: 0.9, reflejos: 0.7, lectura: 0.65 },
-    { reaccion: 0.55, velocidad: 0.84, precision: 0.55, presion: 1, entrada: 0.45, reflejos: 0.45, lectura: 0.3 },
-    { reaccion: 0.42, velocidad: 0.9, precision: 0.65, presion: 1, entrada: 0.65, reflejos: 0.56, lectura: 0.45 },
-    { reaccion: 0.32, velocidad: 0.96, precision: 0.74, presion: 2, entrada: 0.9, reflejos: 0.66, lectura: 0.6 },
-    { reaccion: 0.23, velocidad: 1.02, precision: 0.83, presion: 2, entrada: 1.15, reflejos: 0.76, lectura: 0.76 },
-    { reaccion: 0.14, velocidad: 1.08, precision: 0.92, presion: 3, entrada: 1.45, reflejos: 0.86, lectura: 0.92 },
+    { reaccion: 0.46, velocidad: 0.89, precision: 0.63, presion: 1, entrada: 0.65, reflejos: 0.53, lectura: 0.4 },
+    { reaccion: 0.35, velocidad: 0.95, precision: 0.72, presion: 2, entrada: 0.9, reflejos: 0.63, lectura: 0.55 },
+    { reaccion: 0.26, velocidad: 1.0, precision: 0.8, presion: 2, entrada: 1.15, reflejos: 0.72, lectura: 0.69 },
+    { reaccion: 0.18, velocidad: 1.05, precision: 0.87, presion: 3, entrada: 1.4, reflejos: 0.81, lectura: 0.82 },
+    { reaccion: 0.11, velocidad: 1.1, precision: 0.94, presion: 3, entrada: 1.7, reflejos: 0.9, lectura: 0.95 },
 ];
 
 export const dificultadDe = (nivel) => DIFICULTAD[limitar(nivel, 0, NIVELES)];

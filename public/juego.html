@@ -59,6 +59,42 @@
   </footer>
 </section>
 
+<!-- =========================== LLAVES (animación antes de cada partido) =========================== -->
+<section id="p-llaves" class="pantalla animacion">
+  <div class="llaves-caja">
+    <p class="nivel">Copa Cantera · Eliminación directa</p>
+    <h2 class="llaves-titulo" id="llaves-titulo"></h2>
+    <div class="llaves" id="llaves"></div>
+    <p class="toca">Toca para continuar</p>
+  </div>
+</section>
+
+<!-- =========================== LA GRAN FINAL =========================== -->
+<section id="p-final" class="pantalla animacion">
+  <div class="rayos"></div>
+  <div class="final-caja">
+    <div class="final-copa"><i class="fa-solid fa-trophy"></i></div>
+    <p class="final-sub">Llegaste a</p>
+    <h2 class="final-titulo">La gran final</h2>
+    <p class="final-vs">Tú <span>vs</span> Leyendas</p>
+    <ul class="final-leyendas" id="final-leyendas"></ul>
+    <p class="toca">Toca para continuar</p>
+  </div>
+</section>
+
+<!-- =========================== CAMPEÓN =========================== -->
+<section id="p-campeon" class="pantalla animacion">
+  <div class="rayos oro"></div>
+  <div class="confeti" id="confeti"></div>
+  <div class="final-caja">
+    <div class="final-copa grande"><i class="fa-solid fa-trophy"></i></div>
+    <h2 class="final-titulo">¡Ganaste la final!</h2>
+    <p class="final-sub">Campeón de la Copa Cantera</p>
+    <p class="final-vs" id="campeon-marcador"></p>
+    <p class="toca">Toca para ver tus puntos</p>
+  </div>
+</section>
+
 <!-- =========================== PREVIA =========================== -->
 <section id="p-previa" class="pantalla">
   <div class="previa">
@@ -84,6 +120,7 @@
   <div class="hud">
     <button class="icono pausa" id="btn-pausa" aria-label="Pausa"><i class="fa-solid fa-pause"></i></button>
     <div class="marcador">
+      <img class="hud-logo" src="/icons/logo.svg" alt="La Cantera Indoor" width="28" height="28">
       <span class="eq mio" id="hud-mio">TÚ</span>
       <b id="hud-goles">0 – 0</b>
       <span class="eq suyo" id="hud-suyo">RIVAL</span>
@@ -177,10 +214,14 @@
     <h3>Controles</h3>
     <ul>
       <li><b>Mitad izquierda:</b> desliza el dedo para mover a tu jugador (el del anillo amarillo).</li>
-      <li><b>Con el balón:</b> <b>Pase</b> al compañero hacia donde apuntas; <b>Tiro</b>: mantén para cargar, suelta para tirar. Apunta arriba o abajo para tirar a un poste. Al máximo sale un tiro de fuego.</li>
-      <li><b>Sin el balón:</b> <b>Cambiar</b> de jugador y <b>Entrada</b> para robar. Por detrás es falta.</li>
+      <li><b>Con el balón:</b> <b>Pase</b> al compañero hacia donde apuntas; <b>Tiro</b>: mantén para cargar, suelta para tirar. Apunta arriba o abajo para tirar a un poste. Al máximo se activa el poder del jugador.</li>
+      <li><b>Sin el balón:</b> <b>Cambiar</b> de jugador y <b>Entrada</b>: pegado al rival, entrada; más lejos, barrida. Por detrás casi siempre es falta.</li>
+      <li>Al pasar, tu compañero se queda quieto esperando el balón.</li>
       <li>En computadora: flechas o WASD, J = pase/cambiar, K = tiro/entrada.</li>
     </ul>
+    <h3>Poderes</h3>
+    <p>Cada jugador tiene su poder (sale en su carta). Carga el tiro hasta el máximo y se activa:</p>
+    <ul id="lista-poderes"></ul>
     <h3>Estadísticas</h3>
     <p>Salen de los registros reales de cada jugador: goles por partido (tiro y velocidad), partidos y torneos (pase, control y defensa), pocas faltas (defensa y control), MVP y campeonatos (velocidad y portería) y la edad (velocidad).</p>
     <h3>Puntos</h3>

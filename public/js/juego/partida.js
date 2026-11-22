@@ -3,6 +3,7 @@
 import { crearPartido, paso, DURACION_ORO } from './motor.js';
 import { crearDibujo, UNIFORMES } from './dibujo.js';
 import { ETIQUETAS } from './puntos.js';
+import { PODERES } from './poderes.js';
 import { sonar, vibrar } from './sonido.js';
 
 const PASO_FIJO = 1 / 120;
@@ -48,6 +49,13 @@ export function iniciarPartida({ controles, miEquipo, rival, nivel, semilla, dur
                 const quien = e.autogol ? 'Autogol' : e.autor;
                 avisar(`${texto}<small>${quien}</small>`, 2000);
                 dibujo.sacudir(e.eq === 0 ? 0.45 : 0.2);
+            } else if (e.tipo === 'poder') {
+                const p = PODERES[e.poder];
+                mensaje.style.setProperty('--c', p.color);
+                mensaje.classList.add('poder');
+                avisar(`<i class="fa-solid ${p.icono}"></i> ${p.nombre}<small>${e.nombre}</small>`, 900);
+                setTimeout(() => mensaje.classList.remove('poder'), 1000);
+                dibujo.sacudir(0.25);
             } else if (e.tipo === 'fin') {
                 terminado = true;
                 avisar('Final', 1500);

@@ -231,3 +231,65 @@ input { font: inherit; }
   .versus { font-size: 12px; }
   .previa .rival-nombre { font-size: 40px; }
 }
+
+/* ---------- Logo en el partido ---------- */
+.hud-logo { width: 28px; height: 28px; margin-right: 2px; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .5)); }
+
+/* ---------- Poderes ---------- */
+.poder { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 800; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); border-radius: 999px; padding: 2px 8px; margin-left: 6px; }
+.carta .veces { display: flex; justify-content: space-between; align-items: center; }
+.plantilla li .poder-icono { color: var(--c); margin-left: 4px; font-size: 11px; }
+.mensaje.poder { font-size: clamp(30px, 7vw, 56px); text-shadow: 0 3px 0 var(--c), 0 8px 24px rgba(0, 0, 0, .6); }
+#lista-poderes li i { color: var(--c); width: 20px; }
+
+/* ---------- Animaciones entre partidos ---------- */
+.pantalla.animacion { align-items: center; justify-content: center; cursor: pointer; background: radial-gradient(ellipse at center, #1b2130 0%, var(--fondo) 70%); }
+.toca { color: var(--texto-3); font-size: 13px; margin: 12px 0 0; animation: parpadeo 1.4s ease-in-out infinite; }
+@keyframes parpadeo { 50% { opacity: .35; } }
+
+.llaves-caja { width: min(900px, 100%); padding: 12px 14px; text-align: center; }
+.llaves-titulo { font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: clamp(30px, 7vw, 48px); margin: 0 0 10px; animation: entrar .5s cubic-bezier(.2, 1.4, .4, 1) both; }
+.llaves { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; align-items: stretch; height: min(230px, 52vh); margin-top: 22px; }
+.ronda { display: flex; flex-direction: column; justify-content: space-around; gap: 6px; height: 100%; position: relative; padding: 0 10px; opacity: 0; animation: entrar .45s ease-out both; }
+.ronda h4 { position: absolute; top: -18px; left: 0; right: 0; margin: 0; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--texto-3); }
+.ronda.actual h4 { color: var(--oro); }
+.cruce { background: var(--panel); border: 1px solid var(--borde); border-radius: 10px; text-align: left; font-size: 12px; position: relative; }
+.cruce div { display: flex; justify-content: space-between; gap: 4px; padding: 4px 8px; white-space: nowrap; overflow: hidden; }
+.cruce div + div { border-top: 1px solid var(--borde); }
+.cruce div span { overflow: hidden; text-overflow: ellipsis; }
+.cruce b { font-variant-numeric: tabular-nums; }
+.cruce.fantasma { opacity: .28; transform: scale(.88); }
+.cruce .tu { color: #fca5a5; font-weight: 800; }
+.cruce.ganado { border-color: var(--verde); }
+.cruce.ganado .tu::after { content: ' ✓'; color: var(--verde); }
+.cruce.actual { border: 2px solid var(--oro); box-shadow: 0 0 0 0 rgba(250, 204, 21, .6); animation: latido 1.2s ease-in-out .8s infinite; }
+.cruce.final { border-color: var(--oro); }
+.cruce.futuro { opacity: .55; }
+.cruce::after { content: ''; position: absolute; left: 100%; top: 50%; width: 21px; height: 2px; background: var(--borde); transform-origin: left; }
+.ronda:last-child .cruce::after, .cruce.fantasma::after { display: none; }
+.cruce.ganado::after { background: var(--verde); animation: trazo .5s ease-out both; }
+.tu-sube { animation: subir .7s cubic-bezier(.2, 1.4, .4, 1) .6s both; }
+@keyframes entrar { from { opacity: 0; transform: translateY(14px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes latido { 50% { box-shadow: 0 0 0 8px rgba(250, 204, 21, 0); } }
+@keyframes trazo { from { transform: scaleX(0); } }
+@keyframes subir { from { opacity: 0; transform: translateX(-30px); } }
+@media (max-width: 700px) { .llaves { grid-template-columns: repeat(5, minmax(0, 1fr)); } .cruce { font-size: 10px; } .ronda { padding: 0 5px; } .cruce::after { width: 10px; } }
+
+.rayos { position: absolute; inset: -50%; background: repeating-conic-gradient(from 0deg, rgba(250, 204, 21, .09) 0 10deg, transparent 10deg 20deg); animation: girarRayos 18s linear infinite; pointer-events: none; }
+.rayos.oro { background: repeating-conic-gradient(from 0deg, rgba(250, 204, 21, .18) 0 8deg, transparent 8deg 16deg); }
+@keyframes girarRayos { to { transform: rotate(360deg); } }
+.final-caja { position: relative; z-index: 1; text-align: center; padding: 16px; }
+.final-copa { font-size: 64px; color: var(--oro); filter: drop-shadow(0 0 24px rgba(250, 204, 21, .6)); animation: copa 1s cubic-bezier(.2, 1.6, .4, 1) both; }
+.final-copa.grande { font-size: 92px; animation: copa 1s cubic-bezier(.2, 1.6, .4, 1) both, levantar 1.6s ease-in-out 1s infinite; }
+@keyframes copa { from { transform: scale(0) rotate(-30deg); opacity: 0; } }
+@keyframes levantar { 50% { transform: translateY(-14px) rotate(-4deg); } }
+.final-sub { color: var(--texto-2); font-weight: 700; text-transform: uppercase; letter-spacing: .14em; font-size: 13px; margin: 6px 0 0; animation: entrar .5s .3s both; }
+.final-titulo { font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: clamp(44px, 11vw, 92px); line-height: .9; margin: 4px 0; background: linear-gradient(180deg, #fff7c2, #facc15 55%, #b45309); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 4px 0 rgba(0, 0, 0, .5)); animation: golpe .7s cubic-bezier(.2, 1.6, .4, 1) .4s both; }
+@keyframes golpe { from { transform: scale(2.4); opacity: 0; } }
+.final-vs { font-family: var(--display); font-weight: 800; font-size: 26px; text-transform: uppercase; margin: 4px 0; animation: entrar .5s .9s both; }
+.final-vs span { color: var(--oro); margin: 0 8px; }
+.final-leyendas { list-style: none; padding: 0; margin: 6px 0 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 620px; }
+.final-leyendas li { background: rgba(250, 204, 21, .12); border: 1px solid rgba(250, 204, 21, .5); color: #fde68a; border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 800; animation: entrar .4s both; }
+.confeti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.confeti i { position: absolute; top: -20px; width: 8px; height: 14px; border-radius: 2px; animation: caer linear infinite; }
+@keyframes caer { to { transform: translateY(110vh) rotate(720deg); } }

@@ -10,7 +10,8 @@ import {
     multiplicadorNivel, PUNTOS, FINAL, PUNTOS_MAXIMOS,
 } from '../public/js/juego/puntos.js';
 import { crearTanda, registrar, turno, tirarPenal, marcadorTanda } from '../public/js/juego/penales.js';
-import { crearPartido, paso, ejecutarTiro, ejecutarPase, intentarEntrada } from '../public/js/juego/motor.js';
+import { crearPartido, paso, ejecutarTiro, ejecutarPase, intentarEntrada, barrerse } from '../public/js/juego/motor.js';
+import { PODERES, LISTA_PODERES, poderDe, nuevoEfecto, aplicarEfecto, CHANFLE } from '../public/js/juego/poderes.js';
 import { ANCHO, LARGO, POSTE_DER } from '../public/js/juego/cancha.js';
 
 const crudo = (i, extra = {}) => ({
@@ -342,4 +343,92 @@ test('empate al final: gol de oro y, si sigue empatado, termina como empate (pen
     while (p.fase !== 'fin') paso(p, 1 / 30, {});
     assert.equal(p.oro, true);
     assert.equal(p.resultado.empate, true);
+});
+
+// ---------------- Poderes y jugadas nuevas
+
+test('cada jugador tiene siempre el mismo poder y hay de todos', () => {
+    assert.equal(poderDe('j1'), poderDe('j1'));
+    const vistos = new Set(Array.from({ length: 200 }, (_, i) => poderDe(`id${i}`)));
+    assert.deepEqual([...vistos].sort(), [...LISTA_PODERES].sort());
+    assert.ok(todos.every(j => PODERES[j.poder]));
+});
+
+test('chanfle: dobla el ángulo completo; rayo: zigzag que vuelve a su dirección', () => {
+    const ch = { vx: 20, vy: 0, efecto: nuevoEfecto('chanfle', 1) };
+    for (let i = 0; i < 120; i++) aplicarEfecto(ch, 1 / 120);
+    assert.ok(Math.abs(Math.atan2(ch.vy, ch.vx) - CHANFLE.angulo) < 1e-6);
+    const ra = { vx: 20, vy: 0, efecto: nuevoEfecto('rayo', 1) };
+    let maximo = 0;
+    for (let i = 0; i < 120; i++) { aplicarEfecto(ra, 1 / 120); maximo = Math.max(maximo, Math.abs(Math.atan2(ra.vy, ra.vx))); }
+    assert.ok(Math.abs(Math.atan2(ra.vy, ra.vx)) < 1e-6);
+    assert.ok(maximo > 0.3);
+});
+
+test('tiro cargado al máximo activa el poder del jugador', () => {
+    const p = crearPartido({ miEquipo: equipo, rival: rivales[0], nivel: 1, semilla: 5 });
+    const delantero = p.jugadores[4];
+    delantero.poder = 'hielo';
+    prepararJugada(p, delantero, ANCHO / 2, 14);
+    const defensa = p.jugadores.find(o => o.eq === 1 && o.rol !== 'portero');
+    defensa.x = ANCHO / 2; defensa.y = 8;                  // en la línea del tiro
+    ejecutarTiro(p, delantero, ANCHO / 2, 1);
+    assert.equal(p.balon.tiro.poder, 'hielo');
+    assert.ok(defensa.congelado > 0 && defensa.aturdido > 0, 'el rival quedó congelado');
+    assert.ok(p.eventos.some(e => e.tipo === 'poder' && e.poder === 'hielo'));
+    const normal = crearPartido({ miEquipo: equipo, rival: rivales[0], nivel: 1, semilla: 5 });
+    prepararJugada(normal, normal.jugadores[4], ANCHO / 2, 14);
+    ejecutarTiro(normal, normal.jugadores[4], ANCHO / 2, 0.6);
+    assert.equal(normal.balon.tiro.poder, null);
+});
+
+test('el chanfle que sale abierto termina entre los postes', () => {
+    const p = crearPartido({ miEquipo: equipo, rival: rivales[0], nivel: 1, semilla: 9 });
+    const delantero = p.jugadores[4];
+    delantero.poder = 'chanfle'; delantero.controlado = true;
+    prepararJugada(p, delantero, ANCHO / 2, 13);
+    ejecutarTiro(p, delantero, ANCHO / 2, 1);
+    assert.equal(p.balon.tiro.aPuerta, true);
+});
+
+test('al pasar, el que recibe se queda quieto hasta tener el balón', () => {
+    const p = crearPartido({ miEquipo: equipo, rival: rivales[0], nivel: 1, semilla: 8 });
+    const [a, b] = [p.jugadores[2], p.jugadores[4]];
+    prepararJugada(p, a, ANCHO / 2, LARGO - 10);
+    b.x = ANCHO / 2 + 3; b.y = LARGO - 22;
+    const inicio = { x: b.x, y: b.y };
+    ejecutarPase(p, a, b);
+    let maxMov = 0;
+    for (let i = 0; i < 240 && p.balon.dueno !== b.i; i++) {
+        paso(p, 1 / 120, { mx: 1, my: 0 });                // aunque muevan el joystick
+        if (p.balon.dueno !== b.i) maxMov = Math.max(maxMov, Math.hypot(b.x - inicio.x, b.y - inicio.y));
+    }
+    assert.equal(p.balon.dueno, b.i);
+    assert.ok(maxMov < 0.3, `se movió ${maxMov}`);
+});
+
+test('la barrida que alcanza al rival roba o comete falta', () => {
+    const resultados = new Set();
+    for (let s = 1; s < 60; s++) {
+        const p = crearPartido({ miEquipo: equipo, rival: rivales[0], nivel: 1, semilla: s });
+        const rival = p.jugadores[9], mio = p.jugadores[3];
+        prepararJugada(p, rival, ANCHO / 2, LARGO / 2);
+        mio.x = ANCHO / 2; mio.y = LARGO / 2 + 2.5;
+        barrerse(p, mio, { x: 0, y: -1 });
+        for (let i = 0; i < 40 && !mio.barridaResuelta; i++) paso(p, 1 / 120, {});
+        resultados.add(p.fase === 'falta' ? 'falta' : p.balon.dueno === mio.i ? 'robo' : 'fallo');
+    }
+    assert.ok(resultados.has('robo') && resultados.has('falta'));
+});
+
+test('el portero se lanza a los tiros que van lejos de él', () => {
+    const p = crearPartido({ miEquipo: equipo, rival: rivales[0], nivel: 1, semilla: 4 });
+    const delantero = p.jugadores[4];
+    prepararJugada(p, delantero, ANCHO / 2, 13);
+    const portero = p.jugadores.find(o => o.eq === 1 && o.rol === 'portero');
+    portero.x = ANCHO / 2; portero.y = 0.8;
+    ejecutarTiro(p, delantero, ANCHO / 2 + 3, 0.7);
+    let seLanzo = false;
+    for (let i = 0; i < 120 && p.fase === 'juego'; i++) { paso(p, 1 / 120, {}); if (portero.estirada > 0) seLanzo = true; }
+    assert.ok(seLanzo);
 });

@@ -109,7 +109,7 @@ export function calidadTiro(eq, p) {
 
 /**
  * Decide qué hace un jugador de la máquina. Regresa { objetivo: {x,y}, correr: 0..1, accion? }
- * donde accion es { tipo: 'pase', a } | { tipo: 'tiro', x, potencia } | { tipo: 'entrada' }.
+ * donde accion es { tipo: 'pase', a } | { tipo: 'tiro', x, potencia } | { tipo: 'entrada' } | { tipo: 'barrida', dir }.
  */
 export function decidir(partido, j, dif) {
     const b = partido.balon;
@@ -131,7 +131,13 @@ export function decidir(partido, j, dif) {
         if (lugar === 0 || conBalon === null) {
             const anticipo = conBalon === null ? 0.25 : 0.1;
             const objetivo = dentro({ x: b.x + b.vx * anticipo, y: b.y + b.vy * anticipo });
-            const cerca = conBalon !== null && dist(j, b) < 1.5;
+            const d = dist(j, b);
+            const cerca = conBalon !== null && d < 1.5;
+            // A media distancia, a veces se barre (más seguido en niveles altos)
+            if (conBalon !== null && d > 1.6 && d < 3.4 && partido.rnd() < dif.entrada * 0.22) {
+                const meta = { x: b.x + b.vx * 0.2, y: b.y + b.vy * 0.2 };
+                return { objetivo, correr: 1, accion: { tipo: 'barrida', dir: normalizar(meta.x - j.x, meta.y - j.y) } };
+            }
             return { objetivo, correr: 1, accion: cerca ? { tipo: 'entrada' } : null };
         }
         // El segundo cubre entre el balón y su portería
@@ -151,7 +157,7 @@ function decidirConBalon(partido, j, dif) {
     // Tirar: buena posición, o desesperado cerca del área
     const umbral = 0.36 - dif.lectura * 0.1;
     if ((calidad > umbral && rnd() < 0.55 + dif.lectura * 0.4) || (dGol < 9 && presion < 1.6 && rnd() < 0.7)) {
-        return { objetivo: j, correr: 0.6, accion: { tipo: 'tiro', x: apuntarTiro(partido, j), potencia: 0.65 + rnd() * 0.35 } };
+        return { objetivo: j, correr: 0.6, accion: { tipo: 'tiro', x: apuntarTiro(partido, j), potencia: rnd() < 0.04 + dif.lectura * 0.16 ? 1 : 0.6 + rnd() * 0.35 } };
     }
     // Pasar: bajo presión o si hay un compañero claramente mejor ubicado
     const opcion = elegirPase(partido, j, dif.lectura);
