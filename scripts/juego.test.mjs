@@ -1066,3 +1066,43 @@ test('reto del día con pocos jugadores: equipos completos sin repetidos dentro 
     assert.equal(new Set(e.map(j => j.id)).size, POR_EQUIPO);
     assert.equal(new Set(rival.jugadores.map(j => j.id)).size, POR_EQUIPO);
 });
+
+// ── Sprites de pixel art (sprite.js) ──
+import { spriteLado, spriteFrente, ANCHO_SPRITE, ALTO_SPRITE, PEINADOS } from '../public/js/juego/sprite.js';
+
+const COLORES_PRUEBA = { piel: '#e0ac69', pelo: '#1f1308', camisa: '#d22a2d', short: '#ffffff', medias: '#d22a2d', franja: '#ffffff' };
+const opaco = (p, x, y) => p.d[(y * p.w + x) * 4 + 3] > 0;
+const color = (p, x, y) => Array.from(p.d.subarray((y * p.w + x) * 4, (y * p.w + x) * 4 + 3));
+
+test('sprite de lado: tamaño fijo, pies abajo y contorno oscuro en la silueta', () => {
+    const p = spriteLado({ ...COLORES_PRUEBA, peinado: 0, cuadro: -1, pose: 'normal', cara: 'normal' });
+    assert.equal(p.w, ANCHO_SPRITE);
+    assert.equal(p.h, ALTO_SPRITE);
+    assert.equal(p.d.length, ANCHO_SPRITE * ALTO_SPRITE * 4);
+    // Algo pintado en la fila de las botas y nada fuera de la cuadrícula
+    assert.ok([...Array(p.w).keys()].some(x => opaco(p, x, 30)));
+    // El píxel opaco más alto de cada columna es contorno (oscuro)
+    for (let x = 0; x < p.w; x++) {
+        const y = [...Array(p.h).keys()].find(yy => opaco(p, x, yy));
+        if (y !== undefined) assert.ok(color(p, x, y).every(v => v < 40), `columna ${x}`);
+    }
+});
+
+test('sprite de lado: la carrera tiene cuadros distintos y todos los peinados se arman', () => {
+    const cuadros = new Set();
+    for (let c = 0; c < 8; c++) cuadros.add(Buffer.from(spriteLado({ ...COLORES_PRUEBA, peinado: 1, cuadro: c, pose: 'normal', cara: 'normal' }).d).toString('base64'));
+    assert.ok(cuadros.size >= 4);
+    for (let i = 0; i < PEINADOS + 2; i++) assert.equal(spriteLado({ ...COLORES_PRUEBA, peinado: i, cuadro: -1 }).w, ANCHO_SPRITE);
+    const normal = spriteLado({ ...COLORES_PRUEBA, cuadro: -1, cara: 'normal' });
+    const feliz = spriteLado({ ...COLORES_PRUEBA, cuadro: -1, pose: 'arriba', cara: 'feliz' });
+    assert.notDeepEqual(normal.d, feliz.d);
+});
+
+test('sprite de frente y de espaldas: el portero lleva guantes blancos', () => {
+    const portero = spriteFrente({ ...COLORES_PRUEBA, guantes: true, brazos: 1 });
+    let blancos = 0;
+    for (let i = 0; i < portero.d.length; i += 4) if (portero.d[i] === 248 && portero.d[i + 1] === 250 && portero.d[i + 3]) blancos++;
+    assert.ok(blancos >= 4);
+    const tirador = spriteFrente({ ...COLORES_PRUEBA, espaldas: true, numero: '#ffffff', patada: true });
+    assert.equal(tirador.w, ANCHO_SPRITE);
+});

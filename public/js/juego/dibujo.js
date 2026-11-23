@@ -4,6 +4,7 @@
 import { ANCHO, LARGO, POSTE_IZQ, POSTE_DER, RADIO_AREA, ALTO_ARCO } from './cancha.js';
 import { PODERES, ESCALA_GIGANTE } from './poderes.js';
 import { puntoHueco } from './ia.js';
+import { spriteLado, aImagen, PIE_X, PIE_Y, ALTO_JUGADOR_PX, PEINADOS } from './sprite.js';
 
 const LOGO = typeof Image !== 'undefined' ? Object.assign(new Image(), { src: '/icons/logo.svg' }) : {};
 
@@ -335,6 +336,19 @@ export function crearDibujo(canvas) {
         ctx.fillRect(0, p.y + 2, estado.ancho, estado.alto - p.y);
     }
 
+    // Caché de sprites ya armados (por colores, cuadro de carrera, pose y cara)
+    const sprites = new Map();
+    function spriteDe(o) {
+        const clave = Object.values(o).join('|');
+        let img = sprites.get(clave);
+        if (!img) {
+            if (sprites.size > 600) sprites.clear();
+            img = aImagen(spriteLado(o));
+            sprites.set(clave, img);
+        }
+        return img;
+    }
+
     function jugador(g, j, partido, uniformes, enBanca = false) {
         const p = proyectar(g, j.x, j.y);
         const k = p.k;
@@ -348,7 +362,7 @@ export function crearDibujo(canvas) {
         const camisa = portero ? u.portero : u.camisa;
         const piel = PIEL[(j.slot + j.eq * 2) % PIEL.length];
         const pelo = PELO[(j.slot * 3 + j.eq) % PELO.length];
-        const peinado = (j.slot + j.eq) % 3;
+        const peinado = (j.slot * 2 + j.eq) % PEINADOS;
 
         if (enBanca) ctx.globalAlpha = 0.6;
         // Sombra (alargada, como de reflector)
@@ -396,139 +410,18 @@ export function crearDibujo(canvas) {
         ctx.save();
         ctx.translate(p.x + (electro ? (Math.random() - 0.5) * 0.12 * k : 0), p.y - alzado);
         ctx.rotate(giro);
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-
-        // Estilo chibi: cabeza grande (casi la mitad del alto), cuerpo y extremidades cortas y gorditas.
-        const rebote = enBanca ? 0 : Math.abs(Math.sin(fase)) * 0.035 * H * corre;
-        ctx.translate(0, -rebote);
-        const cadera = { x: 0, y: -0.27 * H };
-        const hombro = { x: lado * 0.015 * H, y: -0.47 * H };
-        const muslo = 0.12 * H, pantorrilla = 0.13 * H;
-        const grosor = Math.max(2.5, 0.1 * H);
-        const contorno = 'rgba(0,0,0,.35)';
-
-        // Piernas (la de atrás primero, más oscura)
-        for (const n of [1, 0]) {
-            const ang = piernasJuntas ? (n ? -0.15 : 0.25) : Math.sin(fase + n * Math.PI) * 0.8 * corre;
-            const doblez = piernasJuntas ? 0.1 : Math.max(0, -Math.cos(fase + n * Math.PI)) * 1.0 * corre + 0.06;
-            const base = { x: cadera.x + lado * (n ? -0.04 : 0.04) * H, y: cadera.y };
-            const rodilla = { x: base.x + lado * Math.sin(ang) * muslo, y: base.y + Math.cos(ang) * muslo };
-            const angP = ang - doblez;
-            const pie = { x: rodilla.x + lado * Math.sin(angP) * pantorrilla, y: rodilla.y + Math.cos(angP) * pantorrilla };
-            const tono = n ? 0.78 : 1;
-            linea2(base, rodilla, grosor, oscurecer(piel, tono));
-            const media = { x: rodilla.x + (pie.x - rodilla.x) * 0.1, y: rodilla.y + (pie.y - rodilla.y) * 0.1 };
-            linea2(media, pie, grosor * 1.02, oscurecer(u.medias || camisa, tono));
-            // Zapato redondo y grande, con franja de color
-            ctx.fillStyle = n ? '#0b0b0b' : '#1f1f1f';
-            ctx.beginPath(); ctx.ellipse(pie.x + lado * 0.04 * H, pie.y, 0.075 * H, 0.04 * H, 0, 0, Math.PI * 2); ctx.fill();
-            if (!n) { ctx.fillStyle = u.franja || '#e5e7eb'; ctx.fillRect(pie.x - 0.01 * H, pie.y - 0.018 * H, 0.07 * H, 0.014 * H); }
-        }
-
-        // Short abombado
-        ctx.fillStyle = u.short;
-        redondeado(-0.14 * H, -0.32 * H, 0.28 * H, 0.1 * H, 0.04 * H);
-        // Torso: panzita redonda
-        const torso = new Path2D();
-        if (torso.roundRect) torso.roundRect(-0.13 * H + hombro.x * 0.5, -0.5 * H, 0.26 * H, 0.22 * H, [0.08 * H, 0.08 * H, 0.06 * H, 0.06 * H]);
-        else torso.rect(-0.13 * H + hombro.x * 0.5, -0.5 * H, 0.26 * H, 0.22 * H);
-        ctx.fillStyle = camisa; ctx.fill(torso);
-        ctx.strokeStyle = contorno; ctx.lineWidth = Math.max(1, H * 0.014); ctx.stroke(torso);
-        ctx.save(); ctx.clip(torso);
-        ctx.fillStyle = 'rgba(0,0,0,.16)';
-        ctx.fillRect(lado > 0 ? -0.16 * H : 0.06 * H, -0.52 * H, 0.1 * H, 0.26 * H);
-        ctx.fillStyle = 'rgba(255,255,255,.16)';
-        ctx.fillRect(lado > 0 ? 0.03 * H : -0.07 * H, -0.48 * H, 0.04 * H, 0.16 * H);
-        if (u.franja) { ctx.fillStyle = u.franja; ctx.fillRect(-0.2 * H, -0.42 * H, 0.4 * H, 0.035 * H); }
-        ctx.restore();
-        if (k > 13) {
-            ctx.fillStyle = u.numero;
-            ctx.font = `900 ${Math.round(H * 0.11)}px Inter, sans-serif`;
-            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-            ctx.fillText(String(j.dorsal), hombro.x * 0.5, -0.36 * H);
-        }
-
-        // Bracitos cortos (balanceo contrario a las piernas; en la barrera, manos al frente)
-        for (const n of [1, 0]) {
-            let ang = brazosArriba ? Math.PI * (n ? 0.82 : 1.15) : -Math.sin(fase + n * Math.PI) * 0.9 * corre + 0.25;
-            if (manosAdelante) ang = n ? 0.5 : 0.65;
-            const raiz = { x: hombro.x + lado * (n ? -0.1 : 0.1) * H, y: hombro.y + 0.03 * H };
-            const mano = { x: raiz.x + lado * Math.sin(ang) * 0.15 * H, y: raiz.y + Math.cos(ang) * 0.15 * H };
-            const tono = n ? 0.78 : 1;
-            linea2(raiz, mano, grosor * 0.9, oscurecer(camisa, tono));
-            ctx.fillStyle = portero ? '#f8fafc' : oscurecer(piel, tono);
-            ctx.beginPath(); ctx.arc(mano.x, mano.y, grosor * (portero ? 0.7 : 0.5), 0, Math.PI * 2); ctx.fill();
-        }
-
-        // Cabezota: cara, pelo (3 peinados), ojos grandes con brillo, cachetes y boca
-        const r = 0.24 * H;
-        const cabeza = { x: hombro.x + lado * 0.01 * H, y: -0.47 * H - r * 0.92 };
-        ctx.fillStyle = piel;
-        ctx.beginPath(); ctx.arc(cabeza.x, cabeza.y, r, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = contorno; ctx.lineWidth = Math.max(1, H * 0.014); ctx.stroke();
-        // Pelo: casquete que cubre arriba y atrás, recortado a la cabeza (un poquito más grande)
-        ctx.save();
-        ctx.beginPath(); ctx.arc(cabeza.x, cabeza.y, r * 1.08, 0, Math.PI * 2); ctx.clip();
-        ctx.fillStyle = pelo;
-        ctx.beginPath(); ctx.arc(cabeza.x - lado * r * 0.32, cabeza.y - r * 0.5, r * 1.02, 0, Math.PI * 2); ctx.fill();
-        // Fleco hacia la cara
-        ctx.beginPath(); ctx.ellipse(cabeza.x + lado * r * 0.35, cabeza.y - r * 0.62, r * 0.55, r * 0.3, lado * 0.35, 0, Math.PI * 2); ctx.fill();
-        ctx.restore();
-        ctx.fillStyle = pelo;
-        if (peinado === 1) {
-            // Picos parados
-            for (let s = -1; s <= 1; s++) {
-                const bx = cabeza.x - lado * r * 0.1 + s * r * 0.35;
-                ctx.beginPath();
-                ctx.moveTo(bx - r * 0.2, cabeza.y - r * 0.85);
-                ctx.lineTo(bx + s * r * 0.08 - lado * r * 0.1, cabeza.y - r * 1.32);
-                ctx.lineTo(bx + r * 0.2, cabeza.y - r * 0.85);
-                ctx.fill();
-            }
-        } else if (peinado === 2) {
-            // Colita atrás
-            ctx.beginPath(); ctx.ellipse(cabeza.x - lado * r * 1.05, cabeza.y - r * 0.05, r * 0.22, r * 0.38, -lado * 0.4, 0, Math.PI * 2); ctx.fill();
-        }
-        // Oreja
-        ctx.fillStyle = oscurecer(piel, 0.88);
-        ctx.beginPath(); ctx.arc(cabeza.x - lado * r * 0.22, cabeza.y + r * 0.18, r * 0.16, 0, Math.PI * 2); ctx.fill();
-        if (k > 8) {
-            const ojoY = cabeza.y + r * 0.12;
-            const ojos = [{ x: cabeza.x + lado * r * 0.62, s: 0.82 }, { x: cabeza.x + lado * r * 0.2, s: 1 }];
-            const feliz = brazosArriba && !j.estirada;
-            const mareado = j.aturdido > 0.45 && !j.congelado;
-            ctx.strokeStyle = '#1b1b2f'; ctx.lineWidth = Math.max(1, r * 0.09);
-            for (const o of ojos) {
-                if (mareado) {
-                    // Ojos en X
-                    const d = r * 0.11 * o.s;
-                    ctx.beginPath(); ctx.moveTo(o.x - d, ojoY - d); ctx.lineTo(o.x + d, ojoY + d); ctx.moveTo(o.x + d, ojoY - d); ctx.lineTo(o.x - d, ojoY + d); ctx.stroke();
-                } else if (feliz) {
-                    // Ojos cerrados de felicidad (^ ^)
-                    ctx.beginPath(); ctx.arc(o.x, ojoY + r * 0.05, r * 0.12 * o.s, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
-                } else {
-                    ctx.fillStyle = '#1b1b2f';
-                    ctx.beginPath(); ctx.ellipse(o.x, ojoY, r * 0.1 * o.s, r * 0.16 * o.s, 0, 0, Math.PI * 2); ctx.fill();
-                    if (k > 12) {
-                        ctx.fillStyle = '#fff';
-                        ctx.beginPath(); ctx.arc(o.x + lado * r * 0.03, ojoY - r * 0.06 * o.s, r * 0.045 * o.s, 0, Math.PI * 2); ctx.fill();
-                    }
-                }
-            }
-            // Cachetes
-            ctx.fillStyle = 'rgba(244,114,182,.38)';
-            ctx.beginPath(); ctx.ellipse(cabeza.x + lado * r * 0.48, cabeza.y + r * 0.45, r * 0.14, r * 0.08, 0, 0, Math.PI * 2); ctx.fill();
-            // Boca: sonrisa, grito al festejar o patear fuerte
-            const bocaX = cabeza.x + lado * r * 0.58, bocaY = cabeza.y + r * 0.5;
-            if (feliz || j.barrida > 0 || j.cabeza > 0) {
-                ctx.fillStyle = '#7f1d1d';
-                ctx.beginPath(); ctx.ellipse(bocaX, bocaY, r * 0.09, r * 0.11, 0, 0, Math.PI * 2); ctx.fill();
-            } else {
-                ctx.strokeStyle = '#7f1d1d'; ctx.lineWidth = Math.max(1, r * 0.06);
-                ctx.beginPath(); ctx.arc(bocaX, bocaY - r * 0.06, r * 0.08, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
-            }
-        }
+        // Sprite de pixel art 16 bits (sprite.js), escalado sin suavizar; en espejo si mira a la izquierda
+        const pose = brazosArriba ? 'arriba' : manosAdelante ? 'barrera' : piernasJuntas ? 'juntas' : 'normal';
+        const cuadro = corre > 0.2 && pose === 'normal' ? Math.floor((((fase / (Math.PI * 2)) % 1) + 1) % 1 * 8) : -1;
+        const cara = brazosArriba && !j.estirada ? 'feliz'
+            : j.aturdido > 0.45 && !j.congelado ? 'mareado'
+            : j.barrida > 0 || j.cabeza > 0 || j.estirada > 0 ? 'grito' : 'normal';
+        const img = spriteDe({ piel, pelo, peinado, camisa, short: portero ? oscurecer(camisa, 0.55) : u.short,
+            medias: portero ? camisa : u.medias, franja: portero ? null : u.franja, guantes: portero, cuadro, pose, cara });
+        const esc = H / ALTO_JUGADOR_PX;
+        ctx.imageSmoothingEnabled = false;
+        ctx.scale(lado * esc, esc);
+        ctx.drawImage(img, -PIE_X, -PIE_Y);
         ctx.restore();
         ctx.globalAlpha = 1;
 

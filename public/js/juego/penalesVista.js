@@ -5,6 +5,7 @@
 // La lógica (resultado, máquina, marcador) está en penales.js.
 import { crearTanda, turno, registrar, marcadorTanda, tirarPenalApuntado, apunteMaquina, lanzamientoMaquina } from './penales.js';
 import { sonar, vibrar } from './sonido.js';
+import { spriteFrente, aImagen, PIE_X, PIE_Y, ALTO_JUGADOR_PX } from './sprite.js';
 
 const PIEL = '#e0ac69';
 
@@ -94,29 +95,23 @@ export function jugarTanda({ canvas, rnd, tiradores, porteros, reflejos, uniform
         }
     }
 
-    /** Cabeza grande estilo chibi: de frente (cara con ojos) o de espaldas (puro pelo). */
-    function cabezaChibi(x, y, r, deFrente) {
-        ctx.fillStyle = PIEL;
-        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 1.5; ctx.stroke();
-        ctx.fillStyle = '#1f1308';
-        if (!deFrente) {
-            ctx.beginPath(); ctx.arc(x, y - r * 0.08, r * 1.02, Math.PI * 0.9, Math.PI * 2.1); ctx.fill();
-            ctx.beginPath(); ctx.arc(x, y, r * 0.98, 0, Math.PI); ctx.fill();
-            return;
-        }
-        ctx.beginPath(); ctx.arc(x, y - r * 0.12, r * 1.03, Math.PI * 1.02, Math.PI * 1.98); ctx.fill();
-        ctx.beginPath(); ctx.ellipse(x - r * 0.25, y - r * 0.5, r * 0.5, r * 0.28, 0.3, 0, Math.PI * 2); ctx.fill();
-        for (const lado of [-1, 1]) {
-            ctx.fillStyle = '#1b1b2f';
-            ctx.beginPath(); ctx.ellipse(x + lado * r * 0.38, y + r * 0.12, r * 0.11, r * 0.17, 0, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = '#fff';
-            ctx.beginPath(); ctx.arc(x + lado * r * 0.38 + r * 0.03, y + r * 0.05, r * 0.045, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = 'rgba(244,114,182,.38)';
-            ctx.beginPath(); ctx.ellipse(x + lado * r * 0.6, y + r * 0.45, r * 0.14, r * 0.08, 0, 0, Math.PI * 2); ctx.fill();
-        }
-        ctx.strokeStyle = '#7f1d1d'; ctx.lineWidth = Math.max(1, r * 0.06);
-        ctx.beginPath(); ctx.arc(x, y + r * 0.45, r * 0.1, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
+    // Sprites de pixel art 16 bits (sprite.js), guardados por colores y pose
+    const sprites = new Map();
+    function sprite(o) {
+        const clave = Object.values(o).join('|');
+        if (!sprites.has(clave)) sprites.set(clave, aImagen(spriteFrente(o)));
+        return sprites.get(clave);
+    }
+
+    function pintar(img, x, y, alto, giro = 0) {
+        const esc = alto / ALTO_JUGADOR_PX;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(giro);
+        ctx.imageSmoothingEnabled = false;
+        ctx.scale(esc, esc);
+        ctx.drawImage(img, -PIE_X, -PIE_Y);
+        ctx.restore();
     }
 
     function dibujarPortero(g, u, lanzamiento, avance) {
@@ -127,59 +122,19 @@ export function jugarTanda({ canvas, rnd, tiradores, porteros, reflejos, uniform
         const x = g.cx + (meta.x - g.cx) * t;
         const giro = lanzamiento === 0 ? 0 : Math.sign(lanzamiento) * t * 1.2;
         const salto = Math.sin(t * Math.PI) * h * (Math.abs(lanzamiento) > 0.3 ? 0.35 : 0.15);
-        ctx.save();
-        ctx.translate(x, g.base - salto);
-        ctx.rotate(giro);
         ctx.fillStyle = 'rgba(0,0,0,.25)';
-        ctx.beginPath(); ctx.ellipse(0, 4, h * 0.25, h * 0.05, 0, 0, Math.PI * 2); ctx.fill();
-        const grosor = h * 0.09;
-        ctx.lineCap = 'round';
-        // Estilo chibi: piernas y torso cortos, cabezota de frente
-        ctx.strokeStyle = '#111827'; ctx.lineWidth = grosor * 1.2;
-        ctx.beginPath(); ctx.moveTo(-h * 0.08, -h * 0.3); ctx.lineTo(-h * 0.13, -h * 0.02); ctx.moveTo(h * 0.08, -h * 0.3); ctx.lineTo(h * 0.13, -h * 0.02); ctx.stroke();
-        ctx.fillStyle = '#111';
-        for (const lado of [-1, 1]) { ctx.beginPath(); ctx.ellipse(lado * h * 0.15, 0, h * 0.07, h * 0.035, 0, 0, Math.PI * 2); ctx.fill(); }
-        // Torso
-        ctx.fillStyle = u.portero;
-        ctx.beginPath();
-        if (ctx.roundRect) ctx.roundRect(-h * 0.16, -h * 0.55, h * 0.32, h * 0.28, h * 0.09); else ctx.rect(-h * 0.16, -h * 0.55, h * 0.32, h * 0.28);
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 1.5; ctx.stroke();
-        // Bracitos abiertos (arriba al lanzarse) con guantes
-        const arriba = t > 0.2 ? 1 : 0.4;
-        ctx.strokeStyle = u.portero; ctx.lineWidth = grosor;
-        for (const lado of [-1, 1]) {
-            const mano = { x: lado * h * (0.28 + 0.08 * arriba), y: -h * (0.42 + 0.3 * arriba) };
-            ctx.beginPath(); ctx.moveTo(lado * h * 0.13, -h * 0.5); ctx.lineTo(mano.x, mano.y); ctx.stroke();
-            ctx.fillStyle = '#f8fafc';
-            ctx.beginPath(); ctx.arc(mano.x, mano.y, grosor * 0.75, 0, Math.PI * 2); ctx.fill();
-        }
-        cabezaChibi(0, -h * 0.78, h * 0.24, true);
-        ctx.restore();
+        ctx.beginPath(); ctx.ellipse(x, g.base + 4, h * 0.25, h * 0.05, 0, 0, Math.PI * 2); ctx.fill();
+        const img = sprite({ piel: PIEL, pelo: '#1f1308', camisa: u.portero, short: '#111827', medias: u.portero, guantes: true, brazos: t > 0.2 ? 1 : 0.35 });
+        pintar(img, x, g.base - salto, h, giro);
     }
 
     function dibujarTirador(g, u, avance) {
         // De espaldas, junto al balón; patea al empezar el tiro
         const h = alto * 0.32;
         const x = g.punto.x - h * 0.28 + Math.min(1, avance * 3) * h * 0.18, y = alto + h * 0.25;
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.lineCap = 'round';
-        // Estilo chibi, de espaldas: piernas cortas, torso chico y cabezota
-        ctx.strokeStyle = u.medias || u.camisa; ctx.lineWidth = h * 0.11;
-        const patada = avance > 0 && avance < 0.4 ? -0.6 : 0.2;
-        ctx.beginPath(); ctx.moveTo(-h * 0.07, -h * 0.32); ctx.lineTo(-h * 0.1, -h * 0.05); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(h * 0.07, -h * 0.32); ctx.lineTo(h * 0.07 + Math.sin(patada) * h * 0.26, -h * 0.32 + Math.cos(patada) * h * 0.28); ctx.stroke();
-        ctx.fillStyle = u.short; ctx.fillRect(-h * 0.15, -h * 0.4, h * 0.3, h * 0.11);
-        ctx.fillStyle = u.camisa;
-        ctx.beginPath();
-        if (ctx.roundRect) ctx.roundRect(-h * 0.17, -h * 0.64, h * 0.34, h * 0.27, h * 0.09); else ctx.rect(-h * 0.17, -h * 0.64, h * 0.34, h * 0.27);
-        ctx.fill();
-        ctx.fillStyle = u.numero;
-        ctx.font = `900 ${Math.round(h * 0.15)}px Inter, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText('9', 0, -h * 0.5);
-        cabezaChibi(0, -h * 0.87, h * 0.25, false);
-        ctx.restore();
+        const img = sprite({ piel: PIEL, pelo: '#1f1308', camisa: u.camisa, short: u.short, medias: u.medias || u.camisa,
+            franja: u.franja || null, numero: u.numero, espaldas: true, patada: avance > 0 && avance < 0.4 });
+        pintar(img, x, y, h);
     }
 
     function dibujarBalon(g) {
