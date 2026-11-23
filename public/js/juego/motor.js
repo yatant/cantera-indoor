@@ -13,6 +13,7 @@ import { azar, dificultadDe, endurecer, golEndurece } from './estadisticas.js';
 import { nuevoMarcadorPuntos, anotar, PUNTOS } from './puntos.js';
 import {
     PODERES, poderDe, nuevoEfecto, desvioInicial, aplicarEfecto, segundosEfecto,
+    PODERES_DEFENSA, poderDefensaDe, nuevaDefensa, defensaActiva, frenoPorDefensa, CARGA_DEFENSA, ENFRIAMIENTO_DEFENSA, GUANTE,
 } from './poderes.js';
 
 /** Segundos de juego por partido y del gol de oro si terminan empatados. */
@@ -52,7 +53,7 @@ export function crearPartido({
         x: 0, y: 0, vx: 0, vy: 0, dir: { x: 0, y: sentido(eq) }, objetivo: { x: 0, y: 0 }, correr: 0,
         tDecision: rnd() * 0.3, enfriamiento: 0, enfriamientoEntrada: 0, aturdido: 0, conBalon: 0,
         ruido: { x: 0, y: 0 }, desmarque: 0, recibir: 0, reaccion: 0, barrida: 0, carrera: 0,
-        controlado: false, celebra: 0, poder: s.poder || poderDe(s.id), barridaResuelta: true, estirada: 0,
+        controlado: false, celebra: 0, poder: s.poder || poderDe(s.id), poderDef: s.poderDef || poderDefensaDe(s.id), barridaResuelta: true, estirada: 0,
         ladoEstirada: 0, congelado: 0, energia: 1, amarillas: 0, fuera: 0, alHueco: 0, barrera: false,
         tarjeta: null, cabeza: 0, electrocutado: 0,
     }));
@@ -64,6 +65,7 @@ export function crearPartido({
         humanos: [!autopiloto, !!dosJugadores],
         formacion: [formaciones[0] || '2-1-2', formaciones[1] || formacionRival(nivel)],
         controlado2: null, cargaTiro2: null, cargaPase2: null, sprint2: false, objetivoPase2: null,
+        defensa: [nuevaDefensa(), nuevaDefensa()], cargaDef: null, cargaDef2: null,
         tiempo: 0, duracion, oro: false, fase: 'saque', faseT: 0, goles: [0, 0],
         jugadores, controlado: null, ultimoCambio: 0, cargaTiro: null, cargaPase: null, sprint: false,
         objetivoPase: null, tiroLibre: null, autorGol: null, golesPor: {},
@@ -96,6 +98,7 @@ function velMax(partido, j) {
     if (j.rol === 'portero') v *= 0.85;
     if (partido.balon.dueno === j.i) v *= 0.9;
     v *= 0.84 + 0.16 * j.energia;                        // cansado corre menos
+    v *= frenoPorDefensa(partido.defensa?.[j.eq ? 0 : 1], j);   // Cámara lenta o Lodazal del rival
     if (esHumano(partido, j) && partido[K('sprint', j.eq)]) v *= SPRINT;
     else if (corriendoMaquina(partido, j)) v *= 1.08;
     return v;
@@ -219,6 +222,7 @@ export function paso(partido, dt, entrada = {}, entrada2 = {}) {
     else partido.sprint = false;
     if (partido.humanos[1]) controlesParticipante(partido, dt, entrada2, false, 1);
     pensar(partido, dt);
+    tickDefensa(partido, dt);
     moverJugadores(partido, dt, entrada, false, entrada2);
     moverBalon(partido, dt, false);
     const conBalon = equipoConBalon(partido);
@@ -269,7 +273,9 @@ function controlesParticipante(partido, dt, e, cobro = false, eq = 0) {
     const kTiro = K('cargaTiro', eq), kPase = K('cargaPase', eq);
     partido[K('sprint', eq)] = !cobro && !!e.correr && moviendo && j.energia > 0.05;
 
+    const kDef = K('cargaDef', eq);
     if (b.dueno === j.i) {
+        partido[kDef] = null;
         const objetivo = mejorPase(partido, j, dir || j.dir);
         partido[K('objetivoPase', eq)] = objetivo ? objetivo.i : null;
         // Pase: toque = al pie; mantener = al hueco (adelante del compañero)
@@ -319,6 +325,15 @@ function controlesParticipante(partido, dt, e, cobro = false, eq = 0) {
             if (otro) cambiarControl(partido, otro);
         }
     }
+    // Poder defensivo: mantener Entrada hasta llenar la barra y soltar
+    if (e.b) partido[kDef] = 0;
+    if (partido[kDef] !== null) {
+        if (e.bSostenido && !e.bSuelto) partido[kDef] += dt;
+        else {
+            if (partido[kDef] >= CARGA_DEFENSA) activarDefensa(partido, j);
+            partido[kDef] = null;
+        }
+    }
     if (e.b && j.enfriamientoEntrada <= 0 && j.aturdido <= 0) {
         const dueno = b.dueno !== null ? partido.jugadores[b.dueno] : null;
         if (dueno && dueno.eq !== j.eq && dist(j, dueno) < 1.6 && !(dueno.rol === 'portero' && enArea(dueno.eq, dueno))) {
@@ -329,6 +344,76 @@ function controlesParticipante(partido, dt, e, cobro = false, eq = 0) {
             barrerse(partido, j, d);
         }
     }
+}
+
+/**
+ * Activa el poder defensivo de `j` para su equipo si ya pasó el enfriamiento. Devuelve si se activó.
+ * El Ventarrón y la Cámara lenta hacen efecto al instante; los demás duran unos segundos (tickDefensa).
+ */
+export function activarDefensa(partido, j) {
+    const d = partido.defensa[j.eq];
+    if (partido.fase !== 'juego' || d.enfriamiento > 0 || j.fuera > 0) return false;
+    const poder = PODERES_DEFENSA[j.poderDef] ? j.poderDef : 'guante';
+    const datos = PODERES_DEFENSA[poder];
+    Object.assign(d, { poder, t: datos.duracion, enfriamiento: ENFRIAMIENTO_DEFENSA, autor: j.i, x: j.x, y: j.y });
+    const b = partido.balon;
+    if (poder === 'viento') {
+        // Ráfaga: tumba a los rivales cercanos y les quita el balón
+        for (const o of enCancha(partido)) {
+            if (o.eq === j.eq || dist(o, j) > datos.radio) continue;
+            const a = normalizar(o.x - j.x || 0.01, o.y - j.y);
+            o.vx = a.x * 9; o.vy = a.y * 9;
+            o.aturdido = Math.max(o.aturdido, 1.1);
+            o.barrida = 0; o.recibir = 0; o.alHueco = 0;
+            if (b.dueno === o.i) {
+                b.dueno = null; b.tipo = null; b.efecto = null; b.fuego = false; b.ultimo = o.i;
+                b.vx = a.x * 8; b.vy = a.y * 8; b.vz = 3; b.intentos = new Set([o.i]);
+            }
+        }
+    } else if (poder === 'lento' && b.dueno === null && b.tipo === 'tiro' && b.tiro.eq !== j.eq) {
+        b.vx *= 0.5; b.vy *= 0.5;
+    }
+    emitir(partido, { tipo: 'poderDef', poder, eq: j.eq, nombre: j.nombre, x: j.x, y: j.y });
+    emitir(partido, { tipo: 'sonido', nombre: 'poderDef' });
+    jugada(partido, `def_${poder}`, j);
+    return true;
+}
+
+/** Corre el tiempo de los poderes defensivos, el Imán jala el balón y la máquina decide si usa uno. */
+function tickDefensa(partido, dt) {
+    const b = partido.balon;
+    partido.defensa.forEach((d, eq) => {
+        d.enfriamiento = Math.max(0, d.enfriamiento - dt);
+        if (d.t > 0) {
+            d.t = Math.max(0, d.t - dt);
+            const autor = partido.jugadores[d.autor];
+            if (d.poder === 'iman' && autor && !(autor.fuera > 0)) {
+                const radio = PODERES_DEFENSA.iman.radio;
+                const dueno = b.dueno !== null ? partido.jugadores[b.dueno] : null;
+                if (dueno && dueno.eq !== eq && dist(dueno, autor) < radio) {
+                    // Se lo arranca al rival
+                    b.dueno = null; b.ultimo = dueno.i; b.vz = 1.5; dueno.enfriamiento = 0.8;
+                }
+                if (b.dueno === null && b.z < 2.2 && dist(b, autor) < radio) {
+                    b.tipo = null; b.efecto = null; b.fuego = false; b.centro = false;
+                    b.intentos.delete(autor.i);
+                    const a = normalizar(autor.x - b.x, autor.y - b.y);
+                    b.vx += a.x * 45 * dt; b.vy += a.y * 45 * dt;
+                    const v = Math.hypot(b.vx, b.vy);
+                    if (v > 14) { b.vx *= 14 / v; b.vy *= 14 / v; }
+                }
+            }
+        }
+        // La máquina usa su poder cuando el rival trae el balón cerca de su portería
+        if (partido.humanos[eq] || d.enfriamiento > 0 || b.dueno === null) return;
+        const dueno = partido.jugadores[b.dueno];
+        if (dueno.eq === eq || dist(dueno, centroArcoRival(eq ? 0 : 1)) > 15) return;
+        const dif = partido.dif[eq];
+        if (partido.rnd() >= dt * (0.15 + 0.35 * dif.lectura)) return;
+        const cercano = enCancha(partido).filter(o => o.eq === eq && o.rol !== 'portero' && !(o.aturdido > 0))
+            .reduce((m, o) => (!m || dist(o, dueno) < dist(m, dueno) ? o : m), null);
+        if (cercano) activarDefensa(partido, cercano);
+    });
 }
 
 /** Los jugadores de la máquina deciden cada `reaccion` segundos y ejecutan su intención. */
@@ -976,13 +1061,14 @@ function revisarAtajada(partido) {
     // Por encima de sus manos (vaselina) no la alcanza
     if (b.z > 1.9 + (g.estirada > 0 ? 0.35 : 0)) return;
     const dif = difDe(partido, g);
-    const alcance = 0.95 + g.s.porteria / 99 * 0.75 + dif.reflejos * 0.45 + (g.estirada > 0 ? 0.7 : 0);
+    const guante = defensaActiva(partido.defensa[g.eq], 'guante');
+    const alcance = 0.95 + g.s.porteria / 99 * 0.75 + dif.reflejos * 0.45 + (g.estirada > 0 ? 0.7 : 0) + (guante ? GUANTE.alcance : 0);
     if (dist(b, g) > alcance || g.aturdido > 0) return;
     t.rodado = true;
     if (!t.aPuerta) return;
     const vel = Math.hypot(b.vx, b.vy);
     const extra = t.poder ? PODERES[t.poder].atajada : 0;
-    const prob = limitar(0.5 + dif.reflejos * 0.42 + (g.s.porteria - 60) / 240 - (vel - 22) / 38 + extra + (g.estirada > 0 ? 0.08 : 0), 0.1, 0.96);
+    const prob = limitar(0.5 + dif.reflejos * 0.42 + (g.s.porteria - 60) / 240 - (vel - 22) / 38 + extra + (g.estirada > 0 ? 0.08 : 0) + (guante ? GUANTE.atajada : 0), 0.1, 0.97);
     if (partido.rnd() >= prob) return;
     partido.stats.tirosPuerta[t.eq]++;
     const tirador = partido.jugadores[t.de];
@@ -1188,6 +1274,8 @@ function gol(partido, eq) {
     }
     b.dueno = null; b.tipo = null; b.fuego = false; b.efecto = null; b.centro = false; b.hueco = false;
     partido.cargaTiro = partido.cargaPase = partido.cargaTiro2 = partido.cargaPase2 = null;
+    partido.cargaDef = partido.cargaDef2 = null;
+    for (const d of partido.defensa) d.t = 0;
     partido.objetivoPase = partido.objetivoPase2 = null;
     partido.sprint = partido.sprint2 = false;
     partido.fase = 'gol';

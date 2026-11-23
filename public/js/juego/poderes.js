@@ -71,3 +71,57 @@ export function aplicarEfecto(b, dt) {
         }
     }
 }
+
+// ── Poderes defensivos ──
+// Cada jugador también tiene uno fijo (sale de su id, distinto del de tiro). Sin el balón, se
+// mantiene Entrada hasta llenar la barra (CARGA_DEFENSA) y al soltar se activa. Después el
+// equipo espera ENFRIAMIENTO_DEFENSA segundos para volver a usar uno. La máquina también los usa.
+
+/**
+ * - duracion: segundos que dura el efecto.
+ * - guante: tu portero crece y ataja mucho más.
+ * - iman: jala el balón suelto (o se lo quita al rival cercano) hacia el que lo activó.
+ * - viento: ráfaga que tumba a los rivales cercanos y les quita el balón.
+ * - lodo: charco en el piso; los rivales que pasan por él van lentos.
+ * - lento: los rivales se mueven en cámara lenta (y su tiro en camino se frena).
+ */
+export const PODERES_DEFENSA = {
+    guante: { nombre: 'Guante gigante', color: '#fbbf24', icono: 'fa-hand', duracion: 6 },
+    iman: { nombre: 'Imán', color: '#ef4444', icono: 'fa-magnet', duracion: 2.5, radio: 7.5 },
+    viento: { nombre: 'Ventarrón', color: '#6ee7b7', icono: 'fa-wind', duracion: 0.8, radio: 5.5 },
+    lodo: { nombre: 'Lodazal', color: '#a16207', icono: 'fa-water', duracion: 6, radio: 3.2 },
+    lento: { nombre: 'Cámara lenta', color: '#c4b5fd', icono: 'fa-hourglass-half', duracion: 3.5 },
+};
+export const LISTA_DEFENSA = Object.keys(PODERES_DEFENSA);
+
+/** Segundos manteniendo Entrada para cargar el poder defensivo. */
+export const CARGA_DEFENSA = 0.9;
+/** Segundos que espera un equipo entre un poder defensivo y otro. */
+export const ENFRIAMIENTO_DEFENSA = 15;
+/** Cuánto ayuda el Guante gigante al portero. */
+export const GUANTE = { atajada: 0.35, alcance: 0.8, escala: 1.5 };
+/** Qué tanto frenan la Cámara lenta y el Lodazal a los rivales (multiplica su velocidad). */
+export const FRENO = { lento: 0.5, lodo: 0.45 };
+
+/** Poder defensivo fijo de un jugador según su id (otro cálculo que el de tiro). */
+export function poderDefensaDe(id) {
+    let h = 5381;
+    for (const c of String(id)) h = (Math.imul(h, 33) ^ c.charCodeAt(0)) >>> 0;
+    return LISTA_DEFENSA[h % LISTA_DEFENSA.length];
+}
+
+/** Estado del poder defensivo de un equipo al empezar el partido. */
+export function nuevaDefensa() {
+    return { poder: null, t: 0, enfriamiento: 0, autor: null, x: 0, y: 0 };
+}
+
+/** ¿Está activo el poder `poder` en este estado de defensa? */
+export const defensaActiva = (d, poder) => !!d && d.t > 0 && (!poder || d.poder === poder);
+
+/** Multiplicador de velocidad de un jugador por el poder defensivo del equipo rival `d`. */
+export function frenoPorDefensa(d, j) {
+    if (!defensaActiva(d)) return 1;
+    if (d.poder === 'lento') return FRENO.lento;
+    if (d.poder === 'lodo' && Math.hypot(j.x - d.x, j.y - d.y) <= PODERES_DEFENSA.lodo.radio) return FRENO.lodo;
+    return 1;
+}

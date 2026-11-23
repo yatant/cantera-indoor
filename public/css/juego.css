@@ -142,6 +142,8 @@ input { font: inherit; }
 .palanca { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; background: rgba(255, 255, 255, .85); box-shadow: 0 4px 12px rgba(0, 0, 0, .4); }
 .botones-juego { position: absolute; right: calc(14px + env(safe-area-inset-right)); bottom: calc(14px + env(safe-area-inset-bottom)); width: 200px; height: 170px; }
 .boton-juego { position: absolute; width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 14px; text-transform: uppercase; color: #fff; border: 3px solid rgba(255, 255, 255, .5); box-shadow: 0 6px 0 rgba(0, 0, 0, .35); touch-action: none; }
+.boton-juego.b.def-listo { box-shadow: 0 6px 0 rgba(0, 0, 0, .35), 0 0 0 4px var(--c), 0 0 22px var(--c); animation: def-listo 1.2s ease-in-out infinite; }
+@keyframes def-listo { 50% { box-shadow: 0 6px 0 rgba(0, 0, 0, .35), 0 0 0 2px var(--c), 0 0 8px var(--c); } }
 .boton-juego.presionado { transform: translateY(4px) scale(.96); box-shadow: 0 2px 0 rgba(0, 0, 0, .35); }
 .boton-juego.a { left: 0; bottom: 0; background: rgba(37, 99, 235, .85); }
 .boton-juego.b { right: 0; top: 0; width: 96px; height: 96px; background: rgba(226, 59, 62, .9); font-size: 15px; }

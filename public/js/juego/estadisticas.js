@@ -1,7 +1,7 @@
 // Copa Cantera (juego de la web pública): estadísticas de juego a partir de los registros reales
 // de cada jugador (resumen/jugadores) y armado de los rivales del torneo. Lógica pura, sin DOM ni
 // Firebase: se prueba en scripts/juego.test.mjs. Solo existe en la web pública (sin espejo en la app).
-import { poderDe } from './poderes.js';
+import { poderDe, poderDefensaDe } from './poderes.js';
 
 /** Jugadores por equipo: 1 portero y 5 de campo (minifútbol 6 vs 6). */
 export const POR_EQUIPO = 6;
@@ -90,6 +90,7 @@ export function calcularEstadisticas(jugadores, anioActual = new Date().getFullY
             id: j.id, nombre: j.nombre, ...s,
             media: mediaDe(s),
             poder: poderDe(j.id),
+            poderDef: poderDefensaDe(j.id),
             registros: {
                 partidos: num(j.partidos), goles: num(j.goles), faltas: num(j.faltas), torneos: num(j.torneos),
                 campeonatos: num(j.campeonatos), campeonGoleador: num(j.campeonGoleador), mvp: num(j.mvp),
@@ -195,7 +196,7 @@ function completar(rival, nivel) {
     const refuerzos = Array.from({ length: faltan }, (_, k) => {
         const s = { tiro: base, velocidad: base, pase: base, defensa: base, control: base, porteria: base };
         const id = `refuerzo-${nivel}-${k}`;
-        return { id, nombre: `Refuerzo ${k + 1}`, ...s, media: mediaDe(s), poder: poderDe(id), registros: {} };
+        return { id, nombre: `Refuerzo ${k + 1}`, ...s, media: mediaDe(s), poder: poderDe(id), poderDef: poderDefensaDe(id), registros: {} };
     });
     return { ...rival, jugadores: ordenarConPortero([...rival.jugadores, ...refuerzos]) };
 }

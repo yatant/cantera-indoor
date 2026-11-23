@@ -3,7 +3,7 @@
 import { crearPartido, paso, DURACION_ORO } from './motor.js';
 import { crearDibujo, UNIFORMES } from './dibujo.js';
 import { ETIQUETAS } from './puntos.js';
-import { PODERES } from './poderes.js';
+import { PODERES, PODERES_DEFENSA } from './poderes.js';
 import { sonar, vibrar, iniciarPublico, intensidadPublico, festejoPublico, detenerPublico } from './sonido.js';
 import { LARGO } from './cancha.js';
 import { narrar, puedeHablar } from './narrador.js';
@@ -85,6 +85,7 @@ export function iniciarPartida({
     controles2?.reiniciar();
     const reloj = $('hud-reloj'), goles = $('hud-goles'), puntos = $('hud-puntos');
     const etiquetaA = $('etiqueta-a'), etiquetaB = $('etiqueta-b');
+    const botonB = etiquetaB.closest('.boton-juego');
     const botonC = $('boton-c'), refuerzo = $('hud-refuerzo');
     const mensaje = $('mensaje'), narrador = $('narrador');
     refuerzo.hidden = true;
@@ -150,6 +151,14 @@ export function iniciarPartida({
                 dibujo.poder(e.poder, e.x, e.y);
                 if (e.poder === 'gigante') sonar('gigante');
                 if (e.poder === 'hielo') sonar('hielo');
+            } else if (e.tipo === 'poderDef') {
+                const p = PODERES_DEFENSA[e.poder];
+                mensaje.style.setProperty('--c', p.color);
+                mensaje.classList.add('poder');
+                avisar(`<i class="fa-solid ${p.icono}"></i> ${p.nombre}<small>${e.nombre}</small>`, 900);
+                setTimeout(() => mensaje.classList.remove('poder'), 1000);
+                dibujo.poderDefensa(e.poder, e.x, e.y);
+                if (e.eq === 0) vibrar(60);
             } else if (e.tipo === 'efecto') {
                 dibujo.efecto(e.efecto, e.x, e.y);
                 if (e.efecto === 'congelar') sonar('hielo');
@@ -176,6 +185,12 @@ export function iniciarPartida({
         const conBalon = b.dueno !== null && b.dueno === partido.controlado;
         etiquetaA.textContent = conBalon ? (partido.cargaPase !== null && partido.cargaPase >= 0.22 ? 'Hueco' : 'Pase') : 'Cambiar';
         etiquetaB.textContent = conBalon ? 'Tiro' : 'Entrada';
+        // El botón brilla con el color del poder defensivo cuando ya se puede usar
+        const def = partido.defensa?.[0];
+        const controlado = partido.jugadores[partido.controlado];
+        const listo = !conBalon && def && def.enfriamiento <= 0 && partido.fase === 'juego' && controlado;
+        botonB.classList.toggle('def-listo', !!listo);
+        if (listo) botonB.style.setProperty('--c', (PODERES_DEFENSA[controlado.poderDef] || PODERES_DEFENSA.guante).color);
         const j = partido.jugadores[partido.controlado];
         if (j) {
             botonC.style.setProperty('--energia', `${Math.round(j.energia * 100)}%`);

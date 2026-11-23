@@ -32,7 +32,7 @@ import {
     activar as activarSonido, sonar, alternarSilencio, estaSilenciado, iniciarMusica, detenerMusica, alternarMusica, musicaActiva,
 } from './sonido.js';
 import { corto, UNIFORMES } from './dibujo.js';
-import { PODERES } from './poderes.js';
+import { PODERES, PODERES_DEFENSA, ENFRIAMIENTO_DEFENSA } from './poderes.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -46,8 +46,8 @@ const DURACION_PRUEBA = ['localhost', '127.0.0.1'].includes(location.hostname)
 /** Nombre de cada ronda de la eliminación directa (un partido por ronda). */
 const RONDAS = ['Ronda 1', 'Octavos', 'Cuartos', 'Semifinal', 'Final'];
 
-const chipPoder = (clave) => {
-    const p = PODERES[clave];
+const chipPoder = (clave, lista = PODERES) => {
+    const p = lista[clave];
     return p ? `<span class="poder" style="--c:${p.color}"><i class="fa-solid ${p.icono}"></i> ${p.nombre}</span>` : '';
 };
 
@@ -383,7 +383,7 @@ function carta(j) {
       <div class="nombre">${esc(j.nombre)}</div>
       <div class="registro">${r.partidos} PJ · ${r.goles} G · ${r.mvp} MVP · ${r.campeonatos} <i class="fa-solid fa-trophy"></i></div>
       <div class="barras">${ETIQUETAS_STATS.map(([k, t]) => `<div>${t}<b>${j[k]}</b><i style="--v:${j[k]}%;--c:${colorStat(j[k])}"></i></div>`).join('')}</div>
-      <div class="veces"><span>${veces ? `Elegido ${fmt(veces)} ${veces === 1 ? 'vez' : 'veces'}` : 'Nadie lo ha elegido todavía'}${golesCopa ? ` · <b class="goles-copa"><i class="fa-solid fa-futbol"></i> ${fmt(golesCopa)} en la Copa</b>` : ''}</span>${chipPoder(j.poder)}</div>
+      <div class="veces"><span>${veces ? `Elegido ${fmt(veces)} ${veces === 1 ? 'vez' : 'veces'}` : 'Nadie lo ha elegido todavía'}${golesCopa ? ` · <b class="goles-copa"><i class="fa-solid fa-futbol"></i> ${fmt(golesCopa)} en la Copa</b>` : ''}</span>${chipPoder(j.poder)}${chipPoder(j.poderDef, PODERES_DEFENSA)}</div>
     </button>`;
 }
 
@@ -889,6 +889,16 @@ function pintarAyuda() {
     };
     $('lista-poderes').innerHTML = Object.entries(PODERES).map(([k, p]) =>
         `<li style="--c:${p.color}"><i class="fa-solid ${p.icono}"></i><b>${p.nombre}:</b> ${efectos[k]}</li>`).join('');
+    const efectosDefensa = {
+        guante: 'tu portero se hace gigante 6 segundos y ataja casi todo.',
+        iman: 'durante 2.5 segundos jala hacia ti el balón suelto y se lo arranca al rival que esté cerca.',
+        viento: 'una ráfaga tumba a los rivales que tienes alrededor y les quita el balón.',
+        lodo: 'deja un charco de lodo 6 segundos: los rivales que lo pisan van muy lento.',
+        lento: 'los rivales se mueven en cámara lenta 3.5 segundos (y su tiro en camino se frena).',
+    };
+    $('lista-poderes-defensa').innerHTML = Object.entries(PODERES_DEFENSA).map(([k, p]) =>
+        `<li style="--c:${p.color}"><i class="fa-solid ${p.icono}"></i><b>${p.nombre}:</b> ${efectosDefensa[k]}</li>`).join('');
+    $('espera-defensa').textContent = ENFRIAMIENTO_DEFENSA;
     const fila = (k, v) => `<tr><td>${ETIQUETAS[k]}</td><td>${v > 0 ? '+' : ''}${fmt(v)}</td></tr>`;
     const grupos = [
         ['Ataque', ['gol', 'asistencia', 'tiroPuerta', 'tiroPoste', 'tiroFuerte', 'tiroLejano']],

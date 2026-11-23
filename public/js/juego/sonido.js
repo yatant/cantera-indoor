@@ -68,6 +68,7 @@ const SONIDOS = {
     rayo: () => { ruido(0.4, { vol: 0.35, frec: 2500 }); tono(90, 0.4, { tipo: 'sawtooth', vol: 0.12, hasta: 40 }); tono(1800, 0.15, { tipo: 'square', vol: 0.04, retraso: 0.05 }); },
     hielo: () => { [2093, 2637, 3136].forEach((f, i) => tono(f, 0.25, { tipo: 'sine', vol: 0.06, retraso: i * 0.05 })); ruido(0.3, { vol: 0.15, frec: 4000 }); },
     gigante: () => { tono(70, 0.6, { tipo: 'sine', vol: 0.3, hasta: 35 }); ruido(0.5, { vol: 0.3, frec: 150 }); },
+    poderDef: () => { [392, 523, 659].forEach((f, i) => tono(f, 0.18, { tipo: 'triangle', vol: 0.1, retraso: i * 0.06 })); ruido(0.3, { vol: 0.15, frec: 1200 }); },
     poste: () => { tono(880, 0.25, { tipo: 'triangle', vol: 0.18 }); tono(1320, 0.18, { tipo: 'triangle', vol: 0.08 }); },
     atajada: () => { ruido(0.12, { vol: 0.35, frec: 300 }); },
     silbato: () => { tono(2600, 0.22, { tipo: 'square', vol: 0.05 }); tono(2750, 0.22, { tipo: 'square', vol: 0.04 }); },

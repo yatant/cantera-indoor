@@ -2,9 +2,9 @@
 // un poco inclinada) y cámara que sigue al balón. El equipo del participante ataca a la derecha.
 // Solo lee el estado de motor.js (o una vista de repeticion.js); no lo cambia.
 import { ANCHO, LARGO, POSTE_IZQ, POSTE_DER, RADIO_AREA, ALTO_ARCO } from './cancha.js';
-import { PODERES, ESCALA_GIGANTE } from './poderes.js';
+import { PODERES, ESCALA_GIGANTE, PODERES_DEFENSA, defensaActiva, GUANTE, CARGA_DEFENSA, ENFRIAMIENTO_DEFENSA } from './poderes.js';
 import { puntoHueco } from './ia.js';
-import { spriteLado, aImagen, PIE_X, PIE_Y, ALTO_JUGADOR_PX, PEINADOS } from './sprite.js';
+import { spriteLado, aImagen, PIE_X, PIE_Y, ALTO_JUGADOR_PX, ANCHO_SPRITE, ALTO_SPRITE, PEINADOS } from './sprite.js';
 
 const LOGO = typeof Image !== 'undefined' ? Object.assign(new Image(), { src: '/icons/logo.svg' }) : {};
 
@@ -353,7 +353,8 @@ export function crearDibujo(canvas) {
         const p = proyectar(g, j.x, j.y);
         const k = p.k;
         const u = uniformes[j.eq];
-        const H = 1.8 * k;
+        const guante = !enBanca && j.rol === 'portero' && defensaActiva(partido.defensa?.[j.eq], 'guante');
+        const H = 1.8 * k * (guante ? GUANTE.escala : 1);
         const lado = -j.dir.y >= 0 ? 1 : -1;      // mirando a la derecha o a la izquierda
         const rapidez = enBanca ? 0 : Math.hypot(j.vx, j.vy);
         const corre = Math.min(1, rapidez / 6);
@@ -368,6 +369,12 @@ export function crearDibujo(canvas) {
         // Sombra (alargada, como de reflector)
         ctx.fillStyle = COLORES.sombra;
         ctx.beginPath(); ctx.ellipse(p.x + 0.12 * k, p.y, 0.55 * k, 0.17 * k, 0, 0, Math.PI * 2); ctx.fill();
+        if (guante) {
+            // Guante gigante: aro dorado que palpita
+            ctx.strokeStyle = `rgba(251,191,36,${0.55 + 0.35 * Math.sin(estado.reloj * 10)})`;
+            ctx.lineWidth = Math.max(2, k * 0.1);
+            ctx.beginPath(); ctx.ellipse(p.x, p.y, 0.95 * k, 0.34 * k, 0, 0, Math.PI * 2); ctx.stroke();
+        }
         const sprintEq = j.eq ? partido.sprint2 : partido.sprint;
         if (j.controlado && !enBanca) {
             ctx.strokeStyle = COLOR_MANDO[j.eq] || '#facc15';
@@ -410,7 +417,7 @@ export function crearDibujo(canvas) {
         ctx.save();
         ctx.translate(p.x + (electro ? (Math.random() - 0.5) * 0.12 * k : 0), p.y - alzado);
         ctx.rotate(giro);
-        // Sprite de pixel art 16 bits (sprite.js), escalado sin suavizar; en espejo si mira a la izquierda
+        // Sprite estilo 16 bits gordito (sprite.js), suavizado; en espejo si mira a la izquierda
         const pose = brazosArriba ? 'arriba' : manosAdelante ? 'barrera' : piernasJuntas ? 'juntas' : 'normal';
         const cuadro = corre > 0.2 && pose === 'normal' ? Math.floor((((fase / (Math.PI * 2)) % 1) + 1) % 1 * 8) : -1;
         const cara = brazosArriba && !j.estirada ? 'feliz'
@@ -419,9 +426,10 @@ export function crearDibujo(canvas) {
         const img = spriteDe({ piel, pelo, peinado, camisa, short: portero ? oscurecer(camisa, 0.55) : u.short,
             medias: portero ? camisa : u.medias, franja: portero ? null : u.franja, guantes: portero, cuadro, pose, cara });
         const esc = H / ALTO_JUGADOR_PX;
-        ctx.imageSmoothingEnabled = false;
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
         ctx.scale(lado * esc, esc);
-        ctx.drawImage(img, -PIE_X, -PIE_Y);
+        ctx.drawImage(img, -PIE_X, -PIE_Y, ANCHO_SPRITE, ALTO_SPRITE);
         ctx.restore();
         ctx.globalAlpha = 1;
 
@@ -523,7 +531,88 @@ export function crearDibujo(canvas) {
                     ctx.fillText(poder.nombre.toUpperCase(), p.x, by + bh + 2);
                 }
             }
+            // Barra del poder defensivo (mantener Entrada sin el balón)
+            const cargaD = j.eq ? partido.cargaDef2 : partido.cargaDef;
+            if (cargaD !== null && cargaD !== undefined && partido.balon.dueno !== j.i) {
+                const def = partido.defensa?.[j.eq];
+                const pd = PODERES_DEFENSA[j.poderDef] || PODERES_DEFENSA.guante;
+                const espera = def && def.enfriamiento > 0;
+                const nivel = espera ? 1 - def.enfriamiento / ENFRIAMIENTO_DEFENSA : Math.min(1, cargaD / CARGA_DEFENSA);
+                const bw = 1.4 * k, bh = Math.max(6, 0.16 * k), bx = p.x - bw / 2, by = p.y + 0.4 * k;
+                ctx.fillStyle = 'rgba(0,0,0,.65)'; ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+                ctx.fillStyle = espera ? '#6b7280' : nivel > 0.95 ? pd.color : '#93c5fd';
+                ctx.fillRect(bx, by, bw * Math.max(0, nivel), bh);
+                const texto = espera ? `${pd.nombre} en ${Math.ceil(def.enfriamiento)} s` : nivel > 0.95 ? pd.nombre : '';
+                if (texto) {
+                    ctx.font = `800 ${Math.max(11, Math.round(k * 0.3))}px 'Barlow Condensed', Inter, sans-serif`;
+                    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+                    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.7)';
+                    ctx.strokeText(texto.toUpperCase(), p.x, by + bh + 2);
+                    ctx.fillStyle = espera ? '#d1d5db' : pd.color;
+                    ctx.fillText(texto.toUpperCase(), p.x, by + bh + 2);
+                }
+            }
         }
+    }
+
+    /** Lodazal en el piso (abajo de los jugadores). */
+    function lodazal(g, d) {
+        const radio = PODERES_DEFENSA.lodo.radio;
+        const p = proyectar(g, d.x, d.y);
+        const rx = Math.abs(proyectar(g, d.x, d.y + radio).x - p.x), ry = Math.abs(proyectar(g, d.x + radio, d.y).y - p.y);
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, d.t / 0.6, (PODERES_DEFENSA.lodo.duracion - d.t) / 0.3 + 0.2);
+        const lodo = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, rx);
+        lodo.addColorStop(0, '#4a2e10'); lodo.addColorStop(0.8, '#6b4519'); lodo.addColorStop(1, '#7c5223');
+        ctx.fillStyle = lodo;
+        ctx.beginPath(); ctx.ellipse(p.x, p.y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(40,24,8,.7)'; ctx.lineWidth = Math.max(2, rx * 0.04); ctx.stroke();
+        // Brillo mojado
+        ctx.fillStyle = 'rgba(255,236,200,.18)';
+        ctx.beginPath(); ctx.ellipse(p.x - rx * 0.25, p.y - ry * 0.3, rx * 0.35, ry * 0.18, -0.2, 0, Math.PI * 2); ctx.fill();
+        // Burbujas que se inflan y revientan
+        for (let n = 0; n < 7; n++) {
+            const a = n * 2.4, f = (estado.reloj * 0.8 + n * 0.37) % 1;
+            const bx = p.x + Math.cos(a) * rx * 0.55, by = p.y + Math.sin(a) * ry * 0.55;
+            ctx.strokeStyle = `rgba(214,170,110,${0.7 * (1 - f)})`;
+            ctx.lineWidth = Math.max(1, rx * 0.02);
+            ctx.beginPath(); ctx.arc(bx, by, Math.max(1.5, rx * 0.06 * f), 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.restore();
+    }
+
+    /** Imán: chispas en zigzag del que lo activó al balón. */
+    function rayoIman(g, partido, d) {
+        const autor = partido.jugadores[d.autor];
+        if (!autor) return;
+        const b = partido.balon;
+        if (Math.hypot(b.x - autor.x, b.y - autor.y) > PODERES_DEFENSA.iman.radio) return;
+        const a = proyectar(g, autor.x, autor.y, 0.9), c = proyectar(g, b.x, b.y, b.z);
+        ctx.save();
+        ctx.lineCap = 'round';
+        for (const [color, ancho] of [['rgba(239,68,68,.45)', 6], ['rgba(254,202,202,.95)', 2]]) {
+            ctx.strokeStyle = color; ctx.lineWidth = ancho;
+            ctx.beginPath(); ctx.moveTo(a.x, a.y);
+            for (let n = 1; n < 6; n++) {
+                const t = n / 6;
+                ctx.lineTo(a.x + (c.x - a.x) * t + (Math.random() - 0.5) * 10, a.y + (c.y - a.y) * t + (Math.random() - 0.5) * 10);
+            }
+            ctx.lineTo(c.x, c.y); ctx.stroke();
+        }
+        // Imán en herradura sobre la cabeza del que lo activó
+        const autorP = proyectar(g, autor.x, autor.y);
+        const r = Math.max(7, a.k * 0.3), ix = autorP.x, iy = autorP.y - autorP.k * 2.6 + Math.sin(estado.reloj * 8) * 2;
+        ctx.lineCap = 'butt';
+        const herradura = (ancho, rojo, punta) => {
+            ctx.lineWidth = ancho;
+            ctx.strokeStyle = rojo;
+            ctx.beginPath(); ctx.arc(ix, iy, r, 0, Math.PI); ctx.stroke();
+            ctx.strokeStyle = punta;
+            ctx.beginPath(); ctx.moveTo(ix - r, iy + 0.5); ctx.lineTo(ix - r, iy - r * 0.7); ctx.moveTo(ix + r, iy + 0.5); ctx.lineTo(ix + r, iy - r * 0.7); ctx.stroke();
+        };
+        herradura(r * 0.75 + 4, '#1f1115', '#1f1115');
+        herradura(r * 0.75, '#ef4444', '#e5e7eb');
+        ctx.restore();
     }
 
     /** Letrero chico sobre la cabeza (segundos de congelado o electrocutado). */
@@ -918,6 +1007,23 @@ export function crearDibujo(canvas) {
                 estado.particulas.push({ x, y, z: 0.4, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 1 + rnd() * 3, vida: 0.4 + rnd() * 0.4, color: colores[n % 2], flota: true, tam: 0.1 });
             }
         },
+        /** Poder defensivo: destello del color del poder y su efecto al activarse. */
+        poderDefensa(poder, x, y) {
+            const c = { guante: '251,191,36', iman: '239,68,68', viento: '110,231,183', lodo: '161,98,7', lento: '196,181,253' }[poder] || '255,255,255';
+            estado.colorDestello = c;
+            estado.destello = Math.max(estado.destello, 0.18);
+            const rnd = Math.random;
+            if (poder === 'viento') {
+                estado.ondas.push({ x, y, t: 0.6, dura: 0.6, radio: PODERES_DEFENSA.viento.radio, color: '#a7f3d0' });
+                estado.ondas.push({ x, y, t: 0.45, dura: 0.45, radio: PODERES_DEFENSA.viento.radio * 0.6, color: '#ecfdf5' });
+                estado.sacudida = Math.max(estado.sacudida, 0.3);
+            }
+            const colores = { guante: ['#fbbf24', '#fef3c7'], iman: ['#ef4444', '#e5e7eb'], viento: ['#6ee7b7', '#ffffff'], lodo: ['#7c5223', '#a16207'], lento: ['#c4b5fd', '#ede9fe'] }[poder] || ['#fff', '#fff'];
+            for (let n = 0; n < 22; n++) {
+                const a = rnd() * Math.PI * 2, v = poder === 'viento' ? 5 + rnd() * 5 : 1.5 + rnd() * 3.5;
+                estado.particulas.push({ x, y, z: poder === 'lodo' ? 0.05 : 0.6, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 1 + rnd() * 3, vida: 0.4 + rnd() * 0.4, color: colores[n % 2], flota: poder !== 'lodo', tam: 0.1 });
+            }
+        },
         /** Un poder le pegó a un jugador: congelar, electrocutar o aplastar. */
         efecto(tipo, x, y) {
             const rnd = Math.random;
@@ -979,6 +1085,7 @@ export function crearDibujo(canvas) {
             ctx.clearRect(-20, -20, estado.ancho + 40, estado.alto + 40);
             cancha(g);
             logoCentral(g);
+            for (const d of partido.defensa || []) if (defensaActiva(d, 'lodo')) lodazal(g, d);
             porteria(g, 0, -1, false);
             porteria(g, LARGO, 1, false);
             if (!partido.repeticion) { flechaPase(g, partido, 0); if (partido.humanos?.[1]) flechaPase(g, partido, 1); }
@@ -997,7 +1104,19 @@ export function crearDibujo(canvas) {
             particulas(g, dt);
             estado.rayos = estado.rayos.filter(r => (r.t -= dt) > 0);
             for (const r of estado.rayos) rayoDelCielo(g, r);
+            for (const d of partido.defensa || []) if (defensaActiva(d, 'iman')) rayoIman(g, partido, d);
             flotantes(g, dt);
+            if ((partido.defensa || []).some(d => defensaActiva(d, 'lento'))) {
+                // Cámara lenta: tinte lila y franjas que bajan despacio
+                ctx.fillStyle = 'rgba(167,139,250,.2)';
+                ctx.fillRect(0, 0, estado.ancho, estado.alto);
+                const orilla = ctx.createRadialGradient(estado.ancho / 2, estado.alto / 2, estado.alto * 0.35, estado.ancho / 2, estado.alto / 2, estado.ancho * 0.7);
+                orilla.addColorStop(0, 'rgba(91,33,182,0)'); orilla.addColorStop(1, 'rgba(91,33,182,.45)');
+                ctx.fillStyle = orilla;
+                ctx.fillRect(0, 0, estado.ancho, estado.alto);
+                ctx.fillStyle = 'rgba(255,255,255,.07)';
+                for (let y = (estado.reloj * 12) % 24 - 24; y < estado.alto; y += 24) ctx.fillRect(0, y, estado.ancho, 2);
+            }
             if (alta()) vineta();
             efectosPantalla(dt);
             if (estado.destello > 0) {

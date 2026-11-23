@@ -20,7 +20,7 @@ import { puntosMaximos, golesDeMarcadores } from '../public/js/juego/puntos.js';
 import { LIMITE_ABANDONO } from '../public/js/juego/guardado.js';
 import {
     crearPartido, paso, ejecutarTiro, ejecutarPase, intentarEntrada, barrerse, ejecutarPaseHueco, ejecutarVaselina,
-    prepararTiroLibre, probTarjeta, esCentro, EXPULSION, golpearConPoder,
+    prepararTiroLibre, probTarjeta, esCentro, EXPULSION, golpearConPoder, activarDefensa,
 } from '../public/js/juego/motor.js';
 import { DURACION_EFECTO, segundosEfecto } from '../public/js/juego/poderes.js';
 import { enCancha, mejorPase } from '../public/js/juego/ia.js';
@@ -30,6 +30,9 @@ import { serializarTorneo, restaurarTorneo, VIGENCIA_MS } from '../public/js/jue
 import { PASOS, crearPractica, avanzarPractica } from '../public/js/juego/practica.js';
 import { textoCompartir, hastaDonde, resumenTorneo } from '../public/js/juego/compartir.js';
 import { PODERES, LISTA_PODERES, poderDe, nuevoEfecto, aplicarEfecto, CHANFLE } from '../public/js/juego/poderes.js';
+import {
+    PODERES_DEFENSA, LISTA_DEFENSA, poderDefensaDe, frenoPorDefensa, nuevaDefensa, ENFRIAMIENTO_DEFENSA, CARGA_DEFENSA, FRENO,
+} from '../public/js/juego/poderes.js';
 import { ANCHO, LARGO, POSTE_DER } from '../public/js/juego/cancha.js';
 
 const crudo = (i, extra = {}) => ({
@@ -1068,7 +1071,7 @@ test('reto del día con pocos jugadores: equipos completos sin repetidos dentro 
 });
 
 // ── Sprites de pixel art (sprite.js) ──
-import { spriteLado, spriteFrente, ANCHO_SPRITE, ALTO_SPRITE, PEINADOS } from '../public/js/juego/sprite.js';
+import { spriteLado, spriteFrente, suavizar, ANCHO_SPRITE, ALTO_SPRITE, PEINADOS, PASES_SUAVIZADO } from '../public/js/juego/sprite.js';
 
 const COLORES_PRUEBA = { piel: '#e0ac69', pelo: '#1f1308', camisa: '#d22a2d', short: '#ffffff', medias: '#d22a2d', franja: '#ffffff' };
 const opaco = (p, x, y) => p.d[(y * p.w + x) * 4 + 3] > 0;
@@ -1105,4 +1108,123 @@ test('sprite de frente y de espaldas: el portero lleva guantes blancos', () => {
     assert.ok(blancos >= 4);
     const tirador = spriteFrente({ ...COLORES_PRUEBA, espaldas: true, numero: '#ffffff', patada: true });
     assert.equal(tirador.w, ANCHO_SPRITE);
+});
+
+test('suavizado Scale2x: 4 veces más grande, sin colores nuevos y con orillas redondeadas', () => {
+    const p = spriteLado({ ...COLORES_PRUEBA, peinado: 0, cuadro: 2, pose: 'normal', cara: 'normal' });
+    const s = suavizar(p);
+    const f = 2 ** PASES_SUAVIZADO;
+    assert.equal(s.w, p.w * f);
+    assert.equal(s.h, p.h * f);
+    const clave = (d, i) => `${d[i]},${d[i + 1]},${d[i + 2]},${d[i + 3]}`;
+    const originales = new Set();
+    for (let i = 0; i < p.d.length; i += 4) originales.add(clave(p.d, i));
+    for (let i = 0; i < s.d.length; i += 4) assert.ok(originales.has(clave(s.d, i)));
+    // Una diagonal de 2 píxeles se redondea: Scale2x rellena la esquina interior
+    const diag = { w: 2, h: 2, d: new Uint8ClampedArray([255, 0, 0, 255, 0, 0, 0, 0, 0, 0, 0, 0, 255, 0, 0, 255]) };
+    const r = suavizar(diag, 1);
+    assert.equal(r.d[(1 * 4 + 2) * 4 + 3], 255);   // (2,1): entre los dos rojos, se rellena
+    assert.equal(r.d[(0 * 4 + 3) * 4 + 3], 0);     // (3,0): esquina de afuera, queda vacía
+});
+
+// ── Poderes defensivos ──
+
+test('poder defensivo: 5 distintos, fijo por id y repartido entre los jugadores', () => {
+    assert.equal(LISTA_DEFENSA.length, 5);
+    for (const k of LISTA_DEFENSA) {
+        const d = PODERES_DEFENSA[k];
+        assert.ok(d.nombre && d.icono.startsWith('fa-') && /^#[0-9a-f]{6}$/i.test(d.color) && d.duracion > 0, k);
+    }
+    assert.equal(poderDefensaDe('abc'), poderDefensaDe('abc'));
+    const vistos = new Set(Array.from({ length: 200 }, (_, i) => poderDefensaDe(`jugador${i}`)));
+    assert.equal(vistos.size, 5);
+});
+
+test('poder defensivo: la cámara lenta frena a todos y el lodazal solo a los que lo pisan', () => {
+    const d = nuevaDefensa();
+    assert.equal(frenoPorDefensa(d, { x: 0, y: 0 }), 1);
+    Object.assign(d, { poder: 'lento', t: 2 });
+    assert.equal(frenoPorDefensa(d, { x: 0, y: 0 }), FRENO.lento);
+    Object.assign(d, { poder: 'lodo', t: 2, x: 10, y: 10 });
+    assert.equal(frenoPorDefensa(d, { x: 11, y: 10 }), FRENO.lodo);
+    assert.equal(frenoPorDefensa(d, { x: 20, y: 10 }), 1);
+    d.t = 0;
+    assert.equal(frenoPorDefensa(d, { x: 11, y: 10 }), 1);
+});
+
+test('poder defensivo: el ventarrón tumba al rival cercano, le quita el balón y luego hay que esperar', () => {
+    const p = crearPartido({ miEquipo: equipo, rival: rivales[0], nivel: 1, semilla: 5 });
+    const rival = p.jugadores.find(o => o.eq === 1 && o.rol !== 'portero');
+    prepararJugada(p, rival, ANCHO / 2, 30);
+    const mio = p.jugadores[3];
+    mio.x = ANCHO / 2 - 2; mio.y = 30; mio.poderDef = 'viento';
+    assert.equal(activarDefensa(p, mio), true);
+    assert.equal(p.balon.dueno, null);
+    assert.ok(rival.aturdido >= 1);
+    assert.ok(p.eventos.some(e => e.tipo === 'poderDef' && e.poder === 'viento'));
+    assert.equal(p.defensa[0].enfriamiento, ENFRIAMIENTO_DEFENSA);
+    assert.equal(activarDefensa(p, mio), false, 'en espera no se puede otra vez');
+});
+
+test('poder defensivo: con Entrada sostenida hasta llenar la barra se activa al soltar', () => {
+    const p = crearPartido({ miEquipo: equipo, rival: rivales[0], nivel: 1, semilla: 6 });
+    const rival = p.jugadores.find(o => o.eq === 1 && o.rol !== 'portero');
+    prepararJugada(p, rival, ANCHO / 2, 30);
+    const mio = p.jugadores[3];
+    mio.x = 3; mio.y = 10; mio.poderDef = 'lento';
+    p.controlado = mio.i; mio.controlado = true;
+    paso(p, 1 / 60, { b: true, bSostenido: true });
+    for (let t = 0; t < CARGA_DEFENSA + 0.1; t += 1 / 60) paso(p, 1 / 60, { bSostenido: true });
+    assert.ok(p.cargaDef >= CARGA_DEFENSA);
+    paso(p, 1 / 60, { bSuelto: true });
+    assert.equal(p.defensa[0].poder, 'lento');
+    assert.ok(p.defensa[0].t > 0);
+    assert.equal(p.cargaDef, null);
+});
+
+test('poder defensivo: soltar antes de llenar la barra no activa nada', () => {
+    const p = crearPartido({ miEquipo: equipo, rival: rivales[0], nivel: 1, semilla: 6 });
+    const rival = p.jugadores.find(o => o.eq === 1 && o.rol !== 'portero');
+    prepararJugada(p, rival, ANCHO / 2, 30);
+    const mio = p.jugadores[3];
+    mio.x = 3; mio.y = 10;
+    p.controlado = mio.i; mio.controlado = true;
+    paso(p, 1 / 60, { b: true, bSostenido: true });
+    for (let t = 0; t < 0.3; t += 1 / 60) paso(p, 1 / 60, { bSostenido: true });
+    paso(p, 1 / 60, { bSuelto: true });
+    assert.equal(p.defensa[0].t, 0);
+    assert.equal(p.defensa[0].enfriamiento, 0);
+});
+
+test('poder defensivo: el imán jala el balón suelto hacia el que lo activó', () => {
+    const p = crearPartido({ miEquipo: equipo, rival: rivales[0], nivel: 1, semilla: 7 });
+    const mio = p.jugadores[3];
+    prepararJugada(p, mio, ANCHO / 2, 30);
+    p.balon.dueno = null; p.balon.x = ANCHO / 2 + 5; p.balon.y = 30; p.balon.vx = p.balon.vy = 0; p.balon.z = 0;
+    for (const o of p.jugadores) if (o !== mio) { o.x = 1; o.y = 2; o.aturdido = 9; }
+    mio.poderDef = 'iman';
+    activarDefensa(p, mio);
+    const antes = Math.hypot(p.balon.x - mio.x, p.balon.y - mio.y);
+    for (let i = 0; i < 30; i++) paso(p, 1 / 60, {});
+    const despues = p.balon.dueno === mio.i ? 0 : Math.hypot(p.balon.x - mio.x, p.balon.y - mio.y);
+    assert.ok(despues < antes - 1, `${antes} → ${despues}`);
+});
+
+test('poder defensivo: el guante gigante hace que el portero ataje más', () => {
+    const atajadas = (conGuante) => {
+        let n = 0;
+        for (let s = 1; s <= 40; s++) {
+            const p = crearPartido({ miEquipo: equipo, rival: rivales[0], nivel: 1, semilla: s });
+            const delantero = p.jugadores[4];
+            prepararJugada(p, delantero, ANCHO / 2, 9);
+            const portero = p.jugadores.find(o => o.eq === 1 && o.rol === 'portero');
+            portero.x = ANCHO / 2; portero.y = 1.2;
+            if (conGuante) Object.assign(p.defensa[1], { poder: 'guante', t: 6 });
+            ejecutarTiro(p, delantero, ANCHO / 2 + 0.8, 0.9);
+            for (let i = 0; i < 120 && p.fase === 'juego'; i++) paso(p, 1 / 120, {});
+            if (p.goles[0] === 0) n++;
+        }
+        return n;
+    };
+    assert.ok(atajadas(true) > atajadas(false));
 });

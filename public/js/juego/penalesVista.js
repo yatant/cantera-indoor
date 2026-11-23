@@ -5,7 +5,7 @@
 // La lógica (resultado, máquina, marcador) está en penales.js.
 import { crearTanda, turno, registrar, marcadorTanda, tirarPenalApuntado, apunteMaquina, lanzamientoMaquina } from './penales.js';
 import { sonar, vibrar } from './sonido.js';
-import { spriteFrente, aImagen, PIE_X, PIE_Y, ALTO_JUGADOR_PX } from './sprite.js';
+import { spriteFrente, aImagen, PIE_X, PIE_Y, ALTO_JUGADOR_PX, ANCHO_SPRITE, ALTO_SPRITE } from './sprite.js';
 
 const PIEL = '#e0ac69';
 
@@ -95,7 +95,7 @@ export function jugarTanda({ canvas, rnd, tiradores, porteros, reflejos, uniform
         }
     }
 
-    // Sprites de pixel art 16 bits (sprite.js), guardados por colores y pose
+    // Sprites estilo 16 bits gorditos y suavizados (sprite.js), guardados por colores y pose
     const sprites = new Map();
     function sprite(o) {
         const clave = Object.values(o).join('|');
@@ -108,9 +108,10 @@ export function jugarTanda({ canvas, rnd, tiradores, porteros, reflejos, uniform
         ctx.save();
         ctx.translate(x, y);
         ctx.rotate(giro);
-        ctx.imageSmoothingEnabled = false;
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
         ctx.scale(esc, esc);
-        ctx.drawImage(img, -PIE_X, -PIE_Y);
+        ctx.drawImage(img, -PIE_X, -PIE_Y, ANCHO_SPRITE, ALTO_SPRITE);
         ctx.restore();
     }
 

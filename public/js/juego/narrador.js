@@ -44,12 +44,18 @@ const FRASES = {
     endurece: ['¡El rival se pone serio!', '¡El rival despierta! Ahora juega más rápido', 'Van perdiendo feo: el rival aprieta'],
     oro: ['¡Gol de oro! El que anote gana'],
     regresa: ['Regresa {n} a la cancha'],
+    def_guante: ['¡Guante gigante! El portero ahora tapa todo', '¡{n} le da superpoderes al portero!'],
+    def_iman: ['¡Imán de {n}! El balón se le pega', '¡{n} jala el balón como imán!'],
+    def_viento: ['¡Ventarrón de {n}! Los rivales salen volando', '¡Qué ráfaga de {n}!'],
+    def_lodo: ['¡{n} llenó la cancha de lodo!', '¡Lodazal! Ahí nadie corre'],
+    def_lento: ['¡Cámara lenta! Los rivales no avanzan', '¡{n} congeló el tiempo… casi!'],
 };
 
 /** Qué tanto importa cada jugada: más prioridad interrumpe a la frase anterior. */
 export const PRIORIDAD = {
     gol: 3, roja: 2, endurece: 2, oro: 2, electrocutado: 2, congelado: 2, aplastado: 1, atajada: 1, poste: 1, tiroLibre: 1, amarilla: 1, cabezazo: 1,
     vaselina: 1, paseHueco: 1, barrera: 1, regresa: 1,
+    def_guante: 2, def_iman: 2, def_viento: 2, def_lodo: 2, def_lento: 2,
 };
 
 /** Jugadas comunes que solo se narran a veces (para no saturar). */
