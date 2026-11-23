@@ -23,6 +23,10 @@ const FRASES = {
     fantasma: ['¡Tiro fantasma de {n}! Desapareció el balón'],
     canon: ['¡Cañonazo de {n}! Casi rompe la red'],
     hielo: ['¡Congelador de {n}! Dejó a todos helados'],
+    gigante: ['¡Balón gigante de {n}! No cabía el portero', '¡{n} la mandó tamaño XXL!'],
+    electrocutado: ['¡Zas! {n} quedó electrocutado', '¡{n} recibió una descarga! No se puede mover', '¡Rayo! {n} se queda temblando'],
+    congelado: ['¡{n} se quedó congelado!', '¡Hielo! {n} no se mueve'],
+    aplastado: ['¡El balón gigante aplastó a {n}!', '¡{n} salió volando!'],
     atajada: ['¡Qué atajada de {n}!', '¡Lo salva {n}!', '¡Manos de seda, {n}!', '¡Paradón de {n}!'],
     poste: ['¡Al poste! Casi {n}', '¡Uy! El poste le dice que no a {n}', '¡Pegó en el palo!'],
     robo: ['Recupera {n}', 'Buen quite de {n}', '{n} se la roba'],
@@ -44,7 +48,7 @@ const FRASES = {
 
 /** Qué tanto importa cada jugada: más prioridad interrumpe a la frase anterior. */
 export const PRIORIDAD = {
-    gol: 3, roja: 2, endurece: 2, oro: 2, atajada: 1, poste: 1, tiroLibre: 1, amarilla: 1, cabezazo: 1,
+    gol: 3, roja: 2, endurece: 2, oro: 2, electrocutado: 2, congelado: 2, aplastado: 1, atajada: 1, poste: 1, tiroLibre: 1, amarilla: 1, cabezazo: 1,
     vaselina: 1, paseHueco: 1, barrera: 1, regresa: 1,
 };
 

@@ -680,12 +680,12 @@ service cloud.firestore {
     }
 
     // Goleadores de la Copa: un solo documento { goles: { jugadorId: n }, ultimos: [ids que anotaron] }.
-    // Al terminar cada partido cualquiera (sin sesión) suma de 1 a 15 goles a los jugadores de `ultimos`
+    // Al terminar el torneo o el reto cualquiera (sin sesión) suma de 1 a 60 goles a los jugadores de `ultimos`
     // (de 1 a 6, sin repetir, que existan en resumen/jugadores) y a nadie más; no se puede restar ni borrar.
     function sumaGoles(nuevo, viejo, k) {
       return nuevo[k] is int
         && nuevo[k] > viejo.get(k, 0)
-        && nuevo[k] <= viejo.get(k, 0) + 15
+        && nuevo[k] <= viejo.get(k, 0) + 60
         && k in get(/databases/$(database)/documents/resumen/jugadores).data.jugadores;
     }
 
@@ -714,20 +714,70 @@ service cloud.firestore {
     }
 
     // Mejores puntuaciones. Se crean sin sesión con forma y rangos fijos (la puntuación se calcula en
-    // el teléfono, así que el tope por partidos ganados frena trampas burdas); nadie las cambia y
-    // solo el admin las borra (p. ej. una puntuación falsa).
+    // el teléfono): cada partido jugado deja su marcador "gf-gc" (todos los del torneo, que cuadran
+    // con los ganados), `goles` debe ser la suma de los goles a favor y los puntos no pueden pasar de
+    // 5,000 por gol + 15,000 por partido + el bono de campeón (puntosMaximos en js/juego/puntos.js).
+    // Nadie las cambia y solo el admin las borra (p. ej. una puntuación falsa).
+    function marcadorValido(m) {
+      return m is string && m.matches('^[0-9]{1,2}-[0-9]{1,2}$');
+    }
+
+    function golesDe(m) {
+      return int(m.split('-')[0]);
+    }
+
+    function marcadoresValidos(d) {
+      let ms = d.marcadores;
+      let n = ms.size();
+      return ms is list
+        && n == (d.campeon ? 5 : d.ganados + 1)
+        && marcadorValido(ms[0])
+        && (n < 2 || marcadorValido(ms[1]))
+        && (n < 3 || marcadorValido(ms[2]))
+        && (n < 4 || marcadorValido(ms[3]))
+        && (n < 5 || marcadorValido(ms[4]))
+        && d.goles == golesDe(ms[0])
+          + (n < 2 ? 0 : golesDe(ms[1]))
+          + (n < 3 ? 0 : golesDe(ms[2]))
+          + (n < 4 ? 0 : golesDe(ms[3]))
+          + (n < 5 ? 0 : golesDe(ms[4]));
+    }
+
     match /juego_puntuaciones/{puntuacionId} {
       allow read: if true;
-      allow create: if request.resource.data.keys().hasOnly(['nombre', 'puntos', 'ganados', 'campeon', 'equipo', 'fecha'])
-        && request.resource.data.keys().hasAll(['nombre', 'puntos', 'ganados', 'campeon', 'equipo', 'fecha'])
+      allow create: if request.resource.data.keys().hasOnly(['nombre', 'puntos', 'ganados', 'campeon', 'equipo', 'marcadores', 'goles', 'fecha'])
+        && request.resource.data.keys().hasAll(['nombre', 'puntos', 'ganados', 'campeon', 'equipo', 'marcadores', 'goles', 'fecha'])
         && request.resource.data.nombre is string
         && request.resource.data.nombre.size() >= 1 && request.resource.data.nombre.size() <= 16
         && request.resource.data.ganados is int
         && request.resource.data.ganados >= 0 && request.resource.data.ganados <= 5
         && request.resource.data.campeon == (request.resource.data.ganados == 5)
+        && request.resource.data.goles is int && request.resource.data.goles >= 0
+        && marcadoresValidos(request.resource.data)
         && request.resource.data.puntos is int && request.resource.data.puntos > 0
         && request.resource.data.puntos <= (request.resource.data.ganados + 1) * 60000 + (request.resource.data.campeon ? 5000 : 0)
+        && request.resource.data.puntos <= request.resource.data.goles * 5000 + (request.resource.data.ganados + 1) * 15000 + (request.resource.data.campeon ? 5000 : 0)
         && request.resource.data.equipo is string && request.resource.data.equipo.size() <= 200
+        && request.resource.data.fecha == request.time;
+      allow update: if false;
+      allow delete: if esAdmin();
+    }
+
+    // Reto del día: cualquiera guarda su puntuación del día (`dia` = AAAAMMDD en hora UTC, el de hoy)
+    // con un solo partido: su marcador, los goles que cuadran con él y el mismo tope de puntos
+    // (5,000 por gol + 15,000). Nadie la cambia; solo el admin la borra.
+    match /juego_reto/{retoId} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(['nombre', 'puntos', 'goles', 'marcador', 'dia', 'fecha'])
+        && request.resource.data.keys().hasAll(['nombre', 'puntos', 'goles', 'marcador', 'dia', 'fecha'])
+        && request.resource.data.nombre is string
+        && request.resource.data.nombre.size() >= 1 && request.resource.data.nombre.size() <= 16
+        && marcadorValido(request.resource.data.marcador)
+        && request.resource.data.goles is int
+        && request.resource.data.goles == golesDe(request.resource.data.marcador)
+        && request.resource.data.puntos is int && request.resource.data.puntos > 0
+        && request.resource.data.puntos <= request.resource.data.goles * 5000 + 15000
+        && request.resource.data.dia == request.time.year() * 10000 + request.time.month() * 100 + request.time.day()
         && request.resource.data.fecha == request.time;
       allow update: if false;
       allow delete: if esAdmin();

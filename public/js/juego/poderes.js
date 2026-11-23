@@ -13,9 +13,18 @@ export const PODERES = {
     fantasma: { nombre: 'Fantasma', color: '#c4b5fd', icono: 'fa-ghost', velocidad: 1.0, atajada: -0.14, reaccion: 0.2 },
     canon: { nombre: 'Cañonazo', color: '#ef4444', icono: 'fa-bomb', velocidad: 1.28, atajada: -0.06, reaccion: 0 },
     hielo: { nombre: 'Congelador', color: '#93c5fd', icono: 'fa-snowflake', velocidad: 1.04, atajada: -0.08, reaccion: 0.12 },
+    gigante: { nombre: 'Balón gigante', color: '#f472b6', icono: 'fa-circle', velocidad: 0.94, atajada: -0.16, reaccion: 0.06 },
 };
 
 export const LISTA_PODERES = Object.keys(PODERES);
+
+/** Congelado o electrocutado: de 1 a 5 segundos, al azar (igual para todos, portero incluido). */
+export const DURACION_EFECTO = [1, 5];
+/** Qué tanto más grande se ve (y pega) el Balón gigante. */
+export const ESCALA_GIGANTE = 3;
+
+/** Segundos de congelado o electrocutado para un número al azar 0..1. */
+export const segundosEfecto = (r) => DURACION_EFECTO[0] + r * (DURACION_EFECTO[1] - DURACION_EFECTO[0]);
 
 /** Poder fijo de un jugador según su id (el mismo en cada partido y en cada teléfono). */
 export function poderDe(id) {

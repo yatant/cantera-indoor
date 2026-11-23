@@ -683,10 +683,10 @@ const goles = (mapa, ultimos = Object.keys(mapa)) => ({ goles: Object.fromEntrie
 await caso('sin sesión se leen los goleadores', () => assertSucceeds(getDoc(doc(db(null), 'juego/goleadores'))));
 await caso('sin sesión se suman goles de un partido', () =>
   assertSucceeds(setDoc(doc(db(null), 'juego/goleadores'), goles({ g1: 2, g2: 1 }), { merge: true })));
-await caso('se suman otra vez (hasta 15 por jugador)', () =>
-  assertSucceeds(setDoc(doc(db(null), 'juego/goleadores'), goles({ g1: 15 }), { merge: true })));
-await caso('más de 15 goles de un jugador en un partido se rechaza', () =>
-  assertFails(setDoc(doc(db(null), 'juego/goleadores'), goles({ g1: 16 }), { merge: true })));
+await caso('se suman otra vez (hasta 60 por jugador: un torneo completo)', () =>
+  assertSucceeds(setDoc(doc(db(null), 'juego/goleadores'), goles({ g1: 60 }), { merge: true })));
+await caso('más de 60 goles de un jugador en una escritura se rechaza', () =>
+  assertFails(setDoc(doc(db(null), 'juego/goleadores'), goles({ g1: 61 }), { merge: true })));
 await caso('restar goles se rechaza', () => assertFails(setDoc(doc(db(null), 'juego/goleadores'), goles({ g1: -1 }), { merge: true })));
 await caso('sumar a alguien fuera de ultimos se rechaza', () =>
   assertFails(setDoc(doc(db(null), 'juego/goleadores'), goles({ g1: 1, g2: 1 }, ['g1']), { merge: true })));
@@ -698,16 +698,22 @@ await caso('campos extra en goleadores se rechazan', () =>
   assertFails(setDoc(doc(db(null), 'juego/goleadores'), { ...goles({ g3: 1 }), otro: 1 }, { merge: true })));
 await caso('sin sesión no se borran los goleadores', () => assertFails(deleteDoc(doc(db(null), 'juego/goleadores'))));
 
-const puntuacion = (extra = {}) => ({ nombre: 'Toño', puntos: 45000, ganados: 3, campeon: false, equipo: 'Uno · Dos', fecha: serverTimestamp(), ...extra });
+const puntuacion = (extra = {}) => ({ nombre: 'Toño', puntos: 45000, ganados: 3, campeon: false, equipo: 'Uno · Dos', marcadores: ['2-0', '3-1', '1-0', '0-2'], goles: 6, fecha: serverTimestamp(), ...extra });
+const campeon = { ganados: 5, campeon: true, puntos: 120000, marcadores: ['2-0', '2-1', '3-1', '1-0', '2-1'], goles: 10 };
 await caso('sin sesión se lee el top 10', () =>
   assertSucceeds(getDocs(query(collection(db(null), 'juego_puntuaciones'), orderBy('puntos', 'desc'), limit(10)))));
 await caso('sin sesión se guarda una puntuación', () => assertSucceeds(setDoc(doc(db(null), 'juego_puntuaciones/p1'), puntuacion())));
 await caso('campeón con 5 ganados', () =>
-  assertSucceeds(setDoc(doc(db(null), 'juego_puntuaciones/p2'), puntuacion({ ganados: 5, campeon: true, puntos: 120000 }))));
+  assertSucceeds(setDoc(doc(db(null), 'juego_puntuaciones/p2'), puntuacion(campeon))));
 await caso('campeón sin 5 ganados se rechaza', () =>
   assertFails(setDoc(doc(db(null), 'juego_puntuaciones/p3'), puntuacion({ ganados: 4, campeon: true }))));
 await caso('puntos de más para los ganados se rechazan', () =>
   assertFails(setDoc(doc(db(null), 'juego_puntuaciones/p4'), puntuacion({ ganados: 0, puntos: 90000 }))));
+await caso('goles que no cuadran con los marcadores se rechazan', () => assertFails(setDoc(doc(db(null), 'juego_puntuaciones/p10'), puntuacion({ goles: 9 }))));
+await caso('marcadores que no cuadran con los ganados se rechazan', () => assertFails(setDoc(doc(db(null), 'juego_puntuaciones/p11'), puntuacion({ marcadores: ['2-0', '3-1'], goles: 5 }))));
+await caso('marcador con formato raro se rechaza', () => assertFails(setDoc(doc(db(null), 'juego_puntuaciones/p12'), puntuacion({ marcadores: ['2-0', '3-1', '1-0', 'x'], goles: 6 }))));
+await caso('más puntos de los que dan los goles se rechazan', () => assertFails(setDoc(doc(db(null), 'juego_puntuaciones/p13'), puntuacion({ marcadores: ['0-0', '0-0', '0-0', '0-1'], goles: 0, puntos: 61000 }))));
+await caso('sin marcadores se rechaza', () => assertFails(setDoc(doc(db(null), 'juego_puntuaciones/p14'), (({ marcadores, goles, ...r }) => r)(puntuacion()))));
 await caso('puntos no enteros se rechazan', () => assertFails(setDoc(doc(db(null), 'juego_puntuaciones/p5'), puntuacion({ puntos: 10.5 }))));
 await caso('nombre vacío se rechaza', () => assertFails(setDoc(doc(db(null), 'juego_puntuaciones/p6'), puntuacion({ nombre: '' }))));
 await caso('nombre largo se rechaza', () => assertFails(setDoc(doc(db(null), 'juego_puntuaciones/p7'), puntuacion({ nombre: 'x'.repeat(17) }))));
@@ -717,6 +723,19 @@ await caso('nadie cambia una puntuación', () => assertFails(updateDoc(doc(db(nu
 await caso('sin sesión no se borra una puntuación', () => assertFails(deleteDoc(doc(db(null), 'juego_puntuaciones/p1'))));
 await caso('el árbitro no borra puntuaciones', () => assertFails(deleteDoc(doc(db('rafa'), 'juego_puntuaciones/p1'))));
 await caso('el admin borra una puntuación falsa', () => assertSucceeds(deleteDoc(doc(db('ana'), 'juego_puntuaciones/p1'))));
+
+const ahora = new Date();
+const hoy = ahora.getUTCFullYear() * 10000 + (ahora.getUTCMonth() + 1) * 100 + ahora.getUTCDate();
+const reto = (extra = {}) => ({ nombre: 'Toño', puntos: 20000, goles: 2, marcador: '2-1', dia: hoy, fecha: serverTimestamp(), ...extra });
+await caso('sin sesión se lee el top del reto del día', () =>
+  assertSucceeds(getDocs(query(collection(db(null), 'juego_reto'), where('dia', '==', hoy), orderBy('puntos', 'desc'), limit(10)))));
+await caso('sin sesión se guarda el reto de hoy', () => assertSucceeds(setDoc(doc(db(null), 'juego_reto/r1'), reto())));
+await caso('reto de otro día se rechaza', () => assertFails(setDoc(doc(db(null), 'juego_reto/r2'), reto({ dia: hoy - 1 }))));
+await caso('reto con goles que no cuadran se rechaza', () => assertFails(setDoc(doc(db(null), 'juego_reto/r3'), reto({ goles: 5 }))));
+await caso('reto con puntos de más se rechaza', () => assertFails(setDoc(doc(db(null), 'juego_reto/r4'), reto({ puntos: 26000 }))));
+await caso('reto con campos extra se rechaza', () => assertFails(setDoc(doc(db(null), 'juego_reto/r5'), reto({ uid: 'x' }))));
+await caso('nadie cambia un reto', () => assertFails(updateDoc(doc(db(null), 'juego_reto/r1'), { puntos: 1 })));
+await caso('el admin borra un reto', () => assertSucceeds(deleteDoc(doc(db('ana'), 'juego_reto/r1'))));
 
 console.log('Cuenta desactivada');
 await caso('el admin desactiva al árbitro', () => assertSucceeds(updateDoc(doc(db('ana'), 'usuarios/rafa'), { activo: false })));

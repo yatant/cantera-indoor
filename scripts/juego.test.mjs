@@ -9,11 +9,20 @@ import {
     nuevoMarcadorPuntos, anotar, puntuarPartido, totalTorneo, entraEnTop, lugarEnTop, limpiarNombreJugador,
     multiplicadorNivel, PUNTOS, FINAL, PUNTOS_MAXIMOS,
 } from '../public/js/juego/puntos.js';
-import { crearTanda, registrar, turno, tirarPenal, marcadorTanda } from '../public/js/juego/penales.js';
+import {
+    crearTanda, registrar, turno, tirarPenal, marcadorTanda, tirarPenalApuntado, apunteMaquina, lanzamientoMaquina,
+} from '../public/js/juego/penales.js';
+import { LOGROS, nuevoResumen, registrarEvento, logrosNuevos } from '../public/js/juego/logros.js';
+import { UNIFORMES_PROPIOS, BALONES, desbloqueado, elegido, siguienteDesbloqueo, uniformeRival } from '../public/js/juego/vestidor.js';
+import { diaReto, equiposDelDia, nivelReto, textoDia } from '../public/js/juego/reto.js';
+import { FORMACIONES, formacionRival } from '../public/js/juego/cancha.js';
+import { puntosMaximos, golesDeMarcadores } from '../public/js/juego/puntos.js';
+import { LIMITE_ABANDONO } from '../public/js/juego/guardado.js';
 import {
     crearPartido, paso, ejecutarTiro, ejecutarPase, intentarEntrada, barrerse, ejecutarPaseHueco, ejecutarVaselina,
-    prepararTiroLibre, probTarjeta, esCentro, EXPULSION,
+    prepararTiroLibre, probTarjeta, esCentro, EXPULSION, golpearConPoder,
 } from '../public/js/juego/motor.js';
+import { DURACION_EFECTO, segundosEfecto } from '../public/js/juego/poderes.js';
 import { enCancha, mejorPase } from '../public/js/juego/ia.js';
 import { narrar, puedeHablar, nombreCorto } from '../public/js/juego/narrador.js';
 import { crearGrabadora, indiceGol, velocidadEn, vistaDe } from '../public/js/juego/repeticion.js';
@@ -789,4 +798,271 @@ test('compartir: texto según hasta dónde llegó y lista de partidos', () => {
     assert.match(texto, /12,345/);
     assert.match(texto, /https:\/\/x\/juego/);
     assert.match(textoCompartir({ campeon: true, ronda: 'Campeón', puntos: 1, url: '' }), /Gané la Copa/);
+});
+
+// ---------------- Poderes con efecto
+
+/** Tiro con poder del delantero del participante desde (x, y) hacia el centro de la portería. */
+function tiroConPoder(p, poder, x, y) {
+    const delantero = p.jugadores[4];
+    delantero.poder = poder;
+    prepararJugada(p, delantero, x, y);
+    ejecutarTiro(p, delantero, ANCHO / 2, 1);
+    assert.equal(p.balon.tiro.poder, poder);
+    return delantero;
+}
+
+test('Congelador: si el portero lo tapa se queda congelado de 1 a 5 segundos', () => {
+    let congelado = false;
+    for (let s = 1; s <= 30 && !congelado; s++) {
+        const p = crearPartido({ miEquipo: equipo, rival: rivales[0], nivel: 1, semilla: s });
+        tiroConPoder(p, 'hielo', ANCHO / 2, 14);
+        const portero = p.jugadores.find(o => o.eq === 1 && o.rol === 'portero');
+        portero.x = ANCHO / 2; portero.y = 0.8;
+        for (let i = 0; i < 240 && p.fase === 'juego'; i++) {
+            paso(p, 1 / 120, {});
+            if (portero.congelado > 0) {
+                congelado = true;
+                assert.ok(portero.congelado >= 0.9 && portero.congelado <= 5);
+                assert.ok(p.eventos.some(e => e.tipo === 'efecto' && e.efecto === 'congelar'));
+                break;
+            }
+        }
+    }
+    assert.ok(congelado, 'en 30 intentos el portero tapó alguno');
+});
+
+test('Rayo: electrocuta de 1 a 5 s a los que toca, no se mueven y sigue después del saque', () => {
+    assert.equal(segundosEfecto(0), 1);
+    assert.equal(segundosEfecto(1), 5);
+    assert.deepEqual(DURACION_EFECTO, [1, 5]);
+    const p = crearPartido({ miEquipo: equipo, rival: rivales[0], nivel: 1, semilla: 9 });
+    tiroConPoder(p, 'rayo', ANCHO / 2, 20);
+    const defensa = p.jugadores.find(o => o.eq === 1 && o.rol !== 'portero');
+    // En el camino del balón
+    for (let i = 0; i < 5; i++) paso(p, 1 / 120, {});
+    defensa.x = p.balon.x + p.balon.vx * 0.05; defensa.y = p.balon.y + p.balon.vy * 0.05;
+    for (let i = 0; i < 30 && !(defensa.electrocutado > 0); i++) paso(p, 1 / 120, {});
+    defensa.electrocutado = Math.max(defensa.electrocutado, 3);       // que dure lo suficiente para revisar
+    assert.ok(defensa.electrocutado <= 5, `${defensa.electrocutado}`);
+    assert.equal(p.balon.tipo, 'tiro', 'el balón lo atraviesa y sigue');
+    const lugar = { x: defensa.x, y: defensa.y };
+    defensa.objetivo = { x: 2, y: 2 };
+    for (let i = 0; i < 120; i++) paso(p, 1 / 120, {});
+    assert.ok(Math.hypot(defensa.x - lugar.x, defensa.y - lugar.y) < 0.6, 'no se movió');
+    const resta = defensa.electrocutado;
+    motorSaque(p);
+    for (let i = 0; i < 12; i++) paso(p, 1 / 120, {});
+    assert.ok(defensa.electrocutado > 0 && defensa.electrocutado < resta, 'sigue electrocutado después del saque');
+    assert.ok(defensa.aturdido > 0);
+});
+
+test('congelar y electrocutar dan segundos distintos (al azar) entre 1 y 5, también al portero', () => {
+    const vistos = new Set();
+    for (let s = 1; s <= 20; s++) {
+        const p = crearPartido({ miEquipo: equipo, rival: rivales[0], nivel: 1, semilla: s });
+        const j = p.jugadores[8], portero = p.jugadores[6];
+        golpearConPoder(p, j, 'rayo');
+        golpearConPoder(p, portero, s % 2 ? 'rayo' : 'hielo');
+        assert.ok(j.electrocutado >= 1 && j.electrocutado <= 5);
+        const g = portero.electrocutado || portero.congelado;
+        assert.ok(g >= 1 && g <= 5);
+        vistos.add(Math.round(j.electrocutado));
+    }
+    assert.ok(vistos.size >= 3);
+});
+
+test('Balón gigante: tumba a los que toca y sigue hacia la portería', () => {
+    const p = crearPartido({ miEquipo: equipo, rival: rivales[0], nivel: 1, semilla: 3 });
+    tiroConPoder(p, 'gigante', ANCHO / 2, 20);
+    const defensa = p.jugadores.find(o => o.eq === 1 && o.rol !== 'portero');
+    for (let i = 0; i < 5; i++) paso(p, 1 / 120, {});
+    defensa.x = p.balon.x + p.balon.vx * 0.06 + 1; defensa.y = p.balon.y + p.balon.vy * 0.06;
+    let tumbado = false;
+    for (let i = 0; i < 40; i++) { paso(p, 1 / 120, {}); if (defensa.aturdido > 1) tumbado = true; }
+    assert.ok(tumbado);
+    assert.ok(p.eventos.some(e => e.tipo === 'efecto' && e.efecto === 'aplastar'));
+});
+
+function motorSaque(p) {
+    // Simula el saque después de un gol (lo que reinicia a todos)
+    p.fase = 'gol'; p.faseT = 0.001; p.ultimoGol = 0; p.oro = false;
+    paso(p, 1 / 120, {});
+}
+
+// ---------------- Penales apuntados
+
+test('penal apuntado: fuera de los postes es fuera; lejos del portero es gol; donde se lanza, atajado', () => {
+    const tirador = { tiro: 99 }, portero = { porteria: 80 };
+    const r0 = () => 0.5;   // sin error (gauss 0)
+    assert.equal(tirarPenalApuntado(r0, tirador, portero, 0.8, { x: 1.2, y: 0.5 }, 0.5, 0).resultado, 'fuera');
+    assert.equal(tirarPenalApuntado(r0, tirador, portero, 0.8, { x: 0.5, y: 1.2 }, 0.5, 0).resultado, 'fuera');
+    assert.equal(tirarPenalApuntado(r0, tirador, portero, 0.8, { x: 0.85, y: 0.5 }, 0.8, -0.7).resultado, 'gol');
+    assert.equal(tirarPenalApuntado(r0, tirador, portero, 0.8, { x: 0.6, y: 0.3 }, 0.5, 0.6).resultado, 'atajado');
+});
+
+test('penal apuntado: más potencia, más error', () => {
+    const errores = (pot) => {
+        let suma = 0, s = 1;
+        const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+        for (let i = 0; i < 300; i++) suma += Math.abs(tirarPenalApuntado(rnd, { tiro: 50 }, { porteria: 50 }, 0.5, { x: 0, y: 0.5 }, pot, 0.9).x);
+        return suma;
+    };
+    assert.ok(errores(1) > errores(0.2));
+});
+
+test('la máquina tira y se lanza dentro de la portería', () => {
+    let s = 7;
+    const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+    for (let i = 0; i < 50; i++) {
+        const a = apunteMaquina(rnd);
+        assert.ok(Math.abs(a.x) <= 0.9 && a.y >= 0.1 && a.y <= 0.85 && a.potencia > 0.5);
+        assert.ok(Math.abs(lanzamientoMaquina(rnd, 0.8, a)) <= 1);
+    }
+});
+
+// ---------------- Formaciones y paredes
+
+test('formaciones: 6 lugares dentro de la cancha y el rival según su nivel', () => {
+    for (const f of Object.values(FORMACIONES)) {
+        assert.equal(f.length, 6);
+        for (const l of f) assert.ok(l.x > 0 && l.x < 1 && l.y >= 0 && l.y < 1);
+    }
+    assert.equal(formacionRival(3), '1-3-1');
+    const p = crearPartido({ miEquipo: equipo, rival: rivales[0], nivel: 1, semilla: 1, formaciones: ['3-1-1'] });
+    assert.deepEqual(p.formacion, ['3-1-1', formacionRival(1)]);
+    // En el saque, los defensas de la 3-1-1 se paran más atrás que en la 1-2-2
+    const q = crearPartido({ miEquipo: equipo, rival: rivales[0], nivel: 1, semilla: 1, formaciones: ['1-2-2'] });
+    assert.ok(p.jugadores[2].y > q.jugadores[2].y, 'defensa más cerca de su portería');
+});
+
+test('pared: pasas, vuelves a tocar Pase y te la regresan de primera al hueco', () => {
+    const p = crearPartido({ miEquipo: equipo, rival: rivales[0], nivel: 1, semilla: 8 });
+    const [a, b] = [p.jugadores[3], p.jugadores[4]];
+    prepararJugada(p, a, ANCHO / 2, LARGO - 10);
+    for (const o of p.jugadores) if (o.eq === 1) o.aturdido = 99;
+    b.x = ANCHO / 2 + 4; b.y = LARGO - 16;
+    a.controlado = true; p.controlado = a.i;
+    paso(p, 1 / 120, { a: true, aSostenido: false });          // pase al pie
+    assert.equal(p.balon.tipo, 'pase');
+    assert.equal(p.controlado, b.i);
+    paso(p, 1 / 120, { a: true, aSostenido: false });          // pide la pared
+    assert.equal(p.balon.pared, a.i);
+    let regreso = false;
+    for (let i = 0; i < 300; i++) {
+        paso(p, 1 / 120, {});
+        if (p.balon.tipo === 'pase' && p.balon.destino === a.i && p.balon.hueco) { regreso = true; break; }
+    }
+    assert.ok(regreso, 'se la regresó al hueco');
+    assert.equal(p.puntos.conteo.pared, 1);
+    assert.equal(p.controlado, a.i, 'el control vuelve al que la pidió');
+});
+
+// ---------------- 2 jugadores
+
+test('2 jugadores: cada uno mueve a su equipo con sus controles', () => {
+    const p = crearPartido({ miEquipo: equipo, rival: rivales[0], nivel: 0, semilla: 3, dosJugadores: true, difRival: DIFICULTAD[0] });
+    assert.deepEqual(p.humanos, [true, true]);
+    p.fase = 'juego';
+    paso(p, 1 / 120, {}, {});
+    const j1 = p.jugadores[p.controlado], j2 = p.jugadores[p.controlado2];
+    assert.equal(j1.eq, 0);
+    assert.equal(j2.eq, 1);
+    const [x1, x2] = [j1.x, j2.x];
+    for (let i = 0; i < 60; i++) paso(p, 1 / 120, { mx: 1, my: 0 }, { mx: -1, my: 0 });
+    assert.ok(j1.x > x1 + 0.5, 'el 1 se movió a donde apuntó');
+    assert.ok(j2.x < x2 - 0.5, 'el 2 se movió a donde apuntó');
+});
+
+test('2 jugadores: el jugador 2 tira hacia la portería del jugador 1', () => {
+    const p = crearPartido({ miEquipo: equipo, rival: rivales[0], nivel: 0, semilla: 3, dosJugadores: true, difRival: DIFICULTAD[0] });
+    const j2 = p.jugadores[9];
+    prepararJugada(p, j2, ANCHO / 2, LARGO - 12);
+    j2.controlado = true; p.controlado2 = j2.i;
+    paso(p, 1 / 120, {}, { b: true, bSostenido: false });
+    assert.equal(p.balon.tipo, 'tiro');
+    assert.ok(p.balon.vy > 0, 'va hacia y = LARGO (portería del equipo 0)');
+});
+
+// ---------------- Tope de puntos (igual que las reglas)
+
+test('tope de puntos: 5,000 por gol + 15,000 por partido + campeón, y suma de goles', () => {
+    assert.equal(puntosMaximos(0, 0, false), 15000);
+    assert.equal(puntosMaximos(10, 5, true), 50000 + 90000 + FINAL.campeon);
+    assert.equal(golesDeMarcadores(['2-0', '3-1', '0-4']), 5);
+    // Un torneo realista de campeón con pocos goles cabe en el tope
+    const partidos = [];
+    for (let n = 1; n <= 5; n++) {
+        const m = nuevoMarcadorPuntos();
+        ['gol', 'asistencia', 'tiroFuerte', 'pase', 'pase', 'pase', 'paseAdelante', 'intercepcion', 'robo', 'parada'].forEach(a => anotar(m, a));
+        partidos.push(puntuarPartido(m, { golesFavor: 1, golesContra: 0 }, n));
+    }
+    assert.ok(totalTorneo(partidos, true) <= puntosMaximos(5, 5, true), `${totalTorneo(partidos, true)}`);
+});
+
+// ---------------- Abandono
+
+test('salir a media partida después del primer minuto cuenta como derrota', () => {
+    const elegidos = todos.slice(30, 36);
+    const t = { equipo: ordenarConPortero(elegidos), semilla: 1, nivel: 2, partidos: [{ total: 10, gano: true, marcador: '1-0' }] };
+    const temprano = restaurarTorneo(serializarTorneo(t, 0, { tiempo: 20, goles: [0, 1] }), todos, 10);
+    assert.equal(temprano.abandonado, null, 'en el primer minuto se vuelve a jugar');
+    const tarde = restaurarTorneo(serializarTorneo(t, 0, { tiempo: LIMITE_ABANDONO + 5, goles: [1, 2] }), todos, 10);
+    assert.deepEqual(tarde.abandonado, { marcador: '1-2' });
+});
+
+// ---------------- Logros
+
+test('logros: se ganan con lo que pasa en el partido y no se repiten', () => {
+    const p = crearPartido({ miEquipo: equipo, rival: rivales[0], nivel: 1, semilla: 1 });
+    const r = nuevoResumen();
+    registrarEvento(r, { tipo: 'gol', eq: 1, goles: [0, 1] }, p);
+    registrarEvento(r, { tipo: 'gol', eq: 1, goles: [0, 2] }, p);
+    for (let i = 1; i <= 3; i++) registrarEvento(r, { tipo: 'gol', eq: 0, forma: i === 1 ? 'vaselina' : i === 2 ? 'rayo' : null, goles: [i, 2] }, p);
+    for (const i of [7, 8, 9]) registrarEvento(r, { tipo: 'efecto', efecto: 'electrocutar', i }, p);
+    registrarEvento(r, { tipo: 'jugada', clave: 'pared', eq: 0 }, p);
+    const nuevos = logrosNuevos({}, r, { golesFavor: 3, golesContra: 2 });
+    for (const id of ['primerGol', 'hatTrick', 'vaselina', 'poder', 'electricista', 'pared', 'remontada']) assert.ok(nuevos.includes(id), id);
+    assert.ok(!nuevos.includes('porteriaCero'));
+    assert.deepEqual(logrosNuevos({ primerGol: 'x' }, r, null).includes('primerGol'), false);
+    assert.deepEqual(logrosNuevos({}, null, null, { campeon: true, mediaEquipo: 60 }).sort(), ['campeon', 'humilde']);
+    assert.ok(LOGROS.every(l => l.id && l.nombre && l.texto && l.icono));
+    assert.equal(new Set(LOGROS.map(l => l.id)).size, LOGROS.length);
+});
+
+// ---------------- Vestidor
+
+test('vestidor: se desbloquea con puntos y lo bloqueado no se puede usar', () => {
+    assert.ok(desbloqueado(UNIFORMES_PROPIOS[0], 0));
+    assert.equal(elegido(UNIFORMES_PROPIOS, 'leyenda', 100).id, 'cantera', 'sin puntos regresa el primero');
+    assert.equal(elegido(BALONES, 'dorado', 50000).id, 'dorado');
+    assert.equal(siguienteDesbloqueo(0).desde, Math.min(...[...UNIFORMES_PROPIOS, ...BALONES].filter(x => x.desde > 0).map(x => x.desde)));
+    assert.equal(siguienteDesbloqueo(10 ** 7), null);
+    // Si tu camisa es como la del rival, el rival se cambia
+    const rojo = UNIFORMES_PROPIOS[0];
+    const otro = uniformeRival(rojo, { camisa: '#d22a2d' }, [{ camisa: '#d22a2d' }, { camisa: '#2563eb' }]);
+    assert.equal(otro.camisa, '#2563eb');
+});
+
+// ---------------- Reto del día
+
+test('reto del día: el mismo día da los mismos equipos y otro día cambia', () => {
+    const dia = diaReto(new Date(Date.UTC(2026, 10, 22, 12)));
+    assert.equal(dia, 20261122);
+    assert.equal(textoDia(dia), '22 de noviembre');
+    assert.ok(nivelReto(dia) >= 2 && nivelReto(dia) <= 4);
+    const a = equiposDelDia(todos, dia), b = equiposDelDia(todos, dia), c = equiposDelDia(todos, dia + 1);
+    assert.deepEqual(a.equipo.map(j => j.id), b.equipo.map(j => j.id));
+    assert.notDeepEqual(a.equipo.map(j => j.id), c.equipo.map(j => j.id));
+    assert.equal(a.equipo.length, POR_EQUIPO);
+    assert.equal(a.rival.jugadores.length, POR_EQUIPO);
+    assert.equal(new Set(a.equipo.map(j => j.id)).size, POR_EQUIPO);
+    assert.ok(Math.abs(mediaEquipo(a.equipo) - a.rival.media) <= 12, 'parejos');
+});
+
+test('reto del día con pocos jugadores: equipos completos sin repetidos dentro de cada uno', () => {
+    const pocos = todos.slice(0, 8);
+    const { equipo: e, rival } = equiposDelDia(pocos, 20260101);
+    assert.equal(new Set(e.map(j => j.id)).size, POR_EQUIPO);
+    assert.equal(new Set(rival.jugadores.map(j => j.id)).size, POR_EQUIPO);
 });

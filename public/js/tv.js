@@ -1,5 +1,5 @@
 import { db, rtdb } from './firebase-config.js';
-import { collection, doc, onSnapshot, query, where } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
+import { collection, doc, getDoc, getDocs, onSnapshot, query, where, orderBy, limit } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 import { ref, onValue } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-database.js";
 import { obtenerIdSemana, diaDeHoy, iniciales, DIAS } from './public-index/utils.js';
 import { ESQUEMA } from './admin/comun/horarios.js';
@@ -12,6 +12,7 @@ import {
     eventosNuevos, eventosIniciales, textoEvento, agregarEventos, claveDePartido, faltasDe,
     goleadoresDelPartido, itemsMarquesina,
     PREVIA_MIN, REVISAR_VERSION_MS, previaDePartido, recordsDeTorneos, esHorarioNocturno, proximaApertura, firmaDeTexto,
+    copaParaTV, COPA_CADA_MS,
 } from './public-index/tv-pantalla.js';
 
 const { createApp, reactive, computed, onMounted, toRefs, watch } = Vue;
@@ -88,6 +89,7 @@ createApp({
             sonido: false,          // el navegador solo permite audio después de un toque o clic
             eligiendoCancha: false,
             patrocinadores: [],     // activos, en el orden del admin (publico/patrocinadores)
+            copa: null,             // Copa Cantera (el juego): { top, goleadores }, cada 2 horas
             logosRotos: {},         // id → true si su imagen no cargó
             otras: {},              // canchaId → marcador en vivo de las demás canchas
             linea: [],              // eventos del partido en vivo (línea de tiempo)
@@ -139,6 +141,25 @@ createApp({
             onSnapshot(doc(db, ...RUTA_PATROCINADORES), snap => {
                 state.patrocinadores = patrocinadoresActivos(patrocinadoresDe(snap.data()));
             }, e => console.error("Patrocinadores:", e));
+
+            // Copa Cantera (el juego): top 5 y goleadores cada 2 horas (5 a 7 lecturas, sin escuchar cambios)
+            const cargarCopa = async () => {
+                try {
+                    const [top, gol] = await Promise.all([
+                        getDocs(query(collection(db, 'juego_puntuaciones'), orderBy('puntos', 'desc'), limit(5))),
+                        getDoc(doc(db, 'juego', 'goleadores')),
+                    ]);
+                    const goles = gol.get('goles') || {};
+                    let nombres = {};
+                    if (Object.keys(goles).length) {
+                        const res = await getDoc(doc(db, 'resumen', 'jugadores'));
+                        nombres = Object.fromEntries(Object.entries(res.get('jugadores') || {}).map(([id, j]) => [id, j?.nombre]).filter(([, n]) => n));
+                    }
+                    state.copa = copaParaTV(top.docs.map(d => d.data()), goles, nombres);
+                } catch (e) { console.warn('Copa Cantera:', e); }
+            };
+            cargarCopa();
+            setInterval(cargarCopa, COPA_CADA_MS);
 
             const tic = () => {
                 state.ahora = Date.now();
@@ -480,7 +501,7 @@ createApp({
 
         const laminas = computed(() => laminasDeEspera({
             proximos: proximos.value, ultimos: ultimos.value, torneos: state.torneos,
-            patrocinadores: logosVisibles.value.length, previa: !!previa.value,
+            patrocinadores: logosVisibles.value.length, previa: !!previa.value, copa: !!state.copa,
         }));
         const lamina = computed(() => laminas.value[state.iLamina % laminas.value.length]);
         const torneoLamina = computed(() => state.torneos.find(t => t.id === lamina.value?.torneoId) || null);

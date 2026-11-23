@@ -2,7 +2,7 @@
 // Sin DOM: la pantalla (partida.js) dibuja `partido` y le pasa los controles en cada cuadro.
 // Pruebas en scripts/juego.test.mjs.
 import {
-    ANCHO, LARGO, ARCO, POSTE_IZQ, POSTE_DER, RADIO_BALON, RADIO_AREA, ALTO_ARCO, FORMACION,
+    ANCHO, LARGO, ARCO, POSTE_IZQ, POSTE_DER, RADIO_BALON, RADIO_AREA, ALTO_ARCO, formacionDe, formacionRival,
     aMetros, avance, centroArcoRival, cruceLinea, dentro, dist, distSegmento, enArea, entrePostes,
     limitar, normalizar, sentido, yArcoRival,
 } from './cancha.js';
@@ -11,7 +11,9 @@ import {
 } from './ia.js';
 import { azar, dificultadDe, endurecer, golEndurece } from './estadisticas.js';
 import { nuevoMarcadorPuntos, anotar, PUNTOS } from './puntos.js';
-import { PODERES, poderDe, nuevoEfecto, desvioInicial, aplicarEfecto } from './poderes.js';
+import {
+    PODERES, poderDe, nuevoEfecto, desvioInicial, aplicarEfecto, segundosEfecto,
+} from './poderes.js';
 
 /** Segundos de juego por partido y del gol de oro si terminan empatados. */
 export const DURACION = 120;
@@ -33,8 +35,14 @@ const DISTANCIA_TIRO_LIBRE = 20;  // falta a menos de esto de la portería rival
 /**
  * `autopiloto`: la máquina también juega por el participante (pruebas y demostración).
  * `difRival`: inteligencia del rival en vez de la del nivel (partido de práctica).
+ * `formaciones`: [la del participante, la del rival] (cancha.js → FORMACIONES); sin la del rival
+ * se usa la de su nivel.
+ * `dosJugadores`: el rival (equipo 1) también lo controla una persona (mismo teclado).
  */
-export function crearPartido({ miEquipo, rival, nivel, semilla = Date.now(), duracion = DURACION, autopiloto = false, difRival = null }) {
+export function crearPartido({
+    miEquipo, rival, nivel, semilla = Date.now(), duracion = DURACION, autopiloto = false, difRival = null,
+    formaciones = [], dosJugadores = false,
+}) {
     duracion = duracion || DURACION;
     const rnd = azar(semilla);
     const jugadores = [];
@@ -46,13 +54,16 @@ export function crearPartido({ miEquipo, rival, nivel, semilla = Date.now(), dur
         ruido: { x: 0, y: 0 }, desmarque: 0, recibir: 0, reaccion: 0, barrida: 0, carrera: 0,
         controlado: false, celebra: 0, poder: s.poder || poderDe(s.id), barridaResuelta: true, estirada: 0,
         ladoEstirada: 0, congelado: 0, energia: 1, amarillas: 0, fuera: 0, alHueco: 0, barrera: false,
-        tarjeta: null, cabeza: 0,
+        tarjeta: null, cabeza: 0, electrocutado: 0,
     }));
     agregar(0, miEquipo);
     agregar(1, rival.jugadores);
     const difBase = difRival || dificultadDe(nivel);
     const partido = {
         rnd, nivel, autopiloto, dif: [dificultadDe(0), difBase], difBase, refuerzo: 0,
+        humanos: [!autopiloto, !!dosJugadores],
+        formacion: [formaciones[0] || '2-1-2', formaciones[1] || formacionRival(nivel)],
+        controlado2: null, cargaTiro2: null, cargaPase2: null, sprint2: false, objetivoPase2: null,
         tiempo: 0, duracion, oro: false, fase: 'saque', faseT: 0, goles: [0, 0],
         jugadores, controlado: null, ultimoCambio: 0, cargaTiro: null, cargaPase: null, sprint: false,
         objetivoPase: null, tiroLibre: null, autorGol: null, golesPor: {},
@@ -69,11 +80,15 @@ export function crearPartido({ miEquipo, rival, nivel, semilla = Date.now(), dur
 }
 
 const difDe = (partido, j) => partido.dif[j.eq === 0 ? 0 : 1];
+/** Nombre del campo de cada equipo humano: `controlado`/`controlado2`, `cargaTiro`/`cargaTiro2`… */
+const K = (base, eq) => (eq ? `${base}2` : base);
+/** ¿A este jugador lo mueve una persona? (el controlado de un equipo humano) */
+export const esHumano = (partido, j) => !!j && j.controlado && partido.humanos[j.eq];
 const gauss = (rnd) => (rnd() + rnd() + rnd() - 1.5) * 2;
 const emitir = (partido, e) => partido.eventos.push(e);
 /** Aviso para el narrador (narrador.js): `clave` de la jugada, quién y de qué equipo. */
 const jugada = (partido, clave, j, extra = {}) => emitir(partido, {
-    tipo: 'jugada', clave, nombre: j?.nombre || '', eq: j?.eq ?? null, humano: !!j?.controlado && !partido.autopiloto, ...extra,
+    tipo: 'jugada', clave, nombre: j?.nombre || '', eq: j?.eq ?? null, humano: esHumano(partido, j), ...extra,
 });
 
 function velMax(partido, j) {
@@ -81,13 +96,13 @@ function velMax(partido, j) {
     if (j.rol === 'portero') v *= 0.85;
     if (partido.balon.dueno === j.i) v *= 0.9;
     v *= 0.84 + 0.16 * j.energia;                        // cansado corre menos
-    if (j.controlado && !partido.autopiloto && partido.sprint) v *= SPRINT;
+    if (esHumano(partido, j) && partido[K('sprint', j.eq)]) v *= SPRINT;
     else if (corriendoMaquina(partido, j)) v *= 1.08;
     return v;
 }
 
 /** La máquina "corre" (gasta energía) cuando va a toda velocidad por el balón. */
-const corriendoMaquina = (partido, j) => (!j.controlado || partido.autopiloto) && j.rol !== 'portero' && j.correr >= 1 && j.energia > 0.3;
+const corriendoMaquina = (partido, j) => !esHumano(partido, j) && j.rol !== 'portero' && j.correr >= 1 && j.energia > 0.3;
 
 /** Suma puntos al participante si la acción es de su equipo (0) y avisa a la pantalla. */
 function anotarEq(partido, eq, accion, pos) {
@@ -103,7 +118,7 @@ const banca = (j) => ({ x: ANCHO + 1.4, y: LARGO / 2 + (j.eq === 0 ? 3 : -3) + j
 /** Saque de centro para el equipo `eq`: todos a su mitad y el balón al medio. */
 export function saque(partido, eq) {
     for (const j of partido.jugadores) {
-        const f = FORMACION[j.slot];
+        const f = formacionDe(partido, j);
         const p = j.fuera > 0 ? banca(j) : aMetros(j.eq, f.x, Math.min(f.y, 0.4));
         j.x = p.x; j.y = p.y; j.vx = j.vy = 0; j.objetivo = { ...p };
         j.aturdido = j.enfriamiento = j.recibir = j.celebra = j.estirada = j.barrida = j.congelado = j.alHueco = 0;
@@ -116,46 +131,50 @@ export function saque(partido, eq) {
     const b = partido.balon;
     Object.assign(b, { x: ANCHO / 2, y: LARGO / 2, z: 0, vx: 0, vy: 0, vz: 0, tipo: null, fuego: false, efecto: null, intentos: new Set() });
     darBalon(partido, saca);
-    partido.cargaTiro = partido.cargaPase = null;
+    partido.cargaTiro = partido.cargaPase = partido.cargaTiro2 = partido.cargaPase2 = null;
     partido.tiroLibre = null;
     partido.autorGol = null;
     partido.fase = 'saque';
     partido.faseT = 1.1;
-    elegirControlado(partido, true);
+    elegirControlado(partido, true, 0);
+    if (partido.humanos[1]) elegirControlado(partido, true, 1);
 }
 
 function darBalon(partido, j) {
     const b = partido.balon;
     b.dueno = j.i; b.ultimo = j.i; b.tipo = null; b.fuego = false; b.efecto = null; b.z = 0; b.vz = 0;
-    b.hueco = false; b.centro = false; b.meta = null;
+    b.hueco = false; b.centro = false; b.meta = null; b.pared = null;
     j.conBalon = 0;
     j.alHueco = 0;
-    if (j.eq === 0 && j.rol !== 'portero') cambiarControl(partido, j);
+    if ((j.eq === 0 || partido.humanos[j.eq]) && j.rol !== 'portero') cambiarControl(partido, j);
 }
 
 function cambiarControl(partido, j) {
-    for (const o of partido.jugadores) o.controlado = false;
+    for (const o of partido.jugadores) if (o.eq === j.eq) o.controlado = false;
     j.controlado = true;
-    partido.controlado = j.i;
-    partido.ultimoCambio = partido.tiempo;
+    partido[K('controlado', j.eq)] = j.i;
+    partido[K('ultimoCambio', j.eq)] = partido.tiempo;
 }
 
-/** Elige a quién controla el participante: el que trae el balón o el más cercano a él. */
-function elegirControlado(partido, forzar = false) {
+/** Elige a quién controla el equipo `eq`: el que trae el balón o el más cercano a él. */
+function elegirControlado(partido, forzar = false, eq = 0) {
     const b = partido.balon;
     const dueno = b.dueno !== null ? partido.jugadores[b.dueno] : null;
-    if (dueno && dueno.eq === 0 && dueno.rol !== 'portero') {
-        if (partido.controlado !== dueno.i) cambiarControl(partido, dueno);
+    const clave = K('controlado', eq);
+    if (dueno && dueno.eq === eq && dueno.rol !== 'portero') {
+        if (partido[clave] !== dueno.i) cambiarControl(partido, dueno);
         return;
     }
-    const mios = enCancha(partido).filter(j => j.eq === 0 && j.rol !== 'portero');
-    if (!mios.length) return;
-    const actual = partido.jugadores[partido.controlado];
-    if (actual && actual.fuera > 0) forzar = true;
+    const enPie = enCancha(partido).filter(j => j.eq === eq && j.rol !== 'portero');
+    if (!enPie.length) return;
+    // Los electrocutados no se pueden mover: mejor controlar a otro
+    const mios = enPie.filter(j => !(j.electrocutado > 0)).length ? enPie.filter(j => !(j.electrocutado > 0)) : enPie;
+    const actual = partido.jugadores[partido[clave]];
+    if (actual && (actual.fuera > 0 || (actual.electrocutado > 0 && b.dueno !== actual.i))) forzar = true;
     // Mientras viaja un pase propio, el control ya es del que va a recibir.
-    if (!forzar && b.tipo === 'pase' && partido.jugadores[b.origen]?.eq === 0) return;
+    if (!forzar && b.tipo === 'pase' && partido.jugadores[b.origen]?.eq === eq) return;
     const cercano = mios.reduce((m, j) => (dist(j, b) < dist(m, b) ? j : m));
-    if (forzar || !actual || (cercano !== actual && dist(cercano, b) + 2.5 < dist(actual, b) && partido.tiempo - partido.ultimoCambio > 0.45)) {
+    if (forzar || !actual || (cercano !== actual && dist(cercano, b) + 2.5 < dist(actual, b) && partido.tiempo - (partido[K('ultimoCambio', eq)] || 0) > 0.45)) {
         cambiarControl(partido, cercano);
     }
 }
@@ -165,13 +184,13 @@ function elegirControlado(partido, forzar = false) {
  * entrada = { mx, my (dirección en metros de cancha, -1..1), a, b (recién presionados), aSostenido,
  *             aSuelto, bSostenido, bSuelto, correr (botón de correr sostenido) }
  */
-export function paso(partido, dt, entrada = {}) {
+export function paso(partido, dt, entrada = {}, entrada2 = {}) {
     dt = Math.min(dt, 0.05);
     if (partido.fase === 'fin') return;
-    if (partido.fase === 'tiroLibre') return pasoTiroLibre(partido, dt, entrada);
+    if (partido.fase === 'tiroLibre') return pasoTiroLibre(partido, dt, entrada, entrada2);
     if (partido.fase !== 'juego') {
         partido.faseT -= dt;
-        partido.sprint = false;
+        partido.sprint = partido.sprint2 = false;
         moverJugadores(partido, dt, {}, true);
         moverBalon(partido, dt, true);
         if (partido.faseT > 0) return;
@@ -194,30 +213,32 @@ export function paso(partido, dt, entrada = {}) {
     }
     if (partido.oro && partido.tiempo >= partido.duracion + DURACION_ORO) return finalizar(partido);
 
-    elegirControlado(partido);
-    if (!partido.autopiloto) controlesParticipante(partido, dt, entrada);
+    elegirControlado(partido, false, 0);
+    if (partido.humanos[1]) elegirControlado(partido, false, 1);
+    if (!partido.autopiloto) controlesParticipante(partido, dt, entrada, false, 0);
     else partido.sprint = false;
+    if (partido.humanos[1]) controlesParticipante(partido, dt, entrada2, false, 1);
     pensar(partido, dt);
-    moverJugadores(partido, dt, entrada, false);
+    moverJugadores(partido, dt, entrada, false, entrada2);
     moverBalon(partido, dt, false);
     const conBalon = equipoConBalon(partido);
     if (conBalon !== null) partido.stats.posesion[conBalon] += dt;
 }
 
 /** Tiro libre: todos quietos (barrera incluida) hasta que el que cobra tira o pasa. */
-function pasoTiroLibre(partido, dt, entrada) {
+function pasoTiroLibre(partido, dt, entrada, entrada2 = {}) {
     const tl = partido.tiroLibre;
     const j = partido.jugadores[tl.de];
     partido.faseT -= dt;
-    partido.sprint = false;
+    partido.sprint = partido.sprint2 = false;
     moverJugadores(partido, dt, {}, true);
     moverBalon(partido, dt, true);
     if (partido.faseT > 0) return;
     const b = partido.balon;
-    if (j.eq === 0 && !partido.autopiloto) {
+    if (partido.humanos[j.eq]) {
         // El participante apunta y cobra con los mismos botones (o se cobra solo a los 8 s)
-        if (partido.controlado !== j.i) cambiarControl(partido, j);
-        controlesParticipante(partido, dt, entrada, true);
+        if (partido[K('controlado', j.eq)] !== j.i) cambiarControl(partido, j);
+        controlesParticipante(partido, dt, j.eq === 0 ? entrada : entrada2, true, j.eq);
         if (b.dueno === j.i && partido.faseT < -8) ejecutarTiro(partido, j, apuntarTiro(partido, j), 0.85);
     } else {
         const c = centroArcoRival(j.eq);
@@ -234,66 +255,73 @@ function pasoTiroLibre(partido, dt, entrada) {
     if (b.dueno !== j.i) {
         partido.fase = 'juego';
         partido.tiroLibre = null;
-        partido.cargaTiro = partido.cargaPase = null;
+        partido.cargaTiro = partido.cargaPase = partido.cargaTiro2 = partido.cargaPase2 = null;
         for (const o of partido.jugadores) o.barrera = false;
     }
 }
 
-function controlesParticipante(partido, dt, e, cobro = false) {
-    const j = partido.jugadores[partido.controlado];
+function controlesParticipante(partido, dt, e, cobro = false, eq = 0) {
+    const j = partido.jugadores[partido[K('controlado', eq)]];
     if (!j) return;
     const b = partido.balon;
     const dir = (e.mx || e.my) ? normalizar(e.mx || 0, e.my || 0) : null;
     const moviendo = Math.hypot(e.mx || 0, e.my || 0) > 0.12;
-    partido.sprint = !cobro && !!e.correr && moviendo && j.energia > 0.05;
+    const kTiro = K('cargaTiro', eq), kPase = K('cargaPase', eq);
+    partido[K('sprint', eq)] = !cobro && !!e.correr && moviendo && j.energia > 0.05;
 
     if (b.dueno === j.i) {
         const objetivo = mejorPase(partido, j, dir || j.dir);
-        partido.objetivoPase = objetivo ? objetivo.i : null;
+        partido[K('objetivoPase', eq)] = objetivo ? objetivo.i : null;
         // Pase: toque = al pie; mantener = al hueco (adelante del compañero)
-        if (e.a && partido.cargaPase === null) { partido.cargaPase = 0; partido.cargaTiro = null; }
-        if (partido.cargaPase !== null) {
-            partido.cargaPase += dt;
-            if (e.aSuelto || !e.aSostenido || partido.cargaPase >= 0.6) {
-                const hueco = partido.cargaPase >= PASE_HUECO;
+        if (e.a && partido[kPase] === null) { partido[kPase] = 0; partido[kTiro] = null; }
+        if (partido[kPase] !== null) {
+            partido[kPase] += dt;
+            if (e.aSuelto || !e.aSostenido || partido[kPase] >= 0.6) {
+                const hueco = partido[kPase] >= PASE_HUECO;
                 const c = mejorPase(partido, j, dir || j.dir);
-                partido.cargaPase = null;
+                partido[kPase] = null;
                 if (c) {
                     if (hueco) ejecutarPaseHueco(partido, j, c, dir);
                     else ejecutarPase(partido, j, c);
                 }
-                return;
             }
             return;
         }
-        if (e.b) partido.cargaTiro = 0;
-        if (partido.cargaTiro !== null) {
-            partido.cargaTiro += dt;
-            if (e.bSuelto || !e.bSostenido || partido.cargaTiro >= CARGA_MAXIMA) {
-                const potencia = 0.3 + 0.7 * Math.min(1, partido.cargaTiro / CARGA_MAXIMA);
-                const c = centroArcoRival(0);
+        if (e.b) partido[kTiro] = 0;
+        if (partido[kTiro] !== null) {
+            partido[kTiro] += dt;
+            if (e.bSuelto || !e.bSostenido || partido[kTiro] >= CARGA_MAXIMA) {
+                const potencia = 0.3 + 0.7 * Math.min(1, partido[kTiro] / CARGA_MAXIMA);
+                const c = centroArcoRival(j.eq);
                 const lado = e.mx || 0;
                 const x = Math.abs(lado) > 0.25 ? c.x + Math.sign(lado) * (ARCO / 2 - 0.6) : (apuntarTiro(partido, j) + c.x) / 2;
                 // Joystick hacia atrás (hacia tu portería) = vaselina por encima del portero
-                if ((e.my || 0) * sentido(0) < -0.5) ejecutarVaselina(partido, j, Math.abs(lado) > 0.25 ? x : c.x);
+                if ((e.my || 0) * sentido(j.eq) < -0.5) ejecutarVaselina(partido, j, Math.abs(lado) > 0.25 ? x : c.x);
                 else ejecutarTiro(partido, j, x, potencia);
-                partido.cargaTiro = null;
+                partido[kTiro] = null;
             }
         }
         return;
     }
-    partido.objetivoPase = null;
-    partido.cargaTiro = partido.cargaPase = null;
+    partido[K('objetivoPase', eq)] = null;
+    partido[kTiro] = partido[kPase] = null;
     if (cobro) return;
     if (e.a) {
-        // Cambiar al compañero más cercano al balón
-        const otro = enCancha(partido).filter(o => o.eq === 0 && o.rol !== 'portero' && o !== j)
-            .reduce((m, o) => (!m || dist(o, b) < dist(m, b) ? o : m), null);
-        if (otro) cambiarControl(partido, otro);
+        // Pared: si tu pase va en camino y vuelves a tocar Pase, el que recibe te la regresa al hueco
+        const origen = b.tipo === 'pase' && b.dueno === null ? partido.jugadores[b.origen] : null;
+        if (origen && origen.eq === j.eq && origen !== j && b.deHumano && b.destino === j.i && partido.tiempo - (b.t0 ?? -9) < 0.7 && b.pared == null) {
+            b.pared = origen.i;
+            jugada(partido, 'paredPedida', origen);
+        } else {
+            // Cambiar al compañero más cercano al balón
+            const otro = enCancha(partido).filter(o => o.eq === j.eq && o.rol !== 'portero' && o !== j && !(o.electrocutado > 0))
+                .reduce((m, o) => (!m || dist(o, b) < dist(m, b) ? o : m), null);
+            if (otro) cambiarControl(partido, otro);
+        }
     }
     if (e.b && j.enfriamientoEntrada <= 0 && j.aturdido <= 0) {
         const dueno = b.dueno !== null ? partido.jugadores[b.dueno] : null;
-        if (dueno && dueno.eq !== 0 && dist(j, dueno) < 1.6 && !(dueno.rol === 'portero' && enArea(dueno.eq, dueno))) {
+        if (dueno && dueno.eq !== j.eq && dist(j, dueno) < 1.6 && !(dueno.rol === 'portero' && enArea(dueno.eq, dueno))) {
             intentarEntrada(partido, j, dueno, 0.08);
         } else {
             // Barrida: se lanza hacia donde apunta (o hacia el balón) y quita si alcanza al rival
@@ -309,7 +337,7 @@ function pensar(partido, dt) {
     for (const j of partido.jugadores) {
         if (j.fuera > 0) continue;
         j.desmarque = Math.max(0, j.desmarque - dt);
-        if (j.controlado && !partido.autopiloto) continue;
+        if (esHumano(partido, j)) continue;
         if (j.alHueco > 0 && b.tipo === 'pase' && b.destino === j.i && b.meta) {
             // Corre al hueco a donde va el balón
             j.objetivo = { x: b.meta.x, y: b.meta.y };
@@ -415,12 +443,12 @@ export function ejecutarPase(partido, j, c) {
     Object.assign(b, {
         dueno: null, ultimo: j.i, tipo: 'pase', origen: j.i, destino: c.i, desde: { x: j.x, y: j.y },
         vx: Math.cos(base) * vel, vy: Math.sin(base) * vel, vz, intentos: new Set(), fuego: false,
-        hueco: false, centro, meta: null, deHumano: j.controlado && !partido.autopiloto,
+        hueco: false, centro, meta: null, deHumano: esHumano(partido, j), t0: partido.tiempo, pared: null,
     });
     j.enfriamiento = 0.3;
     c.recibir = 3;
     c.vx = c.vy = 0;
-    if (j.eq === 0) cambiarControl(partido, c);
+    if (j.eq === 0 || partido.humanos[j.eq]) cambiarControl(partido, c);
     if (centro) jugada(partido, 'centro', j);
     emitir(partido, { tipo: 'sonido', nombre: 'pase' });
 }
@@ -439,12 +467,12 @@ export function ejecutarPaseHueco(partido, j, c, direccion = null) {
     Object.assign(b, {
         dueno: null, ultimo: j.i, tipo: 'pase', origen: j.i, destino: c.i, desde: { x: j.x, y: j.y },
         vx: Math.cos(base) * vel, vy: Math.sin(base) * vel, vz: 0, intentos: new Set(), fuego: false,
-        hueco: true, centro: false, meta, deHumano: j.controlado && !partido.autopiloto,
+        hueco: true, centro: false, meta, deHumano: esHumano(partido, j), t0: partido.tiempo, pared: null,
     });
     j.enfriamiento = 0.3;
     c.recibir = 0;
     c.alHueco = 2.5;
-    if (j.eq === 0) cambiarControl(partido, c);
+    if (j.eq === 0 || partido.humanos[j.eq]) cambiarControl(partido, c);
     emitir(partido, { tipo: 'sonido', nombre: 'pase' });
 }
 
@@ -465,7 +493,7 @@ export function ejecutarTiro(partido, j, xMeta, potencia, { cabeza = false } = {
     const libre = partido.fase === 'tiroLibre';
     Object.assign(b, {
         dueno: null, ultimo: j.i, tipo: 'tiro', vx: v.x, vy: v.y, vz: cabeza ? -1 : 2 + potencia * 3.5, intentos: new Set(),
-        fuego: poder === 'fuego', efecto, hueco: false, centro: false, meta: null,
+        fuego: poder === 'fuego', efecto, hueco: false, centro: false, meta: null, golpeados: new Set(),
     });
     if (!cabeza) b.z = 0;
     const cruce = simularCruce(b, c.y);
@@ -482,10 +510,13 @@ export function ejecutarTiro(partido, j, xMeta, potencia, { cabeza = false } = {
         // Congela a los rivales que estén cerca de la línea del tiro
         for (const o of partido.jugadores) {
             if (o.eq === j.eq || o.rol === 'portero' || o.fuera > 0) continue;
-            if (distSegmento(o, j, { x: cruce ?? xMeta, y: c.y }).d < 3) { o.congelado = 1.2; o.aturdido = Math.max(o.aturdido, 1.2); }
+            if (distSegmento(o, j, { x: cruce ?? xMeta, y: c.y }).d < 3) {
+                const segundos = segundosEfecto(partido.rnd());
+                o.congelado = segundos; o.aturdido = Math.max(o.aturdido, segundos);
+            }
         }
     }
-    if (poder) emitir(partido, { tipo: 'poder', poder, eq: j.eq, nombre: j.nombre });
+    if (poder) emitir(partido, { tipo: 'poder', poder, eq: j.eq, nombre: j.nombre, x: j.x, y: j.y });
     jugada(partido, cabeza ? 'cabezazo' : 'tiro', j);
     if (!cabeza && potencia >= 0.8 && !poder) emitir(partido, { tipo: 'polvo', x: j.x, y: j.y });
     emitir(partido, { tipo: 'sonido', nombre: poder ? 'tiroFuego' : 'tiro' });
@@ -591,7 +622,7 @@ function tarjeta(partido, d, gravedad) {
         const p = banca(d);
         d.x = p.x; d.y = p.y; d.vx = d.vy = 0;
         d.barrida = d.estirada = 0; d.recibir = d.alHueco = 0;
-        if (d.controlado) elegirControlado(partido, true);
+        if (d.controlado) elegirControlado(partido, true, d.eq);
         return 'roja';
     }
     d.tarjeta = { color: 'amarilla', t: 2.2 };
@@ -667,16 +698,16 @@ export function prepararTiroLibre(partido, o, eqDefensa = 1 - o.eq, t = null) {
     const b = partido.balon;
     b.x = pos.x + hacia.x * 0.65; b.y = pos.y + hacia.y * 0.65; b.vx = b.vy = 0;
     partido.tiroLibre = { de: o.i, eq: o.eq, x: pos.x, y: pos.y, lado };
-    partido.cargaTiro = partido.cargaPase = null;
+    partido.cargaTiro = partido.cargaPase = partido.cargaTiro2 = partido.cargaPase2 = null;
     partido.fase = 'tiroLibre';
     partido.faseT = t ? 1.9 : 1.3;
-    if (o.eq === 0) cambiarControl(partido, o);
+    if (o.eq === 0 || partido.humanos[o.eq]) cambiarControl(partido, o);
     const textoTarjeta = t === 'roja' ? ' · ¡Roja!' : t === 'amarilla' ? ' · Amarilla' : '';
     emitir(partido, { tipo: 'texto', texto: `Tiro libre${o.eq === 0 ? ' a tu favor' : ''}${textoTarjeta}` });
     jugada(partido, 'tiroLibre', o);
 }
 
-function moverJugadores(partido, dt, e, pausa) {
+function moverJugadores(partido, dt, e1, pausa, e2 = {}) {
     const b = partido.balon;
     for (const j of partido.jugadores) {
         if (j.tarjeta) { j.tarjeta.t -= dt; if (j.tarjeta.t <= 0) j.tarjeta = null; }
@@ -698,6 +729,11 @@ function moverJugadores(partido, dt, e, pausa) {
         j.enfriamientoEntrada = Math.max(0, j.enfriamientoEntrada - dt);
         j.aturdido = Math.max(0, j.aturdido - dt);
         j.congelado = Math.max(0, j.congelado - dt);
+        if (j.electrocutado > 0) {
+            // Electrocutado: no se mueve hasta que se le pase (sigue aunque haya saque)
+            j.electrocutado = Math.max(0, j.electrocutado - dt);
+            if (j.electrocutado > 0) { j.aturdido = Math.max(j.aturdido, 0.05); j.vx *= 0.8; j.vy *= 0.8; }
+        }
         j.entrando = Math.max(0, (j.entrando || 0) - dt);
         j.alHueco = Math.max(0, j.alHueco - dt);
         j.cabeza = Math.max(0, j.cabeza - dt);
@@ -721,7 +757,8 @@ function moverJugadores(partido, dt, e, pausa) {
             if (partido.fase === 'gol' && j.celebra > 0) ({ dx, dy } = festejo(partido, j));
         } else if (j.aturdido > 0 || j.recibir > 0) {
             // quieto (caído, congelado o esperando el pase)
-        } else if (j.controlado && !partido.autopiloto) {
+        } else if (esHumano(partido, j)) {
+            const e = j.eq === 0 ? e1 : e2;
             const m = Math.min(1, Math.hypot(e.mx || 0, e.my || 0));
             if (m > 0.12) {
                 const d = normalizar(e.mx, e.my);
@@ -756,9 +793,10 @@ function moverJugadores(partido, dt, e, pausa) {
         if (rapidez > 0.6) j.dir = { x: j.vx / rapidez, y: j.vy / rapidez };
         j.carrera += rapidez * dt;
         // Energía: correr la gasta (menos a los rápidos) y se recupera sola
-        const sprintando = !pausa && rapidez > 2 && ((j.controlado && !partido.autopiloto && partido.sprint) || corriendoMaquina(partido, j));
+        const humano = esHumano(partido, j);
+        const sprintando = !pausa && rapidez > 2 && ((humano && partido[K('sprint', j.eq)]) || corriendoMaquina(partido, j));
         if (sprintando) {
-            const gasto = j.controlado && !partido.autopiloto ? GASTO : GASTO * 0.45;
+            const gasto = humano ? GASTO : GASTO * 0.45;
             j.energia = Math.max(0, j.energia - gasto * dt * (1.25 - j.s.velocidad / 400));
         } else {
             j.energia = Math.min(1, j.energia + RECUPERA * dt * (pausa ? 1.5 : 1));
@@ -871,7 +909,7 @@ function moverBalon(partido, dt, pausa) {
     }
     if (pausa) return;
 
-    if (b.tipo === 'tiro') revisarAtajada(partido);
+    if (b.tipo === 'tiro') { atravesar(partido); revisarAtajada(partido); }
     if (b.dueno === null) revisarControl(partido, rapidez);
     if (b.tipo && rapidez < (b.hueco ? 2.5 : 5)) b.tipo = null;
 }
@@ -880,6 +918,54 @@ function rebote(partido) {
     const b = partido.balon;
     if (b.tipo === 'pase') b.tipo = null;
     b.centro = false;
+}
+
+/**
+ * El poder del tiro le pega a un rival: el Congelador lo congela y el Rayo lo electrocuta de 1 a 5 s
+ * (al azar), y el Balón gigante lo tumba. Avisa a la pantalla para los efectos.
+ */
+export function golpearConPoder(partido, j, poder) {
+    if (poder === 'hielo') {
+        const segundos = segundosEfecto(partido.rnd());
+        j.congelado = Math.max(j.congelado, segundos);
+        j.aturdido = Math.max(j.aturdido, segundos);
+        emitir(partido, { tipo: 'efecto', efecto: 'congelar', i: j.i, x: j.x, y: j.y });
+        jugada(partido, 'congelado', j);
+    } else if (poder === 'rayo') {
+        const segundos = segundosEfecto(partido.rnd());
+        j.electrocutado = Math.max(j.electrocutado || 0, segundos);
+        j.aturdido = Math.max(j.aturdido, 0.1);
+        j.barrida = 0; j.estirada = 0; j.recibir = 0; j.alHueco = 0;
+        emitir(partido, { tipo: 'efecto', efecto: 'electrocutar', i: j.i, x: j.x, y: j.y, segundos });
+        emitir(partido, { tipo: 'sonido', nombre: 'rayo' });
+        jugada(partido, 'electrocutado', j, { segundos: Math.round(segundos) });
+    } else if (poder === 'gigante') {
+        const b = partido.balon;
+        const d = normalizar(b.vx, b.vy);
+        j.aturdido = Math.max(j.aturdido, 1.3);
+        j.estirada = 0; j.barrida = 0;
+        j.vx = d.x * 7; j.vy = d.y * 7;
+        emitir(partido, { tipo: 'efecto', efecto: 'aplastar', i: j.i, x: j.x, y: j.y });
+        emitir(partido, { tipo: 'sonido', nombre: 'atajada' });
+        jugada(partido, 'aplastado', j);
+    } else return false;
+    return true;
+}
+
+/** Rayo y Balón gigante atraviesan a los jugadores de campo que tocan (y los electrocutan o tumban). */
+function atravesar(partido) {
+    const b = partido.balon;
+    const t = b.tiro;
+    if (!t || (t.poder !== 'rayo' && t.poder !== 'gigante') || b.z > 1.9) return;
+    const radio = t.poder === 'gigante' ? 1.4 : 0.9;
+    if (!b.golpeados) b.golpeados = new Set();
+    for (const j of enCancha(partido)) {
+        if (j.eq === t.eq || j.rol === 'portero' || b.golpeados.has(j.i) || dist(j, b) > radio) continue;
+        b.golpeados.add(j.i);
+        b.intentos.add(j.i);
+        golpearConPoder(partido, j, t.poder);
+        if (t.poder === 'gigante') { b.vx *= 0.92; b.vy *= 0.92; }
+    }
 }
 
 function revisarAtajada(partido) {
@@ -905,9 +991,11 @@ function revisarAtajada(partido) {
     anotarEq(partido, g.eq, 'parada', g);
     emitir(partido, { tipo: 'sonido', nombre: 'atajada' });
     jugada(partido, 'atajada', g, { tirador: tirador.nombre });
-    if (t.poder === 'canon') {
-        // El cañonazo lo tumba y el balón sale rebotado
-        g.aturdido = 0.9;
+    if (t.poder === 'canon' || t.poder === 'hielo' || t.poder === 'rayo' || t.poder === 'gigante') {
+        // El cañonazo y el gigante lo tumban, el congelador lo congela y el rayo lo electrocuta:
+        // el balón sale rebotado
+        if (t.poder === 'canon') g.aturdido = 0.9;
+        else golpearConPoder(partido, g, t.poder);
         b.vx = -b.vx * 0.55 + (partido.rnd() - 0.5) * 6;
         b.vy = -b.vy * 0.55;
         b.vz = 4;
@@ -988,10 +1076,12 @@ function revisarControl(partido, rapidez) {
                 const a = Math.atan2(b.vy, b.vx) + Math.PI + gauss(partido.rnd) * 0.9;
                 const v = rapidez * 0.35;
                 b.vx = Math.cos(a) * v; b.vy = Math.sin(a) * v; b.vz = 2;
+                const poder = b.tiro.poder;
                 b.tipo = null; b.fuego = false; b.ultimo = j.i;
                 anotarEq(partido, j.eq, 'intercepcion', j);
                 emitir(partido, { tipo: 'sonido', nombre: 'robo' });
                 jugada(partido, j.barrera ? 'barrera' : 'bloqueo', j);
+                if (poder === 'hielo') golpearConPoder(partido, j, 'hielo');
                 return;
             }
             continue;
@@ -1022,8 +1112,16 @@ function tomar(partido, j) {
     } else if (j.rol === 'portero' && enArea(j.eq, j) && presionEn(partido, j.eq, j) < 4) {
         anotarEq(partido, j.eq, 'despeje', j);
     }
+    const pared = b.tipo === 'pase' && b.pared != null && b.destino === j.i ? partido.jugadores[b.pared] : null;
     darBalon(partido, j);
     j.recibir = 0;
+    if (pared && !(pared.fuera > 0)) {
+        // Pared (1-2): se la regresa de primera al hueco, adelante del que la pidió
+        j.enfriamiento = 0;
+        ejecutarPaseHueco(partido, j, pared, { x: 0, y: sentido(j.eq) });
+        jugada(partido, 'pared', j, { receptor: pared.nombre });
+        anotarEq(partido, j.eq, 'pared', j);
+    }
 }
 
 function paseCompleto(partido, o, r, desde, hueco = false, humano = false) {
@@ -1089,9 +1187,9 @@ function gol(partido, eq) {
         if (j.celebra && j !== autor) { const a = partido.rnd() * Math.PI * 2; j.vx = Math.cos(a) * 3; j.vy = Math.sin(a) * 3; }
     }
     b.dueno = null; b.tipo = null; b.fuego = false; b.efecto = null; b.centro = false; b.hueco = false;
-    partido.cargaTiro = partido.cargaPase = null;
-    partido.objetivoPase = null;
-    partido.sprint = false;
+    partido.cargaTiro = partido.cargaPase = partido.cargaTiro2 = partido.cargaPase2 = null;
+    partido.objetivoPase = partido.objetivoPase2 = null;
+    partido.sprint = partido.sprint2 = false;
     partido.fase = 'gol';
     partido.faseT = FESTEJO;
     emitir(partido, { tipo: 'gol', eq, autor: autor ? autor.nombre : '', autogol, forma, goles: [...partido.goles] });

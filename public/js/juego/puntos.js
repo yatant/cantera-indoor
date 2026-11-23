@@ -19,6 +19,7 @@ export const PUNTOS = {
     paseLargo: 25,             // extra si el pase recorrió más de 16 m
     paseFiltrado: 50,          // extra si el pase pasó entre rivales y el compañero recibió solo
     paseHueco: 40,             // extra si el pase al hueco llegó a un compañero
+    pared: 60,                 // pared (1-2): el que recibe la regresa de primera
     paseCortado: -20,          // el rival interceptó el pase
     intercepcion: 120,         // cortar un pase del rival
     robo: 100,                 // quitar el balón con una entrada limpia
@@ -51,7 +52,7 @@ export const FINAL = {
 export const ETIQUETAS = {
     gol: 'Gol', asistencia: 'Asistencia', tiroPuerta: 'Tiro a puerta', tiroPoste: 'Al poste',
     tiroFuerte: 'Tiro potente', tiroLejano: 'Tiro de lejos', pase: 'Pase', paseAdelante: 'Pase adelante',
-    paseLargo: 'Pase largo', paseFiltrado: 'Pase filtrado', paseHueco: 'Pase al hueco', paseCortado: 'Pase cortado',
+    paseLargo: 'Pase largo', paseFiltrado: 'Pase filtrado', paseHueco: 'Pase al hueco', pared: 'Pared', paseCortado: 'Pase cortado',
     intercepcion: 'Intercepción', robo: 'Robo de balón', parada: 'Atajada', despeje: 'Despeje',
     falta: 'Falta', golRecibido: 'Gol recibido', golCabeza: 'Gol de cabeza', golVaselina: 'Gol de vaselina',
     golTiroLibre: 'Gol de tiro libre', amarilla: 'Tarjeta amarilla', roja: 'Tarjeta roja', penalGol: 'Penal anotado', penalParado: 'Penal atajado',
@@ -121,6 +122,17 @@ export function totalTorneo(partidos, campeon) {
 
 /** Máximo que aceptan las reglas de Firestore (ver juego_puntuaciones en firestore.rules). */
 export const PUNTOS_MAXIMOS = 500000;
+
+/**
+ * Tope de puntos según los goles anotados y los partidos ganados (el mismo que revisan las reglas
+ * de Firestore): 5,000 por gol, 15,000 por partido jugado y el bono de campeón.
+ */
+export function puntosMaximos(goles, ganados, campeon) {
+    return Math.min(PUNTOS_MAXIMOS, goles * 5000 + (ganados + 1) * 15000 + (campeon ? FINAL.campeon : 0));
+}
+
+/** Goles a favor de una lista de marcadores "gf-gc". */
+export const golesDeMarcadores = (marcadores) => marcadores.reduce((t, m) => t + (Number(String(m).split('-')[0]) || 0), 0);
 
 /** ¿La puntuación entra en el top 10? (lista ordenada de mayor a menor). */
 export function entraEnTop(puntos, top, lugares = 10) {

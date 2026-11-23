@@ -6,7 +6,7 @@ import {
     minutosPara, textoCuentaRegresiva, tablaConMovimiento, figurasDeTorneo, laminasDeEspera, torneoPorNombre,
     eventosNuevos, eventosIniciales, textoEvento, agregarEventos, goleadoresDelPartido, itemsMarquesina,
     claveDePartido, MAX_EVENTOS, DURACION_CORTA_MS,
-    previaDePartido, recordsDeTorneos, esHorarioNocturno, proximaApertura, firmaDeTexto,
+    previaDePartido, recordsDeTorneos, esHorarioNocturno, proximaApertura, firmaDeTexto, copaParaTV,
 } from '../public/js/public-index/tv-pantalla.js';
 
 const j = (nombre, extra = {}) => ({ nombre, ...extra });
@@ -194,4 +194,16 @@ test('modo nocturno fuera del horario de la cancha', () => {
 test('la firma cambia si cambia el archivo', () => {
     assert.equal(firmaDeTexto('abc'), firmaDeTexto('abc'));
     assert.notEqual(firmaDeTexto('abc'), firmaDeTexto('abd'));
+});
+
+test('Copa Cantera en la TV: top 5 y goleadores con nombre; sin datos no hay lámina', () => {
+    assert.equal(copaParaTV([], {}, {}), null);
+    const top = Array.from({ length: 7 }, (_, i) => ({ nombre: `N${i}`, puntos: 1000 - i, campeon: i === 0 }));
+    const c = copaParaTV(top, { a: 3, b: 9, c: 1, x: 50 }, { a: 'Ana', b: 'Beto', c: 'Caro' });
+    assert.equal(c.top.length, 5);
+    assert.equal(c.top[0].campeon, true);
+    assert.deepEqual(c.goleadores.map(g => g.nombre), ['Beto', 'Ana', 'Caro'], 'sin nombre no sale');
+    const l = laminasDeEspera({ copa: true, patrocinadores: 1 });
+    assert.ok(l.findIndex(x => x.tipo === 'copa') < l.findIndex(x => x.tipo === 'patrocinador'));
+    assert.ok(!laminasDeEspera({}).some(x => x.tipo === 'copa'));
 });

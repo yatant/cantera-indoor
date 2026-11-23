@@ -861,6 +861,7 @@
         <h3>Copa Cantera (juego)</h3>
         <ul>
           <li>Abre <b>cantera-indoor.web.app/juego</b>, el ícono <i class="fa-solid fa-gamepad"></i> de arriba en la web o el aviso <span class="ui">Copa Cantera</span> en Jugadores. Se juega con el teléfono en horizontal.</li>
+          <li>Los jugadores se dibujan en <b>estilo chibi</b>: cabeza grande, cuerpo chiquito y caras que cambian (sonríen al festejar, ponen ojos en X si los tumban).</li>
           <li><span class="ui">Jugar</span> → elige a tus <b>6 jugadores</b> de la cancha (toca la <i class="fa-solid fa-hand"></i> para el portero). Cada carta muestra su media y sus estadísticas de juego (tiro, velocidad, pase, defensa, control y portería), que salen de sus registros reales: goles por partido, partidos, torneos, faltas, MVP, campeonatos y edad. También dice cuántas veces lo han elegido.</li>
           <li>Juegas <b>5 partidos de 2 minutos</b> contra rivales cada vez más fuertes y listos. El último es contra las <b>Leyendas</b>: los 6 de mejores estadísticas que no elegiste. Si pierdes se acaba; si empatas hay gol de oro y luego penales.</li>
           <li>Antes de cada partido se ven las <b>llaves de eliminación directa</b> (Ronda 1, Octavos, Cuartos, Semifinal y Final); al llegar a la final sale la animación de <b>La gran final</b> y, si ganas, la de <b>¡Ganaste la final!</b></li>
@@ -869,12 +870,19 @@
           <li><b>Faltas:</b> cerca del área son <b>tiro libre</b> con barrera. Hay <b>tarjetas</b>: la segunda amarilla es roja y el jugador se va 30 segundos a la banca.</li>
           <li>Si vas ganando por 3 o más goles, cada gol que metes pone al rival más difícil (sale un <i class="fa-solid fa-fire"></i> junto a su nombre).</li>
           <li>Cada gol tiene <b>repetición</b> en cámara lenta (toca para saltarla) y un <b>narrador</b> cuenta las jugadas; su voz se activa en la pausa.</li>
-          <li>Si cierras el juego a medio torneo, en el inicio sale <span class="ui">Continuar</span> (si cerraste a media partida, ese partido se vuelve a jugar). Al terminar, <span class="ui">Compartir resultado</span> genera una imagen para WhatsApp.</li>
-          <li><b>Poderes:</b> cada jugador tiene uno (sale en su carta): fuego, chanfle, rayo, fantasma, cañonazo o congelador. Se activa al cargar el tiro hasta el máximo.</li>
+          <li>Si cierras el juego a medio torneo, en el inicio sale <span class="ui">Continuar</span>. Si cerraste a media partida en el primer minuto, ese partido se vuelve a jugar; si fue después, cuenta como derrota. Al terminar, <span class="ui">Compartir resultado</span> genera una imagen para WhatsApp.</li>
+          <li><b>Pared:</b> pasa y, mientras va el balón, vuelve a tocar <span class="ui">Pase</span>: te la regresan de primera. Antes de cada partido eliges la <b>formación</b> (2-1-2, 3-1-1, 1-3-1 o 1-2-2).</li>
+          <li><b>Penales:</b> de frente a la portería; toca donde quieres tirar, mantén para cargar la potencia y suelta. Para atajar, toca hacia dónde se lanza tu portero.</li>
+          <li><span class="ui">Reto del día</span>: el mismo partido para todos cada día, con su tabla de los 10 mejores del día.</li>
+          <li><span class="ui">Logros</span> (medallas por jugadas y hazañas) y <span class="ui">Vestidor</span> (uniformes y balones que se desbloquean con los puntos que juntas). Se guardan en tu teléfono.</li>
+          <li><span class="ui">2 jugadores</span> (solo en computadora, mismo teclado): Jugador 1 con WASD + J, K, L y Jugador 2 con las flechas + 1, 2, 3.</li>
+          <li>En la pausa puedes quitar la <b>música y el público</b> y elegir los <b>gráficos</b> (automáticos se aligeran solos si el teléfono va lento).</li>
+          <li>La <b>TV del local</b> muestra en su carrusel el top 5 y los goleadores de la Copa Cantera.</li>
+          <li><b>Poderes:</b> cada jugador tiene uno (sale en su carta): fuego, chanfle, rayo, fantasma, cañonazo, congelador o balón gigante. Se activa al cargar el tiro hasta el máximo. El <b>rayo</b> electrocuta y el <b>congelador</b> congela de 1 a 5 segundos (al azar) a quien toca, portero incluido y el <b>balón gigante</b> tumba a los que toca.</li>
           <li>Con el primer toque el juego pasa a pantalla completa (en iPhone, agrégalo a la pantalla de inicio para verlo así).</li>
           <li><b>Puntos</b> por goles, asistencias, tiros a puerta, buenos pases, intercepciones, robos, atajadas y juego limpio; restan las faltas, los pases cortados y los goles en contra. Al final de cada partido se multiplican por el nivel. La tabla completa está en <span class="ui">Cómo se juega</span>.</li>
           <li>Si tu puntuación entra en las <b>10 mejores</b>, escribe tu nombre para guardarla. Se ven en <span class="ui">Mejores 10</span>, que también tiene la pestaña <b>Goleadores de la Copa</b>: los jugadores reales con más goles en el juego (también salen en cada carta de la selección).</li>
-          <li data-roles="admin">Si aparece una puntuación falsa o un nombre ofensivo, bórrala en Firebase Console → Firestore → <code>juego_puntuaciones</code> (solo un administrador puede borrarlas). Los goles de la Copa están en <code>juego/goleadores</code>.</li>
+          <li data-roles="admin">Si aparece una puntuación falsa o un nombre ofensivo, bórrala en Firebase Console → Firestore → <code>juego_puntuaciones</code> (solo un administrador puede borrarlas). Los goles de la Copa están en <code>juego/goleadores</code> y el reto del día en <code>juego_reto</code>.</li>
         </ul>
         <h3>Instalar como app</h3>
         <ul>

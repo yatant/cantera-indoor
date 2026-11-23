@@ -12,13 +12,50 @@ export const RADIO_JUGADOR = 0.55;
 export const RADIO_BALON = 0.22;
 export const ALTO_ARCO = 2.1;                // altura del travesaño
 
-/** Formación 1-2-1-2 en fracciones (x del ancho, y desde la portería propia hacia la rival). */
-export const FORMACION = [
-    { x: 0.5, y: 0.03 },  // portero
-    { x: 0.27, y: 0.2 }, { x: 0.73, y: 0.2 },
-    { x: 0.5, y: 0.36 },
-    { x: 0.3, y: 0.54 }, { x: 0.7, y: 0.54 },
-];
+/**
+ * Formaciones en fracciones (x del ancho, y desde la portería propia hacia la rival). El orden de
+ * los lugares no cambia: 0 portero, 1 y 2 defensas, 3 medio, 4 y 5 delanteros (la IA usa el lugar).
+ */
+export const FORMACIONES = {
+    '2-1-2': [
+        { x: 0.5, y: 0.03 },
+        { x: 0.27, y: 0.2 }, { x: 0.73, y: 0.2 },
+        { x: 0.5, y: 0.36 },
+        { x: 0.3, y: 0.54 }, { x: 0.7, y: 0.54 },
+    ],
+    '3-1-1': [
+        { x: 0.5, y: 0.03 },
+        { x: 0.22, y: 0.18 }, { x: 0.78, y: 0.18 },
+        { x: 0.5, y: 0.22 },
+        { x: 0.5, y: 0.4 }, { x: 0.5, y: 0.58 },
+    ],
+    '1-3-1': [
+        { x: 0.5, y: 0.03 },
+        { x: 0.5, y: 0.17 }, { x: 0.18, y: 0.37 },
+        { x: 0.5, y: 0.37 },
+        { x: 0.82, y: 0.37 }, { x: 0.5, y: 0.57 },
+    ],
+    '1-2-2': [
+        { x: 0.5, y: 0.03 },
+        { x: 0.5, y: 0.2 }, { x: 0.25, y: 0.4 },
+        { x: 0.75, y: 0.4 },
+        { x: 0.32, y: 0.6 }, { x: 0.68, y: 0.6 },
+    ],
+};
+
+/** Nombre y descripción de cada formación (para elegirla antes del partido). */
+export const NOMBRES_FORMACION = {
+    '2-1-2': 'Equilibrada', '3-1-1': 'Defensiva', '1-3-1': 'Rombo', '1-2-2': 'Ofensiva',
+};
+
+/** La de siempre (2-1-2). */
+export const FORMACION = FORMACIONES['2-1-2'];
+
+/** Formación del rival según el nivel (fija para que cada rival tenga su estilo). */
+export const formacionRival = (nivel) => ['2-1-2', '2-1-2', '3-1-1', '1-3-1', '1-2-2', '2-1-2'][Math.max(0, Math.min(5, nivel || 0))];
+
+/** Lugar en la formación de un jugador dentro de un partido. */
+export const formacionDe = (partido, j) => (FORMACIONES[partido.formacion?.[j.eq]] || FORMACION)[j.slot];
 
 /** Hacia dónde ataca cada equipo en y (-1 = arriba). */
 export const sentido = (eq) => (eq === 0 ? -1 : 1);

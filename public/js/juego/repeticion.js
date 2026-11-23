@@ -2,7 +2,7 @@
 // arma una "vista" que dibujo.js pinta igual que el partido. Lógica pura (pruebas en juego.test.mjs).
 
 const CAMPOS = ['x', 'y', 'vx', 'vy', 'carrera', 'barrida', 'estirada', 'ladoEstirada', 'aturdido', 'celebra',
-    'congelado', 'controlado', 'entrando', 'fuera', 'barrera', 'cabeza', 'energia'];
+    'congelado', 'controlado', 'entrando', 'fuera', 'barrera', 'cabeza', 'energia', 'electrocutado'];
 
 /** Foto de un instante del partido (solo lo que se dibuja). */
 export function fotografia(partido) {

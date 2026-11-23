@@ -4,7 +4,8 @@ import { crearPartido, paso, DURACION_ORO } from './motor.js';
 import { crearDibujo, UNIFORMES } from './dibujo.js';
 import { ETIQUETAS } from './puntos.js';
 import { PODERES } from './poderes.js';
-import { sonar, vibrar } from './sonido.js';
+import { sonar, vibrar, iniciarPublico, intensidadPublico, festejoPublico, detenerPublico } from './sonido.js';
+import { LARGO } from './cancha.js';
 import { narrar, puedeHablar } from './narrador.js';
 import { crearGrabadora, indiceGol, velocidadEn, vistaDe } from './repeticion.js';
 
@@ -12,6 +13,29 @@ const PASO_FIJO = 1 / 120;
 const ESPERA_REPETICION = 1.4;   // segundos de festejo antes de la repetición
 const $ = (id) => document.getElementById(id);
 const formatoPuntos = (n) => n.toLocaleString('es-MX');
+
+// Gráficos: 'auto' (baja sola si el teléfono va lento), 'alta' o 'baja'
+const OPCIONES_GRAFICOS = ['auto', 'alta', 'baja'];
+let graficos = (() => { try { return localStorage.getItem('copaCanteraGraficos') || 'auto'; } catch { return 'auto'; } })();
+export const configGraficos = () => graficos;
+export function siguienteGraficos() {
+    graficos = OPCIONES_GRAFICOS[(OPCIONES_GRAFICOS.indexOf(graficos) + 1) % OPCIONES_GRAFICOS.length];
+    try { localStorage.setItem('copaCanteraGraficos', graficos); } catch { /* sin almacenamiento */ }
+    return graficos;
+}
+/** Cuadros por segundo debajo de los cuales se bajan los gráficos (en 'auto'). */
+export const FPS_MINIMO = 45;
+
+/**
+ * ¿Hay que bajar la calidad? `cuadros` = duraciones (s) de los últimos cuadros; baja si en promedio
+ * van a menos de FPS_MINIMO (ignorando saltos grandes, como al volver de otra app).
+ */
+export function vaLento(cuadros) {
+    const buenos = cuadros.filter(d => d > 0 && d < 0.25);
+    if (buenos.length < 60) return false;
+    const prom = buenos.reduce((t, d) => t + d, 0) / buenos.length;
+    return 1 / prom < FPS_MINIMO;
+}
 
 // Voz del narrador (opcional; se activa en la pausa)
 let voz = (() => { try { return localStorage.getItem('copaCanteraVoz') === '1'; } catch { return false; } })();
@@ -37,18 +61,28 @@ function decir(texto, urgente) {
  * `alEvento(e)`: recibe cada evento del motor (lo usa la práctica para avanzar los pasos).
  * `opciones`: { difRival } para el partido de práctica.
  */
-export function iniciarPartida({ controles, miEquipo, rival, nivel, semilla, duracion, nombreRival, alTerminar, alEvento = null, difRival = null }) {
-    const partido = crearPartido({ miEquipo, rival, nivel, semilla, duracion, difRival });
+export function iniciarPartida({
+    controles, miEquipo, rival, nivel, semilla, duracion, nombreRival, alTerminar, alEvento = null, difRival = null,
+    controles2 = null, dosJugadores = false, uniformes: uniformesDados = null, estiloBalon = null, formaciones = [],
+    nombreMio = 'Tú',
+}) {
+    const partido = crearPartido({ miEquipo, rival, nivel, semilla, duracion, difRival, formaciones, dosJugadores });
     const canvas = $('cancha');
     const dibujo = crearDibujo(canvas);
-    const uniformes = [UNIFORMES[0], UNIFORMES[Math.max(1, nivel)]];
+    const uniformes = uniformesDados || [UNIFORMES[0], UNIFORMES[Math.max(1, nivel)]];
+    dibujo.estiloBalon(estiloBalon);
+    if (graficos === 'baja') dibujo.calidad('baja');
+    const cuadros = [];
+    let revisarCalidad = graficos === 'auto';
+    iniciarPublico();
     const grabadora = crearGrabadora();
     dibujo.ajustar();
     dibujo.centrar(partido);
     controles.reiniciar();
 
     $('hud-suyo').textContent = nombreRival;
-    $('hud-mio').textContent = 'Tú';
+    $('hud-mio').textContent = nombreMio;
+    controles2?.reiniciar();
     const reloj = $('hud-reloj'), goles = $('hud-goles'), puntos = $('hud-puntos');
     const etiquetaA = $('etiqueta-a'), etiquetaB = $('etiqueta-b');
     const botonC = $('boton-c'), refuerzo = $('hud-refuerzo');
@@ -103,6 +137,7 @@ export function iniciarPartida({ controles, miEquipo, rival, nivel, semilla, dur
                 avisar(`${texto}<small>${quien}</small>`, 2000);
                 dibujo.sacudir(e.eq === 0 ? 0.45 : 0.2);
                 dibujo.gol(e.eq, partido.balon);
+                festejoPublico(e.eq === 0 || dosJugadores);
                 narrarEvento(e);
                 esperaRepeticion = ESPERA_REPETICION;
             } else if (e.tipo === 'poder') {
@@ -112,6 +147,13 @@ export function iniciarPartida({ controles, miEquipo, rival, nivel, semilla, dur
                 avisar(`<i class="fa-solid ${p.icono}"></i> ${p.nombre}<small>${e.nombre}</small>`, 900);
                 setTimeout(() => mensaje.classList.remove('poder'), 1000);
                 dibujo.sacudir(0.25);
+                dibujo.poder(e.poder, e.x, e.y);
+                if (e.poder === 'gigante') sonar('gigante');
+                if (e.poder === 'hielo') sonar('hielo');
+            } else if (e.tipo === 'efecto') {
+                dibujo.efecto(e.efecto, e.x, e.y);
+                if (e.efecto === 'congelar') sonar('hielo');
+                if (e.efecto === 'electrocutar' && partido.jugadores[e.i]?.eq === 0) vibrar(120);
             } else if (e.tipo === 'fin') {
                 terminado = true;
                 avisar('Final', 1500);
@@ -159,10 +201,22 @@ export function iniciarPartida({ controles, miEquipo, rival, nivel, semilla, dur
 
     function cuadro(ahora) {
         raf = requestAnimationFrame(cuadro);
-        const dt = Math.min(0.1, (ahora - ultimo) / 1000);
+        const dtReal = (ahora - ultimo) / 1000;
+        const dt = Math.min(0.1, dtReal);
         ultimo = ahora;
         if (pausado) return;
+        // Calidad automática: si el teléfono no da 45 cuadros por segundo, gráficos ligeros
+        if (revisarCalidad) {
+            cuadros.push(dtReal);
+            if (cuadros.length > 150) cuadros.shift();
+            if (cuadros.length >= 120 && vaLento(cuadros)) {
+                revisarCalidad = false;
+                dibujo.calidad('baja');
+                avisar('Gráficos ligeros<small>para que vaya fluido</small>', 1500);
+            }
+        }
         const entrada = controles.leer();
+        const entrada2 = controles2 ? controles2.leer() : {};
         if (repeticion) {
             // Avanza la repetición (cámara lenta cerca del gol); cualquier botón la salta
             if (entrada.a || entrada.b || saltar) { saltar = false; terminarRepeticion(); }
@@ -180,12 +234,17 @@ export function iniciarPartida({ controles, miEquipo, rival, nivel, semilla, dur
         let primero = true, jugado = 0;
         while (acumulado >= PASO_FIJO) {
             // Los botones "recién presionados" solo cuentan en el primer paso del cuadro
-            paso(partido, PASO_FIJO, primero ? entrada : { ...entrada, a: false, b: false, bSuelto: false, aSuelto: false });
+            const sinToques = (e) => ({ ...e, a: false, b: false, bSuelto: false, aSuelto: false });
+            paso(partido, PASO_FIJO, primero ? entrada : sinToques(entrada), primero ? entrada2 : sinToques(entrada2));
             primero = false;
             acumulado -= PASO_FIJO;
             jugado += PASO_FIJO;
         }
         grabadora.grabar(partido, jugado);
+        // El público se emociona cuando el balón se acerca a una portería (y más con un tiro)
+        const b = partido.balon;
+        const cerca = Math.max(0, 1 - Math.min(b.y, LARGO - b.y) / 16);
+        intensidadPublico(partido.fase === 'juego' ? cerca * (b.tipo === 'tiro' ? 1 : 0.7) : 0.2);
         eventos();
         hud();
         dibujo.dibujar(partido, dt, uniformes);
@@ -212,11 +271,14 @@ export function iniciarPartida({ controles, miEquipo, rival, nivel, semilla, dur
         narrador.classList.remove('ver');
         $('p-partido').classList.remove('repitiendo');
         try { speechSynthesis.cancel(); } catch { /* sin voz */ }
+        detenerPublico();
     }
 
     return {
         partido,
-        pausar() { pausado = true; },
+        pausar() { pausado = true; intensidadPublico(0); },
+        /** Cambia la calidad de gráficos ya en el partido (desde la pausa). */
+        calidad(c) { revisarCalidad = c === 'auto'; dibujo.calidad(c === 'baja' ? 'baja' : 'alta'); },
         reanudar() { pausado = false; ultimo = performance.now(); controles.reiniciar(); },
         get pausado() { return pausado; },
         get terminado() { return terminado; },

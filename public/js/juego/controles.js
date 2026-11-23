@@ -6,12 +6,24 @@
 
 const RADIO_JOYSTICK = 56;
 
-export function crearControles({ zona, palanca, base, botonA, botonB, botonC }) {
+/** Teclas de un jugador: dirección y los tres botones. */
+export const TECLAS_UNO = {
+    arriba: ['arrowup', 'w'], abajo: ['arrowdown', 's'], izq: ['arrowleft', 'a'], der: ['arrowright', 'd'],
+    a: ['j', 'z', ' '], b: ['k', 'x'], c: ['l', 'c', 'shift'],
+};
+/** Modo 2 jugadores en el mismo teclado: el 1 con WASD + J K L y el 2 con flechas + 1 2 3 (o , . -). */
+export const TECLAS_J1 = { arriba: ['w'], abajo: ['s'], izq: ['a'], der: ['d'], a: ['j'], b: ['k'], c: ['l'] };
+export const TECLAS_J2 = {
+    arriba: ['arrowup'], abajo: ['arrowdown'], izq: ['arrowleft'], der: ['arrowright'],
+    a: ['1', ','], b: ['2', '.'], c: ['3', '-'],
+};
+
+export function crearControles({ zona = null, palanca = null, base = null, botonA = null, botonB = null, botonC = null, teclas = TECLAS_UNO } = {}) {
     const estado = {
         jx: 0, jy: 0, toqueJoystick: null, origen: null,
         aPulsado: false, aSuelto: false, aSostenido: false, bPulsado: false, bSuelto: false, bSostenido: false,
         correr: false,
-        teclas: new Set(), activo: true,
+        teclas: new Set(), activo: true, teclado: true,
     };
 
     function moverPalanca(x, y) {
@@ -23,7 +35,7 @@ export function crearControles({ zona, palanca, base, botonA, botonB, botonC }) 
         palanca.style.transform = `translate(${dx * f}px, ${dy * f}px)`;
     }
 
-    zona.addEventListener('pointerdown', (e) => {
+    if (zona) zona.addEventListener('pointerdown', (e) => {
         if (estado.toqueJoystick !== null) return;
         e.preventDefault();
         zona.setPointerCapture(e.pointerId);
@@ -35,7 +47,7 @@ export function crearControles({ zona, palanca, base, botonA, botonB, botonC }) 
         base.classList.add('activo');
         moverPalanca(e.clientX, e.clientY);
     });
-    zona.addEventListener('pointermove', (e) => {
+    if (zona) zona.addEventListener('pointermove', (e) => {
         if (e.pointerId === estado.toqueJoystick) moverPalanca(e.clientX, e.clientY);
     });
     const soltarJoystick = (e) => {
@@ -45,10 +57,13 @@ export function crearControles({ zona, palanca, base, botonA, botonB, botonC }) 
         palanca.style.transform = '';
         base.classList.remove('activo');
     };
-    zona.addEventListener('pointerup', soltarJoystick);
-    zona.addEventListener('pointercancel', soltarJoystick);
+    if (zona) {
+        zona.addEventListener('pointerup', soltarJoystick);
+        zona.addEventListener('pointercancel', soltarJoystick);
+    }
 
     function boton(el, alPresionar, alSoltar) {
+        if (!el) return;
         el.addEventListener('pointerdown', (e) => {
             e.preventDefault();
             el.setPointerCapture(e.pointerId);
@@ -64,9 +79,12 @@ export function crearControles({ zona, palanca, base, botonA, botonB, botonC }) 
     if (botonC) boton(botonC, () => { estado.correr = true; }, () => { estado.correr = false; });
     boton(botonB, () => { estado.bPulsado = true; estado.bSostenido = true; }, () => { estado.bSostenido = false; estado.bSuelto = true; });
 
-    const TECLAS_A = ['j', 'z', ' '], TECLAS_B = ['k', 'x'], TECLAS_C = ['l', 'c', 'shift'];
+    const TECLAS_A = teclas.a, TECLAS_B = teclas.b, TECLAS_C = teclas.c;
+    const NUESTRAS = new Set([...teclas.arriba, ...teclas.abajo, ...teclas.izq, ...teclas.der, ...TECLAS_A, ...TECLAS_B, ...TECLAS_C]);
     const alBajar = (e) => {
+        if (!estado.teclado) return;
         const t = e.key.toLowerCase();
+        if (!NUESTRAS.has(t)) return;
         if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(t)) e.preventDefault();
         if (e.repeat) return;
         estado.teclas.add(t);
@@ -76,6 +94,7 @@ export function crearControles({ zona, palanca, base, botonA, botonB, botonC }) 
     };
     const alSubir = (e) => {
         const t = e.key.toLowerCase();
+        if (!NUESTRAS.has(t)) return;
         estado.teclas.delete(t);
         if (TECLAS_B.includes(t)) { estado.bSostenido = false; estado.bSuelto = true; }
         if (TECLAS_A.includes(t)) { estado.aSostenido = false; estado.aSuelto = true; }
@@ -86,8 +105,9 @@ export function crearControles({ zona, palanca, base, botonA, botonB, botonC }) 
 
     function direccionTeclado() {
         const t = estado.teclas;
-        const x = (t.has('arrowright') || t.has('d') ? 1 : 0) - (t.has('arrowleft') || t.has('a') ? 1 : 0);
-        const y = (t.has('arrowdown') || t.has('s') ? 1 : 0) - (t.has('arrowup') || t.has('w') ? 1 : 0);
+        const alguna = (lista) => lista.some(k => t.has(k));
+        const x = (alguna(teclas.der) ? 1 : 0) - (alguna(teclas.izq) ? 1 : 0);
+        const y = (alguna(teclas.abajo) ? 1 : 0) - (alguna(teclas.arriba) ? 1 : 0);
         const m = Math.hypot(x, y);
         return m ? { x: x / m, y: y / m } : null;
     }
@@ -113,6 +133,8 @@ export function crearControles({ zona, palanca, base, botonA, botonB, botonC }) 
             estado.jx = estado.jy = 0;
             estado.teclas.clear();
         },
+        /** Prende o apaga el teclado de este control (en 2 jugadores se usan otros). */
+        teclado(activo) { estado.teclado = activo; estado.teclas.clear(); },
         destruir() {
             window.removeEventListener('keydown', alBajar);
             window.removeEventListener('keyup', alSubir);

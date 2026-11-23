@@ -36,10 +36,15 @@
     <button class="btn fantasma" id="btn-reintentar" hidden><i class="fa-solid fa-rotate-right"></i> Reintentar</button>
     <div class="botones">
       <button class="btn grande primario" id="btn-jugar" disabled><i class="fa-solid fa-futbol"></i> Jugar</button>
+      <button class="btn reto" data-ir="reto"><i class="fa-solid fa-calendar-day"></i> Reto del día</button>
       <button class="btn" data-ir="top"><i class="fa-solid fa-ranking-star"></i> Mejores 10</button>
+      <button class="btn" data-ir="logros" id="btn-logros"><i class="fa-solid fa-medal"></i> <span>Logros</span></button>
+      <button class="btn" data-ir="vestidor"><i class="fa-solid fa-shirt"></i> Vestidor</button>
+      <button class="btn" id="btn-dos" hidden><i class="fa-solid fa-keyboard"></i> 2 jugadores</button>
       <button class="btn" data-ir="ayuda"><i class="fa-solid fa-circle-question"></i> Cómo se juega</button>
       <a class="btn fantasma" href="/"><i class="fa-solid fa-arrow-left"></i> Volver a la web</a>
     </div>
+    <button class="icono musica-inicio" id="btn-musica-inicio" aria-label="Música y público"><i class="fa-solid fa-music"></i></button>
   </div>
 </section>
 
@@ -111,6 +116,7 @@
     <h2 class="rival-nombre" id="previa-rival"></h2>
     <p class="lema" id="previa-lema"></p>
     <div class="dificultad" id="previa-dificultad"></div>
+    <div class="formacion"><span class="nota">Tu formación</span><div class="chips" id="formaciones" role="group" aria-label="Formación"></div><small class="nota" id="formacion-rival"></small></div>
     <div class="versus">
       <div class="plantilla mia"><h3>Tu equipo <b id="media-mia"></b></h3><ol id="plantilla-mia"></ol></div>
       <div class="plantilla suya"><h3><span id="nombre-suyo"></span> <b id="media-suya"></b></h3><ol id="plantilla-suya"></ol></div>
@@ -157,18 +163,11 @@
 
 <!-- =========================== PENALES =========================== -->
 <section id="p-penales" class="pantalla">
-  <div class="penales">
+  <canvas id="canvas-penal"></canvas>
+  <div class="penales-hud">
     <h2>Penales</h2>
     <div class="tanda"><div id="tanda-mia" class="tiros"></div><b id="tanda-marcador">0 – 0</b><div id="tanda-suya" class="tiros"></div></div>
     <p class="instruccion" id="penal-instruccion"></p>
-    <div class="arco-penal" id="arco-penal">
-      <button data-zona="izquierda">Izquierda</button>
-      <button data-zona="centro">Centro</button>
-      <button data-zona="derecha">Derecha</button>
-      <div class="portero-penal" id="portero-penal"></div>
-      <div class="balon-penal" id="balon-penal"></div>
-    </div>
-    <p class="resultado-penal" id="penal-resultado" role="status"></p>
   </div>
 </section>
 
@@ -223,6 +222,64 @@
   </div>
 </section>
 
+<!-- =========================== RETO DEL DÍA =========================== -->
+<section id="p-reto" class="pantalla">
+  <header class="barra">
+    <button class="icono" data-ir="inicio" aria-label="Volver"><i class="fa-solid fa-arrow-left"></i></button>
+    <div class="barra-titulo">Reto del día</div>
+  </header>
+  <div class="contenido">
+    <p class="nivel" id="reto-dia"></p>
+    <p class="sub">El mismo partido para todos hoy: tu equipo y el rival ya están armados. Un partido de 2 minutos; tus puntos entran a la tabla del día.</p>
+    <div class="dificultad" id="reto-dificultad"></div>
+    <div class="reto-resultado" id="reto-resultado" hidden>
+      <h3 id="reto-res-titulo"></h3>
+      <p id="reto-res-detalle"></p>
+      <form id="form-reto" class="form-nombre" hidden>
+        <p id="reto-lugar"></p>
+        <input id="input-reto" maxlength="16" placeholder="Tu nombre o apodo" autocomplete="nickname" required>
+        <button class="btn primario" id="btn-guardar-reto" type="submit"><i class="fa-solid fa-floppy-disk"></i> Guardar</button>
+      </form>
+    </div>
+    <div class="versus">
+      <div class="plantilla mia"><h3>Tu equipo de hoy</h3><ol id="reto-mio"></ol></div>
+      <div class="plantilla suya"><h3>Rival del día</h3><ol id="reto-suyo"></ol></div>
+    </div>
+    <p class="nota" id="reto-mejor"></p>
+    <button class="btn grande primario" id="btn-jugar-reto"><i class="fa-solid fa-play"></i> Jugar el reto</button>
+    <h3 class="titulo-top">Los 10 mejores de hoy</h3>
+    <p id="reto-estado" class="estado" role="status"></p>
+    <ol id="reto-top" class="top"></ol>
+  </div>
+</section>
+
+<!-- =========================== LOGROS =========================== -->
+<section id="p-logros" class="pantalla">
+  <header class="barra">
+    <button class="icono" data-ir="inicio" aria-label="Volver"><i class="fa-solid fa-arrow-left"></i></button>
+    <div class="barra-titulo">Logros <small id="logros-cuenta"></small></div>
+  </header>
+  <div class="contenido">
+    <ul class="logros" id="lista-logros"></ul>
+  </div>
+</section>
+
+<!-- =========================== VESTIDOR =========================== -->
+<section id="p-vestidor" class="pantalla">
+  <header class="barra">
+    <button class="icono" data-ir="inicio" aria-label="Volver"><i class="fa-solid fa-arrow-left"></i></button>
+    <div class="barra-titulo">Vestidor</div>
+  </header>
+  <div class="contenido">
+    <p class="vestidor-puntos"><b id="vestidor-puntos"></b><span class="nota" id="vestidor-siguiente"></span></p>
+    <p class="nota">Juntas puntos con cada torneo y cada reto. Con más puntos se desbloquean uniformes y balones.</p>
+    <h3 class="titulo-top">Uniformes</h3>
+    <div class="prendas" id="lista-uniformes"></div>
+    <h3 class="titulo-top">Balones</h3>
+    <div class="prendas" id="lista-balones"></div>
+  </div>
+</section>
+
 <!-- =========================== AYUDA =========================== -->
 <section id="p-ayuda" class="pantalla">
   <header class="barra">
@@ -239,7 +296,10 @@
       <li><b>Pase:</b> toca para pasar al pie del compañero que marca la flecha amarilla (tu compañero se queda quieto esperando). <b>Mantén y suelta</b> para el <b>pase al hueco</b> (flecha azul): el balón va adelante de él y corre a alcanzarlo.</li>
       <li><b>Centro y cabezazo:</b> si pasas desde la banda, cerca del área, a un compañero en medio del área, el balón va por el aire y remata de cabeza.</li>
       <li><b>Tiro:</b> mantén para cargar y suelta. Apunta arriba o abajo para tirar a un poste. Al máximo se activa el poder del jugador. Apunta <b>hacia atrás</b> (a la izquierda) al soltar para la <b>vaselina</b>: un globo por encima del portero si salió de su portería.</li>
+      <li><b>Pared (1-2):</b> pasa y, mientras va el balón, vuelve a tocar <b>Pase</b>: tu compañero te la regresa de primera al hueco.</li>
       <li><b>Sin el balón:</b> <b>Cambiar</b> de jugador y <b>Entrada</b>: pegado al rival, entrada; más lejos, barrida. Por detrás casi siempre es falta.</li>
+      <li><b>Formación:</b> antes de cada partido elige 2-1-2 (equilibrada), 3-1-1 (defensiva), 1-3-1 (rombo) o 1-2-2 (ofensiva).</li>
+      <li><b>Penales:</b> toca donde quieres tirar dentro de la portería, mantén para cargar (la barra sube y baja) y suelta. Para atajar, toca hacia dónde se lanza tu portero.</li>
       <li>En computadora: flechas o WASD, J = pase/cambiar (mantén para el hueco), K = tiro/entrada, L o Shift = correr.</li>
     </ul>
     <h3>Faltas y tarjetas</h3>
@@ -256,7 +316,13 @@
       <li>Cada gol tiene <b>repetición</b> en cámara lenta; toca la pantalla para saltarla.</li>
       <li>Un <b>narrador</b> cuenta las jugadas abajo; en la pausa puedes activar su voz.</li>
       <li>Si cierras el juego a medio torneo, al volver puedes <b>continuarlo</b> (si cerraste a media partida, ese partido se vuelve a jugar).</li>
-      <li>Al terminar puedes <b>compartir</b> tu resultado como imagen. Los goles que metas cuentan para <b>Goleadores de la Copa</b>.</li>
+      <li>Al terminar puedes <b>compartir</b> tu resultado como imagen. Los goles que metas cuentan para <b>Goleadores de la Copa</b> (se mandan al terminar el torneo).</li>
+      <li>Si cierras el juego a media partida después del primer minuto, al volver <b>cuenta como derrota</b>.</li>
+      <li><b>Reto del día:</b> el mismo partido para todos cada día, con su propia tabla de los 10 mejores.</li>
+      <li><b>Logros:</b> medallas por jugadas y hazañas (vaselina, triplete, remontada, campeón…).</li>
+      <li><b>Vestidor:</b> con los puntos que juntas se desbloquean uniformes y balones.</li>
+      <li><b>2 jugadores</b> (en computadora): el Jugador 1 usa WASD + J (pase), K (tiro), L (correr); el Jugador 2, las flechas + 1, 2, 3 (o coma, punto y guion).</li>
+      <li>En la pausa puedes quitar la <b>música y el público</b> y elegir los <b>gráficos</b>: automáticos (se aligeran solos si el teléfono va lento), altos o ligeros.</li>
     </ul>
     <h3>Poderes</h3>
     <p>Cada jugador tiene su poder (sale en su carta). Carga el tiro hasta el máximo y se activa:</p>
@@ -276,6 +342,8 @@
     <button class="btn primario" id="btn-reanudar"><i class="fa-solid fa-play"></i> Seguir</button>
     <button class="btn" id="btn-sonido"><i class="fa-solid fa-volume-high"></i> <span>Sonido</span></button>
     <button class="btn" id="btn-voz"><i class="fa-solid fa-microphone"></i> <span>Voz del narrador</span></button>
+    <button class="btn" id="btn-musica"><i class="fa-solid fa-music"></i> <span>Música y público</span></button>
+    <button class="btn" id="btn-graficos"><i class="fa-solid fa-display"></i> <span>Gráficos</span></button>
     <button class="btn fantasma" id="btn-abandonar"><i class="fa-solid fa-flag"></i> <span>Abandonar torneo</span></button>
   </div>
 </div>
@@ -289,6 +357,19 @@
     <button class="btn fantasma" id="btn-sin-practica">Ya sé jugar: ir al torneo</button>
   </div>
 </div>
+
+<!-- Resultado del partido de 2 jugadores -->
+<div class="modal" id="modal-dos" hidden>
+  <div class="caja">
+    <h2 id="dos-titulo"></h2>
+    <p class="sub" id="dos-marcador"></p>
+    <button class="btn primario" id="btn-revancha"><i class="fa-solid fa-rotate-right"></i> Revancha</button>
+    <button class="btn fantasma" id="btn-dos-menu"><i class="fa-solid fa-house"></i> Menú</button>
+  </div>
+</div>
+
+<!-- Aviso de logros y desbloqueos -->
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <!-- En vertical durante el partido -->
 <div class="girar" id="girar">

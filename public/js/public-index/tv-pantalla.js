@@ -105,10 +105,10 @@ export function figurasDeTorneo(torneo) {
 
 /**
  * Láminas del carrusel en orden, sin las que no tienen nada que mostrar:
- * previa (si el siguiente partido está cerca) → próximos → tabla y figuras de cada torneo → resultados → patrocinador → promo.
+ * previa (si el siguiente partido está cerca) → próximos → tabla y figuras de cada torneo → resultados → Copa Cantera → patrocinador → promo.
  * `torneos`: [{ id, nombre, games, equipos }] de esta cancha.
  */
-export function laminasDeEspera({ proximos = [], ultimos = [], torneos = [], patrocinadores = 0, promos = PROMOS.length, previa = false } = {}) {
+export function laminasDeEspera({ proximos = [], ultimos = [], torneos = [], patrocinadores = 0, promos = PROMOS.length, previa = false, copa = false } = {}) {
     const l = [];
     if (previa) l.push({ id: 'previa', tipo: 'previa', dur: DURACION_PREVIA_MS });
     if (proximos.length) l.push({ id: 'proximos', tipo: 'proximos', dur: DURACION_LAMINA_MS });
@@ -118,6 +118,7 @@ export function laminasDeEspera({ proximos = [], ultimos = [], torneos = [], pat
         if (f.goleadores.length || f.mvps.length) l.push({ id: 'figuras:' + t.id, tipo: 'figuras', torneoId: t.id, dur: DURACION_LAMINA_MS });
     });
     if (ultimos.length) l.push({ id: 'resultados', tipo: 'resultados', dur: DURACION_LAMINA_MS });
+    if (copa) l.push({ id: 'copa', tipo: 'copa', dur: DURACION_LAMINA_MS });
     if (patrocinadores) l.push({ id: 'patrocinador', tipo: 'patrocinador', dur: DURACION_CORTA_MS });
     if (promos) l.push({ id: 'promo', tipo: 'promo', dur: DURACION_CORTA_MS });
     // Sin nada (cancha nueva, sin partidos): al menos la bienvenida
@@ -390,4 +391,20 @@ export function firmaDeTexto(texto) {
     let h = 5381;
     for (let i = 0; i < texto.length; i++) h = ((h << 5) + h + texto.charCodeAt(i)) | 0;
     return (h >>> 0).toString(36);
+}
+
+/** Cada cuánto la TV vuelve a pedir el top de la Copa Cantera (el juego): pocas lecturas. */
+export const COPA_CADA_MS = 2 * 60 * 60 * 1000;
+
+/**
+ * Lámina de la Copa Cantera (el juego de la web): los 5 mejores puntajes y los 5 jugadores reales
+ * con más goles en el juego. `goles` = { jugadorId: n }; `nombres` = { jugadorId: nombre }.
+ * null si todavía no hay nada que mostrar.
+ */
+export function copaParaTV(top = [], goles = {}, nombres = {}) {
+    const goleadores = Object.entries(goles).filter(([id, n]) => n > 0 && nombres[id])
+        .sort((a, b) => b[1] - a[1] || nombres[a[0]].localeCompare(nombres[b[0]], 'es')).slice(0, 5)
+        .map(([id, n]) => ({ key: id, nombre: nombres[id], goles: n }));
+    const mejores = top.slice(0, 5).map((t, i) => ({ key: `${i}-${t.nombre}`, nombre: t.nombre, puntos: t.puntos, campeon: !!t.campeon }));
+    return mejores.length || goleadores.length ? { top: mejores, goleadores } : null;
 }

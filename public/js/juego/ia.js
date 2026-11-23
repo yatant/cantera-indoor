@@ -2,7 +2,7 @@
 // Cada jugador "piensa" cada `reaccion` segundos (según el nivel, estadisticas.js → DIFICULTAD) y
 // regresa una intención; el motor (motor.js) la ejecuta. Sin DOM: se prueba en scripts/juego.test.mjs.
 import {
-    ANCHO, LARGO, ARCO, FORMACION, RADIO_AREA, aMetros, avance, centroArcoPropio, centroArcoRival,
+    ANCHO, LARGO, ARCO, RADIO_AREA, aMetros, formacionDe, avance, centroArcoPropio, centroArcoRival,
     dist, distSegmento, dentro, limitar, normalizar, sentido,
 } from './cancha.js';
 
@@ -11,7 +11,7 @@ import {
  * al atacar el bloque sube, al defender baja, y siempre se corre un poco hacia el lado del balón.
  */
 export function posicionFormacion(partido, j) {
-    const f = FORMACION[j.slot];
+    const f = formacionDe(partido, j);
     const b = partido.balon;
     const conBalon = equipoConBalon(partido);
     const ataca = conBalon === j.eq;

@@ -520,6 +520,30 @@
                 </div>
               </template>
 
+              <template v-else-if="lamina.tipo === 'copa' && copa">
+                <div class="lam-tit"><small>Juégala en {{ host }}/juego</small><h2>Copa Cantera</h2></div>
+                <div class="figuras">
+                  <div class="fig-col goles">
+                    <h3><i class="fa-solid fa-ranking-star"></i> Mejores puntuaciones</h3>
+                    <div v-for="(t, i) in copa.top" :key="t.key" class="fig entra" :style="{ '--i': i }">
+                      <span class="n">{{ i + 1 }}</span>
+                      <div style="min-width: 0"><b>{{ t.nombre }}</b><small v-if="t.campeon"><i class="fa-solid fa-trophy" style="color: #fbbf24"></i> Campeón</small></div>
+                      <span class="cant">{{ t.puntos.toLocaleString('es-MX') }}</span>
+                    </div>
+                    <div v-if="!copa.top.length" class="fig-vacia">Todavía nadie entra al top.</div>
+                  </div>
+                  <div class="fig-col mvp">
+                    <h3><i class="fa-solid fa-futbol"></i> Goleadores de la Copa</h3>
+                    <div v-for="(g, i) in copa.goleadores" :key="g.key" class="fig entra" :style="{ '--i': i + 2 }">
+                      <span class="n">{{ i + 1 }}</span>
+                      <div style="min-width: 0"><b>{{ g.nombre }}</b><small>en el juego</small></div>
+                      <span class="cant">{{ g.goles }}<i class="fa-solid fa-futbol"></i></span>
+                    </div>
+                    <div v-if="!copa.goleadores.length" class="fig-vacia">Todavía no hay goles en el juego.</div>
+                  </div>
+                </div>
+              </template>
+
               <div v-else-if="lamina.tipo === 'patrocinador' && patrocinadorLamina" class="patro-grande">
                 <small>Gracias a nuestros patrocinadores</small>
                 <div class="caja"><img :src="patrocinadorLamina.imagenUrl" :alt="patrocinadorLamina.nombre" referrerpolicy="no-referrer" @error="logoRoto(patrocinadorLamina.id)"></div>

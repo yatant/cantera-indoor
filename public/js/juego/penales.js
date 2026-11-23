@@ -53,3 +53,40 @@ function fin(t, gano) {
 }
 
 export const marcadorTanda = (t) => [goles(t.mios), goles(t.suyos)];
+
+// ---------------------------------------------------------------- Penales apuntados (en la cancha)
+// El participante apunta a cualquier punto de la portería (x de -1 a 1 entre postes, y de 0 a 1 del
+// piso al travesaño) y carga la potencia; para atajar elige hacia dónde se lanza (x de -1 a 1).
+
+const gaussP = (rnd) => (rnd() + rnd() + rnd() - 1.5) * 2;
+
+/**
+ * Resultado de un penal apuntado: { resultado: 'gol' | 'atajado' | 'fuera', x, y } con el punto final.
+ * - Más potencia = más difícil de atajar pero más error (y más si el tirador tira mal).
+ * - Fuera de los postes o arriba del travesaño es 'fuera'.
+ * - El portero ataja si el balón le queda cerca de donde se lanzó; las esquinas altas cuestan más.
+ */
+export function tirarPenalApuntado(rnd, tirador, portero, reflejos, apunte, potencia, lanzamiento) {
+    const error = (0.05 + 0.16 * potencia) * (1.35 - tirador.tiro / 99);
+    const x = apunte.x + gaussP(rnd) * error;
+    const y = apunte.y + gaussP(rnd) * error * 0.8;
+    if (Math.abs(x) > 1 || y > 1 || y < -0.05) return { resultado: 'fuera', x, y };
+    let alcance = 0.32 + portero.porteria / 99 * 0.22 + reflejos * 0.14 + (1 - potencia) * 0.3;
+    if (Math.abs(x) > 0.7 && y > 0.6) alcance *= 0.7;           // al ángulo
+    if (Math.abs(x) < 0.25 && y < 0.5 && Math.abs(lanzamiento) > 0.5) alcance *= 0.4; // al centro con el portero lanzado
+    return { resultado: Math.abs(x - lanzamiento) < alcance ? 'atajado' : 'gol', x, y };
+}
+
+/** A dónde tira la máquina: casi siempre a un lado, a veces al centro o arriba. */
+export function apunteMaquina(rnd) {
+    const r = rnd();
+    const x = r < 0.15 ? (rnd() - 0.5) * 0.4 : (rnd() < 0.5 ? -1 : 1) * (0.45 + rnd() * 0.45);
+    return { x, y: 0.1 + rnd() * 0.75, potencia: 0.55 + rnd() * 0.4 };
+}
+
+/** Hacia dónde se lanza el portero de la máquina: a veces lee el tiro (más con buenos reflejos). */
+export function lanzamientoMaquina(rnd, reflejos, apunte) {
+    if (rnd() < 0.18 + reflejos * 0.3) return Math.max(-1, Math.min(1, apunte.x + (rnd() - 0.5) * 0.4));
+    const r = rnd();
+    return r < 0.4 ? -0.7 : r < 0.55 ? 0 : 0.7;
+}
