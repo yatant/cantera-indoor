@@ -2,9 +2,12 @@
 // Cada jugador "piensa" cada `reaccion` segundos (según el nivel, estadisticas.js → DIFICULTAD) y
 // regresa una intención; el motor (motor.js) la ejecuta. Sin DOM: se prueba en scripts/juego.test.mjs.
 import {
-    ANCHO, LARGO, ARCO, RADIO_AREA, aMetros, formacionDe, avance, centroArcoPropio, centroArcoRival,
+    ANCHO, LARGO, ARCO, RADIO_AREA, POSTE_IZQ, POSTE_DER, aMetros, formacionDe, avance, centroArcoPropio, centroArcoRival,
     dist, distSegmento, dentro, limitar, normalizar, sentido,
 } from './cancha.js';
+
+/** Velocidades aproximadas para calcular quién llega primero (m/s). */
+const VEL_PASE = 17, VEL_RIVAL = 7.5, REACCION_RIVAL = 0.15;
 
 /**
  * Posición de formación de un jugador según quién tiene el balón y dónde está:
@@ -25,17 +28,67 @@ export function posicionFormacion(partido, j) {
     return aMetros(j.eq, fx, fy);
 }
 
-/** El portero se para entre el balón y el centro de su portería, sin salir del área. */
-export function porteroEnArco(eq, b) {
+/**
+ * Dónde se para el portero: sobre la bisectriz del ángulo que ve el balón hacia los dos postes (así
+ * tapa lo mismo de cada lado), un poco adelante de su línea. `achique` (0..1) lo hace salir a cerrar
+ * el ángulo cuando un rival viene solo de frente.
+ */
+export function porteroEnArco(eq, b, achique = 0) {
     const c = centroArcoPropio(eq);
+    const adentro = eq === 0 ? -1 : 1;
     const d = dist(b, c);
-    const dir = normalizar(b.x - c.x, b.y - c.y);
-    const salida = limitar(d * 0.18, 0.6, 2.6);
-    const p = { x: c.x + dir.x * salida, y: c.y + dir.y * salida };
-    p.x = limitar(p.x, ANCHO / 2 - ARCO / 2 - 0.6, ANCHO / 2 + ARCO / 2 + 0.6);
-    // Que no se meta en la portería
-    p.y = eq === 0 ? Math.min(p.y, LARGO - 0.6) : Math.max(p.y, 0.6);
+    const salida = limitar(d * 0.16, 0.7, 2.4) + achique * limitar(d - 2.5, 0, 4.2);
+    const a1 = normalizar(POSTE_IZQ - b.x, c.y - b.y), a2 = normalizar(POSTE_DER - b.x, c.y - b.y);
+    const bis = normalizar(a1.x + a2.x, a1.y + a2.y);
+    const yObj = c.y + adentro * salida;
+    let p = { x: c.x, y: yObj };
+    if (Math.abs(bis.y) > 0.05) {
+        const t = (yObj - b.y) / bis.y;
+        if (t > 0) p = { x: b.x + bis.x * t, y: yObj };
+    }
+    // Nunca más adelante que el balón (si el balón está pegado a la línea, se queda en el poste)
+    if ((p.y - b.y) * adentro > -0.4) p.y = b.y - adentro * 0.4;
+    p.x = limitar(p.x, POSTE_IZQ - 0.6, POSTE_DER + 0.6);
+    p.y = eq === 0 ? limitar(p.y, LARGO - RADIO_AREA + 1, LARGO - 0.6) : limitar(p.y, 0.6, RADIO_AREA - 1);
     return p;
+}
+
+/** Distancia del rival más cercano a la línea de `a` a `b` (sin contar porteros si `sinPortero`). */
+export function lineaLibre(partido, eq, a, b, sinPortero = false) {
+    let min = 9;
+    for (const o of partido.jugadores) {
+        if (o.eq === eq || o.fuera > 0 || (sinPortero && o.rol === 'portero')) continue;
+        const s = distSegmento(o, a, b);
+        if (s.t > 0.05 && s.t < 0.98) min = Math.min(min, s.d);
+    }
+    return min;
+}
+
+/**
+ * ¿Algún rival llega a cortar el pase de `j` a `c` antes que el balón? Compara el tiempo del balón
+ * hasta el punto más cercano de la línea con lo que tarda cada rival en llegar ahí. Regresa el
+ * margen más chico (s): negativo = lo corta.
+ */
+export function margenPase(partido, j, c) {
+    const d = dist(j, c);
+    let margen = 9;
+    for (const o of partido.jugadores) {
+        if (o.eq === j.eq || o.fuera > 0) continue;
+        const s = distSegmento(o, j, c);
+        if (s.t <= 0.04 || s.t >= 0.99) continue;
+        const tBalon = (s.t * d) / VEL_PASE;
+        const tRival = REACCION_RIVAL + s.d / VEL_RIVAL;
+        margen = Math.min(margen, tRival - tBalon);
+    }
+    return margen;
+}
+
+/** ¿El rival que trae el balón viene solo hacia la portería (ningún defensor entre él y el arco)? */
+export function vieneSolo(partido, dueno) {
+    const c = centroArcoRival(dueno.eq);
+    if (dist(dueno, c) > 14) return false;
+    return !partido.jugadores.some(o => o.eq !== dueno.eq && o.rol !== 'portero' && !(o.fuera > 0) && !(o.aturdido > 0)
+        && distSegmento(o, dueno, c).d < 1.6 && dist(o, c) < dist(dueno, c));
 }
 
 export function equipoConBalon(partido) {
@@ -72,6 +125,11 @@ export function valorPase(partido, j, c, direccion = null) {
     const adelante = avance(j.eq, j, c);
     let v = libre * 1.2 + Math.min(linea, 4) * 1.6 + adelante * 0.18 - d * 0.06;
     if (linea < 1.1) v -= 6;
+    // Que nadie alcance a cortarlo en el camino y, mejor, que el que recibe quede para tirar
+    const margen = margenPase(partido, j, c);
+    if (margen < 0) v -= 5 + Math.min(4, -margen * 8);
+    else v += Math.min(margen, 0.6) * 2;
+    v += calidadTiro(j.eq, c) * 4;
     if (c.rol === 'portero') v -= 5;
     if (direccion && (direccion.x || direccion.y)) {
         const a = normalizar(c.x - j.x, c.y - j.y);
@@ -178,7 +236,9 @@ function decidirConBalon(partido, j, dif) {
     const c = centroArcoRival(j.eq);
     const dGol = dist(j, c);
     const presion = presionEn(partido, j.eq, j);
-    const calidad = calidadTiro(j.eq, j);
+    // Un defensor en la línea del tiro baja mucho la calidad (la máquina lista no tira a lo tonto)
+    const tapado = lineaLibre(partido, j.eq, j, { x: apuntarTiro(partido, j), y: c.y }, true) < 1.0;
+    const calidad = calidadTiro(j.eq, j) * (tapado ? 1 - 0.55 * dif.lectura : 1);
     const rnd = partido.rnd;
 
     // Vaselina: el portero salió de más y hay distancia para levantarla
@@ -200,13 +260,35 @@ function decidirConBalon(partido, j, dif) {
             return { objetivo: j, correr: 0.5, accion: { tipo: hueco ? 'paseHueco' : 'pase', a: opcion.i } };
         }
     }
-    // Conducir hacia la portería esquivando al rival más cercano
-    const rival = rivalesDe(partido, j.eq).reduce((m, o) => (dist(o, j) < dist(m, j) ? o : m));
-    const haciaGol = normalizar(c.x - j.x, c.y - j.y);
-    const lejosRival = normalizar(j.x - rival.x, j.y - rival.y);
-    const peso = limitar(3 - dist(rival, j), 0, 3) * 0.45;
-    const dir = normalizar(haciaGol.x + lejosRival.x * peso, haciaGol.y + lejosRival.y * peso);
-    return { objetivo: dentro({ x: j.x + dir.x * 4, y: j.y + dir.y * 4 }), correr: 1 };
+    // Conducir: prueba varias direcciones y elige la que avanza más con menos rivales cerca
+    return { objetivo: regate(partido, j, dif), correr: 1 };
+}
+
+/**
+ * Hacia dónde conducir el balón: entre 9 direcciones (de -100° a +100° respecto a la portería) la que
+ * avanza más y deja más lejos a los rivales. Con buena lectura, a veces un quiebre brusco cuando el
+ * defensor está encima.
+ */
+export function regate(partido, j, dif) {
+    const c = centroArcoRival(j.eq);
+    const base = Math.atan2(c.y - j.y, c.x - j.x);
+    const rivales = rivalesDe(partido, j.eq).filter(o => o.rol !== 'portero');
+    let mejor = null, mejorV = -Infinity;
+    for (let k = -4; k <= 4; k++) {
+        const a = base + k * 0.44;
+        const p = dentro({ x: j.x + Math.cos(a) * 3.5, y: j.y + Math.sin(a) * 3.5 }, 1.2);
+        let peligro = 0;
+        for (const o of rivales) peligro += Math.max(0, 3.2 - dist(o, p)) ** 2;
+        const v = avance(j.eq, j, p) * 0.9 - peligro * (0.5 + dif.lectura) + calidadTiro(j.eq, p) * 3 - Math.abs(k) * 0.15;
+        if (v > mejorV) { mejorV = v; mejor = p; }
+    }
+    const cerca = rivales.reduce((m, o) => (!m || dist(o, j) < dist(m, j) ? o : m), null);
+    if (cerca && dist(cerca, j) < 1.6 && partido.rnd() < dif.lectura * 0.25) {
+        // Quiebre: sale de lado, al revés de donde viene el defensor
+        const lado = Math.sign((cerca.x - j.x) * sentido(j.eq)) || 1;
+        return dentro({ x: j.x - lado * 3, y: j.y + sentido(j.eq) * 1.5 }, 1.2);
+    }
+    return mejor || dentro({ x: c.x, y: c.y });
 }
 
 /** Sin balón y con el balón del equipo: ir a su zona y desmarcarse del rival más cercano. */
@@ -218,16 +300,35 @@ function apoyar(partido, j) {
         return { objetivo: dentro({ x: base.x, y: base.y + sentido(j.eq) * 6 }), correr: 1 };
     }
     let p = { x: base.x + j.ruido.x, y: base.y + j.ruido.y };
-    const cercano = rivalesDe(partido, j.eq).reduce((m, o) => (dist(o, p) < dist(m, p) ? o : m));
-    if (dist(cercano, p) < 3) {
-        const lejos = normalizar(p.x - cercano.x, p.y - cercano.y);
-        p = { x: p.x + lejos.x * 2.5, y: p.y + lejos.y * 2.5 };
+    if (dueno) p = buscarEspacio(partido, j, p, dueno);
+    else {
+        const cercano = rivalesDe(partido, j.eq).reduce((m, o) => (dist(o, p) < dist(m, p) ? o : m));
+        if (dist(cercano, p) < 3) {
+            const lejos = normalizar(p.x - cercano.x, p.y - cercano.y);
+            p = { x: p.x + lejos.x * 2.5, y: p.y + lejos.y * 2.5 };
+        }
     }
-    if (dueno && dist(dueno, p) < 4) {
-        const lejos = normalizar(p.x - dueno.x, p.y - dueno.y);
-        p = { x: p.x + lejos.x * 3, y: p.y + lejos.y * 3 };
+    return { objetivo: dentro(p), correr: 0.8 };
+}
+
+/**
+ * Desmarque: alrededor de su lugar busca el punto más libre, con línea de pase abierta desde el que
+ * trae el balón y (para los de adelante) buena posición de tiro. Sin quedar encima del compañero.
+ */
+export function buscarEspacio(partido, j, base, dueno) {
+    let mejor = base, mejorV = -Infinity;
+    for (let k = 0; k < 7; k++) {
+        const a = k * Math.PI * 2 / 7, r = k === 0 ? 0 : 3;
+        const p = dentro({ x: base.x + Math.cos(a) * r, y: base.y + Math.sin(a) * r }, 1);
+        const libre = Math.min(presionEn(partido, j.eq, p), 5);
+        const linea = Math.min(lineaLibre(partido, j.eq, dueno, p), 3);
+        const cerca = dist(dueno, p);
+        let v = libre * 1.1 + linea * 1.4 - Math.abs(r) * 0.25 + (j.slot >= 3 ? calidadTiro(j.eq, p) * 4 : 0);
+        if (cerca < 4) v -= (4 - cerca) * 1.5;
+        if (cerca > 22) v -= (cerca - 22) * 0.5;
+        if (v > mejorV) { mejorV = v; mejor = p; }
     }
-    return { objetivo: dentro(p), correr: 0.75 };
+    return mejor;
 }
 
 /** Defender sin ir al balón: pegarse al rival más cercano a su zona, del lado de su portería. */
@@ -239,21 +340,53 @@ function marcar(partido, j) {
         .reduce((m, o) => (!m || dist(o, base) < dist(m, base) ? o : m), null);
     if (!rival || dist(rival, base) > 9) return { objetivo: base, correr: 0.7 };
     const hacia = normalizar(c.x - rival.x, c.y - rival.y);
-    const marca = { x: rival.x + hacia.x * 1.6, y: rival.y + hacia.y * 1.6 };
-    return { objetivo: dentro({ x: (marca.x * 2 + base.x) / 3, y: (marca.y * 2 + base.y) / 3 }), correr: 0.85 };
+    let marca = { x: rival.x + hacia.x * 1.6, y: rival.y + hacia.y * 1.6 };
+    // Si el rival que trae el balón puede pasarle a su marca, se mete en la línea del pase
+    const conBalon = dueno !== null ? partido.jugadores[dueno] : null;
+    if (conBalon && conBalon.eq !== j.eq && dist(conBalon, rival) < 20) {
+        const corte = { x: rival.x + (conBalon.x - rival.x) * 0.3, y: rival.y + (conBalon.y - rival.y) * 0.3 };
+        marca = { x: (marca.x + corte.x) / 2, y: (marca.y + corte.y) / 2 };
+    }
+    return { objetivo: dentro({ x: (marca.x * 2 + base.x) / 3, y: (marca.y * 2 + base.y) / 3 }), correr: 0.9 };
 }
 
 function decidirPortero(partido, j, dif) {
     const b = partido.balon;
+    const arco = centroArcoPropio(j.eq);
     if (b.dueno === j.i) {
-        // Sacar rápido a un compañero libre
-        const opcion = elegirPase(partido, j, Math.max(0.6, dif.lectura));
-        return { objetivo: j, correr: 0, accion: opcion && j.conBalon > 0.6 ? { tipo: 'pase', a: opcion.i } : null };
+        // Saque: si hay un delantero libre con la línea abierta, saque largo; si no, al más libre
+        if (j.conBalon < 0.6) return { objetivo: j, correr: 0 };
+        const largo = companerosDe(partido, j).filter(c => c.slot >= 4 && presionEn(partido, j.eq, c) > 3.5 && margenPase(partido, j, c) > 0.1)
+            .sort((a, c) => avance(j.eq, j, c) - avance(j.eq, j, a))[0];
+        const opcion = (largo && partido.rnd() < 0.3 + dif.lectura * 0.5 ? largo : null) || elegirPase(partido, j, Math.max(0.6, dif.lectura));
+        return { objetivo: j, correr: 0, accion: opcion ? { tipo: 'pase', a: opcion.i } : null };
+    }
+    const dueno = b.dueno !== null ? partido.jugadores[b.dueno] : null;
+    // Centro al área: sale a cortarlo si llega antes
+    if (b.dueno === null && b.tipo === 'pase' && b.centro) {
+        const destino = partido.jugadores[b.destino];
+        if (destino && dist(destino, arco) < RADIO_AREA && dist(j, destino) < 4.5 && partido.rnd() < 0.4 + dif.reflejos * 0.5) {
+            return { objetivo: { x: destino.x, y: destino.y }, correr: 1.4 };
+        }
+    }
+    // Pase al hueco hacia su área: sale como líbero si llega primero
+    if (b.dueno === null && b.tipo === 'pase' && b.hueco && b.meta && dist(b.meta, arco) < RADIO_AREA + 2.5) {
+        const rival = partido.jugadores[b.destino];
+        if (rival && rival.eq !== j.eq && dist(j, b.meta) / 7 < dist(rival, b.meta) / 8 + 0.15 * dif.lectura) {
+            return { objetivo: { x: b.meta.x, y: b.meta.y }, correr: 1.5 };
+        }
     }
     // Balón suelto y lento dentro de su área: salir por él
     const lento = Math.hypot(b.vx, b.vy) < 10;
-    if (b.dueno === null && lento && dist(b, centroArcoPropio(j.eq)) < RADIO_AREA) {
-        return { objetivo: { x: b.x, y: b.y }, correr: 1 };
+    if (b.dueno === null && lento && dist(b, arco) < RADIO_AREA) {
+        return { objetivo: { x: b.x, y: b.y }, correr: 1.2 };
+    }
+    // Mano a mano: sale a achicar y, si ya lo tiene encima dentro del área, se le tira a los pies
+    if (dueno && dueno.eq !== j.eq && vieneSolo(partido, dueno)) {
+        if (dist(dueno, j) < 1.6 && dist(dueno, arco) < RADIO_AREA && partido.rnd() < 0.3 + dif.reflejos * 0.4) {
+            return { objetivo: { x: dueno.x, y: dueno.y }, correr: 1.5, accion: { tipo: 'entrada' } };
+        }
+        return { objetivo: porteroEnArco(j.eq, b, 0.5 + dif.lectura * 0.5), correr: 1.3 };
     }
     return { objetivo: porteroEnArco(j.eq, b), correr: 1 };
 }

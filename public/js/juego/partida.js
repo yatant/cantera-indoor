@@ -4,6 +4,7 @@ import { crearPartido, paso, DURACION_ORO } from './motor.js';
 import { crearDibujo, UNIFORMES } from './dibujo.js';
 import { ETIQUETAS } from './puntos.js';
 import { PODERES, PODERES_DEFENSA } from './poderes.js';
+import { SUPER, SUPER_LLENO } from './superpoderes.js';
 import { sonar, vibrar, iniciarPublico, intensidadPublico, festejoPublico, detenerPublico } from './sonido.js';
 import { LARGO } from './cancha.js';
 import { narrar, puedeHablar } from './narrador.js';
@@ -60,11 +61,15 @@ function decir(texto, urgente) {
 /**
  * `alEvento(e)`: recibe cada evento del motor (lo usa la práctica para avanzar los pasos).
  * `opciones`: { difRival } para el partido de práctica.
+ * Contra un amigo en otro teléfono (enLinea.js): el anfitrión pasa `alCuadro(partido)` (manda la
+ * foto) y el invitado pasa `vista` = { cuadro(partido, entrada, dt) }: no corre el motor, solo pone
+ * la última foto que llegó, junta sus eventos y manda sus controles. `sinRepeticion` quita la
+ * repetición de los goles (en línea los dos teléfonos deben ir al mismo tiempo).
  */
 export function iniciarPartida({
     controles, miEquipo, rival, nivel, semilla, duracion, nombreRival, alTerminar, alEvento = null, difRival = null,
     controles2 = null, dosJugadores = false, uniformes: uniformesDados = null, estiloBalon = null, formaciones = [],
-    nombreMio = 'Tú',
+    nombreMio = 'Tú', vista = null, alCuadro = null, sinRepeticion = false,
 }) {
     const partido = crearPartido({ miEquipo, rival, nivel, semilla, duracion, difRival, formaciones, dosJugadores });
     const canvas = $('cancha');
@@ -87,6 +92,7 @@ export function iniciarPartida({
     const etiquetaA = $('etiqueta-a'), etiquetaB = $('etiqueta-b');
     const botonB = etiquetaB.closest('.boton-juego');
     const botonC = $('boton-c'), refuerzo = $('hud-refuerzo');
+    const botonD = $('boton-d'), iconoSuper = $('icono-super'), barrasSuper = [$('super-mio'), $('super-suyo')];
     const mensaje = $('mensaje'), narrador = $('narrador');
     refuerzo.hidden = true;
     narrador.classList.remove('ver');
@@ -140,7 +146,7 @@ export function iniciarPartida({
                 dibujo.gol(e.eq, partido.balon);
                 festejoPublico(e.eq === 0 || dosJugadores);
                 narrarEvento(e);
-                esperaRepeticion = ESPERA_REPETICION;
+                if (!sinRepeticion) esperaRepeticion = ESPERA_REPETICION;
             } else if (e.tipo === 'poder') {
                 const p = PODERES[e.poder];
                 mensaje.style.setProperty('--c', p.color);
@@ -159,6 +165,15 @@ export function iniciarPartida({
                 setTimeout(() => mensaje.classList.remove('poder'), 1000);
                 dibujo.poderDefensa(e.poder, e.x, e.y);
                 if (e.eq === 0) vibrar(60);
+            } else if (e.tipo === 'super') {
+                const p = SUPER[e.poder];
+                mensaje.style.setProperty('--c', p.color);
+                mensaje.classList.add('poder');
+                avisar(`<i class="fa-solid ${p.icono}"></i> ${p.nombre}<small>${e.nombre}</small>`, 1100);
+                setTimeout(() => mensaje.classList.remove('poder'), 1200);
+                dibujo.superPoder(e);
+            } else if (e.tipo === 'superListo') {
+                if (e.eq === 0) { sonar('superListo'); vibrar(30); }
             } else if (e.tipo === 'efecto') {
                 dibujo.efecto(e.efecto, e.x, e.y);
                 if (e.efecto === 'congelar') sonar('hielo');
@@ -195,6 +210,24 @@ export function iniciarPartida({
         if (j) {
             botonC.style.setProperty('--energia', `${Math.round(j.energia * 100)}%`);
             botonC.classList.toggle('cansado', j.energia < 0.2);
+        }
+        // Barras del súper (las dos en el marcador; la tuya también en el botón con el color de tu jugador)
+        partido.super?.forEach((s, eq) => {
+            const barra = barrasSuper[eq];
+            const activo = s.t > 0 && SUPER[s.poder];
+            barra.style.setProperty('--v', `${activo ? Math.round(s.t / (SUPER[s.poder].duracion || 1) * 100) : Math.round(s.carga / SUPER_LLENO * 100)}%`);
+            barra.style.setProperty('--c', activo ? SUPER[s.poder].color : eq === 0 ? '#facc15' : '#f87171');
+            barra.classList.toggle('listo', s.carga >= SUPER_LLENO);
+        });
+        const s0 = partido.super?.[0];
+        if (s0 && j) {
+            const p = SUPER[j.super] || SUPER.turbo;
+            const listo = s0.carga >= SUPER_LLENO && !(s0.t > 0);
+            botonD.style.setProperty('--carga', `${Math.round(s0.carga / SUPER_LLENO * 100)}%`);
+            botonD.style.setProperty('--c', p.color);
+            botonD.classList.toggle('listo', listo);
+            const icono = `fa-solid ${p.icono}`;
+            if (iconoSuper.className !== icono) iconoSuper.className = icono;
         }
         if (partido.fase === 'saque' && ultimaFase !== 'saque' && partido.tiempo === 0) avisar('¡A jugar!', 1000);
         ultimaFase = partido.fase;
@@ -245,17 +278,25 @@ export function iniciarPartida({
             }
         }
         saltar = false;
-        acumulado += dt;
-        let primero = true, jugado = 0;
-        while (acumulado >= PASO_FIJO) {
-            // Los botones "recién presionados" solo cuentan en el primer paso del cuadro
-            const sinToques = (e) => ({ ...e, a: false, b: false, bSuelto: false, aSuelto: false });
-            paso(partido, PASO_FIJO, primero ? entrada : sinToques(entrada), primero ? entrada2 : sinToques(entrada2));
-            primero = false;
-            acumulado -= PASO_FIJO;
-            jugado += PASO_FIJO;
+        let jugado = 0;
+        if (vista) {
+            // Invitado en línea: la foto del anfitrión manda; aquí solo se mandan los controles
+            vista.cuadro(partido, entrada, dt);
+            jugado = dt;
+        } else {
+            acumulado += dt;
+            let primero = true;
+            while (acumulado >= PASO_FIJO) {
+                // Los botones "recién presionados" solo cuentan en el primer paso del cuadro
+                const sinToques = (e) => ({ ...e, a: false, b: false, bSuelto: false, aSuelto: false, d: false });
+                paso(partido, PASO_FIJO, primero ? entrada : sinToques(entrada), primero ? entrada2 : sinToques(entrada2));
+                primero = false;
+                acumulado -= PASO_FIJO;
+                jugado += PASO_FIJO;
+            }
+            if (alCuadro) alCuadro(partido);
         }
-        grabadora.grabar(partido, jugado);
+        if (!sinRepeticion) grabadora.grabar(partido, jugado);
         // El público se emociona cuando el balón se acerca a una portería (y más con un tiro)
         const b = partido.balon;
         const cerca = Math.max(0, 1 - Math.min(b.y, LARGO - b.y) / 16);

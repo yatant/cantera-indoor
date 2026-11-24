@@ -38,8 +38,10 @@
       <button class="btn grande primario" id="btn-jugar" disabled><i class="fa-solid fa-futbol"></i> Jugar</button>
       <button class="btn reto" data-ir="reto"><i class="fa-solid fa-calendar-day"></i> Reto del día</button>
       <button class="btn" data-ir="top"><i class="fa-solid fa-ranking-star"></i> Mejores 10</button>
+      <button class="btn" data-ir="estadisticas"><i class="fa-solid fa-chart-column"></i> Estadísticas</button>
       <button class="btn" data-ir="logros" id="btn-logros"><i class="fa-solid fa-medal"></i> <span>Logros</span></button>
       <button class="btn" data-ir="vestidor"><i class="fa-solid fa-shirt"></i> Vestidor</button>
+      <button class="btn amigo" data-ir="amigo"><i class="fa-solid fa-mobile-screen-button"></i> Contra un amigo</button>
       <button class="btn" id="btn-dos" hidden><i class="fa-solid fa-keyboard"></i> 2 jugadores</button>
       <button class="btn" data-ir="ayuda"><i class="fa-solid fa-circle-question"></i> Cómo se juega</button>
       <a class="btn fantasma" href="/"><i class="fa-solid fa-arrow-left"></i> Volver a la web</a>
@@ -139,6 +141,7 @@
       <b id="hud-goles">0 – 0</b>
       <span class="eq suyo" id="hud-suyo">RIVAL</span>
       <span class="hud-refuerzo" id="hud-refuerzo" title="El rival se pone más difícil" hidden></span>
+      <span class="hud-super" aria-label="Barras de súper"><i id="super-mio"></i><i id="super-suyo"></i></span>
     </div>
     <div class="reloj" id="hud-reloj">2:00</div>
     <div class="hud-puntos"><span id="hud-puntos">0</span> pts</div>
@@ -158,6 +161,7 @@
     <button class="boton-juego b" id="boton-b"><span id="etiqueta-b">Tiro</span></button>
     <button class="boton-juego a" id="boton-a"><span id="etiqueta-a">Pase</span></button>
     <button class="boton-juego c" id="boton-c"><span>Correr</span></button>
+    <button class="boton-juego d" id="boton-d" aria-label="Súper"><i class="fa-solid fa-star" id="icono-super"></i><span>Súper</span></button>
   </div>
 </section>
 
@@ -253,6 +257,77 @@
   </div>
 </section>
 
+<!-- =========================== CONTRA UN AMIGO (otro teléfono) =========================== -->
+<section id="p-amigo" class="pantalla">
+  <header class="barra">
+    <button class="icono" data-ir="inicio" aria-label="Volver"><i class="fa-solid fa-arrow-left"></i></button>
+    <div class="barra-titulo">Contra un amigo</div>
+  </header>
+  <div class="contenido amigo">
+    <p class="sub">Juega contra un amigo, cada quien en su teléfono. Los dos teléfonos se conectan directo (en la misma Wi-Fi, con hotspot o con datos), sin pasar por nuestro servidor: solo intercambien un código por WhatsApp o como quieran.</p>
+    <p class="nota"><i class="fa-brands fa-bluetooth-b"></i> El navegador no deja usar Bluetooth para conectar dos teléfonos; por eso es con este código.</p>
+    <div id="amigo-inicio" class="botones">
+      <button class="btn grande primario" id="btn-crear-partida"><i class="fa-solid fa-tower-broadcast"></i> Crear partida</button>
+      <button class="btn grande" id="btn-unirme"><i class="fa-solid fa-right-to-bracket"></i> Unirme a una partida</button>
+    </div>
+    <div id="amigo-crear" class="amigo-pasos" hidden>
+      <p><b>1.</b> Manda este código a tu amigo:</p>
+      <textarea id="codigo-mio" readonly rows="3" aria-label="Tu código"></textarea>
+      <div class="botones fila">
+        <button class="btn" data-compartir="codigo-mio"><i class="fa-solid fa-share-nodes"></i> Compartir</button>
+        <button class="btn" data-copiar="codigo-mio"><i class="fa-solid fa-copy"></i> Copiar</button>
+      </div>
+      <p><b>2.</b> Pega aquí el código que te regrese:</p>
+      <textarea id="codigo-respuesta" rows="3" placeholder="CC1.…" aria-label="Código de tu amigo"></textarea>
+      <button class="btn primario" id="btn-conectar"><i class="fa-solid fa-link"></i> Conectar</button>
+    </div>
+    <div id="amigo-unirme" class="amigo-pasos" hidden>
+      <p><b>1.</b> Pega el código que te mandó tu amigo:</p>
+      <textarea id="codigo-anfitrion" rows="3" placeholder="CC1.…" aria-label="Código de tu amigo"></textarea>
+      <button class="btn primario" id="btn-generar-respuesta"><i class="fa-solid fa-key"></i> Generar mi código</button>
+      <div id="amigo-respuesta" hidden>
+        <p><b>2.</b> Mándale este código de regreso:</p>
+        <textarea id="codigo-invitado" readonly rows="3" aria-label="Tu código de respuesta"></textarea>
+        <div class="botones fila">
+          <button class="btn" data-compartir="codigo-invitado"><i class="fa-solid fa-share-nodes"></i> Compartir</button>
+          <button class="btn" data-copiar="codigo-invitado"><i class="fa-solid fa-copy"></i> Copiar</button>
+        </div>
+      </div>
+    </div>
+    <p id="amigo-estado" class="estado" role="status"></p>
+    <button class="btn grande primario" id="btn-empezar-amigo" hidden><i class="fa-solid fa-play"></i> Empezar partido</button>
+    <button class="btn fantasma" id="btn-cancelar-amigo" hidden><i class="fa-solid fa-xmark"></i> Cancelar</button>
+  </div>
+</section>
+
+<!-- =========================== ESTADÍSTICAS =========================== -->
+<section id="p-estadisticas" class="pantalla">
+  <header class="barra">
+    <button class="icono" data-ir="inicio" aria-label="Volver"><i class="fa-solid fa-arrow-left"></i></button>
+    <div class="barra-titulo">Estadísticas</div>
+  </header>
+  <div class="contenido">
+    <p class="nota" id="estad-resumen"></p>
+    <h3 class="titulo-top">De la Copa</h3>
+    <div class="chips" role="group" aria-label="De la Copa">
+      <button class="chip on" data-estad="copa"><i class="fa-solid fa-futbol"></i> Goleadores</button>
+      <button class="chip" data-estad="elegidos"><i class="fa-solid fa-users"></i> Más elegidos</button>
+    </div>
+    <h3 class="titulo-top">En tus partidos</h3>
+    <div class="chips" role="group" aria-label="En tus partidos">
+      <button class="chip" data-estad="goles"><i class="fa-solid fa-futbol"></i> Goleadores</button>
+      <button class="chip" data-estad="asistencias"><i class="fa-solid fa-shoe-prints"></i> Asistencias</button>
+      <button class="chip" data-estad="faltistas"><i class="fa-solid fa-square" style="color:#facc15"></i> Faltistas</button>
+      <button class="chip" data-estad="atajadas"><i class="fa-solid fa-hand"></i> Atajadas</button>
+      <button class="chip" data-estad="robos"><i class="fa-solid fa-shield-halved"></i> Robos</button>
+      <button class="chip" data-estad="supers"><i class="fa-solid fa-star"></i> Súper</button>
+      <button class="chip" data-estad="misElegidos"><i class="fa-solid fa-heart"></i> Tus elegidos</button>
+    </div>
+    <p class="nota" id="estad-nota"></p>
+    <ol id="estad-lista" class="top"></ol>
+  </div>
+</section>
+
 <!-- =========================== LOGROS =========================== -->
 <section id="p-logros" class="pantalla">
   <header class="barra">
@@ -300,7 +375,8 @@
       <li><b>Sin el balón:</b> <b>Cambiar</b> de jugador y <b>Entrada</b>: pegado al rival, entrada; más lejos, barrida. Por detrás casi siempre es falta. <b>Mantén Entrada</b> y suelta con la barra llena para el <b>poder defensivo</b>.</li>
       <li><b>Formación:</b> antes de cada partido elige 2-1-2 (equilibrada), 3-1-1 (defensiva), 1-3-1 (rombo) o 1-2-2 (ofensiva).</li>
       <li><b>Penales:</b> toca donde quieres tirar dentro de la portería, mantén para cargar (la barra sube y baja) y suelta. Para atajar, toca hacia dónde se lanza tu portero.</li>
-      <li>En computadora: flechas o WASD, J = pase/cambiar (mantén para el hueco), K = tiro/entrada, L o Shift = correr.</li>
+      <li><b>Súper:</b> cuando su barra se llena, el botón con estrella brilla; tócalo para el súper del jugador que controlas (ver «Súper poderes»).</li>
+      <li>En computadora: flechas o WASD, J = pase/cambiar (mantén para el hueco), K = tiro/entrada, L o Shift = correr, I o V = súper.</li>
     </ul>
     <h3>Faltas y tarjetas</h3>
     <ul>
@@ -321,7 +397,10 @@
       <li><b>Reto del día:</b> el mismo partido para todos cada día, con su propia tabla de los 10 mejores.</li>
       <li><b>Logros:</b> medallas por jugadas y hazañas (vaselina, triplete, remontada, campeón…).</li>
       <li><b>Vestidor:</b> con los puntos que juntas se desbloquean uniformes y balones.</li>
-      <li><b>2 jugadores</b> (en computadora): el Jugador 1 usa WASD + J (pase), K (tiro), L (correr); el Jugador 2, las flechas + 1, 2, 3 (o coma, punto y guion).</li>
+      <li><b>Contra un amigo:</b> cada quien en su teléfono. Uno toca <b>Crear partida</b> y le manda su código al otro; el otro toca <b>Unirme</b>, pega el código y le regresa el suyo. Se conectan directo (Wi-Fi, hotspot o datos). Bluetooth no se puede usar desde el navegador.</li>
+      <li><b>Estadísticas:</b> goleadores y más elegidos de la Copa, y de tus partidos (guardado en tu teléfono): goleadores, asistencias, faltistas, atajadas, robos, súper y tus más elegidos.</li>
+      <li><b>Nivel de los jugadores:</b> mientras más gente elige a un jugador, sube de nivel (del 1 al 10) y gana +1 en todas sus estadísticas por nivel. Sale en su carta.</li>
+      <li><b>2 jugadores</b> (en computadora): el Jugador 1 usa WASD + J (pase), K (tiro), L (correr), I (súper); el Jugador 2, las flechas + 1, 2, 3, 4 (o coma, punto, guion y M).</li>
       <li>En la pausa puedes quitar la <b>música y el público</b> y elegir los <b>gráficos</b>: automáticos (se aligeran solos si el teléfono va lento), altos o ligeros.</li>
     </ul>
     <h3>Poderes</h3>
@@ -329,6 +408,9 @@
     <ul id="lista-poderes"></ul>
     <p>Cada jugador también tiene un <b>poder defensivo</b> (sale en su carta). Sin el balón, <b>mantén Entrada</b> hasta que se llene la barra y suelta. Después tu equipo espera <span id="espera-defensa">15</span> segundos para usar otro (el botón brilla cuando ya se puede). El rival también los usa.</p>
     <ul id="lista-poderes-defensa"></ul>
+    <h3>Súper poderes</h3>
+    <p>Cada jugador tiene además un <b>súper</b> (sale en su carta). La barra <b>Súper</b> (el botón con estrella y la barrita amarilla junto al marcador) se llena sola en unos <span id="carga-super">70 s</span> y más rápido con pases, robos, tiros, atajadas y cuando te meten gol. Llena, el botón brilla: tócalo y se activa el súper del jugador que controlas. En computadora: I o V. El rival también tiene su barra (la roja) y los usa.</p>
+    <ul id="lista-super"></ul>
     <h3>Estadísticas</h3>
     <p>Salen de los registros reales de cada jugador: goles por partido (tiro y velocidad), partidos y torneos (pase, control y defensa), pocas faltas (defensa y control), MVP y campeonatos (velocidad y portería) y la edad (velocidad).</p>
     <h3>Puntos</h3>

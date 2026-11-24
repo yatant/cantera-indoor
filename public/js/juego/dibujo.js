@@ -4,6 +4,7 @@
 import { ANCHO, LARGO, POSTE_IZQ, POSTE_DER, RADIO_AREA, ALTO_ARCO } from './cancha.js';
 import { PODERES, ESCALA_GIGANTE, PODERES_DEFENSA, defensaActiva, GUANTE, CARGA_DEFENSA, ENFRIAMIENTO_DEFENSA } from './poderes.js';
 import { puntoHueco } from './ia.js';
+import { SUPER, ESCALA_COLOSO, ESCALA_BARRIDA, MURALLA } from './superpoderes.js';
 import { spriteLado, aImagen, PIE_X, PIE_Y, ALTO_JUGADOR_PX, ANCHO_SPRITE, ALTO_SPRITE, PEINADOS } from './sprite.js';
 
 const LOGO = typeof Image !== 'undefined' ? Object.assign(new Image(), { src: '/icons/logo.svg' }) : {};
@@ -54,13 +55,50 @@ function crearPublico() {
 }
 const PUBLICO = crearPublico();
 
+/**
+ * Gajos del balón: 12 pentágonos (en los vértices de un icosaedro) con sus 5 esquinas, en
+ * coordenadas del balón. Cada cuadro se giran con la orientación del balón y se pintan los de enfrente.
+ */
+export const PENTAGONOS = (() => {
+    const f = (1 + Math.sqrt(5)) / 2;
+    const vs = [[0, 1, f], [0, -1, f], [0, 1, -f], [0, -1, -f], [1, f, 0], [-1, f, 0], [1, -f, 0], [-1, -f, 0],
+        [f, 0, 1], [-f, 0, 1], [f, 0, -1], [-f, 0, -1]];
+    const norm = (v) => { const m = Math.hypot(...v); return v.map(c => c / m); };
+    const cruz = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    return vs.map(v0 => {
+        const v = norm(v0);
+        const u = norm(cruz(v, Math.abs(v[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0]));
+        const w = cruz(v, u);
+        const esquinas = Array.from({ length: 5 }, (_, k) => {
+            const a = k * Math.PI * 2 / 5;
+            return norm(v.map((c, i) => c + 0.4 * (Math.cos(a) * u[i] + Math.sin(a) * w[i])));
+        });
+        return { centro: v, esquinas };
+    });
+})();
+
+/** Gira la matriz de orientación `m` (3×3, por filas) `az` rad en z (pantalla) y `ax` en x. */
+export function girarOrientacion(m, az, ax) {
+    const cz = Math.cos(az), sz = Math.sin(az), cx = Math.cos(ax), sx = Math.sin(ax);
+    // R = Rz · Rx;  m' = R · m
+    const R = [[cz, -sz * cx, sz * sx], [sz, cz * cx, -cz * sx], [0, sx, cx]];
+    const r = [0, 1, 2].map(i => [0, 1, 2].map(j => R[i][0] * m[0][j] + R[i][1] * m[1][j] + R[i][2] * m[2][j]));
+    // Re-ortonormaliza de vez en cuando para que no se deforme con los redondeos
+    const n0 = Math.hypot(...r[0]); r[0] = r[0].map(c => c / n0);
+    const d = r[0][0] * r[1][0] + r[0][1] * r[1][1] + r[0][2] * r[1][2];
+    r[1] = r[1].map((c, i) => c - d * r[0][i]);
+    const n1 = Math.hypot(...r[1]); r[1] = r[1].map(c => c / n1);
+    r[2] = [r[0][1] * r[1][2] - r[0][2] * r[1][1], r[0][2] * r[1][0] - r[0][0] * r[1][2], r[0][0] * r[1][1] - r[0][1] * r[1][0]];
+    return r;
+}
+
 export function crearDibujo(canvas) {
     const ctx = canvas.getContext('2d');
     const estado = {
         camU: LARGO / 2, camY: 0, ancho: 0, alto: 0, dpr: 1, flotantes: [], estela: [], sacudida: 0,
-        zoom: 1, particulas: [], euforia: 0, red: null, destello: 0, giroBalon: 0, reloj: 0, textura: null,
+        zoom: 1, particulas: [], euforia: 0, red: null, destello: 0, reloj: 0, textura: null,
         colorDestello: '255,255,255', aura: null, rayos: [], ondas: [], escarcha: 0, temblor: 0, flashes: [],
-        acercar: 1, calidad: 'alta',
+        acercar: 1, calidad: 'alta', meteoros: [], grietas: [], orientacion: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], trazo: [],
         balonEstilo: { base: '#ffffff', sombra: '#c9d2de', parches: ['#111111'] },
     };
     const alta = () => estado.calidad !== 'baja';
@@ -117,7 +155,9 @@ export function crearDibujo(canvas) {
     }
 
     function moverCamara(partido, dt) {
-        const b = partido.balon;
+        // En el festejo la cámara sigue al que anotó
+        const autor = partido.fase === 'gol' && partido.autorGol !== null && partido.autorGol !== undefined ? partido.jugadores[partido.autorGol] : null;
+        const b = autor ? { x: autor.x, y: autor.y, vx: 0, vy: 0 } : partido.balon;
         const objetivo = LARGO - b.y + (b.vy ? -b.vy * 0.12 : 0);
         const g = geometria();
         const mitad = (estado.ancho / g.s) / 2;
@@ -354,8 +394,12 @@ export function crearDibujo(canvas) {
         const k = p.k;
         const u = uniformes[j.eq];
         const guante = !enBanca && j.rol === 'portero' && defensaActiva(partido.defensa?.[j.eq], 'guante');
-        const H = 1.8 * k * (guante ? GUANTE.escala : 1);
-        const lado = -j.dir.y >= 0 ? 1 : -1;      // mirando a la derecha o a la izquierda
+        const sp = partido.super?.[j.eq];
+        const conS = !enBanca && sp && sp.t > 0 && sp.autor === j.i ? sp.poder : null;
+        const colorS = conS ? SUPER[conS].color : null;
+        const H = 1.8 * k * (guante ? GUANTE.escala : 1) * (conS === 'coloso' ? ESCALA_COLOSO : j.barridaGigante ? ESCALA_BARRIDA : 1);
+        // Mirando a la derecha o a la izquierda (el Tornado gira sin parar)
+        const lado = conS === 'tornado' ? (Math.sin(estado.reloj * 34) > 0 ? 1 : -1) : -j.dir.y >= 0 ? 1 : -1;
         const rapidez = enBanca ? 0 : Math.hypot(j.vx, j.vy);
         const corre = Math.min(1, rapidez / 6);
         const fase = j.carrera * 2.3;
@@ -366,14 +410,51 @@ export function crearDibujo(canvas) {
         const peinado = (j.slot * 2 + j.eq) % PEINADOS;
 
         if (enBanca) ctx.globalAlpha = 0.6;
-        // Sombra (alargada, como de reflector)
+        // Sombras: una fuerte abajo y, con gráficos altos, dos tenues por los reflectores de los lados
+        if (alta()) {
+            ctx.fillStyle = 'rgba(0,0,0,.12)';
+            for (const lado2 of [-1, 1]) {
+                ctx.save();
+                ctx.translate(p.x + lado2 * 0.45 * k * (H / (1.8 * k)), p.y - 0.02 * k);
+                ctx.rotate(lado2 * 0.25);
+                ctx.beginPath(); ctx.ellipse(0, 0, 0.75 * k * (H / (1.8 * k)), 0.13 * k, 0, 0, Math.PI * 2); ctx.fill();
+                ctx.restore();
+            }
+        }
         ctx.fillStyle = COLORES.sombra;
-        ctx.beginPath(); ctx.ellipse(p.x + 0.12 * k, p.y, 0.55 * k, 0.17 * k, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(p.x + 0.12 * k, p.y, 0.55 * k * (H / (1.8 * k)), 0.17 * k, 0, 0, Math.PI * 2); ctx.fill();
+        if (alta() && !enBanca && rapidez > 6.5 && Math.random() < 0.18) {
+            // Polvito de los tacos al correr fuerte
+            estado.particulas.push({ x: j.x, y: j.y, z: 0.05, vx: -j.vx * 0.08 + (Math.random() - 0.5), vy: -j.vy * 0.08 + (Math.random() - 0.5), vz: 1 + Math.random(), vida: 0.35, color: Math.random() < 0.5 ? 'rgba(134,239,172,.8)' : 'rgba(120,90,44,.7)', tam: 0.06 });
+        }
         if (guante) {
             // Guante gigante: aro dorado que palpita
             ctx.strokeStyle = `rgba(251,191,36,${0.55 + 0.35 * Math.sin(estado.reloj * 10)})`;
             ctx.lineWidth = Math.max(2, k * 0.1);
             ctx.beginPath(); ctx.ellipse(p.x, p.y, 0.95 * k, 0.34 * k, 0, 0, Math.PI * 2); ctx.stroke();
+        }
+        if (conS) {
+            // Aura del súper: brillo del color del poder que palpita
+            const pulso = 0.75 + 0.25 * Math.sin(estado.reloj * 12);
+            const aura = ctx.createRadialGradient(p.x, p.y - 0.5 * H, 0.1 * H, p.x, p.y - 0.5 * H, 0.95 * H * pulso);
+            aura.addColorStop(0, `${colorS}88`);
+            aura.addColorStop(1, `${colorS}00`);
+            ctx.fillStyle = aura;
+            ctx.fillRect(p.x - H, p.y - 1.6 * H, 2 * H, 2 * H);
+            ctx.strokeStyle = colorS; ctx.lineWidth = Math.max(2, k * 0.09);
+            ctx.beginPath(); ctx.ellipse(p.x, p.y, 0.8 * H / 1.8, 0.3 * H / 1.8, 0, 0, Math.PI * 2); ctx.stroke();
+            if (conS === 'tornado') {
+                // Remolino: anillos que giran y suben
+                ctx.save();
+                ctx.lineWidth = Math.max(1.5, k * 0.06);
+                for (let n = 0; n < 5; n++) {
+                    const f = ((estado.reloj * 1.6 + n / 5) % 1);
+                    const r = (0.5 + f * 0.9) * k * 1.4;
+                    ctx.strokeStyle = `rgba(217,249,157,${0.7 * (1 - f)})`;
+                    ctx.beginPath(); ctx.ellipse(p.x, p.y - f * H * 1.1, r, r * 0.32, 0, estado.reloj * 9 + n, estado.reloj * 9 + n + Math.PI * 1.3); ctx.stroke();
+                }
+                ctx.restore();
+            }
         }
         const sprintEq = j.eq ? partido.sprint2 : partido.sprint;
         if (j.controlado && !enBanca) {
@@ -431,7 +512,34 @@ export function crearDibujo(canvas) {
         ctx.scale(lado * esc, esc);
         ctx.drawImage(img, -PIE_X, -PIE_Y, ANCHO_SPRITE, ALTO_SPRITE);
         ctx.restore();
+        if ((conS === 'turbo' || j.barridaGigante) && rapidez > 2) {
+            // Turbo y barrida gigante: copias transparentes detrás (estela de velocidad)
+            const atras = proyectar(g, j.x - j.vx * 0.045, j.y - j.vy * 0.045);
+            for (let n = 3; n >= 1; n--) {
+                ctx.save();
+                ctx.globalAlpha = 0.28 / n;
+                ctx.translate(p.x + (atras.x - p.x) * n, p.y - alzado + (atras.y - p.y) * n);
+                ctx.rotate(giro);
+                ctx.scale(lado * esc, esc);
+                ctx.drawImage(img, -PIE_X, -PIE_Y, ANCHO_SPRITE, ALTO_SPRITE);
+                ctx.restore();
+            }
+        }
         ctx.globalAlpha = 1;
+        if (conS === 'escudo') {
+            // Burbuja dorada con brillo
+            const r = 0.62 * H;
+            const cy = p.y - 0.5 * H;
+            const burbuja = ctx.createRadialGradient(p.x - r * 0.3, cy - r * 0.35, r * 0.1, p.x, cy, r);
+            burbuja.addColorStop(0, 'rgba(255,255,255,.35)');
+            burbuja.addColorStop(0.7, 'rgba(250,204,21,.12)');
+            burbuja.addColorStop(1, 'rgba(250,204,21,.45)');
+            ctx.fillStyle = burbuja;
+            ctx.beginPath(); ctx.arc(p.x, cy, r, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = `rgba(253,224,71,${0.6 + 0.3 * Math.sin(estado.reloj * 8)})`;
+            ctx.lineWidth = Math.max(2, k * 0.07);
+            ctx.stroke();
+        }
 
         // Congelado: bloque de hielo con brillo, escarcha en el piso y segundos que faltan
         if (j.congelado > 0) {
@@ -581,6 +689,85 @@ export function crearDibujo(canvas) {
         ctx.restore();
     }
 
+    /** Muralla de ladrillos frente a la portería que protege el equipo `eq`. */
+    function muralla(g, s, eq) {
+        const y = eq === 0 ? LARGO - MURALLA.distancia : MURALLA.distancia;
+        const x0 = POSTE_IZQ - MURALLA.margen, x1 = POSTE_DER + MURALLA.margen;
+        const dura = SUPER.muralla.duracion;
+        const sube = Math.min(1, (dura - s.t) / 0.35) * Math.min(1, s.t / 0.35);
+        const alto = MURALLA.alto * sube;
+        const filas = 4, cols = 7;
+        for (let f = 0; f < filas; f++) {
+            for (let c = 0; c < cols; c++) {
+                const desfase = f % 2 ? 0.5 : 0;
+                const a = x0 + (x1 - x0) * Math.max(0, (c - desfase) / cols), b = x0 + (x1 - x0) * Math.min(1, (c + 1 - desfase) / cols);
+                const z0 = alto * f / filas, z1 = alto * (f + 1) / filas;
+                poligono(g, [[a, y, z0], [b, y, z0], [b, y, z1], [a, y, z1]], (f + c) % 3 ? '#a8a29e' : '#78716c');
+                linea(g, [[a, y, z0], [b, y, z0], [b, y, z1]], 1, 'rgba(41,37,36,.8)');
+            }
+        }
+        linea(g, [[x0, y, alto], [x1, y, alto]], 3, '#e7e5e4');
+    }
+
+    /** Nube de la Bomba de humo (se pinta encima de los jugadores). */
+    function humo(g, s) {
+        const radio = SUPER.humo.radio;
+        const dura = SUPER.humo.duracion;
+        const fuerza = Math.min(1, (dura - s.t) / 0.3) * Math.min(1, s.t / 0.6);
+        ctx.save();
+        for (let n = 0; n < 14; n++) {
+            const a = n * 2.39 + estado.reloj * 0.25 * (n % 2 ? 1 : -1);
+            const d = radio * (0.25 + 0.6 * ((n * 0.37) % 1));
+            const q = proyectar(g, s.x + Math.cos(a) * d, s.y + Math.sin(a) * d, 0.6 + (n % 3) * 0.5);
+            const r = q.k * (1.3 + 0.4 * Math.sin(estado.reloj * 1.5 + n));
+            const nube = ctx.createRadialGradient(q.x, q.y, 0, q.x, q.y, r);
+            nube.addColorStop(0, `rgba(203,213,225,${0.55 * fuerza})`);
+            nube.addColorStop(1, 'rgba(148,163,184,0)');
+            ctx.fillStyle = nube;
+            ctx.fillRect(q.x - r, q.y - r, r * 2, r * 2);
+        }
+        ctx.restore();
+    }
+
+    /** Meteoro que cae del cielo sobre un punto (súper sin balón). */
+    function meteoroCayendo(g, m) {
+        const p = proyectar(g, m.x, m.y, 0);
+        const f = 1 - m.t / m.dura;            // 0 → arriba, 1 → en el piso
+        const x = p.x + (1 - f) * 160, y = -40 + (p.y + 40) * f;
+        const r = Math.max(8, p.k * 0.55);
+        ctx.save();
+        const cola = ctx.createLinearGradient(x, y, x + 120, y - 160);
+        cola.addColorStop(0, 'rgba(253,186,116,.9)'); cola.addColorStop(1, 'rgba(244,63,94,0)');
+        ctx.strokeStyle = cola; ctx.lineWidth = r * 1.4; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 120, y - 160); ctx.stroke();
+        const bola = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, 1, x, y, r);
+        bola.addColorStop(0, '#fff7ed'); bola.addColorStop(0.4, '#fb923c'); bola.addColorStop(1, '#9f1239');
+        ctx.fillStyle = bola;
+        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+    }
+
+    /** Grietas del terremoto en el piso. */
+    function grieta(g, q) {
+        const p = proyectar(g, q.x, q.y, 0);
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, q.t / 0.4);
+        ctx.strokeStyle = 'rgba(41,24,8,.85)'; ctx.lineWidth = Math.max(2, p.k * 0.08);
+        ctx.beginPath();
+        for (let n = 0; n < 6; n++) {
+            const a = q.semilla * 6 + n * 1.05;
+            ctx.moveTo(p.x, p.y);
+            let x = p.x, y = p.y;
+            for (let s2 = 0; s2 < 4; s2++) {
+                x += Math.cos(a + Math.sin(s2 * 3 + n) * 0.6) * p.k * 0.9;
+                y += Math.sin(a + Math.sin(s2 * 3 + n) * 0.6) * p.k * 0.35;
+                ctx.lineTo(x, y);
+            }
+        }
+        ctx.stroke();
+        ctx.restore();
+    }
+
     /** Imán: chispas en zigzag del que lo activó al balón. */
     function rayoIman(g, partido, d) {
         const autor = partido.jugadores[d.autor];
@@ -653,6 +840,8 @@ export function crearDibujo(canvas) {
             agregar({ vz: 0.6, vida: 0.6, color: rnd() < 0.5 ? 'rgba(120,120,120,.6)' : 'rgba(239,68,68,.7)', flota: true, tam: 0.2 });
         } else if (poder === 'chanfle') {
             agregar({ vz: 0, vida: 0.45, color: 'rgba(34,211,238,.7)', flota: true, tam: 0.1 });
+        } else if (poder === 'meteoro') {
+            for (let n = 0; n < 3; n++) agregar({ vz: 0.5 + rnd(), vida: 0.4 + rnd() * 0.4, color: ['#fb923c', '#fde047', '#f43f5e'][n], flota: true, tam: 0.16 + rnd() * 0.1 });
         } else if (poder === 'gigante') {
             if (b.z < 0.3) agregar({ vx: (rnd() - 0.5) * 3, vy: (rnd() - 0.5) * 3, vz: 1 + rnd() * 2, z: 0.05, vida: 0.5, color: rnd() < 0.5 ? '#7c5a2c' : '#4ade80', tam: 0.1 });
             if (rnd() < 0.5) agregar({ vz: 0.8, vida: 0.4, color: 'rgba(244,114,182,.6)', flota: true, tam: 0.16 });
@@ -660,12 +849,12 @@ export function crearDibujo(canvas) {
     }
 
     function balon(g, b, dt) {
-        const efecto = b.efecto || (b.fuego ? { poder: 'fuego', t: 0 } : null);
+        const efecto = b.efecto || (b.fuego ? { poder: 'fuego', t: 0 } : b.meteoro && b.tipo === 'tiro' ? { poder: 'meteoro', t: 0 } : null);
         const escala = efecto && efecto.poder === 'gigante' ? 1 + (ESCALA_GIGANTE - 1) * Math.min(1, efecto.t / 0.15) : 1;
         const piso = proyectar(g, b.x, b.y, 0);
         const p = proyectar(g, b.x, b.y, b.z + 0.22 * escala);
         const r = Math.max(3, 0.22 * p.k) * escala;
-        const color = efecto ? (PODERES[efecto.poder] || PODERES.fuego).color : null;
+        const color = efecto ? (efecto.poder === 'meteoro' ? SUPER.meteoro.color : (PODERES[efecto.poder] || PODERES.fuego).color) : null;
         if (efecto) {
             estado.estela.push({ x: p.x, y: p.y, vida: 0.35, color, rayo: efecto.poder === 'rayo', r: r / escala });
             if (alta() || Math.random() < 0.3) estelaPoder(efecto.poder, b, escala);
@@ -691,9 +880,6 @@ export function crearDibujo(canvas) {
                 ctx.beginPath(); ctx.moveTo(e.x - r * 2, e.y - r); ctx.lineTo(e.x, e.y + r); ctx.lineTo(e.x + r * 2, e.y - r); ctx.stroke();
             }
         }
-        // Gira según lo que rueda (hacia donde va en pantalla)
-        const rapidez = Math.hypot(b.vx, b.vy);
-        estado.giroBalon += (b.vy > 0 ? -1 : 1) * rapidez * dt / 0.22;
         ctx.globalAlpha = efecto && efecto.poder === 'fantasma' && efecto.t > 0.08 && efecto.t < 0.5 ? 0.12 : 1;
         // Sombra: más chica y clara mientras más alto va
         const alto = Math.min(1, b.z / 3);
@@ -707,24 +893,59 @@ export function crearDibujo(canvas) {
         }
         ctx.fillStyle = `rgba(0,0,0,${0.32 - alto * 0.16})`;
         ctx.beginPath(); ctx.ellipse(piso.x, piso.y, r * (1.1 - alto * 0.4), r * (0.45 - alto * 0.15), 0, 0, Math.PI * 2); ctx.fill();
-        const grad = ctx.createRadialGradient(p.x - r * 0.35, p.y - r * 0.35, r * 0.1, p.x, p.y, r);
         const estilo = estado.balonEstilo;
-        grad.addColorStop(0, estilo.base);
-        grad.addColorStop(1, estilo.sombra);
-        ctx.fillStyle = grad;
+        // Gira de verdad: rodar a la derecha en pantalla gira en z; hacia el frente, en x
+        estado.orientacion = girarOrientacion(estado.orientacion, -b.vy * dt / 0.22, -b.vx * dt / 0.22);
+        ctx.fillStyle = estilo.base;
         ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
-        // Parches que giran
+        // Gajos (pentágonos) de enfrente, más chatos y oscuros hacia la orilla
         ctx.save();
         ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.clip();
-        for (let n = 0; n < 3; n++) {
+        const m = estado.orientacion;
+        const rot = (v) => [m[0][0] * v[0] + m[0][1] * v[1] + m[0][2] * v[2], m[1][0] * v[0] + m[1][1] * v[1] + m[1][2] * v[2], m[2][0] * v[0] + m[2][1] * v[1] + m[2][2] * v[2]];
+        PENTAGONOS.forEach((pg, n) => {
+            const c = rot(pg.centro);
+            if (c[2] < -0.25) return;
             ctx.fillStyle = estilo.parches[n % estilo.parches.length];
-            const a = estado.giroBalon + n * (Math.PI * 2 / 3);
-            ctx.beginPath(); ctx.arc(p.x + Math.cos(a) * r * 0.55, p.y + Math.sin(a) * r * 0.3, r * 0.28, 0, Math.PI * 2); ctx.fill();
-        }
+            ctx.beginPath();
+            pg.esquinas.forEach((e, k) => {
+                const q = rot(e);
+                const x = p.x + q[0] * r, y = p.y + q[1] * r;
+                if (k) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+            });
+            ctx.closePath(); ctx.fill();
+        });
+        // Volumen: sombra hacia abajo a la derecha y brillo del reflector arriba a la izquierda
+        const vol = ctx.createRadialGradient(p.x - r * 0.35, p.y - r * 0.4, r * 0.05, p.x, p.y, r * 1.05);
+        vol.addColorStop(0, 'rgba(255,255,255,.55)');
+        vol.addColorStop(0.35, 'rgba(255,255,255,0)');
+        vol.addColorStop(0.75, 'rgba(0,0,0,.12)');
+        vol.addColorStop(1, 'rgba(0,0,0,.45)');
+        ctx.fillStyle = vol;
+        ctx.fillRect(p.x - r, p.y - r, r * 2, r * 2);
         ctx.restore();
-        ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 1;
+        ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = Math.max(1, r * 0.08);
         ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.stroke();
         ctx.globalAlpha = 1;
+    }
+
+    /** Estela blanca detrás de los tiros y pases fuertes (se va adelgazando). */
+    function trazoBalon(g, b, dt) {
+        const veloz = Math.hypot(b.vx, b.vy) > 15 && b.dueno === null;
+        if (veloz) estado.trazo.push({ x: b.x, y: b.y, z: b.z + 0.22, vida: 0.22 });
+        estado.trazo = estado.trazo.filter(t => (t.vida -= dt) > 0);
+        if (estado.trazo.length < 2 || !alta()) return;
+        ctx.save();
+        ctx.lineCap = 'round';
+        for (let n = 1; n < estado.trazo.length; n++) {
+            const a = proyectar(g, estado.trazo[n - 1].x, estado.trazo[n - 1].y, estado.trazo[n - 1].z);
+            const c = proyectar(g, estado.trazo[n].x, estado.trazo[n].y, estado.trazo[n].z);
+            const f = estado.trazo[n].vida / 0.22;
+            ctx.strokeStyle = `rgba(255,255,255,${0.45 * f})`;
+            ctx.lineWidth = Math.max(1, 0.3 * c.k * f);
+            ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(c.x, c.y); ctx.stroke();
+        }
+        ctx.restore();
     }
 
     /** Logo de la Cantera pintado en el círculo central, en perspectiva. */
@@ -1024,6 +1245,41 @@ export function crearDibujo(canvas) {
                 estado.particulas.push({ x, y, z: poder === 'lodo' ? 0.05 : 0.6, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 1 + rnd() * 3, vida: 0.4 + rnd() * 0.4, color: colores[n % 2], flota: poder !== 'lodo', tam: 0.1 });
             }
         },
+        /** Súper poder: destello, partículas de su color y su efecto especial. */
+        superPoder(e) {
+            const d = SUPER[e.poder];
+            if (!d) return;
+            const hex = d.color.slice(1);
+            const c = [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16)).join(',');
+            estado.colorDestello = c;
+            estado.destello = Math.max(estado.destello, 0.28);
+            estado.aura = { color: `rgba(${c},A)`, t: 1.2 };
+            const rnd = Math.random;
+            const chispas = (x, y, n, v = 4) => {
+                for (let i = 0; i < n; i++) {
+                    const a = rnd() * Math.PI * 2, r = 1 + rnd() * v;
+                    estado.particulas.push({ x, y, z: 0.6 + rnd(), vx: Math.cos(a) * r, vy: Math.sin(a) * r, vz: 1 + rnd() * 3, vida: 0.5 + rnd() * 0.4, color: i % 2 ? d.color : '#ffffff', flota: true, tam: 0.11 });
+                }
+            };
+            chispas(e.x, e.y, 26);
+            if (e.poder === 'teletransporte' && e.x2 !== undefined) {
+                chispas(e.x2, e.y2, 30, 3);
+                estado.ondas.push({ x: e.x, y: e.y, t: 0.5, dura: 0.5, radio: 2.5, color: d.color });
+                estado.ondas.push({ x: e.x2, y: e.y2, t: 0.5, dura: 0.5, radio: 2.5, color: '#f5d0fe' });
+            } else if (e.poder === 'terremoto') {
+                estado.sacudida = Math.max(estado.sacudida, 1.3);
+                for (let n = 0; n < 5; n++) estado.grietas.push({ x: e.x + (rnd() - 0.5) * 14, y: e.y + (rnd() - 0.5) * 20, t: 2.5, semilla: rnd() });
+                estado.ondas.push({ x: e.x, y: e.y, t: 0.9, dura: 0.9, radio: 14, color: '#fbbf24' });
+            } else if (e.poder === 'meteoro' && e.x2 !== undefined) {
+                estado.meteoros.push({ x: e.x2, y: e.y2, t: 0.35, dura: 0.35 });
+                setTimeout(() => { estado.sacudida = Math.max(estado.sacudida, 0.5); estado.ondas.push({ x: e.x2, y: e.y2, t: 0.6, dura: 0.6, radio: 4, color: '#fb7185' }); }, 340);
+            } else if (e.poder === 'barrida' || e.poder === 'coloso') {
+                estado.ondas.push({ x: e.x, y: e.y, t: 0.6, dura: 0.6, radio: 4, color: d.color });
+                estado.sacudida = Math.max(estado.sacudida, 0.35);
+            } else if (e.poder === 'muralla') {
+                estado.sacudida = Math.max(estado.sacudida, 0.3);
+            }
+        },
         /** Un poder le pegó a un jugador: congelar, electrocutar o aplastar. */
         efecto(tipo, x, y) {
             const rnd = Math.random;
@@ -1073,7 +1329,7 @@ export function crearDibujo(canvas) {
             // Se acerca un poco cuando el balón llega a un área (y mucho en la repetición)
             const b = partido.balon;
             const cercaArco = Math.min(b.y, LARGO - b.y) < 11 && partido.fase !== 'saque';
-            const zoomMeta = partido.repeticion ? 1.35 : cercaArco ? 1.1 : 1;
+            const zoomMeta = partido.repeticion ? 1.35 : partido.fase === 'gol' ? 1.25 : cercaArco ? 1.1 : 1;
             estado.zoom += (zoomMeta - estado.zoom) * Math.min(1, dt * 3);
             moverCamara(partido, dt);
             const g = geometria();
@@ -1088,16 +1344,23 @@ export function crearDibujo(canvas) {
             for (const d of partido.defensa || []) if (defensaActiva(d, 'lodo')) lodazal(g, d);
             porteria(g, 0, -1, false);
             porteria(g, LARGO, 1, false);
-            if (!partido.repeticion) { flechaPase(g, partido, 0); if (partido.humanos?.[1]) flechaPase(g, partido, 1); }
+            estado.grietas = estado.grietas.filter(q => (q.t -= dt) > 0);
+            for (const q of estado.grietas) grieta(g, q);
+            (partido.super || []).forEach((s, eq) => { if (s.t > 0 && s.poder === 'muralla') muralla(g, s, eq); });
+            // En línea no se ve hacia dónde apunta el pase del amigo (cada quien ve solo la suya)
+            if (!partido.repeticion) { flechaPase(g, partido, 0); if (partido.humanos?.[1] && !partido.enLinea) flechaPase(g, partido, 1); }
             // De atrás (lado lejano) hacia adelante
             const cosas = partido.jugadores.filter(j => !(j.fuera > 0)).map(j => ({ x: j.x, dibujar: () => jugador(g, j, partido, uniformes) }));
-            cosas.push({ x: partido.balon.x + 0.01, dibujar: () => balon(g, partido.balon, dt) });
+            cosas.push({ x: partido.balon.x + 0.01, dibujar: () => { trazoBalon(g, partido.balon, dt); balon(g, partido.balon, dt); } });
             cosas.sort((a, c) => a.x - c.x).forEach(c => c.dibujar());
             porteria(g, 0, -1, true);
             porteria(g, LARGO, 1, true);
             paredCercana(g);
             // Expulsados en la banca
             for (const j of partido.jugadores) if (j.fuera > 0) jugador(g, j, partido, uniformes, true);
+            for (const s of partido.super || []) if (s.t > 0 && s.poder === 'humo') humo(g, s);
+            estado.meteoros = estado.meteoros.filter(m => (m.t -= dt) > 0);
+            for (const m of estado.meteoros) meteoroCayendo(g, m);
             estado.ondas = estado.ondas.filter(o => (o.t -= dt) > 0);
             for (const o of estado.ondas) onda(g, o);
             if (!alta() && estado.particulas.length > 60) estado.particulas.splice(0, estado.particulas.length - 60);
@@ -1128,7 +1391,7 @@ export function crearDibujo(canvas) {
             else {
                 radar(partido, uniformes);
                 indicadorFuera(g, partido, 0);
-                if (partido.humanos?.[1]) indicadorFuera(g, partido, 1);
+                if (partido.humanos?.[1] && !partido.enLinea) indicadorFuera(g, partido, 1);
             }
         },
     };

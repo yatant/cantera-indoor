@@ -33,6 +33,13 @@ import {
 } from './sonido.js';
 import { corto, UNIFORMES } from './dibujo.js';
 import { PODERES, PODERES_DEFENSA, ENFRIAMIENTO_DEFENSA } from './poderes.js';
+import { SUPER, CARGA_SUPER } from './superpoderes.js';
+import { aplicarProgreso, siguienteNivel, bonusDe, NIVEL_MAXIMO } from './progreso.js';
+import { CLAVE_HISTORIAL, leerHistorial, sumarPartido, sumarElegidos, ranking, rankingDe } from './historial.js';
+import { crearAnfitrion, unirse } from './red.js';
+import {
+    fotoRed, aplicarFoto, interpolar, eventoParaInvitado, crearControlesRemotos, jugadorParaRed, equipoDeRed,
+} from './enLinea.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -69,6 +76,7 @@ const estado = {
     formacion: null,      // formación elegida para tu equipo
     reto: null,           // reto del día en juego
     dos: null,            // partido de 2 jugadores
+    red: null,            // contra un amigo en otro teléfono: { rol, con, conectado, enPartido, … }
 };
 
 // ---------------------------------------------------------------- Almacenamiento local
@@ -94,6 +102,17 @@ async function mandarGoles() {
     const p = leerJSON(CLAVE_GOLES, {});
     if (!Object.keys(p).length) return;
     if (await sumarGoles(p)) borrarLocal(CLAVE_GOLES);
+}
+
+// Estadísticas del teléfono (historial.js): se suman al terminar cada partido, sin Firestore
+const historial = () => leerHistorial(leerLocal(CLAVE_HISTORIAL));
+function guardarEnHistorial(partido, cuenta = true) {
+    if (!partido) return;
+    const h = sumarPartido(historial(), {
+        jugadores: partido.jugadores.map(j => ({ id: j.s.id, nombre: j.nombre })),
+        registro: partido.registro || {}, goles: partido.goles, cuenta,
+    });
+    escribirLocal(CLAVE_HISTORIAL, JSON.stringify(h));
 }
 
 // Puntos de toda la vida (desbloquean uniformes y balones) y lo elegido en el vestidor
@@ -142,7 +161,7 @@ const borrarTorneo = () => { borrarLocal(CLAVE_TORNEO); estado.guardado = null; 
 
 const controles = crearControles({
     zona: $('zona-joystick'), palanca: $('joystick-palanca'), base: $('joystick-base'),
-    botonA: $('boton-a'), botonB: $('boton-b'), botonC: $('boton-c'),
+    botonA: $('boton-a'), botonB: $('boton-b'), botonC: $('boton-c'), botonD: $('boton-d'),
 });
 
 // ---------------------------------------------------------------- Navegación
@@ -157,6 +176,8 @@ function ir(pantalla) {
     if (pantalla === 'reto') pintarReto();
     if (pantalla === 'logros') pintarLogros();
     if (pantalla === 'vestidor') pintarVestidor();
+    if (pantalla === 'estadisticas') pintarEstadisticas();
+    if (pantalla === 'amigo') pintarAmigo();
     // Música en los menús; en el partido suena el público
     if (pantalla === 'partido' || pantalla === 'penales') detenerMusica(); else iniciarMusica();
 }
@@ -195,7 +216,8 @@ async function cargar() {
     $('btn-jugar').disabled = true;
     try {
         const [{ jugadores: crudos, deServidor }, elecciones, goleadores] = await Promise.all([cargarJugadores(), cargarElecciones(), cargarGoleadores()]);
-        estado.jugadores = calcularEstadisticas(crudos);
+        // Los más elegidos suben de nivel y de estadísticas (progreso.js; sale de juego/elecciones, ya leído)
+        estado.jugadores = aplicarProgreso(calcularEstadisticas(crudos), elecciones);
         estado.elecciones = elecciones;
         estado.goleadores = goleadores;
         estado.leyendasIds = new Set(leyendas(estado.jugadores).map(j => j.id));
@@ -380,11 +402,19 @@ function carta(j) {
     const clase = j.media >= 75 ? 'oro' : j.media >= 62 ? 'plata' : '';
     return `<button class="carta ${elegida ? 'elegida' : ''} ${estado.leyendasIds.has(j.id) ? 'leyenda' : ''}" data-id="${esc(j.id)}" aria-pressed="${elegida}">
       <div class="media ${clase}">${j.media}</div>
+      ${nivelCarta(j)}
       <div class="nombre">${esc(j.nombre)}</div>
       <div class="registro">${r.partidos} PJ · ${r.goles} G · ${r.mvp} MVP · ${r.campeonatos} <i class="fa-solid fa-trophy"></i></div>
       <div class="barras">${ETIQUETAS_STATS.map(([k, t]) => `<div>${t}<b>${j[k]}</b><i style="--v:${j[k]}%;--c:${colorStat(j[k])}"></i></div>`).join('')}</div>
-      <div class="veces"><span>${veces ? `Elegido ${fmt(veces)} ${veces === 1 ? 'vez' : 'veces'}` : 'Nadie lo ha elegido todavía'}${golesCopa ? ` · <b class="goles-copa"><i class="fa-solid fa-futbol"></i> ${fmt(golesCopa)} en la Copa</b>` : ''}</span>${chipPoder(j.poder)}${chipPoder(j.poderDef, PODERES_DEFENSA)}</div>
+      <div class="veces"><span>${veces ? `Elegido ${fmt(veces)} ${veces === 1 ? 'vez' : 'veces'}` : 'Nadie lo ha elegido todavía'}${golesCopa ? ` · <b class="goles-copa"><i class="fa-solid fa-futbol"></i> ${fmt(golesCopa)} en la Copa</b>` : ''}</span><span class="chips-poder">${chipPoder(j.poder)}${chipPoder(j.poderDef, PODERES_DEFENSA)}${chipPoder(j.super, SUPER)}</span></div>
     </button>`;
+}
+
+/** Nivel del jugador (sube con las veces que lo eligen) y lo que le falta para el siguiente. */
+function nivelCarta(j) {
+    const sig = siguienteNivel(estado.elecciones[j.id] || 0);
+    const titulo = sig.siguiente ? `Nivel ${sig.nivel}: le faltan ${sig.faltan} elecciones para el ${sig.siguiente}` : `Nivel máximo (${NIVEL_MAXIMO})`;
+    return `<div class="nivel-jugador ${sig.nivel >= NIVEL_MAXIMO ? 'max' : ''}" title="${titulo}"><span>Nv ${sig.nivel}${j.bonus ? ` <b>+${j.bonus}</b>` : ''}</span><i style="--v:${Math.round(sig.avance * 100)}%"></i></div>`;
 }
 
 function pintarSeleccion() {
@@ -450,6 +480,7 @@ $('btn-empezar').addEventListener('click', () => {
     // Cuenta las veces que se elige a cada jugador (una escritura por torneo)
     sumarElecciones(estado.seleccion);
     estado.seleccion.forEach(id => { estado.elecciones[id] = (estado.elecciones[id] || 0) + 1; });
+    escribirLocal(CLAVE_HISTORIAL, JSON.stringify(sumarElegidos(historial(), equipo.map(j => ({ id: j.id, nombre: j.nombre })))));
     guardarTorneo(estado.torneo);
     estado.guardado = null;
     antesDelPartido();
@@ -599,6 +630,7 @@ function jugarPartido() {
         alTerminar: (partido) => {
             clearInterval(avance);
             estado.partida = null;
+            guardarEnHistorial(partido);
             guardarTorneo(t, t.nivel, { tiempo: 999, goles: partido.goles });   // en penales también cuenta
             if (partido.resultado.empate) iniciarPenales(partido);
             else cerrarPartido(partido, false);
@@ -611,22 +643,26 @@ function jugarPartido() {
     avance = setInterval(guardarAvance, 2000);
 }
 
-function pausar() {
+function pausar(desdeRed = false) {
     if (!estado.partida || estado.partida.terminado) return;
+    if (estado.partida.pausado && !$('modal-pausa').hidden) return;
+    if (estado.red?.enPartido && !desdeRed) estado.red.con.enviar({ tipo: 'pausa' });
     estado.partida.pausar();
     $('btn-sonido').querySelector('span').textContent = estaSilenciado() ? 'Activar sonido' : 'Silenciar';
     $('btn-voz').querySelector('span').textContent = vozActiva() ? 'Quitar voz del narrador' : 'Voz del narrador';
-    $('btn-abandonar').querySelector('span').textContent = estado.practica ? 'Terminar práctica' : estado.reto ? 'Salir del reto' : estado.dos ? 'Terminar partido' : 'Abandonar torneo';
+    $('btn-abandonar').querySelector('span').textContent = estado.practica ? 'Terminar práctica' : estado.reto ? 'Salir del reto' : estado.dos || estado.red?.enPartido ? 'Terminar partido' : 'Abandonar torneo';
     $('btn-graficos').querySelector('span').textContent = `Gráficos: ${{ auto: 'automáticos', alta: 'altos', baja: 'ligeros' }[configGraficos()]}`;
     $('btn-musica').querySelector('span').textContent = musicaActiva() ? 'Quitar música y público' : 'Música y público';
     $('modal-pausa').hidden = false;
 }
 
-$('btn-pausa').addEventListener('click', pausar);
-$('btn-reanudar').addEventListener('click', () => {
+$('btn-pausa').addEventListener('click', () => pausar());
+function reanudar(desdeRed = false) {
     $('modal-pausa').hidden = true;
+    if (estado.red?.enPartido && !desdeRed) estado.red.con.enviar({ tipo: 'seguir' });
     estado.partida?.reanudar();
-});
+}
+$('btn-reanudar').addEventListener('click', () => reanudar());
 $('btn-sonido').addEventListener('click', () => {
     const silencio = alternarSilencio();
     $('btn-sonido').querySelector('span').textContent = silencio ? 'Activar sonido' : 'Silenciar';
@@ -649,6 +685,7 @@ $('btn-abandonar').addEventListener('click', () => {
     if (estado.practica) return terminarPractica();
     if (estado.reto) return terminarReto(null);
     if (estado.dos) return terminarDos(null);
+    if (estado.red?.enPartido) { estado.red.con.enviar({ tipo: 'salir' }); return terminarRed(null, 'Terminaste el partido.'); }
     clearInterval(avance);
     estado.partida?.detener();
     estado.partida = null;
@@ -899,6 +936,21 @@ function pintarAyuda() {
     $('lista-poderes-defensa').innerHTML = Object.entries(PODERES_DEFENSA).map(([k, p]) =>
         `<li style="--c:${p.color}"><i class="fa-solid ${p.icono}"></i><b>${p.nombre}:</b> ${efectosDefensa[k]}</li>`).join('');
     $('espera-defensa').textContent = ENFRIAMIENTO_DEFENSA;
+    const efectosSuper = {
+        barrida: 'una barrida enorme que tumba a todos los rivales del camino y se queda con el balón, sin falta.',
+        turbo: '4 segundos corriendo muchísimo más rápido sin cansarte.',
+        tornado: 'giras como remolino: avientas a los rivales cercanos y nadie te quita el balón.',
+        teletransporte: 'con el balón apareces 8 metros más cerca de la portería rival; sin él, junto al rival que lo trae… y se lo quitas.',
+        muralla: 'un muro de ladrillos frente a tu portería 6 segundos: rechaza los tiros rasos.',
+        terremoto: 'tiembla la cancha: todos los rivales se caen y sueltan el balón.',
+        meteoro: 'con el balón, un tiro que sube al cielo y cae en la portería (casi nadie lo para); sin él, le cae un meteoro al rival que lo trae.',
+        humo: 'una nube de humo 5 segundos: los rivales que quedan adentro van lentos, no ven el balón ni pueden meter entrada.',
+        escudo: '6 segundos en una burbuja: nadie te quita el balón y no te hacen nada los poderes.',
+        coloso: 'creces casi al doble 6 segundos: llegas más lejos al balón, tiras más fuerte y tus entradas casi siempre salen.',
+    };
+    $('lista-super').innerHTML = Object.entries(SUPER).map(([k, p]) =>
+        `<li style="--c:${p.color}"><i class="fa-solid ${p.icono}"></i><b>${p.nombre}:</b> ${efectosSuper[k]}</li>`).join('');
+    $('carga-super').textContent = `${Math.round(100 / CARGA_SUPER.tiempo)} s`;
     const fila = (k, v) => `<tr><td>${ETIQUETAS[k]}</td><td>${v > 0 ? '+' : ''}${fmt(v)}</td></tr>`;
     const grupos = [
         ['Ataque', ['gol', 'asistencia', 'tiroPuerta', 'tiroPoste', 'tiroFuerte', 'tiroLejano']],
@@ -973,6 +1025,7 @@ async function terminarReto(partido) {
     ir('reto');
     if (!partido || !r) return;
     const [gf, gc] = partido.goles;
+    guardarEnHistorial(partido);
     const p = puntuarPartido(partido.puntos, { golesFavor: gf, golesContra: gc }, r.nivel);
     const marcador = `${gf}-${gc}`;
     const total = Math.max(0, Math.min(p.total, puntosMaximos(gf, 0, false)));
@@ -1023,6 +1076,61 @@ function pintarLogros() {
         <i class="fa-solid ${l.icono}"></i><div><b>${esc(l.nombre)}</b><small>${esc(l.texto)}</small></div>
         <span>${tenidos[l.id] ? '<i class="fa-solid fa-check"></i>' : '<i class="fa-solid fa-lock"></i>'}</span></li>`).join('');
 }
+
+// ---------------------------------------------------------------- Estadísticas
+// De la Copa (de todos): goleadores y más elegidos, con lo que el juego ya leyó al abrir. Del teléfono:
+// goleadores, asistencias, faltistas, porteros, robos y tus más elegidos (historial.js).
+
+const VISTAS_ESTADISTICAS = {
+    copa: { titulo: 'Goleadores de la Copa', de: 'todos', unidad: 'goles' },
+    elegidos: { titulo: 'Más elegidos', de: 'todos', unidad: 'veces' },
+    goles: { titulo: 'Goleadores', campo: 'goles', unidad: 'goles' },
+    asistencias: { titulo: 'Asistencias', campo: 'asistencias', unidad: 'asist.' },
+    faltistas: { titulo: 'Más faltistas', campo: 'faltistas', unidad: 'pts' },
+    atajadas: { titulo: 'Atajadas', campo: 'atajadas', unidad: 'atajadas' },
+    robos: { titulo: 'Robos', campo: 'robos', unidad: 'robos' },
+    supers: { titulo: 'Súper usados', campo: 'supers', unidad: 'súper' },
+    misElegidos: { titulo: 'Tus más elegidos', campo: 'elegido', unidad: 'veces' },
+};
+let vistaEstadisticas = 'copa';
+
+function pintarEstadisticas() {
+    const h = historial();
+    const v = VISTAS_ESTADISTICAS[vistaEstadisticas];
+    document.querySelectorAll('[data-estad]').forEach(b => b.classList.toggle('on', b.dataset.estad === vistaEstadisticas));
+    $('estad-resumen').innerHTML = h.partidos
+        ? `<b>${fmt(h.partidos)}</b> partidos en este teléfono · <b>${h.ganados}</b> G · <b>${h.empatados}</b> E · <b>${h.perdidos}</b> P · ${fmt(h.golesFavor)} goles a favor, ${fmt(h.golesContra)} en contra`
+        : 'Todavía no juegas partidos en este teléfono.';
+    $('estad-nota').textContent = v.de === 'todos'
+        ? 'De todos los que juegan la Copa.'
+        : vistaEstadisticas === 'faltistas' ? 'En tus partidos (los dos equipos): falta = 1, amarilla = 1, roja = 3.' : 'En tus partidos (los dos equipos), guardado en este teléfono.';
+    const porId = new Map(estado.jugadores.map(j => [j.id, j]));
+    let filas;
+    if (v.de === 'todos') {
+        const fuente = vistaEstadisticas === 'copa' ? estado.goleadores : estado.elecciones;
+        filas = rankingDe(fuente).filter(([id]) => porId.has(id)).map(([id, n]) => {
+            const j = porId.get(id);
+            const detalle = vistaEstadisticas === 'elegidos'
+                ? `Nivel ${j.nivel || 1}${j.bonus ? ` · +${j.bonus} en todo` : ''} · media ${j.media}`
+                : `Media ${j.media} · ${j.registros.goles} goles reales`;
+            return { nombre: j.nombre, valor: n, detalle };
+        });
+    } else {
+        filas = ranking(h, v.campo).map(r => {
+            const extra = vistaEstadisticas === 'faltistas'
+                ? `${r.faltas || 0} faltas · ${r.amarillas || 0} amarillas · ${r.rojas || 0} rojas`
+                : `${r.pj || 0} PJ${r.goles ? ` · ${r.goles} G` : ''}${r.asistencias ? ` · ${r.asistencias} A` : ''}`;
+            return { nombre: r.nombre, valor: r.valor, detalle: extra };
+        });
+    }
+    $('estad-lista').innerHTML = filas.map(f => `<li><span class="t-nombre">${esc(f.nombre)}</span><span class="t-puntos">${fmt(f.valor)} <small>${v.unidad}</small></span><span class="t-detalle">${f.detalle}</span></li>`).join('')
+        || '<p class="estado">Todavía no hay datos aquí. ¡A jugar!</p>';
+}
+document.querySelectorAll('[data-estad]').forEach(b => b.addEventListener('click', () => {
+    vistaEstadisticas = b.dataset.estad;
+    sonar('boton');
+    pintarEstadisticas();
+}));
 
 // ---------------------------------------------------------------- Vestidor
 
@@ -1097,12 +1205,256 @@ function terminarDos(partido) {
     controles.teclado(true);
     document.body.classList.remove('dos-jugadores');
     if (!partido) return ir('inicio');
+    guardarEnHistorial(partido, false);
     const [a, b] = partido.goles;
     $('dos-titulo').textContent = a > b ? '¡Ganó el Jugador 1!' : b > a ? '¡Ganó el Jugador 2!' : 'Empate';
     $('dos-marcador').textContent = `Jugador 1  ${a} – ${b}  Jugador 2`;
     $('modal-dos').hidden = false;
 }
-$('btn-revancha').addEventListener('click', () => { $('modal-dos').hidden = true; sonar('boton'); jugarDos(); });
-$('btn-dos-menu').addEventListener('click', () => { $('modal-dos').hidden = true; sonar('boton'); ir('inicio'); });
+$('btn-revancha').addEventListener('click', () => {
+    $('modal-dos').hidden = true;
+    sonar('boton');
+    if (!estado.red) return jugarDos();
+    if (!estado.red.conectado) return ir('amigo');
+    if (estado.red.rol === 'anfitrion') return empezarRed();
+    estado.red.con.enviar({ tipo: 'revancha' });
+    ir('amigo');
+    avisoAmigo('Le pediste la revancha a tu amigo. Esperando a que empiece…');
+});
+$('btn-dos-menu').addEventListener('click', () => { $('modal-dos').hidden = true; sonar('boton'); cerrarRed(); ir('inicio'); });
+
+// ---------------------------------------------------------------- Contra un amigo (otro teléfono)
+// red.js conecta los teléfonos con un código; enLinea.js arma las fotos del partido. El anfitrión
+// corre el motor (su amigo es el «jugador 2») y el invitado solo dibuja y manda sus controles.
+
+const FOTOS_POR_SEGUNDO = 30;
+const avisoAmigo = (t) => { $('amigo-estado').textContent = t; };
+const nombreLocal = () => leerLocal('copaCanteraNombre') || 'Amigo';
+const limpioNombre = (t) => String(t || 'Amigo').replace(/[<>&"'`]/g, '').slice(0, 16) || 'Amigo';
+
+function cerrarRed() {
+    if (!estado.red) return;
+    try { estado.red.con?.cerrar(); } catch { /* nada */ }
+    estado.red = null;
+}
+
+function pintarAmigo() {
+    if (estado.red?.conectado) return;
+    cerrarRed();
+    $('amigo-inicio').hidden = false;
+    $('amigo-crear').hidden = $('amigo-unirme').hidden = $('amigo-respuesta').hidden = true;
+    $('btn-empezar-amigo').hidden = $('btn-cancelar-amigo').hidden = true;
+    ['codigo-mio', 'codigo-respuesta', 'codigo-anfitrion', 'codigo-invitado'].forEach(id => { $(id).value = ''; });
+    avisoAmigo(typeof RTCPeerConnection === 'undefined' ? 'Este navegador no puede conectar dos teléfonos. Prueba con Chrome o Safari actualizados.' : '');
+}
+
+const opcionesRed = () => ({ alMensaje: mensajeRed, alEstado: estadoRed });
+
+$('btn-crear-partida').addEventListener('click', async () => {
+    sonar('boton');
+    cerrarRed();
+    $('amigo-inicio').hidden = true; $('amigo-crear').hidden = false; $('btn-cancelar-amigo').hidden = false;
+    avisoAmigo('Creando tu código…');
+    try {
+        const con = await crearAnfitrion(opcionesRed());
+        estado.red = { rol: 'anfitrion', con, conectado: false, enPartido: false, nombreAmigo: 'Amigo' };
+        $('codigo-mio').value = con.codigo;
+        avisoAmigo('Mándale el código a tu amigo y pega aquí el que te regrese.');
+    } catch (e) { console.error(e); avisoAmigo(`No se pudo crear la partida: ${e.message}`); }
+});
+
+$('btn-conectar').addEventListener('click', async () => {
+    if (estado.red?.rol !== 'anfitrion') return;
+    sonar('boton');
+    try {
+        await estado.red.con.aceptar($('codigo-respuesta').value);
+        avisoAmigo('Conectando…');
+    } catch (e) { avisoAmigo(e.message || 'Ese código no sirve. Revisa que lo hayas copiado completo.'); }
+});
+
+$('btn-unirme').addEventListener('click', () => {
+    sonar('boton');
+    cerrarRed();
+    $('amigo-inicio').hidden = true; $('amigo-unirme').hidden = false; $('btn-cancelar-amigo').hidden = false;
+    avisoAmigo('Pega el código que te mandó tu amigo.');
+});
+
+$('btn-generar-respuesta').addEventListener('click', async () => {
+    sonar('boton');
+    cerrarRed();
+    avisoAmigo('Generando tu código…');
+    try {
+        const con = await unirse($('codigo-anfitrion').value, opcionesRed());
+        estado.red = { rol: 'invitado', con, conectado: false, enPartido: false, nombreAmigo: 'Amigo' };
+        $('codigo-invitado').value = con.codigo;
+        $('amigo-respuesta').hidden = false;
+        avisoAmigo('Mándale este código a tu amigo. Se conectan en cuanto lo pegue.');
+    } catch (e) { console.error(e); avisoAmigo(e.message || 'Ese código no sirve. Revisa que lo hayas copiado completo.'); }
+});
+
+$('btn-cancelar-amigo').addEventListener('click', () => { sonar('boton'); cerrarRed(); pintarAmigo(); });
+$('btn-empezar-amigo').addEventListener('click', async () => { sonar('boton'); activarSonido(); await pantallaCompletaHorizontal(); empezarRed(); });
+
+document.addEventListener('click', async (e) => {
+    const copiar = e.target.closest('[data-copiar]'), compartir = e.target.closest('[data-compartir]');
+    const el = copiar ? $(copiar.dataset.copiar) : compartir ? $(compartir.dataset.compartir) : null;
+    if (!el || !el.value) return;
+    sonar('boton');
+    if (compartir && navigator.share) {
+        try { await navigator.share({ text: el.value }); return; } catch { /* canceló: se copia */ }
+    }
+    try { await navigator.clipboard.writeText(el.value); avisoAmigo('Código copiado. Pégalo en WhatsApp o donde quieras.'); }
+    catch { el.select(); avisoAmigo('Selecciona el código y cópialo.'); }
+});
+
+function estadoRed(e) {
+    const r = estado.red;
+    if (!r) return;
+    if (e === 'conectado') {
+        r.conectado = true;
+        r.con.enviar({ tipo: 'hola', nombre: nombreLocal() });
+        sonar('victoria');
+        $('amigo-crear').hidden = $('amigo-unirme').hidden = true;
+        if (r.rol === 'anfitrion') { $('btn-empezar-amigo').hidden = false; avisoAmigo('¡Conectados! Toca «Empezar partido».'); }
+        else avisoAmigo('¡Conectados! Esperando a que tu amigo empiece el partido…');
+    } else if (e === 'desconectado') {
+        r.conectado = false;
+        if (r.enPartido) terminarRed(null, 'Se perdió la conexión con tu amigo.');
+        else { avisoAmigo('Se perdió la conexión. Vuelvan a crear la partida.'); $('btn-empezar-amigo').hidden = true; }
+    }
+}
+
+function mensajeRed(m) {
+    const r = estado.red;
+    if (!r || !m || typeof m.tipo !== 'string') return;
+    if (m.tipo === 'hola') r.nombreAmigo = limpioNombre(m.nombre);
+    else if (m.tipo === 'inicio' && r.rol === 'invitado') empezarInvitado(m);
+    else if (m.tipo === 'foto' && r.rol === 'invitado' && r.enPartido) { r.foto = m.f; }
+    else if (m.tipo === 'ev' && r.rol === 'invitado' && r.enPartido && Array.isArray(m.e)) {
+        for (const e of m.e.slice(0, 50)) { const ev = eventoParaInvitado(e); if (ev) r.eventos.push(ev); }
+    } else if (m.tipo === 'entrada' && r.rol === 'anfitrion' && r.remotos && m.e) r.remotos.recibir(m.e);
+    else if (m.tipo === 'pausa' && r.enPartido) pausar(true);
+    else if (m.tipo === 'seguir' && r.enPartido) reanudar(true);
+    else if (m.tipo === 'salir' && r.enPartido) terminarRed(null, 'Tu amigo terminó el partido.');
+    else if (m.tipo === 'revancha' && r.rol === 'anfitrion' && !r.enPartido) { $('modal-dos').hidden = true; empezarRed(); }
+}
+
+/** Anfitrión: arma los equipos, le avisa al invitado y corre el partido mandando fotos y eventos. */
+function empezarRed() {
+    const r = estado.red;
+    if (!r?.conectado) return ir('amigo');
+    const [uno, dos] = equiposParejos(estado.jugadores);
+    const semilla = Date.now() >>> 0, duracion = DURACION_PRUEBA || 180;
+    r.remotos = crearControlesRemotos(); r.buffer = []; r.cuadro = 0; r.enPartido = true;
+    r.con.enviar({ tipo: 'inicio', equipos: [uno.map(jugadorParaRed), dos.map(jugadorParaRed)], semilla, duracion });
+    document.body.classList.add('en-linea');
+    ir('partido');
+    estado.partida = iniciarPartida({
+        controles, controles2: r.remotos, dosJugadores: true, miEquipo: uno,
+        rival: { nombre: r.nombreAmigo, jugadores: dos }, nivel: 0, difRival: dificultadDe(0), semilla, duracion,
+        nombreRival: r.nombreAmigo, nombreMio: 'Tú', uniformes: [UNIFORMES[0], UNIFORMES[2]], estiloBalon: balonMio(),
+        sinRepeticion: true,
+        alEvento: (e) => { if (e.tipo !== 'puntos') r.buffer.push(e); },
+        alCuadro: (partido) => {
+            if (r.buffer.length) { r.con.enviar({ tipo: 'ev', e: r.buffer }); r.buffer = []; }
+            const ahora = performance.now();
+            if (!r.tFoto || ahora - r.tFoto >= 1000 / FOTOS_POR_SEGUNDO - 2) { r.tFoto = ahora; r.con.enviar({ tipo: 'foto', f: fotoRed(partido) }, true); }
+        },
+        alTerminar: (partido) => {
+            if (r.buffer.length) { r.con.enviar({ tipo: 'ev', e: r.buffer }); r.buffer = []; }
+            terminarRed(partido);
+        },
+    });
+    estado.partida.partido.enLinea = true;
+}
+
+/** Invitado: arma el mismo partido con los equipos al revés y dibuja lo que manda el anfitrión. */
+function empezarInvitado(m) {
+    const r = estado.red;
+    const uno = equipoDeRed(m.equipos?.[0]), dos = equipoDeRed(m.equipos?.[1]);
+    if (!uno || !dos) return avisoAmigo('Llegó un partido incompleto. Pídele a tu amigo que lo empiece otra vez.');
+    $('modal-dos').hidden = true;
+    r.eventos = []; r.foto = null; r.aplicada = null; r.enPartido = true; r.tEnvio = 0;
+    document.body.classList.add('en-linea');
+    activarSonido();
+    pantallaCompletaHorizontal();
+    ir('partido');
+    estado.partida = iniciarPartida({
+        controles, miEquipo: dos, rival: { nombre: r.nombreAmigo, jugadores: uno }, nivel: 0,
+        semilla: Number(m.semilla) >>> 0, duracion: Math.min(600, Math.max(10, Number(m.duracion) || 180)),
+        nombreRival: r.nombreAmigo, nombreMio: 'Tú', uniformes: [UNIFORMES[2], UNIFORMES[0]], estiloBalon: balonMio(),
+        sinRepeticion: true,
+        vista: { cuadro: cuadroInvitado },
+        alTerminar: (partido) => terminarRed(partido),
+    });
+    estado.partida.partido.humanos = [true, true];
+    estado.partida.partido.enLinea = true;
+}
+
+/** Cada cuadro del invitado: manda sus controles, pone la última foto (suavizada) y pasa los eventos. */
+function cuadroInvitado(partido, entrada, dt) {
+    const r = estado.red;
+    if (!r) return;
+    const ahora = performance.now();
+    const toque = entrada.a || entrada.b || entrada.d || entrada.aSuelto || entrada.bSuelto;
+    const firma = `${(entrada.mx || 0).toFixed(2)},${(entrada.my || 0).toFixed(2)},${+!!entrada.aSostenido}${+!!entrada.bSostenido}${+!!entrada.correr}`;
+    if (toque || firma !== r.firma || ahora - r.tEnvio > 120) {
+        r.con.enviar({ tipo: 'entrada', e: entrada });
+        r.firma = firma; r.tEnvio = ahora;
+    }
+    if (r.foto && r.foto !== r.aplicada) {
+        const antes = partido.jugadores.map(j => ({ x: j.x, y: j.y }));
+        const balonAntes = { x: partido.balon.x, y: partido.balon.y };
+        aplicarFoto(partido, r.foto);
+        r.desde = { j: antes, b: balonAntes };
+        r.hasta = { j: partido.jugadores.map(j => ({ x: j.x, y: j.y })), b: { x: partido.balon.x, y: partido.balon.y } };
+        r.intervalo = Math.max(16, Math.min(120, ahora - (r.tAplicada || ahora - 33)));
+        r.tAplicada = ahora;
+        r.aplicada = r.foto;
+    }
+    if (r.desde && r.hasta) {
+        // Suaviza entre la foto anterior y la nueva (si brincó mucho, como en un saque, va directo)
+        const f = (ahora - r.tAplicada) / r.intervalo;
+        const mover = (o, a, b) => {
+            if (Math.hypot(b.x - a.x, b.y - a.y) > 4) { o.x = b.x; o.y = b.y; return; }
+            o.x = interpolar(a.x, b.x, f); o.y = interpolar(a.y, b.y, f);
+        };
+        partido.jugadores.forEach((j, i) => mover(j, r.desde.j[i], r.hasta.j[i]));
+        if (partido.balon.dueno === null) mover(partido.balon, r.desde.b, r.hasta.b);
+        else {
+            const o = partido.jugadores[partido.balon.dueno];
+            if (o) { partido.balon.x = o.x + o.dir.x * 0.65; partido.balon.y = o.y + o.dir.y * 0.65; }
+        }
+    }
+    if (r.eventos.length) { partido.eventos.push(...r.eventos); r.eventos = []; }
+}
+
+/** Fin del partido en línea (o se cortó): resultado y opción de revancha. */
+function terminarRed(partido, aviso = '') {
+    const r = estado.red;
+    estado.partida?.detener();
+    estado.partida = null;
+    document.body.classList.remove('en-linea');
+    $('modal-pausa').hidden = true;
+    salirPantallaCompleta();
+    if (r) r.enPartido = false;
+    if (!partido) {
+        ir('amigo');
+        if (!r?.conectado) { cerrarRed(); pintarAmigo(); }
+        avisoAmigo(aviso || 'Terminó el partido.');
+        if (r?.conectado && r.rol === 'anfitrion') $('btn-empezar-amigo').hidden = false;
+        return;
+    }
+    guardarEnHistorial(partido);
+    const [a, b] = partido.goles;
+    ir('amigo');
+    $('dos-titulo').textContent = a > b ? '¡Le ganaste!' : b > a ? 'Te ganó tu amigo' : 'Empate';
+    $('dos-marcador').textContent = `Tú  ${a} – ${b}  ${r?.nombreAmigo || 'Amigo'}`;
+    $('modal-dos').hidden = false;
+    sonar(a >= b ? 'victoria' : 'derrota');
+}
+
+// Solo en localhost: acceso al estado desde la consola para probar (p. ej. llenar la barra del súper).
+if (['localhost', '127.0.0.1'].includes(location.hostname)) window.copaDepuracion = estado;
 
 cargar();

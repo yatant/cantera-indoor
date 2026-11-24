@@ -49,13 +49,27 @@ const FRASES = {
     def_viento: ['¡Ventarrón de {n}! Los rivales salen volando', '¡Qué ráfaga de {n}!'],
     def_lodo: ['¡{n} llenó la cancha de lodo!', '¡Lodazal! Ahí nadie corre'],
     def_lento: ['¡Cámara lenta! Los rivales no avanzan', '¡{n} congeló el tiempo… casi!'],
+    meteoro: ['¡Meteoro de {n}! Cayó del cielo a la red', '¡{n} la bajó del espacio!'],
+    muro: ['¡La muralla rechaza el disparo!', '¡Choca contra el muro!'],
+    super_barrida: ['¡Barrida gigante de {n}! Se llevó a todos', '¡{n} barre con todo!'],
+    super_turbo: ['¡Turbo de {n}! Nadie lo alcanza', '¡{n} prende el turbo!'],
+    super_tornado: ['¡Tornado de {n}! Los rivales salen volando', '¡{n} se vuelve un remolino!'],
+    super_teletransporte: ['¡{n} se teletransportó!', '¡Desapareció {n}… y apareció ahí!'],
+    super_muralla: ['¡{n} levanta una muralla frente a su portería!', '¡Muralla! Por ahí no pasa nada'],
+    super_terremoto: ['¡Terremoto de {n}! Todos al piso', '¡Tiembla la cancha con {n}!'],
+    super_meteoro: ['¡{n} llama a un meteoro!', '¡Cuidado arriba! Meteoro de {n}'],
+    super_humo: ['¡Bomba de humo de {n}! Nadie ve nada', '¡{n} desaparece entre el humo!'],
+    super_escudo: ['¡Escudo de {n}! No hay quien se la quite', '¡{n} se blinda!'],
+    super_coloso: ['¡{n} se hizo gigante!', '¡Coloso! {n} mide el doble'],
 };
 
 /** Qué tanto importa cada jugada: más prioridad interrumpe a la frase anterior. */
 export const PRIORIDAD = {
     gol: 3, roja: 2, endurece: 2, oro: 2, electrocutado: 2, congelado: 2, aplastado: 1, atajada: 1, poste: 1, tiroLibre: 1, amarilla: 1, cabezazo: 1,
     vaselina: 1, paseHueco: 1, barrera: 1, regresa: 1,
-    def_guante: 2, def_iman: 2, def_viento: 2, def_lodo: 2, def_lento: 2,
+    def_guante: 2, def_iman: 2, def_viento: 2, def_lodo: 2, def_lento: 2, muro: 1,
+    super_barrida: 2, super_turbo: 2, super_tornado: 2, super_teletransporte: 2, super_muralla: 2,
+    super_terremoto: 2, super_meteoro: 2, super_humo: 2, super_escudo: 2, super_coloso: 2,
 };
 
 /** Jugadas comunes que solo se narran a veces (para no saturar). */

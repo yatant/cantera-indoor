@@ -1,6 +1,6 @@
-// Copa Cantera: controles táctiles (joystick que aparece donde tocas en la mitad izquierda y tres
-// botones a la derecha: pase, tiro y correr) y de teclado (flechas/WASD, J = pase/cambiar,
-// K = tiro/entrada, L o Shift = correr).
+// Copa Cantera: controles táctiles (joystick que aparece donde tocas en la mitad izquierda y cuatro
+// botones a la derecha: pase, tiro, correr y súper) y de teclado (flechas/WASD, J = pase/cambiar,
+// K = tiro/entrada, L o Shift = correr, I o V = súper).
 // Entrega al motor la dirección en metros de cancha: la pantalla muestra la cancha de lado, así que
 // derecha en pantalla = hacia la portería rival (y baja) y abajo en pantalla = lado cercano (x sube).
 
@@ -9,20 +9,20 @@ const RADIO_JOYSTICK = 56;
 /** Teclas de un jugador: dirección y los tres botones. */
 export const TECLAS_UNO = {
     arriba: ['arrowup', 'w'], abajo: ['arrowdown', 's'], izq: ['arrowleft', 'a'], der: ['arrowright', 'd'],
-    a: ['j', 'z', ' '], b: ['k', 'x'], c: ['l', 'c', 'shift'],
+    a: ['j', 'z', ' '], b: ['k', 'x'], c: ['l', 'c', 'shift'], d: ['i', 'v'],
 };
-/** Modo 2 jugadores en el mismo teclado: el 1 con WASD + J K L y el 2 con flechas + 1 2 3 (o , . -). */
-export const TECLAS_J1 = { arriba: ['w'], abajo: ['s'], izq: ['a'], der: ['d'], a: ['j'], b: ['k'], c: ['l'] };
+/** Modo 2 jugadores en el mismo teclado: el 1 con WASD + J K L I y el 2 con flechas + 1 2 3 4 (o , . - m). */
+export const TECLAS_J1 = { arriba: ['w'], abajo: ['s'], izq: ['a'], der: ['d'], a: ['j'], b: ['k'], c: ['l'], d: ['i'] };
 export const TECLAS_J2 = {
     arriba: ['arrowup'], abajo: ['arrowdown'], izq: ['arrowleft'], der: ['arrowright'],
-    a: ['1', ','], b: ['2', '.'], c: ['3', '-'],
+    a: ['1', ','], b: ['2', '.'], c: ['3', '-'], d: ['4', 'm'],
 };
 
-export function crearControles({ zona = null, palanca = null, base = null, botonA = null, botonB = null, botonC = null, teclas = TECLAS_UNO } = {}) {
+export function crearControles({ zona = null, palanca = null, base = null, botonA = null, botonB = null, botonC = null, botonD = null, teclas = TECLAS_UNO } = {}) {
     const estado = {
         jx: 0, jy: 0, toqueJoystick: null, origen: null,
         aPulsado: false, aSuelto: false, aSostenido: false, bPulsado: false, bSuelto: false, bSostenido: false,
-        correr: false,
+        correr: false, dPulsado: false,
         teclas: new Set(), activo: true, teclado: true,
     };
 
@@ -78,9 +78,10 @@ export function crearControles({ zona = null, palanca = null, base = null, boton
     boton(botonA, () => { estado.aPulsado = true; estado.aSostenido = true; }, () => { estado.aSostenido = false; estado.aSuelto = true; });
     if (botonC) boton(botonC, () => { estado.correr = true; }, () => { estado.correr = false; });
     boton(botonB, () => { estado.bPulsado = true; estado.bSostenido = true; }, () => { estado.bSostenido = false; estado.bSuelto = true; });
+    boton(botonD, () => { estado.dPulsado = true; }, () => {});
 
-    const TECLAS_A = teclas.a, TECLAS_B = teclas.b, TECLAS_C = teclas.c;
-    const NUESTRAS = new Set([...teclas.arriba, ...teclas.abajo, ...teclas.izq, ...teclas.der, ...TECLAS_A, ...TECLAS_B, ...TECLAS_C]);
+    const TECLAS_A = teclas.a, TECLAS_B = teclas.b, TECLAS_C = teclas.c, TECLAS_D = teclas.d || [];
+    const NUESTRAS = new Set([...teclas.arriba, ...teclas.abajo, ...teclas.izq, ...teclas.der, ...TECLAS_A, ...TECLAS_B, ...TECLAS_C, ...TECLAS_D]);
     const alBajar = (e) => {
         if (!estado.teclado) return;
         const t = e.key.toLowerCase();
@@ -91,6 +92,7 @@ export function crearControles({ zona = null, palanca = null, base = null, boton
         if (TECLAS_A.includes(t)) { estado.aPulsado = true; estado.aSostenido = true; }
         if (TECLAS_C.includes(t)) estado.correr = true;
         if (TECLAS_B.includes(t)) { estado.bPulsado = true; estado.bSostenido = true; }
+        if (TECLAS_D.includes(t)) estado.dPulsado = true;
     };
     const alSubir = (e) => {
         const t = e.key.toLowerCase();
@@ -123,13 +125,14 @@ export function crearControles({ zona = null, palanca = null, base = null, boton
                 my: -sx,         // derecha en pantalla = hacia la portería rival (y baja)
                 a: estado.aPulsado, aSuelto: estado.aSuelto, aSostenido: estado.aSostenido,
                 b: estado.bPulsado, bSuelto: estado.bSuelto, bSostenido: estado.bSostenido, correr: estado.correr,
+                d: estado.dPulsado,
             };
-            estado.aPulsado = estado.aSuelto = estado.bPulsado = estado.bSuelto = false;
+            estado.aPulsado = estado.aSuelto = estado.bPulsado = estado.bSuelto = estado.dPulsado = false;
             return entrada;
         },
         reiniciar() {
             estado.aPulsado = estado.aSuelto = estado.aSostenido = estado.bPulsado = estado.bSuelto = estado.bSostenido = false;
-            estado.correr = false;
+            estado.correr = false; estado.dPulsado = false;
             estado.jx = estado.jy = 0;
             estado.teclas.clear();
         },

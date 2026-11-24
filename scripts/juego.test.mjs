@@ -1228,3 +1228,365 @@ test('poder defensivo: el guante gigante hace que el portero ataje más', () => 
     };
     assert.ok(atajadas(true) > atajadas(false));
 });
+
+// ---------------- Súper poderes, IA, progreso, historial, en línea y balón (mejoras)
+
+import {
+    SUPER, LISTA_SUPER, superDe, nuevoSuper, cargarSuper, superListo, convieneSuper, destinoTeletransporte, CARGA_SUPER, SUPER_LLENO,
+    MURALLA,
+} from '../public/js/juego/superpoderes.js';
+import { activarSuper } from '../public/js/juego/motor.js';
+import { porteroEnArco, margenPase, regate, lineaLibre, vieneSolo } from '../public/js/juego/ia.js';
+import { nivelPorElecciones, bonusDe, siguienteNivel, aplicarProgreso, UMBRALES, NIVEL_MAXIMO } from '../public/js/juego/progreso.js';
+import {
+    nuevoHistorial, leerHistorial, sumarPartido, sumarElegidos, ranking, rankingDe, valor, MAX_JUGADORES,
+} from '../public/js/juego/historial.js';
+import {
+    fotoRed, aplicarFoto, indiceEspejo, eventoParaInvitado, entradaParaAnfitrion, crearControlesRemotos, jugadorParaRed, equipoDeRed,
+} from '../public/js/juego/enLinea.js';
+import { aCodigo, deCodigo } from '../public/js/juego/red.js';
+import { PENTAGONOS, girarOrientacion } from '../public/js/juego/dibujo.js';
+import { POSTE_IZQ, RADIO_AREA } from '../public/js/juego/cancha.js';
+
+const sinNaN = (p) => p.jugadores.every(j => Number.isFinite(j.x) && Number.isFinite(j.y)) && Number.isFinite(p.balon.x) && Number.isFinite(p.balon.y);
+/** Partido en juego con la barra del súper llena y `poder` en el jugador `j`. */
+function conSuperListo(poder, eq = 0) {
+    const p = crearPartido({ miEquipo: equipo, rival: rivales[0], nivel: 1, semilla: 9 });
+    p.fase = 'juego';
+    p.super[eq].carga = SUPER_LLENO;
+    const j = p.jugadores.find(o => o.eq === eq && o.slot === 4);
+    j.super = poder;
+    return { p, j };
+}
+
+test('súper: 10 distintos, cada jugador tiene el suyo fijo y salen todos', () => {
+    assert.equal(LISTA_SUPER.length, 10);
+    for (const k of LISTA_SUPER) assert.ok(SUPER[k].nombre && SUPER[k].color && SUPER[k].icono && SUPER[k].cuando.length);
+    assert.equal(superDe('abc'), superDe('abc'));
+    const vistos = new Set(Array.from({ length: 300 }, (_, i) => superDe(`jugador-${i}`)));
+    assert.equal(vistos.size, 10);
+    assert.ok(todos.every(j => LISTA_SUPER.includes(j.super)));
+});
+
+test('súper: la barra se llena sola en ~70 s y más rápido con jugadas', () => {
+    const s = nuevoSuper();
+    assert.equal(superListo(s), false);
+    assert.equal(cargarSuper(s, 'tiempo', 30), false);
+    assert.ok(Math.abs(s.carga - 30 * CARGA_SUPER.tiempo) < 1e-9);
+    cargarSuper(s, 'robo'); cargarSuper(s, 'pase');
+    assert.equal(cargarSuper(s, 'golRecibido', 3), true, 'avisa cuando se llena');
+    assert.equal(s.carga, SUPER_LLENO);
+    assert.equal(superListo(s), true);
+    assert.equal(cargarSuper(s, 'nada'), false);
+    assert.ok(100 / CARGA_SUPER.tiempo > 50 && 100 / CARGA_SUPER.tiempo < 90);
+    assert.equal(convieneSuper('muralla', 'defensa'), true);
+    assert.equal(convieneSuper('muralla', 'ataque'), false);
+});
+
+test('súper: sin la barra llena no se activa; al usarlo la barra vuelve a 0', () => {
+    const { p, j } = conSuperListo('turbo');
+    p.super[0].carga = 50;
+    assert.equal(activarSuper(p, j), false);
+    p.super[0].carga = SUPER_LLENO;
+    assert.equal(activarSuper(p, j), true);
+    assert.equal(p.super[0].carga, 0);
+    assert.equal(p.super[0].poder, 'turbo');
+    assert.ok(p.eventos.some(e => e.tipo === 'super' && e.poder === 'turbo'));
+    assert.equal(p.registro[j.s.id].supers, 1);
+});
+
+test('súper: los 10 corren unos segundos sin valores inválidos', () => {
+    for (const poder of LISTA_SUPER) {
+        for (const conBalon of [true, false]) {
+            const { p, j } = conSuperListo(poder);
+            const rival = p.jugadores.find(o => o.eq === 1 && o.slot === 3);
+            prepararJugada(p, conBalon ? j : rival, ANCHO / 2, LARGO / 2);
+            if (!conBalon) { j.x = ANCHO / 2 + 2; j.y = LARGO / 2 + 2; }
+            assert.equal(activarSuper(p, j), true, poder);
+            for (let i = 0; i < 360; i++) paso(p, 1 / 120, {});
+            assert.ok(sinNaN(p), `${poder} dejó valores inválidos`);
+        }
+    }
+});
+
+test('Terremoto: tumba a los rivales y el que traía el balón lo suelta', () => {
+    const { p, j } = conSuperListo('terremoto');
+    const rival = p.jugadores.find(o => o.eq === 1 && o.slot === 3);
+    prepararJugada(p, rival, ANCHO / 2, LARGO / 2);
+    activarSuper(p, j);
+    assert.notEqual(p.balon.dueno, rival.i);
+    assert.ok(p.jugadores.filter(o => o.eq === 1).every(o => o.aturdido >= 1.8));
+    assert.ok(p.jugadores.filter(o => o.eq === 0).every(o => o.aturdido === 0));
+});
+
+test('Teletransporte: sin balón aparece junto al rival y se lo quita; con balón avanza 8 m', () => {
+    const { p, j } = conSuperListo('teletransporte');
+    const rival = p.jugadores.find(o => o.eq === 1 && o.slot === 3);
+    prepararJugada(p, rival, 10, 20);
+    j.x = 25; j.y = 40;
+    activarSuper(p, j);
+    assert.equal(p.balon.dueno, j.i);
+    assert.ok(Math.hypot(j.x - 10, j.y - 20) < 1.5);
+    const q = conSuperListo('teletransporte');
+    prepararJugada(q.p, q.j, ANCHO / 2, 30);
+    activarSuper(q.p, q.j);
+    assert.ok(Math.abs(q.j.y - 22) < 0.5, `quedó en ${q.j.y}`);
+    assert.equal(q.p.balon.dueno, q.j.i);
+    const d = destinoTeletransporte({ x: 1, y: 1 }, { x: -1, y: -1 }, 8, ANCHO, LARGO);
+    assert.deepEqual(d, { x: 1, y: 1 });
+});
+
+test('Escudo: con él no te quitan el balón; Coloso: sus entradas salen más', () => {
+    const { p, j } = conSuperListo('escudo');
+    prepararJugada(p, j, ANCHO / 2, LARGO / 2);
+    activarSuper(p, j);
+    const rival = p.jugadores.find(o => o.eq === 1 && o.slot === 3);
+    for (let n = 0; n < 30; n++) {
+        rival.enfriamientoEntrada = 0;
+        assert.equal(intentarEntrada(p, rival, j, 0.5), 'fallo');
+    }
+    assert.equal(p.balon.dueno, j.i);
+    let robosNormal = 0, robosColoso = 0;
+    for (let s = 1; s <= 60; s++) {
+        for (const coloso of [false, true]) {
+            const q = conSuperListo('coloso');
+            q.p.rnd = azarSemilla(s);
+            const r = q.p.jugadores.find(o => o.eq === 1 && o.slot === 3);
+            prepararJugada(q.p, r, ANCHO / 2, LARGO / 2);
+            if (coloso) activarSuper(q.p, q.j);
+            const res = intentarEntrada(q.p, q.j, r, 0);
+            if (res === 'robo') { if (coloso) robosColoso++; else robosNormal++; }
+        }
+    }
+    assert.ok(robosColoso > robosNormal, `${robosColoso} vs ${robosNormal}`);
+});
+
+function azarSemilla(s) { let a = s >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
+test('Muralla: rechaza un tiro raso hacia su portería', () => {
+    const { p, j } = conSuperListo('muralla', 1);
+    const tirador = p.jugadores.find(o => o.eq === 0 && o.slot === 4);
+    prepararJugada(p, tirador, ANCHO / 2, 12);
+    activarSuper(p, j);
+    p.jugadores.find(o => o.eq === 1 && o.rol === 'portero').aturdido = 5;
+    tirador.controlado = true;
+    ejecutarTiro(p, tirador, ANCHO / 2, 0.6);
+    p.balon.vz = 0;
+    for (let i = 0; i < 120 && p.fase === 'juego'; i++) paso(p, 1 / 120, {});
+    assert.equal(p.goles[0], 0);
+    assert.ok(p.balon.y > MURALLA.distancia - 0.2);
+});
+
+test('Barrida gigante: se lleva el balón sin falta y tumba al rival', () => {
+    const { p, j } = conSuperListo('barrida');
+    const rival = p.jugadores.find(o => o.eq === 1 && o.slot === 3);
+    prepararJugada(p, rival, ANCHO / 2, LARGO / 2);
+    j.x = ANCHO / 2; j.y = LARGO / 2 + 4;
+    activarSuper(p, j);
+    for (let i = 0; i < 60; i++) paso(p, 1 / 120, {});
+    assert.equal(p.balon.dueno, j.i);
+    assert.ok(rival.aturdido > 0);
+    assert.equal(p.stats.faltas[0], 0);
+});
+
+test('Meteoro con balón: tiro que cae en la portería; la máquina usa sus súper', () => {
+    let goles = 0;
+    for (let s = 1; s <= 10; s++) {
+        const { p, j } = conSuperListo('meteoro');
+        p.rnd = azarSemilla(s);
+        prepararJugada(p, j, ANCHO / 2 + 3, 18);
+        const g = p.jugadores.find(o => o.eq === 1 && o.rol === 'portero');
+        g.x = ANCHO / 2; g.y = 1.2;
+        activarSuper(p, j);
+        assert.equal(p.balon.tipo, 'tiro');
+        for (let i = 0; i < 360 && p.fase === 'juego'; i++) paso(p, 1 / 120, {});
+        goles += p.goles[0];
+    }
+    assert.ok(goles >= 6, `solo ${goles} de 10`);
+    let usados = 0;
+    for (let s = 0; s < 3; s++) {
+        const p = crearPartido({ miEquipo: equipo, rival: rivales[3], nivel: 4, semilla: 40 + s, autopiloto: true });
+        while (p.fase !== 'fin') { paso(p, 1 / 60, {}); usados += p.eventos.filter(e => e.tipo === 'super').length; p.eventos.length = 0; }
+    }
+    assert.ok(usados > 0);
+});
+
+test('registro por jugador: faltas, tarjetas, goles y asistencias de los dos equipos', () => {
+    const p = crearPartido({ miEquipo: equipo, rival: rivales[0], nivel: 1, semilla: 5 });
+    const [a, b] = [p.jugadores[2], p.jugadores[4]];
+    prepararJugada(p, a, ANCHO / 2, 20);
+    b.x = ANCHO / 2; b.y = 10;
+    a.controlado = true;
+    ejecutarPase(p, a, b);
+    for (let i = 0; i < 200 && p.balon.dueno !== b.i; i++) paso(p, 1 / 120, {});
+    assert.equal(p.balon.dueno, b.i);
+    const g = p.jugadores.find(o => o.eq === 1 && o.rol === 'portero');
+    g.aturdido = 5; g.x = 1;
+    ejecutarTiro(p, b, ANCHO / 2, 1);
+    for (let i = 0; i < 200 && p.fase === 'juego'; i++) paso(p, 1 / 120, {});
+    assert.equal(p.goles[0], 1);
+    assert.equal(p.registro[b.s.id].goles, 1);
+    assert.equal(p.registro[b.s.id].tiros, 1);
+    assert.equal(p.registro[a.s.id].asistencias, 1);
+    let faltas = 0;
+    for (let s = 1; s <= 40; s++) {
+        const q = crearPartido({ miEquipo: equipo, rival: rivales[0], nivel: 1, semilla: s });
+        const [d, o] = [q.jugadores.find(x => x.eq === 1 && x.slot === 2), q.jugadores[4]];
+        prepararJugada(q, o, ANCHO / 2, LARGO / 2);
+        d.x = o.x; d.y = o.y + 0.8;
+        if (intentarEntrada(q, d, o, 0) === 'falta') { faltas++; assert.equal(q.registro[d.s.id].faltas, 1); }
+    }
+    assert.ok(faltas > 0);
+});
+
+test('portero: se para en la bisectriz, dentro de su área, y sale a achicar', () => {
+    for (const eq of [0, 1]) {
+        for (const bx of [3, ANCHO / 2, ANCHO - 3]) {
+            for (const by of [eq === 0 ? 30 : 18, eq === 0 ? 42 : 6]) {
+                const p = porteroEnArco(eq, { x: bx, y: by });
+                assert.ok(p.x >= POSTE_IZQ - 0.6 - 1e-9 && p.x <= ANCHO - POSTE_IZQ + 0.6 + 1e-9);
+                const linea = eq === 0 ? LARGO : 0;
+                assert.ok(Math.abs(p.y - linea) <= RADIO_AREA, `y ${p.y}`);
+            }
+        }
+    }
+    const centro = porteroEnArco(1, { x: ANCHO / 2, y: 12 });
+    assert.ok(Math.abs(centro.x - ANCHO / 2) < 1e-6);
+    const izq = porteroEnArco(1, { x: 8, y: 6 }), der = porteroEnArco(1, { x: ANCHO - 8, y: 6 });
+    assert.ok(Math.abs((izq.x - ANCHO / 2) + (der.x - ANCHO / 2)) < 1e-6, 'simétrico');
+    assert.ok(izq.x < ANCHO / 2);
+    const normal = porteroEnArco(1, { x: ANCHO / 2, y: 10 }), achica = porteroEnArco(1, { x: ANCHO / 2, y: 10 }, 1);
+    assert.ok(achica.y > normal.y + 1, 'sale más con achique');
+});
+
+test('IA: un rival en la línea corta el pase; el regate queda en la cancha; mano a mano', () => {
+    const p = crearPartido({ miEquipo: equipo, rival: rivales[0], nivel: 1, semilla: 5 });
+    const [a, b] = [p.jugadores[2], p.jugadores[4]];
+    for (const o of p.jugadores) { o.x = 1; o.y = 1; }
+    a.x = 10; a.y = 30; b.x = 10; b.y = 14;
+    assert.ok(margenPase(p, a, b) > 0, 'sin nadie, el pase llega');
+    const r = p.jugadores.find(o => o.eq === 1 && o.slot === 3);
+    r.x = 10.3; r.y = 22;
+    assert.ok(margenPase(p, a, b) < 0, 'con un rival en medio lo corta');
+    assert.ok(lineaLibre(p, 0, a, b) < 0.5);
+    const q = regate(p, a, DIFICULTAD[3]);
+    assert.ok(q.x >= 0 && q.x <= ANCHO && q.y >= 0 && q.y <= LARGO);
+    for (const o of p.jugadores) { o.x = 1; o.y = 1; o.aturdido = 0; o.fuera = 0; }
+    a.x = ANCHO / 2; a.y = 10;
+    assert.equal(vieneSolo(p, a), true);
+    r.x = ANCHO / 2; r.y = 5;
+    assert.equal(vieneSolo(p, a), false);
+});
+
+test('progreso: los más elegidos suben de nivel y de estadísticas (tope 99)', () => {
+    assert.equal(nivelPorElecciones(0), 1);
+    assert.equal(nivelPorElecciones(UMBRALES[1]), 2);
+    assert.equal(nivelPorElecciones(UMBRALES[1] - 1), 1);
+    assert.equal(nivelPorElecciones(99999), NIVEL_MAXIMO);
+    assert.equal(bonusDe(1), 0);
+    assert.equal(bonusDe(NIVEL_MAXIMO), NIVEL_MAXIMO - 1);
+    const sig = siguienteNivel(5);
+    assert.equal(sig.nivel, 2); assert.equal(sig.faltan, UMBRALES[2] - 5);
+    assert.ok(sig.avance > 0 && sig.avance < 1);
+    assert.equal(siguienteNivel(99999).siguiente, null);
+    const base = todos.slice(0, 3);
+    const subidos = aplicarProgreso(base, { [base[0].id]: 60, [base[1].id]: 0 });
+    assert.equal(subidos[0].nivel, nivelPorElecciones(60));
+    assert.equal(subidos[0].tiro, Math.min(99, base[0].tiro + bonusDe(subidos[0].nivel)));
+    assert.ok(subidos[0].media >= base[0].media);
+    assert.equal(subidos[1].tiro, base[1].tiro);
+    const tope = aplicarProgreso([{ ...base[2], tiro: 98 }], { [base[2].id]: 99999 })[0];
+    assert.equal(tope.tiro, 99);
+});
+
+test('historial del teléfono: suma partidos, elegidos y ordena faltistas', () => {
+    const h = nuevoHistorial();
+    sumarPartido(h, {
+        jugadores: [{ id: 'a', nombre: 'Ana' }, { id: 'b', nombre: 'Beto' }, { id: 'refuerzo-1-0', nombre: 'Ref' }],
+        registro: { a: { goles: 2, faltas: 1 }, b: { faltas: 2, amarillas: 1, rojas: 1 } }, goles: [3, 1],
+    });
+    sumarPartido(h, { jugadores: [{ id: 'a', nombre: 'Ana' }], registro: { a: { goles: 1 } }, goles: [0, 0] });
+    sumarPartido(h, { jugadores: [{ id: 'a', nombre: 'Ana' }], registro: {}, goles: [2, 0], cuenta: false });
+    assert.equal(h.partidos, 2); assert.equal(h.ganados, 1); assert.equal(h.empatados, 1);
+    assert.equal(h.jugadores.a.pj, 3); assert.equal(h.jugadores.a.goles, 3);
+    assert.equal(h.jugadores['refuerzo-1-0'], undefined);
+    assert.equal(valor(h.jugadores.b, 'faltistas'), 2 + 1 + 3);
+    assert.deepEqual(ranking(h, 'faltistas').map(r => r.id), ['b', 'a']);
+    assert.deepEqual(ranking(h, 'goles').map(r => r.id), ['a']);
+    sumarElegidos(h, [{ id: 'b', nombre: 'Beto' }]);
+    assert.equal(h.jugadores.b.elegido, 1);
+    assert.deepEqual(rankingDe({ x: 3, y: 0, z: 7 }), [['z', 7], ['x', 3]]);
+    assert.equal(leerHistorial('{roto').partidos, 0);
+    assert.equal(leerHistorial(JSON.stringify(h)).jugadores.a.goles, 3);
+    const grande = nuevoHistorial();
+    sumarPartido(grande, { jugadores: Array.from({ length: MAX_JUGADORES + 20 }, (_, i) => ({ id: `j${i}`, nombre: `J${i}` })), goles: [0, 0] });
+    assert.equal(Object.keys(grande.jugadores).length, MAX_JUGADORES);
+});
+
+test('en línea: la foto llega girada al invitado (equipos, índices, posiciones y marcador)', () => {
+    const host = crearPartido({ miEquipo: equipo, rival: { nombre: 'B', jugadores: rivales[0].jugadores }, nivel: 0, semilla: 3, dosJugadores: true });
+    const invitado = crearPartido({ miEquipo: rivales[0].jugadores, rival: { nombre: 'A', jugadores: equipo }, nivel: 0, semilla: 3 });
+    for (let i = 0; i < 240; i++) paso(host, 1 / 120, {}, {});
+    host.goles = [2, 1];
+    host.super[0].carga = 40; host.super[1].carga = 80;
+    const foto = JSON.parse(JSON.stringify(fotoRed(host)));
+    assert.ok(JSON.stringify(foto).length < 4000, 'la foto es chica');
+    assert.equal(aplicarFoto(invitado, foto), true);
+    assert.deepEqual(invitado.goles, [1, 2]);
+    assert.equal(invitado.super[0].carga, 80);
+    assert.equal(invitado.super[1].carga, 40);
+    const j = host.jugadores[3], k = invitado.jugadores[indiceEspejo(3)];
+    assert.equal(k.s.id, j.s.id, 'el mismo jugador');
+    assert.ok(Math.abs(k.x - (ANCHO - j.x)) < 0.01 && Math.abs(k.y - (LARGO - j.y)) < 0.01);
+    assert.equal(invitado.controlado, indiceEspejo(host.controlado2));
+    if (host.balon.dueno !== null) assert.equal(invitado.balon.dueno, indiceEspejo(host.balon.dueno));
+    assert.equal(aplicarFoto(invitado, { j: [1, 2] }), false, 'fotos rotas se ignoran');
+});
+
+test('en línea: eventos girados y con textos limpios; controles remotos al revés', () => {
+    const e = eventoParaInvitado({ tipo: 'gol', eq: 0, autor: '<img src=x onerror=alert(1)>Juan', goles: [1, 0], x: 1, y: 2, i: 2 });
+    assert.equal(e.eq, 1);
+    assert.deepEqual(e.goles, [0, 1]);
+    assert.ok(!/[<>]/.test(e.autor));
+    assert.equal(e.x, ANCHO - 1); assert.equal(e.y, LARGO - 2); assert.equal(e.i, 8);
+    assert.equal(eventoParaInvitado({ tipo: 'puntos', valor: 100 }), null);
+    assert.equal(eventoParaInvitado({ tipo: 'super', poder: 'inventado' }), null);
+    assert.equal(eventoParaInvitado({ tipo: 'super', poder: 'turbo', eq: 1 }).eq, 0);
+    assert.deepEqual(entradaParaAnfitrion({ mx: 0.5, my: -1, d: 1 }).mx, -0.5);
+    const c = crearControlesRemotos();
+    c.recibir({ mx: 1, my: 0, a: true });
+    c.recibir({ mx: 0, my: 1, a: false, d: true });
+    const leido = c.leer();
+    assert.equal(leido.a, true, 'el toque no se pierde');
+    assert.equal(leido.d, true);
+    assert.equal(leido.my, -1);
+    assert.equal(c.leer().a, false);
+    const limpio = jugadorParaRed({ id: 'x', nombre: '<b>Ana</b>', tiro: 250, velocidad: 'a' });
+    assert.equal(limpio.nombre, 'bAna/b');
+    assert.equal(limpio.tiro, 99);
+    assert.equal(limpio.velocidad, 50);
+    assert.equal(equipoDeRed([1, 2]), null);
+    assert.equal(equipoDeRed(equipo.map(jugadorParaRed)).length, 6);
+});
+
+test('en línea: el código de conexión va y regresa igual', async () => {
+    const desc = { type: 'offer', sdp: 'v=0\r\no=- 123 2 IN IP4 127.0.0.1\r\na=candidate:1 1 udp 2122260223 192.168.1.5 54321 typ host\r\n'.repeat(5) };
+    const codigo = await aCodigo(desc);
+    assert.ok(codigo.startsWith('CC1.'));
+    assert.deepEqual(await deCodigo(`  ${codigo.slice(0, 20)}\n${codigo.slice(20)} `), desc);
+    await assert.rejects(() => deCodigo('hola'));
+});
+
+test('balón: 12 gajos de 5 esquinas sobre la esfera y la orientación no se deforma', () => {
+    assert.equal(PENTAGONOS.length, 12);
+    for (const pg of PENTAGONOS) {
+        assert.equal(pg.esquinas.length, 5);
+        for (const e of [pg.centro, ...pg.esquinas]) assert.ok(Math.abs(Math.hypot(...e) - 1) < 1e-9);
+    }
+    let m = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+    for (let i = 0; i < 2000; i++) m = girarOrientacion(m, 0.13, -0.07);
+    for (let i = 0; i < 3; i++) {
+        assert.ok(Math.abs(Math.hypot(...m[i]) - 1) < 1e-6);
+        for (let k = i + 1; k < 3; k++) assert.ok(Math.abs(m[i][0] * m[k][0] + m[i][1] * m[k][1] + m[i][2] * m[k][2]) < 1e-6);
+    }
+});
