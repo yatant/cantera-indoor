@@ -343,13 +343,15 @@ export function crearDibujo(canvas) {
         }
     }
 
-    /** Textura de nieve: manchas blancas y huecos donde se ve el pasto (se crea una vez). */
+    /** Capa de nieve: blanco translúcido con manchas blancas y huecos donde se ve el pasto (se crea una vez). */
     function texturaNieve() {
         if (estado.textNieve !== null) return estado.textNieve;
         try {
             const c = document.createElement('canvas');
             c.width = c.height = 128;
             const t = c.getContext('2d');
+            t.fillStyle = 'rgba(241,245,249,.42)';
+            t.fillRect(0, 0, 128, 128);
             for (let i = 0; i < 260; i++) {
                 const blanco = Math.random() < 0.7;
                 t.fillStyle = blanco ? 'rgba(255,255,255,.35)' : 'rgba(34,90,40,.25)';
@@ -365,11 +367,8 @@ export function crearDibujo(canvas) {
         for (const [x, y, r] of CHARCOS) {
             const c0 = proyectar(g, x, y);
             const rx = Math.abs(proyectar(g, x, y + r).x - c0.x), ry = Math.abs(proyectar(g, x + r * 0.7, y).y - c0.y);
-            const agua = ctx.createLinearGradient(c0.x, c0.y - ry, c0.x, c0.y + ry);
-            agua.addColorStop(0, 'rgba(148,163,184,.42)');
-            agua.addColorStop(0.5, 'rgba(30,41,59,.38)');
-            agua.addColorStop(1, 'rgba(15,23,42,.30)');
-            ctx.fillStyle = agua;
+            if (c0.x + rx < 0 || c0.x - rx > estado.ancho) continue;
+            ctx.fillStyle = 'rgba(30,41,59,.36)';
             ctx.beginPath(); ctx.ellipse(c0.x, c0.y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
             ctx.fillStyle = 'rgba(255,250,220,.22)';
             ctx.beginPath(); ctx.ellipse(c0.x - rx * 0.2, c0.y - ry * 0.35, rx * 0.45, ry * 0.15, 0, 0, Math.PI * 2); ctx.fill();
@@ -455,13 +454,14 @@ export function crearDibujo(canvas) {
             const x0 = i * ANCHO / 6, x1 = (i + 1) * ANCHO / 6;
             poligono(g, [[x0, -3], [x1, -3], [x1, LARGO + 3], [x0, LARGO + 3]], 'rgba(255,255,255,.035)');
         }
-        const tex = alta() && texturaPasto();
+        // Textura: pasto, o la capa de nieve con manchas ya incluida (una sola pasada, que es lo que
+        // más cuesta pintar sobre toda la cancha)
+        const nevado = estado.clima === 'nieve';
+        const tex = alta() && (nevado ? texturaNieve() : texturaPasto());
         if (tex) poligono(g, pasto, tex);
-        if (estado.clima === 'nieve') {
-            // Capa de nieve con manchas (se ve el pasto donde pisan más: el centro y las áreas)
-            poligono(g, pasto, 'rgba(241,245,249,.42)');
-            const nieve = alta() && texturaNieve();
-            if (nieve) poligono(g, pasto, nieve);
+        else if (nevado) poligono(g, pasto, 'rgba(241,245,249,.42)');
+        if (nevado && alta()) {
+            // Se ve el pasto donde pisan más: el centro y las áreas
             for (const [x, y, r] of [[ANCHO / 2, LARGO / 2, 6], [ANCHO / 2, 4, 4.5], [ANCHO / 2, LARGO - 4, 4.5]]) {
                 const c0 = proyectar(g, x, y), rx = Math.abs(proyectar(g, x, y + r).x - c0.x), ry = Math.abs(proyectar(g, x + r, y).y - c0.y);
                 const pisado = ctx.createRadialGradient(c0.x, c0.y, 0, c0.x, c0.y, rx);
@@ -725,6 +725,7 @@ export function crearDibujo(canvas) {
             // Reflejo en el pasto mojado (de cabeza y tenue)
             ctx.save();
             ctx.globalAlpha = 0.16;
+            ctx.imageSmoothingQuality = 'low';
             ctx.scale(lado * volteo * esc, -esc * 0.55);
             ctx.drawImage(img, -PIE_X, -PIE_Y, ANCHO_SPRITE, ALTO_SPRITE);
             ctx.restore();
@@ -958,7 +959,7 @@ export function crearDibujo(canvas) {
     function precipitacion(g, dt) {
         const cuantos = alta() ? 1 : 0.35;
         if (estado.clima === 'lluvia') {
-            const meta = Math.round(140 * cuantos);
+            const meta = Math.round(100 * cuantos);
             while (estado.gotas.length < meta) estado.gotas.push({ x: Math.random() * (estado.ancho + 80) - 40, y: Math.random() * estado.alto, v: 650 + Math.random() * 350, l: 10 + Math.random() * 14 });
             if (estado.gotas.length > meta) estado.gotas.length = meta;
             ctx.save();
@@ -988,16 +989,16 @@ export function crearDibujo(canvas) {
             const meta = Math.round(110 * cuantos);
             while (estado.copos.length < meta) estado.copos.push({ x: Math.random() * estado.ancho, y: Math.random() * estado.alto, r: 1 + Math.random() * 2.6, v: 25 + Math.random() * 45, fase: Math.random() * 6 });
             if (estado.copos.length > meta) estado.copos.length = meta;
-            ctx.save();
-            ctx.fillStyle = 'rgba(255,255,255,.85)';
+            // Todos los copos en un solo trazo (cuadritos: mucho más barato que un círculo por copo)
+            ctx.fillStyle = 'rgba(255,255,255,.8)';
+            ctx.beginPath();
             for (const c of estado.copos) {
                 c.y += c.v * dt * (0.6 + c.r / 3);
                 c.x += Math.sin(estado.reloj * 1.5 + c.fase) * 18 * dt;
                 if (c.y > estado.alto + 4) { c.y = -4; c.x = Math.random() * estado.ancho; }
-                ctx.globalAlpha = 0.5 + c.r / 6;
-                ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2); ctx.fill();
+                ctx.rect(c.x - c.r * 0.8, c.y - c.r * 0.8, c.r * 1.6, c.r * 1.6);
             }
-            ctx.restore();
+            ctx.fill();
         }
     }
 
