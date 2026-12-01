@@ -36,7 +36,7 @@ export const LISTA_SUPER = Object.keys(SUPER);
 
 /** Cuánto llena la barra cada cosa (la barra va de 0 a 100). `tiempo` es por segundo de juego. */
 export const CARGA_SUPER = {
-    tiempo: 1.4, pase: 4, paseHueco: 6, robo: 9, intercepcion: 7, tiro: 5, atajada: 10, golRecibido: 22, poste: 4,
+    tiempo: 1.4, pase: 4, paseHueco: 6, robo: 9, intercepcion: 7, tiro: 5, atajada: 10, golRecibido: 22, poste: 4, racha: 12,
 };
 export const SUPER_LLENO = 100;
 /** Qué tanto frena la Bomba de humo y cuánto acelera el Turbo. */

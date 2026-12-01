@@ -31,6 +31,7 @@ export function fotoRed(p) {
             b.efecto ? b.efecto.poder : '', r2(b.efecto?.t)],
         d: p.defensa.map(d => [d.poder || '', r2(d.t), r2(d.enfriamiento), d.autor ?? -1, r2(d.x), r2(d.y)]),
         s: p.super.map(s => [r2(s.carga), s.poder || '', r2(s.t), s.autor ?? -1, r2(s.x), r2(s.y)]),
+        r: [p.racha?.eq ?? 0, p.racha?.n ?? 0],
     };
 }
 
@@ -58,6 +59,7 @@ export function aplicarFoto(p, foto) {
     p.objetivoPase = foto.op?.[1] === null || foto.op?.[1] === undefined ? null : idx(foto.op[1]);
     p.objetivoPase2 = foto.op?.[0] === null || foto.op?.[0] === undefined ? null : idx(foto.op[0]);
     p.sprint = !!foto.sp?.[1]; p.sprint2 = !!foto.sp?.[0];
+    if (Array.isArray(foto.r)) p.racha = { eq: num(foto.r[0]) === 0 ? 1 : 0, n: Math.max(0, Math.floor(num(foto.r[1]))) };
     foto.j.forEach((v, i) => {
         const j = p.jugadores[indiceEspejo(i, n)];
         if (!Array.isArray(v)) return;
@@ -97,7 +99,7 @@ export function interpolar(antes, despues, f) {
 }
 
 /** Eventos que viajan del anfitrión al invitado (los demás, como los puntos, son solo del anfitrión). */
-const TIPOS_EVENTO = new Set(['jugada', 'sonido', 'texto', 'polvo', 'gol', 'poder', 'poderDef', 'super', 'superListo', 'efecto', 'fin', 'vibrar']);
+const TIPOS_EVENTO = new Set(['jugada', 'sonido', 'texto', 'polvo', 'gol', 'poder', 'poderDef', 'super', 'superListo', 'efecto', 'fin', 'vibrar', 'racha']);
 const limpio = (t) => String(t ?? '').replace(/[<>&"'`]/g, '').slice(0, 60);
 
 /**

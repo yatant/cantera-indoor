@@ -393,3 +393,37 @@ input { font: inherit; }
 .amigo-pasos p { margin: 6px 0 0; }
 .btn.amigo i { color: #22d3ee; }
 .en-linea .hud-puntos { display: none; }
+
+/* ---------- Clima, racha, últimos segundos y resumen del partido ---------- */
+.previa .clima, .clima { margin: 4px 0 0; font-weight: 700; color: var(--texto-2); font-size: 14px; }
+.clima i { color: var(--oro); margin-right: 4px; }
+.reloj.final { color: #fca5a5; animation: reloj-final .8s ease-in-out infinite; }
+@keyframes reloj-final { 50% { transform: scale(1.12); background: rgba(185, 28, 28, .75); color: #fff; } }
+.hud-racha { background: linear-gradient(135deg, #facc15, #f59e0b); color: #111; border-radius: 12px; padding: 3px 10px; font-family: var(--display); font-weight: 900; font-style: italic; font-size: 18px; text-transform: uppercase; box-shadow: 0 2px 10px rgba(250, 204, 21, .35); margin-left: auto; }
+.hud-racha + .reloj { margin-left: 0; }
+.hud-racha.premio { animation: racha-premio .6s ease-out; }
+@keyframes racha-premio { 0% { transform: scale(1); } 35% { transform: scale(1.45) rotate(-4deg); box-shadow: 0 0 24px #facc15; } 100% { transform: scale(1); } }
+.resumen-partido { display: grid; gap: 10px; margin: 0 0 12px; text-align: left; }
+.resumen-partido .mvp { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 14px; background: linear-gradient(135deg, rgba(250, 204, 21, .18), rgba(250, 204, 21, .04)); border: 1px solid rgba(250, 204, 21, .45); }
+.resumen-partido .mvp > i { font-size: 26px; color: var(--oro); filter: drop-shadow(0 0 6px rgba(250, 204, 21, .6)); }
+.resumen-partido .mvp div { display: grid; line-height: 1.2; }
+.resumen-partido .mvp small { color: var(--oro); font-weight: 800; text-transform: uppercase; font-size: 11px; letter-spacing: .06em; }
+.resumen-partido .mvp b { font-family: var(--display); font-size: 22px; font-style: italic; text-transform: uppercase; }
+.resumen-partido .mvp span { color: var(--texto-2); font-size: 13px; }
+.stats-equipos { background: var(--panel); border: 1px solid var(--borde); border-radius: 14px; padding: 8px 12px; }
+.stats-nombres { display: flex; justify-content: space-between; font-family: var(--display); font-style: italic; text-transform: uppercase; font-size: 16px; padding-bottom: 4px; }
+.stats-nombres .mio, .stats-equipos .mio { color: #fca5a5; }
+.stats-nombres .suyo { color: #93c5fd; }
+.stats-equipos ul { list-style: none; margin: 0; padding: 0; }
+.stats-equipos li { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 8px; padding: 4px 0; font-size: 13px; }
+.stats-equipos li .v { font-weight: 800; font-variant-numeric: tabular-nums; }
+.stats-equipos li .v:last-child { text-align: right; }
+.stats-equipos li .n { display: grid; gap: 3px; text-align: center; color: var(--texto-2); font-weight: 600; }
+.linea-stat { display: block; height: 6px; border-radius: 6px; background: linear-gradient(90deg, var(--rojo) 0 var(--p), #3b82f6 var(--p) 100%); }
+.mapa-tiros { background: var(--panel); border: 1px solid var(--borde); border-radius: 14px; padding: 8px 12px; display: grid; gap: 6px; }
+.mapa-tiros small { font-weight: 800; color: var(--texto-2); text-transform: uppercase; font-size: 11px; letter-spacing: .06em; }
+.mapa-tiros canvas { width: 100%; height: auto; border-radius: 10px; }
+.mapa-tiros .leyenda { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 12px; color: var(--texto-2); }
+.mapa-tiros .leyenda i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--c); margin-right: 5px; vertical-align: -1px; }
+#modal-dos .caja { width: min(460px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; }
+.dos-jugadores .hud-racha, .en-linea .hud-racha { margin-left: auto; }

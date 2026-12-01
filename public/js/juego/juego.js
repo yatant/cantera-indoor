@@ -18,14 +18,16 @@ import {
     cargarTopReto, guardarReto,
 } from './datos.js';
 import { crearControles, TECLAS_J1, TECLAS_J2 } from './controles.js';
-import { iniciarPartida, alternarVoz, vozActiva, configGraficos, siguienteGraficos } from './partida.js';
+import { iniciarPartida, alternarVoz, vozActiva, configGraficos, siguienteGraficos, configCamara, siguienteCamara, NOMBRES_CAMARA } from './partida.js';
+import { climaDe, datosClima } from './clima.js';
+import { estadisticasPartido, jugadorDelPartido, RESULTADOS_TIRO, conteoTiros } from './resumenPartido.js';
 import { CLAVE_TORNEO, serializarTorneo, restaurarTorneo } from './guardado.js';
 import { LOGROS, CLAVE_LOGROS, nuevoResumen, registrarEvento, logrosNuevos } from './logros.js';
 import {
     UNIFORMES_PROPIOS, BALONES, CLAVE_PUNTOS_TOTALES, CLAVE_VESTIDOR, desbloqueado, elegido, siguienteDesbloqueo, uniformeRival,
 } from './vestidor.js';
 import { diaReto, textoDia, equiposDelDia, nivelReto } from './reto.js';
-import { FORMACIONES, NOMBRES_FORMACION, formacionRival } from './cancha.js';
+import { FORMACIONES, NOMBRES_FORMACION, formacionRival, ANCHO as ANCHO_CANCHA, LARGO as LARGO_CANCHA, POSTE_IZQ, POSTE_DER, RADIO_AREA } from './cancha.js';
 import { PASOS, CLAVE_PRACTICA, DURACION_PRACTICA, crearPractica, avanzarPractica } from './practica.js';
 import { compartirResultado, resumenTorneo, hastaDonde } from './compartir.js';
 import {
@@ -577,6 +579,7 @@ function pintarPrevia() {
     $('media-suya').textContent = rival.media;
     $('nombre-suyo').textContent = rival.nombre;
     pintarFormaciones(formacionRival(t.nivel));
+    $('previa-clima').innerHTML = textoClima(climaDe(semillaPartido(t)));
 }
 
 /** Chips para elegir la formación de tu equipo (se recuerda en el teléfono). */
@@ -616,6 +619,11 @@ function salirPantallaCompleta() {
 
 // ---------------------------------------------------------------- Partido
 
+/** Semilla del partido actual del torneo (de ella salen el azar y el clima). */
+const semillaPartido = (t) => t.semilla + t.nivel * 7919;
+/** Letrero del clima: ícono, nombre y qué cambia. */
+const textoClima = (clima) => { const c = datosClima(clima); return `<i class="fa-solid ${c.icono}"></i> ${c.nombre} <span class="nota">· ${c.detalle}</span>`; };
+
 let avance = null;
 function jugarPartido() {
     const t = estado.torneo;
@@ -623,7 +631,8 @@ function jugarPartido() {
     ir('partido');
     estado.resumenPartido = nuevoResumen();
     estado.partida = iniciarPartida({
-        controles, miEquipo: t.equipo, rival, nivel: t.nivel, semilla: t.semilla + t.nivel * 7919, duracion: DURACION_PRUEBA,
+        controles, miEquipo: t.equipo, rival, nivel: t.nivel, semilla: semillaPartido(t), duracion: DURACION_PRUEBA,
+        clima: climaDe(semillaPartido(t)),
         nombreRival: rival.nombre, uniformes: uniformesContra(t.nivel), estiloBalon: balonMio(),
         formaciones: [estado.formacion || '2-1-2'],
         alEvento: (e, partido) => registrarEvento(estado.resumenPartido, e, partido),
@@ -653,6 +662,7 @@ function pausar(desdeRed = false) {
     $('btn-abandonar').querySelector('span').textContent = estado.practica ? 'Terminar práctica' : estado.reto ? 'Salir del reto' : estado.dos || estado.red?.enPartido ? 'Terminar partido' : 'Abandonar torneo';
     $('btn-graficos').querySelector('span').textContent = `Gráficos: ${{ auto: 'automáticos', alta: 'altos', baja: 'ligeros' }[configGraficos()]}`;
     $('btn-musica').querySelector('span').textContent = musicaActiva() ? 'Quitar música y público' : 'Música y público';
+    $('btn-camara').querySelector('span').textContent = `Cámara: ${NOMBRES_CAMARA[configCamara()]}`;
     $('modal-pausa').hidden = false;
 }
 
@@ -675,6 +685,11 @@ $('btn-graficos').addEventListener('click', () => {
     const g = siguienteGraficos();
     $('btn-graficos').querySelector('span').textContent = `Gráficos: ${{ auto: 'automáticos', alta: 'altos', baja: 'ligeros' }[g]}`;
     estado.partida?.calidad(g);
+});
+$('btn-camara').addEventListener('click', () => {
+    const c = siguienteCamara();
+    $('btn-camara').querySelector('span').textContent = `Cámara: ${NOMBRES_CAMARA[c]}`;
+    estado.partida?.camara(c);
 });
 $('btn-musica').addEventListener('click', () => {
     const on = alternarMusica();
@@ -774,6 +789,7 @@ function mostrarResultado(p, partido, ganoPenales) {
     }).join('') || '<li><span>Sin acciones con puntos</span><b>0</b></li>';
     $('res-total').textContent = fmt(p.total);
     $('res-acumulado').textContent = fmt(totalTorneo(t.partidos, false));
+    pintarResumenPartido($('res-resumen'), partido, ['Tú', rival.nombre]);
     const sigue = p.gano && t.nivel < NIVELES;
     const btn = $('btn-continuar');
     btn.innerHTML = sigue
@@ -783,6 +799,69 @@ function mostrarResultado(p, partido, ganoPenales) {
         sonar('boton');
         if (sigue) { t.nivel++; antesDelPartido(); } else terminarTorneo(p.gano && t.nivel === NIVELES);
     };
+}
+
+// ---------------------------------------------------------------- Resumen del partido
+
+/**
+ * Jugador del partido, estadísticas de los dos equipos (barras) y mapa de tiros, en `caja`.
+ * `nombres` = [tu equipo, el rival]. El invitado en línea no tiene el registro ni el mapa (solo
+ * le llegan las fotos), así que con `soloMarcador` se esconde.
+ */
+function pintarResumenPartido(caja, partido, nombres, soloMarcador = false) {
+    if (!caja) return;
+    if (!partido || soloMarcador) { caja.hidden = true; caja.innerHTML = ''; return; }
+    caja.hidden = false;
+    const mvp = jugadorDelPartido(partido);
+    const filas = estadisticasPartido(partido);
+    const mvpHtml = mvp ? `<div class="mvp ${mvp.eq === 0 ? 'mio' : 'suyo'}"><i class="fa-solid fa-star"></i><div><small>Jugador del partido</small>
+        <b>${esc(mvp.nombre)}</b><span>${esc(nombres[mvp.eq])}${mvp.detalle ? ` · ${esc(mvp.detalle)}` : ''}</span></div></div>` : '';
+    const stats = filas.map(f => {
+        const total = f.valores[0] + f.valores[1];
+        const ancho = total > 0 ? Math.round(f.valores[0] / total * 100) : 50;
+        return `<li><span class="v">${f.textos[0]}</span><span class="n">${f.nombre}<i class="linea-stat" style="--p:${ancho}%"></i></span><span class="v">${f.textos[1]}</span></li>`;
+    }).join('');
+    const mios = conteoTiros(partido.mapaTiros, 0);
+    const leyenda = Object.entries(RESULTADOS_TIRO).filter(([k]) => mios[k] > 0)
+        .map(([k, r]) => `<span><i style="--c:${r.color}"></i>${r.nombre} ${mios[k]}</span>`).join('') || '<span>Sin tiros</span>';
+    caja.innerHTML = `${mvpHtml}
+        <div class="stats-equipos"><div class="stats-nombres"><b class="mio">${esc(nombres[0])}</b><b class="suyo">${esc(nombres[1])}</b></div><ul>${stats}</ul></div>
+        <div class="mapa-tiros"><small>Tus tiros</small><canvas width="480" height="300" aria-label="Mapa de tus tiros"></canvas><div class="leyenda">${leyenda}</div></div>`;
+    dibujarMapaTiros(caja.querySelector('canvas'), partido.mapaTiros || [], 0);
+}
+
+/** Media cancha de ataque vista desde arriba con un punto por cada tiro del equipo `eq` (color = cómo terminó). */
+function dibujarMapaTiros(canvas, mapa, eq) {
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width, h = canvas.height, m = 14;
+    const largo = LARGO_CANCHA / 2;   // solo la mitad rival
+    const sx = (w - m * 2) / ANCHO_CANCHA, sy = (h - m * 2) / largo;
+    // eq 0 ataca hacia y = 0: arriba en el mapa; eq 1, hacia y = LARGO (se voltea)
+    const aMapa = (x, y) => ({ x: m + x * sx, y: m + (eq === 0 ? y : LARGO_CANCHA - y) * sy });
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = '#1f7a2f'; ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 6; i += 2) { ctx.fillStyle = 'rgba(255,255,255,.05)'; ctx.fillRect(m, m + i * (h - 2 * m) / 6, w - 2 * m, (h - 2 * m) / 6); }
+    ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2;
+    ctx.strokeRect(m, m, w - 2 * m, h - 2 * m);
+    const c = aMapa(ANCHO_CANCHA / 2, 0);
+    ctx.beginPath(); ctx.ellipse(c.x, c.y, RADIO_AREA * sx, RADIO_AREA * sy, 0, 0, Math.PI); ctx.stroke();
+    const medio = aMapa(ANCHO_CANCHA / 2, largo);
+    ctx.beginPath(); ctx.ellipse(medio.x, medio.y, 4 * sx, 4 * sy, 0, Math.PI, Math.PI * 2); ctx.stroke();
+    const p1 = aMapa(POSTE_IZQ, 0), p2 = aMapa(POSTE_DER, 0);
+    ctx.lineWidth = 5; ctx.strokeStyle = '#fff';
+    ctx.beginPath(); ctx.moveTo(p1.x, m - 2); ctx.lineTo(p2.x, m - 2); ctx.stroke();
+    for (const t of mapa) {
+        if (t.eq !== eq) continue;
+        const ya = eq === 0 ? t.y : LARGO_CANCHA - t.y;
+        const p = aMapa(t.x, Math.min(largo, ya));
+        const color = (RESULTADOS_TIRO[t.r] || RESULTADOS_TIRO.fuera).color;
+        ctx.globalAlpha = 0.35; ctx.strokeStyle = color; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(c.x + (t.x - ANCHO_CANCHA / 2) * sx * 0.2, m); ctx.stroke();
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = color; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(p.x, p.y, t.r === 'gol' ? 9 : 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        if (t.r === 'gol') { ctx.fillStyle = '#fff'; ctx.font = '900 10px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('G', p.x, p.y + 0.5); }
+    }
 }
 
 // ---------------------------------------------------------------- Fin del torneo y top 10
@@ -954,7 +1033,7 @@ function pintarAyuda() {
     const fila = (k, v) => `<tr><td>${ETIQUETAS[k]}</td><td>${v > 0 ? '+' : ''}${fmt(v)}</td></tr>`;
     const grupos = [
         ['Ataque', ['gol', 'asistencia', 'tiroPuerta', 'tiroPoste', 'tiroFuerte', 'tiroLejano']],
-        ['Pases', ['pase', 'paseAdelante', 'paseLargo', 'paseFiltrado', 'paseCortado']],
+        ['Pases', ['pase', 'paseAdelante', 'paseLargo', 'paseFiltrado', 'paseHueco', 'pared', 'rachaPases', 'paseCortado']],
         ['Defensa', ['intercepcion', 'robo', 'parada', 'despeje', 'falta', 'golRecibido']],
         ['Penales', ['penalGol', 'penalParado', 'penalFallado']],
     ];
@@ -1007,7 +1086,7 @@ $('btn-jugar-reto').addEventListener('click', async () => {
     estado.resumenPartido = nuevoResumen();
     ir('partido');
     estado.partida = iniciarPartida({
-        controles, miEquipo: equipo, rival, nivel, semilla, duracion: DURACION_PRUEBA,
+        controles, miEquipo: equipo, rival, nivel, semilla, duracion: DURACION_PRUEBA, clima: climaDe(semilla),
         nombreRival: rival.nombre, uniformes: uniformesContra(nivel), estiloBalon: balonMio(),
         formaciones: [estado.formacion || '2-1-2'],
         alEvento: (e, partido) => registrarEvento(estado.resumenPartido, e, partido),
@@ -1038,6 +1117,7 @@ async function terminarReto(partido) {
     $('reto-resultado').hidden = false;
     $('reto-res-titulo').textContent = gf > gc ? '¡Ganaste el reto!' : gf === gc ? 'Empate' : 'Perdiste';
     $('reto-res-detalle').textContent = `Tú ${gf} – ${gc} Rival del día · ${fmt(total)} puntos`;
+    pintarResumenPartido($('reto-resumen'), partido, ['Tú', 'Rival']);
     $('form-reto').hidden = true;
     try {
         const top = await cargarTopReto(r.dia);
@@ -1187,9 +1267,10 @@ function jugarDos() {
     estado.dos = true;
     document.body.classList.add('dos-jugadores');
     ir('partido');
+    const semilla = Date.now() >>> 0;
     estado.partida = iniciarPartida({
-        controles: mandos[0], controles2: mandos[1], dosJugadores: true, miEquipo: uno,
-        rival: { nombre: 'Jugador 2', jugadores: dos }, nivel: 0, difRival: dificultadDe(0), semilla: Date.now() >>> 0,
+        controles: mandos[0], controles2: mandos[1], dosJugadores: true, miEquipo: uno, clima: climaDe(semilla),
+        rival: { nombre: 'Jugador 2', jugadores: dos }, nivel: 0, difRival: dificultadDe(0), semilla,
         duracion: DURACION_PRUEBA || 180, nombreRival: 'Jugador 2', nombreMio: 'Jugador 1',
         uniformes: [UNIFORMES[0], UNIFORMES[2]], estiloBalon: balonMio(),
         alTerminar: (partido) => terminarDos(partido),
@@ -1209,6 +1290,7 @@ function terminarDos(partido) {
     const [a, b] = partido.goles;
     $('dos-titulo').textContent = a > b ? '¡Ganó el Jugador 1!' : b > a ? '¡Ganó el Jugador 2!' : 'Empate';
     $('dos-marcador').textContent = `Jugador 1  ${a} – ${b}  Jugador 2`;
+    pintarResumenPartido($('dos-resumen'), partido, ['Jugador 1', 'Jugador 2']);
     $('modal-dos').hidden = false;
 }
 $('btn-revancha').addEventListener('click', () => {
@@ -1350,7 +1432,7 @@ function empezarRed() {
     document.body.classList.add('en-linea');
     ir('partido');
     estado.partida = iniciarPartida({
-        controles, controles2: r.remotos, dosJugadores: true, miEquipo: uno,
+        controles, controles2: r.remotos, dosJugadores: true, miEquipo: uno, clima: climaDe(semilla),
         rival: { nombre: r.nombreAmigo, jugadores: dos }, nivel: 0, difRival: dificultadDe(0), semilla, duracion,
         nombreRival: r.nombreAmigo, nombreMio: 'Tú', uniformes: [UNIFORMES[0], UNIFORMES[2]], estiloBalon: balonMio(),
         sinRepeticion: true,
@@ -1382,6 +1464,7 @@ function empezarInvitado(m) {
     estado.partida = iniciarPartida({
         controles, miEquipo: dos, rival: { nombre: r.nombreAmigo, jugadores: uno }, nivel: 0,
         semilla: Number(m.semilla) >>> 0, duracion: Math.min(600, Math.max(10, Number(m.duracion) || 180)),
+        clima: climaDe(Number(m.semilla) >>> 0),
         nombreRival: r.nombreAmigo, nombreMio: 'Tú', uniformes: [UNIFORMES[2], UNIFORMES[0]], estiloBalon: balonMio(),
         sinRepeticion: true,
         vista: { cuadro: cuadroInvitado },
@@ -1450,6 +1533,7 @@ function terminarRed(partido, aviso = '') {
     ir('amigo');
     $('dos-titulo').textContent = a > b ? '¡Le ganaste!' : b > a ? 'Te ganó tu amigo' : 'Empate';
     $('dos-marcador').textContent = `Tú  ${a} – ${b}  ${r?.nombreAmigo || 'Amigo'}`;
+    pintarResumenPartido($('dos-resumen'), partido, ['Tú', r?.nombreAmigo || 'Amigo'], r?.rol === 'invitado');
     $('modal-dos').hidden = false;
     sonar(a >= b ? 'victoria' : 'derrota');
 }

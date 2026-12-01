@@ -6,6 +6,8 @@ import { PODERES, ESCALA_GIGANTE, PODERES_DEFENSA, defensaActiva, GUANTE, CARGA_
 import { puntoHueco } from './ia.js';
 import { SUPER, ESCALA_COLOSO, ESCALA_BARRIDA, MURALLA } from './superpoderes.js';
 import { spriteLado, aImagen, PIE_X, PIE_Y, ALTO_JUGADOR_PX, ANCHO_SPRITE, ALTO_SPRITE, PEINADOS } from './sprite.js';
+import { nuevoArbitro, moverArbitro } from './arbitro.js';
+import { festejoDe, poseFestejo } from './festejos.js';
 
 const LOGO = typeof Image !== 'undefined' ? Object.assign(new Image(), { src: '/icons/logo.svg' }) : {};
 
@@ -18,6 +20,8 @@ function oscurecer(hex, f) {
 }
 
 const VISTA_LARGO = 22;     // metros de cancha que se ven a lo ancho de la pantalla
+/** Acercamiento según la cámara elegida en la pausa (cerca se ven más grandes; lejos, más cancha). */
+export const ZOOM_CAMARA = { normal: 1, cerca: 1.28, lejos: 0.78 };
 const INCLINACION = 0.42;   // cuánto se "aplasta" la profundidad (vista de lado)
 const COLORES = {
     pasto1: '#2b8a37', pasto2: '#33a043', linea: 'rgba(255,255,255,.9)', pared: '#1b1f2a',
@@ -36,6 +40,19 @@ export const UNIFORMES = [
 const PIEL = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#ffdbac'];
 const PELO = ['#1f1308', '#3b2414', '#5a3a1e', '#111111', '#7a5230'];
 const COLORES_PUBLICO = ['#d22a2d', '#ffffff', '#facc15', '#2563eb', '#16a34a', '#f97316', '#e5e7eb', '#111827', '#a855f7', '#d22a2d'];
+
+/**
+ * Colores de cada clima (clima.js): cielo de arriba y de abajo, pasto, tinte de toda la pantalla y
+ * qué tanto brillan los reflectores.
+ */
+export const PALETAS = {
+    despejado: { cielo: ['#05070c', '#161b26'], pasto: ['#2b8a37', '#33a043'], tinte: null, luces: 1 },
+    lluvia: { cielo: ['#030407', '#151a22'], pasto: ['#21732d', '#288535'], tinte: 'rgba(40,64,96,.16)', luces: 1.15 },
+    nieve: { cielo: ['#1b2433', '#3b4759'], pasto: ['#3f7d47', '#478a50'], tinte: 'rgba(219,234,254,.08)', luces: 0.9 },
+    atardecer: { cielo: ['#2a1745', '#f2723a'], pasto: ['#3a8a32', '#43993a'], tinte: 'rgba(251,146,60,.10)', luces: 0.55 },
+};
+/** Charcos fijos en la cancha cuando llueve (x, y en metros y tamaño). */
+const CHARCOS = [[6, 9, 1.6], [22, 15, 1.2], [11, 30, 1.9], [25, 37, 1.4], [16, 22, 1.1], [4, 41, 1.3], [19, 5, 1.0]];
 
 /** Público de la tribuna (fijo para que no "parpadee"): posición a lo largo, fila y colores. */
 function crearPublico() {
@@ -100,7 +117,10 @@ export function crearDibujo(canvas) {
         colorDestello: '255,255,255', aura: null, rayos: [], ondas: [], escarcha: 0, temblor: 0, flashes: [],
         acercar: 1, calidad: 'alta', meteoros: [], grietas: [], orientacion: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], trazo: [],
         balonEstilo: { base: '#ffffff', sombra: '#c9d2de', parches: ['#111111'] },
+        zoomCamara: 1, clima: 'despejado', gotas: [], copos: [], salpicaduras: [], marcas: [],
+        arbitro: nuevoArbitro(), tGol: -9, textNieve: null,
     };
+    const paleta = () => PALETAS[estado.clima] || PALETAS.despejado;
     const alta = () => estado.calidad !== 'baja';
     const COLOR_MANDO = ['#facc15', '#22d3ee'];     // marcador del jugador 1 (amarillo) y del 2 (cian)
 
@@ -135,7 +155,7 @@ export function crearDibujo(canvas) {
      */
     function geometria() {
         const { ancho, alto } = estado;
-        const s = Math.min(ancho / VISTA_LARGO, (alto * 0.86) / (ANCHO * INCLINACION * 0.75)) * estado.zoom;
+        const s = Math.min(ancho / VISTA_LARGO, (alto * 0.86) / (ANCHO * INCLINACION * 0.75)) * estado.zoom * estado.zoomCamara;
         const altoCancha = ANCHO * INCLINACION * s;
         const sobra = alto - altoCancha - 70;
         const yLejos = sobra > 0 ? 50 + sobra * 0.5 : 50;
@@ -206,11 +226,43 @@ export function crearDibujo(canvas) {
     /** Tribuna con público detrás de la pared del fondo; brinca cuando hay gol. */
     function tribuna(g) {
         const fondo = proyectar(g, 0, 0, 0);
+        const pal = paleta();
         const cielo = ctx.createLinearGradient(0, 0, 0, Math.max(1, fondo.y));
-        cielo.addColorStop(0, '#05070c');
-        cielo.addColorStop(1, '#161b26');
+        cielo.addColorStop(0, pal.cielo[0]);
+        cielo.addColorStop(1, pal.cielo[1]);
         ctx.fillStyle = cielo;
         ctx.fillRect(0, 0, estado.ancho, fondo.y);
+        if (estado.clima === 'atardecer') {
+            // Sol que se mete detrás del estadio (se mueve poquito con la cámara)
+            const sx = estado.ancho * 0.7 - (estado.camU - LARGO / 2) * g.s * 0.08, sy = fondo.y * 0.55;
+            const sol = ctx.createRadialGradient(sx, sy, 0, sx, sy, g.s * 9);
+            sol.addColorStop(0, 'rgba(255,237,180,.95)');
+            sol.addColorStop(0.08, 'rgba(253,186,116,.75)');
+            sol.addColorStop(0.4, 'rgba(249,115,22,.18)');
+            sol.addColorStop(1, 'rgba(249,115,22,0)');
+            ctx.fillStyle = sol;
+            ctx.fillRect(0, 0, estado.ancho, fondo.y);
+        } else if (alta()) {
+            // Estrellas (o nubes de lluvia y nieve, más apagadas)
+            const nublado = estado.clima !== 'despejado';
+            for (let n = 0; n < 40; n++) {
+                const x0 = ((n * 97.3 + 13) % 100) / 100 * estado.ancho - estado.camU * g.s * 0.05;
+                const x = ((x0 % estado.ancho) + estado.ancho) % estado.ancho;
+                const y = ((n * 53.7 + 7) % 100) / 100 * fondo.y * 0.6;
+                ctx.fillStyle = `rgba(255,255,255,${nublado ? 0.05 : 0.25 + 0.25 * Math.sin(estado.reloj * 2 + n)})`;
+                ctx.fillRect(x, y, 1.5, 1.5);
+            }
+        }
+        // Techo del estadio con su estructura (vigas en zigzag) y columnas
+        poligono(g, [[-7, -10, 7.4], [-7, LARGO + 10, 7.4], [-0.6, LARGO + 10, 7.9], [-0.6, -10, 7.9]], '#0b0e15');
+        poligono(g, [[-0.6, -10, 7.9], [-0.6, LARGO + 10, 7.9], [-0.6, LARGO + 10, 7.3], [-0.6, -10, 7.3]], '#1c2230');
+        linea(g, [[-0.6, -10, 7.3], [-0.6, LARGO + 10, 7.3]], 2, COLORES.paredBorde);
+        if (alta()) {
+            const viga = [];
+            for (let u = -10, n = 0; u <= LARGO + 10; u += 2, n++) viga.push([-0.6, u, n % 2 ? 7.35 : 7.85]);
+            linea(g, viga, 1, 'rgba(148,163,184,.35)');
+        }
+        for (let u = -8; u <= LARGO + 8; u += 14) linea(g, [[-1.2, u, 1.2], [-0.8, u, 7.3]], 3, '#232a39');
         // Gradas
         for (let fila = 4; fila >= 0; fila--) {
             const x = -1.2 - fila * 0.9, z = 1.25 + fila * 0.62;
@@ -260,18 +312,108 @@ export function crearDibujo(canvas) {
             ctx.fillStyle = fl;
             ctx.fillRect(q.x - 0.6 * q.k, q.y - 0.6 * q.k, 1.2 * q.k, 1.2 * q.k);
         }
-        // Luces del estadio
+        // Luces del estadio colgadas del techo, con halo y destello en cruz
         for (const u of [-4, LARGO / 2, LARGO + 4]) {
-            const q = proyectar(g, -6, u, 6.5);
-            const radio = g.s * 7;
+            const q = proyectar(g, -1.4, u, 7.1);
+            const radio = g.s * 7 * pal.luces;
             const luz = ctx.createRadialGradient(q.x, q.y, 0, q.x, q.y, radio);
-            luz.addColorStop(0, 'rgba(255,250,220,.22)');
+            luz.addColorStop(0, `rgba(255,250,220,${0.24 * pal.luces})`);
             luz.addColorStop(1, 'rgba(255,250,220,0)');
             ctx.fillStyle = luz;
             ctx.fillRect(q.x - radio, q.y - radio, radio * 2, radio * 2);
-            ctx.fillStyle = '#fffbe6';
-            ctx.fillRect(q.x - 0.6 * q.k, q.y - 0.2 * q.k, 1.2 * q.k, 0.4 * q.k);
+            ctx.fillStyle = '#2a3142';
+            ctx.fillRect(q.x - 0.75 * q.k, q.y - 0.3 * q.k, 1.5 * q.k, 0.55 * q.k);
+            for (let n = 0; n < 3; n++) {
+                ctx.fillStyle = '#fffbe6';
+                ctx.fillRect(q.x - 0.65 * q.k + n * 0.45 * q.k, q.y - 0.22 * q.k, 0.38 * q.k, 0.36 * q.k);
+            }
+            if (alta()) {
+                ctx.save();
+                ctx.globalCompositeOperation = 'lighter';
+                const tit = 0.85 + 0.15 * Math.sin(estado.reloj * 3 + u);
+                for (const [w, h] of [[radio * 1.1, 1.2 * q.k * 0.06 + 1], [1.2 * q.k * 0.06 + 1, radio * 0.55]]) {
+                    const cruz = ctx.createRadialGradient(q.x, q.y, 0, q.x, q.y, Math.max(w, h));
+                    cruz.addColorStop(0, `rgba(255,250,220,${0.5 * pal.luces * tit})`);
+                    cruz.addColorStop(1, 'rgba(255,250,220,0)');
+                    ctx.fillStyle = cruz;
+                    ctx.fillRect(q.x - w, q.y - h, w * 2, h * 2);
+                }
+                ctx.restore();
+            }
         }
+    }
+
+    /** Textura de nieve: manchas blancas y huecos donde se ve el pasto (se crea una vez). */
+    function texturaNieve() {
+        if (estado.textNieve !== null) return estado.textNieve;
+        try {
+            const c = document.createElement('canvas');
+            c.width = c.height = 128;
+            const t = c.getContext('2d');
+            for (let i = 0; i < 260; i++) {
+                const blanco = Math.random() < 0.7;
+                t.fillStyle = blanco ? 'rgba(255,255,255,.35)' : 'rgba(34,90,40,.25)';
+                t.beginPath(); t.ellipse(Math.random() * 128, Math.random() * 128, 1 + Math.random() * 5, 1 + Math.random() * 3, Math.random() * 3, 0, Math.PI * 2); t.fill();
+            }
+            estado.textNieve = ctx.createPattern(c, 'repeat');
+        } catch { estado.textNieve = false; }
+        return estado.textNieve;
+    }
+
+    /** Charcos con brillo de los reflectores y anillos de las gotas que caen. */
+    function charcos(g) {
+        for (const [x, y, r] of CHARCOS) {
+            const c0 = proyectar(g, x, y);
+            const rx = Math.abs(proyectar(g, x, y + r).x - c0.x), ry = Math.abs(proyectar(g, x + r * 0.7, y).y - c0.y);
+            const agua = ctx.createLinearGradient(c0.x, c0.y - ry, c0.x, c0.y + ry);
+            agua.addColorStop(0, 'rgba(148,163,184,.42)');
+            agua.addColorStop(0.5, 'rgba(30,41,59,.38)');
+            agua.addColorStop(1, 'rgba(15,23,42,.30)');
+            ctx.fillStyle = agua;
+            ctx.beginPath(); ctx.ellipse(c0.x, c0.y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = 'rgba(255,250,220,.22)';
+            ctx.beginPath(); ctx.ellipse(c0.x - rx * 0.2, c0.y - ry * 0.35, rx * 0.45, ry * 0.15, 0, 0, Math.PI * 2); ctx.fill();
+            if (alta()) {
+                ctx.strokeStyle = 'rgba(226,232,240,.35)'; ctx.lineWidth = 1;
+                for (let n = 0; n < 2; n++) {
+                    const f = (estado.reloj * 1.3 + n * 0.5 + x * 0.1) % 1;
+                    const ax = c0.x + Math.sin(x + n * 3 + Math.floor(estado.reloj * 1.3 + n * 0.5)) * rx * 0.5;
+                    ctx.globalAlpha = 1 - f;
+                    ctx.beginPath(); ctx.ellipse(ax, c0.y, rx * 0.25 * f + 1, ry * 0.25 * f + 0.5, 0, 0, Math.PI * 2); ctx.stroke();
+                }
+                ctx.globalAlpha = 1;
+            }
+        }
+    }
+
+    /** Raspones que dejan las barridas en el pasto (se van borrando en unos segundos). */
+    function marcasPasto(g) {
+        if (!estado.marcas.length) return;
+        const color = estado.clima === 'nieve' ? '58,110,64' : '92,64,30';
+        for (const m of estado.marcas) {
+            const q = proyectar(g, m.x, m.y);
+            ctx.fillStyle = `rgba(${color},${0.3 * Math.min(1, m.t / 2)})`;
+            ctx.beginPath(); ctx.ellipse(q.x, q.y, 0.32 * q.k, 0.1 * q.k, 0, 0, Math.PI * 2); ctx.fill();
+        }
+    }
+
+    /** Sombra suave (se desvanece hacia la orilla) en el piso; con gráficos ligeros, una elipse sólida. */
+    function sombraSuave(x, y, rx, ry, a = 0.32) {
+        if (rx <= 0 || ry <= 0) return;
+        if (!alta()) {
+            ctx.fillStyle = `rgba(0,0,0,${a * 0.85})`;
+            ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+            return;
+        }
+        ctx.save();
+        ctx.translate(x, y); ctx.scale(1, ry / rx);
+        const s = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
+        s.addColorStop(0, `rgba(0,0,0,${a * 1.25})`);
+        s.addColorStop(0.6, `rgba(0,0,0,${a * 0.8})`);
+        s.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = s;
+        ctx.beginPath(); ctx.arc(0, 0, rx, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
     }
 
     function cancha(g) {
@@ -293,11 +435,20 @@ export function crearDibujo(canvas) {
         linea(g, [[0, -4, 1.2], [0, LARGO + 4, 1.2]], 3, COLORES.paredBorde);
         // Pasto con franjas, textura y luz al centro
         const pasto = [[0, -3], [ANCHO, -3], [ANCHO, LARGO + 3], [0, LARGO + 3]];
-        poligono(g, pasto, COLORES.pasto1);
+        const pal = paleta();
+        poligono(g, pasto, pal.pasto[0]);
         const franjas = 12;
         for (let i = 0; i < franjas; i += 2) {
             const y0 = i * LARGO / franjas, y1 = (i + 1) * LARGO / franjas;
-            poligono(g, [[0, y0], [ANCHO, y0], [ANCHO, y1], [0, y1]], COLORES.pasto2);
+            poligono(g, [[0, y0], [ANCHO, y0], [ANCHO, y1], [0, y1]], pal.pasto[1]);
+        }
+        if (alta()) {
+            // Las franjas se ven más claras hacia la cámara (luz de frente)
+            const lejos = proyectar(g, 0, LARGO / 2), cerca = proyectar(g, ANCHO, LARGO / 2);
+            const frente = ctx.createLinearGradient(0, lejos.y, 0, cerca.y);
+            frente.addColorStop(0, 'rgba(0,0,0,.10)');
+            frente.addColorStop(1, 'rgba(255,255,255,.05)');
+            poligono(g, pasto, frente);
         }
         // Corte del pasto a cuadros (franjas a lo ancho más claras)
         for (let i = 0; i < (alta() ? 6 : 0); i += 2) {
@@ -306,6 +457,23 @@ export function crearDibujo(canvas) {
         }
         const tex = alta() && texturaPasto();
         if (tex) poligono(g, pasto, tex);
+        if (estado.clima === 'nieve') {
+            // Capa de nieve con manchas (se ve el pasto donde pisan más: el centro y las áreas)
+            poligono(g, pasto, 'rgba(241,245,249,.42)');
+            const nieve = alta() && texturaNieve();
+            if (nieve) poligono(g, pasto, nieve);
+            for (const [x, y, r] of [[ANCHO / 2, LARGO / 2, 6], [ANCHO / 2, 4, 4.5], [ANCHO / 2, LARGO - 4, 4.5]]) {
+                const c0 = proyectar(g, x, y), rx = Math.abs(proyectar(g, x, y + r).x - c0.x), ry = Math.abs(proyectar(g, x + r, y).y - c0.y);
+                const pisado = ctx.createRadialGradient(c0.x, c0.y, 0, c0.x, c0.y, rx);
+                pisado.addColorStop(0, 'rgba(43,138,55,.45)');
+                pisado.addColorStop(1, 'rgba(43,138,55,0)');
+                ctx.save(); ctx.translate(c0.x, c0.y); ctx.scale(1, ry / rx); ctx.translate(-c0.x, -c0.y);
+                ctx.fillStyle = pisado; ctx.beginPath(); ctx.arc(c0.x, c0.y, rx, 0, Math.PI * 2); ctx.fill();
+                ctx.restore();
+            }
+        }
+        if (estado.clima === 'lluvia') charcos(g);
+        marcasPasto(g);
         // Sombra de las porterías en el pasto
         for (const [yl, af] of [[0, -1], [LARGO, 1]]) {
             poligono(g, [[POSTE_IZQ, yl], [POSTE_DER, yl], [POSTE_DER + 1.2, yl + af * 1.8], [POSTE_IZQ + 1.2, yl + af * 1.8]], 'rgba(0,0,0,.18)');
@@ -323,12 +491,14 @@ export function crearDibujo(canvas) {
             poligono(g, [[ANCHO * 0.2, u - 4.5], [ANCHO * 0.2, u + 4.5], [ANCHO * 0.85, u + 6.5], [ANCHO * 0.85, u - 6.5]], 'rgba(255,250,220,.03)');
         }
         ctx.restore();
-        // Líneas
-        linea(g, [[0, 0], [ANCHO, 0], [ANCHO, LARGO], [0, LARGO], [0, 0]]);
-        linea(g, [[0, LARGO / 2], [ANCHO, LARGO / 2]]);
-        linea(g, arco(g, ANCHO / 2, LARGO / 2, 4, 0, Math.PI * 2, 40));
-        linea(g, arco(g, ANCHO / 2, 0, RADIO_AREA, 0, Math.PI));
-        linea(g, arco(g, ANCHO / 2, LARGO, RADIO_AREA, Math.PI, Math.PI * 2));
+        // Líneas de cal (con un brillo suave alrededor en gráficos altos)
+        const lineas = [
+            [[0, 0], [ANCHO, 0], [ANCHO, LARGO], [0, LARGO], [0, 0]], [[0, LARGO / 2], [ANCHO, LARGO / 2]],
+            arco(g, ANCHO / 2, LARGO / 2, 4, 0, Math.PI * 2, 40), arco(g, ANCHO / 2, 0, RADIO_AREA, 0, Math.PI),
+            arco(g, ANCHO / 2, LARGO, RADIO_AREA, Math.PI, Math.PI * 2),
+        ];
+        if (alta()) for (const l of lineas) linea(g, l, 6, 'rgba(255,255,255,.07)');
+        for (const l of lineas) linea(g, l, 2, estado.clima === 'nieve' ? 'rgba(147,197,253,.95)' : COLORES.linea);
         for (const [x, y] of [[ANCHO / 2, LARGO / 2], [ANCHO / 2, 5], [ANCHO / 2, LARGO - 5]]) {
             const p = proyectar(g, x, y);
             ctx.fillStyle = COLORES.linea;
@@ -349,23 +519,44 @@ export function crearDibujo(canvas) {
         if (!frente) {
             // Red del fondo y laterales (se dibujan antes que los jugadores)
             poligono(g, [[izq, fondo, 0], [der, fondo, 0], [der, fondo, ALTO_ARCO * 0.8], [izq, fondo, ALTO_ARCO * 0.8]], 'rgba(255,255,255,.12)');
-            for (let i = 0; i <= 8; i++) {
-                const x = izq + (der - izq) * i / 8;
+            // Techo de la red y lateral del fondo, con malla más fina en gráficos altos
+            poligono(g, [[izq, yLinea, ALTO_ARCO], [der, yLinea, ALTO_ARCO], [der, fondo, ALTO_ARCO * 0.8], [izq, fondo, ALTO_ARCO * 0.8]], 'rgba(255,255,255,.06)');
+            poligono(g, [[izq, yLinea, 0], [izq, yLinea, ALTO_ARCO], [izq, fondo, ALTO_ARCO * 0.8], [izq, fondo, 0]], 'rgba(255,255,255,.07)');
+            const cols = alta() ? 14 : 8, filas = alta() ? 7 : 4;
+            for (let i = 0; i <= cols; i++) {
+                const x = izq + (der - izq) * i / cols;
                 linea(g, [[x, fondo, 0], [x, fondo, ALTO_ARCO * 0.8], [x, yLinea, ALTO_ARCO]], 1, COLORES.red);
             }
-            for (let h = 0; h <= 4; h++) {
-                const z = ALTO_ARCO * 0.8 * h / 4;
+            for (let h = 0; h <= filas; h++) {
+                const z = ALTO_ARCO * 0.8 * h / filas;
                 linea(g, [[izq, fondo, z], [der, fondo, z]], 1, COLORES.red);
+                linea(g, [[izq, yLinea, z * 1.25], [izq, fondo, z]], 1, 'rgba(255,255,255,.3)');
+            }
+            for (let i = 1; i < 4; i++) {
+                const f = i / 4, yy = yLinea + (fondo - yLinea) * f;
+                linea(g, [[izq, yy, 0], [izq, yy, ALTO_ARCO * (1 - 0.2 * f)]], 1, 'rgba(255,255,255,.3)');
+                linea(g, [[izq, yy, ALTO_ARCO * (1 - 0.2 * f)], [der, yy, ALTO_ARCO * (1 - 0.2 * f)]], 1, 'rgba(255,255,255,.25)');
             }
             linea(g, [[izq, yLinea, ALTO_ARCO], [izq, fondo, ALTO_ARCO * 0.8], [izq, fondo, 0]], 1.5, COLORES.red);
-            // Postes con volumen: sombra gris y brillo blanco
-            linea(g, [[izq, yLinea, 0], [izq, yLinea, ALTO_ARCO], [der, yLinea, ALTO_ARCO]], 6.5, '#94a3b8');
-            linea(g, [[izq, yLinea, 0], [izq, yLinea, ALTO_ARCO], [der, yLinea, ALTO_ARCO]], 3.5, '#ffffff');
+            poste(g, [[izq, yLinea, 0], [izq, yLinea, ALTO_ARCO], [der, yLinea, ALTO_ARCO]]);
             return;
         }
+        // Lateral de enfrente (se ve a través)
+        poligono(g, [[der, yLinea, 0], [der, yLinea, ALTO_ARCO], [der, fondo, ALTO_ARCO * 0.8], [der, fondo, 0]], 'rgba(255,255,255,.05)');
+        for (let h = 1; h <= (alta() ? 7 : 4); h++) {
+            const z = ALTO_ARCO * 0.8 * h / (alta() ? 7 : 4);
+            linea(g, [[der, yLinea, z * 1.25], [der, fondo, z]], 1, 'rgba(255,255,255,.22)');
+        }
         linea(g, [[der, yLinea, ALTO_ARCO], [der, fondo, ALTO_ARCO * 0.8], [der, fondo, 0]], 1.5, COLORES.red);
-        linea(g, [[der, yLinea, 0], [der, yLinea, ALTO_ARCO]], 6.5, '#94a3b8');
-        linea(g, [[der, yLinea, 0], [der, yLinea, ALTO_ARCO]], 3.5, '#ffffff');
+        poste(g, [[der, yLinea, 0], [der, yLinea, ALTO_ARCO]]);
+    }
+
+    /** Poste redondo: sombra, cuerpo y brillo (en nieve, con un poco de nieve encima). */
+    function poste(g, pts) {
+        linea(g, pts, 7.5, '#475569');
+        linea(g, pts, 5, '#cbd5e1');
+        linea(g, pts, 2.2, '#ffffff');
+        if (estado.clima === 'nieve' && pts.length > 2) linea(g, [[pts[1][0], pts[1][1], pts[1][2] + 0.06], [pts[2][0], pts[2][1], pts[2][2] + 0.06]], 3, '#f8fafc');
     }
 
     function paredCercana(g) {
@@ -421,8 +612,21 @@ export function crearDibujo(canvas) {
                 ctx.restore();
             }
         }
-        ctx.fillStyle = COLORES.sombra;
-        ctx.beginPath(); ctx.ellipse(p.x + 0.12 * k, p.y, 0.55 * k * (H / (1.8 * k)), 0.17 * k, 0, 0, Math.PI * 2); ctx.fill();
+        const tam = H / (1.8 * k);
+        if (estado.clima === 'atardecer' && !enBanca) {
+            // Atardecer: sombra larga hacia la izquierda (el sol está atrás a la derecha)
+            ctx.save();
+            ctx.translate(p.x - 0.75 * k * tam, p.y + 0.05 * k);
+            ctx.rotate(-0.12);
+            sombraSuave(0, 0, 1.15 * k * tam, 0.2 * k, 0.26);
+            ctx.restore();
+        }
+        sombraSuave(p.x + 0.12 * k, p.y, 0.6 * k * tam, 0.19 * k, 0.3);
+        if (alta() && !enBanca && j.barrida > 0 && Math.random() < 0.6) {
+            // Raspón en el pasto
+            estado.marcas.push({ x: j.x, y: j.y, t: 5 });
+            if (estado.marcas.length > 240) estado.marcas.shift();
+        }
         if (alta() && !enBanca && rapidez > 6.5 && Math.random() < 0.18) {
             // Polvito de los tacos al correr fuerte
             estado.particulas.push({ x: j.x, y: j.y, z: 0.05, vx: -j.vx * 0.08 + (Math.random() - 0.5), vy: -j.vy * 0.08 + (Math.random() - 0.5), vz: 1 + Math.random(), vida: 0.35, color: Math.random() < 0.5 ? 'rgba(134,239,172,.8)' : 'rgba(120,90,44,.7)', tam: 0.06 });
@@ -474,7 +678,7 @@ export function crearDibujo(canvas) {
         }
 
         // Pose: inclinación al correr, barrida, estirada, cabezazo, barrera, en el piso o festejando
-        let giro = lado * corre * 0.14, alzado = 0, brazosArriba = false, piernasJuntas = false, manosAdelante = false;
+        let giro = lado * corre * 0.14, alzado = 0, brazosArriba = false, piernasJuntas = false, manosAdelante = false, escalaY = 1, volteo = 1;
         if (enBanca) piernasJuntas = true;
         else if (j.barrida > 0) { giro = lado * 1.25; piernasJuntas = true; }
         else if (j.estirada > 0) { giro = (j.ladoEstirada >= 0 ? 1 : -1) * 1.35; alzado = 0.55 * k; brazosArriba = true; piernasJuntas = true; }
@@ -482,7 +686,13 @@ export function crearDibujo(canvas) {
         else if (j.aturdido > 0.45 && !j.congelado) { giro = lado * 1.5; piernasJuntas = true; }
         else if (j.celebra > 0 && partido.fase === 'gol') {
             brazosArriba = true;
-            if (j.i === partido.autorGol && rapidez < 1) alzado = Math.abs(Math.sin(estado.reloj * 8)) * 0.3 * k;
+            if (j.i === partido.autorGol) {
+                // Festejo propio de cada jugador (festejos.js): avión, de rodillas, voltereta o bailecito
+                const f = poseFestejo(festejoDe(j.s?.id ?? j.nombre), Math.max(0, estado.reloj - estado.tGol), rapidez > 1);
+                giro = lado * f.giro; alzado = f.alzado * k; brazosArriba = f.brazos; piernasJuntas = !f.brazos;
+                escalaY = f.escalaY;
+                if (f.cambiaLado) volteo = -1;
+            }
         } else if (j.barrera) { manosAdelante = true; piernasJuntas = true; }
         else if (j.entrando > 0) giro = lado * 0.35;
 
@@ -509,7 +719,15 @@ export function crearDibujo(canvas) {
         const esc = H / ALTO_JUGADOR_PX;
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = 'high';
-        ctx.scale(lado * esc, esc);
+        if (estado.clima === 'lluvia' && alta() && !enBanca && alzado < 0.05 * k && Math.abs(giro) < 0.6) {
+            // Reflejo en el pasto mojado (de cabeza y tenue)
+            ctx.save();
+            ctx.globalAlpha = 0.16;
+            ctx.scale(lado * volteo * esc, -esc * 0.55);
+            ctx.drawImage(img, -PIE_X, -PIE_Y, ANCHO_SPRITE, ALTO_SPRITE);
+            ctx.restore();
+        }
+        ctx.scale(lado * volteo * esc, esc * escalaY);
         ctx.drawImage(img, -PIE_X, -PIE_Y, ANCHO_SPRITE, ALTO_SPRITE);
         ctx.restore();
         if ((conS === 'turbo' || j.barridaGigante) && rapidez > 2) {
@@ -661,6 +879,142 @@ export function crearDibujo(canvas) {
                 }
             }
         }
+    }
+
+    /** Árbitro (arbitro.js): uniforme rosa; levanta la tarjeta mientras se ve sobre el amonestado. */
+    function arbitro(g, partido) {
+        const a = estado.arbitro;
+        const p = proyectar(g, a.x, a.y);
+        const k = p.k, H = 1.8 * k;
+        const amonestado = partido.jugadores.find(j => j.tarjeta && j.tarjeta.t > 1);
+        sombraSuave(p.x + 0.12 * k, p.y, 0.6 * k, 0.19 * k, 0.28);
+        const rapidez = Math.hypot(a.vx, a.vy);
+        const cuadro = !amonestado && rapidez > 1.2 ? Math.floor((((a.carrera * 2.3 / (Math.PI * 2)) % 1) + 1) % 1 * 8) : -1;
+        const lado = amonestado ? (amonestado.y < a.y ? 1 : -1) : a.dir >= 0 ? 1 : -1;
+        const img = spriteDe({ piel: PIEL[2], pelo: PELO[3], peinado: 1, camisa: '#ec4899', short: '#111111', medias: '#111111',
+            franja: '#111111', guantes: false, cuadro, pose: amonestado ? 'arriba' : 'normal', cara: amonestado ? 'grito' : 'normal' });
+        const esc = H / ALTO_JUGADOR_PX;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(lado * Math.min(1, rapidez / 6) * 0.12);
+        ctx.imageSmoothingEnabled = true;
+        ctx.scale(lado * esc, esc);
+        ctx.drawImage(img, -PIE_X, -PIE_Y, ANCHO_SPRITE, ALTO_SPRITE);
+        ctx.restore();
+        if (amonestado) {
+            const tw = 0.3 * k, th = 0.42 * k;
+            ctx.save();
+            ctx.translate(p.x + lado * 0.15 * k, p.y - H - 0.35 * k);
+            ctx.rotate(-0.12 * lado);
+            ctx.fillStyle = amonestado.tarjeta.color === 'roja' ? '#ef4444' : '#facc15';
+            ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 1.5;
+            ctx.fillRect(-tw / 2, -th / 2, tw, th); ctx.strokeRect(-tw / 2, -th / 2, tw, th);
+            ctx.restore();
+        }
+    }
+
+    /** Mira del tiro que carga una persona: dónde va a llegar (o el globo de la vaselina). */
+    function mira(g, partido, eq) {
+        const m = eq ? partido.mira2 : partido.mira;
+        const carga = eq ? partido.cargaTiro2 : partido.cargaTiro;
+        const j = partido.jugadores[eq ? partido.controlado2 : partido.controlado];
+        if (!m || carga === null || carga === undefined || !j || partido.balon.dueno !== j.i) return;
+        const yMeta = j.eq === 0 ? 0 : LARGO;
+        const nivel = Math.min(1, carga / 0.9);
+        const color = nivel > 0.95 ? (PODERES[j.poder] || PODERES.fuego).color : COLOR_MANDO[eq] || '#facc15';
+        const z = m.vaselina ? ALTO_ARCO * 0.7 : 0.35 + nivel * 0.9;
+        const q = proyectar(g, m.x, yMeta, z);
+        ctx.save();
+        ctx.strokeStyle = color; ctx.fillStyle = color;
+        ctx.lineWidth = Math.max(2, q.k * 0.07);
+        if (m.vaselina) {
+            // Globo punteado desde el balón
+            const b = partido.balon;
+            ctx.setLineDash([5, 6]);
+            ctx.lineDashOffset = -estado.reloj * 30;
+            ctx.beginPath();
+            for (let n = 0; n <= 16; n++) {
+                const t = n / 16;
+                const a = proyectar(g, b.x + (m.x - b.x) * t, b.y + (yMeta - b.y) * t, 4 * 3.2 * t * (1 - t) + z * t);
+                if (n) ctx.lineTo(a.x, a.y); else ctx.moveTo(a.x, a.y);
+            }
+            ctx.stroke();
+            ctx.setLineDash([]);
+        }
+        const r = (0.38 + 0.08 * Math.sin(estado.reloj * 10)) * q.k;
+        ctx.globalAlpha = 0.9;
+        ctx.beginPath(); ctx.arc(q.x, q.y, r, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(q.x - r * 1.5, q.y); ctx.lineTo(q.x - r * 0.5, q.y); ctx.moveTo(q.x + r * 0.5, q.y); ctx.lineTo(q.x + r * 1.5, q.y);
+        ctx.moveTo(q.x, q.y - r * 1.5); ctx.lineTo(q.x, q.y - r * 0.5); ctx.moveTo(q.x, q.y + r * 0.5); ctx.lineTo(q.x, q.y + r * 1.5);
+        ctx.stroke();
+        ctx.beginPath(); ctx.arc(q.x, q.y, Math.max(2, r * 0.18), 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+    }
+
+    /** Lluvia (rayitas y salpicaduras) o nieve (copos que flotan) sobre toda la pantalla. */
+    function precipitacion(g, dt) {
+        const cuantos = alta() ? 1 : 0.35;
+        if (estado.clima === 'lluvia') {
+            const meta = Math.round(140 * cuantos);
+            while (estado.gotas.length < meta) estado.gotas.push({ x: Math.random() * (estado.ancho + 80) - 40, y: Math.random() * estado.alto, v: 650 + Math.random() * 350, l: 10 + Math.random() * 14 });
+            if (estado.gotas.length > meta) estado.gotas.length = meta;
+            ctx.save();
+            ctx.strokeStyle = 'rgba(203,213,225,.38)'; ctx.lineWidth = 1;
+            ctx.beginPath();
+            for (const d of estado.gotas) {
+                d.y += d.v * dt; d.x -= d.v * 0.22 * dt;
+                if (d.y > estado.alto) { d.y = -d.l; d.x = Math.random() * (estado.ancho + 80) - 40 + 40; }
+                ctx.moveTo(d.x, d.y); ctx.lineTo(d.x + d.l * 0.22, d.y - d.l);
+            }
+            ctx.stroke();
+            // Salpicaduras en el piso, en metros de cancha (siguen a la cámara)
+            if (Math.random() < 0.9 * cuantos) {
+                const u = estado.camU + (Math.random() - 0.5) * estado.ancho / g.s;
+                estado.salpicaduras.push({ x: Math.random() * ANCHO, y: LARGO - u, t: 0.3 });
+            }
+            estado.salpicaduras = estado.salpicaduras.filter(q => (q.t -= dt) > 0);
+            ctx.strokeStyle = 'rgba(226,232,240,.5)';
+            for (const q of estado.salpicaduras) {
+                const c0 = proyectar(g, q.x, q.y);
+                const f = 1 - q.t / 0.3;
+                ctx.globalAlpha = 1 - f;
+                ctx.beginPath(); ctx.ellipse(c0.x, c0.y, (0.05 + 0.25 * f) * c0.k, (0.02 + 0.09 * f) * c0.k, 0, 0, Math.PI * 2); ctx.stroke();
+            }
+            ctx.restore();
+        } else if (estado.clima === 'nieve') {
+            const meta = Math.round(110 * cuantos);
+            while (estado.copos.length < meta) estado.copos.push({ x: Math.random() * estado.ancho, y: Math.random() * estado.alto, r: 1 + Math.random() * 2.6, v: 25 + Math.random() * 45, fase: Math.random() * 6 });
+            if (estado.copos.length > meta) estado.copos.length = meta;
+            ctx.save();
+            ctx.fillStyle = 'rgba(255,255,255,.85)';
+            for (const c of estado.copos) {
+                c.y += c.v * dt * (0.6 + c.r / 3);
+                c.x += Math.sin(estado.reloj * 1.5 + c.fase) * 18 * dt;
+                if (c.y > estado.alto + 4) { c.y = -4; c.x = Math.random() * estado.ancho; }
+                ctx.globalAlpha = 0.5 + c.r / 6;
+                ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2); ctx.fill();
+            }
+            ctx.restore();
+        }
+    }
+
+    /** Cámara lenta dramática del final: barras de cine, tinte frío y letrero. */
+    function camaraLenta(lento) {
+        const f = Math.min(1, (1 - lento) / 0.6);
+        if (f <= 0.02) return;
+        const barra = estado.alto * 0.07 * f;
+        ctx.fillStyle = `rgba(15,23,42,${0.18 * f})`;
+        ctx.fillRect(0, 0, estado.ancho, estado.alto);
+        ctx.fillStyle = '#000';
+        ctx.fillRect(0, 0, estado.ancho, barra);
+        ctx.fillRect(0, estado.alto - barra, estado.ancho, barra);
+        ctx.globalAlpha = f;
+        ctx.font = "italic 900 16px 'Barlow Condensed', Inter, sans-serif";
+        ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#facc15';
+        ctx.fillText('CÁMARA LENTA', estado.ancho - 18, estado.alto - barra / 2);
+        ctx.globalAlpha = 1;
     }
 
     /** Lodazal en el piso (abajo de los jugadores). */
@@ -891,8 +1245,15 @@ export function crearDibujo(canvas) {
             ctx.fillStyle = aura;
             ctx.fillRect(p.x - r * 2, p.y - r * 2, r * 4, r * 4);
         }
-        ctx.fillStyle = `rgba(0,0,0,${0.32 - alto * 0.16})`;
-        ctx.beginPath(); ctx.ellipse(piso.x, piso.y, r * (1.1 - alto * 0.4), r * (0.45 - alto * 0.15), 0, 0, Math.PI * 2); ctx.fill();
+        sombraSuave(piso.x, piso.y, r * (1.2 - alto * 0.45), r * (0.5 - alto * 0.17), 0.3 - alto * 0.15);
+        if (estado.clima === 'lluvia' && alta()) {
+            // Reflejo del balón en el pasto mojado
+            ctx.save();
+            ctx.globalAlpha *= 0.18;
+            ctx.fillStyle = estado.balonEstilo.base;
+            ctx.beginPath(); ctx.ellipse(piso.x, piso.y + (piso.y - p.y) * 0.5 + r * 0.5, r * 0.9, r * 0.45, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+        }
         const estilo = estado.balonEstilo;
         // Gira de verdad: rodar a la derecha en pantalla gira en z; hacia el frente, en x
         estado.orientacion = girarOrientacion(estado.orientacion, -b.vy * dt / 0.22, -b.vx * dt / 0.22);
@@ -923,6 +1284,9 @@ export function crearDibujo(canvas) {
         vol.addColorStop(1, 'rgba(0,0,0,.45)');
         ctx.fillStyle = vol;
         ctx.fillRect(p.x - r, p.y - r, r * 2, r * 2);
+        // Brillo del reflector (punto de luz)
+        ctx.fillStyle = 'rgba(255,255,255,.85)';
+        ctx.beginPath(); ctx.ellipse(p.x - r * 0.38, p.y - r * 0.45, r * 0.2, r * 0.12, -0.5, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
         ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = Math.max(1, r * 0.08);
         ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.stroke();
@@ -1199,7 +1563,21 @@ export function crearDibujo(canvas) {
         calidad(c) { estado.calidad = c === 'baja' ? 'baja' : 'alta'; },
         /** Colores del balón (vestidor.js → BALONES). */
         estiloBalon(e) { if (e) estado.balonEstilo = e; },
-        centrar(partido) { estado.camU = LARGO - partido.balon.y; estado.camY = 0; },
+        /** Cámara de la pausa: 'normal', 'cerca' o 'lejos'. */
+        camara(c) { estado.zoomCamara = ZOOM_CAMARA[c] || 1; },
+        /** Racha de pases: onda dorada y chispas alrededor del balón. */
+        racha(eq, balon) {
+            estado.ondas.push({ x: balon.x, y: balon.y, t: 0.6, dura: 0.6, radio: 3.5, color: eq === 0 ? '#facc15' : '#f87171' });
+            for (let n = 0; n < 18; n++) {
+                const a = Math.random() * Math.PI * 2, v = 2 + Math.random() * 3;
+                estado.particulas.push({ x: balon.x, y: balon.y, z: 0.5, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 1 + Math.random() * 2, vida: 0.5 + Math.random() * 0.3, color: n % 2 ? '#fde047' : '#ffffff', flota: true, tam: 0.09 });
+            }
+        },
+        centrar(partido) {
+            estado.camU = LARGO - partido.balon.y; estado.camY = 0;
+            estado.arbitro = nuevoArbitro();
+            if (partido.clima) estado.clima = partido.clima;
+        },
         /** Pedacitos de pasto que salen volando (barrida o tiro fuerte). */
         polvo(x, y) {
             for (let n = 0; n < 10; n++) {
@@ -1307,6 +1685,7 @@ export function crearDibujo(canvas) {
         },
         /** Gol: la red se infla, destello, el público brinca y, si es tuyo, confeti. */
         gol(eq, balon) {
+            estado.tGol = estado.reloj;
             estado.red = { y: balon.y < LARGO / 2 ? 0 : LARGO, t: 0.7 };
             estado.euforia = eq === 0 ? 3.5 : 1.2;
             estado.colorDestello = '255,255,255';
@@ -1325,6 +1704,9 @@ export function crearDibujo(canvas) {
             if (!estado.ancho) ajustar();
             estado.reloj += dt;
             estado.euforia = Math.max(0, estado.euforia - dt);
+            if (partido.clima) estado.clima = partido.clima;
+            moverArbitro(estado.arbitro, partido.balon, dt);
+            if (estado.marcas.length) estado.marcas = estado.marcas.filter(m => (m.t -= dt) > 0);
             if (estado.red && (estado.red.t -= dt) <= 0) estado.red = null;
             // Se acerca un poco cuando el balón llega a un área (y mucho en la repetición)
             const b = partido.balon;
@@ -1352,9 +1734,11 @@ export function crearDibujo(canvas) {
             // De atrás (lado lejano) hacia adelante
             const cosas = partido.jugadores.filter(j => !(j.fuera > 0)).map(j => ({ x: j.x, dibujar: () => jugador(g, j, partido, uniformes) }));
             cosas.push({ x: partido.balon.x + 0.01, dibujar: () => { trazoBalon(g, partido.balon, dt); balon(g, partido.balon, dt); } });
+            cosas.push({ x: estado.arbitro.x, dibujar: () => arbitro(g, partido) });
             cosas.sort((a, c) => a.x - c.x).forEach(c => c.dibujar());
             porteria(g, 0, -1, true);
             porteria(g, LARGO, 1, true);
+            if (!partido.repeticion) { mira(g, partido, 0); if (partido.humanos?.[1] && !partido.enLinea) mira(g, partido, 1); }
             paredCercana(g);
             // Expulsados en la banca
             for (const j of partido.jugadores) if (j.fuera > 0) jugador(g, j, partido, uniformes, true);
@@ -1380,8 +1764,12 @@ export function crearDibujo(canvas) {
                 ctx.fillStyle = 'rgba(255,255,255,.07)';
                 for (let y = (estado.reloj * 12) % 24 - 24; y < estado.alto; y += 24) ctx.fillRect(0, y, estado.ancho, 2);
             }
+            precipitacion(g, dt);
+            const tinte = paleta().tinte;
+            if (tinte) { ctx.fillStyle = tinte; ctx.fillRect(0, 0, estado.ancho, estado.alto); }
             if (alta()) vineta();
             efectosPantalla(dt);
+            if (partido.lento < 1) camaraLenta(partido.lento);
             if (estado.destello > 0) {
                 estado.destello -= dt;
                 ctx.fillStyle = `rgba(${estado.colorDestello},${Math.max(0, estado.destello) * 1.4})`;

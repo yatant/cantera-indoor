@@ -1244,7 +1244,7 @@ import {
 import {
     fotoRed, aplicarFoto, indiceEspejo, eventoParaInvitado, entradaParaAnfitrion, crearControlesRemotos, jugadorParaRed, equipoDeRed,
 } from '../public/js/juego/enLinea.js';
-import { aCodigo, deCodigo } from '../public/js/juego/red.js';
+import { aCodigo, deCodigo, sdpACorto, cortoASdp } from '../public/js/juego/red.js';
 import { PENTAGONOS, girarOrientacion } from '../public/js/juego/dibujo.js';
 import { POSTE_IZQ, RADIO_AREA } from '../public/js/juego/cancha.js';
 
@@ -1577,6 +1577,63 @@ test('en línea: el código de conexión va y regresa igual', async () => {
     await assert.rejects(() => deCodigo('hola'));
 });
 
+// SDP real de Chrome (oferta con dos canales de datos, ya con sus direcciones)
+const OFERTA_CHROME = [
+    'v=0', 'o=- 6145685533806943357 2 IN IP4 127.0.0.1', 's=-', 't=0 0', 'a=group:BUNDLE 0', 'a=extmap-allow-mixed', 'a=msid-semantic: WMS',
+    'm=application 34756 UDP/DTLS/SCTP webrtc-datachannel', 'c=IN IP4 98.97.147.22',
+    'a=candidate:2816709338 1 udp 2113937151 01d897ec-e894-4b02-addd-6b0f6f944fb6.local 59862 typ host generation 0 network-cost 999',
+    'a=candidate:3225240484 1 udp 2113939711 d6aba441-82ff-4257-a0ef-50df45ea7b4b.local 56043 typ host generation 0 network-cost 999',
+    'a=candidate:3809961804 1 udp 1677729535 98.97.147.22 34756 typ srflx raddr 0.0.0.0 rport 0 generation 0 network-cost 999',
+    'a=candidate:3352417814 1 udp 1677732095 2605:59c0:4282:c310:e065:50af:88aa:5d5b 56043 typ srflx raddr :: rport 0 generation 0 network-cost 999',
+    'a=candidate:9 1 tcp 1518280447 192.168.1.5 9 typ host tcptype active generation 0',
+    'a=ice-ufrag:OQNR', 'a=ice-pwd:yLk/RA9pDjl2wTMGHRCcyZHy', 'a=ice-options:trickle',
+    'a=fingerprint:sha-256 15:A8:54:51:6D:5F:0E:E0:AB:39:C7:61:3B:AA:0C:3A:E4:DC:59:72:64:92:13:4D:68:D6:59:81:D9:02:AD:13',
+    'a=setup:actpass', 'a=mid:0', 'a=sctp-port:5000', 'a=max-message-size:262144', '',
+].join('\r\n');
+
+test('en línea: el código corto lleva solo lo necesario y se vuelve a armar el SDP', async () => {
+    const codigo = await aCodigo({ type: 'offer', sdp: OFERTA_CHROME });
+    assert.ok(codigo.startsWith('CC2.'));
+    assert.ok(codigo.length < 170, `código de ${codigo.length} letras`);
+    const { type, sdp } = await deCodigo(`  ${codigo.slice(0, 30)}\n${codigo.slice(30)} `);
+    assert.equal(type, 'offer');
+    const linea = (txt) => sdp.split('\r\n').filter(l => l.startsWith(txt));
+    assert.deepEqual(linea('a=ice-ufrag:'), ['a=ice-ufrag:OQNR']);
+    assert.deepEqual(linea('a=ice-pwd:'), ['a=ice-pwd:yLk/RA9pDjl2wTMGHRCcyZHy']);
+    assert.deepEqual(linea('a=fingerprint:'), ['a=fingerprint:sha-256 15:A8:54:51:6D:5F:0E:E0:AB:39:C7:61:3B:AA:0C:3A:E4:DC:59:72:64:92:13:4D:68:D6:59:81:D9:02:AD:13']);
+    assert.deepEqual(linea('a=setup:'), ['a=setup:actpass']);
+    assert.deepEqual(linea('m='), ['m=application 9 UDP/DTLS/SCTP webrtc-datachannel']);
+    const cands = linea('a=candidate:').map(l => l.split(' ').slice(4, 8).join(' '));
+    assert.deepEqual(cands, [
+        '01d897ec-e894-4b02-addd-6b0f6f944fb6.local 59862 typ host',
+        'd6aba441-82ff-4257-a0ef-50df45ea7b4b.local 56043 typ host',
+        '98.97.147.22 34756 typ srflx',
+        '2605:59c0:4282:c310:e065:50af:88aa:5d5b 56043 typ srflx',
+    ], 'quita el TCP y conserva las direcciones UDP');
+    // Volver a encogerlo da el mismo código (la respuesta usa el mismo formato)
+    assert.equal(await aCodigo({ type, sdp }), codigo);
+    const respuesta = OFERTA_CHROME.replace('a=setup:actpass', 'a=setup:active');
+    assert.equal(cortoASdp(sdpACorto({ type: 'answer', sdp: respuesta })).type, 'answer');
+    assert.match(cortoASdp(sdpACorto({ type: 'answer', sdp: respuesta })).sdp, /a=setup:active\r\n/);
+});
+
+test('en línea: IPv6 abreviado, y si el SDP no cabe en el corto se usa el largo', async () => {
+    const v6 = OFERTA_CHROME.replace('2605:59c0:4282:c310:e065:50af:88aa:5d5b', '2605:59c0::1');
+    assert.match(cortoASdp(sdpACorto({ type: 'offer', sdp: v6 })).sdp, / 2605:59c0:0:0:0:0:0:1 56043 typ srflx raddr :: rport 0/);
+    for (const raro of [
+        OFERTA_CHROME.replace('sha-256 15:A8', 'sha-1 15:A8'),
+        OFERTA_CHROME.replace('a=mid:0', 'a=mid:datos'),
+        OFERTA_CHROME + 'm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n',
+    ]) {
+        assert.equal(sdpACorto({ type: 'offer', sdp: raro }), null);
+        const codigo = await aCodigo({ type: 'offer', sdp: raro });
+        assert.ok(codigo.startsWith('CC1.'));
+        assert.equal((await deCodigo(codigo)).sdp, raro);
+    }
+    const codigo = await aCodigo({ type: 'offer', sdp: OFERTA_CHROME });
+    await assert.rejects(() => deCodigo(codigo.slice(0, 40)), /incompleto/);
+});
+
 test('balón: 12 gajos de 5 esquinas sobre la esfera y la orientación no se deforma', () => {
     assert.equal(PENTAGONOS.length, 12);
     for (const pg of PENTAGONOS) {
@@ -1589,4 +1646,193 @@ test('balón: 12 gajos de 5 esquinas sobre la esfera y la orientación no se def
         assert.ok(Math.abs(Math.hypot(...m[i]) - 1) < 1e-6);
         for (let k = i + 1; k < 3; k++) assert.ok(Math.abs(m[i][0] * m[k][0] + m[i][1] * m[k][1] + m[i][2] * m[k][2]) < 1e-6);
     }
+});
+
+// ---------------- Clima, árbitro, festejos, racha, mapa de tiros, mira, cámara lenta y resumen
+
+import { CLIMAS, LISTA_CLIMAS, climaDe, datosClima } from '../public/js/juego/clima.js';
+import { metaArbitro, moverArbitro, nuevoArbitro, VELOCIDAD_ARBITRO } from '../public/js/juego/arbitro.js';
+import { FESTEJOS, LISTA_FESTEJOS, festejoDe, poseFestejo } from '../public/js/juego/festejos.js';
+import { estadisticasPartido, jugadorDelPartido, conteoTiros, RESULTADOS_TIRO } from '../public/js/juego/resumenPartido.js';
+import { metaTiro, factorCamaraLenta, RACHA_PASES, FINAL_DRAMATICO } from '../public/js/juego/motor.js';
+import { PALETAS, ZOOM_CAMARA } from '../public/js/juego/dibujo.js';
+import { ETIQUETAS } from '../public/js/juego/puntos.js';
+
+test('clima: sale de la semilla, siempre el mismo, todos aparecen y cada uno tiene colores', () => {
+    assert.equal(climaDe(12345), climaDe(12345));
+    const vistos = new Map();
+    for (let s = 0; s < 4000; s++) { const c = climaDe(s * 7919 + 3); vistos.set(c, (vistos.get(c) || 0) + 1); }
+    for (const c of LISTA_CLIMAS) {
+        assert.ok(vistos.get(c) > 200, `${c} sale seguido`);
+        assert.ok(PALETAS[c], `${c} tiene paleta`);
+        assert.ok(CLIMAS[c].nombre && CLIMAS[c].icono && CLIMAS[c].detalle);
+    }
+    assert.ok(vistos.get('despejado') > vistos.get('nieve'), 'lo más común es despejado');
+    assert.equal(datosClima('inventado'), CLIMAS.despejado);
+});
+
+test('clima: con lluvia el balón rueda más lejos y con nieve menos; en la nieve corren más lento', () => {
+    const rodar = (clima) => {
+        const p = crearPartido({ miEquipo: equipo, rival: rivales[0], nivel: 1, semilla: 5, clima });
+        p.fase = 'juego';
+        for (const o of p.jugadores) { o.x = 1; o.y = 1; o.aturdido = 9; }
+        Object.assign(p.balon, { dueno: null, tipo: null, x: ANCHO / 2, y: 40, z: 0, vx: 0, vy: -9, vz: 0 });
+        for (let i = 0; i < 240; i++) paso(p, 1 / 120, {});
+        return 40 - p.balon.y;
+    };
+    const [seco, lluvia, nieve] = [rodar('despejado'), rodar('lluvia'), rodar('nieve')];
+    assert.ok(lluvia > seco + 0.5, `lluvia ${lluvia} > seco ${seco}`);
+    assert.ok(nieve < seco - 0.5, `nieve ${nieve} < seco ${seco}`);
+    assert.equal(crearPartido({ miEquipo: equipo, rival: rivales[0], nivel: 1, semilla: 5, clima: 'inventado' }).clima, 'despejado');
+    assert.ok(CLIMAS.nieve.velocidad < 1 && CLIMAS.lluvia.rodar < 1 && CLIMAS.nieve.rodar > 1);
+});
+
+test('árbitro: se queda a un lado del balón, dentro de la cancha, y no corre más de su tope', () => {
+    for (const b of [{ x: 15, y: 24 }, { x: 2, y: 3 }, { x: 29, y: 46 }, { x: 0, y: 0 }]) {
+        const m = metaArbitro(b);
+        assert.ok(m.x >= 1.2 && m.x <= ANCHO - 1.2 && m.y >= 3 && m.y <= LARGO - 3);
+        assert.ok(Math.hypot(m.x - b.x, m.y - b.y) > 3, 'no se para encima del balón');
+    }
+    const a = nuevoArbitro();
+    const antes = { x: a.x, y: a.y };
+    moverArbitro(a, { x: 25, y: 5 }, 0.1);
+    assert.ok(Math.hypot(a.x - antes.x, a.y - antes.y) <= VELOCIDAD_ARBITRO * 0.1 + 1e-9);
+    for (let i = 0; i < 600; i++) moverArbitro(a, { x: 25, y: 5 }, 1 / 60);
+    const m = metaArbitro({ x: 25, y: 5 });
+    assert.ok(Math.hypot(a.x - m.x, a.y - m.y) < 0.5, 'llega a su lugar');
+});
+
+test('festejos: cada jugador tiene siempre el mismo y salen los cuatro', () => {
+    assert.equal(festejoDe('abc'), festejoDe('abc'));
+    const vistos = new Set(Array.from({ length: 200 }, (_, i) => festejoDe(`j${i}`)));
+    assert.equal(vistos.size, LISTA_FESTEJOS.length);
+    for (const f of LISTA_FESTEJOS) {
+        assert.ok(FESTEJOS[f]);
+        for (const t of [0, 0.3, 0.9, 2.1]) {
+            const p = poseFestejo(f, t, t < 1);
+            assert.ok(Number.isFinite(p.giro) && Number.isFinite(p.alzado) && p.escalaY > 0.5 && p.escalaY <= 1);
+        }
+    }
+    assert.ok(Math.abs(poseFestejo('voltereta', 0.25, false).giro) > 2, 'la voltereta da la vuelta');
+});
+
+test('racha de pases: cada 5 seguidos da puntos, súper y aviso; si la toca el rival vuelve a 0', () => {
+    assert.equal(RACHA_PASES, 5);
+    assert.ok(ETIQUETAS.rachaPases && PUNTOS.rachaPases > 0 && CARGA_SUPER.racha > 0);
+    const p = crearPartido({ miEquipo: equipo, rival: rivales[0], nivel: 1, semilla: 5 });
+    const [a, b] = [p.jugadores[2], p.jugadores[3]];
+    prepararJugada(p, a, ANCHO / 2, 30);
+    b.x = ANCHO / 2 + 6; b.y = 30;
+    const superAntes = p.super[0].carga;
+    let eventos = [];
+    for (let n = 0; n < RACHA_PASES; n++) {
+        const [de, a2] = n % 2 ? [b, a] : [a, b];
+        a2.x = n % 2 ? ANCHO / 2 : ANCHO / 2 + 6; a2.y = 30;
+        assert.equal(p.balon.dueno, de.i);
+        ejecutarPase(p, de, a2);
+        for (let i = 0; i < 240 && p.balon.dueno !== a2.i; i++) paso(p, 1 / 120, {});
+        assert.equal(p.balon.dueno, a2.i, `pase ${n + 1} completo`);
+        eventos.push(...p.eventos); p.eventos.length = 0;
+    }
+    assert.equal(p.racha.eq, 0);
+    assert.equal(p.racha.n, RACHA_PASES);
+    assert.equal(p.stats.pases[0], RACHA_PASES);
+    assert.ok(eventos.some(e => e.tipo === 'racha' && e.n === RACHA_PASES));
+    assert.ok(eventos.some(e => e.tipo === 'jugada' && e.clave === 'racha'));
+    assert.equal(p.puntos.conteo.rachaPases, 1);
+    assert.ok(p.super[0].carga >= superAntes + CARGA_SUPER.racha);
+    const texto = narrar({ tipo: 'jugada', clave: 'racha', nombre: 'Ana López', n: 5 }, () => 0).texto;
+    assert.match(texto, /5/);
+    // El rival se queda con el balón: la racha se reinicia para él
+    const rival = p.jugadores.find(o => o.eq === 1 && o.rol !== 'portero');
+    rival.x = p.balon.x; rival.y = p.balon.y + 0.7;
+    intentarEntrada(p, rival, p.jugadores[p.balon.dueno], 1);
+    if (p.balon.dueno === rival.i) assert.deepEqual(p.racha, { eq: 1, n: 0 });
+});
+
+test('mapa de tiros: cada tiro queda con dónde se tiró y cómo terminó', () => {
+    const p = crearPartido({ miEquipo: equipo, rival: rivales[0], nivel: 1, semilla: 5 });
+    const d = p.jugadores[4];
+    prepararJugada(p, d, ANCHO / 2, 12);
+    const g = p.jugadores.find(o => o.eq === 1 && o.rol === 'portero');
+    g.aturdido = 5; g.x = 1;
+    ejecutarTiro(p, d, ANCHO / 2, 0.8);
+    assert.deepEqual(p.mapaTiros[0], { eq: 0, x: ANCHO / 2, y: 12, r: 'fuera' });
+    for (let i = 0; i < 240 && p.fase === 'juego'; i++) paso(p, 1 / 120, {});
+    assert.equal(p.goles[0], 1);
+    assert.equal(p.mapaTiros[0].r, 'gol');
+    // Un tiro muy desviado se queda como «fuera»
+    const q = crearPartido({ miEquipo: equipo, rival: rivales[0], nivel: 1, semilla: 6 });
+    const e = q.jugadores[4];
+    prepararJugada(q, e, 3, 14);
+    ejecutarTiro(q, e, 0.5, 0.5);
+    for (let i = 0; i < 360; i++) paso(q, 1 / 120, {});
+    assert.equal(q.mapaTiros.length, 1);
+    assert.notEqual(q.mapaTiros[0].r, 'gol');
+    assert.deepEqual(conteoTiros(p.mapaTiros, 0), { gol: 1, atajada: 0, poste: 0, bloqueado: 0, fuera: 0 });
+    for (const r of Object.values(RESULTADOS_TIRO)) assert.match(r.color, /^#[0-9a-f]{6}$/);
+});
+
+test('mira: mientras cargas el tiro se ve a dónde va; al tirar va justo ahí', () => {
+    const p = crearPartido({ miEquipo: equipo, rival: rivales[0], nivel: 1, semilla: 5 });
+    const d = p.jugadores[4];
+    prepararJugada(p, d, ANCHO / 2, 16);
+    p.controlado = d.i; d.controlado = true;
+    const e = { mx: 0.8, my: 0 };
+    assert.deepEqual(metaTiro(p, d, e), { x: ANCHO / 2 + 3.5 - 0.6, vaselina: false });
+    assert.equal(metaTiro(p, d, { mx: 0, my: 0.9 }).vaselina, true, 'joystick hacia tu portería = vaselina');
+    paso(p, 1 / 120, { ...e, b: true, bSostenido: true });
+    paso(p, 1 / 120, { ...e, bSostenido: true });
+    assert.deepEqual(p.mira, { x: ANCHO / 2 + 2.9, vaselina: false });
+    paso(p, 1 / 120, { ...e, bSuelto: true });
+    assert.equal(p.mira, null, 'al soltar ya no hay mira');
+    assert.equal(p.balon.tipo, 'tiro');
+});
+
+test('cámara lenta: solo en los tiros a portería del final o del gol de oro, cerca de la línea', () => {
+    const p = crearPartido({ miEquipo: equipo, rival: rivales[0], nivel: 1, semilla: 5, duracion: 60 });
+    const d = p.jugadores[4];
+    prepararJugada(p, d, ANCHO / 2, 8);
+    const g = p.jugadores.find(o => o.eq === 1 && o.rol === 'portero');
+    g.aturdido = 5; g.x = 1;
+    ejecutarTiro(p, d, ANCHO / 2, 0.6);
+    assert.equal(factorCamaraLenta(p), 1, 'a mitad del partido no');
+    p.tiempo = 60 - FINAL_DRAMATICO + 1;
+    assert.ok(factorCamaraLenta(p) < 1, 'en los últimos segundos sí');
+    p.tiempo = 10; p.oro = true;
+    assert.ok(factorCamaraLenta(p) < 1, 'en el gol de oro también');
+    p.balon.tipo = null;
+    assert.equal(factorCamaraLenta(p), 1);
+});
+
+test('resumen: estadísticas de los dos equipos y jugador del partido', () => {
+    const p = crearPartido({ miEquipo: equipo, rival: rivales[0], nivel: 1, semilla: 5 });
+    Object.assign(p.stats, { posesion: [30, 10], tiros: [5, 2], tirosPuerta: [3, 1], pases: [12, 4], faltas: [1, 2], amarillas: [0, 1], rojas: [0, 1] });
+    const filas = estadisticasPartido(p);
+    const por = Object.fromEntries(filas.map(f => [f.clave, f]));
+    assert.deepEqual(por.posesion.valores, [75, 25]);
+    assert.deepEqual(por.posesion.textos, ['75%', '25%']);
+    assert.deepEqual(por.tarjetas.valores, [0, 2]);
+    assert.deepEqual(por.pases.textos, ['12', '4']);
+    assert.equal(estadisticasPartido(crearPartido({ miEquipo: equipo, rival: rivales[0], nivel: 1, semilla: 5 }))[0].valores[0], 50);
+    assert.equal(jugadorDelPartido(p), null, 'sin acciones no hay jugador del partido');
+    const [a, b, g] = [p.jugadores[4], p.jugadores[3], p.jugadores.find(o => o.eq === 1 && o.rol === 'portero')];
+    p.registro = { [a.s.id]: { goles: 2, tiros: 3 }, [b.s.id]: { asistencias: 1 }, [g.s.id]: { atajadas: 4 } };
+    p.goles = [2, 0];
+    const mvp = jugadorDelPartido(p);
+    assert.equal(mvp.i, a.i);
+    assert.equal(mvp.detalle, '2 goles');
+    p.registro[g.s.id] = { atajadas: 9 };
+    assert.equal(jugadorDelPartido(p).i, g.i, 'un portero con muchas atajadas también puede ser el mejor');
+    assert.equal(jugadorDelPartido(p).detalle, '9 atajadas');
+});
+
+test('en línea: la racha de pases llega girada al invitado; ZOOM de cámara', () => {
+    const host = crearPartido({ miEquipo: equipo, rival: { nombre: 'B', jugadores: rivales[0].jugadores }, nivel: 0, semilla: 3, dosJugadores: true });
+    const invitado = crearPartido({ miEquipo: rivales[0].jugadores, rival: { nombre: 'A', jugadores: equipo }, nivel: 0, semilla: 3 });
+    host.racha = { eq: 1, n: 4 };
+    aplicarFoto(invitado, JSON.parse(JSON.stringify(fotoRed(host))));
+    assert.deepEqual(invitado.racha, { eq: 0, n: 4 });
+    assert.ok(eventoParaInvitado({ tipo: 'racha', eq: 1, n: 5 }).eq === 0);
+    assert.ok(ZOOM_CAMARA.cerca > 1 && ZOOM_CAMARA.lejos < 1 && ZOOM_CAMARA.normal === 1);
 });

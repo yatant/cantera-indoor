@@ -51,6 +51,8 @@ const FRASES = {
     def_lento: ['¡Cámara lenta! Los rivales no avanzan', '¡{n} congeló el tiempo… casi!'],
     meteoro: ['¡Meteoro de {n}! Cayó del cielo a la red', '¡{n} la bajó del espacio!'],
     muro: ['¡La muralla rechaza el disparo!', '¡Choca contra el muro!'],
+    racha: ['¡Toque, toque! {k} pases seguidos', '¡Olé! Ya van {k} pases sin que la toquen', '¡Qué manera de tocarla! {k} pases'],
+    ultimos: ['¡Últimos segundos! Todo o nada', '¡Se acaba el partido!', '¡Quedan segundos! Hay que apurarse'],
     super_barrida: ['¡Barrida gigante de {n}! Se llevó a todos', '¡{n} barre con todo!'],
     super_turbo: ['¡Turbo de {n}! Nadie lo alcanza', '¡{n} prende el turbo!'],
     super_tornado: ['¡Tornado de {n}! Los rivales salen volando', '¡{n} se vuelve un remolino!'],
@@ -67,7 +69,7 @@ const FRASES = {
 export const PRIORIDAD = {
     gol: 3, roja: 2, endurece: 2, oro: 2, electrocutado: 2, congelado: 2, aplastado: 1, atajada: 1, poste: 1, tiroLibre: 1, amarilla: 1, cabezazo: 1,
     vaselina: 1, paseHueco: 1, barrera: 1, regresa: 1,
-    def_guante: 2, def_iman: 2, def_viento: 2, def_lodo: 2, def_lento: 2, muro: 1,
+    def_guante: 2, def_iman: 2, def_viento: 2, def_lodo: 2, def_lento: 2, muro: 1, racha: 1, ultimos: 2,
     super_barrida: 2, super_turbo: 2, super_tornado: 2, super_teletransporte: 2, super_muralla: 2,
     super_terremoto: 2, super_meteoro: 2, super_humo: 2, super_escudo: 2, super_coloso: 2,
 };
@@ -97,7 +99,7 @@ export function narrar(evento, rnd = Math.random) {
     const frases = clave === 'vaselina' ? ['¡Intenta la vaselina {n}!'] : FRASES[clave];
     if (!frases) return null;
     if (A_VECES[clave] !== undefined && rnd() >= A_VECES[clave]) return null;
-    const texto = elegir(frases, rnd).replace('{n}', nombreCorto(nombre) || 'el jugador');
+    const texto = elegir(frases, rnd).replace('{n}', nombreCorto(nombre) || 'el jugador').replace('{k}', String(evento.n ?? ''));
     return { texto, prioridad: PRIORIDAD[clave] || 0, clave };
 }
 

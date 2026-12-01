@@ -1,6 +1,6 @@
 // Copa Cantera: corre un partido en pantalla (ciclo de cuadros, HUD, avisos, narrador, repetición
 // del gol, sonidos y pausa). Une el motor (motor.js), el dibujo (dibujo.js) y los controles.
-import { crearPartido, paso, DURACION_ORO } from './motor.js';
+import { crearPartido, paso, DURACION_ORO, factorCamaraLenta } from './motor.js';
 import { crearDibujo, UNIFORMES } from './dibujo.js';
 import { ETIQUETAS } from './puntos.js';
 import { PODERES, PODERES_DEFENSA } from './poderes.js';
@@ -24,6 +24,19 @@ export function siguienteGraficos() {
     try { localStorage.setItem('copaCanteraGraficos', graficos); } catch { /* sin almacenamiento */ }
     return graficos;
 }
+// Cámara: qué tan cerca se ve el partido ('normal', 'cerca' o 'lejos')
+const OPCIONES_CAMARA = ['normal', 'cerca', 'lejos'];
+export const NOMBRES_CAMARA = { normal: 'normal', cerca: 'cerca', lejos: 'lejos' };
+let camara = (() => { try { return OPCIONES_CAMARA.includes(localStorage.getItem('copaCanteraCamara')) ? localStorage.getItem('copaCanteraCamara') : 'normal'; } catch { return 'normal'; } })();
+export const configCamara = () => camara;
+export function siguienteCamara() {
+    camara = OPCIONES_CAMARA[(OPCIONES_CAMARA.indexOf(camara) + 1) % OPCIONES_CAMARA.length];
+    try { localStorage.setItem('copaCanteraCamara', camara); } catch { /* sin almacenamiento */ }
+    return camara;
+}
+/** Segundos finales en los que se avisa y el reloj se pone rojo (en partidos de más de 30 s). */
+export const AVISO_FINAL = 15;
+
 /** Cuadros por segundo debajo de los cuales se bajan los gráficos (en 'auto'). */
 export const FPS_MINIMO = 45;
 
@@ -69,11 +82,12 @@ function decir(texto, urgente) {
 export function iniciarPartida({
     controles, miEquipo, rival, nivel, semilla, duracion, nombreRival, alTerminar, alEvento = null, difRival = null,
     controles2 = null, dosJugadores = false, uniformes: uniformesDados = null, estiloBalon = null, formaciones = [],
-    nombreMio = 'Tú', vista = null, alCuadro = null, sinRepeticion = false,
+    nombreMio = 'Tú', vista = null, alCuadro = null, sinRepeticion = false, clima = 'despejado',
 }) {
-    const partido = crearPartido({ miEquipo, rival, nivel, semilla, duracion, difRival, formaciones, dosJugadores });
+    const partido = crearPartido({ miEquipo, rival, nivel, semilla, duracion, difRival, formaciones, dosJugadores, clima });
     const canvas = $('cancha');
     const dibujo = crearDibujo(canvas);
+    dibujo.camara(camara);
     const uniformes = uniformesDados || [UNIFORMES[0], UNIFORMES[Math.max(1, nivel)]];
     dibujo.estiloBalon(estiloBalon);
     if (graficos === 'baja') dibujo.calidad('baja');
@@ -93,8 +107,11 @@ export function iniciarPartida({
     const botonB = etiquetaB.closest('.boton-juego');
     const botonC = $('boton-c'), refuerzo = $('hud-refuerzo');
     const botonD = $('boton-d'), iconoSuper = $('icono-super'), barrasSuper = [$('super-mio'), $('super-suyo')];
-    const mensaje = $('mensaje'), narrador = $('narrador');
+    const mensaje = $('mensaje'), narrador = $('narrador'), racha = $('hud-racha');
     refuerzo.hidden = true;
+    racha.hidden = true;
+    reloj.classList.remove('final');
+    let avisoFinal = false, lento = 1;
     narrador.classList.remove('ver');
     let tMensaje = null, tNarrador = null;
 
@@ -134,6 +151,10 @@ export function iniciarPartida({
             else if (e.tipo === 'vibrar') vibrar(e.ms);
             else if (e.tipo === 'texto') avisar(e.texto, 1300);
             else if (e.tipo === 'polvo') dibujo.polvo(e.x, e.y);
+            else if (e.tipo === 'racha') {
+                if (e.eq === 0) { vibrar(25); racha.classList.remove('premio'); void racha.offsetWidth; racha.classList.add('premio'); }
+                dibujo.racha(e.eq, partido.balon);
+            }
             else if (e.tipo === 'jugada' && e.clave === 'endurece') {
                 refuerzo.hidden = false;
                 refuerzo.innerHTML = `<i class="fa-solid fa-fire"></i>${e.nivel > 1 ? ` ×${e.nivel}` : ''}`;
@@ -195,6 +216,19 @@ export function iniciarPartida({
         const s = Math.max(0, Math.ceil(restante));
         reloj.textContent = `${partido.oro ? 'Oro ' : ''}${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
         reloj.classList.toggle('oro', partido.oro);
+        // Últimos segundos: reloj rojo que late, aviso y el narrador lo grita (una vez)
+        const final = !partido.oro && partido.duracion > 30 && restante <= AVISO_FINAL && partido.fase !== 'fin';
+        reloj.classList.toggle('final', final);
+        if (final && !avisoFinal && partido.fase === 'juego') {
+            avisoFinal = true;
+            avisar(`¡Últimos ${AVISO_FINAL} segundos!`, 1300);
+            narrarEvento({ tipo: 'jugada', clave: 'ultimos' });
+        }
+        // Racha de pases de tu equipo (desde 3)
+        const r = partido.racha;
+        const verRacha = !!r && r.eq === 0 && r.n >= 3 && partido.fase === 'juego';
+        if (racha.hidden === verRacha) racha.hidden = !verRacha;
+        if (verRacha) { const t = `×${r.n} pases`; if (racha.textContent !== t) racha.textContent = t; }
         puntos.textContent = formatoPuntos(partido.puntos.puntos);
         const b = partido.balon;
         const conBalon = b.dueno !== null && b.dueno === partido.controlado;
@@ -284,7 +318,10 @@ export function iniciarPartida({
             vista.cuadro(partido, entrada, dt);
             jugado = dt;
         } else {
-            acumulado += dt;
+            // Cámara lenta dramática en los tiros a portería del final (y del gol de oro)
+            lento += (factorCamaraLenta(partido) - lento) * Math.min(1, dt * 10);
+            partido.lento = lento;
+            acumulado += dt * lento;
             let primero = true;
             while (acumulado >= PASO_FIJO) {
                 // Los botones "recién presionados" solo cuentan en el primer paso del cuadro
@@ -300,7 +337,8 @@ export function iniciarPartida({
         // El público se emociona cuando el balón se acerca a una portería (y más con un tiro)
         const b = partido.balon;
         const cerca = Math.max(0, 1 - Math.min(b.y, LARGO - b.y) / 16);
-        intensidadPublico(partido.fase === 'juego' ? cerca * (b.tipo === 'tiro' ? 1 : 0.7) : 0.2);
+        const apuro = reloj.classList.contains('final') ? 0.35 : 0;
+        intensidadPublico(partido.fase === 'juego' ? Math.min(1, cerca * (b.tipo === 'tiro' ? 1 : 0.7) + apuro) : 0.2);
         eventos();
         hud();
         dibujo.dibujar(partido, dt, uniformes);
@@ -335,6 +373,8 @@ export function iniciarPartida({
         pausar() { pausado = true; intensidadPublico(0); },
         /** Cambia la calidad de gráficos ya en el partido (desde la pausa). */
         calidad(c) { revisarCalidad = c === 'auto'; dibujo.calidad(c === 'baja' ? 'baja' : 'alta'); },
+        /** Cambia la cámara ya en el partido (desde la pausa). */
+        camara(c) { dibujo.camara(c); },
         reanudar() { pausado = false; ultimo = performance.now(); controles.reiniciar(); },
         get pausado() { return pausado; },
         get terminado() { return terminado; },

@@ -118,6 +118,7 @@
     <h2 class="rival-nombre" id="previa-rival"></h2>
     <p class="lema" id="previa-lema"></p>
     <div class="dificultad" id="previa-dificultad"></div>
+    <p class="clima" id="previa-clima"></p>
     <div class="formacion"><span class="nota">Tu formación</span><div class="chips" id="formaciones" role="group" aria-label="Formación"></div><small class="nota" id="formacion-rival"></small></div>
     <div class="versus">
       <div class="plantilla mia"><h3>Tu equipo <b id="media-mia"></b></h3><ol id="plantilla-mia"></ol></div>
@@ -143,6 +144,7 @@
       <span class="hud-refuerzo" id="hud-refuerzo" title="El rival se pone más difícil" hidden></span>
       <span class="hud-super" aria-label="Barras de súper"><i id="super-mio"></i><i id="super-suyo"></i></span>
     </div>
+    <span class="hud-racha" id="hud-racha" hidden></span>
     <div class="reloj" id="hud-reloj">2:00</div>
     <div class="hud-puntos"><span id="hud-puntos">0</span> pts</div>
   </div>
@@ -184,6 +186,7 @@
     <ul class="desglose" id="res-desglose"></ul>
     <div class="res-total">Partido <b id="res-total"></b></div>
     <div class="res-acumulado">Torneo <b id="res-acumulado"></b></div>
+    <div class="resumen-partido" id="res-resumen" hidden></div>
     <button class="btn grande primario" id="btn-continuar"></button>
   </div>
 </section>
@@ -239,6 +242,7 @@
     <div class="reto-resultado" id="reto-resultado" hidden>
       <h3 id="reto-res-titulo"></h3>
       <p id="reto-res-detalle"></p>
+      <div class="resumen-partido" id="reto-resumen" hidden></div>
       <form id="form-reto" class="form-nombre" hidden>
         <p id="reto-lugar"></p>
         <input id="input-reto" maxlength="16" placeholder="Tu nombre o apodo" autocomplete="nickname" required>
@@ -265,7 +269,6 @@
   </header>
   <div class="contenido amigo">
     <p class="sub">Juega contra un amigo, cada quien en su teléfono. Los dos teléfonos se conectan directo (en la misma Wi-Fi, con hotspot o con datos), sin pasar por nuestro servidor: solo intercambien un código por WhatsApp o como quieran.</p>
-    <p class="nota"><i class="fa-brands fa-bluetooth-b"></i> El navegador no deja usar Bluetooth para conectar dos teléfonos; por eso es con este código.</p>
     <div id="amigo-inicio" class="botones">
       <button class="btn grande primario" id="btn-crear-partida"><i class="fa-solid fa-tower-broadcast"></i> Crear partida</button>
       <button class="btn grande" id="btn-unirme"><i class="fa-solid fa-right-to-bracket"></i> Unirme a una partida</button>
@@ -278,12 +281,12 @@
         <button class="btn" data-copiar="codigo-mio"><i class="fa-solid fa-copy"></i> Copiar</button>
       </div>
       <p><b>2.</b> Pega aquí el código que te regrese:</p>
-      <textarea id="codigo-respuesta" rows="3" placeholder="CC1.…" aria-label="Código de tu amigo"></textarea>
+      <textarea id="codigo-respuesta" rows="3" placeholder="CC2.…" aria-label="Código de tu amigo"></textarea>
       <button class="btn primario" id="btn-conectar"><i class="fa-solid fa-link"></i> Conectar</button>
     </div>
     <div id="amigo-unirme" class="amigo-pasos" hidden>
       <p><b>1.</b> Pega el código que te mandó tu amigo:</p>
-      <textarea id="codigo-anfitrion" rows="3" placeholder="CC1.…" aria-label="Código de tu amigo"></textarea>
+      <textarea id="codigo-anfitrion" rows="3" placeholder="CC2.…" aria-label="Código de tu amigo"></textarea>
       <button class="btn primario" id="btn-generar-respuesta"><i class="fa-solid fa-key"></i> Generar mi código</button>
       <div id="amigo-respuesta" hidden>
         <p><b>2.</b> Mándale este código de regreso:</p>
@@ -397,7 +400,11 @@
       <li><b>Reto del día:</b> el mismo partido para todos cada día, con su propia tabla de los 10 mejores.</li>
       <li><b>Logros:</b> medallas por jugadas y hazañas (vaselina, triplete, remontada, campeón…).</li>
       <li><b>Vestidor:</b> con los puntos que juntas se desbloquean uniformes y balones.</li>
-      <li><b>Contra un amigo:</b> cada quien en su teléfono. Uno toca <b>Crear partida</b> y le manda su código al otro; el otro toca <b>Unirme</b>, pega el código y le regresa el suyo. Se conectan directo (Wi-Fi, hotspot o datos). Bluetooth no se puede usar desde el navegador.</li>
+      <li><b>Contra un amigo:</b> cada quien en su teléfono. Uno toca <b>Crear partida</b> y le manda su código al otro; el otro toca <b>Unirme</b>, pega el código y le regresa el suyo. Se conectan directo (Wi-Fi, hotspot o datos).</li>
+      <li><b>Clima:</b> cada partido tiene el suyo (sale antes de jugar): con lluvia el balón resbala y rueda más; con nieve se frena y todos van un poco más lento; también hay atardecer.</li>
+      <li><b>Mira y racha:</b> al cargar el tiro, una mira marca a dónde va. Cada 5 pases seguidos sin que la toque el rival ganas puntos y más súper.</li>
+      <li><b>Final de partido:</b> en los últimos 15 segundos el reloj se pone rojo; un tiro a portería en los últimos 10 segundos o en el gol de oro se ve en cámara lenta.</li>
+      <li><b>Resumen:</b> al terminar sale el jugador del partido, las estadísticas de los dos equipos y el mapa de tus tiros. En la pausa eliges la cámara (normal, cerca o lejos).</li>
       <li><b>Estadísticas:</b> goleadores y más elegidos de la Copa, y de tus partidos (guardado en tu teléfono): goleadores, asistencias, faltistas, atajadas, robos, súper y tus más elegidos.</li>
       <li><b>Nivel de los jugadores:</b> mientras más gente elige a un jugador, sube de nivel (del 1 al 10) y gana +1 en todas sus estadísticas por nivel. Sale en su carta.</li>
       <li><b>2 jugadores</b> (en computadora): el Jugador 1 usa WASD + J (pase), K (tiro), L (correr), I (súper); el Jugador 2, las flechas + 1, 2, 3, 4 (o coma, punto, guion y M).</li>
@@ -428,6 +435,7 @@
     <button class="btn" id="btn-voz"><i class="fa-solid fa-microphone"></i> <span>Voz del narrador</span></button>
     <button class="btn" id="btn-musica"><i class="fa-solid fa-music"></i> <span>Música y público</span></button>
     <button class="btn" id="btn-graficos"><i class="fa-solid fa-display"></i> <span>Gráficos</span></button>
+    <button class="btn" id="btn-camara"><i class="fa-solid fa-video"></i> <span>Cámara</span></button>
     <button class="btn fantasma" id="btn-abandonar"><i class="fa-solid fa-flag"></i> <span>Abandonar torneo</span></button>
   </div>
 </div>
@@ -447,6 +455,7 @@
   <div class="caja">
     <h2 id="dos-titulo"></h2>
     <p class="sub" id="dos-marcador"></p>
+    <div class="resumen-partido" id="dos-resumen" hidden></div>
     <button class="btn primario" id="btn-revancha"><i class="fa-solid fa-rotate-right"></i> Revancha</button>
     <button class="btn fantasma" id="btn-dos-menu"><i class="fa-solid fa-house"></i> Menú</button>
   </div>

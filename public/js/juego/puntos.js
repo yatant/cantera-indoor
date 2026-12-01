@@ -20,6 +20,7 @@ export const PUNTOS = {
     paseFiltrado: 50,          // extra si el pase pasó entre rivales y el compañero recibió solo
     paseHueco: 40,             // extra si el pase al hueco llegó a un compañero
     pared: 60,                 // pared (1-2): el que recibe la regresa de primera
+    rachaPases: 150,           // cada 5 pases seguidos sin que la toque el rival («toque, toque»)
     paseCortado: -20,          // el rival interceptó el pase
     intercepcion: 120,         // cortar un pase del rival
     robo: 100,                 // quitar el balón con una entrada limpia
@@ -52,7 +53,7 @@ export const FINAL = {
 export const ETIQUETAS = {
     gol: 'Gol', asistencia: 'Asistencia', tiroPuerta: 'Tiro a puerta', tiroPoste: 'Al poste',
     tiroFuerte: 'Tiro potente', tiroLejano: 'Tiro de lejos', pase: 'Pase', paseAdelante: 'Pase adelante',
-    paseLargo: 'Pase largo', paseFiltrado: 'Pase filtrado', paseHueco: 'Pase al hueco', pared: 'Pared', paseCortado: 'Pase cortado',
+    paseLargo: 'Pase largo', paseFiltrado: 'Pase filtrado', paseHueco: 'Pase al hueco', pared: 'Pared', rachaPases: 'Racha de pases', paseCortado: 'Pase cortado',
     intercepcion: 'Intercepción', robo: 'Robo de balón', parada: 'Atajada', despeje: 'Despeje',
     falta: 'Falta', golRecibido: 'Gol recibido', golCabeza: 'Gol de cabeza', golVaselina: 'Gol de vaselina',
     golTiroLibre: 'Gol de tiro libre', amarilla: 'Tarjeta amarilla', roja: 'Tarjeta roja', penalGol: 'Penal anotado', penalParado: 'Penal atajado',
