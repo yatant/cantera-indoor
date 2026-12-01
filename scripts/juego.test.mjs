@@ -1714,6 +1714,9 @@ test('festejos: cada jugador tiene siempre el mismo y salen los cuatro', () => {
         }
     }
     assert.ok(Math.abs(poseFestejo('voltereta', 0.25, false).giro) > 2, 'la voltereta da la vuelta');
+    assert.equal(poseFestejo('avion', 0.3, true).piesQuietos, false, 'en el avión corre moviendo los pies');
+    assert.equal(poseFestejo('baile', 0.3, true).piesQuietos, false);
+    assert.equal(poseFestejo('rodillas', 0.3, true).piesQuietos, true, 'de rodillas se desliza con los pies quietos');
 });
 
 test('racha de pases: cada 5 seguidos da puntos, súper y aviso; si la toca el rival vuelve a 0', () => {

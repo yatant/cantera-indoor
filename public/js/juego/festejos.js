@@ -20,9 +20,14 @@ export function festejoDe(id) {
 
 /**
  * Pose del festejo `tipo` a los `t` segundos (y si todavía corre): giro (rad), alzado (m), lado
- * (1 o -1 si cambia de lado), escala vertical y si lleva los brazos arriba.
+ * (1 o -1 si cambia de lado), escala vertical, si lleva los brazos arriba y si los pies van quietos
+ * aunque se mueva (de rodillas se desliza; en los demás, al correr mueve los pies).
  */
 export function poseFestejo(tipo, t, corriendo) {
+    return { piesQuietos: tipo === 'rodillas', ...poseSinPies(tipo, t, corriendo) };
+}
+
+function poseSinPies(tipo, t, corriendo) {
     if (tipo === 'avion') return { giro: Math.sin(t * 5) * 0.35, alzado: 0, cambiaLado: false, escalaY: 1, brazos: true };
     if (tipo === 'rodillas') {
         return corriendo

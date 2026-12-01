@@ -678,7 +678,7 @@ export function crearDibujo(canvas) {
         }
 
         // Pose: inclinación al correr, barrida, estirada, cabezazo, barrera, en el piso o festejando
-        let giro = lado * corre * 0.14, alzado = 0, brazosArriba = false, piernasJuntas = false, manosAdelante = false, escalaY = 1, volteo = 1;
+        let giro = lado * corre * 0.14, alzado = 0, brazosArriba = false, piernasJuntas = false, manosAdelante = false, escalaY = 1, volteo = 1, piesQuietos = false;
         if (enBanca) piernasJuntas = true;
         else if (j.barrida > 0) { giro = lado * 1.25; piernasJuntas = true; }
         else if (j.estirada > 0) { giro = (j.ladoEstirada >= 0 ? 1 : -1) * 1.35; alzado = 0.55 * k; brazosArriba = true; piernasJuntas = true; }
@@ -690,7 +690,7 @@ export function crearDibujo(canvas) {
                 // Festejo propio de cada jugador (festejos.js): avión, de rodillas, voltereta o bailecito
                 const f = poseFestejo(festejoDe(j.s?.id ?? j.nombre), Math.max(0, estado.reloj - estado.tGol), rapidez > 1);
                 giro = lado * f.giro; alzado = f.alzado * k; brazosArriba = f.brazos; piernasJuntas = !f.brazos;
-                escalaY = f.escalaY;
+                escalaY = f.escalaY; piesQuietos = f.piesQuietos;
                 if (f.cambiaLado) volteo = -1;
             }
         } else if (j.barrera) { manosAdelante = true; piernasJuntas = true; }
@@ -710,7 +710,9 @@ export function crearDibujo(canvas) {
         ctx.rotate(giro);
         // Sprite estilo 16 bits gordito (sprite.js), suavizado; en espejo si mira a la izquierda
         const pose = brazosArriba ? 'arriba' : manosAdelante ? 'barrera' : piernasJuntas ? 'juntas' : 'normal';
-        const cuadro = corre > 0.2 && pose === 'normal' ? Math.floor((((fase / (Math.PI * 2)) % 1) + 1) % 1 * 8) : -1;
+        // Corriendo mueve los pies, también con los brazos arriba (festejando el gol)
+        const cuadro = corre > 0.2 && (pose === 'normal' || pose === 'arriba') && !piesQuietos
+            ? Math.floor((((fase / (Math.PI * 2)) % 1) + 1) % 1 * 8) : -1;
         const cara = brazosArriba && !j.estirada ? 'feliz'
             : j.aturdido > 0.45 && !j.congelado ? 'mareado'
             : j.barrida > 0 || j.cabeza > 0 || j.estirada > 0 ? 'grito' : 'normal';
