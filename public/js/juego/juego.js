@@ -860,7 +860,7 @@ function dibujarMapaTiros(canvas, mapa, eq) {
         ctx.globalAlpha = 1;
         ctx.fillStyle = color; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.arc(p.x, p.y, t.r === 'gol' ? 9 : 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        if (t.r === 'gol') { ctx.fillStyle = '#fff'; ctx.font = '900 10px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('G', p.x, p.y + 0.5); }
+        if (t.r === 'gol') { ctx.fillStyle = '#fff'; ctx.font = '900 10px Saira, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('G', p.x, p.y + 0.5); }
     }
 }
 

@@ -14,6 +14,18 @@
       "port": 5080
     },
     {
+      "name": "web-publica-5081",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "5081",
+        "--directory",
+        "public"
+      ],
+      "port": 5081
+    },
+    {
       "name": "pos-emuladores",
       "runtimeExecutable": "firebase",
       "runtimeArgs": [

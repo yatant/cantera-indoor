@@ -33,12 +33,12 @@
 .splash-onda { position: absolute; left: 50%; top: 50%; width: 140px; height: 140px; margin: -70px 0 0 -70px; border-radius: 50%;
   border: 3px solid #f0484c; opacity: 0; animation: splash-onda .8s 1.3s ease-out forwards; }
 
-.splash-titulo { margin: 0; font-family: 'Barlow Condensed', 'Inter', sans-serif; font-weight: 900; font-style: italic; text-transform: uppercase;
+.splash-titulo { margin: 0; font-family: 'Saira Condensed', 'Saira', sans-serif; font-weight: 900; font-style: italic; text-transform: uppercase;
   font-size: clamp(34px, 8vw, 56px); letter-spacing: .03em; line-height: 1; text-shadow: 0 4px 18px rgba(0, 0, 0, .6);
   opacity: 0; transform: translateY(18px); animation: splash-subir .45s 1.55s ease-out forwards; }
 .splash-titulo span { color: #f0484c; }
 .cancha-roja .splash-titulo span { color: #ff9a9c; }
-.splash-lema { margin: -8px 0 0; font: 600 13px/1.2 'Inter', sans-serif; letter-spacing: .22em; text-transform: uppercase; color: rgba(255, 255, 255, .7);
+.splash-lema { margin: -8px 0 0; font: 600 13px/1.2 'Saira', sans-serif; letter-spacing: .22em; text-transform: uppercase; color: rgba(255, 255, 255, .7);
   opacity: 0; transform: translateY(12px); animation: splash-subir .45s 1.75s ease-out forwards; }
 
 @keyframes splash-trazar { to { stroke-dashoffset: 0; } }

@@ -28,8 +28,8 @@
   --shadow-lg: 0 12px 40px rgba(0, 0, 0, .18);
   --radius: 18px;
   --radius-sm: 12px;
-  --font: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --display: 'Barlow Condensed', 'Inter', sans-serif;
+  --font: 'Saira', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --display: 'Saira Condensed', 'Saira', sans-serif;
   color-scheme: light;
 }
 

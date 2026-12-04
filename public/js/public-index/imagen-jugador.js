@@ -7,8 +7,8 @@ import { estrella, iniciales, lineas, recortar, redondeado, mezclar } from './im
 const ANCHO = 1080;
 const ALTO = 1350;
 const ROJO = '#d22a2d';
-const DISPLAY = '"Barlow Condensed", "Arial Narrow", sans-serif';
-const TEXTO = 'Inter, system-ui, sans-serif';
+const DISPLAY = '"Saira Condensed", "Arial Narrow", sans-serif';
+const TEXTO = 'Saira, system-ui, sans-serif';
 
 /**
  * @param {object} d
@@ -30,9 +30,9 @@ export async function imagenJugador(d) {
     const [logo] = await Promise.all([
         cargarImagen('/icons/logo.svg').catch(() => null),   // sin logo: solo el texto
         Promise.all([
-            document.fonts.load(`900 italic 100px "Barlow Condensed"`),
-            document.fonts.load(`800 100px "Barlow Condensed"`),
-            document.fonts.load(`700 40px Inter`),
+            document.fonts.load(`900 italic 100px "Saira Condensed"`),
+            document.fonts.load(`800 100px "Saira Condensed"`),
+            document.fonts.load(`700 40px Saira`),
         ]).catch(() => { /* sin fuentes: se usan las del sistema */ }),
     ]);
 

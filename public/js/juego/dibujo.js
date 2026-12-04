@@ -426,7 +426,7 @@ export function crearDibujo(canvas) {
             ctx.fillRect(b.x, b.y, a.x - b.x, a.y - b.y);
             if (a.x - b.x > 60) {
                 ctx.fillStyle = n % 2 ? '#fff' : '#111';
-                ctx.font = `italic 900 ${Math.round((a.y - b.y) * 0.7)}px 'Barlow Condensed', Inter, sans-serif`;
+                ctx.font = `italic 900 ${Math.round((a.y - b.y) * 0.7)}px 'Saira Condensed', Saira, sans-serif`;
                 ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
                 ctx.fillText(n % 2 ? 'CANTERA INDOOR' : 'COPA CANTERA', (a.x + b.x) / 2, (a.y + b.y) / 2 + 1);
             }
@@ -814,7 +814,7 @@ export function crearDibujo(canvas) {
         }
 
         if (enBanca) {
-            ctx.font = `800 ${Math.max(10, Math.round(k * 0.26))}px Inter, sans-serif`;
+            ctx.font = `800 ${Math.max(10, Math.round(k * 0.26))}px Saira, sans-serif`;
             ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
             ctx.fillStyle = '#fca5a5';
             ctx.fillText(`${Math.ceil(j.fuera)} s`, p.x, p.y - H - 0.1 * k);
@@ -828,7 +828,7 @@ export function crearDibujo(canvas) {
             ctx.beginPath();
             ctx.moveTo(p.x, top + 0.18 * k); ctx.lineTo(p.x - 0.16 * k, top - 0.06 * k); ctx.lineTo(p.x + 0.16 * k, top - 0.06 * k);
             ctx.fill();
-            ctx.font = `700 ${Math.max(10, Math.round(k * 0.28))}px Inter, sans-serif`;
+            ctx.font = `700 ${Math.max(10, Math.round(k * 0.28))}px Saira, sans-serif`;
             ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
             ctx.fillStyle = 'rgba(0,0,0,.55)';
             const nombre = corto(j.nombre);
@@ -852,7 +852,7 @@ export function crearDibujo(canvas) {
                 ctx.fillStyle = nivel > 0.95 ? poder.color : nivel > 0.6 ? '#facc15' : '#4ade80';
                 ctx.fillRect(bx, by, bw * nivel, bh);
                 if (nivel > 0.95) {
-                    ctx.font = `800 ${Math.max(11, Math.round(k * 0.3))}px 'Barlow Condensed', Inter, sans-serif`;
+                    ctx.font = `800 ${Math.max(11, Math.round(k * 0.3))}px 'Saira Condensed', Saira, sans-serif`;
                     ctx.textBaseline = 'top';
                     ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.7)';
                     ctx.strokeText(poder.nombre.toUpperCase(), p.x, by + bh + 2);
@@ -873,7 +873,7 @@ export function crearDibujo(canvas) {
                 ctx.fillRect(bx, by, bw * Math.max(0, nivel), bh);
                 const texto = espera ? `${pd.nombre} en ${Math.ceil(def.enfriamiento)} s` : nivel > 0.95 ? pd.nombre : '';
                 if (texto) {
-                    ctx.font = `800 ${Math.max(11, Math.round(k * 0.3))}px 'Barlow Condensed', Inter, sans-serif`;
+                    ctx.font = `800 ${Math.max(11, Math.round(k * 0.3))}px 'Saira Condensed', Saira, sans-serif`;
                     ctx.textAlign = 'center'; ctx.textBaseline = 'top';
                     ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.7)';
                     ctx.strokeText(texto.toUpperCase(), p.x, by + bh + 2);
@@ -1013,7 +1013,7 @@ export function crearDibujo(canvas) {
         ctx.fillRect(0, 0, estado.ancho, barra);
         ctx.fillRect(0, estado.alto - barra, estado.ancho, barra);
         ctx.globalAlpha = f;
-        ctx.font = "italic 900 16px 'Barlow Condensed', Inter, sans-serif";
+        ctx.font = "italic 900 16px 'Saira Condensed', Saira, sans-serif";
         ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
         ctx.fillStyle = '#facc15';
         ctx.fillText('CÁMARA LENTA', estado.ancho - 18, estado.alto - barra / 2);
@@ -1161,7 +1161,7 @@ export function crearDibujo(canvas) {
 
     /** Letrero chico sobre la cabeza (segundos de congelado o electrocutado). */
     function etiquetaEfecto(p, H, k, texto, color) {
-        ctx.font = `900 ${Math.max(11, Math.round(k * 0.32))}px 'Barlow Condensed', Inter, sans-serif`;
+        ctx.font = `900 ${Math.max(11, Math.round(k * 0.32))}px 'Saira Condensed', Saira, sans-serif`;
         ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
         ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.7)';
         ctx.strokeText(texto, p.x, p.y - H - 0.15 * k);
@@ -1368,7 +1368,7 @@ export function crearDibujo(canvas) {
         ctx.fillStyle = COLOR_MANDO[eq];
         ctx.beginPath(); ctx.moveTo(13, 0); ctx.lineTo(-6, -9); ctx.lineTo(-2, 0); ctx.lineTo(-6, 9); ctx.fill();
         ctx.restore();
-        ctx.font = '700 11px Inter, sans-serif';
+        ctx.font = '700 11px Saira, sans-serif';
         const izquierda = x < estado.ancho / 2;
         ctx.textAlign = izquierda ? 'left' : 'right';
         ctx.textBaseline = 'middle';
@@ -1404,7 +1404,7 @@ export function crearDibujo(canvas) {
         for (const f of estado.flotantes) {
             const p = proyectar(g, f.x, f.y, 2.4 + (1.4 - f.vida) * 1.2);
             ctx.globalAlpha = Math.min(1, f.vida * 2);
-            ctx.font = `800 ${Math.round(Math.max(12, g.s * 0.5))}px 'Barlow Condensed', Inter, sans-serif`;
+            ctx.font = `800 ${Math.round(Math.max(12, g.s * 0.5))}px 'Saira Condensed', Saira, sans-serif`;
             ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
             ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.6)';
             ctx.strokeText(f.texto, p.x, p.y);
@@ -1538,10 +1538,10 @@ export function crearDibujo(canvas) {
         ctx.fillStyle = Math.sin(estado.reloj * 6) > 0 ? '#fff' : 'rgba(255,255,255,.3)';
         ctx.beginPath(); ctx.arc(x + 16, y + 15, 5, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#fff';
-        ctx.font = "italic 900 19px 'Barlow Condensed', Inter, sans-serif";
+        ctx.font = "italic 900 19px 'Saira Condensed', Saira, sans-serif";
         ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
         ctx.fillText('REPETICIÓN', x + 30, y + 16);
-        ctx.font = '600 12px Inter, sans-serif';
+        ctx.font = '600 12px Saira, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillStyle = 'rgba(255,255,255,.7)';
         ctx.fillText('Toca para saltar', estado.ancho / 2, estado.alto - barra / 2);

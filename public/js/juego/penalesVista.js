@@ -179,7 +179,7 @@ export function jugarTanda({ canvas, rnd, tiradores, porteros, reflejos, uniform
         if (est.tMensaje <= 0) return;
         ctx.save();
         ctx.globalAlpha = Math.min(1, est.tMensaje * 3);
-        ctx.font = `italic 900 ${Math.round(alto * 0.16)}px 'Barlow Condensed', Inter, sans-serif`;
+        ctx.font = `italic 900 ${Math.round(alto * 0.16)}px 'Saira Condensed', Saira, sans-serif`;
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(0,0,0,.6)';
         ctx.strokeText(est.mensaje, ancho / 2, alto * 0.5);

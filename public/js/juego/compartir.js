@@ -60,31 +60,31 @@ export async function imagenResultado({ campeon, ronda, puntos, partidos, equipo
     if (logo) x.drawImage(logo, W / 2 - 80, 60, 160, 160);
     x.textAlign = 'center';
     x.fillStyle = '#fff';
-    x.font = "italic 900 92px 'Barlow Condensed', Inter, sans-serif";
+    x.font = "italic 900 92px 'Saira Condensed', Saira, sans-serif";
     x.fillText('COPA ', W / 2 - 110, 320);
     x.fillStyle = '#e23b3e';
     x.fillText('CANTERA', W / 2 + 120, 320);
     // Logro
-    x.font = "italic 900 150px 'Barlow Condensed', Inter, sans-serif";
+    x.font = "italic 900 150px 'Saira Condensed', Saira, sans-serif";
     const titulo = campeon ? '¡CAMPEÓN!' : ronda.toUpperCase();
     const grad = x.createLinearGradient(0, 360, 0, 520);
     grad.addColorStop(0, campeon ? '#fff7c2' : '#ffffff');
     grad.addColorStop(1, campeon ? '#f59e0b' : '#cbd5e1');
     x.fillStyle = grad;
     x.fillText(titulo, W / 2, 500);
-    x.font = "600 40px Inter, sans-serif";
+    x.font = "600 40px Saira, sans-serif";
     x.fillStyle = '#b6bcc8';
     x.fillText(campeon ? 'Venció a las Leyendas' : 'Hasta aquí llegó', W / 2, 560);
     // Puntos
-    x.font = "italic 900 130px 'Barlow Condensed', Inter, sans-serif";
+    x.font = "italic 900 130px 'Saira Condensed', Saira, sans-serif";
     x.fillStyle = '#facc15';
     x.fillText(fmt(puntos), W / 2, 700);
-    x.font = "700 36px Inter, sans-serif";
+    x.font = "700 36px Saira, sans-serif";
     x.fillStyle = '#b6bcc8';
     x.fillText('PUNTOS', W / 2, 750);
     // Partidos
     let y = 830;
-    x.font = "700 38px Inter, sans-serif";
+    x.font = "700 38px Saira, sans-serif";
     for (const p of partidos) {
         x.fillStyle = 'rgba(255,255,255,.06)';
         x.fillRect(120, y - 46, W - 240, 64);
@@ -98,10 +98,10 @@ export async function imagenResultado({ campeon, ronda, puntos, partidos, equipo
     }
     // Equipo
     x.textAlign = 'center';
-    x.font = "600 30px Inter, sans-serif";
+    x.font = "600 30px Saira, sans-serif";
     x.fillStyle = '#b6bcc8';
     x.fillText(equipo.slice(0, 120), W / 2, H - 120);
-    x.font = "700 32px Inter, sans-serif";
+    x.font = "700 32px Saira, sans-serif";
     x.fillStyle = '#e23b3e';
     x.fillText('¿Me superas? cantera-indoor.web.app/juego', W / 2, H - 60);
     return new Promise((ok) => c.toBlob(ok, 'image/png'));
