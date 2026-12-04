@@ -75,7 +75,7 @@ La app está registrada en Firebase como app Android (**Cantera Admin**, `1:6717
 
 ### App Check
 
-La app no usa App Check: todo lo que hace exige sesión y lo protegen las reglas (`firestore.rules`). Solo la web pública lo usa (ver `BEST_PRACTICES.md` → App Check), así que en la consola App Check debe quedarse en modo de monitoreo, nunca «Aplicar».
+La app no usa App Check: todo lo que hace exige sesión y lo protegen las reglas (`firestore.rules`). La web tampoco lo usa (ver `BEST_PRACTICES.md` → App Check), así que en la consola App Check nunca debe pasar a «Aplicar».
 
 ### Crashlytics
 
