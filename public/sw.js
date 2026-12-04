@@ -8,9 +8,9 @@
  *
  * Cambia VERSION para borrar las copias guardadas de versiones anteriores.
  */
-const VERSION = 'cantera-v17';
-const ESENCIALES = ['/', '/css/cantera.css', '/js/public-app.js', '/js/tv.js', '/js/firebase-config.js',
-    '/js/public-index/utils.js', '/js/public-index/stats-engine.js', '/js/public-index/imagen-resultado.js', '/js/public-index/imagen-jugador.js', '/js/public-index/canchas.js', '/js/public-index/calendario.js', '/js/public-index/patrocinadores.js', '/js/public-index/tv-pantalla.js', '/js/admin/comun/horarios.js', '/manifest.webmanifest', '/icons/icono-192.png', '/icons/logo.svg'];
+const VERSION = 'cantera-v18';
+const ESENCIALES = ['/', '/css/cantera.css', '/css/index.css', '/css/tv.css', '/js/public-app.js', '/js/tv.js', '/js/firebase-config.js',
+    '/js/public-index/utils.js', '/js/public-index/stats-engine.js', '/js/public-index/imagen-resultado.js', '/js/public-index/imagen-jugador.js', '/js/public-index/canchas.js', '/js/public-index/calendario.js', '/js/public-index/patrocinadores.js', '/js/public-index/tv-pantalla.js', '/js/public-index/seo.js', '/js/admin/comun/horarios.js', '/manifest.webmanifest', '/icons/icono-192.png', '/icons/logo.svg'];
 const EXTERNOS = ['unpkg.com', 'cdnjs.cloudflare.com', 'fonts.googleapis.com', 'fonts.gstatic.com', 'www.gstatic.com'];
 
 self.addEventListener('install', (e) => {

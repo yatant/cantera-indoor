@@ -53,7 +53,7 @@ const DURACION_GOL = 4500;
 const DIAS_SEMANA = ['Domingo', ...DIAS];
 /** Archivos de la TV: si alguno cambia en el servidor, hay versión nueva. */
 const ARCHIVOS_VERSION = [location.pathname, '/js/tv.js', '/js/public-index/tv-pantalla.js', '/js/public-index/stats-engine.js',
-    '/js/public-index/utils.js', '/js/public-index/canchas.js', '/js/public-index/patrocinadores.js', '/js/admin/comun/horarios.js', '/css/cantera.css'];
+    '/js/public-index/utils.js', '/js/public-index/canchas.js', '/js/public-index/patrocinadores.js', '/js/admin/comun/horarios.js', '/css/cantera.css', '/css/tv.css'];
 const COLORES_CONFETI = ['#ef4444', '#f87171', '#fbbf24', '#ffffff', '#0ea5e9', '#d946ef', '#4ade80'];
 
 /** Un marcador en vivo caducado (la app se cerró sin limpiarlo) cuenta como sin partido. */

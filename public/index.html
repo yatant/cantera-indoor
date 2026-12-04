@@ -1,10 +1,62 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es-MX">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Cantera Indoor</title>
-  <meta name="description" content="Partidos de la semana, resultados, tablas y estadísticas de jugadores de Cantera Indoor.">
+  <title>Cantera Indoor · Partidos, resultados y tablas de fútbol</title>
+  <meta name="description" content="Partidos de la semana, resultados, tablas, goleadores y estadísticas de los torneos de fútbol de Cantera Indoor en Hidalgo del Parral, Chihuahua.">
+  <link rel="canonical" href="https://cantera-indoor.web.app/">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Cantera Indoor">
+  <meta property="og:locale" content="es_MX">
+  <meta property="og:title" content="Cantera Indoor · Partidos, resultados y tablas de fútbol">
+  <meta property="og:description" content="Partidos de la semana, resultados, tablas, goleadores y estadísticas de los torneos de fútbol de Cantera Indoor en Hidalgo del Parral, Chihuahua.">
+  <meta property="og:url" content="https://cantera-indoor.web.app/">
+  <meta property="og:image" content="https://cantera-indoor.web.app/icons/compartir.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Logo de La Cantera Indoor">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Cantera Indoor · Partidos, resultados y tablas de fútbol">
+  <meta name="twitter:description" content="Partidos de la semana, resultados, tablas, goleadores y estadísticas de los torneos de fútbol de Cantera Indoor en Hidalgo del Parral, Chihuahua.">
+  <meta name="twitter:image" content="https://cantera-indoor.web.app/icons/compartir.jpg">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "SportsActivityLocation",
+        "@id": "https://cantera-indoor.web.app/#organizacion",
+        "name": "La Cantera Indoor",
+        "alternateName": "Cantera Indoor",
+        "description": "Canchas de fútbol rápido, minifútbol 6vs6 y fútbol 7vs7 con torneos y escuelita en Hidalgo del Parral, Chihuahua.",
+        "url": "https://cantera-indoor.web.app/",
+        "logo": "https://cantera-indoor.web.app/icons/icono-512.png",
+        "image": "https://cantera-indoor.web.app/icons/compartir.jpg",
+        "address": {
+          "@type": "PostalAddress",
+          "streetAddress": "Abedul no. 1",
+          "postalCode": "33870",
+          "addressLocality": "Hidalgo del Parral",
+          "addressRegion": "Chihuahua",
+          "addressCountry": "MX"
+        },
+        "geo": { "@type": "GeoCoordinates", "latitude": 26.919299, "longitude": -105.679007 },
+        "hasMap": "https://www.google.com/maps/search/?api=1&query=26.919299,-105.679007",
+        "sameAs": ["https://www.facebook.com/profile.php?id=100057419080349"]
+      },
+      {
+        "@type": "WebSite",
+        "@id": "https://cantera-indoor.web.app/#sitio",
+        "name": "Cantera Indoor",
+        "url": "https://cantera-indoor.web.app/",
+        "inLanguage": "es-MX",
+        "publisher": { "@id": "https://cantera-indoor.web.app/#organizacion" }
+      }
+    ]
+  }
+  </script>
   <meta name="theme-color" content="#000000">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/icons/icono.svg" type="image/svg+xml">
@@ -17,298 +69,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
   <link rel="stylesheet" href="/css/cantera.css">
   <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
-  <style>
-    /* ---------- Estructura ---------- */
-    .wrap { max-width: 1100px; margin: 0 auto; padding: 0 16px; }
-    main.wrap { padding-bottom: 110px; }
-
-    .topbar { position: sticky; top: 0; z-index: 40; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--border); }
-    .topbar .wrap { display: flex; align-items: center; gap: 16px; height: 64px; }
-    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: inherit; }
-    .brand-mark { width: 44px; height: 44px; flex: none; display: block; object-fit: contain; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .25)); }
-    .brand-name { font-family: var(--display); font-weight: 900; font-style: italic; font-size: 24px; letter-spacing: .02em; text-transform: uppercase; line-height: 1; }
-    .brand-name span { color: var(--primary); }
-
-    .tabs { display: flex; gap: 4px; margin-left: auto; background: var(--surface-2); padding: 4px; border-radius: 14px; }
-    .tabs button { padding: 8px 16px; border-radius: 10px; font-weight: 700; font-size: 14px; color: var(--text-2); display: flex; gap: 8px; align-items: center; transition: background .2s, color .2s; }
-    .tabs button.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
-    .icon-btn { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: var(--text-2); }
-    .icon-btn:hover { background: var(--surface-2); }
-    .icon-btn.juego { color: var(--primary); text-decoration: none; }
-    .promo-juego { display: flex; align-items: center; gap: 12px; padding: 14px 16px; margin-bottom: 16px; border-radius: var(--radius); background: linear-gradient(120deg, #111 0%, #2a0d0e 100%); color: #fff; text-decoration: none; box-shadow: var(--shadow); }
-    .promo-juego > i:first-child { font-size: 22px; color: var(--primary); }
-    .promo-juego .grow { flex: 1; font-size: 14px; line-height: 1.35; }
-
-    .canchas { display: flex; gap: 4px; margin: 16px 0 0; background: var(--surface-2); padding: 4px; border-radius: 14px; }
-    .canchas button { flex: 1; padding: 9px 8px; border-radius: 10px; font-weight: 700; font-size: 14px; color: var(--text-2); transition: background .2s, color .2s; }
-    .canchas button.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
-    .canchas .sm { display: none; }
-    @media (max-width: 520px) { .canchas .lg { display: none; } .canchas .sm { display: inline; } }
-    .bottom-nav { display: none; }
-    @media (max-width: 720px) {
-      .topbar .tabs { display: none; }
-      .topbar .juego { margin-left: auto; }
-      .bottom-nav { display: flex; position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 45; background: var(--surface); border: 1px solid var(--border); border-radius: 20px; box-shadow: var(--shadow-lg); padding: 6px; }
-      .bottom-nav button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 4px; border-radius: 14px; font-size: 11px; font-weight: 700; color: var(--text-3); }
-      .bottom-nav button i { font-size: 18px; }
-      .bottom-nav button.on { color: var(--primary); background: var(--primary-soft); }
-    }
-
-    .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin: 28px 0 18px; }
-    .page-head h1 { margin: 0; font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: clamp(30px, 6vw, 44px); line-height: .95; }
-    .page-head p { margin: 6px 0 0; color: var(--text-2); }
-
-    .search { position: relative; flex: 1 1 280px; max-width: 380px; }
-    .search input { width: 100%; height: 46px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); padding: 0 40px 0 42px; outline: none; transition: border-color .2s, box-shadow .2s; }
-    .search input:focus { border-color: var(--primary); box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 18%, transparent); }
-    .search > i { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: var(--text-3); }
-    .search button { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; border-radius: 10px; color: var(--text-3); }
-
-    h2.sec { font-size: 13px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); margin: 32px 0 12px; display: flex; align-items: center; gap: 10px; }
-    h2.sec::after { content: ""; flex: 1; height: 1px; background: var(--border); }
-
-    /* ---------- Banner en vivo ---------- */
-    .live-banner { margin-top: 18px; width: 100%; text-align: left; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 16px 20px; border-radius: var(--radius); color: #fff; background: radial-gradient(120% 140% at 0% 0%, #c0262a 0%, #3a0c0e 55%, #0a0a0a 100%); box-shadow: 0 12px 32px rgba(58, 12, 14, .35); position: relative; overflow: hidden; }
-    .live-banner .lb-top { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: #fecaca; }
-    .live-banner .badge-live { background: rgba(244, 63, 94, .18); color: #fda4af; }
-    .live-banner .badge-live .live-dot { background: #fb7185; }
-    .live-banner .team { font-size: clamp(18px, 4vw, 30px); }
-    .live-banner .lb-score { font-family: var(--display); font-weight: 900; font-size: clamp(36px, 8vw, 56px); display: flex; gap: 10px; align-items: center; line-height: 1; }
-    .live-banner .lb-score span.sep { opacity: .35; font-size: .6em; }
-    .live-banner .right { text-align: right; }
-
-    /* ---------- Selector de días ---------- */
-    .week-nav { display: flex; align-items: center; gap: 6px; margin-top: 12px; font-weight: 700; font-size: 14px; color: var(--text-2); }
-    .week-nav button { width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text-2); }
-    .week-nav button:disabled { opacity: .35; cursor: default; }
-    .week-nav span { min-width: 118px; text-align: center; font-variant-numeric: tabular-nums; }
-    .week-nav .week-today { width: auto; padding: 0 12px; color: var(--primary); }
-    .days { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
-    .day { padding: 10px 4px 9px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); display: flex; flex-direction: column; align-items: center; gap: 2px; transition: transform .15s, background .2s, border-color .2s; position: relative; }
-    .day:hover { transform: translateY(-1px); }
-    .day .d-name { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); }
-    .day .d-num { font-family: var(--display); font-weight: 800; font-size: 26px; line-height: 1; }
-    .day .d-count { font-size: 11px; color: var(--text-3); font-weight: 600; }
-    .day.today .d-name { color: var(--primary); }
-    .day.on { background: var(--primary); border-color: var(--primary); color: var(--on-primary); box-shadow: 0 8px 20px color-mix(in srgb, var(--primary) 35%, transparent); }
-    .day.on .d-name, .day.on .d-count { color: color-mix(in srgb, var(--on-primary) 80%, transparent); }
-
-    /* ---------- Tarjeta de partido ---------- */
-    .matches { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 12px; margin-top: 18px; }
-    .match { text-align: left; padding: 16px 18px; display: flex; flex-direction: column; gap: 14px; transition: transform .15s, box-shadow .2s, border-color .2s; border-left: 4px solid var(--tc); }
-    .match:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
-    .match.is-live { border-color: var(--live); border-left-color: var(--live); }
-    .match-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    .match-time { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 15px; }
-    .match-time .when { font-size: 12px; font-weight: 600; color: var(--text-3); }
-    .row-team { display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 12px; }
-    .avatar { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-family: var(--display); font-weight: 800; font-size: 15px; background: color-mix(in srgb, var(--tc) 14%, var(--surface)); color: var(--tc); }
-    .row-team .team { font-size: 21px; }
-    .row-team .goals { font-family: var(--display); font-weight: 900; font-size: 28px; min-width: 24px; text-align: right; }
-    .row-team.lost { opacity: .5; }
-    .row-team .win-mark { color: var(--win); font-size: 12px; margin-left: 6px; }
-    .match-teams { display: flex; flex-direction: column; gap: 10px; }
-    .status-final { font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); }
-    .status-prog { font-size: 12px; font-weight: 700; color: var(--primary); }
-
-    /* ---------- Torneos ---------- */
-    .chips-scroll { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px 0 6px; }
-    .chips-scroll::-webkit-scrollbar { display: none; }
-    .t-chip { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); font-weight: 700; color: var(--text-2); }
-    .t-chip .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--tc); }
-    .t-chip.on { background: var(--tc); border-color: var(--tc); color: #fff; }
-    .t-chip.on .dot { background: #fff; }
-
-    .t-hero { margin-top: 16px; padding: 22px; border-radius: var(--radius); color: #fff; background: linear-gradient(135deg, var(--tc), color-mix(in srgb, var(--tc) 55%, #0a0a0a)); display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
-    .t-hero h2 { margin: 0; font-family: var(--display); font-style: italic; font-weight: 900; font-size: clamp(28px, 6vw, 40px); text-transform: uppercase; line-height: .95; }
-    .t-hero .stats { display: flex; gap: 22px; }
-    .t-hero .stats div { text-align: center; }
-    .t-hero .stats b { display: block; font-family: var(--display); font-size: 30px; line-height: 1; }
-    .t-hero .stats span { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; opacity: .8; }
-    .pill-white { background: rgba(255, 255, 255, .2); color: #fff; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
-
-    .champ { margin-top: 12px; display: flex; align-items: center; gap: 16px; padding: 18px 20px; background: var(--gold-soft); color: var(--gold); border-radius: var(--radius); border: 1px solid color-mix(in srgb, var(--gold) 30%, transparent); }
-    .champ i { font-size: 34px; }
-    .champ .team { font-size: 30px; color: var(--text); }
-
-    .grid-2 { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; align-items: start; }
-    @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
-
-    .table-wrap { overflow-x: auto; }
-    table.standings { width: 100%; border-collapse: collapse; font-size: 14px; }
-    .standings th { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); font-weight: 800; padding: 12px 8px; text-align: center; border-bottom: 1px solid var(--border); white-space: nowrap; }
-    .standings th:nth-child(2) { text-align: left; }
-    .standings td { padding: 11px 8px; text-align: center; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
-    .standings tr:last-child td { border-bottom: 0; }
-    .standings td.pos { width: 40px; font-weight: 800; color: var(--text-3); }
-    .standings tr.top td.pos { color: var(--primary); }
-    .standings td.name { text-align: left; }
-    .standings td.name .team { font-size: 18px; }
-    .standings td.pts { font-family: var(--display); font-weight: 900; font-size: 20px; }
-    .standings tr.hl td { background: var(--primary-soft); }
-    .form { display: inline-flex; gap: 3px; }
-    .form span { width: 20px; height: 20px; border-radius: 6px; font-size: 10px; font-weight: 800; display: grid; place-items: center; color: #fff; }
-    .form .G { background: var(--win); } .form .GS { background: color-mix(in srgb, var(--win) 60%, #a3a3a3); }
-    .form .ES { background: #a3a3a3; } .form .PS { background: color-mix(in srgb, var(--red-card) 55%, #a3a3a3); } .form .P { background: var(--red-card); }
-    .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 12px 16px; font-size: 12px; color: var(--text-3); border-top: 1px solid var(--border); }
-    .legend b { color: var(--text-2); }
-    @media (max-width: 600px) { .hide-sm { display: none; } }
-
-    .list { display: flex; flex-direction: column; }
-    .list-row { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--border); text-align: left; width: 100%; }
-    .list-row:last-child { border-bottom: 0; }
-    button.list-row:hover { background: var(--surface-2); }
-    .rank { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; font-weight: 800; font-size: 13px; background: var(--surface-2); color: var(--text-2); flex: none; }
-    .rank.r1 { background: var(--gold-soft); color: var(--gold); }
-    .list-row .grow { flex: 1; min-width: 0; }
-    .list-row .big { font-family: var(--display); font-weight: 900; font-size: 24px; }
-
-    .bracket { display: flex; gap: 14px; overflow-x: auto; padding-bottom: 6px; }
-    .round { flex: 0 0 230px; display: flex; flex-direction: column; gap: 10px; }
-    .round h3 { margin: 0; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); display: flex; align-items: center; gap: 8px; }
-    .round.now h3 { color: var(--primary); }
-    .tie { padding: 4px 0; }
-    .tie-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 14px; }
-    .tie-row .team { font-size: 17px; }
-    .tie-row.w .team { color: var(--win); }
-    .tie-row.l { opacity: .5; }
-    .tie-row b { font-family: var(--display); font-size: 20px; }
-    .bye { font-size: 13px; color: var(--text-3); padding: 10px 14px; }
-
-    .res-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
-    .res-row:last-child { border-bottom: 0; }
-    .res-row .team { font-size: 17px; }
-    .res-row .r { text-align: right; }
-    .res-row .sc { font-family: var(--display); font-weight: 900; font-size: 22px; padding: 2px 10px; border-radius: 8px; background: var(--surface-2); white-space: nowrap; }
-    .res-row .dim { opacity: .5; }
-
-    /* ---------- Jugadores ---------- */
-    .leaders { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 12px; }
-    .leaders .card h3 { margin: 0; padding: 14px 16px 6px; font-size: 13px; font-weight: 800; display: flex; gap: 8px; align-items: center; }
-    .leaders .card h3 i { color: var(--primary); }
-    .players { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; }
-    .player { padding: 16px; text-align: left; display: flex; flex-direction: column; gap: 14px; transition: transform .15s, box-shadow .2s; }
-    .player:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
-    .player-head { display: flex; align-items: center; gap: 12px; }
-    .p-avatar { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; font-family: var(--display); font-weight: 800; font-size: 18px; background: var(--primary-soft); color: var(--primary); flex: none; }
-    .player-head .team { font-size: 20px; }
-    .p-stats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
-    .p-stats .p-stat { grid-column: span 2; }
-    .p-stats .p-stat.prom { grid-column: span 3; }
-    .p-stat { background: var(--surface-2); border-radius: 12px; padding: 8px; text-align: center; }
-    .p-stat b { display: block; font-family: var(--display); font-weight: 900; font-size: 22px; line-height: 1.05; }
-    .p-stat span { font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); }
-    .trophies { display: flex; gap: 8px; flex-wrap: wrap; }
-    .trophy { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--gold-soft); color: var(--gold); }
-
-    /* ---------- Hoja de detalle ---------- */
-    .scrim { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, .55); backdrop-filter: blur(3px); display: flex; align-items: center; justify-content: center; padding: 20px; }
-    .sheet { width: 100%; max-width: 760px; max-height: min(92vh, 900px); background: var(--bg); border-radius: 24px; overflow: hidden; display: flex; flex-direction: column; box-shadow: var(--shadow-lg); }
-    @media (max-width: 720px) {
-      .scrim { align-items: flex-end; padding: 0; }
-      .sheet { max-height: 94vh; border-radius: 24px 24px 0 0; }
-    }
-    .sheet-head { position: relative; padding: 18px 20px 20px; color: #fff; background: linear-gradient(135deg, var(--tc), color-mix(in srgb, var(--tc) 45%, #0a0a0a)); }
-    /* z-index: .meta tiene opacity (crea su propia capa) y sin esto se dibujaba encima de los botones y les robaba el clic */
-    .sheet-head .close, .sheet-head .share { position: absolute; top: 10px; z-index: 2; width: 44px; height: 44px; border-radius: 12px; background: rgba(255, 255, 255, .16); color: #fff; display: grid; place-items: center; font-size: 17px; }
-    .sheet-head .close { right: 10px; }
-    .sheet-head .share { right: 60px; }
-    .sheet-head .close:hover, .sheet-head .share:hover { background: rgba(255, 255, 255, .26); }
-    .sheet-head .close:active, .sheet-head .share:active { transform: scale(.94); }
-    .sheet-head .close i, .sheet-head .share i { pointer-events: none; }
-    .sheet-head .meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; font-weight: 600; opacity: .9; padding-right: 108px; }
-    .share-btn { display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text-2); font-weight: 700; font-size: 14px; }
-    .img-btn { justify-content: center; width: 100%; padding: 12px 14px; color: var(--primary); }
-    .aviso { position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 80; padding: 10px 16px; border-radius: 12px; background: #121212; color: #fff; font-weight: 700; font-size: 14px; box-shadow: var(--shadow-lg); }
-    .score-line { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; margin-top: 18px; }
-    .score-line .team { font-size: clamp(20px, 5vw, 32px); }
-    .score-line .r { text-align: right; }
-    .score-line .sc { font-family: var(--display); font-weight: 900; font-size: clamp(44px, 10vw, 64px); line-height: 1; display: flex; gap: 10px; align-items: center; }
-    .score-line .sc .sep { opacity: .4; font-size: .5em; }
-    .score-line .pos { font-size: 12px; font-weight: 600; opacity: .8; margin-top: 6px; }
-    .sheet-tabs { display: flex; gap: 4px; padding: 10px 16px 0; background: var(--surface); border-bottom: 1px solid var(--border); overflow-x: auto; }
-    .sheet-tabs button { padding: 10px 14px; font-weight: 700; font-size: 14px; color: var(--text-3); border-bottom: 3px solid transparent; white-space: nowrap; }
-    .sheet-tabs button.on { color: var(--primary); border-bottom-color: var(--primary); }
-    .sheet-body { overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
-
-    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-    @media (max-width: 560px) { .two-col { grid-template-columns: 1fr; } }
-    .side-title { padding: 12px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px; }
-    .side-title .team { font-size: 18px; }
-    .pl-row { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--border); text-align: left; width: 100%; }
-    .pl-row:last-child { border-bottom: 0; }
-    button.pl-row:hover { background: var(--surface-2); }
-    .pl-row .grow { flex: 1; min-width: 0; font-weight: 600; }
-    .pl-row small { display: block; color: var(--text-3); font-weight: 500; font-size: 12px; }
-    .goal-icons { color: var(--text); display: flex; gap: 3px; align-items: center; font-weight: 800; }
-
-    .note { font-size: 13px; color: var(--text-3); text-align: center; padding: 18px; }
-
-    .big-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-    .big-stats .p-stat { background: var(--surface); border: 1px solid var(--border); padding: 14px 8px; }
-    .big-stats .p-stat b { font-size: 32px; }
-
-    .fade-enter-active, .fade-leave-active { transition: opacity .2s; }
-    .fade-enter-active .sheet, .fade-leave-active .sheet { transition: transform .25s cubic-bezier(.2, .8, .2, 1); }
-    .fade-enter-from, .fade-leave-to { opacity: 0; }
-    .fade-enter-from .sheet, .fade-leave-to .sheet { transform: translateY(24px); }
-
-    /* ---------- Mi equipo ---------- */
-    .mi-equipo { margin-top: 18px; padding: 0; overflow: hidden; border-left: 4px solid var(--tc); }
-    .me-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
-    .me-head .avatar { width: 44px; height: 44px; border-radius: 14px; font-size: 18px; }
-    .me-head .grow { flex: 1; min-width: 0; }
-    .me-head .team { font-size: 24px; display: block; }
-    .me-head small { color: var(--text-3); font-size: 12px; font-weight: 600; }
-    .me-edit { width: 40px; height: 40px; border-radius: 12px; color: var(--text-3); flex: none; }
-    .me-edit:hover { background: var(--surface-2); }
-    .me-pos { text-align: center; flex: none; padding: 0 4px; }
-    .me-pos b { display: block; font-family: var(--display); font-weight: 900; font-size: 30px; line-height: 1; }
-    .me-pos span { font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); }
-    .me-rows { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); border-top: 1px solid var(--border); }
-    .me-row { display: flex; align-items: center; gap: 12px; padding: 12px 16px; text-align: left; width: 100%; border-bottom: 1px solid var(--border); }
-    button.me-row:hover { background: var(--surface-2); }
-    .me-row .grow { flex: 1; min-width: 0; }
-    .me-row .lbl { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); }
-    .me-row .team { font-size: 18px; }
-    .me-res { font-family: var(--display); font-weight: 900; font-size: 22px; padding: 2px 10px; border-radius: 8px; background: var(--surface-2); white-space: nowrap; }
-    .me-res.G { background: color-mix(in srgb, var(--win) 18%, var(--surface)); color: var(--win); }
-    .me-res.P { background: color-mix(in srgb, var(--red-card) 14%, var(--surface)); color: var(--red-card); }
-    .me-cta { margin-top: 18px; width: 100%; display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: var(--radius); border: 1px dashed var(--border); color: var(--text-2); font-weight: 700; text-align: left; }
-    .me-cta i { color: var(--gold); font-size: 18px; }
-    .me-cta:hover { background: var(--surface); }
-    .pick-row.on { background: var(--primary-soft); }
-    .pick-row.on .team { color: var(--primary); }
-
-    /* ---------- MVP ---------- */
-    .mvp-card { display: flex; align-items: center; gap: 14px; padding: 14px 16px; background: var(--gold-soft); border: 1px solid color-mix(in srgb, var(--gold) 30%, transparent); border-radius: var(--radius); }
-    .mvp-card > i { color: var(--gold); font-size: 26px; }
-    .mvp-card .lbl { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--gold); }
-    .mvp-card .team { font-size: 22px; display: block; }
-    .mvp-star { color: var(--gold); font-size: 12px; }
-    .juego-limpio { color: var(--win); font-size: 12px; margin-left: 6px; }
-
-    /* ---------- Historial del jugador ---------- */
-    .hist-row { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--border); text-align: left; width: 100%; }
-    .hist-row:last-child { border-bottom: 0; }
-    button.hist-row:hover { background: var(--surface-2); }
-    .hist-row .grow { flex: 1; min-width: 0; }
-    .hist-row .team { font-size: 17px; }
-    .hist-nums { display: flex; gap: 12px; font-variant-numeric: tabular-nums; text-align: center; flex: none; }
-    .hist-nums b { display: block; font-family: var(--display); font-weight: 900; font-size: 20px; line-height: 1; }
-    .hist-nums span { font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
-    .res-chip { width: 26px; height: 26px; border-radius: 8px; font-size: 11px; font-weight: 800; display: grid; place-items: center; color: #fff; flex: none; }
-    .res-chip.G { background: var(--win); } .res-chip.GS { background: color-mix(in srgb, var(--win) 60%, #a3a3a3); }
-    .res-chip.ES { background: #a3a3a3; } .res-chip.PS { background: color-mix(in srgb, var(--red-card) 55%, #a3a3a3); } .res-chip.P { background: var(--red-card); }
-
-    .patrocinadores { margin-top: 28px; text-align: center; }
-    .patrocinadores h2 { font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--text-3); margin: 0 0 12px; }
-    .patrocinadores .logos { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
-    .patrocinadores .logo { display: flex; align-items: center; justify-content: center; overflow: hidden; box-sizing: border-box; width: 132px; height: 72px; padding: 10px; border-radius: 14px; background: #fff; border: 1px solid var(--border); }
-    .patrocinadores .logo img { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
-    .footer { text-align: center; color: var(--text-3); font-size: 13px; padding: 30px 0 10px; }
-    .footer a { color: var(--primary); font-weight: 700; text-decoration: none; }
-  </style>
+  <link rel="stylesheet" href="/css/index.css">
 </head>
 <body>
 
@@ -975,6 +736,20 @@
 
   <transition name="fade"><div v-if="aviso" class="aviso">{{ aviso }}</div></transition>
 </div>
+
+<noscript>
+  <main class="wrap sin-js">
+    <h1>Cantera Indoor</h1>
+    <p>Partidos de la semana, resultados, tablas, goleadores y estadísticas de los torneos de fútbol de Cantera Indoor en Hidalgo del Parral, Chihuahua. Activa JavaScript para verlos.</p>
+    <ul>
+      <li><a href="/?s=torneos">Torneos: tablas y goleadores</a></li>
+      <li><a href="/?s=jugadores">Jugadores y estadísticas</a></li>
+      <li><a href="/juego">Copa Cantera, el juego de fútbol</a></li>
+      <li><a href="/privacidad">Aviso de privacidad</a></li>
+      <li><a href="https://www.facebook.com/profile.php?id=100057419080349">Facebook</a></li>
+    </ul>
+  </main>
+</noscript>
 
 <script type="module" src="/js/public-app.js"></script>
 </body>

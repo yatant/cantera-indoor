@@ -10,9 +10,10 @@ import { imagenJugador, textoJugador } from './public-index/imagen-jugador.js';
 import { CANCHAS, RAPIDO, canchaDe, canchaDeTorneo, jornadaId, enVivoId } from './public-index/canchas.js';
 import { RUTA_PATROCINADORES, patrocinadoresDe, activos as patrocinadoresActivos, hayQueRefrescar } from './public-index/patrocinadores.js';
 import { partidosDelEquipo, icsPartidos, nombreArchivoIcs } from './public-index/calendario.js';
+import { metaDeVista, aplicarMeta } from './public-index/seo.js';
 import { procesarEstadisticas, buscarResultadoPartido, cuadroLiguilla, golesDe, ganadorDe, historialJugador, mvpPorJugador } from './public-index/stats-engine.js';
 
-const { createApp, reactive, computed, watch, onMounted, toRefs } = Vue;
+const { createApp, reactive, computed, watch, watchEffect, onMounted, toRefs } = Vue;
 
 /** Jugadores que se muestran en la sección Jugadores (al azar sin búsqueda, los más cercanos con búsqueda). */
 const MAX_JUGADORES = 5;
@@ -627,6 +628,14 @@ createApp({
 
         leerURL();
         window.addEventListener('popstate', leerURL);
+
+        // Título, descripción y dirección canónica de lo que se ve (para Google y al compartir)
+        watchEffect(() => aplicarMeta(document, metaDeVista({
+            seccion: state.seccion,
+            torneo: state.seccion === 'torneos' ? torneoActual.value : null,
+            jugador: jugadorAbierto.value,
+            partido: partidoAbierto.value,
+        })));
 
         watch(() => [state.seccion, state.torneoSel, state.detalle, state.semanaOffset, state.cancha], ([, , detalle], [, , antes]) => {
             if (aplicandoURL) return;
