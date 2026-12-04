@@ -70,8 +70,41 @@
   <link rel="stylesheet" href="/css/cantera.css">
   <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
   <link rel="stylesheet" href="/css/index.css">
+  <link rel="stylesheet" href="/css/splash.css">
 </head>
 <body>
+
+<!-- ===== Splash de entrada (css/splash.css, js/splash.js) ===== -->
+<div id="splash" class="splash" role="presentation" aria-hidden="true">
+  <svg class="splash-cancha" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet">
+    <line class="trazo" pathLength="1" x1="500" y1="-20" x2="500" y2="620"/>
+    <circle class="trazo" pathLength="1" cx="500" cy="300" r="120"/>
+    <circle class="punto" cx="500" cy="300" r="6"/>
+  </svg>
+  <div class="splash-centro">
+    <div class="splash-zona">
+      <div class="splash-sombra"></div>
+      <div class="splash-onda"></div>
+      <div class="splash-balon">
+        <svg viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="47" fill="#fff" stroke="#111" stroke-width="3"/>
+          <polygon points="50,33 66,45 60,64 40,64 34,45" fill="#111"/>
+          <path d="M50 33V18M66 45l14-5M60 64l9 12M40 64l-9 12M34 45l-14-5" stroke="#111" stroke-width="3" fill="none"/>
+          <path d="M38 6 50 14 62 6A47 47 0 0 0 38 6Z" fill="#111"/>
+          <path d="M84 24 81 38 92 48A47 47 0 0 0 84 24Z" fill="#111"/>
+          <path d="M8 48 19 38 16 24A47 47 0 0 0 8 48Z" fill="#111"/>
+          <path d="M22 85 30 77 26 90Z M74 90 70 77 78 85Z" fill="#111"/>
+          <path d="M26 90A47 47 0 0 0 74 90L66 82H34Z" fill="#111"/>
+          <circle cx="36" cy="30" r="9" fill="#fff" opacity=".35"/>
+        </svg>
+      </div>
+      <img class="splash-logo" src="/icons/logo.svg" alt="" width="140" height="140">
+    </div>
+    <p class="splash-titulo">La Cantera <span>Indoor</span></p>
+    <p class="splash-lema">Fútbol rápido · Parral</p>
+  </div>
+</div>
+<script src="/js/splash.js"></script>
 
 <div id="app" v-cloak>
 
