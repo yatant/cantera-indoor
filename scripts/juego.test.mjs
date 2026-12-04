@@ -28,6 +28,11 @@ import { narrar, puedeHablar, nombreCorto } from '../public/js/juego/narrador.js
 import { crearGrabadora, indiceGol, velocidadEn, vistaDe } from '../public/js/juego/repeticion.js';
 import { serializarTorneo, restaurarTorneo, VIGENCIA_MS } from '../public/js/juego/guardado.js';
 import { PASOS, crearPractica, avanzarPractica } from '../public/js/juego/practica.js';
+import {
+    aMundo, rumbo, poseJugador, extremidades, metaCamara, vistaQueSeUsa, pixelesPorMetro, OPCIONES_VISTA, NOMBRES_VISTA,
+    DISTANCIA_CAMARA, golAMundo, mundoAGol, balonPenal, porteroPenal, X_GOL, DISTANCIA_PENAL,
+} from '../public/js/juego/vista3d.js';
+import { LARGO as LARGO_3D, ANCHO as ANCHO_3D } from '../public/js/juego/cancha.js';
 import { textoCompartir, hastaDonde, resumenTorneo } from '../public/js/juego/compartir.js';
 import { PODERES, LISTA_PODERES, poderDe, nuevoEfecto, aplicarEfecto, CHANFLE } from '../public/js/juego/poderes.js';
 import {
@@ -1838,4 +1843,96 @@ test('en línea: la racha de pases llega girada al invitado; ZOOM de cámara', (
     assert.deepEqual(invitado.racha, { eq: 0, n: 4 });
     assert.ok(eventoParaInvitado({ tipo: 'racha', eq: 1, n: 5 }).eq === 0);
     assert.ok(ZOOM_CAMARA.cerca > 1 && ZOOM_CAMARA.lejos < 1 && ZOOM_CAMARA.normal === 1);
+});
+
+// ---------------------------------------------------------------- Vista 3D (vista3d.js, lógica pura)
+
+test('vista 3D: la 3D solo si se eligió y el teléfono la soporta; opciones con nombre', () => {
+    assert.equal(vistaQueSeUsa('tresd', true), 'tresd');
+    assert.equal(vistaQueSeUsa('tresd', false), 'clasica', 'sin WebGL o sin librería, la clásica');
+    assert.equal(vistaQueSeUsa('clasica', true), 'clasica');
+    assert.deepEqual(OPCIONES_VISTA, ['tresd', 'clasica']);
+    for (const o of OPCIONES_VISTA) assert.ok(NOMBRES_VISTA[o]);
+});
+
+test('vista 3D: coordenadas de la cancha al mundo (a la derecha ataca el participante)', () => {
+    assert.deepEqual(aMundo(ANCHO_3D / 2, LARGO_3D / 2, 0), [0, 0, 0], 'el centro de la cancha es el origen');
+    assert.ok(aMundo(10, 0)[0] > aMundo(10, LARGO_3D)[0], 'la portería rival (y = 0) queda a la derecha');
+    assert.ok(aMundo(0, 10)[2] < aMundo(ANCHO_3D, 10)[2], 'la pared lejana (x = 0) queda al fondo');
+    assert.equal(aMundo(5, 5, 2.1)[1], 2.1, 'la altura es Y');
+});
+
+test('vista 3D: rumbo del jugador según su dirección', () => {
+    const cerca = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) < 1e-9;
+    assert.ok(cerca(rumbo({ x: 0, y: -1 }), Math.PI / 2), 'hacia y = 0 mira a la derecha (+X)');
+    assert.ok(cerca(rumbo({ x: 0, y: 1 }), -Math.PI / 2), 'hacia y = LARGO mira a la izquierda');
+    assert.ok(cerca(rumbo({ x: 1, y: 0 }), 0), 'hacia la pared cercana mira a la cámara (+Z)');
+    assert.ok(cerca(rumbo(null, 0), Math.PI / 2) && cerca(rumbo({ x: 0, y: 0 }, 1), -Math.PI / 2), 'sin dirección, hacia donde ataca');
+});
+
+test('vista 3D: poses del jugador (correr, barrida, estirada, festejo, banca, súper)', () => {
+    const base = { i: 3, eq: 0, slot: 3, rol: 'jugador', x: 10, y: 20, vx: 0, vy: -6, dir: { x: 0, y: -1 }, carrera: 1, nombre: 'Ana B.' };
+    const partido = { fase: 'juego', super: [], defensa: [], autorGol: null };
+    const corre = poseJugador(base, partido);
+    assert.equal(corre.piernas, 'correr');
+    assert.equal(corre.corre, 1);
+    assert.ok(corre.inclina > 0, 'se inclina hacia adelante al correr');
+    const e = extremidades(corre);
+    assert.ok(Math.sign(e.musloI) === -Math.sign(e.musloD) || e.musloI === 0, 'las piernas van alternadas');
+    assert.equal(poseJugador({ ...base, barrida: 0.3 }, partido).piernas, 'barrida');
+    const estirada = poseJugador({ ...base, rol: 'portero', estirada: 0.4, ladoEstirada: 1 }, partido);
+    assert.equal(estirada.brazos, 'arriba');
+    assert.ok(estirada.alzado > 0 && Math.abs(estirada.ladeo) > 1, 'el portero vuela de lado');
+    const otroLado = poseJugador({ ...base, rol: 'portero', estirada: 0.4, ladoEstirada: -1 }, partido);
+    assert.equal(Math.sign(otroLado.ladeo), -Math.sign(estirada.ladeo), 'se avienta hacia el lado del tiro');
+    const gol = { ...partido, fase: 'gol', autorGol: 3 };
+    const festejo = poseJugador({ ...base, celebra: 2 }, gol, 1, 0);
+    assert.equal(festejo.cara, 'feliz');
+    assert.ok(['arriba', 'abiertos', 'normal'].includes(festejo.brazos));
+    assert.equal(poseJugador({ ...base, i: 4, celebra: 2 }, gol).brazos, 'arriba', 'los compañeros festejan con los brazos arriba');
+    const banca = poseJugador({ ...base, fuera: 20 }, partido, 0, 0, true);
+    assert.equal(banca.piernas, 'juntas');
+    assert.equal(banca.corre, 0);
+    const coloso = poseJugador(base, { ...partido, super: [{ t: 3, poder: 'coloso', autor: 3 }] });
+    assert.ok(coloso.escala > 1.5, 'el Coloso se ve gigante');
+    const tornado = [0, 0.1].map(r => poseJugador(base, { ...partido, super: [{ t: 3, poder: 'tornado', autor: 3 }] }, r).yaw);
+    assert.notEqual(tornado[0], tornado[1], 'el Tornado gira sin parar');
+    assert.equal(poseJugador({ ...base, aturdido: 1 }, partido).cara, 'mareado');
+    assert.equal(poseJugador({ ...base, barrera: true }, partido).brazos, 'adelante');
+});
+
+test('vista 3D: la cámara sigue al balón sin salirse de la cancha y se acerca con el zoom', () => {
+    const partido = { fase: 'juego', balon: { x: ANCHO_3D / 2, y: LARGO_3D / 2, vx: 0, vy: 0 }, jugadores: [] };
+    const centro = metaCamara(partido, 1, 16 / 9);
+    assert.equal(centro.x, 0);
+    assert.equal(centro.distancia, DISTANCIA_CAMARA);
+    const orilla = metaCamara({ ...partido, balon: { x: 15, y: 0, vx: 0, vy: 0 } }, 1, 16 / 9);
+    assert.ok(orilla.x > 0 && orilla.x < LARGO_3D / 2, 'llega hacia la portería pero no muestra de más afuera');
+    assert.ok(metaCamara(partido, 1.3).distancia < centro.distancia, 'más zoom, más cerca');
+    assert.ok(metaCamara(partido, 1, 1).distancia > centro.distancia, 'en pantalla angosta se aleja');
+    const autor = { x: 3, y: 5 };
+    const fest = metaCamara({ ...partido, fase: 'gol', autorGol: 0, jugadores: [autor] }, 1, 16 / 9);
+    assert.ok(Math.abs(fest.x - metaCamara({ ...partido, balon: { ...autor, vx: 0, vy: 0 } }, 1, 16 / 9).x) < 1e-9, 'en el festejo sigue al que anotó');
+    assert.ok(pixelesPorMetro(400, 10, 30) > pixelesPorMetro(400, 20, 30), 'de lejos se ve más chico');
+});
+
+test('penales 3D: portería ↔ mundo, vuelo del balón y lanzamiento del portero', () => {
+    const [X, Y, Z] = golAMundo(1, 1);
+    assert.equal(X, X_GOL);
+    assert.deepEqual(mundoAGol(Y, Z), { x: 1, y: 1 }, 'ida y vuelta');
+    assert.ok(golAMundo(0.5, 0)[2] > 0, 'a la derecha en pantalla es +Z');
+    assert.deepEqual(balonPenal(null, 0), [X_GOL - DISTANCIA_PENAL, 0.22, 0], 'sin tiro, en el punto penal');
+    const tiro = { hasta: { x: 0.6, y: 0.5 }, dura: 0.4, resultado: 'gol' };
+    const llega = balonPenal(tiro, 0.4);
+    assert.ok(Math.abs(llega[0] - X_GOL) < 1e-9 && llega[2] > 0, 'llega a la línea donde apuntó');
+    assert.ok(balonPenal(tiro, 0.2)[1] > 0.22, 'va por el aire');
+    assert.ok(balonPenal(tiro, 1.2)[0] > X_GOL && balonPenal(tiro, 5)[0] <= X_GOL + 1.4, 'gol: se mete a la red sin atravesarla');
+    assert.ok(balonPenal({ ...tiro, resultado: 'atajado' }, 1)[0] < X_GOL, 'atajado: sale rebotado hacia la cancha');
+    assert.ok(balonPenal({ ...tiro, resultado: 'fuera' }, 1)[0] > X_GOL + 5, 'fuera: se va');
+    const quieto = porteroPenal(0.8, 0);
+    assert.equal(quieto.z, 0);
+    const lanzado = porteroPenal(0.8, 1);
+    assert.ok(lanzado.z > 2 && Math.abs(lanzado.pose.ladeo) > 1 && lanzado.pose.brazos === 'arriba', 'se avienta hacia su lado');
+    assert.ok(porteroPenal(-0.8, 1).z < 0 && Math.sign(porteroPenal(-0.8, 1).pose.ladeo) === -Math.sign(lanzado.pose.ladeo));
+    assert.equal(porteroPenal(0, 1).pose.ladeo, 0, 'al centro se queda parado');
 });

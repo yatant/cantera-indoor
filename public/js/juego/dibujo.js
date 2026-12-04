@@ -109,7 +109,12 @@ export function girarOrientacion(m, az, ax) {
     return r;
 }
 
-export function crearDibujo(canvas) {
+/**
+ * `capa` (opcional, la usa dibujo3d.js): { proyectar(x, y, z) → {x, y, k}, escala() } con la cámara
+ * 3D. Con ella este canvas solo pinta, transparente, los efectos y avisos encima del mundo 3D (no
+ * pinta la cancha, el estadio, los cuerpos de los jugadores, el balón ni el árbitro).
+ */
+export function crearDibujo(canvas, capa = null) {
     const ctx = canvas.getContext('2d');
     const estado = {
         camU: LARGO / 2, camY: 0, ancho: 0, alto: 0, dpr: 1, flotantes: [], estela: [], sacudida: 0,
@@ -154,6 +159,7 @@ export function crearDibujo(canvas) {
      * se vean grandes. En la repetición se acerca (zoom).
      */
     function geometria() {
+        if (capa) return { s: capa.escala(), yLejos: 0, yCerca: 0 };
         const { ancho, alto } = estado;
         const s = Math.min(ancho / VISTA_LARGO, (alto * 0.86) / (ANCHO * INCLINACION * 0.75)) * estado.zoom * estado.zoomCamara;
         const altoCancha = ANCHO * INCLINACION * s;
@@ -164,6 +170,7 @@ export function crearDibujo(canvas) {
 
     /** Proyecta un punto de la cancha (x lateral, y a lo largo, z altura) a la pantalla. */
     function proyectar(g, x, y, z = 0) {
+        if (capa) return capa.proyectar(x, y, z);
         const d = x / ANCHO;                       // 0 = lado lejano, 1 = lado cercano
         const k = g.s * (0.8 + 0.2 * d);
         const u = LARGO - y;                       // a la derecha ataca el participante
@@ -588,7 +595,9 @@ export function crearDibujo(canvas) {
         const sp = partido.super?.[j.eq];
         const conS = !enBanca && sp && sp.t > 0 && sp.autor === j.i ? sp.poder : null;
         const colorS = conS ? SUPER[conS].color : null;
-        const H = 1.8 * k * (guante ? GUANTE.escala : 1) * (conS === 'coloso' ? ESCALA_COLOSO : j.barridaGigante ? ESCALA_BARRIDA : 1);
+        const tamano = (guante ? GUANTE.escala : 1) * (conS === 'coloso' ? ESCALA_COLOSO : j.barridaGigante ? ESCALA_BARRIDA : 1);
+        // En 3D la altura en pantalla sale de proyectar la cabeza (la cámara ve desde arriba)
+        const H = capa ? Math.max(4, p.y - proyectar(g, j.x, j.y, 1.8 * tamano).y) : 1.8 * k * tamano;
         // Mirando a la derecha o a la izquierda (el Tornado gira sin parar)
         const lado = conS === 'tornado' ? (Math.sin(estado.reloj * 34) > 0 ? 1 : -1) : -j.dir.y >= 0 ? 1 : -1;
         const rapidez = enBanca ? 0 : Math.hypot(j.vx, j.vy);
@@ -602,7 +611,7 @@ export function crearDibujo(canvas) {
 
         if (enBanca) ctx.globalAlpha = 0.6;
         // Sombras: una fuerte abajo y, con gráficos altos, dos tenues por los reflectores de los lados
-        if (alta()) {
+        if (alta() && !capa) {
             ctx.fillStyle = 'rgba(0,0,0,.12)';
             for (const lado2 of [-1, 1]) {
                 ctx.save();
@@ -613,7 +622,7 @@ export function crearDibujo(canvas) {
             }
         }
         const tam = H / (1.8 * k);
-        if (estado.clima === 'atardecer' && !enBanca) {
+        if (estado.clima === 'atardecer' && !enBanca && !capa) {
             // Atardecer: sombra larga hacia la izquierda (el sol está atrás a la derecha)
             ctx.save();
             ctx.translate(p.x - 0.75 * k * tam, p.y + 0.05 * k);
@@ -621,7 +630,7 @@ export function crearDibujo(canvas) {
             sombraSuave(0, 0, 1.15 * k * tam, 0.2 * k, 0.26);
             ctx.restore();
         }
-        sombraSuave(p.x + 0.12 * k, p.y, 0.6 * k * tam, 0.19 * k, 0.3);
+        if (!capa) sombraSuave(p.x + 0.12 * k, p.y, 0.6 * k * tam, 0.19 * k, 0.3);
         if (alta() && !enBanca && j.barrida > 0 && Math.random() < 0.6) {
             // Raspón en el pasto
             estado.marcas.push({ x: j.x, y: j.y, t: 5 });
@@ -705,45 +714,49 @@ export function crearDibujo(canvas) {
             ctx.fillStyle = brillo;
             ctx.fillRect(p.x - H, p.y - 1.5 * H, 2 * H, 2 * H);
         }
-        ctx.save();
-        ctx.translate(p.x + (electro ? (Math.random() - 0.5) * 0.12 * k : 0), p.y - alzado);
-        ctx.rotate(giro);
-        // Sprite estilo 16 bits gordito (sprite.js), suavizado; en espejo si mira a la izquierda
-        const pose = brazosArriba ? 'arriba' : manosAdelante ? 'barrera' : piernasJuntas ? 'juntas' : 'normal';
-        // Corriendo mueve los pies, también con los brazos arriba (festejando el gol)
-        const cuadro = corre > 0.2 && (pose === 'normal' || pose === 'arriba') && !piesQuietos
-            ? Math.floor((((fase / (Math.PI * 2)) % 1) + 1) % 1 * 8) : -1;
-        const cara = brazosArriba && !j.estirada ? 'feliz'
-            : j.aturdido > 0.45 && !j.congelado ? 'mareado'
-            : j.barrida > 0 || j.cabeza > 0 || j.estirada > 0 ? 'grito' : 'normal';
-        const img = spriteDe({ piel, pelo, peinado, camisa, short: portero ? oscurecer(camisa, 0.55) : u.short,
-            medias: portero ? camisa : u.medias, franja: portero ? null : u.franja, guantes: portero, cuadro, pose, cara });
-        const esc = H / ALTO_JUGADOR_PX;
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = 'high';
-        if (estado.clima === 'lluvia' && alta() && !enBanca && alzado < 0.05 * k && Math.abs(giro) < 0.6) {
-            // Reflejo en el pasto mojado (de cabeza y tenue)
+        // Cuerpo (sprite); en 3D lo pinta dibujo3d.js
+        if (!capa) cuerpoSprite();
+        function cuerpoSprite() {
             ctx.save();
-            ctx.globalAlpha = 0.16;
-            ctx.imageSmoothingQuality = 'low';
-            ctx.scale(lado * volteo * esc, -esc * 0.55);
-            ctx.drawImage(img, -PIE_X, -PIE_Y, ANCHO_SPRITE, ALTO_SPRITE);
-            ctx.restore();
-        }
-        ctx.scale(lado * volteo * esc, esc * escalaY);
-        ctx.drawImage(img, -PIE_X, -PIE_Y, ANCHO_SPRITE, ALTO_SPRITE);
-        ctx.restore();
-        if ((conS === 'turbo' || j.barridaGigante) && rapidez > 2) {
-            // Turbo y barrida gigante: copias transparentes detrás (estela de velocidad)
-            const atras = proyectar(g, j.x - j.vx * 0.045, j.y - j.vy * 0.045);
-            for (let n = 3; n >= 1; n--) {
+            ctx.translate(p.x + (electro ? (Math.random() - 0.5) * 0.12 * k : 0), p.y - alzado);
+            ctx.rotate(giro);
+            // Sprite estilo 16 bits gordito (sprite.js), suavizado; en espejo si mira a la izquierda
+            const pose = brazosArriba ? 'arriba' : manosAdelante ? 'barrera' : piernasJuntas ? 'juntas' : 'normal';
+            // Corriendo mueve los pies, también con los brazos arriba (festejando el gol)
+            const cuadro = corre > 0.2 && (pose === 'normal' || pose === 'arriba') && !piesQuietos
+                ? Math.floor((((fase / (Math.PI * 2)) % 1) + 1) % 1 * 8) : -1;
+            const cara = brazosArriba && !j.estirada ? 'feliz'
+                : j.aturdido > 0.45 && !j.congelado ? 'mareado'
+                : j.barrida > 0 || j.cabeza > 0 || j.estirada > 0 ? 'grito' : 'normal';
+            const img = spriteDe({ piel, pelo, peinado, camisa, short: portero ? oscurecer(camisa, 0.55) : u.short,
+                medias: portero ? camisa : u.medias, franja: portero ? null : u.franja, guantes: portero, cuadro, pose, cara });
+            const esc = H / ALTO_JUGADOR_PX;
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            if (estado.clima === 'lluvia' && alta() && !enBanca && alzado < 0.05 * k && Math.abs(giro) < 0.6) {
+                // Reflejo en el pasto mojado (de cabeza y tenue)
                 ctx.save();
-                ctx.globalAlpha = 0.28 / n;
-                ctx.translate(p.x + (atras.x - p.x) * n, p.y - alzado + (atras.y - p.y) * n);
-                ctx.rotate(giro);
-                ctx.scale(lado * esc, esc);
+                ctx.globalAlpha = 0.16;
+                ctx.imageSmoothingQuality = 'low';
+                ctx.scale(lado * volteo * esc, -esc * 0.55);
                 ctx.drawImage(img, -PIE_X, -PIE_Y, ANCHO_SPRITE, ALTO_SPRITE);
                 ctx.restore();
+            }
+            ctx.scale(lado * volteo * esc, esc * escalaY);
+            ctx.drawImage(img, -PIE_X, -PIE_Y, ANCHO_SPRITE, ALTO_SPRITE);
+            ctx.restore();
+            if ((conS === 'turbo' || j.barridaGigante) && rapidez > 2) {
+                // Turbo y barrida gigante: copias transparentes detrás (estela de velocidad)
+                const atras = proyectar(g, j.x - j.vx * 0.045, j.y - j.vy * 0.045);
+                for (let n = 3; n >= 1; n--) {
+                    ctx.save();
+                    ctx.globalAlpha = 0.28 / n;
+                    ctx.translate(p.x + (atras.x - p.x) * n, p.y - alzado + (atras.y - p.y) * n);
+                    ctx.rotate(giro);
+                    ctx.scale(lado * esc, esc);
+                    ctx.drawImage(img, -PIE_X, -PIE_Y, ANCHO_SPRITE, ALTO_SPRITE);
+                    ctx.restore();
+                }
             }
         }
         ctx.globalAlpha = 1;
@@ -1218,7 +1231,7 @@ export function crearDibujo(canvas) {
         }
         // Desenfoque de movimiento cuando va muy rápido
         const veloz = Math.hypot(b.vx, b.vy);
-        if (alta() && veloz > 16 && !(efecto && efecto.poder === 'fantasma')) {
+        if (alta() && !capa && veloz > 16 && !(efecto && efecto.poder === 'fantasma')) {
             for (let n = 3; n >= 1; n--) {
                 const q = proyectar(g, b.x - b.vx * 0.012 * n, b.y - b.vy * 0.012 * n, b.z + 0.22 * escala);
                 ctx.globalAlpha = 0.12 * (4 - n);
@@ -1237,6 +1250,8 @@ export function crearDibujo(canvas) {
                 ctx.beginPath(); ctx.moveTo(e.x - r * 2, e.y - r); ctx.lineTo(e.x, e.y + r); ctx.lineTo(e.x + r * 2, e.y - r); ctx.stroke();
             }
         }
+        ctx.globalAlpha = 1;
+        if (capa) return;   // el balón lo pinta el 3D; aquí solo su estela
         ctx.globalAlpha = efecto && efecto.poder === 'fantasma' && efecto.t > 0.08 && efecto.t < 0.5 ? 0.12 : 1;
         // Sombra: más chica y clara mientras más alto va
         const alto = Math.min(1, b.z / 3);
@@ -1559,6 +1574,8 @@ export function crearDibujo(canvas) {
 
     return {
         ajustar,
+        /** Estado interno (lo lee dibujo3d.js: reloj, euforia, red, sacudida, clima, balón…). */
+        get estado() { return estado; },
         /** Aviso flotante de puntos sobre la jugada. */
         flotante(x, y, texto, valor) { estado.flotantes.push({ x, y, texto, valor, vida: 1.4 }); },
         sacudir(segundos = 0.3) { estado.sacudida = segundos; },
@@ -1708,7 +1725,7 @@ export function crearDibujo(canvas) {
             estado.reloj += dt;
             estado.euforia = Math.max(0, estado.euforia - dt);
             if (partido.clima) estado.clima = partido.clima;
-            moverArbitro(estado.arbitro, partido.balon, dt);
+            if (!capa) moverArbitro(estado.arbitro, partido.balon, dt);
             if (estado.marcas.length) estado.marcas = estado.marcas.filter(m => (m.t -= dt) > 0);
             if (estado.red && (estado.red.t -= dt) <= 0) estado.red = null;
             // Se acerca un poco cuando el balón llega a un área (y mucho en la repetición)
@@ -1716,33 +1733,32 @@ export function crearDibujo(canvas) {
             const cercaArco = Math.min(b.y, LARGO - b.y) < 11 && partido.fase !== 'saque';
             const zoomMeta = partido.repeticion ? 1.35 : partido.fase === 'gol' ? 1.25 : cercaArco ? 1.1 : 1;
             estado.zoom += (zoomMeta - estado.zoom) * Math.min(1, dt * 3);
-            moverCamara(partido, dt);
+            if (!capa) moverCamara(partido, dt);
             const g = geometria();
             ctx.setTransform(estado.dpr, 0, 0, estado.dpr, 0, 0);
-            if (estado.sacudida > 0) {
+            // En 3D la sacudida mueve la cámara (dibujo3d.js) y esta capa la sigue al proyectar
+            if (estado.sacudida > 0 && !capa) {
                 estado.sacudida -= dt;
                 ctx.translate((Math.random() - 0.5) * 8 * estado.sacudida, (Math.random() - 0.5) * 8 * estado.sacudida);
             }
             ctx.clearRect(-20, -20, estado.ancho + 40, estado.alto + 40);
-            cancha(g);
-            logoCentral(g);
+            if (capa) marcasPasto(g);
+            else { cancha(g); logoCentral(g); }
             for (const d of partido.defensa || []) if (defensaActiva(d, 'lodo')) lodazal(g, d);
-            porteria(g, 0, -1, false);
-            porteria(g, LARGO, 1, false);
+            if (!capa) { porteria(g, 0, -1, false); porteria(g, LARGO, 1, false); }
             estado.grietas = estado.grietas.filter(q => (q.t -= dt) > 0);
             for (const q of estado.grietas) grieta(g, q);
-            (partido.super || []).forEach((s, eq) => { if (s.t > 0 && s.poder === 'muralla') muralla(g, s, eq); });
+            if (!capa) (partido.super || []).forEach((s, eq) => { if (s.t > 0 && s.poder === 'muralla') muralla(g, s, eq); });
             // En línea no se ve hacia dónde apunta el pase del amigo (cada quien ve solo la suya)
             if (!partido.repeticion) { flechaPase(g, partido, 0); if (partido.humanos?.[1] && !partido.enLinea) flechaPase(g, partido, 1); }
             // De atrás (lado lejano) hacia adelante
             const cosas = partido.jugadores.filter(j => !(j.fuera > 0)).map(j => ({ x: j.x, dibujar: () => jugador(g, j, partido, uniformes) }));
             cosas.push({ x: partido.balon.x + 0.01, dibujar: () => { trazoBalon(g, partido.balon, dt); balon(g, partido.balon, dt); } });
-            cosas.push({ x: estado.arbitro.x, dibujar: () => arbitro(g, partido) });
+            if (!capa) cosas.push({ x: estado.arbitro.x, dibujar: () => arbitro(g, partido) });
             cosas.sort((a, c) => a.x - c.x).forEach(c => c.dibujar());
-            porteria(g, 0, -1, true);
-            porteria(g, LARGO, 1, true);
+            if (!capa) { porteria(g, 0, -1, true); porteria(g, LARGO, 1, true); }
             if (!partido.repeticion) { mira(g, partido, 0); if (partido.humanos?.[1] && !partido.enLinea) mira(g, partido, 1); }
-            paredCercana(g);
+            if (!capa) paredCercana(g);
             // Expulsados en la banca
             for (const j of partido.jugadores) if (j.fuera > 0) jugador(g, j, partido, uniformes, true);
             for (const s of partido.super || []) if (s.t > 0 && s.poder === 'humo') humo(g, s);
@@ -1767,7 +1783,7 @@ export function crearDibujo(canvas) {
                 ctx.fillStyle = 'rgba(255,255,255,.07)';
                 for (let y = (estado.reloj * 12) % 24 - 24; y < estado.alto; y += 24) ctx.fillRect(0, y, estado.ancho, 2);
             }
-            precipitacion(g, dt);
+            if (!capa) precipitacion(g, dt);   // en 3D llueve y nieva en la escena
             const tinte = paleta().tinte;
             if (tinte) { ctx.fillStyle = tinte; ctx.fillRect(0, 0, estado.ancho, estado.alto); }
             if (alta()) vineta();

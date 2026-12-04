@@ -2,7 +2,9 @@
 // Al tirar: toca (o arrastra) donde quieres tirar dentro de la portería, mantén para cargar la
 // potencia (sube y baja) y suelta. Al atajar: toca hacia dónde se lanza tu portero.
 // En computadora: flechas para apuntar o lanzarse y K (o espacio) para cargar y tirar.
-// La lógica (resultado, máquina, marcador) está en penales.js.
+// La lógica (resultado, máquina, marcador) está en penales.js. Con `tres` (Three.js) el mundo se
+// pinta en 3D (penales3d.js) y este canvas queda encima, transparente, con la mira y los letreros.
+import { crearPenales3d } from './penales3d.js';
 import { crearTanda, turno, registrar, marcadorTanda, tirarPenalApuntado, apunteMaquina, lanzamientoMaquina } from './penales.js';
 import { sonar, vibrar } from './sonido.js';
 import { spriteFrente, aImagen, PIE_X, PIE_Y, ALTO_JUGADOR_PX, ANCHO_SPRITE, ALTO_SPRITE } from './sprite.js';
@@ -13,9 +15,14 @@ const PIEL = '#e0ac69';
  * Juega la tanda en `canvas`. `tiradores(lado, ronda)` regresa al jugador que tira; `porteros` =
  * { mio, suyo }; `reflejos` = { mio, suyo }; `uniformes` = [participante, rival].
  * `alTirar(tira, resultado)` suma los puntos; `alTerminar(gano)` al decidirse.
+ * `tres` (opcional) = Three.js ya cargado para verla en 3D; `clima` y `calidad` para la vista 3D.
  */
-export function jugarTanda({ canvas, rnd, tiradores, porteros, reflejos, uniformes, alTirar, alCambio, alTerminar }) {
+export function jugarTanda({ canvas, rnd, tiradores, porteros, reflejos, uniformes, alTirar, alCambio, alTerminar, tres = null, clima, calidad }) {
     const ctx = canvas.getContext('2d');
+    let vista3d = null;
+    if (tres) {
+        try { vista3d = crearPenales3d(canvas, tres, { clima, calidad }); } catch (e) { console.warn('Copa Cantera: penales sin 3D', e); }
+    }
     const tanda = crearTanda();
     let ronda = 0;
     let ancho = 0, alto = 0, dpr = 1;
@@ -30,6 +37,7 @@ export function jugarTanda({ canvas, rnd, tiradores, porteros, reflejos, uniform
         const r = canvas.getBoundingClientRect();
         ancho = r.width; alto = r.height;
         canvas.width = Math.round(ancho * dpr); canvas.height = Math.round(alto * dpr);
+        vista3d?.ajustar();
     }
 
     /** Medidas de la portería en pantalla. */
@@ -39,8 +47,8 @@ export function jugarTanda({ canvas, rnd, tiradores, porteros, reflejos, uniform
         const cx = ancho / 2, base = alto * 0.2 + gh;
         return { gw, gh, cx, base, izq: cx - gw / 2, der: cx + gw / 2, arriba: base - gh, punto: { x: cx, y: alto * 0.9 } };
     }
-    const aPantalla = (g, x, y) => ({ x: g.cx + x * g.gw / 2, y: g.base - y * g.gh });
-    const desdePantalla = (g, px, py) => ({ x: (px - g.cx) / (g.gw / 2), y: (g.base - py) / g.gh });
+    const aPantalla = (g, x, y) => vista3d ? vista3d.aPantalla(x, y) : { x: g.cx + x * g.gw / 2, y: g.base - y * g.gh };
+    const desdePantalla = (g, px, py) => vista3d ? vista3d.desdePantalla(px, py) : { x: (px - g.cx) / (g.gw / 2), y: (g.base - py) / g.gh };
 
     const tira = () => turno(tanda) === 'mio';
 
@@ -209,13 +217,16 @@ export function jugarTanda({ canvas, rnd, tiradores, porteros, reflejos, uniform
         const g = geo();
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.clearRect(0, 0, ancho, alto);
-        dibujarFondo(g);
-        dibujarPorteria(g);
         const tiraYo = est.tiro ? est.tiro.tiraYo : tira();
         const avance = est.tiro ? Math.min(1, est.tiro.t / est.tiro.dura) : 0;
-        dibujarPortero(g, uniformes[tiraYo ? 1 : 0], est.tiro ? est.tiro.lanzamiento : 0, avance);
-        dibujarBalon(g);
-        dibujarTirador(g, uniformes[tiraYo ? 0 : 1], est.tiro ? est.tiro.t : 0);
+        if (vista3d) vista3d.dibujar({ dt, reloj: est.reloj, tiraYo, avance, tiro: est.tiro, uniformes, ronda });
+        else {
+            dibujarFondo(g);
+            dibujarPorteria(g);
+            dibujarPortero(g, uniformes[tiraYo ? 1 : 0], est.tiro ? est.tiro.lanzamiento : 0, avance);
+            dibujarBalon(g);
+            dibujarTirador(g, uniformes[tiraYo ? 0 : 1], est.tiro ? est.tiro.t : 0);
+        }
         dibujarMira(g);
         dibujarMensaje();
     }
@@ -319,6 +330,8 @@ export function jugarTanda({ canvas, rnd, tiradores, porteros, reflejos, uniform
 
     function detener() {
         cancelAnimationFrame(est.raf);
+        vista3d?.destruir();
+        vista3d = null;
         canvas.removeEventListener('pointerdown', alBajar);
         canvas.removeEventListener('pointermove', alMover);
         canvas.removeEventListener('pointerup', alSoltar);

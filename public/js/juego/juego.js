@@ -18,7 +18,9 @@ import {
     cargarTopReto, guardarReto,
 } from './datos.js';
 import { crearControles, TECLAS_J1, TECLAS_J2 } from './controles.js';
-import { iniciarPartida, alternarVoz, vozActiva, configGraficos, siguienteGraficos, configCamara, siguienteCamara, NOMBRES_CAMARA } from './partida.js';
+import { iniciarPartida, alternarVoz, vozActiva, configGraficos, siguienteGraficos, configCamara, siguienteCamara, NOMBRES_CAMARA, configVista, siguienteVista, NOMBRES_VISTA } from './partida.js';
+import { cargarTres, soportaWebGL, tresCargado } from './tres.js';
+import { vistaQueSeUsa } from './vista3d.js';
 import { climaDe, datosClima } from './clima.js';
 import { estadisticasPartido, jugadorDelPartido, RESULTADOS_TIRO, conteoTiros } from './resumenPartido.js';
 import { CLAVE_TORNEO, serializarTorneo, restaurarTorneo } from './guardado.js';
@@ -663,6 +665,7 @@ function pausar(desdeRed = false) {
     $('btn-graficos').querySelector('span').textContent = `Gráficos: ${{ auto: 'automáticos', alta: 'altos', baja: 'ligeros' }[configGraficos()]}`;
     $('btn-musica').querySelector('span').textContent = musicaActiva() ? 'Quitar música y público' : 'Música y público';
     $('btn-camara').querySelector('span').textContent = `Cámara: ${NOMBRES_CAMARA[configCamara()]}`;
+    textoVista();
     $('modal-pausa').hidden = false;
 }
 
@@ -690,6 +693,22 @@ $('btn-camara').addEventListener('click', () => {
     const c = siguienteCamara();
     $('btn-camara').querySelector('span').textContent = `Cámara: ${NOMBRES_CAMARA[c]}`;
     estado.partida?.camara(c);
+});
+/** Texto del botón Vista: la elegida y, si no se puede ver en 3D, por qué. */
+function textoVista() {
+    const b = $('btn-vista');
+    if (!soportaWebGL()) { b.hidden = true; return; }
+    const elegida = configVista();
+    const real = estado.partida?.vistaActual;
+    const extra = elegida === 'tresd' && real === 'clasica' ? ' (cargando…)' : '';
+    b.querySelector('span').textContent = `Vista: ${NOMBRES_VISTA[elegida]}${extra}`;
+}
+// La librería 3D se baja desde que se abre el juego, para que esté lista al primer partido
+if (configVista() === 'tresd') cargarTres();
+$('btn-vista').addEventListener('click', () => {
+    siguienteVista();
+    estado.partida?.vista();
+    textoVista();
 });
 $('btn-musica').addEventListener('click', () => {
     const on = alternarMusica();
@@ -726,6 +745,9 @@ function iniciarPenales(partido) {
         porteros: { mio: t.equipo[0], suyo: rival.jugadores[0] },
         reflejos: { mio: dificultadDe(0).reflejos, suyo: dificultadDe(t.nivel).reflejos },
         uniformes: uniformesContra(t.nivel),
+        // Vista 3D si el jugador la eligió y ya cargó la librería (si no, la de frente en 2D)
+        tres: vistaQueSeUsa(configVista(), !!tresCargado()) === 'tresd' ? tresCargado() : null,
+        clima: partido.clima, calidad: configGraficos() === 'baja' ? 'baja' : 'alta',
         alTirar: (tira, r) => {
             const marcador = partido.puntos;
             if (tira) anotar(marcador, r === 'gol' ? 'penalGol' : 'penalFallado');

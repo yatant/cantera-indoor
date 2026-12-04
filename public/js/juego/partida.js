@@ -2,6 +2,9 @@
 // del gol, sonidos y pausa). Une el motor (motor.js), el dibujo (dibujo.js) y los controles.
 import { crearPartido, paso, DURACION_ORO, factorCamaraLenta } from './motor.js';
 import { crearDibujo, UNIFORMES } from './dibujo.js';
+import { crearDibujo3d } from './dibujo3d.js';
+import { tresCargado, cargarTres } from './tres.js';
+import { OPCIONES_VISTA, NOMBRES_VISTA, vistaQueSeUsa } from './vista3d.js';
 import { ETIQUETAS } from './puntos.js';
 import { PODERES, PODERES_DEFENSA } from './poderes.js';
 import { SUPER, SUPER_LLENO } from './superpoderes.js';
@@ -34,6 +37,26 @@ export function siguienteCamara() {
     try { localStorage.setItem('copaCanteraCamara', camara); } catch { /* sin almacenamiento */ }
     return camara;
 }
+// Vista: 'tresd' (por defecto) o 'clasica' (2D); la 3D solo si el teléfono la soporta
+export { NOMBRES_VISTA };
+let vista = (() => { try { return OPCIONES_VISTA.includes(localStorage.getItem('copaCanteraVista')) ? localStorage.getItem('copaCanteraVista') : 'tresd'; } catch { return 'tresd'; } })();
+export const configVista = () => vista;
+export function siguienteVista() {
+    vista = OPCIONES_VISTA[(OPCIONES_VISTA.indexOf(vista) + 1) % OPCIONES_VISTA.length];
+    try { localStorage.setItem('copaCanteraVista', vista); } catch { /* sin almacenamiento */ }
+    if (vista === 'tresd') cargarTres();
+    return vista;
+}
+
+/** Dibujo del partido según la vista elegida: el 3D si se puede; si no (o si falla), el clásico. */
+function nuevoDibujo(canvas) {
+    const T = tresCargado();
+    if (vistaQueSeUsa(vista, !!T) === 'tresd') {
+        try { return crearDibujo3d(canvas, T); } catch (e) { console.warn('Copa Cantera: sin 3D, se usa la vista clásica', e); }
+    }
+    return crearDibujo(canvas);
+}
+
 /** Segundos finales en los que se avisa y el reloj se pone rojo (en partidos de más de 30 s). */
 export const AVISO_FINAL = 15;
 
@@ -86,17 +109,23 @@ export function iniciarPartida({
 }) {
     const partido = crearPartido({ miEquipo, rival, nivel, semilla, duracion, difRival, formaciones, dosJugadores, clima });
     const canvas = $('cancha');
-    const dibujo = crearDibujo(canvas);
-    dibujo.camara(camara);
     const uniformes = uniformesDados || [UNIFORMES[0], UNIFORMES[Math.max(1, nivel)]];
-    dibujo.estiloBalon(estiloBalon);
-    if (graficos === 'baja') dibujo.calidad('baja');
     const cuadros = [];
     let revisarCalidad = graficos === 'auto';
+    let calidadBaja = graficos === 'baja';
+    let dibujo = null;
+    function prepararDibujo() {
+        dibujo?.destruir?.();
+        dibujo = nuevoDibujo(canvas);
+        dibujo.camara(camara);
+        dibujo.estiloBalon(estiloBalon);
+        if (calidadBaja) dibujo.calidad('baja');
+        dibujo.ajustar();
+        dibujo.centrar(partido);
+    }
+    prepararDibujo();
     iniciarPublico();
     const grabadora = crearGrabadora();
-    dibujo.ajustar();
-    dibujo.centrar(partido);
     controles.reiniciar();
 
     $('hud-suyo').textContent = nombreRival;
@@ -293,6 +322,7 @@ export function iniciarPartida({
             if (cuadros.length > 150) cuadros.shift();
             if (cuadros.length >= 120 && vaLento(cuadros)) {
                 revisarCalidad = false;
+                calidadBaja = true;
                 dibujo.calidad('baja');
                 avisar('Gráficos ligeros<small>para que vaya fluido</small>', 1500);
             }
@@ -357,6 +387,7 @@ export function iniciarPartida({
 
     function detener() {
         cancelAnimationFrame(raf);
+        dibujo?.destruir?.();
         window.removeEventListener('resize', alCambiarTamano);
         canvas.removeEventListener('pointerdown', alTocar);
         clearTimeout(tMensaje);
@@ -372,9 +403,16 @@ export function iniciarPartida({
         partido,
         pausar() { pausado = true; intensidadPublico(0); },
         /** Cambia la calidad de gráficos ya en el partido (desde la pausa). */
-        calidad(c) { revisarCalidad = c === 'auto'; dibujo.calidad(c === 'baja' ? 'baja' : 'alta'); },
+        calidad(c) { revisarCalidad = c === 'auto'; calidadBaja = c === 'baja'; dibujo.calidad(calidadBaja ? 'baja' : 'alta'); },
         /** Cambia la cámara ya en el partido (desde la pausa). */
         camara(c) { dibujo.camara(c); },
+        /** Cambia entre la vista 3D y la clásica ya en el partido (si la 3D aún no carga, cuando llegue). */
+        vista() {
+            prepararDibujo();
+            if (configVista() === 'tresd' && !dibujo.tresd) cargarTres().then(T => { if (T && !terminado && configVista() === 'tresd' && !dibujo.tresd) prepararDibujo(); });
+        },
+        /** Qué vista se está viendo de verdad ('tresd' o 'clasica'). */
+        get vistaActual() { return dibujo.tresd ? 'tresd' : 'clasica'; },
         reanudar() { pausado = false; ultimo = performance.now(); controles.reiniciar(); },
         get pausado() { return pausado; },
         get terminado() { return terminado; },
