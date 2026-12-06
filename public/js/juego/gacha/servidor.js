@@ -1,0 +1,41 @@
+// Juego gacha: llamadas al Worker de Cloudflare (rutas en gacha-worker/src/manejador.js). Cada llamada
+// regresa { ok, status, datos }; sin conexión, status 0. Nunca lanza.
+const LIMITE_MS = 12000;
+
+export function crearServidor(base) {
+    async function pedir(metodo, ruta, cuerpo, token) {
+        const control = new AbortController();
+        const tiempo = setTimeout(() => control.abort(), LIMITE_MS);
+        try {
+            const res = await fetch(base.replace(/\/+$/, '') + ruta, {
+                method: metodo,
+                headers: { ...(cuerpo ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+                body: cuerpo ? JSON.stringify(cuerpo) : undefined,
+                signal: control.signal,
+            });
+            let datos = null;
+            try { datos = await res.json(); } catch { /* sin cuerpo */ }
+            return { ok: res.ok, status: res.status, datos };
+        } catch {
+            return { ok: false, status: 0, datos: null };
+        } finally {
+            clearTimeout(tiempo);
+        }
+    }
+    return {
+        crear: () => pedir('POST', '/cuenta/crear', {}),
+        entrar: (llave, dispositivo) => pedir('POST', '/cuenta/entrar', { llave, dispositivo }),
+        usuario: (token) => pedir('GET', '/usuario', null, token),
+        sync: (token, version, datos) => pedir('POST', '/sync', { version, datos }, token),
+        cambiarLlave: (token) => pedir('POST', '/cuenta/cambiar-llave', {}, token),
+    };
+}
+
+/** Mensaje en español para un error del servidor. */
+export function mensajeError(r) {
+    if (!r || r.status === 0) return 'Sin conexión. Revisa tu internet e inténtalo otra vez.';
+    if (r.status === 404 && r.datos?.error === 'Llave no válida') return 'Llave no válida.';
+    if (r.status === 429) return r.datos?.error || 'Demasiados intentos; espera un rato.';
+    if (r.status >= 500) return 'El servidor no responde ahorita. Inténtalo más tarde.';
+    return r.datos?.error || 'Algo salió mal. Inténtalo otra vez.';
+}

@@ -54,6 +54,14 @@
     {
       "name": "emuladores-en-marcha",
       "url": "http://localhost:5050"
+    },
+    {
+      "name": "gacha-local",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "gacha-worker/servidor-local.mjs"
+      ],
+      "port": 8787
     }
   ]
 }

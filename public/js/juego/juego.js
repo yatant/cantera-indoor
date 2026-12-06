@@ -5,8 +5,9 @@
 // y goleadores), el top 10 solo al verlo (2 minutos en caché) y los goles se escriben al terminar.
 import {
     calcularEstadisticas, armarRivales, ordenarConPortero, mediaEquipo, leyendas, POR_EQUIPO, NIVELES,
-    RIVALES, dificultadDe, DIFICULTAD,
+    RIVALES, dificultadDe, DIFICULTAD, mediaDe,
 } from './estadisticas.js';
+import { crearGacha } from './gacha/pantallas.js';
 import {
     puntuarPartido, totalTorneo, entraEnTop, lugarEnTop, limpiarNombreJugador, anotar,
     ETIQUETAS, PUNTOS, FINAL, PUNTOS_MAXIMOS, puntosMaximos, golesDeMarcadores,
@@ -64,6 +65,7 @@ const chipPoder = (clave, lista = PODERES) => {
 
 const estado = {
     jugadores: [],        // con estadísticas de juego
+    base: { jugadores: [], crudos: [] },   // sin el bonus de «más elegidos»: catálogo del juego gacha
     elecciones: {},       // { id: veces }
     goleadores: {},       // { id: goles en la Copa }
     leyendasIds: new Set(),
@@ -90,6 +92,7 @@ const borrarLocal = (clave) => { try { localStorage.removeItem(clave); } catch {
 
 /** Guarda el torneo para seguirlo después (`nivel` = el siguiente partido por jugar). */
 function guardarTorneo(t, nivel = t.nivel, enJuego = null) {
+    if (t.gacha) return;   // la Copa del gacha da sus premios al terminar cada partido; no se continúa
     escribirLocal(CLAVE_TORNEO, JSON.stringify(serializarTorneo({ ...t, nivel }, Date.now(), enJuego)));
 }
 const leerJSON = (clave, defecto) => { try { return JSON.parse(leerLocal(clave) || 'null') ?? defecto; } catch { return defecto; } };
@@ -182,6 +185,7 @@ function ir(pantalla) {
     if (pantalla === 'vestidor') pintarVestidor();
     if (pantalla === 'estadisticas') pintarEstadisticas();
     if (pantalla === 'amigo') pintarAmigo();
+    if (pantalla.startsWith('gacha')) gacha.alEntrar(pantalla);
     // Música en los menús; en el partido suena el público
     if (pantalla === 'partido' || pantalla === 'penales') detenerMusica(); else iniciarMusica();
 }
@@ -221,7 +225,8 @@ async function cargar() {
     try {
         const [{ jugadores: crudos, deServidor }, elecciones, goleadores] = await Promise.all([cargarJugadores(), cargarElecciones(), cargarGoleadores()]);
         // Los más elegidos suben de nivel y de estadísticas (progreso.js; sale de juego/elecciones, ya leído)
-        estado.jugadores = aplicarProgreso(calcularEstadisticas(crudos), elecciones);
+        estado.base = { jugadores: calcularEstadisticas(crudos), crudos };
+        estado.jugadores = aplicarProgreso(estado.base.jugadores, elecciones);
         estado.elecciones = elecciones;
         estado.goleadores = goleadores;
         estado.leyendasIds = new Set(leyendas(estado.jugadores).map(j => j.id));
@@ -595,7 +600,8 @@ $('formaciones').addEventListener('click', (e) => {
     const b = e.target.closest('[data-formacion]');
     if (!b) return;
     estado.formacion = b.dataset.formacion;
-    escribirLocal('copaCanteraFormacion', estado.formacion);
+    if (estado.torneo?.gacha) estado.torneo.gacha.alFormacion(estado.formacion);
+    else escribirLocal('copaCanteraFormacion', estado.formacion);
     sonar('boton');
     document.querySelectorAll('[data-formacion]').forEach(o => o.classList.toggle('on', o === b));
 });
@@ -641,7 +647,7 @@ function jugarPartido() {
         alTerminar: (partido) => {
             clearInterval(avance);
             estado.partida = null;
-            guardarEnHistorial(partido);
+            if (!t.gacha) guardarEnHistorial(partido);
             guardarTorneo(t, t.nivel, { tiempo: 999, goles: partido.goles });   // en penales también cuenta
             if (partido.resultado.empate) iniciarPenales(partido);
             else cerrarPartido(partido, false);
@@ -778,10 +784,15 @@ function cerrarPartido(partido, ganoPenales) {
     const p = puntuarPartido(partido.puntos, { golesFavor: gf, golesContra: gc, ganoPenales }, t.nivel);
     p.marcador = `${gf}-${gc}`;
     t.partidos.push(p);
-    // Los goles se juntan y se mandan a Firestore al terminar el torneo; el torneo se guarda para seguir
-    juntarGoles(partido.golesPor);
-    if (p.gano && t.nivel < NIVELES) guardarTorneo(t, t.nivel + 1); else borrarTorneo();
-    setTimeout(() => revisarLogros(estado.resumenPartido, { golesFavor: gf, golesContra: gc, ganoPenales }), 900);
+    if (t.gacha) {
+        // Juego gacha: nada va a Firestore ni toca el torneo guardado; XP y monedas se guardan en la cuenta
+        p.premiosGacha = t.gacha.alPartido({ gano: p.gano, nivel: t.nivel, golesFavor: gf, golesPor: partido.golesPor || {}, campeon: p.gano && t.nivel === NIVELES });
+    } else {
+        // Los goles se juntan y se mandan a Firestore al terminar el torneo; el torneo se guarda para seguir
+        juntarGoles(partido.golesPor);
+        if (p.gano && t.nivel < NIVELES) guardarTorneo(t, t.nivel + 1); else borrarTorneo();
+        setTimeout(() => revisarLogros(estado.resumenPartido, { golesFavor: gf, golesContra: gc, ganoPenales }), 900);
+    }
     const rival = t.rivales[t.nivel - 1];
     salirPantallaCompleta();
     if (p.gano && t.nivel === NIVELES) {
@@ -812,6 +823,8 @@ function mostrarResultado(p, partido, ganoPenales) {
     $('res-total').textContent = fmt(p.total);
     $('res-acumulado').textContent = fmt(totalTorneo(t.partidos, false));
     pintarResumenPartido($('res-resumen'), partido, ['Tú', rival.nombre]);
+    $('res-gacha').hidden = !p.premiosGacha;
+    $('res-gacha').innerHTML = p.premiosGacha || '';
     const sigue = p.gano && t.nivel < NIVELES;
     const btn = $('btn-continuar');
     btn.innerHTML = sigue
@@ -892,6 +905,12 @@ async function terminarTorneo(campeon, abandono = false) {
     const t = estado.torneo;
     if (!t) return ir('inicio');
     salirPantallaCompleta();
+    if (t.gacha) {
+        clearInterval(avance);
+        estado.torneo = null;
+        estado.formacion = null;   // el torneo vuelve a usar la formación que tenía guardada
+        return t.gacha.alTerminar({ campeon, abandono });
+    }
     const ganados = t.partidos.filter(p => p.gano).length;
     const marcadores = t.partidos.map(p => p.marcador);
     const golesTorneo = golesDeMarcadores(marcadores);
@@ -1558,6 +1577,35 @@ function terminarRed(partido, aviso = '') {
     pintarResumenPartido($('dos-resumen'), partido, ['Tú', r?.nombreAmigo || 'Amigo'], r?.rol === 'invitado');
     $('modal-dos').hidden = false;
     sonar(a >= b ? 'victoria' : 'derrota');
+}
+
+// ---------------------------------------------------------------- Juego gacha (gacha/pantallas.js)
+// La Copa del gacha usa el mismo flujo del torneo (llaves, previa, partido, penales y resultado) con
+// `torneo.gacha`: tu equipo sale de tu cuenta, los rivales del catálogo guardado en el teléfono, y no se
+// escribe nada en Firestore (ni elecciones, ni goles, ni top 10) ni se toca el torneo guardado.
+
+function empezarCopaGacha({ equipo, formacion, catalogo, alPartido, alTerminar, alFormacion }) {
+    activarSonido();
+    const semilla = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
+    const ids = equipo.map(j => j.id);
+    estado.formacion = formacion;
+    estado.torneo = {
+        equipo, semilla, nivel: 1, partidos: [],
+        rivales: armarRivales(catalogo, ids, semilla),
+        gacha: { alPartido, alTerminar, alFormacion },
+    };
+    antesDelPartido();
+}
+
+const gacha = crearGacha({
+    $, esc, fmt, ir, sonar, toast, corto, mediaDe,
+    base: () => estado.base,
+    empezarCopa: empezarCopaGacha,
+});
+// Con el Worker conectado se abre primero la pantalla de entrada (Torneo actual / Juego gacha)
+if (gacha.disponible) {
+    $('btn-gacha-desde-inicio').hidden = false;
+    ir('entrada');
 }
 
 // Solo en localhost: acceso al estado desde la consola para probar (p. ej. llenar la barra del súper).

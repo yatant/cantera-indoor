@@ -1,0 +1,13 @@
+# Worker del juego gacha de la Copa Cantera (ver gacha-worker/README.md).
+name = "copa-gacha"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+ORIGENES = "https://cantera-indoor.web.app,https://cantera-indoor.firebaseapp.com"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "copa-gacha"
+database_id = "6fa9db04-6195-49e8-8346-9aebcd5c25e3"
+migrations_dir = "migrations"

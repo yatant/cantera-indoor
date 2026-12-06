@@ -429,3 +429,43 @@ input { font: inherit; }
 .mapa-tiros .leyenda i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--c); margin-right: 5px; vertical-align: -1px; }
 #modal-dos .caja { width: min(460px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; }
 .dos-jugadores .hud-racha, .en-linea .hud-racha { margin-left: auto; }
+
+/* ======================== Juego gacha (gacha/pantallas.js) ======================== */
+.btn.gacha { border-color: #a855f7; color: #d8b4fe; }
+.btn.grande.gacha { background: linear-gradient(135deg, #7c3aed, #a855f7); border-color: #a855f7; color: #fff; }
+.gacha-centro { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 8px; }
+.gacha-centro .botones { align-items: stretch; }
+.gacha-h2 { font-family: var(--display); font-style: italic; text-transform: uppercase; font-size: 30px; margin: 0; }
+.gacha-form { width: min(360px, 100%); grid-template-columns: 1fr; border-color: #a855f7; }
+.gacha-llave-input, .gacha-input { height: 52px; border-radius: 12px; border: 1px solid var(--borde); background: var(--fondo); color: var(--texto); padding: 0 12px; outline: none; width: 100%; }
+.gacha-llave-input { text-align: center; font-family: var(--display); font-size: 28px; letter-spacing: .18em; text-transform: uppercase; }
+.gacha-llave-input:focus, .gacha-input:focus { border-color: #a855f7; }
+.gacha-llave { font-family: var(--display); font-weight: 900; font-size: clamp(40px, 11vw, 64px); letter-spacing: .14em; margin: 4px 0 8px; color: #d8b4fe; user-select: all; }
+.gacha-llave.chica { font-size: 32px; margin: 0 0 8px; }
+.gacha-barras { grid-template-columns: repeat(5, 1fr); }
+.gacha-cuenta { background: var(--panel); border: 1px solid var(--borde); border-radius: 16px; padding: 12px 14px; display: grid; gap: 6px; margin-bottom: 12px; }
+.gacha-cuenta > div:first-child { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 18px; }
+.gacha-nivel { font-family: var(--display); font-weight: 800; font-style: italic; color: #d8b4fe; font-size: 22px; }
+.gacha-barra { display: block; height: 6px; border-radius: 3px; background: var(--panel-2); overflow: hidden; }
+.gacha-barra::before { content: ''; display: block; height: 100%; width: var(--v, 0%); background: linear-gradient(90deg, #7c3aed, #a855f7); }
+.gacha-recursos { display: flex; gap: 16px; flex-wrap: wrap; color: var(--texto-2); font-size: 14px; }
+.gacha-recursos i { color: var(--oro); }
+.gacha-jugar { width: 100%; }
+.gacha-equipo { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; }
+.gacha-jugador { display: grid; grid-template-columns: 44px 1fr auto; gap: 10px; align-items: center; background: var(--panel); border: 1px solid var(--borde); border-radius: 14px; padding: 8px 12px; }
+.gacha-jugador b { display: block; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gacha-jugador small { display: block; color: var(--texto-3); font-size: 12px; margin-bottom: 4px; }
+.gacha-jugador strong { font-family: var(--display); font-size: 22px; color: var(--oro); }
+.gacha-cat { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font-family: var(--display); font-weight: 900; font-size: 18px; background: var(--panel-2); color: var(--texto-2); }
+.gacha-cat.cat-B { background: #14532d; color: #86efac; }
+.gacha-cat.cat-A { background: #1e3a8a; color: #93c5fd; }
+.gacha-cat.cat-S { background: #581c87; color: #e9d5ff; }
+.gacha-cat.cat-SR, .gacha-cat.cat-SSR { background: linear-gradient(135deg, #f59e0b, #b45309); color: #fff; }
+.gacha-cat.cat-UR, .gacha-cat.cat-SP { background: linear-gradient(135deg, #ef4444, #7c3aed); color: #fff; }
+.gacha-perfil-btn { margin-left: auto; }
+.gacha-perfil { display: flex; flex-direction: column; gap: 6px; max-width: 480px; }
+.gacha-perfil .botones { width: 100%; }
+.premios-gacha { margin: 0 0 10px; }
+.premios-gacha h3 { margin: 6px 0; font-family: var(--display); font-style: italic; text-transform: uppercase; color: #d8b4fe; font-size: 18px; }
+.premios-gacha .desglose { border-color: #7c3aed; }
+#p-gacha-fin .desglose { margin: 12px 0; }

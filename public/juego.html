@@ -68,6 +68,7 @@
     <button class="btn fantasma" id="btn-reintentar" hidden><i class="fa-solid fa-rotate-right"></i> Reintentar</button>
     <div class="botones">
       <button class="btn grande primario" id="btn-jugar" disabled><i class="fa-solid fa-futbol"></i> Jugar</button>
+      <button class="btn gacha" id="btn-gacha-desde-inicio" hidden><i class="fa-solid fa-dice"></i> Juego gacha</button>
       <button class="btn reto" data-ir="reto"><i class="fa-solid fa-calendar-day"></i> Reto del día</button>
       <button class="btn" data-ir="top"><i class="fa-solid fa-ranking-star"></i> Mejores 10</button>
       <button class="btn" data-ir="estadisticas"><i class="fa-solid fa-chart-column"></i> Estadísticas</button>
@@ -79,6 +80,136 @@
       <a class="btn fantasma" href="/"><i class="fa-solid fa-arrow-left"></i> Volver a la web</a>
     </div>
     <button class="icono musica-inicio" id="btn-musica-inicio" aria-label="Música y público"><i class="fa-solid fa-music"></i></button>
+  </div>
+</section>
+
+<!-- =========================== ENTRADA (solo si el juego gacha está conectado) =========================== -->
+<section id="p-entrada" class="pantalla">
+  <div class="inicio">
+    <img class="logo" src="/icons/logo.svg" alt="La Cantera Indoor" width="96" height="96">
+    <h1 class="titulo">Copa <span>Cantera</span></h1>
+    <p class="sub">¿Cómo quieres jugar?</p>
+    <div class="botones">
+      <button class="btn grande primario" data-ir="inicio"><i class="fa-solid fa-trophy"></i> Torneo actual</button>
+      <button class="btn grande gacha" id="btn-entrar-gacha"><i class="fa-solid fa-dice"></i> Juego gacha</button>
+      <p class="nota">Juego gacha: tu propio equipo de 6 que sube de nivel con cada partido. Tu progreso se guarda con una llave de acceso.</p>
+      <a class="btn fantasma" href="/"><i class="fa-solid fa-arrow-left"></i> Volver a la web</a>
+    </div>
+  </div>
+</section>
+
+<!-- =========================== GACHA: LLAVE DE ACCESO =========================== -->
+<section id="p-gacha-llave" class="pantalla">
+  <header class="barra">
+    <button class="icono" data-ir="entrada" aria-label="Volver"><i class="fa-solid fa-arrow-left"></i></button>
+    <div class="barra-titulo">Juego gacha</div>
+  </header>
+  <div class="contenido gacha-centro">
+    <div id="gacha-pregunta" class="botones">
+      <h2 class="gacha-h2">¿Ya tienes llave de acceso?</h2>
+      <p class="sub">La llave son 10 letras y números. Con ella juegas con tu mismo equipo en cualquier teléfono.</p>
+      <button class="btn grande primario" id="btn-gacha-si"><i class="fa-solid fa-key"></i> Sí, tengo llave</button>
+      <button class="btn grande" id="btn-gacha-no"><i class="fa-solid fa-user-plus"></i> No, crear cuenta</button>
+    </div>
+    <form id="form-gacha-llave" class="form-nombre gacha-form" hidden>
+      <h2 class="gacha-h2">Escribe tu llave</h2>
+      <input id="input-gacha-llave" class="gacha-llave-input" maxlength="10" placeholder="KXRTM48217" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" aria-label="Llave de acceso" required>
+      <button class="btn primario" id="btn-gacha-entrar" type="submit"><i class="fa-solid fa-right-to-bracket"></i> Entrar</button>
+    </form>
+    <p id="gacha-llave-estado" class="estado" role="status"></p>
+  </div>
+</section>
+
+<!-- =========================== GACHA: CUENTA NUEVA =========================== -->
+<section id="p-gacha-nueva" class="pantalla">
+  <div class="contenido gacha-centro">
+    <p class="nivel">Tu llave de acceso</p>
+    <p class="gacha-llave" id="gacha-nueva-llave"></p>
+    <p class="sub"><b>Guarda tu llave:</b> la necesitas para jugar en otro teléfono. Si la pierdes, no se puede recuperar tu progreso.</p>
+    <div class="botones">
+      <button class="btn" id="btn-gacha-copiar-nueva"><i class="fa-solid fa-copy"></i> Copiar</button>
+      <button class="btn grande primario" id="btn-gacha-guardada"><i class="fa-solid fa-check"></i> Ya la guardé</button>
+    </div>
+    <p id="gacha-nueva-estado" class="estado" role="status"></p>
+  </div>
+</section>
+
+<!-- =========================== GACHA: EQUIPO INICIAL =========================== -->
+<section id="p-gacha-elegir" class="pantalla">
+  <header class="barra">
+    <div class="barra-titulo">Tu equipo inicial <small id="gacha-contador">0 de 6</small></div>
+  </header>
+  <div class="filtros">
+    <label class="buscar"><i class="fa-solid fa-magnifying-glass"></i><input id="gacha-buscar" type="search" placeholder="Buscar jugador" autocomplete="off"></label>
+  </div>
+  <div id="gacha-lista" class="lista"></div>
+  <footer class="elegidos-barra">
+    <div id="gacha-elegidos" class="elegidos"></div>
+    <p class="nota">Empiezan en categoría C, nivel 1 y 1★. Toca <i class="fa-solid fa-hand"></i> para el portero.</p>
+    <button id="btn-gacha-confirmar" class="btn primario" disabled>Confirmar equipo <i class="fa-solid fa-arrow-right"></i></button>
+  </footer>
+</section>
+
+<!-- =========================== GACHA: MENÚ =========================== -->
+<section id="p-gacha-menu" class="pantalla">
+  <header class="barra">
+    <button class="icono" data-ir="entrada" aria-label="Volver"><i class="fa-solid fa-arrow-left"></i></button>
+    <div class="barra-titulo">Juego gacha</div>
+    <button class="icono gacha-perfil-btn" data-ir="gacha-perfil" aria-label="Perfil"><i class="fa-solid fa-user"></i></button>
+  </header>
+  <div class="contenido">
+    <div class="gacha-cuenta">
+      <div><b id="gacha-nombre"></b><span id="gacha-nivel" class="gacha-nivel"></span></div>
+      <i class="gacha-barra" id="gacha-xp"></i>
+      <small class="nota" id="gacha-xp-texto"></small>
+      <div class="gacha-recursos"><span><i class="fa-solid fa-coins"></i> <b id="gacha-monedas">0</b> monedas</span><span><i class="fa-solid fa-bolt"></i> Poder <b id="gacha-poder">0</b></span></div>
+    </div>
+    <button class="btn grande primario gacha-jugar" id="btn-gacha-copa"><i class="fa-solid fa-trophy"></i> Jugar la Copa</button>
+    <h3 class="titulo-top">Tu equipo</h3>
+    <ol class="gacha-equipo" id="gacha-equipo"></ol>
+    <p class="nota" id="gacha-nube"></p>
+  </div>
+</section>
+
+<!-- =========================== GACHA: PERFIL =========================== -->
+<section id="p-gacha-perfil" class="pantalla">
+  <header class="barra">
+    <button class="icono" data-ir="gacha-menu" aria-label="Volver"><i class="fa-solid fa-arrow-left"></i></button>
+    <div class="barra-titulo">Perfil</div>
+  </header>
+  <div class="contenido gacha-perfil">
+    <label class="nota" for="input-gacha-nombre">Tu nombre</label>
+    <input id="input-gacha-nombre" class="gacha-input" maxlength="20" placeholder="Tu nombre o apodo" autocomplete="nickname">
+    <h3 class="titulo-top">Llave de acceso</h3>
+    <p class="gacha-llave chica" id="gacha-perfil-llave"></p>
+    <div class="botones fila">
+      <button class="btn" id="btn-gacha-ver-llave"></button>
+      <button class="btn" id="btn-gacha-copiar-llave"><i class="fa-solid fa-copy"></i> Copiar</button>
+    </div>
+    <p id="gacha-perfil-estado" class="estado" role="status"></p>
+    <h3 class="titulo-top">Nube</h3>
+    <p class="nota" id="gacha-nube-perfil"></p>
+    <div class="botones">
+      <button class="btn" id="btn-gacha-subir"><i class="fa-solid fa-cloud-arrow-up"></i> Guardar en la nube</button>
+      <small class="nota" id="gacha-subir-nota"></small>
+      <button class="btn" id="btn-gacha-bajar" hidden><i class="fa-solid fa-cloud-arrow-down"></i> Usar lo de la nube</button>
+      <button class="btn fantasma" id="btn-gacha-nueva-llave"><i class="fa-solid fa-rotate"></i> Generar nueva llave</button>
+      <button class="btn fantasma" id="btn-gacha-salir"><i class="fa-solid fa-right-from-bracket"></i> Salir en este teléfono</button>
+    </div>
+  </div>
+</section>
+
+<!-- =========================== GACHA: FIN DE LA COPA =========================== -->
+<section id="p-gacha-fin" class="pantalla">
+  <div class="fin">
+    <div class="trofeo" id="gacha-fin-icono"><i class="fa-solid fa-trophy"></i></div>
+    <h2 id="gacha-fin-titulo"></h2>
+    <p id="gacha-fin-detalle" class="sub"></p>
+    <ul class="desglose" id="gacha-fin-premios"></ul>
+    <div class="botones fila">
+      <button class="btn" data-ir="gacha-menu"><i class="fa-solid fa-house"></i> Menú del gacha</button>
+      <button class="btn primario" id="btn-gacha-otra"><i class="fa-solid fa-rotate-right"></i> Jugar otra vez</button>
+    </div>
   </div>
 </section>
 
@@ -218,6 +349,7 @@
     <ul class="desglose" id="res-desglose"></ul>
     <div class="res-total">Partido <b id="res-total"></b></div>
     <div class="res-acumulado">Torneo <b id="res-acumulado"></b></div>
+    <div class="premios-gacha" id="res-gacha" hidden></div>
     <div class="resumen-partido" id="res-resumen" hidden></div>
     <button class="btn grande primario" id="btn-continuar"></button>
   </div>
@@ -491,6 +623,27 @@
     <div class="resumen-partido" id="dos-resumen" hidden></div>
     <button class="btn primario" id="btn-revancha"><i class="fa-solid fa-rotate-right"></i> Revancha</button>
     <button class="btn fantasma" id="btn-dos-menu"><i class="fa-solid fa-house"></i> Menú</button>
+  </div>
+</div>
+
+<!-- Juego gacha: conflicto con otro teléfono -->
+<div class="modal" id="modal-gacha-conflicto" hidden>
+  <div class="caja">
+    <h2>Hay progreso en otro teléfono</h2>
+    <p class="sub" id="gacha-conflicto-detalle"></p>
+    <p class="nota">Elige con cuál te quedas. El otro se pierde.</p>
+    <button class="btn primario" id="btn-gacha-usar-nube"><i class="fa-solid fa-cloud"></i> Usar el de la nube</button>
+    <button class="btn" id="btn-gacha-usar-local"><i class="fa-solid fa-mobile-screen-button"></i> Quedarme con el de este teléfono</button>
+  </div>
+</div>
+
+<!-- Juego gacha: confirmar -->
+<div class="modal" id="modal-gacha-confirmar" hidden>
+  <div class="caja">
+    <h2 id="gacha-confirmar-titulo"></h2>
+    <p class="sub" id="gacha-confirmar-texto"></p>
+    <button class="btn primario" id="btn-gacha-confirmar-si"></button>
+    <button class="btn fantasma" id="btn-gacha-confirmar-no">Cancelar</button>
   </div>
 </div>
 
