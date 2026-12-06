@@ -50,7 +50,7 @@ export function siguienteVista() {
 }
 
 /** Dibujo del partido según la vista elegida: el 3D si se puede; si no (o si falla), el clásico. */
-function nuevoDibujo(canvas) {
+export function nuevoDibujo(canvas) {
     const T = tresCargado();
     if (vistaQueSeUsa(vista, !!T) === 'tresd') {
         try { return crearDibujo3d(canvas, T); } catch (e) { console.warn('Copa Cantera: sin 3D, se usa la vista clásica', e); }

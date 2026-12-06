@@ -1,332 +1,566 @@
-// Juego gacha: pantalla del partido por turnos (p-gacha-turnos). Dibuja la cancha completa en un canvas
-// (tu equipo a la izquierda, el rival a la derecha, cada uno en su mitad), los botones de la acción del
-// turno y anima el balón de un lado a otro. Las reglas están en turnos.js; el torneo no usa esta pantalla.
+// Juego gacha: partido por turnos en la pantalla de partido de siempre (p-partido). Usa el mismo dibujo
+// del juego (dibujo.js o dibujo3d.js: jugadores, estadio, balón y efectos), el mismo marcador y los mismos
+// botones; solo la cámara se queda fija mostrando la cancha completa, con cada equipo en su mitad.
+// Las reglas están en turnos.js; el torneo no usa este archivo.
 import {
     CANCHA, TURNOS, DEFENSAS, crearPartidoTurnos, accionesDisponibles, elegirDefensa, jugar, defensaIa, accionIa,
     resultadoTurnos, posesionesTotales,
 } from './turnos.js';
 import { ENERGIA, FURIA } from './combate.js';
+import { crearPartido } from '../motor.js';
+import { LARGO, ANCHO, sentido } from '../cancha.js';
+import { nuevoDibujo, configGraficos, configVista, VELOCIDADES, siguienteVelocidad } from '../partida.js';
+import { cargarTres } from '../tres.js';
+import { SUPER } from '../superpoderes.js';
+import { sonar, vibrar, iniciarPublico, intensidadPublico, festejoPublico, detenerPublico } from '../sonido.js';
 
-const VELOCIDADES = [1, 2, 3];
-const espera = (ms) => new Promise(r => setTimeout(r, ms));
+const $ = (id) => document.getElementById(id);
+const leerLocal = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
+const guardarLocal = (k, v) => { try { localStorage.setItem(k, String(v)); } catch { /* sin almacenamiento */ } };
+/** Nombre corto para los botones de pase: «Juan P.» (o «Refuerzo 3»). */
+const corto = (n) => {
+    const [a = '', b = ''] = String(n || '').trim().split(/\s+/);
+    return (b ? `${a.slice(0, 10)} ${/^\d+$/.test(b) ? b : `${b[0]}.`}` : a.slice(0, 12));
+};
+const limitar = (v, a, b) => Math.max(a, Math.min(b, v));
+
+/** Punto de turnos.js (x a lo largo, tu equipo a la izquierda) → punto de la cancha del dibujo. */
+export function aCancha(t) {
+    return { x: ANCHO * t.y / CANCHA.ancho, y: LARGO * (1 - t.x / CANCHA.largo) };
+}
 
 /**
- * Empieza un partido por turnos. `mios` y `rivales`: jugadores del partido (el primero es el portero).
- * `colores` = [tuyo, rival] ({ camisa, numero, portero }). `alTerminar(partido)` recibe lo que pide
- * cerrarPartido; `alAbandonar()` cuando el jugador sale.
+ * Empieza un partido por turnos. `mios`: tus jugadores (el primero es el portero); `rival`: el rival
+ * del torneo ({ nombre, jugadores }). `uniformes`, `estiloBalon` y `clima`: los mismos del partido de
+ * siempre. `alTerminar(resultado)` recibe lo que pide cerrarPartido. Regresa lo mismo que
+ * iniciarPartida (pausar, reanudar, detener…), así la pausa del juego funciona igual.
  */
-export function iniciarPartidoTurnos({ $, esc, sonar = () => {}, mios, rivales, nombreRival, formacion, semilla, energiaInicial, nivelCuenta, nivel, colores, alTerminar, alAbandonar }) {
-    const p = crearPartidoTurnos({ mios, rivales, formacion, semilla, energiaInicial, nivelCuenta, nivel });
-    const canvas = $('gt-cancha'), ctx2d = canvas.getContext('2d');
-    const estado = { auto: false, vel: 0, ocupado: false, balon: null, flash: null, terminado: false, eligePase: false };
-    const bal = { x: 0, y: 0 };
-    let escala = 1, ox = 0, oy = 0, cuadro = 0;
-    $('gt-nombre-rival').textContent = nombreRival;
-    $('gt-auto').classList.remove('activo');
-    $('gt-vel').textContent = 'x1';
+export function iniciarPartidoTurnos({ esc, mios, rival, formacion, semilla, energiaInicial, nivelCuenta, nivel, uniformes, estiloBalon = null, clima = 'despejado', alTerminar }) {
+    const p = crearPartidoTurnos({ mios, rivales: rival.jugadores, formacion, semilla, energiaInicial, nivelCuenta, nivel });
+    // Partido del motor solo para dibujar: no se corre; sus jugadores y su balón se ponen desde `p`
+    const vista = crearPartido({ miEquipo: mios, rival, nivel, semilla, duracion: 999, formaciones: [formacion], clima, gacha: { energiaInicial, nivelCuenta } });
+    vista.fase = 'juego';
+    vista.humanos = [true, false];
+    const n0 = mios.length;
+    const fig = (j) => vista.jugadores[j.eq === 0 ? j.i : n0 + j.i];
+    const portador = () => p.equipos[p.eq][p.portador];
 
-    // ------------------------------------------------------------ Dibujo
+    const pantalla = $('p-partido'), canvas = $('cancha');
+    const goles = $('hud-goles'), reloj = $('hud-reloj'), puntos = $('hud-puntos'), racha = $('hud-racha');
+    const mensaje = $('mensaje'), narrador = $('narrador');
+    const botonA = $('boton-a'), botonB = $('boton-b'), botonC = $('boton-c'), botonD = $('boton-d');
+    const etiquetaA = $('etiqueta-a'), etiquetaB = $('etiqueta-b'), etiquetaC = botonC.querySelector('span'), iconoSuper = $('icono-super');
+    const panelJugadas = $('jugadas-gacha'), botonesJugada = [...panelJugadas.querySelectorAll('[data-jugada]')];
+    const panelPases = $('pases-turnos');
+    const hudEnergia = $('hud-energia'), energiaMia = $('energia-mia'), energiaSuya = $('energia-suya'), barraEnergia = $('energia-barra');
+    const controlGacha = $('control-gacha'), btnAuto = $('btn-auto'), btnVel = $('btn-velocidad');
 
-    function ajustar() {
-        const caja = canvas.parentElement.getBoundingClientRect();
-        const dpr = Math.min(2, devicePixelRatio || 1);
-        const w = Math.max(200, caja.width), h = Math.max(120, caja.height);
-        canvas.width = w * dpr; canvas.height = h * dpr;
-        canvas.style.width = `${w}px`; canvas.style.height = `${h}px`;
-        // La cancha completa cabe entera (con margen para las porterías)
-        escala = Math.min((w - 24) / (CANCHA.largo + 2), (h - 16) / CANCHA.ancho) * dpr;
-        ox = (w * dpr - CANCHA.largo * escala) / 2; oy = (h * dpr - CANCHA.ancho * escala) / 2;
+    const estado = { auto: false, velocidad: 1, ocupado: false, terminado: false, pausado: false, eligePase: false };
+    let dibujo = null, raf = 0, ultimo = performance.now(), t = 0, primero = true;
+    let vuelo = null;            // { de, a, t0, dur, arco, tipo } del balón en el aire
+    const pendientes = [];       // esperas en tiempo de juego (se detienen en la pausa y van más rápido con x2…)
+    const esperar = (seg) => new Promise(r => pendientes.push({ hasta: t + seg, r }));
+
+    // ------------------------------------------------------------ Dibujo (el de siempre)
+
+    function prepararDibujo() {
+        dibujo?.destruir?.();
+        dibujo = nuevoDibujo(canvas);
+        dibujo.completa(true);
+        dibujo.estiloBalon(estiloBalon);
+        if (configGraficos() === 'baja') dibujo.calidad('baja');
+        dibujo.ajustar();
+        dibujo.centrar(vista);
     }
-    const X = (x) => ox + x * escala, Y = (y) => oy + y * escala;
 
-    function dibujarCancha() {
-        const c = ctx2d, L = CANCHA.largo, A = CANCHA.ancho;
-        c.fillStyle = '#0b3d1f'; c.fillRect(0, 0, canvas.width, canvas.height);
-        for (let k = 0; k < 10; k++) { c.fillStyle = k % 2 ? '#15803d' : '#16a34a'; c.fillRect(X(k * L / 10), Y(0), escala * L / 10 + 1, escala * A); }
-        // Las mitades se tiñen un poco con el color de cada equipo
-        c.fillStyle = `${colores[0].camisa}22`; c.fillRect(X(0), Y(0), escala * L / 2, escala * A);
-        c.fillStyle = `${colores[1].camisa}22`; c.fillRect(X(L / 2), Y(0), escala * L / 2, escala * A);
-        c.strokeStyle = '#ffffffcc'; c.lineWidth = Math.max(1.5, escala * 0.12);
-        c.strokeRect(X(0), Y(0), escala * L, escala * A);
-        c.beginPath(); c.moveTo(X(L / 2), Y(0)); c.lineTo(X(L / 2), Y(A)); c.stroke();
-        c.beginPath(); c.arc(X(L / 2), Y(A / 2), escala * 3, 0, Math.PI * 2); c.stroke();
-        for (const lado of [0, 1]) {
-            const x0 = lado ? L - 5 : 0;
-            c.strokeRect(X(x0), Y(A / 2 - 5), escala * 5, escala * 10);
-            // Portería
-            c.fillStyle = '#ffffffdd';
-            c.fillRect(lado ? X(L) : X(-1), Y(A / 2 - 2.5), escala, escala * 5);
+    /** A dónde va cada jugador: su lugar de turnos.js, un poco adelante si ataca, sin salir de su mitad. */
+    function meta(j) {
+        const c = aCancha(j);
+        if (j.portero || j.lesionado) return c;
+        const ataca = !p.fin && j.eq === p.eq;
+        let paso = ataca ? 1.6 : 0;
+        if (!ataca && p.defensa === 'presion') paso = 1.4;
+        if (!ataca && p.defensa === 'bloque') paso = -1.8;
+        const mitad = LARGO / 2;
+        const y = c.y + sentido(j.eq) * paso;
+        return { x: c.x, y: j.eq === 0 ? Math.max(mitad + 0.9, y) : Math.min(mitad - 0.9, y) };
+    }
+
+    function moverJugadores(dt) {
+        const b = vista.balon;
+        const conBalon = vuelo ? null : portador();
+        for (const eq of p.equipos) for (const j of eq) {
+            const f = fig(j), m = meta(j);
+            const quieto = j.portero || j.lesionado;
+            const mx = m.x + (quieto ? 0 : Math.sin(t * 0.7 + j.i * 1.9 + j.eq) * 0.45);
+            const my = m.y + (quieto ? 0 : Math.cos(t * 0.55 + j.i * 1.3 + j.eq * 2) * 0.35);
+            if (primero) { f.x = mx; f.y = my; }
+            const dx = mx - f.x, dy = my - f.y, d = Math.hypot(dx, dy);
+            const avance = Math.min(d, 6 * dt);
+            const vx = d > 1e-3 ? dx / d * avance / Math.max(dt, 1e-3) : 0, vy = d > 1e-3 ? dy / d * avance / Math.max(dt, 1e-3) : 0;
+            f.x += d > 1e-3 ? dx / d * avance : 0;
+            f.y += d > 1e-3 ? dy / d * avance : 0;
+            f.vx = vx; f.vy = vy;
+            f.carrera += Math.hypot(vx, vy) * dt;
+            // El que trae el balón mira a la portería rival; los demás, al balón
+            if (conBalon === j) f.dir = { x: 0, y: sentido(j.eq) };
+            else {
+                const bx = b.x - f.x, by = b.y - f.y, n = Math.hypot(bx, by);
+                if (n > 0.3) f.dir = { x: bx / n, y: by / n };
+            }
+            f.controlado = !!conBalon && conBalon === j && !p.fin;
+            f.furia = j.furia;
+            f.aturdido = j.lesionado ? 1 : 0;
+            if (f.estirada > 0) f.estirada = Math.max(0, f.estirada - dt);
+            if (f.barrida > 0) f.barrida = Math.max(0, f.barrida - dt);
         }
+        vista.controlado = conBalon && conBalon.eq === 0 ? fig(conBalon).i : null;
+        primero = false;
     }
 
-    function dibujarJugador(j, t) {
-        const c = ctx2d, col = colores[j.eq];
-        const conBalon = !p.fin && j.eq === p.eq && j.i === p.portador;
-        const vaiven = j.lesionado ? 0 : Math.sin(t / 500 + j.i * 1.7 + j.eq) * 0.18;
-        const x = X(j.x), y = Y(j.y + vaiven), r = escala * 1.15;
-        if (conBalon) { c.fillStyle = '#facc1555'; c.beginPath(); c.arc(x, y, r * 1.9, 0, Math.PI * 2); c.fill(); }
-        // Furia: anillo que se llena
-        c.lineWidth = Math.max(2, escala * 0.22);
-        c.strokeStyle = '#00000055'; c.beginPath(); c.arc(x, y, r * 1.35, 0, Math.PI * 2); c.stroke();
-        if (j.furia > 0 && !j.portero) {
-            c.strokeStyle = j.furia >= FURIA.llena ? '#f43f5e' : '#fb923c';
-            c.beginPath(); c.arc(x, y, r * 1.35, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * j.furia / FURIA.llena); c.stroke();
+    function moverBalon(dt) {
+        const b = vista.balon;
+        let x, y, z = 0;
+        if (vuelo) {
+            const k = limitar((t - vuelo.t0) / vuelo.dur, 0, 1);
+            const e = vuelo.tipo === 'tiro' ? k : 1 - (1 - k) ** 2;
+            x = vuelo.de.x + (vuelo.a.x - vuelo.de.x) * e;
+            y = vuelo.de.y + (vuelo.a.y - vuelo.de.y) * e;
+            z = Math.sin(Math.PI * k) * vuelo.arco;
+        } else {
+            const f = fig(portador());
+            x = f.x + f.dir.x * 0.45; y = f.y + f.dir.y * 0.45;
         }
-        c.fillStyle = j.lesionado ? '#6b7280' : j.portero ? col.portero : col.camisa;
-        c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
-        c.strokeStyle = estado.eligePase && j.eq === 0 && !j.portero && j.i !== p.portador && !j.lesionado ? '#facc15' : '#ffffff';
-        c.lineWidth = Math.max(1.5, escala * (estado.eligePase && j.eq === 0 ? 0.25 : 0.12));
-        c.stroke();
-        if (j.mvp) { c.fillStyle = '#fbbf24'; c.font = `${Math.round(r * 0.9)}px system-ui`; c.textAlign = 'center'; c.fillText('♛', x, y - r * 1.6); }
-        c.fillStyle = col.numero || '#fff';
-        c.font = `700 ${Math.round(r * 0.95)}px system-ui`; c.textAlign = 'center'; c.textBaseline = 'middle';
-        c.fillText(j.portero ? 'P' : String(j.i + 1), x, y + 1);
-        c.fillStyle = '#fff'; c.font = `600 ${Math.round(r * 0.62)}px system-ui`; c.textBaseline = 'top';
-        c.fillText(corto(j.nombre), x, y + r * 1.45);
-    }
-    const corto = (n) => String(n || '').split(' ')[0].slice(0, 10);
-
-    function dibujar(t) {
-        dibujarCancha();
-        for (const eq of p.equipos) for (const j of eq) dibujarJugador(j, t);
-        // Defensa elegida (icono en la mitad del que defiende)
-        if (p.defensa) {
-            const lado = 1 - p.eq;
-            ctx2d.fillStyle = '#ffffffcc'; ctx2d.font = `600 ${Math.round(escala * 0.8)}px system-ui`; ctx2d.textAlign = 'center'; ctx2d.textBaseline = 'top';
-            ctx2d.fillText(DEFENSAS[p.defensa].nombre.toUpperCase(), X(lado ? CANCHA.largo * 0.75 : CANCHA.largo * 0.25), Y(0.4));
-        }
-        // Balón
-        const b = estado.balon ? estado.balon : posicionBalon();
-        bal.x = b.x; bal.y = b.y;
-        ctx2d.fillStyle = '#ffffff'; ctx2d.strokeStyle = '#111'; ctx2d.lineWidth = Math.max(1, escala * 0.08);
-        ctx2d.beginPath(); ctx2d.arc(X(b.x), Y(b.y), escala * 0.5, 0, Math.PI * 2); ctx2d.fill(); ctx2d.stroke();
-        if (estado.flash && t < estado.flash.hasta) {
-            ctx2d.fillStyle = estado.flash.color; ctx2d.font = `900 ${Math.round(escala * 4)}px system-ui`; ctx2d.textAlign = 'center'; ctx2d.textBaseline = 'middle';
-            ctx2d.strokeStyle = '#000a'; ctx2d.lineWidth = escala * 0.4;
-            ctx2d.strokeText(estado.flash.texto, X(CANCHA.largo / 2), Y(CANCHA.ancho / 2));
-            ctx2d.fillText(estado.flash.texto, X(CANCHA.largo / 2), Y(CANCHA.ancho / 2));
-        }
-    }
-    function posicionBalon() {
-        const j = p.equipos[p.eq][p.portador];
-        return { x: j.x + (j.eq === 0 ? 1.2 : -1.2), y: j.y + 0.6 };
-    }
-    function bucle(t) {
-        if (estado.terminado) return;
-        dibujar(t);
-        cuadro = requestAnimationFrame(bucle);
+        const d = Math.max(dt, 1e-3);
+        b.vx = (x - b.x) / d; b.vy = (y - b.y) / d;
+        b.x = x; b.y = y; b.z = z;
+        b.dueno = vuelo ? null : fig(portador()).i;
+        b.tipo = vuelo && vuelo.tipo === 'tiro' ? 'tiro' : null;
     }
 
-    /** Mueve el balón de `a` a `b` en `ms` (más rápido con x2/x3). */
-    async function moverBalon(a, b, ms, arco = 0) {
-        const dur = ms / VELOCIDADES[estado.vel];
-        const t0 = performance.now();
-        while (true) {
-            const k = Math.min(1, (performance.now() - t0) / dur);
-            const e = 1 - (1 - k) ** 2;
-            estado.balon = { x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e - Math.sin(Math.PI * k) * arco };
-            if (k >= 1) break;
-            await espera(16);
-        }
-        estado.balon = null;
+    /** El balón va de donde está a `a` en `seg` (tiempo de juego); regresa cuando llega. */
+    function lanzar(a, seg, arco = 0.4, tipo = 'pase') {
+        const b = vista.balon;
+        vuelo = { de: { x: b.x, y: b.y }, a, t0: t, dur: seg, arco, tipo };
+        return esperar(seg);
     }
-    function flash(texto, color = '#facc15', ms = 1100) {
-        estado.flash = { texto, color, hasta: performance.now() + ms / VELOCIDADES[estado.vel] };
+    /** Después de un tiro o un corte, el balón llega al que lo tiene ahora. */
+    async function devolverBalon() {
+        if (!vuelo || p.fin) return;
+        const f = fig(portador()), b = vista.balon;
+        const destino = { x: f.x + f.dir.x * 0.45, y: f.y + f.dir.y * 0.45 };
+        const d = Math.hypot(destino.x - b.x, destino.y - b.y);
+        if (d > 0.6) await lanzar(destino, limitar(0.25 + d * 0.035, 0.3, 0.9), Math.min(2, d * 0.12));
+        vuelo = null;
     }
-    const narrar = (html) => { $('gt-narrador').innerHTML = html; };
 
-    // ------------------------------------------------------------ Barra de arriba y botones
+    function cuadro(ahora) {
+        raf = requestAnimationFrame(cuadro);
+        const dt = Math.min(0.1, (ahora - ultimo) / 1000);
+        ultimo = ahora;
+        if (estado.pausado) return;
+        const dj = dt * estado.velocidad;
+        t += dj;
+        for (let k = pendientes.length - 1; k >= 0; k--) if (pendientes[k].hasta <= t) pendientes.splice(k, 1)[0].r();
+        moverJugadores(dj);
+        moverBalon(dj);
+        const b = vista.balon;
+        intensidadPublico(Math.max(0, 1 - Math.min(b.y, LARGO - b.y) / 12) * (b.tipo === 'tiro' ? 1 : 0.6));
+        dibujo.dibujar(vista, dt, uniformes);
+    }
 
-    function pintarHud() {
-        $('gt-goles-mio').textContent = p.goles[0];
-        $('gt-goles-suyo').textContent = p.goles[1];
+    // ------------------------------------------------------------ Marcador, avisos y narrador (los de siempre)
+
+    let tMensaje = null, tNarrador = null;
+    function avisar(html, seg = 1.4, color = null) {
+        mensaje.classList.toggle('poder', !!color);
+        if (color) mensaje.style.setProperty('--c', color);
+        mensaje.innerHTML = html;
+        mensaje.classList.add('ver');
+        clearTimeout(tMensaje);
+        tMensaje = setTimeout(() => mensaje.classList.remove('ver', 'poder'), seg * 1000 / Math.min(2, estado.velocidad));
+    }
+    function narrar(texto, seg = 2.6) {
+        narrador.textContent = texto;
+        narrador.classList.add('ver');
+        clearTimeout(tNarrador);
+        tNarrador = setTimeout(() => narrador.classList.remove('ver'), seg * 1000);
+    }
+
+    function hud() {
+        goles.textContent = `${p.goles[0]} – ${p.goles[1]}`;
         const n = Math.min(posesionesTotales(p), Math.max(p.posesiones[0], p.posesiones[1]) + 1);
-        $('gt-posesion').textContent = p.extra ? `Prórroga · ronda ${p.extra}` : `Posesión ${n} de ${p.posesionesPorEquipo}`;
-        $('gt-turno').textContent = p.fin ? 'Final' : p.eq === 0 ? (p.defensaPendiente ? 'El rival se acomoda' : 'Tu balón') : (p.defensaPendiente ? 'Elige cómo defender' : 'Balón del rival');
-        $('gt-energia').innerHTML = `<i class="fa-solid fa-bolt"></i> ${p.energia[0]}/${ENERGIA.maxima}<small>${p.pases}/${TURNOS.pasesMaximos} pases${p.eq === 0 && p.combo ? ` · racha +${p.combo * 8} %` : ''}</small>`;
+        reloj.textContent = p.fin ? 'Final' : p.extra ? `Prórroga ${p.extra}` : `${n}/${p.posesionesPorEquipo}`;
+        reloj.title = 'Posesión';
+        reloj.classList.toggle('oro', !!p.extra);
+        puntos.textContent = (p.puntos?.puntos || 0).toLocaleString('es-MX');
+        energiaMia.textContent = p.energia[0];
+        energiaSuya.textContent = p.energia[1];
+        barraEnergia.style.setProperty('--v', `${p.energia[0] / ENERGIA.maxima * 100}%`);
+        barraEnergia.style.setProperty('--sig', `${p.energia[0] / ENERGIA.maxima * 100}%`);
+        // Pases del equipo con el balón (máximo 3 antes de tirar)
+        const ver = !p.fin && !p.defensaPendiente;
+        racha.hidden = !ver;
+        if (ver) racha.textContent = `${p.eq === 0 ? 'Tú' : 'Rival'} · ${p.pases}/${TURNOS.pasesMaximos} pases${p.eq === 0 && p.combo ? ` · +${p.combo * 8} %` : ''}`;
     }
 
-    function pintarBotones() {
-        const caja = $('gt-acciones');
-        const mio = !estado.auto && !estado.ocupado && !p.fin;
-        estado.eligePase = false;
-        if (mio && p.eq === 1 && p.defensaPendiente) {
-            caja.innerHTML = `<div class="gt-fila">${Object.entries(DEFENSAS).map(([k, d]) => `<button class="btn gt-btn" data-defensa="${k}"><i class="fa-solid ${d.icono}"></i> ${esc(d.nombre)}<small>${esc(d.detalle)}</small></button>`).join('')}</div>`;
+    /** Qué toca hacer: 'ataque' (tu balón), 'defensa' (elige cómo defender) o 'espera'. */
+    const modo = () => (estado.ocupado || estado.auto || p.fin ? 'espera'
+        : p.eq === 1 && p.defensaPendiente ? 'defensa'
+            : p.eq === 0 && !p.defensaPendiente ? 'ataque' : 'espera');
+
+    /** Los botones de siempre cambian de nombre según el turno (como Pase/Cambiar y Tiro/Entrada). */
+    function botones() {
+        const m = modo();
+        pantalla.classList.toggle('turno-espera', m === 'espera' && !estado.auto);
+        pantalla.classList.toggle('turno-defensa', m === 'defensa');
+        if (m === 'defensa') {
+            etiquetaA.textContent = DEFENSAS.presion.nombre;
+            etiquetaB.textContent = DEFENSAS.bloque.nombre;
+            etiquetaC.textContent = DEFENSAS.portero.nombre;
+            botonA.title = DEFENSAS.presion.detalle; botonB.title = DEFENSAS.bloque.detalle; botonC.title = DEFENSAS.portero.detalle;
+            botonA.classList.remove('apagado'); botonB.classList.remove('apagado');
+            panelPases.hidden = true;
+            estado.eligePase = false;
             return;
         }
-        if (mio && p.eq === 0 && !p.defensaPendiente) {
-            const acc = accionesDisponibles(p);
-            const pases = acc.filter(a => a.tipo === 'pase');
-            estado.eligePase = pases.some(a => !a.motivo);
-            const b = (a, html, extra = '') => `<button class="btn gt-btn ${extra}" data-tipo="${a.tipo}" ${a.a !== undefined ? `data-a="${a.a}"` : ''} ${a.k !== undefined ? `data-k="${a.k}"` : ''} ${a.motivo ? `disabled title="${esc(a.motivo)}"` : ''}>${html}</button>`;
-            caja.innerHTML = `<div class="gt-fila">${pases.map(a => b(a, `<i class="fa-solid fa-arrow-right"></i> ${esc(corto(a.nombre))}`, 'gt-pase')).join('')}</div>
-              <div class="gt-fila">${b(acc.find(a => a.tipo === 'tiro'), '<i class="fa-solid fa-futbol"></i> Tirar', 'primario')}
-              ${acc.filter(a => a.tipo === 'jugada').map(a => b(a, `${a.k + 1} · ${esc(a.nombre)}<small>${a.costo} <i class="fa-solid fa-bolt"></i>${a.motivo ? ` · ${esc(a.motivo)}` : ''}</small>`)).join('')}
-              ${(() => { const s = acc.find(a => a.tipo === 'super'); return b(s, `<i class="fa-solid fa-fire"></i> ${esc(s.nombre)}<small>${s.motivo ? esc(s.motivo) : '¡Súper listo!'}</small>`, s.motivo ? '' : 'gt-super'); })()}</div>`;
-            return;
-        }
-        caja.innerHTML = `<p class="gt-espera">${p.fin ? '' : estado.auto ? 'AUTO: la máquina juega por ti' : p.eq === 1 ? 'Juega el rival…' : '…'}</p>`;
+        botonA.title = 'Elige a quién pasarle'; botonB.title = 'Tirar a portería'; botonC.title = '';
+        const acc = m === 'ataque' ? accionesDisponibles(p) : [];
+        const pases = acc.filter(a => a.tipo === 'pase');
+        const tiro = acc.find(a => a.tipo === 'tiro');
+        const sup = acc.find(a => a.tipo === 'super');
+        etiquetaA.textContent = 'Pase';
+        etiquetaB.textContent = 'Tiro';
+        botonA.classList.toggle('apagado', m === 'ataque' && !pases.some(a => !a.motivo));
+        botonB.classList.toggle('apagado', m === 'ataque' && !!tiro?.motivo);
+        if (tiro?.motivo) botonB.title = tiro.motivo;
+        // Pases: un botón por compañero (con el estilo de los botones de jugada)
+        if (estado.eligePase && m === 'ataque') {
+            panelPases.innerHTML = pases.map(a => `<button class="jugada-gacha pase${a.motivo ? ' apagada' : ''}" data-pase="${a.a}" ${a.motivo ? `title="${esc(a.motivo)}"` : ''}><b>Pase</b><span>${esc(corto(a.nombre))}</span></button>`).join('');
+            panelPases.hidden = false;
+        } else { panelPases.hidden = true; estado.eligePase = false; }
+        // Jugadas 1, 2 y 3 del que trae el balón
+        const jugadas = acc.filter(a => a.tipo === 'jugada');
+        const j = p.eq === 0 && !p.fin ? portador() : null;
+        botonesJugada.forEach((btn, k) => {
+            const ju = jugadas[k];
+            const span = btn.querySelector('span');
+            const bloqueada = ju?.motivo?.startsWith('Se desbloquea');
+            const texto = bloqueada ? 'Nivel 3' : ju ? ju.nombre : '—';
+            if (span.textContent !== texto) span.textContent = texto;
+            btn.classList.toggle('apagada', !ju || !!ju.motivo);
+            btn.classList.toggle('bloqueada', !!bloqueada);
+            btn.classList.toggle('sin-energia', ju?.motivo === 'Falta energía');
+            btn.title = ju?.motivo || '';
+        });
+        // Súper: se llena con la furia del que trae el balón (o del más furioso de los tuyos)
+        const conFuria = j && !j.portero ? j : p.equipos[0].filter(o => !o.portero).sort((a, b) => b.furia - a.furia)[0];
+        const f = conFuria ? fig(conFuria) : null;
+        const s = SUPER[f?.super] || SUPER.turbo;
+        botonD.style.setProperty('--carga', `${Math.round(limitar((conFuria?.furia || 0) / FURIA.llena, 0, 1) * 100)}%`);
+        botonD.style.setProperty('--c', s.color);
+        botonD.classList.toggle('listo', m === 'ataque' && !!sup && !sup.motivo);
+        botonD.title = sup ? (sup.motivo || sup.nombre) : '';
+        const icono = `fa-solid ${s.icono}`;
+        if (iconoSuper.className !== icono) iconoSuper.className = icono;
     }
 
     // ------------------------------------------------------------ Animar lo que pasó
 
+    const vel = () => estado.velocidad;
     async function animar(e) {
         const eqs = p.equipos;
-        if (!e) return;
         if (e.tipo === 'defensa') {
-            narrar(`${e.eq === 0 ? 'Defiendes' : 'El rival defiende'} con <b>${esc(DEFENSAS[e.modo].nombre)}</b>`);
-            await espera(350 / VELOCIDADES[estado.vel]);
+            const lado = e.eq === 0 ? LARGO * 0.75 : LARGO * 0.25;
+            dibujo.flotante(ANCHO / 2, lado, DEFENSAS[e.modo].nombre, e.eq === 0 ? 1 : -1, e.eq === 0 ? '#bfdbfe' : '#fda4af');
+            narrar(`${e.eq === 0 ? 'Defiendes' : 'El rival defiende'} con ${DEFENSAS[e.modo].nombre.toLowerCase()}`);
+            await esperar(0.45);
             return;
         }
         if (e.tipo === 'jugada') {
-            const j = eqs[e.eq][e.de];
-            sonar('boton');
-            narrar(`<b>${esc(j.nombre)}</b> prepara <b>${esc(e.nombre)}</b> (${e.costo} <i class="fa-solid fa-bolt"></i>)`);
-            flash(e.nombre, '#a5f3fc', 800);
-            await espera(700 / VELOCIDADES[estado.vel]);
+            const f = fig(eqs[e.eq][e.de]);
+            dibujo.flotante(f.x, f.y, `${'●'.repeat(e.costo)} ${e.nombre}`, 1, e.eq === 0 ? '#c4b5fd' : '#fda4af');
+            sonar(e.costo === 3 ? 'superListo' : 'pase');
+            narrar(`${eqs[e.eq][e.de].nombre} prepara ${e.nombre}`);
+            await esperar(0.8);
             return;
         }
         if (e.tipo === 'pase') {
             const de = eqs[e.eq][e.de], a = eqs[e.eq][e.a];
-            sonar('pase');
             const destino = e.resultado === 'cortado' ? eqs[1 - e.eq][e.por] : a;
-            await moverBalon(posicionDe(de), posicionDe(destino), 380 + Math.hypot(de.x - destino.x, de.y - destino.y) * 22, 0.6);
-            narrar(e.resultado === 'cortado'
-                ? `¡<b>${esc(eqs[1 - e.eq][e.por].nombre)}</b> corta el pase de ${esc(de.nombre)}!`
-                : `${esc(de.nombre)} la pasa a <b>${esc(a.nombre)}</b>`);
-            if (e.resultado === 'cortado') { flash('¡CORTADO!', '#fca5a5', 800); await espera(500 / VELOCIDADES[estado.vel]); }
+            const fd = fig(destino);
+            sonar('pase');
+            const d = Math.hypot(fd.x - vista.balon.x, fd.y - vista.balon.y);
+            await lanzar({ x: fd.x, y: fd.y }, 0.35 + d * 0.03, Math.min(1.6, d * 0.07));
+            if (e.resultado === 'cortado') {
+                const corta = eqs[1 - e.eq][e.por];
+                dibujo.flotante(fd.x, fd.y, '¡Cortado!', e.eq === 0 ? -1 : 1);
+                narrar(`¡${corta.nombre} corta el pase de ${de.nombre}!`);
+                if (corta.eq === 0) vibrar(30);
+                await esperar(0.5);
+            } else narrar(`${de.nombre} la pasa a ${a.nombre}`, 1.6);
+            vuelo = null;
             return;
         }
         if (e.tipo === 'tiro') {
             const j = eqs[e.eq][e.de], otro = eqs[1 - e.eq];
-            if (e.superNombre) { flash(e.superNombre.toUpperCase(), e.mvp ? '#fbbf24' : '#f43f5e', 1000); sonar('super'); await espera(800 / VELOCIDADES[estado.vel]); }
-            else sonar('tiro');
-            const fin = e.resultado === 'bloqueado' ? posicionDe(otro[e.por]) : e.resultado === 'atajada' ? posicionDe(otro[0]) : e.resultado === 'fuera' ? { x: e.destino.x, y: e.destino.y + (e.destino.y > 10 ? 5 : -5) } : e.destino;
-            await moverBalon(posicionDe(j), fin, 520, 1.2);
-            const extra = `${e.critico ? ' ¡Crítico!' : ''}${e.jugada ? ` (${esc(e.jugada)})` : ''}`;
+            const fj = fig(j);
+            if (e.superNombre) {
+                const s = SUPER[fj.super];
+                avisar(`<i class="fa-solid ${s ? s.icono : 'fa-fire'}"></i> ${esc(e.superNombre)}<small>${esc(j.nombre)}</small>`, 1.1, e.mvp ? '#fbbf24' : s?.color || '#f43f5e');
+                if (s) dibujo.superPoder({ poder: fj.super, x: fj.x, y: fj.y, x2: fj.x, y2: fj.y });
+                sonar('super');
+                await esperar(0.7);
+            } else sonar('tiro');
+            // A dónde va: la red, las manos del portero, el que bloquea o afuera
+            const linea = e.eq === 0 ? -0.9 : LARGO + 0.9;
+            const dest = aCancha(e.destino);
+            let fin;
+            if (e.resultado === 'gol') fin = { x: dest.x, y: linea };
+            else if (e.resultado === 'atajada') { const fp = fig(otro[0]); fin = { x: fp.x, y: fp.y }; fp.estirada = 0.7; fp.ladoEstirada = dest.x - fp.x; }
+            else if (e.resultado === 'bloqueado') { const fb = fig(otro[e.por]); fin = { x: fb.x, y: fb.y }; fb.barrida = 0.5; }
+            else fin = { x: dest.x + (dest.x > ANCHO / 2 ? 6 : -6), y: linea };
+            dibujo.polvo(fj.x, fj.y);
+            const d = Math.hypot(fin.x - vista.balon.x, fin.y - vista.balon.y);
+            await lanzar(fin, 0.25 + d * 0.018, e.resultado === 'fuera' ? 1.6 : 0.5, 'tiro');
+            if (e.critico) dibujo.flotante(fin.x, fin.y, '¡Crítico!', e.eq === 0 ? 1 : -1, '#fde047');
             if (e.resultado === 'gol') {
-                sonar('gol'); navigator.vibrate?.(e.eq === 0 ? [60, 40, 120] : 40);
-                flash('¡GOL!', e.eq === 0 ? '#facc15' : '#f87171', 1400);
-                narrar(`¡Gol de <b>${esc(j.nombre)}</b>!${extra}`);
-                await espera(1300 / VELOCIDADES[estado.vel]);
+                vista.fase = 'gol'; vista.autorGol = fj.i;
+                hud();
+                for (const o of eqs[e.eq]) fig(o).celebra = 1;
+                avisar(`${e.eq === 0 ? '¡Gol!' : 'Gol rival'}<small>${esc(j.nombre)}</small>`, 2);
+                dibujo.sacudir(e.eq === 0 ? 0.45 : 0.2);
+                dibujo.gol(e.eq, vista.balon);
+                festejoPublico(e.eq === 0);
+                sonar('gol');
+                if (e.eq === 0) vibrar(120);
+                narrar(`¡Gol de ${j.nombre}!${e.jugada ? ` (${e.jugada})` : ''}`);
+                await esperar(1.8);
+                vista.fase = 'juego'; vista.autorGol = null;
+                for (const o of eqs[e.eq]) fig(o).celebra = 0;
             } else if (e.resultado === 'atajada') {
                 sonar('atajada');
-                narrar(`Tira ${esc(j.nombre)}${extra} y <b>${esc(otro[0].nombre)}</b> la ataja`);
-                flash('¡ATAJADA!', '#93c5fd', 900);
-                await espera(700 / VELOCIDADES[estado.vel]);
+                dibujo.flotante(fin.x, fin.y, '¡Atajada!', e.eq === 0 ? -1 : 1);
+                narrar(`Tira ${j.nombre} y ${otro[0].nombre} la ataja`);
+                await esperar(0.8);
             } else if (e.resultado === 'bloqueado') {
                 sonar('atajada');
-                narrar(`¡Balonazo! <b>${esc(otro[e.por].nombre)}</b> bloquea el tiro de ${esc(j.nombre)} (−${e.dano} aguante)${e.lesionado ? ' y sale lesionado' : ''}`);
-                flash('¡BLOQUEO!', '#c4b5fd', 900);
-                await espera(700 / VELOCIDADES[estado.vel]);
+                dibujo.flotante(fin.x, fin.y, `¡Bloqueo! −${e.dano}`, e.eq === 0 ? -1 : 1);
+                if (e.lesionado) avisar(`<i class="fa-solid fa-kit-medical"></i> ¡Lesionado!<small>${esc(otro[e.por].nombre)}</small>`, 1.6);
+                narrar(`¡Balonazo! ${otro[e.por].nombre} bloquea el tiro de ${j.nombre}`);
+                await esperar(0.8);
             } else {
-                narrar(`Tira ${esc(j.nombre)}… ¡afuera!`);
-                await espera(600 / VELOCIDADES[estado.vel]);
+                narrar(`Tira ${j.nombre}… ¡afuera!`);
+                await esperar(0.7);
             }
             return;
         }
-        if (e.tipo === 'prorroga') { narrar(`<b>Empate:</b> prórroga, ronda ${e.ronda}. Cada tiro pega más fuerte.`); flash('PRÓRROGA', '#fde68a', 1200); await espera(1000 / VELOCIDADES[estado.vel]); }
+        if (e.tipo === 'prorroga') {
+            avisar(`Prórroga<small>ronda ${e.ronda}: cada tiro pega más fuerte</small>`, 1.6);
+            await esperar(1.2);
+        }
     }
-    const posicionDe = (j) => ({ x: j.x + (j.eq === 0 ? 1.2 : -1.2), y: j.y + 0.6 });
 
     /** Hace una acción (tuya o de la máquina) y anima lo que salió. */
     async function hacer(fn) {
         if (estado.ocupado || estado.terminado) return;
         estado.ocupado = true;
-        pintarBotones();
+        estado.eligePase = false;
+        botones();
         const antes = p.eventos.length;
+        const eqAntes = p.eq;
         fn();
-        for (const e of p.eventos.slice(antes)) await animar(e);
+        for (const e of p.eventos.slice(antes)) {
+            if (estado.terminado) return;
+            await animar(e);
+        }
+        if (estado.terminado) return;
+        await devolverBalon();
         estado.ocupado = false;
-        pintarHud();
+        hud();
         if (p.fin) return terminar();
+        if (p.eq !== eqAntes) {
+            const f = fig(portador());
+            dibujo.flotante(f.x, f.y - 1, p.eq === 0 ? 'Tu turno' : 'Turno rival', p.eq === 0 ? 1 : -1, p.eq === 0 ? '#fde68a' : '#fda4af');
+        }
         siguiente();
     }
 
     /** Lo que sigue: si le toca a la máquina (o AUTO), juega sola después de una pausa. */
     function siguiente() {
-        pintarHud();
-        pintarBotones();
+        hud();
+        botones();
         const maquina = estado.auto || (p.defensaPendiente ? p.eq === 0 : p.eq === 1);
         if (!maquina) {
-            if (p.eq === 0 && !p.defensaPendiente) narrar(`<b>${esc(p.equipos[0][p.portador].nombre)}</b> tiene el balón: pasa (toca a un compañero), tira o usa una jugada`);
-            else if (p.defensaPendiente) narrar('El rival ataca: <b>elige cómo defender</b>');
+            if (p.eq === 0 && !p.defensaPendiente) narrar(`${portador().nombre} tiene el balón: pase, tiro o jugada`, 3);
+            else if (p.defensaPendiente) avisar('Elige cómo defender<small>Presión · Bloque · Portero</small>', 1.6);
             return;
         }
-        setTimeout(() => {
+        esperar(p.defensaPendiente ? 0.3 : 0.7).then(() => {
             if (estado.terminado || estado.ocupado) return;
             hacer(() => (p.defensaPendiente ? elegirDefensa(p, defensaIa(p)) : jugar(p, accionIa(p))));
-        }, (p.defensaPendiente ? 250 : 650) / VELOCIDADES[estado.vel]);
+        });
     }
 
     function terminar() {
         if (estado.terminado) return;
-        estado.terminado = true;
-        cancelAnimationFrame(cuadro);
-        dibujar(performance.now());
-        narrar(p.ganador === 0 ? '<b>¡Ganaste!</b>' : 'Perdiste este partido');
-        flash(p.ganador === 0 ? '¡GANASTE!' : 'FINAL', p.ganador === 0 ? '#facc15' : '#e5e7eb', 2000);
-        dibujar(performance.now());
-        quitar();
-        setTimeout(() => alTerminar(resultadoTurnos(p)), 1500);
+        estado.ocupado = true;
+        botones();
+        avisar(p.ganador === 0 ? '¡Ganaste!' : 'Final', 2);
+        if (p.ganador === 0) festejoPublico(true);
+        esperar(1.6).then(() => {
+            if (estado.terminado) return;
+            detener();
+            alTerminar(resultadoTurnos(p));
+        });
     }
 
-    // ------------------------------------------------------------ Eventos
+    // ------------------------------------------------------------ Botones
 
-    const alClicBoton = (ev) => {
-        const b = ev.target.closest('button');
-        if (!b || b.disabled || estado.ocupado) return;
-        if (b.dataset.defensa) return hacer(() => elegirDefensa(p, b.dataset.defensa));
-        const tipo = b.dataset.tipo;
-        if (!tipo) return;
-        const accion = { tipo, a: b.dataset.a !== undefined ? Number(b.dataset.a) : undefined, k: b.dataset.k !== undefined ? Number(b.dataset.k) : undefined };
-        hacer(() => jugar(p, accion));
+    const presionar = (btn) => { btn.classList.add('presionado'); setTimeout(() => btn.classList.remove('presionado'), 140); };
+    function tocar(e) {
+        const btn = e.currentTarget;
+        e.preventDefault();
+        if (estado.ocupado || estado.terminado || estado.pausado) return;
+        const m = modo();
+        presionar(btn);
+        if (m === 'defensa') {
+            const d = btn === botonA ? 'presion' : btn === botonB ? 'bloque' : btn === botonC ? 'portero' : null;
+            if (d) { sonar('boton'); hacer(() => elegirDefensa(p, d)); }
+            return;
+        }
+        if (m !== 'ataque') return;
+        const acc = accionesDisponibles(p);
+        if (btn === botonA) {
+            estado.eligePase = !estado.eligePase;
+            sonar('boton');
+            return botones();
+        }
+        const tipo = btn === botonB ? 'tiro' : btn === botonD ? 'super' : null;
+        const a = acc.find(x => x.tipo === tipo);
+        if (!a) return;
+        if (a.motivo) return avisar(esc(a.motivo), 1.2);
+        hacer(() => jugar(p, { tipo }));
+    }
+    function tocarPase(e) {
+        const btn = e.target.closest('[data-pase]');
+        if (!btn) return;
+        e.preventDefault();
+        if (estado.ocupado || modo() !== 'ataque') return;
+        const a = accionesDisponibles(p).find(x => x.tipo === 'pase' && x.a === Number(btn.dataset.pase));
+        if (!a) return;
+        if (a.motivo) return avisar(esc(a.motivo), 1.2);
+        presionar(btn);
+        hacer(() => jugar(p, { tipo: 'pase', a: a.a }));
+    }
+    function pedirJugada(k) {
+        if (estado.ocupado || estado.terminado || estado.pausado || modo() !== 'ataque') return;
+        const a = accionesDisponibles(p).find(x => x.tipo === 'jugada' && x.k === k);
+        if (!a) return;
+        if (a.motivo) return avisar(esc(a.motivo), 1.2);
+        hacer(() => jugar(p, { tipo: 'jugada', k }));
+    }
+    function tocarJugada(e) {
+        const btn = e.target.closest('[data-jugada]');
+        if (!btn) return;
+        e.preventDefault();
+        presionar(btn);
+        pedirJugada(Number(btn.dataset.jugada) - 1);
+    }
+    const teclaJugada = (e) => { if (!e.repeat && ['1', '2', '3'].includes(e.key)) pedirJugada(Number(e.key) - 1); };
+
+    const ponerAuto = (on) => {
+        estado.auto = on;
+        btnAuto.classList.toggle('activo', on);
+        btnAuto.setAttribute('aria-pressed', String(on));
+        pantalla.classList.toggle('en-auto', on);
+        guardarLocal('copaGachaAuto', on ? '1' : '0');
     };
-    // Tocar a un compañero en la cancha = pasarle
-    const alClicCancha = (ev) => {
-        if (!estado.eligePase || estado.ocupado || estado.auto) return;
-        const r = canvas.getBoundingClientRect(), dpr = canvas.width / r.width;
-        const x = ((ev.clientX - r.left) * dpr - ox) / escala, y = ((ev.clientY - r.top) * dpr - oy) / escala;
-        const cerca = p.equipos[0].filter(j => !j.portero && j.i !== p.portador && !j.lesionado).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
-        if (cerca && Math.hypot(cerca.x - x, cerca.y - y) < 3.5) hacer(() => jugar(p, { tipo: 'pase', a: cerca.i }));
+    const ponerVelocidad = (v) => {
+        estado.velocidad = VELOCIDADES.includes(v) ? v : 1;
+        btnVel.textContent = `x${estado.velocidad}`;
+        btnVel.classList.toggle('activo', estado.velocidad > 1);
+        guardarLocal('copaGachaVelocidad', estado.velocidad);
     };
-    const alAuto = () => {
-        estado.auto = !estado.auto;
-        $('gt-auto').classList.toggle('activo', estado.auto);
+    const tocarAuto = (e) => {
+        e.preventDefault(); e.stopPropagation();
+        ponerAuto(!estado.auto);
         sonar('boton');
-        if (!estado.ocupado) siguiente();
+        if (!estado.ocupado && !estado.terminado) siguiente();
     };
-    const alVel = () => {
-        estado.vel = (estado.vel + 1) % VELOCIDADES.length;
-        $('gt-vel').textContent = `x${VELOCIDADES[estado.vel]}`;
-    };
-    const alSalir = () => {
-        if (!confirm('¿Salir del partido? Cuenta como derrota.')) return;
-        estado.terminado = true;
-        cancelAnimationFrame(cuadro);
-        quitar();
-        alAbandonar();
-    };
-    function quitar() {
-        $('gt-acciones').removeEventListener('click', alClicBoton);
-        canvas.removeEventListener('click', alClicCancha);
-        $('gt-auto').removeEventListener('click', alAuto);
-        $('gt-vel').removeEventListener('click', alVel);
-        $('gt-salir').removeEventListener('click', alSalir);
-        removeEventListener('resize', ajustar);
-    }
-    $('gt-acciones').addEventListener('click', alClicBoton);
-    canvas.addEventListener('click', alClicCancha);
-    $('gt-auto').addEventListener('click', alAuto);
-    $('gt-vel').addEventListener('click', alVel);
-    $('gt-salir').addEventListener('click', alSalir);
-    addEventListener('resize', ajustar);
+    const tocarVel = (e) => { e.preventDefault(); e.stopPropagation(); ponerVelocidad(siguienteVelocidad(estado.velocidad)); };
+    const alCambiarTamano = () => dibujo?.ajustar();
 
-    requestAnimationFrame(() => {
-        ajustar();
-        cuadro = requestAnimationFrame(bucle);
-        narrar('¡Empieza el partido! Cada equipo en su mitad: el balón va de un lado a otro por turnos.');
-        siguiente();
-    });
-    return { partido: p, detener: () => { estado.terminado = true; cancelAnimationFrame(cuadro); quitar(); } };
+    // ------------------------------------------------------------ Empezar
+
+    pantalla.classList.add('modo-gacha', 'modo-turnos');
+    $('hud-suyo').textContent = rival.nombre;
+    $('hud-mio').textContent = 'Tú';
+    $('hud-refuerzo').hidden = true;
+    $('reloj-tiro').hidden = true;
+    reloj.classList.remove('final');
+    panelJugadas.hidden = false;
+    hudEnergia.hidden = false;
+    controlGacha.hidden = false;
+    botonC.style.setProperty('--energia', '100%');
+    botonC.classList.remove('cansado');
+    botonB.classList.remove('def-listo');
+    narrador.classList.remove('ver');
+    ponerAuto(leerLocal('copaGachaAuto', '0') === '1');
+    ponerVelocidad(Number(leerLocal('copaGachaVelocidad', '1')));
+    for (const b of [botonA, botonB, botonC, botonD]) b.addEventListener('pointerdown', tocar);
+    panelPases.addEventListener('pointerdown', tocarPase);
+    panelJugadas.addEventListener('pointerdown', tocarJugada);
+    window.addEventListener('keydown', teclaJugada);
+    btnAuto.addEventListener('click', tocarAuto);
+    btnVel.addEventListener('click', tocarVel);
+    window.addEventListener('resize', alCambiarTamano);
+    prepararDibujo();
+    iniciarPublico();
+    hud();
+    botones();
+    raf = requestAnimationFrame(cuadro);
+    avisar('¡A jugar!<small>Por turnos: cada equipo en su mitad</small>', 1.6);
+    esperar(0.9).then(() => { if (!estado.terminado) siguiente(); });
+
+    function detener() {
+        estado.terminado = true;
+        cancelAnimationFrame(raf);
+        dibujo?.destruir?.();
+        for (const b of [botonA, botonB, botonC, botonD]) b.removeEventListener('pointerdown', tocar);
+        panelPases.removeEventListener('pointerdown', tocarPase);
+        panelJugadas.removeEventListener('pointerdown', tocarJugada);
+        window.removeEventListener('keydown', teclaJugada);
+        btnAuto.removeEventListener('click', tocarAuto);
+        btnVel.removeEventListener('click', tocarVel);
+        window.removeEventListener('resize', alCambiarTamano);
+        // Todo como estaba para el partido de siempre
+        pantalla.classList.remove('modo-gacha', 'modo-turnos', 'en-auto', 'turno-espera', 'turno-defensa');
+        etiquetaA.textContent = 'Pase'; etiquetaB.textContent = 'Tiro'; etiquetaC.textContent = 'Correr';
+        for (const b of [botonA, botonB, botonC, botonD]) { b.title = ''; b.classList.remove('apagado'); }
+        reloj.title = ''; reloj.classList.remove('oro');
+        panelPases.hidden = true; panelPases.innerHTML = '';
+        panelJugadas.hidden = true; hudEnergia.hidden = true; controlGacha.hidden = true; racha.hidden = true;
+        clearTimeout(tMensaje); clearTimeout(tNarrador);
+        mensaje.classList.remove('ver', 'poder');
+        narrador.classList.remove('ver');
+        detenerPublico();
+    }
+
+    return {
+        partido: p,
+        pausar() { estado.pausado = true; intensidadPublico(0); },
+        reanudar() { estado.pausado = false; ultimo = performance.now(); },
+        get pausado() { return estado.pausado; },
+        get terminado() { return estado.terminado; },
+        calidad(c) { dibujo.calidad(c === 'baja' ? 'baja' : 'alta'); },
+        /** La cámara se queda fija en la cancha completa. */
+        camara() {},
+        vista() {
+            prepararDibujo();
+            if (configVista() === 'tresd' && !dibujo.tresd) cargarTres().then(T => { if (T && !estado.terminado && configVista() === 'tresd' && !dibujo.tresd) prepararDibujo(); });
+        },
+        get vistaActual() { return dibujo.tresd ? 'tresd' : 'clasica'; },
+        detener,
+    };
 }

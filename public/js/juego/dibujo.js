@@ -122,7 +122,7 @@ export function crearDibujo(canvas, capa = null) {
         colorDestello: '255,255,255', aura: null, rayos: [], ondas: [], escarcha: 0, temblor: 0, flashes: [],
         acercar: 1, calidad: 'alta', meteoros: [], grietas: [], orientacion: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], trazo: [],
         balonEstilo: { base: '#ffffff', sombra: '#c9d2de', parches: ['#111111'] },
-        zoomCamara: 1, clima: 'despejado', gotas: [], copos: [], salpicaduras: [], marcas: [],
+        zoomCamara: 1, completa: false, clima: 'despejado', gotas: [], copos: [], salpicaduras: [], marcas: [],
         arbitro: nuevoArbitro(), tGol: -9, textNieve: null,
     };
     const paleta = () => PALETAS[estado.clima] || PALETAS.despejado;
@@ -161,7 +161,10 @@ export function crearDibujo(canvas, capa = null) {
     function geometria() {
         if (capa) return { s: capa.escala(), yLejos: 0, yCerca: 0 };
         const { ancho, alto } = estado;
-        const s = Math.min(ancho / VISTA_LARGO, (alto * 0.86) / (ANCHO * INCLINACION * 0.75)) * estado.zoom * estado.zoomCamara;
+        // Cancha completa (partido por turnos del gacha): se ve todo el largo, sin zoom ni cámara que siga
+        const s = estado.completa
+            ? Math.min(ancho / (LARGO + 7), (alto * 0.62) / (ANCHO * INCLINACION))
+            : Math.min(ancho / VISTA_LARGO, (alto * 0.86) / (ANCHO * INCLINACION * 0.75)) * estado.zoom * estado.zoomCamara;
         const altoCancha = ANCHO * INCLINACION * s;
         const sobra = alto - altoCancha - 70;
         const yLejos = sobra > 0 ? 50 + sobra * 0.5 : 50;
@@ -182,6 +185,7 @@ export function crearDibujo(canvas, capa = null) {
     }
 
     function moverCamara(partido, dt) {
+        if (estado.completa) { estado.camU = LARGO / 2; estado.camY = 0; return; }
         // En el festejo la cámara sigue al que anotó
         const autor = partido.fase === 'gol' && partido.autorGol !== null && partido.autorGol !== undefined ? partido.jugadores[partido.autorGol] : null;
         const b = autor ? { x: autor.x, y: autor.y, vx: 0, vy: 0 } : partido.balon;
@@ -1585,6 +1589,8 @@ export function crearDibujo(canvas, capa = null) {
         estiloBalon(e) { if (e) estado.balonEstilo = e; },
         /** Cámara de la pausa: 'normal', 'cerca' o 'lejos'. */
         camara(c) { estado.zoomCamara = ZOOM_CAMARA[c] || 1; },
+        /** Cámara fija que muestra la cancha completa (solo el partido por turnos del gacha). */
+        completa(si = true) { estado.completa = !!si; },
         /** Racha de pases: onda dorada y chispas alrededor del balón. */
         racha(eq, balon) {
             estado.ondas.push({ x: balon.x, y: balon.y, t: 0.6, dura: 0.6, radio: 3.5, color: eq === 0 ? '#facc15' : '#f87171' });
@@ -1731,7 +1737,7 @@ export function crearDibujo(canvas, capa = null) {
             // Se acerca un poco cuando el balón llega a un área (y mucho en la repetición)
             const b = partido.balon;
             const cercaArco = Math.min(b.y, LARGO - b.y) < 11 && partido.fase !== 'saque';
-            const zoomMeta = partido.repeticion ? 1.35 : partido.fase === 'gol' ? 1.25 : cercaArco ? 1.1 : 1;
+            const zoomMeta = estado.completa ? 1 : partido.repeticion ? 1.35 : partido.fase === 'gol' ? 1.25 : cercaArco ? 1.1 : 1;
             estado.zoom += (zoomMeta - estado.zoom) * Math.min(1, dt * 3);
             if (!capa) moverCamara(partido, dt);
             const g = geometria();

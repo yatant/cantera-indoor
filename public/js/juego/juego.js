@@ -189,7 +189,7 @@ function ir(pantalla) {
     if (pantalla === 'amigo') pintarAmigo();
     if (pantalla.startsWith('gacha')) gacha.alEntrar(pantalla);
     // Música en los menús; en el partido suena el público
-    if (pantalla === 'partido' || pantalla === 'penales' || pantalla === 'gacha-turnos') detenerMusica(); else iniciarMusica();
+    if (pantalla === 'partido' || pantalla === 'penales') detenerMusica(); else iniciarMusica();
 }
 
 document.addEventListener('click', (e) => {
@@ -665,20 +665,23 @@ function jugarPartido() {
     avance = setInterval(guardarAvance, 2000);
 }
 
-/** Partido del gacha por turnos: al terminar sigue el mismo camino del torneo (premios y resultado). */
+/**
+ * Partido del gacha por turnos: la misma pantalla, gráficos y botones del partido de siempre (con la
+ * cancha completa); al terminar sigue el mismo camino del torneo (premios y resultado).
+ */
 function jugarTurnosGacha(t, rival) {
-    ir('gacha-turnos');
+    ir('partido');
     estado.resumenPartido = nuevoResumen();
     const semilla = semillaPartido(t);
-    estado.turnosGacha = iniciarPartidoTurnos({
-        $, esc, sonar, mios: t.equipo, rivales: rival.jugadores, nombreRival: rival.nombre, formacion: estado.formacion || '2-1-2',
-        semilla, energiaInicial: t.gacha.energiaInicial, nivelCuenta: t.gacha.nivelCuenta, nivel: t.nivel, colores: uniformesContra(t.nivel),
+    estado.partida = iniciarPartidoTurnos({
+        esc, mios: t.equipo, rival, formacion: estado.formacion || '2-1-2', semilla,
+        energiaInicial: t.gacha.energiaInicial, nivelCuenta: t.gacha.nivelCuenta, nivel: t.nivel,
+        uniformes: uniformesContra(t.nivel), estiloBalon: balonMio(), clima: climaDe(semilla),
         alTerminar: (partido) => {
-            estado.turnosGacha = null;
+            estado.partida = null;
             guardarTorneo(t, t.nivel, { tiempo: 999, goles: partido.goles });
             cerrarPartido(partido, false);
         },
-        alAbandonar: () => { estado.turnosGacha = null; terminarTorneo(false, true); },
     });
 }
 

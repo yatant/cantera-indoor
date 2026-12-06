@@ -4,7 +4,7 @@
 // los efectos y avisos (mira, flechas de pase, nombres, barras, poderes, partículas, radar…)
 // proyectados con la cámara 3D. Solo lee el estado del partido; no lo cambia.
 import { crearDibujo, UNIFORMES } from './dibujo.js';
-import { aMundo, poseJugador, metaCamara, pixelesPorMetro } from './vista3d.js';
+import { aMundo, poseJugador, metaCamara, camaraCompleta, pixelesPorMetro } from './vista3d.js';
 import { crearModelos } from './modelos3d.js';
 import { crearEstadio } from './estadio3d.js';
 import { nuevoArbitro, moverArbitro } from './arbitro.js';
@@ -132,7 +132,8 @@ export function crearDibujo3d(canvas, T) {
         const cercaArco = Math.min(b.y, LARGO - b.y) < 11 && partido.fase !== 'saque';
         const zoomMeta = partido.repeticion ? 1.35 : partido.fase === 'gol' ? 1.25 : cercaArco ? 1.1 : 1;
         cam.zoom += (zoomMeta - cam.zoom) * Math.min(1, dt * 3);
-        const meta = metaCamara(partido, cam.zoom * est.zoomCamara, camara.aspect, FOV);
+        if (est.completa) cam.zoom = 1;
+        const meta = est.completa ? camaraCompleta(camara.aspect, FOV, ELEVACION) : metaCamara(partido, cam.zoom * est.zoomCamara, camara.aspect, FOV);
         const f = cam.iniciada ? Math.min(1, dt * 5) : 1;
         cam.iniciada = true;
         cam.x += (meta.x - cam.x) * f;

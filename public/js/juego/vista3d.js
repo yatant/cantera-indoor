@@ -131,6 +131,17 @@ export function metaCamara(partido, zoom = 1, aspecto = 16 / 9, fov = 30) {
     return { x: Math.max(-tope, Math.min(tope, bx)), z: bz * 0.45, distancia };
 }
 
+/**
+ * Cámara fija que muestra la cancha completa (partido por turnos del gacha): mira al centro y se
+ * aleja lo necesario para que quepan el largo (con las porterías) y el ancho inclinado `elevacion`.
+ */
+export function camaraCompleta(aspecto = 16 / 9, fov = 30, elevacion = 0.5) {
+    const t = Math.tan(fov * Math.PI / 360);
+    const porLargo = (LARGO / 2 + 2.5) / (t * Math.max(0.3, aspecto));
+    const porAncho = (ANCHO * Math.sin(elevacion) + 4) / (2 * t * 0.62);
+    return { x: 0, z: 0, distancia: Math.max(porLargo, porAncho) };
+}
+
 /** Escala de pixeles por metro aproximada a la distancia `d` con un campo de visión vertical `fov` (grados). */
 export function pixelesPorMetro(altoPantalla, d, fov) {
     return altoPantalla / (2 * Math.max(0.01, d) * Math.tan(fov * Math.PI / 360));
