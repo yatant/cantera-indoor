@@ -661,6 +661,9 @@ li.gacha-lesion span, li.gacha-lesion b { color: #fca5a5; }
 .gacha-estrellas i.si { color: #facc15; }
 .gacha-historia-rival { padding: 12px; border-radius: 14px; background: var(--panel-2); border: 1px solid rgba(255,255,255,.1); display: grid; gap: 6px; }
 .gacha-historia-rival.jefe { border-color: #f87171; box-shadow: 0 0 14px rgba(239,68,68,.35); }
+.gacha-historia-simular { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.gacha-historia-simular .btn { min-height: 38px; font-size: 13px; padding-inline: 6px; }
+.gacha-jefe-portero { color: #fca5a5; }
 .gacha-historia-poder { margin: 0; padding: 6px 10px; border-radius: 10px; display: block; line-height: 1.35; background: rgba(255,255,255,.06); border-left: 4px solid var(--c, #a3a3a3); }
 .gacha-historia-poder i { color: var(--c); }
 .gacha-historia-poder small { display: block; color: var(--c); font-weight: 700; }

@@ -765,7 +765,12 @@ export function crearGacha(ctx) {
     }) : null;
     // Iconos dibujados (diamante, moneda y energía) en la barra del menú
     if (disponible) document.querySelectorAll('.ccg-ico-lugar').forEach(e => { e.outerHTML = ICONOS[e.dataset.icono] || ''; });
-    if (disponible) crearHistoria({ esc, fmt, sonar, sesion, secciones, mediaDe: ctx.mediaDe, unPartido, finUnico, textoPremio, resultadoUltimo: () => copa?.ultimo || null, usarEnergia });
+    /** Partidos simulados seguidos (historia ×3 y ×15): `fn(alPartido)` da los premios de cada uno como si se jugara. */
+    async function simulados(fn) {
+        const mia = copa = nuevaCopa();
+        try { await fn(alPartido); } finally { if (copa === mia) { copa = null; sincronizar(); } }
+    }
+    if (disponible) crearHistoria({ esc, fmt, sonar, sesion, secciones, mediaDe: ctx.mediaDe, unPartido, finUnico, textoPremio, resultadoUltimo: () => copa?.ultimo || null, usarEnergia, equipoPartido, simulados });
 
     if (disponible) conectar();
 

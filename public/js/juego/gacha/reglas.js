@@ -42,13 +42,26 @@ const XP_DESBLOQUEOS = {
     13: 4690, 14: 5240, 15: 5810, 16: 6400, 17: 7010, 18: 7640, 19: 8280, 20: 8940, 21: 9620, 22: 10320,
     24: 11760, 25: 12500, 26: 13260, 27: 14030, 28: 14820, 30: 16430, 32: 18100, 35: 20710, 40: 25300,
 };
-export const NIVEL_CUENTA_MAXIMO = 40;
+export const NIVEL_CUENTA_MAXIMO = 150;
+/**
+ * Del 41 al 150: cada nivel cuesta 30 % más que el anterior hasta que un nivel cuesta `techo` XP; de ahí,
+ * `despues` XP más por nivel. Cuentas: un jugador constante (~50 de energía al día entre historia y Copa,
+ * ~10,800 XP al día) llega al 110 en un año y al 150 en el segundo año. Del 1 al 40 sigue la tabla de
+ * desbloqueos (nadie baja de nivel).
+ */
+export const CURVA_CUENTA = Object.freeze({ desde: 40, paso40: 920, crece: 1.3, techo: 49500, despues: 660 });
 
 /** XP_CUENTA[n] = XP total para estar en el nivel n (índice 0 sin usar). */
 export const XP_CUENTA = (() => {
     const tabla = [0];
     const conocidos = Object.keys(XP_DESBLOQUEOS).map(Number).sort((a, b) => a - b);
+    let paso = CURVA_CUENTA.paso40;
     for (let n = 1; n <= NIVEL_CUENTA_MAXIMO; n++) {
+        if (n > CURVA_CUENTA.desde) {
+            paso = paso < CURVA_CUENTA.techo ? Math.min(paso * CURVA_CUENTA.crece, CURVA_CUENTA.techo) : paso + CURVA_CUENTA.despues;
+            tabla[n] = tabla[n - 1] + Math.round(paso / 100) * 100;
+            continue;
+        }
         if (XP_DESBLOQUEOS[n] !== undefined) { tabla[n] = XP_DESBLOQUEOS[n]; continue; }
         const antes = conocidos.filter(k => k < n).pop(), despues = conocidos.find(k => k > n);
         const f = (n - antes) / (despues - antes);
@@ -57,7 +70,7 @@ export const XP_CUENTA = (() => {
     return tabla;
 })();
 
-/** Nivel de cuenta (1..40) que corresponde a una XP total. */
+/** Nivel de cuenta (1..150) que corresponde a una XP total. */
 export function nivelCuentaDeXp(xp) {
     const v = entero(xp);
     let nivel = 1;

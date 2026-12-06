@@ -600,7 +600,8 @@ export function crearDibujo(canvas, capa = null) {
         const sp = partido.super?.[j.eq];
         const conS = !enBanca && sp && sp.t > 0 && sp.autor === j.i ? sp.poder : null;
         const colorS = conS ? SUPER[conS].color : null;
-        const tamano = (guante ? GUANTE.escala : 1) * (conS === 'coloso' ? ESCALA_COLOSO : j.barridaGigante ? ESCALA_BARRIDA : 1);
+        // `s.tamano`: portero gigante de los jefes de la historia (×2)
+        const tamano = (guante ? GUANTE.escala : 1) * (conS === 'coloso' ? ESCALA_COLOSO : j.barridaGigante ? ESCALA_BARRIDA : 1) * (j.s?.tamano || 1);
         // En 3D la altura en pantalla sale de proyectar la cabeza (la cámara ve desde arriba)
         const H = capa ? Math.max(4, p.y - proyectar(g, j.x, j.y, 1.8 * tamano).y) : 1.8 * k * tamano;
         // Mirando a la derecha o a la izquierda (el Tornado gira sin parar)

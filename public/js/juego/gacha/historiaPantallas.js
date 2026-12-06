@@ -7,6 +7,11 @@ import {
 } from './historia.js';
 import { ENERGIA_JUEGO, energiaJuego } from './energia.js';
 import { ordenarConPortero, mediaEquipo } from '../estadisticas.js';
+import { PORTERO_GIGANTE } from './turnos.js';
+import { simularTurnos } from '../simulacion.js';
+
+/** Simular un nivel ya ganado varias veces seguidas (cada partido gasta 1 de energía). */
+export const SIMULAR_VECES = Object.freeze([3, 15]);
 
 /** `c`: { esc, fmt, sonar, sesion, secciones, mediaDe, unPartido({ ... }), finUnico(), textoPremio(dado) }. */
 export function crearHistoria(c) {
@@ -37,9 +42,11 @@ export function crearHistoria(c) {
             elegidos.push({ ...b, id: `${b.id}_r${k}`, nombre: `Refuerzo ${k}` });
         }
         const jugadores = ordenarConPortero(elegidos.map(b => jugadorParaPartido(b, { ...nuevoJugador(), categoria: h.categoria, nivel: h.nivel }, c.mediaDe, { nivelCuenta: u().nivelCuenta })));
+        // Jefe: su portero es el doble de grande y ataja más (turnos.js → PORTERO_GIGANTE)
+        if (h.jefe && jugadores[0]) jugadores[0] = { ...jugadores[0], tamano: PORTERO_GIGANTE.tamano, nombre: `${jugadores[0].nombre} (gigante)` };
         return {
             h, rival: {
-                nombre: h.rival, lema: `${h.jefe ? 'Jefe · ' : ''}Poder ${fmt(h.poder)} · categoría ${h.categoria}, nivel ${h.nivel}`, jugadores, media: mediaEquipo(jugadores),
+                nombre: h.rival, lema: `${h.jefe ? 'Jefe · portero gigante · ' : ''}Poder ${fmt(h.poder)} · categoría ${h.categoria}, nivel ${h.nivel}`, jugadores, media: mediaEquipo(jugadores),
                 poder: h.poder, ventaja: ventajaPoder(poderMio(), h.poder),
             },
         };
@@ -84,9 +91,11 @@ export function crearHistoria(c) {
           <div class="gacha-historia-rival ${h.jefe ? 'jefe' : ''}">
             <p><b>Nivel ${h.n}${h.jefe ? ' · ¡Jefe!' : ''}</b> — ${esc(h.rival)}</p>
             <p class="gacha-historia-poder ${claseVentaja(mio, h.poder)}"><i class="fa-solid fa-bolt"></i> Poder del rival <b>${fmt(h.poder)}</b> · el tuyo <b>${fmt(mio)}</b><small>${textoVentaja(mio, h.poder)}</small></p>
+            ${h.jefe ? '<p class="nota gacha-jefe-portero"><i class="fa-solid fa-hand"></i> Portero <b>gigante</b>: el doble de grande y más difícil de meterle gol.</p>' : ''}
             <p class="nota">Categoría <b>${h.categoria}</b> nivel ${h.nivel} · inteligencia ${h.inteligencia}/5${h.n <= ganados ? ` · tus estrellas: ${estrellas(estrellasNivel(usr, h.n))}` : ''}</p>
             <p class="nota">Premio${h.n <= ganados ? ' (repetido)' : ''}: ${esc(c.textoPremio(premio))}</p>
             ${boton('historia-jugar', `<i class="fa-solid fa-futbol"></i> Jugar nivel ${h.n} · <i class="fa-solid fa-bolt"></i> ${ENERGIA_JUEGO.costo.historia}`, motivo, `data-id="${h.n}"`)}
+            ${h.n <= ganados ? `<div class="gacha-historia-simular">${SIMULAR_VECES.map(v => boton('historia-simular', `<i class="fa-solid fa-forward-fast"></i> Simular ×${v} · <i class="fa-solid fa-bolt"></i> ${v * ENERGIA_JUEGO.costo.historia}`, '', `data-id="${h.n}" data-veces="${v}"`)).join('')}</div>` : ''}
             <p class="nota"><i class="fa-solid fa-bolt"></i> Energía: <b>${energiaJuego(usr, Date.now()).valor}/${ENERGIA_JUEGO.maxima}</b> (1 cada ${ENERGIA_JUEGO.minutos} min; si no alcanza, se compra con diamantes).</p>
           </div>
           <p class="nota"><i class="fa-solid fa-star"></i> 1 estrella al ganar, 2 ganando por 2 o más, 3 sin recibir gol. Niveles nuevos hoy: ${historiaHoy(usr, hoy())}/${HISTORIA.porDia}.</p>`;
@@ -116,10 +125,52 @@ export function crearHistoria(c) {
         });
     }
 
+    /**
+     * Simula `veces` partidos seguidos de un nivel ya ganado: gasta 1 de energía por partido y cada uno da
+     * lo mismo que jugarlo (XP de cuenta, monedas, XP de jugadores, misiones, fichas y, si gana, el premio
+     * repetido y mejores estrellas). Al final, un resumen.
+     */
+    async function simularVarias(n, veces) {
+        sonar('boton');
+        if (!(n <= historiaGanada(u())) || !SIMULAR_VECES.includes(veces)) return;
+        if (!(await c.usarEnergia(veces * ENERGIA_JUEGO.costo.historia))) return;
+        const { h, rival } = rivalHistoria(n);
+        const mios = c.equipoPartido();
+        let ganados = 0, favor = 0, contra = 0, mejor = 0;
+        const premioTotal = {};
+        await c.simulados(async (alPartido) => {
+            for (let k = 0; k < veces; k++) {
+                const usr = u();
+                const r = simularTurnos({
+                    mios, rivales: rival.jugadores, formacion: usr.formacion || '2-1-2', semilla: ((Date.now() ^ (k * 7919)) >>> 0) + k,
+                    energiaInicial: usr.energiaInicial || 3, nivelCuenta: usr.nivelCuenta, nivel: h.inteligencia, ventaja: rival.ventaja,
+                });
+                const gano = r.resultado.ganador === 0;
+                const [gf, gc] = r.goles;
+                favor += gf; contra += gc;
+                alPartido({ gano, nivel: h.inteligencia, golesFavor: gf, golesContra: gc, golesPor: r.golesPor, jugadas: r.gacha?.usadas?.[0] || 0 });
+                if (!gano) continue;
+                ganados++;
+                const res = resultadoHistoria(u(), n, { gano, golesFavor: gf, golesContra: gc }, hoy());
+                mejor = Math.max(mejor, res.estrellas);
+                let usuario = res.usuario;
+                if (res.premio) {
+                    const g = ganar(usuario, res.premio);
+                    usuario = g.usuario;
+                    for (const [rk, v] of Object.entries(g.dado)) if (typeof v === 'number') premioTotal[rk] = (premioTotal[rk] || 0) + v;
+                }
+                await sesion.guardarLocal(usuario);
+            }
+            const texto = `Nivel ${n} simulado ${veces} veces: ganaste ${ganados} y perdiste ${veces - ganados} (goles ${favor}–${contra}).${ganados ? ` Mejor resultado: ${'★'.repeat(mejor)}${'☆'.repeat(3 - mejor)}.` : ''}${Object.keys(premioTotal).length ? ` Premio de la historia: ${c.textoPremio(premioTotal)}.` : ''}`;
+            c.finUnico(ganados ? `¡${ganados} de ${veces} ganados!` : 'Sin victorias', texto, ganados > 0, 'historia');
+        });
+    }
+
     async function accion(a, b) {
         if (a === 'historia-cap') { sonar('boton'); secciones.abrir('historia', String((Number(b.dataset.id) - 1) * HISTORIA.porCapitulo + 1)); return true; }
         if (a === 'historia-ver') { sonar('boton'); secciones.abrir('historia', b.dataset.id); return true; }
         if (a === 'historia-jugar') { jugar(Number(b.dataset.id)); return true; }
+        if (a === 'historia-simular') { simularVarias(Number(b.dataset.id), Number(b.dataset.veces)); return true; }
         return false;
     }
 

@@ -45,7 +45,8 @@ export function poseJugador(j, partido, reloj = 0, tGol = 0, enBanca = false) {
     const sp = partido.super?.[j.eq];
     const conS = !enBanca && sp && sp.t > 0 && sp.autor === j.i ? sp.poder : null;
     const guante = !enBanca && j.rol === 'portero' && defensaActiva(partido.defensa?.[j.eq], 'guante');
-    const escala = (guante ? GUANTE.escala : 1) * (conS === 'coloso' ? ESCALA_COLOSO : j.barridaGigante ? ESCALA_BARRIDA : 1);
+    // `s.tamano`: portero gigante de los jefes de la historia (×2)
+    const escala = (guante ? GUANTE.escala : 1) * (conS === 'coloso' ? ESCALA_COLOSO : j.barridaGigante ? ESCALA_BARRIDA : 1) * (j.s?.tamano || 1);
     const rapidez = enBanca ? 0 : Math.hypot(j.vx || 0, j.vy || 0);
     const corre = Math.min(1, rapidez / 6);
     let yaw = conS === 'tornado' ? reloj * 34 : rumbo(j.dir, j.eq);

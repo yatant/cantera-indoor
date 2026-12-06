@@ -45,9 +45,9 @@ test('XP de cuenta: la tabla del Excel, los niveles que faltan interpolados y si
     assert.equal(nivelCuentaDeXp(0), 1);
     assert.equal(nivelCuentaDeXp(279), 1);
     assert.equal(nivelCuentaDeXp(280), 2);
-    assert.equal(nivelCuentaDeXp(999999), 40);
+    assert.equal(nivelCuentaDeXp(25300), 40);
     assert.deepEqual(avanceCuenta(140), { nivel: 1, siguiente: 2, faltan: 140, avance: 0.5 });
-    assert.equal(avanceCuenta(30000).siguiente, null);
+    assert.equal(avanceCuenta(30000).siguiente, 43);
 });
 
 test('XP del jugador: sube varios niveles de un jalón y se detiene en el tope de su categoría', () => {
@@ -1672,4 +1672,37 @@ test('canchas: azul de 7, verde la de siempre y roja chica, con su pasto', () =>
     assert.equal(p.fase, 'fin');
     const r = simTurnos({ mios: siete(rs[4].jugadores), rivales: siete(rs[0].jugadores), formacion: '2-2-2', formacionRival: '2-2-2', semilla: 2 });
     assert.ok(r.resultado.ganador === 0 || r.resultado.ganador === 1);
+});
+
+// ---------------- Nivel de cuenta hasta 150 y portero gigante de los jefes
+
+import { CURVA_CUENTA } from '../public/js/juego/gacha/reglas.js';
+import { PORTERO_GIGANTE, crearPartidoTurnos as crearT2, simular as simularT2 } from '../public/js/juego/gacha/turnos.js';
+
+test('nivel de cuenta: 1-40 igual, del 41 +30 % por nivel y el 110 en ~1 año, el 150 en ~2', () => {
+    assert.equal(NIVEL_CUENTA_MAXIMO, 150);
+    assert.equal(XP_CUENTA[40], 25300);
+    const paso = (n) => XP_CUENTA[n] - XP_CUENTA[n - 1];
+    assert.equal(paso(41), Math.round(CURVA_CUENTA.paso40 * 1.3 / 100) * 100);
+    for (let n = 42; n <= 50; n++) assert.ok(Math.abs(paso(n) / paso(n - 1) - 1.3) < 0.08, `nivel ${n}`);
+    for (let n = 2; n <= 150; n++) assert.ok(paso(n) > 0, `nivel ${n}`);
+    // Jugador constante: ~10,800 XP al día
+    const dias = (n) => XP_CUENTA[n] / 10800;
+    assert.ok(dias(110) > 330 && dias(110) < 400, `110 en ${dias(110)} días`);
+    assert.ok(dias(150) > 660 && dias(150) < 800, `150 en ${dias(150)} días`);
+    assert.equal(nivelCuentaDeXp(XP_CUENTA[150] + 1e6), 150);
+    assert.equal(avanceCuenta(XP_CUENTA[150]).siguiente, null);
+});
+
+test('jefes: el portero gigante ataja más', () => {
+    const rs = armarR([], [], 5);
+    const goles = (gigante) => {
+        let g = 0;
+        const rivales = rs[2].jugadores.map((j, i) => (i === 0 && gigante ? { ...j, tamano: PORTERO_GIGANTE.tamano } : j));
+        for (let s = 1; s <= 80; s++) g += simularT2(crearT2({ mios: rs[2].jugadores, rivales, semilla: s })).goles[0];
+        return g;
+    };
+    const normal = goles(false), gigante = goles(true);
+    assert.ok(gigante < normal, `gigante ${gigante} vs normal ${normal}`);
+    assert.ok(gigante > normal * 0.4, 'un poco más difícil, no imposible');
 });

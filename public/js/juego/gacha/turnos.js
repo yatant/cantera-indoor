@@ -57,6 +57,9 @@ export function posiciones(n, formacion = '2-1-2', eq = 0) {
     return eq === 0 ? lugares : lugares.map(p => ({ x: CANCHA.largo - p.x, y: CANCHA.ancho - p.y }));
 }
 
+/** Portero gigante de los jefes de la historia: el doble de grande y +10 % de atajar (hasta 93 %). */
+export const PORTERO_GIGANTE = Object.freeze({ tamano: 2, ataja: 0.1, tope: 0.93 });
+
 /**
  * Partido nuevo. `mios` y `rivales`: jugadores listos para el partido (el primero es el portero), como los
  * arma jugadorParaPartido. Regresa el estado (se cambia en el lugar con jugar / elegirDefensa).
@@ -240,7 +243,9 @@ function tiro(p, j, bono) {
     }
     // Portero
     const arquero = rivales[0];
-    const ataja = limitar(0.84 * arquero.s.porteria / Math.max(1, pot) + (p.defensa === 'portero' ? 0.12 : 0) - (bono.portero || 0), 0.06, 0.9);
+    // Portero gigante (jefes de la historia, `s.tamano` ≥ 2): ataja un poco más
+    const gigante = (arquero.s.tamano || 1) >= 2 ? PORTERO_GIGANTE.ataja : 0;
+    const ataja = limitar(0.84 * arquero.s.porteria / Math.max(1, pot) + (p.defensa === 'portero' ? 0.12 : 0) - (bono.portero || 0) + gigante, 0.06, gigante ? PORTERO_GIGANTE.tope : 0.9);
     p.tirosPuerta[eq]++;
     if (p.rnd() < ataja) {
         puntos(p, eq, 'tiroPuerta');
