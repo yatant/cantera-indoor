@@ -306,6 +306,9 @@
       <span class="eq suyo" id="hud-suyo">RIVAL</span>
       <span class="hud-refuerzo" id="hud-refuerzo" title="El rival se pone más difícil" hidden></span>
       <span class="hud-super" aria-label="Barras de súper"><i id="super-mio"></i><i id="super-suyo"></i></span>
+      <span class="hud-energia" id="hud-energia" aria-label="Energía de los equipos" hidden>
+        <i class="fa-solid fa-bolt"></i><b id="energia-mia">3</b><span class="barra-energia" id="energia-barra"></span><small id="energia-suya" title="Energía del rival">3</small>
+      </span>
     </div>
     <span class="hud-racha" id="hud-racha" hidden></span>
     <div class="reloj" id="hud-reloj">2:00</div>
@@ -321,6 +324,11 @@
   <div class="zona-joystick" id="zona-joystick">
     <div class="joystick" id="joystick-base"><div class="palanca" id="joystick-palanca"></div></div>
     <span class="pista">Desliza para moverte</span>
+  </div>
+  <div class="jugadas-gacha" id="jugadas-gacha" hidden>
+    <button class="jugada-gacha" data-jugada="1"><b>1</b><span>Jugada</span></button>
+    <button class="jugada-gacha" data-jugada="2"><b>2</b><span>Jugada</span></button>
+    <button class="jugada-gacha" data-jugada="3"><b>3</b><span>Jugada</span></button>
   </div>
   <div class="botones-juego">
     <button class="boton-juego b" id="boton-b"><span id="etiqueta-b">Tiro</span></button>

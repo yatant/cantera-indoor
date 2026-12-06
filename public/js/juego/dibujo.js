@@ -1423,7 +1423,7 @@ export function crearDibujo(canvas, capa = null) {
             ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
             ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.6)';
             ctx.strokeText(f.texto, p.x, p.y);
-            ctx.fillStyle = f.valor >= 0 ? '#facc15' : '#f87171';
+            ctx.fillStyle = f.color || (f.valor >= 0 ? '#facc15' : '#f87171');
             ctx.fillText(f.texto, p.x, p.y);
             ctx.globalAlpha = 1;
         }
@@ -1577,7 +1577,7 @@ export function crearDibujo(canvas, capa = null) {
         /** Estado interno (lo lee dibujo3d.js: reloj, euforia, red, sacudida, clima, balón…). */
         get estado() { return estado; },
         /** Aviso flotante de puntos sobre la jugada. */
-        flotante(x, y, texto, valor) { estado.flotantes.push({ x, y, texto, valor, vida: 1.4 }); },
+        flotante(x, y, texto, valor, color = null) { estado.flotantes.push({ x, y, texto, valor, color, vida: 1.4 }); },
         sacudir(segundos = 0.3) { estado.sacudida = segundos; },
         /** 'alta' o 'baja' (sin público, textura, luces ni viñeta; menos partículas). */
         calidad(c) { estado.calidad = c === 'baja' ? 'baja' : 'alta'; },

@@ -14,6 +14,12 @@ import { FORMACIONES } from '../public/js/juego/cancha.js';
 import { crearManejador, LIMITES } from '../gacha-worker/src/manejador.js';
 import { repoMemoria } from '../gacha-worker/src/repoMemoria.js';
 import { firmarToken, verificarToken } from '../gacha-worker/src/token.js';
+import {
+    ENERGIA, nuevaEnergia, tickEnergia, gastarEnergia, ESTADOS, ponerEstado, aguantaEntrada, tickEstados, limpiarEstados,
+    frenoEstados, probEfecto, sumarFuria, furiaLista, FURIA, jugadasDe, JUGADAS_ESTILO, JUGADAS_BASE, curvaMotor,
+    statsCombate, CRITICO_BASE, convieneJugada,
+} from '../public/js/juego/gacha/combate.js';
+import { crearPartido, paso, jugadasActuales, motivoJugada, usarJugada } from '../public/js/juego/motor.js';
 
 const T0 = Date.UTC(2026, 11, 5, 18);
 const IDS = ['a', 'b', 'c', 'd', 'e', 'f'];
@@ -55,7 +61,7 @@ test('XP del jugador: sube varios niveles de un jalón y se detiene en el tope d
     assert.equal(sumarXpJugador(tope.jugador, 500).subio, 0);
 });
 
-test('estadísticas en el partido: ×categoría y +1 % por nivel, topadas en 99', () => {
+test('estadísticas en el partido: ×categoría y +1 % por nivel, con curva hacia 99 y stats de combate', () => {
     assert.equal(factorStats('C', 1), 1);
     assert.ok(Math.abs(factorStats('C', 20) - 1.19) < 1e-9);
     const base = { id: 'x', nombre: 'X', tiro: 80, velocidad: 50, pase: 50, defensa: 50, control: 50, porteria: 50, media: 57, poder: 'fuego' };
@@ -63,8 +69,14 @@ test('estadísticas en el partido: ×categoría y +1 % por nivel, topadas en 99'
     assert.equal(c1.tiro, 80);
     assert.equal(c1.media, mediaDe(c1));
     const sp = jugadorParaPartido(base, { categoria: 'SP', nivel: 90 }, mediaDe);
-    assert.equal(sp.tiro, 99);
+    assert.ok(sp.tiro > 98.5 && sp.tiro <= 99);
     assert.equal(sp.poder, 'fuego');
+    // Las categorías altas siguen siendo distintas para el motor y en combate
+    const sr = jugadorParaPartido(base, { categoria: 'SR', nivel: 1 }, mediaDe);
+    const ur = jugadorParaPartido(base, { categoria: 'UR', nivel: 1 }, mediaDe);
+    assert.ok(sr.tiro < ur.tiro && ur.tiro < sp.tiro);
+    assert.ok(sr.combate.extraTiro < ur.combate.extraTiro);
+    assert.ok(c1.combate.critico >= CRITICO_BASE && c1.combate.extraTiro === 0);
 });
 
 // ---------------- Llave y cuenta
@@ -341,4 +353,152 @@ test('worker: tope de cuentas nuevas por hora', async () => {
     for (let i = 0; i < LIMITES.crearIp; i++) assert.equal((await pedir('POST', '/cuenta/crear', null, { ip: '9.9.9.9' })).status, 200);
     assert.equal((await pedir('POST', '/cuenta/crear', null, { ip: '9.9.9.9' })).status, 429);
     assert.equal((await pedir('POST', '/cuenta/crear', null, { ip: '8.8.8.8' })).status, 200);
+});
+
+// ---------------- Fase 2: combate en el partido (gacha/combate.js y motor.js → «Juego gacha»)
+
+test('energía: empieza en 3, +1 cada 4 s, tope 10; las jugadas la gastan', () => {
+    const e = nuevaEnergia();
+    assert.equal(e.valor, ENERGIA.inicial);
+    for (let i = 0; i < 4 * 60 + 1; i++) tickEnergia(e, 1 / 60);
+    assert.equal(e.valor, 4);
+    for (let i = 0; i < 100 * 60; i++) tickEnergia(e, 1 / 60);
+    assert.equal(e.valor, ENERGIA.maxima);
+    assert.equal(gastarEnergia(e, 3), true);
+    assert.equal(e.valor, 7);
+    assert.equal(gastarEnergia({ valor: 2 }, 3), false);
+    assert.equal(nuevaEnergia(5).valor, 5);
+});
+
+test('estados: duraciones del Excel; inmunidad, invencible y escudo los frenan; crítico dura ×1.5', () => {
+    assert.equal(ESTADOS.aturdido.segundos, 1.5);
+    assert.equal(ESTADOS.congelado.segundos, 2);
+    assert.equal(ESTADOS.lentitud.segundos, 3);
+    assert.equal(ESTADOS.silencio.segundos, 3);
+    const ef = {};
+    assert.equal(ponerEstado(ef, 'lentitud', { prob: 1, azar: 0.5 }), 'puesto');
+    assert.equal(ef.lentitud, 3);
+    assert.ok(Math.abs(frenoEstados(ef) - 0.7) < 1e-9);
+    assert.equal(ponerEstado(ef, 'mareo', { prob: 0.3, azar: 0.5 }), 'resistio');
+    ponerEstado(ef, 'aturdido', { critico: true });
+    assert.equal(ef.aturdido, 2.25);
+    limpiarEstados(ef);
+    assert.deepEqual(ef, {});
+    ponerEstado(ef, 'escudo');
+    assert.equal(ponerEstado(ef, 'aturdido'), 'escudo');
+    assert.equal(ef.escudo, undefined);
+    assert.equal(ef.aturdido, undefined);
+    ponerEstado(ef, 'inmunidad');
+    assert.equal(ponerEstado(ef, 'congelado'), 'inmune');
+    tickEstados(ef, 3.1);
+    assert.deepEqual(ef, {});
+    // Escudo aguanta 1 entrada; invencible todas
+    const e2 = {};
+    ponerEstado(e2, 'escudo');
+    assert.equal(aguantaEntrada(e2), true);
+    assert.equal(aguantaEntrada(e2), false);
+    ponerEstado(e2, 'invencible');
+    assert.equal(aguantaEntrada(e2), true);
+    assert.equal(aguantaEntrada(e2), true);
+    assert.ok(probEfecto(99, 20) === 1 && probEfecto(20, 99) === 0.25);
+});
+
+test('furia: se llena con el tiempo y con las jugadas; avisa una vez al llenarse', () => {
+    const j = { furia: 0 };
+    sumarFuria(j, { segundos: 10 });
+    assert.equal(j.furia, 10 * FURIA.porSegundo);
+    assert.equal(furiaLista(j), false);
+    let avisos = 0;
+    for (let i = 0; i < 30; i++) if (sumarFuria(j, { costo: 3 })) avisos++;
+    assert.equal(j.furia, FURIA.llena);
+    assert.equal(avisos, 1);
+    assert.equal(furiaLista(j), true);
+});
+
+test('jugadas: 3 por estilo con costo 1, 2 y 3; las que no sirven con/sin balón se cambian por las de siempre', () => {
+    for (const estilo of Object.keys(ESTILOS)) {
+        assert.deepEqual(JUGADAS_ESTILO[estilo].map(j => j.costo), [1, 2, 3], estilo);
+        for (const conBalon of [true, false]) {
+            const lista = jugadasDe(estilo, conBalon);
+            assert.deepEqual(lista.map(j => j.costo), [1, 2, 3]);
+            assert.ok(lista.every(j => j.cuando === (conBalon ? 'balon' : 'sin')));
+        }
+    }
+    assert.deepEqual(jugadasDe('goleador', true).map(j => j.nombre), ['Remate de primera', 'Tiro cruzado', 'Cañonazo']);
+    assert.deepEqual(jugadasDe('goleador', false), JUGADAS_BASE.sin);
+    assert.deepEqual(jugadasDe('muralla', false).map(j => j.nombre), ['Despeje', 'Barrida limpia', 'Cerrojo']);
+    assert.deepEqual(jugadasDe('porteria', false).map(j => j.nombre), ['Presión', 'Achique', 'Atajada imposible']);
+    // La máquina solo tira de lejos con la de 3 puntos
+    const tiro = JUGADAS_ESTILO.goleador[0], canon = JUGADAS_ESTILO.goleador[2];
+    assert.equal(convieneJugada(tiro, { dGol: 20 }), false);
+    assert.equal(convieneJugada(canon, { dGol: 20 }), true);
+});
+
+test('curva del motor: igual hasta 92, se aplana hacia 99 sin llegar; stats de combate', () => {
+    assert.equal(curvaMotor(80), 80);
+    assert.equal(curvaMotor(92), 92);
+    assert.ok(curvaMotor(150) > curvaMotor(120) && curvaMotor(300) < 99);
+    const c = statsCombate({ tiro: 200, velocidad: 50, pase: 60, defensa: 50, control: 60, estamina: 99 });
+    assert.ok(c.extraTiro > 0 && c.extraTiro <= 0.15);
+    assert.equal(c.extraVel, 0);
+    assert.ok(c.critico > CRITICO_BASE && c.critico <= 0.25);
+    assert.ok(c.gasto < 1);
+});
+
+// Partidos simulados (la máquina juega por los dos)
+const equipoPrueba = (p) => Array.from({ length: 6 }, (_, i) => ({
+    id: `${p}${i}`, nombre: `${p} ${i}`, tiro: 70 + i, velocidad: 65, pase: 60 + i, defensa: 55 + 2 * i, control: 60,
+    porteria: i === 0 ? 80 : 40, media: 60, estilo: ['porteria', 'goleador', 'tecnico', 'presion', 'muralla', 'contragolpe'][i],
+}));
+function simular(opciones, alEvento = () => {}) {
+    const p = crearPartido({ miEquipo: equipoPrueba('A'), rival: { jugadores: equipoPrueba('B') }, nivel: 3, autopiloto: true, ...opciones });
+    for (let t = 0; t < 120 * 220 && p.fase !== 'fin'; t++) {
+        paso(p, 1 / 120, {}, {});
+        for (const e of p.eventos) alEvento(e, p);
+        p.eventos.length = 0;
+    }
+    return p;
+}
+
+test('partido del gacha: los dos equipos usan jugadas, súper con furia y estados, y termina', () => {
+    const jugadas = new Set(), estados = new Set();
+    let supers = 0;
+    for (const semilla of [1, 2, 3]) {
+        const p = simular({ semilla, gacha: { energiaInicial: 3 } }, (e) => {
+            if (e.tipo === 'jugadaGacha') jugadas.add(`${e.eq}:${e.costo}`);
+            if (e.tipo === 'estadoGacha') estados.add(e.texto);
+            if (e.tipo === 'super') supers++;
+        });
+        assert.equal(p.fase, 'fin');
+        assert.equal(p.super[0].carga, 0);   // la barra del equipo no se usa en el gacha
+    }
+    for (const k of ['0:1', '0:2', '0:3', '1:1', '1:2', '1:3']) assert.ok(jugadas.has(k), k);
+    assert.ok(supers > 0);
+    assert.ok(estados.has('Lento') && estados.has('Aturdido'));
+});
+
+test('partido del gacha: botones y energía de la persona', () => {
+    const p = crearPartido({ miEquipo: equipoPrueba('A'), rival: { jugadores: equipoPrueba('B') }, nivel: 1, semilla: 4, gacha: { energiaInicial: 3 } });
+    for (let i = 0; i < 200; i++) paso(p, 1 / 120, {}, {});
+    const j = p.jugadores[p.controlado];
+    assert.equal(p.balon.dueno, j.i);
+    const lista = jugadasActuales(p, j);
+    assert.deepEqual(lista.map(x => x.cuando), ['balon', 'balon', 'balon']);
+    const antes = p.gacha.energia[0].valor;
+    assert.equal(motivoJugada(p, j, 0), '');
+    paso(p, 1 / 120, { jugada: 1 }, {});
+    assert.equal(p.gacha.energia[0].valor, antes - lista[0].costo);
+    p.gacha.energia[0].valor = 0;
+    assert.equal(motivoJugada(p, j, 0), 'energia');
+    assert.equal(usarJugada(p, j, 0), false);
+    p.gacha.energia[0].valor = 10;
+    j.ef.silencio = 2;
+    assert.equal(motivoJugada(p, j, 0), 'silencio');
+});
+
+test('partido normal (torneo): sin gacha no hay energía, estados ni furia', () => {
+    const p = simular({ semilla: 7 });
+    assert.equal(p.gacha, null);
+    assert.ok(p.jugadores.every(j => j.ef === undefined && j.furia === undefined));
+    assert.deepEqual(jugadasActuales(p, p.jugadores[1]), []);
 });

@@ -3,6 +3,7 @@
 // Firebase y sin IndexedDB: se prueba en scripts/gacha.test.mjs. Diseño completo en el Excel
 // «SNK All-Star a futbol de 6 - mecanicas» (pestañas Categorias, Desbloqueos, Esquema usuario y
 // Guardado y sync). Solo existe en la web pública (sin espejo en la app Android).
+import { curvaMotor, statsCombate } from './combate.js';
 
 // ---------------------------------------------------------------- Categorías (pestaña Categorias)
 
@@ -92,13 +93,15 @@ export const factorStats = (categoria, nivel) => (categoriaDe(categoria)?.multip
 
 /**
  * Jugador listo para el motor del partido a partir del catálogo (estadísticas base 1..99) y de su
- * progreso en la cuenta. El motor trabaja con 1..99, así que se topan en 99; el «poder» sin tope
- * (lo que se ve en la carta) es `poder`. Las categorías altas pasarán del tope en la fase 2.
+ * progreso en la cuenta. El motor trabaja con 1..99: las estadísticas pasan por una curva que se aplana
+ * hacia 99 (combate.js → curvaMotor) y lo que pasa de 99 se aprovecha en `combate` (statsCombate).
  */
 export function jugadorParaPartido(base, progreso, mediaDe) {
     const f = factorStats(progreso.categoria, progreso.nivel);
-    const s = Object.fromEntries(STATS.map(k => [k, Math.max(1, Math.min(99, Math.round((base[k] || 1) * f)))]));
-    return { ...base, ...s, media: mediaDe(s), poder: base.poder, nivelGacha: progreso.nivel, categoria: progreso.categoria };
+    const crudo = Object.fromEntries(STATS.map(k => [k, (base[k] || 1) * f]));
+    const s = Object.fromEntries(STATS.map(k => [k, curvaMotor(crudo[k])]));
+    const combate = statsCombate({ ...crudo, estamina: (base.estamina || 60) * f });
+    return { ...base, ...s, media: mediaDe(s), poder: base.poder, nivelGacha: progreso.nivel, categoria: progreso.categoria, combate };
 }
 
 /** «Poder» de un jugador como se ve en su carta: su media base × factor, sin tope. */

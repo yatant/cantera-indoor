@@ -640,7 +640,7 @@ function jugarPartido() {
     estado.resumenPartido = nuevoResumen();
     estado.partida = iniciarPartida({
         controles, miEquipo: t.equipo, rival, nivel: t.nivel, semilla: semillaPartido(t), duracion: DURACION_PRUEBA,
-        clima: climaDe(semillaPartido(t)),
+        clima: climaDe(semillaPartido(t)), gacha: t.gacha ? { energiaInicial: t.gacha.energiaInicial } : null,
         nombreRival: rival.nombre, uniformes: uniformesContra(t.nivel), estiloBalon: balonMio(),
         formaciones: [estado.formacion || '2-1-2'],
         alEvento: (e, partido) => registrarEvento(estado.resumenPartido, e, partido),
@@ -1584,7 +1584,7 @@ function terminarRed(partido, aviso = '') {
 // `torneo.gacha`: tu equipo sale de tu cuenta, los rivales del catálogo guardado en el teléfono, y no se
 // escribe nada en Firestore (ni elecciones, ni goles, ni top 10) ni se toca el torneo guardado.
 
-function empezarCopaGacha({ equipo, formacion, catalogo, alPartido, alTerminar, alFormacion }) {
+function empezarCopaGacha({ equipo, formacion, energiaInicial = 3, catalogo, alPartido, alTerminar, alFormacion }) {
     activarSonido();
     const semilla = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
     const ids = equipo.map(j => j.id);
@@ -1592,7 +1592,7 @@ function empezarCopaGacha({ equipo, formacion, catalogo, alPartido, alTerminar, 
     estado.torneo = {
         equipo, semilla, nivel: 1, partidos: [],
         rivales: armarRivales(catalogo, ids, semilla),
-        gacha: { alPartido, alTerminar, alFormacion },
+        gacha: { alPartido, alTerminar, alFormacion, energiaInicial },
     };
     antesDelPartido();
 }

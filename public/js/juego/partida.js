@@ -1,6 +1,7 @@
 // Copa Cantera: corre un partido en pantalla (ciclo de cuadros, HUD, avisos, narrador, repetición
 // del gol, sonidos y pausa). Une el motor (motor.js), el dibujo (dibujo.js) y los controles.
-import { crearPartido, paso, DURACION_ORO, factorCamaraLenta } from './motor.js';
+import { crearPartido, paso, DURACION_ORO, factorCamaraLenta, jugadasActuales, motivoJugada } from './motor.js';
+import { ENERGIA, furiaLista, tiene, FURIA } from './gacha/combate.js';
 import { crearDibujo, UNIFORMES } from './dibujo.js';
 import { crearDibujo3d } from './dibujo3d.js';
 import { tresCargado, cargarTres } from './tres.js';
@@ -101,13 +102,15 @@ function decir(texto, urgente) {
  * foto) y el invitado pasa `vista` = { cuadro(partido, entrada, dt) }: no corre el motor, solo pone
  * la última foto que llegó, junta sus eventos y manda sus controles. `sinRepeticion` quita la
  * repetición de los goles (en línea los dos teléfonos deben ir al mismo tiempo).
+ * `gacha`: { energiaInicial } en la Copa del juego gacha: energía, 3 botones de jugada (1, 2 y 3 o
+ * teclas 1 2 3) y furia de cada jugador en el botón Súper.
  */
 export function iniciarPartida({
     controles, miEquipo, rival, nivel, semilla, duracion, nombreRival, alTerminar, alEvento = null, difRival = null,
     controles2 = null, dosJugadores = false, uniformes: uniformesDados = null, estiloBalon = null, formaciones = [],
-    nombreMio = 'Tú', vista = null, alCuadro = null, sinRepeticion = false, clima = 'despejado',
+    nombreMio = 'Tú', vista = null, alCuadro = null, sinRepeticion = false, clima = 'despejado', gacha = null,
 }) {
-    const partido = crearPartido({ miEquipo, rival, nivel, semilla, duracion, difRival, formaciones, dosJugadores, clima });
+    const partido = crearPartido({ miEquipo, rival, nivel, semilla, duracion, difRival, formaciones, dosJugadores, clima, gacha });
     const canvas = $('cancha');
     const uniformes = uniformesDados || [UNIFORMES[0], UNIFORMES[Math.max(1, nivel)]];
     const cuadros = [];
@@ -139,6 +142,31 @@ export function iniciarPartida({
     const mensaje = $('mensaje'), narrador = $('narrador'), racha = $('hud-racha');
     refuerzo.hidden = true;
     racha.hidden = true;
+    // Juego gacha: energía en el marcador y los 3 botones de jugada (fuera del gacha no se ven)
+    const enGacha = !!partido.gacha;
+    const panelJugadas = $('jugadas-gacha'), hudEnergia = $('hud-energia');
+    const botonesJugada = [...panelJugadas.querySelectorAll('[data-jugada]')];
+    const energiaMia = $('energia-mia'), energiaSuya = $('energia-suya'), barraEnergia = $('energia-barra');
+    $('p-partido').classList.toggle('modo-gacha', enGacha);
+    panelJugadas.hidden = !enGacha;
+    hudEnergia.hidden = !enGacha;
+    let jugadaPedida = 0;
+    const pedirJugada = (e) => {
+        const btn = e.target.closest('[data-jugada]');
+        if (!btn) return;
+        e.preventDefault();
+        jugadaPedida = Number(btn.dataset.jugada);
+        btn.classList.add('presionado');
+        setTimeout(() => btn.classList.remove('presionado'), 140);
+    };
+    const teclaJugada = (e) => {
+        if (e.repeat || !['1', '2', '3'].includes(e.key)) return;
+        jugadaPedida = Number(e.key);
+    };
+    if (enGacha) {
+        panelJugadas.addEventListener('pointerdown', pedirJugada);
+        window.addEventListener('keydown', teclaJugada);
+    }
     reloj.classList.remove('final');
     let avisoFinal = false, lento = 1;
     narrador.classList.remove('ver');
@@ -222,6 +250,11 @@ export function iniciarPartida({
                 avisar(`<i class="fa-solid ${p.icono}"></i> ${p.nombre}<small>${e.nombre}</small>`, 1100);
                 setTimeout(() => mensaje.classList.remove('poder'), 1200);
                 dibujo.superPoder(e);
+            } else if (e.tipo === 'jugadaGacha') {
+                dibujo.flotante(e.x, e.y, `${'●'.repeat(e.costo)} ${e.nombre}`, 1, e.eq === 0 ? '#c4b5fd' : '#fda4af');
+                if (e.eq === 0) sonar(e.costo === 3 ? 'superListo' : 'pase');
+            } else if (e.tipo === 'estadoGacha') {
+                dibujo.flotante(e.x, e.y - 0.6, e.texto, e.valor);
             } else if (e.tipo === 'superListo') {
                 if (e.eq === 0) { sonar('superListo'); vibrar(30); }
             } else if (e.tipo === 'efecto') {
@@ -274,6 +307,7 @@ export function iniciarPartida({
             botonC.style.setProperty('--energia', `${Math.round(j.energia * 100)}%`);
             botonC.classList.toggle('cansado', j.energia < 0.2);
         }
+        if (enGacha) return hudGacha(j);
         // Barras del súper (las dos en el marcador; la tuya también en el botón con el color de tu jugador)
         partido.super?.forEach((s, eq) => {
             const barra = barrasSuper[eq];
@@ -292,6 +326,37 @@ export function iniciarPartida({
             const icono = `fa-solid ${p.icono}`;
             if (iconoSuper.className !== icono) iconoSuper.className = icono;
         }
+        if (partido.fase === 'saque' && ultimaFase !== 'saque' && partido.tiempo === 0) avisar('¡A jugar!', 1000);
+        ultimaFase = partido.fase;
+    }
+
+    /** HUD del gacha: energía, los 3 botones (cambian con o sin balón) y la furia del jugador en Súper. */
+    function hudGacha(j) {
+        const g = partido.gacha;
+        const e0 = g.energia[0];
+        if (energiaMia.textContent !== String(e0.valor)) energiaMia.textContent = e0.valor;
+        if (energiaSuya.textContent !== String(g.energia[1].valor)) energiaSuya.textContent = g.energia[1].valor;
+        barraEnergia.style.setProperty('--v', `${e0.valor / ENERGIA.maxima * 100}%`);
+        barraEnergia.style.setProperty('--sig', `${(e0.valor + (e0.valor < ENERGIA.maxima ? e0.t / ENERGIA.cadaSegundos : 0)) / ENERGIA.maxima * 100}%`);
+        const lista = jugadasActuales(partido, j);
+        botonesJugada.forEach((btn, k) => {
+            const jug = lista[k];
+            const span = btn.querySelector('span');
+            const texto = jug ? jug.nombre : '—';
+            if (span.textContent !== texto) span.textContent = texto;
+            const motivo = jug ? motivoJugada(partido, j, k) : 'sin jugada';
+            btn.classList.toggle('apagada', !!motivo);
+            btn.classList.toggle('sin-energia', motivo === 'energia');
+            btn.title = motivo === 'silencio' ? 'Silenciado' : motivo === 'lejos' ? 'Acércate al que trae el balón' : '';
+        });
+        if (!j) return;
+        const p = SUPER[j.super] || SUPER.turbo;
+        const listo = furiaLista(j) && !tiene(j.ef, 'silencio') && !(partido.super?.[0]?.t > 0);
+        botonD.style.setProperty('--carga', `${Math.round((j.furia || 0) / FURIA.llena * 100)}%`);
+        botonD.style.setProperty('--c', p.color);
+        botonD.classList.toggle('listo', listo);
+        const icono = `fa-solid ${p.icono}`;
+        if (iconoSuper.className !== icono) iconoSuper.className = icono;
         if (partido.fase === 'saque' && ultimaFase !== 'saque' && partido.tiempo === 0) avisar('¡A jugar!', 1000);
         ultimaFase = partido.fase;
     }
@@ -329,6 +394,7 @@ export function iniciarPartida({
         }
         const entrada = controles.leer();
         const entrada2 = controles2 ? controles2.leer() : {};
+        if (jugadaPedida) { if (!repeticion) entrada.jugada = jugadaPedida; jugadaPedida = 0; }
         if (repeticion) {
             // Avanza la repetición (cámara lenta cerca del gol); cualquier botón la salta
             if (entrada.a || entrada.b || saltar) { saltar = false; terminarRepeticion(); }
@@ -355,7 +421,7 @@ export function iniciarPartida({
             let primero = true;
             while (acumulado >= PASO_FIJO) {
                 // Los botones "recién presionados" solo cuentan en el primer paso del cuadro
-                const sinToques = (e) => ({ ...e, a: false, b: false, bSuelto: false, aSuelto: false, d: false });
+                const sinToques = (e) => ({ ...e, a: false, b: false, bSuelto: false, aSuelto: false, d: false, jugada: 0 });
                 paso(partido, PASO_FIJO, primero ? entrada : sinToques(entrada), primero ? entrada2 : sinToques(entrada2));
                 primero = false;
                 acumulado -= PASO_FIJO;
@@ -390,6 +456,11 @@ export function iniciarPartida({
         dibujo?.destruir?.();
         window.removeEventListener('resize', alCambiarTamano);
         canvas.removeEventListener('pointerdown', alTocar);
+        panelJugadas.removeEventListener('pointerdown', pedirJugada);
+        window.removeEventListener('keydown', teclaJugada);
+        $('p-partido').classList.remove('modo-gacha');
+        panelJugadas.hidden = true;
+        hudEnergia.hidden = true;
         clearTimeout(tMensaje);
         clearTimeout(tNarrador);
         mensaje.classList.remove('ver');

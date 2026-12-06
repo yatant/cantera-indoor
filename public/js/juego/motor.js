@@ -20,6 +20,11 @@ import {
     HUMO_FRENO, TURBO, MURALLA,
 } from './superpoderes.js';
 import { datosClima } from './clima.js';
+import {
+    nuevaEnergia, tickEnergia, gastarEnergia, nuevosEstados, tiene, tickEstados, limpiarEstados, frenoEstados, probEfecto,
+    ponerEstado, aguantaEntrada, sumarFuria, furiaLista, jugadasDe, statsCombate, convieneJugada, ESTADOS,
+} from './gacha/combate.js';
+import { estiloDe } from './gacha/catalogo.js';
 
 /** Segundos de juego por partido y del gol de oro si terminan empatados. */
 export const DURACION = 120;
@@ -48,10 +53,12 @@ export const FINAL_DRAMATICO = 10;
  * `formaciones`: [la del participante, la del rival] (cancha.js → FORMACIONES); sin la del rival
  * se usa la de su nivel.
  * `dosJugadores`: el rival (equipo 1) también lo controla una persona (mismo teclado).
+ * `gacha`: { energiaInicial } solo en la Copa del juego gacha: energía, jugadas, furia y estados
+ * (sección «Juego gacha» al final; sin esto el partido es igual que siempre).
  */
 export function crearPartido({
     miEquipo, rival, nivel, semilla = Date.now(), duracion = DURACION, autopiloto = false, difRival = null,
-    formaciones = [], dosJugadores = false, clima = 'despejado',
+    formaciones = [], dosJugadores = false, clima = 'despejado', gacha = null,
 }) {
     duracion = duracion || DURACION;
     const rnd = azar(semilla);
@@ -90,7 +97,9 @@ export function crearPartido({
         mira: null, mira2: null,  // a dónde va el tiro que carga cada persona (para dibujar la mira)
         registro: {},     // por jugador real (id): goles, asistencias, tiros, faltas, tarjetas, atajadas, robos y súper
         resultado: null,
+        gacha: null,
     };
+    if (gacha) prepararGacha(partido, gacha);
     saque(partido, 0);
     return partido;
 }
@@ -118,6 +127,7 @@ function velMax(partido, j) {
     if (enHumo(rivalSp, j)) v *= HUMO_FRENO;
     if (conSuper(sp, j.i, 'turbo')) v *= TURBO;
     if (conSuper(sp, j.i, 'coloso')) v *= 1.1;
+    if (partido.gacha) v *= frenoEstados(j.ef) * (1 + j.cb.extraVel);
     if (esHumano(partido, j) && partido[K('sprint', j.eq)]) v *= SPRINT;
     else if (corriendoMaquina(partido, j)) v *= 1.08;
     return v;
@@ -128,6 +138,7 @@ const enHumo = (s, j) => superActivo(s, 'humo') && Math.hypot(j.x - s.x, j.y - s
 /** Suma a la barra del súper del equipo `eq` por una acción. */
 function cargar(partido, eq, accion, cantidad = 1) {
     const s = partido.super?.[eq];
+    if (partido.gacha) return;      // en el gacha cada jugador tiene su furia (no hay barra de equipo)
     if (s && cargarSuper(s, accion, cantidad) && (eq === 0 || partido.humanos[eq])) emitir(partido, { tipo: 'superListo', eq });
 }
 /** Suma 1 a `campo` del jugador real `j` en el registro del partido (para las estadísticas del teléfono). */
@@ -150,7 +161,7 @@ function resultadoTiro(partido, t, r) {
 }
 
 /** ¿Al jugador no le pueden hacer nada (Escudo)? */
-const blindado = (partido, j) => conSuper(partido.super?.[j.eq], j.i, 'escudo');
+const blindado = (partido, j) => conSuper(partido.super?.[j.eq], j.i, 'escudo') || (!!partido.gacha && tiene(j.ef, 'invencible'));
 
 /** La máquina "corre" (gasta energía) cuando va a toda velocidad por el balón. */
 const corriendoMaquina = (partido, j) => !esHumano(partido, j) && j.rol !== 'portero' && j.correr >= 1 && j.energia > 0.3;
@@ -275,6 +286,7 @@ export function paso(partido, dt, entrada = {}, entrada2 = {}) {
     pensar(partido, dt);
     tickDefensa(partido, dt);
     tickSuper(partido, dt);
+    if (partido.gacha) tickGacha(partido, dt, entrada);
     moverJugadores(partido, dt, entrada, false, entrada2);
     moverBalon(partido, dt, false);
     const conBalon = equipoConBalon(partido);
@@ -327,7 +339,7 @@ function controlesParticipante(partido, dt, e, cobro = false, eq = 0) {
 
     const kDef = K('cargaDef', eq);
     partido[K('mira', eq)] = null;
-    if (e.d && !cobro && superListo(partido.super?.[eq])) activarSuper(partido, j);
+    if (e.d && !cobro && (partido.gacha ? superGachaListo(partido, j) : superListo(partido.super?.[eq]))) activarSuper(partido, j);
     if (b.dueno === j.i) {
         partido[kDef] = null;
         const objetivo = mejorPase(partido, j, dir || j.dir);
@@ -500,6 +512,7 @@ function tickDefensa(partido, dt) {
 /** Tumba a `o` (si no tiene Escudo) y, si traía el balón, lo suelta. Regresa si lo tumbó. */
 function tumbar(partido, o, desde, segundos, empuje = 7) {
     if (blindado(partido, o)) return false;
+    if (partido.gacha && aguantaEntrada(o.ef)) { avisoEstado(partido, o, '¡Escudo!', 1); return false; }
     const a = normalizar(o.x - desde.x || 0.01, o.y - desde.y);
     o.vx = a.x * empuje; o.vy = a.y * empuje;
     o.aturdido = Math.max(o.aturdido, segundos);
@@ -518,7 +531,9 @@ function tumbar(partido, o, desde, segundos, empuje = 7) {
  */
 export function activarSuper(partido, j) {
     const s = partido.super?.[j.eq];
-    if (partido.fase !== 'juego' || !superListo(s) || j.fuera > 0 || j.rol === 'portero') return false;
+    const listo = partido.gacha ? superGachaListo(partido, j) : superListo(s);
+    if (partido.fase !== 'juego' || !listo || j.fuera > 0 || j.rol === 'portero') return false;
+    if (partido.gacha) j.furia = 0;
     const poder = SUPER[j.super] ? j.super : 'turbo';
     const datos = SUPER[poder];
     const b = partido.balon;
@@ -630,7 +645,8 @@ function tickSuper(partido, dt) {
             if (s.t <= 0 && autor) autor.barridaGigante = false;
         }
         // La máquina usa su súper cuando le conviene
-        if (partido.humanos[eq] || !superListo(s) || partido.fase !== 'juego' || b.dueno === null) return;
+        const hayListo = partido.gacha ? !(s.t > 0) : superListo(s);
+        if (partido.humanos[eq] || !hayListo || partido.fase !== 'juego' || b.dueno === null) return;
         const dueno = partido.jugadores[b.dueno];
         const dif = partido.dif[eq];
         if (partido.rnd() >= dt * (0.25 + 0.6 * dif.lectura)) return;
@@ -648,7 +664,7 @@ function tickSuper(partido, dt) {
             const p = cercano?.super;
             if (cercano && convieneSuper(p, 'defensa') && (p !== 'barrida' || dist(cercano, dueno) < 6) && (p !== 'tornado' || dist(cercano, dueno) < 3.5)) quien = cercano;
         }
-        if (quien) activarSuper(partido, quien);
+        if (quien && (!partido.gacha || superGachaListo(partido, quien))) activarSuper(partido, quien);
     });
 }
 
@@ -772,7 +788,7 @@ export function ejecutarPase(partido, j, c) {
         vz = (2 + 13 * t * t) / t;           // un poco más alto: el aire lo frena y llega más bajo
     }
     const prec = j.controlado ? 0.86 : difDe(partido, j).precision;
-    const error = gauss(partido.rnd) * (1 - prec) * (1.15 - j.s.pase / 99) * (centro ? 0.2 : 0.32);
+    const error = gauss(partido.rnd) * (1 - prec) * (1.15 - j.s.pase / 99) * (centro ? 0.2 : 0.32) * (partido.gacha?.seguro ? 0 : 1);
     const base = Math.atan2(meta.y - j.y, meta.x - j.x) + error;
     Object.assign(b, {
         dueno: null, ultimo: j.i, tipo: 'pase', origen: j.i, destino: c.i, desde: { x: j.x, y: j.y },
@@ -798,7 +814,7 @@ export function ejecutarPaseHueco(partido, j, c, direccion = null) {
     const arrastre = 1.05 * datosClima(partido.clima).rodar;
     const vel = limitar(arrastre * d / (1 - Math.exp(-arrastre * t)), 10, 26);
     const prec = j.controlado ? 0.86 : difDe(partido, j).precision;
-    const error = gauss(partido.rnd) * (1 - prec) * (1.15 - j.s.pase / 99) * 0.3;
+    const error = gauss(partido.rnd) * (1 - prec) * (1.15 - j.s.pase / 99) * 0.3 * (partido.gacha?.seguro ? 0 : 1);
     const base = Math.atan2(meta.y - j.y, meta.x - j.x) + error;
     Object.assign(b, {
         dueno: null, ultimo: j.i, tipo: 'pase', origen: j.i, destino: c.i, desde: { x: j.x, y: j.y },
@@ -820,10 +836,14 @@ export function ejecutarTiro(partido, j, xMeta, potencia, { cabeza = false } = {
     const poder = !cabeza && potencia >= 0.97 ? PODERES[j.poder] ? j.poder : 'fuego' : null;
     const datos = poder ? PODERES[poder] : null;
     const efecto = poder ? nuevoEfecto(poder, partido.rnd() < 0.5 ? -1 : 1) : null;
+    // Gacha: lo que el tiro pasa de 99, la jugada (más fuerte y sin tanto error) y el crítico
+    const g = partido.gacha, gt = g?.tiro;
+    const critico = !!g && partido.rnd() < j.cb.critico;
     const vel = (cabeza ? 16 + 10 * potencia : 20 + 18 * potencia) * (0.86 + j.s.tiro / 700) * (datos ? datos.velocidad : 1)
-        * (conSuper(partido.super?.[j.eq], j.i, 'coloso') ? 1.15 : 1);
+        * (conSuper(partido.super?.[j.eq], j.i, 'coloso') ? 1.15 : 1)
+        * (g ? (1 + j.cb.extraTiro) * (gt?.vel || 1) * (critico ? 1.12 : 1) : 1);
     const prec = j.controlado ? 0.84 : difDe(partido, j).precision;
-    const error = gauss(partido.rnd) * (1 - prec) * (0.07 + 0.1 * potencia) * (1.35 - j.s.tiro / 99) * (cabeza ? 1.3 : 1);
+    const error = gauss(partido.rnd) * (1 - prec) * (0.07 + 0.1 * potencia) * (1.35 - j.s.tiro / 99) * (cabeza ? 1.3 : 1) * (gt?.seguro ? 0.35 : 1);
     const desde = cabeza ? b : j;
     const base = Math.atan2(c.y - desde.y, xMeta - desde.x) + error + (efecto ? desvioInicial(efecto) : 0);
     const v = { x: Math.cos(base) * vel, y: Math.sin(base) * vel };
@@ -846,6 +866,10 @@ export function ejecutarTiro(partido, j, xMeta, potencia, { cabeza = false } = {
     if (cabeza) j.cabeza = 0.35;
     const portero = partido.jugadores.find(o => o.eq !== j.eq && o.rol === 'portero');
     portero.reaccion = Math.max(0.04, 0.3 - difDe(partido, portero).reflejos * 0.24) + (datos ? datos.reaccion : 0) + (cabeza ? 0.05 : 0);
+    if (g) {
+        if (critico) { portero.reaccion += 0.08; avisoEstado(partido, j, '¡Crítico!', 1); }
+        if (tiene(portero.ef, 'atento')) portero.reaccion = 0.03;
+    }
     if (poder === 'hielo') {
         // Congela a los rivales que estén cerca de la línea del tiro
         for (const o of partido.jugadores) {
@@ -928,6 +952,12 @@ export function intentarEntrada(partido, d, o, bonus = 0, { barrida = false } = 
         d.aturdido = Math.max(d.aturdido, 0.5);
         return 'fallo';
     }
+    // Gacha: invencible o con escudo no se la quitan; la barrida limpia no es falta
+    const limpia = !!partido.gacha && partido.tiempo < (d.barridaLimpia || 0);
+    if (partido.gacha) {
+        if (aguantaEntrada(o.ef)) { d.aturdido = Math.max(d.aturdido, 0.5); avisoEstado(partido, o, '¡Escudo!', 1); return 'fallo'; }
+        bonus += d.cb.extraEntrada + (limpia ? 0.25 : 0);
+    }
     if (conSuper(partido.super?.[d.eq], d.i, 'coloso')) bonus += 0.4;
     const haciaD = normalizar(d.x - o.x, d.y - o.y);
     const porDetras = haciaD.x * o.dir.x + haciaD.y * o.dir.y < -0.35;
@@ -935,10 +965,11 @@ export function intentarEntrada(partido, d, o, bonus = 0, { barrida = false } = 
     // El árbitro marca fácil: por detrás casi siempre es falta y la barrida arriesga más
     const falta = limitar(0.16 + (porDetras ? 0.32 : 0) + (barrida ? 0.1 : 0) - d.s.defensa / 700, 0.08, 0.65);
     const r = partido.rnd();
-    if (r < falta) return cometerFalta(partido, d, o, { porDetras, barrida }), 'falta';
+    if (!limpia && r < falta) return cometerFalta(partido, d, o, { porDetras, barrida }), 'falta';
     if (r < falta + exito) {
         darBalon(partido, d);
         o.aturdido = barrida ? 0.7 : 0.45;
+        if (limpia) estadoMalo(partido, d, o, 'aturdido');
         o.enfriamiento = 0.6;
         anotarEq(partido, d.eq, 'robo', d);
         cargar(partido, d.eq, 'robo');
@@ -1130,6 +1161,11 @@ function moverJugadores(partido, dt, e1, pausa, e2 = {}) {
                 dx = ox / d * v; dy = oy / d * v;
             }
         }
+        if (partido.gacha && !pausa && tiene(j.ef, 'mareo') && (dx || dy)) {
+            // Mareado: se le va chueco
+            const a = Math.sin(partido.tiempo * 7 + j.i) * 1.1, c = Math.cos(a), s = Math.sin(a);
+            [dx, dy] = [dx * c - dy * s, dx * s + dy * c];
+        }
         if ((j.barrida > 0 || j.estirada > 0) && !pausa) {
             // Deslizándose o en el aire: conserva el impulso y se frena poco a poco
             const f = Math.exp(-2.2 * dt);
@@ -1152,7 +1188,7 @@ function moverJugadores(partido, dt, e1, pausa, e2 = {}) {
         if (conSuper(partido.super?.[j.eq], j.i, 'turbo')) j.energia = 1;
         else if (sprintando) {
             const gasto = humano ? GASTO : GASTO * 0.45;
-            j.energia = Math.max(0, j.energia - gasto * dt * (1.25 - j.s.velocidad / 400));
+            j.energia = Math.max(0, j.energia - gasto * dt * (1.25 - j.s.velocidad / 400) * (partido.gacha ? j.cb.gasto : 1));
         } else {
             j.energia = Math.min(1, j.energia + RECUPERA * dt * (pausa ? 1.5 : 1));
         }
@@ -1622,6 +1658,241 @@ function finalizar(partido) {
     partido.resultado = { golesFavor: gf, golesContra: gc, empate: gf === gc, oro: partido.oro };
     emitir(partido, { tipo: 'sonido', nombre: 'final' });
     emitir(partido, { tipo: 'fin' });
+}
+
+// ── Juego gacha (gacha/combate.js): energía, jugadas de 1/2/3 puntos, furia y estados ──
+// Solo si el partido se creó con `gacha` (Copa del juego gacha). El torneo nunca entra aquí.
+
+function prepararGacha(partido, { energiaInicial = 3 } = {}) {
+    partido.gacha = {
+        energia: [nuevaEnergia(energiaInicial), nuevaEnergia()],
+        ia: [1, 1],            // segundos para que la máquina vuelva a pensar en una jugada
+        tiro: null,            // datos de la jugada de tiro que se está haciendo
+        seguro: false,         // pase de jugada (sin error)
+    };
+    for (const j of partido.jugadores) {
+        j.ef = nuevosEstados();
+        j.furia = 0;
+        j.estilo = j.s.estilo || estiloDe(j.s);
+        j.cb = j.s.combate || statsCombate(j.s);
+    }
+}
+
+/** Aviso flotante sobre un jugador (estado puesto, escudo, crítico…). `valor` > 0 verde, < 0 rojo. */
+function avisoEstado(partido, j, texto, valor) {
+    emitir(partido, { tipo: 'estadoGacha', texto, valor, i: j.i, eq: j.eq, x: j.x, y: j.y });
+}
+
+/** ¿Puede usar su súper? Furia llena, sin silencio y sin otro súper de su equipo corriendo. */
+function superGachaListo(partido, j) {
+    return !!j && furiaLista(j) && !tiene(j.ef, 'silencio') && !(partido.super?.[j.eq]?.t > 0);
+}
+
+/** Suelta el balón si lo trae `o` (lo deja rodando cerca). */
+function soltarBalon(partido, o) {
+    const b = partido.balon;
+    if (b.dueno !== o.i) return;
+    const a = normalizar(o.dir.x || 0.01, o.dir.y);
+    b.dueno = null; b.tipo = null; b.efecto = null; b.fuego = false; b.ultimo = o.i; b.meteoro = false;
+    b.vx = -a.x * 3; b.vy = -a.y * 3; b.vz = 1.5; b.intentos = new Set([o.i]);
+}
+
+/** `de` intenta ponerle a `o` un estado malo (precisión contra resistencia; puede ser crítico). */
+function estadoMalo(partido, de, o, nombre) {
+    const critico = partido.rnd() < de.cb.critico;
+    const r = ponerEstado(o.ef, nombre, { prob: probEfecto(de.cb.precision, o.cb.resistencia), azar: partido.rnd(), critico });
+    if (r === 'escudo') return avisoEstado(partido, o, '¡Escudo!', 1), r;
+    if (r === 'inmune') return avisoEstado(partido, o, 'Inmune', 1), r;
+    if (r === 'resistio') return avisoEstado(partido, o, 'Resistió', 1), r;
+    const seg = o.ef[nombre];
+    // Los que paran al jugador usan lo que el motor ya sabe dibujar (caído, congelado, electrocutado)
+    if (nombre === 'aturdido') { o.aturdido = Math.max(o.aturdido, seg); o.barrida = 0; o.recibir = 0; soltarBalon(partido, o); }
+    if (nombre === 'congelado') { o.congelado = Math.max(o.congelado, seg); o.aturdido = Math.max(o.aturdido, seg); soltarBalon(partido, o); emitir(partido, { tipo: 'efecto', efecto: 'congelar', i: o.i, x: o.x, y: o.y }); }
+    if (nombre === 'paralisis') { o.electrocutado = Math.max(o.electrocutado || 0, seg); emitir(partido, { tipo: 'efecto', efecto: 'electrocutar', i: o.i, x: o.x, y: o.y }); }
+    avisoEstado(partido, o, `${critico ? '¡Crítico! ' : ''}${ESTADOS[nombre].nombre}`, -1);
+    return r;
+}
+
+/** Las 3 jugadas que ve `j` ahora (cambian si trae o no el balón). */
+export function jugadasActuales(partido, j) {
+    if (!partido.gacha || !j) return [];
+    return jugadasDe(j.estilo, partido.balon.dueno === j.i);
+}
+
+/** El rival que trae el balón (o null). */
+function duenoRival(partido, j) {
+    const b = partido.balon;
+    const d = b.dueno !== null ? partido.jugadores[b.dueno] : null;
+    return d && d.eq !== j.eq ? d : null;
+}
+
+/** ¿Se puede usar la jugada `k` (0..2) de `j` ahora? Regresa '' si sí o el motivo si no. */
+export function motivoJugada(partido, j, k) {
+    const g = partido.gacha;
+    if (!g || !j) return 'sin gacha';
+    const jug = jugadasActuales(partido, j)[k];
+    if (!jug) return 'sin jugada';
+    if (partido.fase !== 'juego') return 'espera';
+    if (j.fuera > 0 || j.rol === 'portero') return 'fuera';
+    if (tiene(j.ef, 'silencio')) return 'silencio';
+    if (g.energia[j.eq].valor < jug.costo) return 'energia';
+    if (j.aturdido > 0 && jug.tipo !== 'impulso') return 'aturdido';
+    const dueno = duenoRival(partido, j);
+    if (jug.tipo === 'robo' && (!dueno || dist(j, dueno) > jug.alcance || (dueno.rol === 'portero' && enArea(dueno.eq, dueno)))) return 'lejos';
+    if (jug.tipo === 'barrida' && j.enfriamientoEntrada > 0) return 'espera';
+    return '';
+}
+
+/** Usa la jugada `k` (0..2) de `j`: gasta la energía, suma furia y la hace. Regresa si se hizo. */
+export function usarJugada(partido, j, k) {
+    if (motivoJugada(partido, j, k)) return false;
+    const g = partido.gacha;
+    const jug = jugadasActuales(partido, j)[k];
+    gastarEnergia(g.energia[j.eq], jug.costo);
+    if (sumarFuria(j, { costo: jug.costo }) && (j.eq === 0 || partido.humanos[j.eq])) emitir(partido, { tipo: 'superListo', eq: j.eq });
+    emitir(partido, { tipo: 'jugadaGacha', nombre: jug.nombre, costo: jug.costo, eq: j.eq, jugador: j.nombre, x: j.x, y: j.y });
+    if (j.eq === 0) emitir(partido, { tipo: 'vibrar', ms: 15 + jug.costo * 10 });
+    hacerJugada(partido, j, jug);
+    return true;
+}
+
+function hacerJugada(partido, j, jug) {
+    const g = partido.gacha;
+    const b = partido.balon;
+    const rivales = enCancha(partido).filter(o => o.eq !== j.eq && o.rol !== 'portero');
+    const dueno = duenoRival(partido, j);
+    const buenos = (lista, nombres, segundos = null) => {
+        for (const o of lista) for (const n of nombres || []) ponerEstado(o.ef, n, { segundos });
+    };
+    switch (jug.tipo) {
+        case 'tiro': {
+            if (b.dueno !== j.i) return;
+            g.tiro = { vel: jug.vel || 1, seguro: !!jug.seguro };
+            ejecutarTiro(partido, j, apuntarTiro(partido, j), jug.potencia || 0.9);
+            g.tiro = null;
+            if (jug.estadoPortero) {
+                const portero = partido.jugadores.find(o => o.eq !== j.eq && o.rol === 'portero');
+                if (portero && estadoMalo(partido, j, portero, jug.estadoPortero) === 'puesto') portero.reaccion += jug.estadoPortero === 'mareo' ? 0.22 : 0.12;
+            }
+            emitir(partido, { tipo: 'sonido', nombre: 'tiroFuego' });
+            return;
+        }
+        case 'pase': {
+            if (b.dueno !== j.i) return;
+            const companeros = enCancha(partido).filter(o => o.eq === j.eq && o !== j && o.rol !== 'portero' && !(o.electrocutado > 0));
+            if (!companeros.length) return;
+            const adelante = (o) => avance(j.eq, j, o);
+            const c = jug.largo
+                ? companeros.reduce((m, o) => (adelante(o) > adelante(m) ? o : m))
+                : mejorPase(partido, j, j.dir) || companeros.reduce((m, o) => (presionEn(partido, o.eq, o) > presionEn(partido, m.eq, m) ? o : m));
+            g.seguro = true;
+            if (jug.hueco) ejecutarPaseHueco(partido, j, c, { x: 0, y: sentido(j.eq) });
+            else ejecutarPase(partido, j, c);
+            g.seguro = false;
+            if (jug.acelera) ponerEstado(c.ef, 'acelerado', { segundos: jug.acelera });
+            return;
+        }
+        case 'impulso': {
+            const lista = jug.equipo ? enCancha(partido).filter(o => o.eq === j.eq && o.rol !== 'portero') : [j];
+            if (jug.limpiar) for (const o of lista) limpiarEstados(o.ef);
+            buenos(lista, jug.estados, jug.segundos ?? null);
+            if (jug.escudo) ponerEstado(j.ef, 'escudo');
+            j.energia = 1;
+            // (sobre él ya sale el nombre de la jugada; el aviso es para los compañeros)
+            for (const o of lista) if (o !== j) avisoEstado(partido, o, ESTADOS[jug.estados?.[0]]?.nombre || jug.nombre, 1);
+            return;
+        }
+        case 'regate': {
+            const cerca = rivales.filter(o => dist(o, j) <= jug.radio).sort((p, q) => dist(p, j) - dist(q, j));
+            for (const o of jug.uno ? cerca.slice(0, 1) : cerca) estadoMalo(partido, j, o, jug.estado);
+            buenos([j], jug.estados);
+            ponerEstado(j.ef, 'acelerado', { segundos: 1.2 });
+            return;
+        }
+        case 'presion': {
+            ponerEstado(j.ef, 'acelerado', { segundos: 2 });
+            j.energia = 1;
+            if (dueno && dist(dueno, j) <= jug.radio) estadoMalo(partido, j, dueno, jug.estado);
+            return;
+        }
+        case 'barrida': {
+            const meta = dueno || b;
+            barrerse(partido, j, { x: meta.x - j.x || 0.01, y: meta.y - j.y });
+            j.barridaLimpia = partido.tiempo + 0.7;
+            return;
+        }
+        case 'robo': {
+            if (!dueno) return;
+            // Se pega al que trae el balón (entre él y su portería) y se lo quita si no lo protege nada
+            const haciaMiArco = normalizar(centroArcoRival(j.eq ? 0 : 1).x - dueno.x, centroArcoRival(j.eq ? 0 : 1).y - dueno.y);
+            const p = dentro({ x: dueno.x + haciaMiArco.x * 0.9, y: dueno.y + haciaMiArco.y * 0.9 });
+            j.x = p.x; j.y = p.y; j.vx = j.vy = 0; j.aturdido = 0;
+            emitir(partido, { tipo: 'polvo', x: j.x, y: j.y });
+            if (blindado(partido, dueno) || aguantaEntrada(dueno.ef)) {
+                avisoEstado(partido, dueno, '¡Escudo!', 1);
+                j.aturdido = Math.max(j.aturdido, 0.4);
+                return;
+            }
+            darBalon(partido, j);
+            estadoMalo(partido, j, dueno, 'aturdido');
+            dueno.enfriamiento = 0.8;
+            anotarEq(partido, j.eq, 'robo', j);
+            registrar(partido, j, 'robos');
+            emitir(partido, { tipo: 'sonido', nombre: 'robo' });
+            jugada(partido, 'robo', j);
+            return;
+        }
+        case 'area': {
+            for (const o of rivales.filter(o => dist(o, j) <= jug.radio)) for (const n of jug.estados) estadoMalo(partido, j, o, n);
+            if (dueno && jug.dueno && dist(dueno, j) <= jug.radioDueno) estadoMalo(partido, j, dueno, jug.dueno);
+            emitir(partido, { tipo: 'polvo', x: j.x, y: j.y });
+            return;
+        }
+        case 'portero': {
+            const portero = partido.jugadores.find(o => o.eq === j.eq && o.rol === 'portero');
+            if (portero) { ponerEstado(portero.ef, 'atento'); avisoEstado(partido, portero, 'Atento', 1); }
+            return;
+        }
+        default:
+    }
+}
+
+/** Cada paso del gacha: energía, estados, furia, la jugada que pidió la persona y las de la máquina. */
+function tickGacha(partido, dt, entrada = {}) {
+    const g = partido.gacha;
+    g.energia.forEach(e => tickEnergia(e, dt));
+    for (const j of partido.jugadores) {
+        tickEstados(j.ef, dt);
+        if (j.fuera > 0 || j.rol === 'portero') continue;
+        if (sumarFuria(j, { segundos: dt }) && j.eq === 0) emitir(partido, { tipo: 'superListo', eq: 0 });
+    }
+    if (entrada.jugada && !partido.autopiloto) usarJugada(partido, partido.jugadores[partido.controlado], entrada.jugada - 1);
+    partido.humanos.forEach((h, eq) => { if (!h) jugadasMaquina(partido, eq, dt); });
+}
+
+/** La máquina usa sus jugadas: el que trae el balón (o el más cercano a él) elige una que le convenga. */
+function jugadasMaquina(partido, eq, dt) {
+    const g = partido.gacha;
+    if ((g.ia[eq] -= dt) > 0 || partido.fase !== 'juego') return;
+    const dif = partido.dif[eq];
+    g.ia[eq] = 0.7 + partido.rnd() * (1.6 - dif.lectura);
+    const b = partido.balon;
+    const campo = enCancha(partido).filter(o => o.eq === eq && o.rol !== 'portero');
+    if (!campo.length) return;
+    const dueno = b.dueno !== null ? partido.jugadores[b.dueno] : null;
+    const j = dueno && dueno.eq === eq && dueno.rol !== 'portero' ? dueno : campo.reduce((m, o) => (dist(o, b) < dist(m, b) ? o : m));
+    const rival = duenoRival(partido, j);
+    const sit = {
+        dGol: dist(j, centroArcoRival(eq)),
+        dDueno: rival ? dist(j, rival) : null,
+        dMiArco: dist(b, centroArcoRival(eq ? 0 : 1)),
+        rivalesCerca: enCancha(partido).filter(o => o.eq !== eq && dist(o, j) < 3).length,
+    };
+    const jugadas = jugadasActuales(partido, j);
+    for (let k = 2; k >= 0; k--) {
+        if (motivoJugada(partido, j, k) || !convieneJugada(jugadas[k], sit)) continue;
+        if (partido.rnd() < 0.35 + 0.45 * dif.lectura) { usarJugada(partido, j, k); return; }
+    }
 }
 
 export { PUNTOS };

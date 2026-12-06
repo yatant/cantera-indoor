@@ -277,6 +277,7 @@ export function crearGacha(ctx) {
         ctx.empezarCopa({
             equipo: equipoPartido(),
             formacion: u.formacion,
+            energiaInicial: u.energiaInicial || 3,
             catalogo: sesion.catalogo,
             alFormacion: (f) => { sesion.guardarLocal({ ...sesion.usuario, formacion: f }); },
             alPartido,
