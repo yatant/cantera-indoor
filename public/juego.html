@@ -151,29 +151,35 @@
 </section>
 
 <!-- =========================== GACHA: MENÚ =========================== -->
-<section id="p-gacha-menu" class="pantalla">
-  <header class="barra">
-    <button class="icono" data-ir="entrada" aria-label="Volver"><i class="fa-solid fa-arrow-left"></i></button>
-    <div class="barra-titulo">Juego gacha</div>
-    <button class="icono gacha-perfil-btn" data-ir="gacha-perfil" aria-label="Perfil"><i class="fa-solid fa-user"></i></button>
-  </header>
-  <div class="contenido">
-    <div class="gacha-cuenta">
-      <div><b id="gacha-nombre"></b><span id="gacha-nivel" class="gacha-nivel"></span></div>
-      <i class="gacha-barra" id="gacha-xp"></i>
-      <small class="nota" id="gacha-xp-texto"></small>
-      <div class="gacha-recursos ccg-barra-recursos">
-        <span class="ccg-pildora" id="gacha-monedas-caja" title="Monedas"><span class="ccg-ico-lugar" data-icono="monedas"></span><b id="gacha-monedas">0</b></span>
-        <span class="ccg-pildora" id="gacha-diamantes-caja" title="Diamantes" hidden><span class="ccg-ico-lugar" data-icono="diamantes"></span><b id="gacha-diamantes">0</b></span>
-        <span class="ccg-pildora poder" title="Poder del equipo"><span class="ccg-ico-lugar" data-icono="energia"></span><b id="gacha-poder">0</b></span>
-      </div>
+<section id="p-gacha-menu" class="pantalla gacha-home">
+  <div class="gh-fondo" aria-hidden="true"><i class="gh-luz"></i><i class="gh-piso"></i></div>
+  <header class="gh-top">
+    <button class="gh-volver" data-ir="entrada" aria-label="Volver"><i class="fa-solid fa-arrow-left"></i></button>
+    <button class="gh-perfil" data-ir="gacha-perfil" aria-label="Perfil">
+      <span class="gh-avatar" id="gacha-avatar"></span>
+      <span class="gh-perfil-datos">
+        <b id="gacha-nombre"></b>
+        <span class="gh-poder"><span class="ccg-ico-lugar" data-icono="energia"></span><b id="gacha-poder">0</b></span>
+        <span class="gh-xp"><span id="gacha-nivel" class="gacha-nivel"></span><i class="gacha-barra" id="gacha-xp"></i></span>
+        <small class="gh-xp-texto" id="gacha-xp-texto"></small>
+      </span>
+    </button>
+    <div class="gh-recursos ccg-barra-recursos">
+      <span class="ccg-pildora" id="gacha-monedas-caja" title="Monedas"><span class="ccg-ico-lugar" data-icono="monedas"></span><b id="gacha-monedas">0</b></span>
+      <span class="ccg-pildora" id="gacha-diamantes-caja" title="Diamantes" hidden><span class="ccg-ico-lugar" data-icono="diamantes"></span><b id="gacha-diamantes">0</b></span>
     </div>
-    <button class="btn grande primario gacha-jugar" id="btn-gacha-copa"><i class="fa-solid fa-trophy"></i> Jugar la Copa</button>
-    <div class="gacha-opciones" id="gacha-opciones"></div>
-    <h3 class="titulo-top">Titulares</h3>
-    <ol class="gacha-equipo" id="gacha-equipo"></ol>
-    <p class="nota" id="gacha-nube"></p>
+  </header>
+  <nav class="gh-lado" id="gacha-lado" aria-label="Accesos"></nav>
+  <div class="gh-escenario" id="gacha-equipo" aria-label="Tus titulares"></div>
+  <div class="gh-tarjetas">
+    <button class="gh-tarjeta gh-copa" id="btn-gacha-copa">
+      <span class="gh-tarjeta-arte"><i class="fa-solid fa-trophy"></i></span>
+      <span class="gh-tarjeta-texto"><b>Jugar la Copa</b><small>5 partidos · premios</small></span>
+    </button>
+    <div class="gh-tarjetas-grid" id="gacha-opciones"></div>
   </div>
+  <nav class="gh-dock" id="gacha-dock" aria-label="Menú"></nav>
+  <p class="gh-nube" id="gacha-nube"></p>
 </section>
 
 <!-- =========================== GACHA: PERFIL =========================== -->

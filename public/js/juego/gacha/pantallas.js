@@ -19,6 +19,7 @@ import { LESION } from './combate.js';
 import { crearSocial } from './socialPantallas.js';
 import { crearHistoria } from './historiaPantallas.js';
 import { ICONOS, contar, lluvia } from './visual.js';
+import { figuraJugador, bustoPorDefecto } from './avatar.js';
 import { historiaGanada, HISTORIA } from './historia.js';
 import { ayudaPendiente, usarAyuda } from './social.js';
 import { ordenarConPortero, mediaEquipo } from '../estadisticas.js';
@@ -207,45 +208,49 @@ export function crearGacha(ctx) {
         $('gacha-diamantes-caja').hidden = !desbloqueado(u.nivelCuenta, 'diamantes');
         $('gacha-nombre').textContent = u.nombre || 'Sin nombre';
         pintarOpciones(u);
+        $('gacha-avatar').innerHTML = bustoPorDefecto(u.uid || 'yo');
         const m = sesion.porId();
         let poder = 0;
-        $('gacha-equipo').innerHTML = u.alineacion.map((id, i) => {
+        // Escenario: los 6 titulares de pie sobre plataformas (atrás 3, adelante 3; el portero al centro de atrás)
+        const fichas = u.alineacion.map((id, i) => {
             const j = u.jugadores[id], b = m.get(id) || refuerzo(id);
             const p = poderJugador(b.media, j);
             poder += p;
-            const tope = j.nivel >= nivelMaximoJugador(j);
-            const avance = tope ? 100 : Math.round(j.xp / xpParaSubir(j.nivel) * 100);
-            return `<li class="gacha-jugador">
-              <span class="gacha-cat cat-${esc(j.categoria)}">${esc(j.categoria)}</span>
-              <div><b>${i === 0 ? '<i class="fa-solid fa-hand"></i> ' : ''}${esc(b.nombre)}</b>
-                <small>Nv ${j.nivel}${tope ? ' (tope)' : ''} · ${'★'.repeat(j.estrellas)} · ${esc(ESTILOS[b.estilo]?.nombre || '')}</small>
-                <i class="gacha-barra" style="--v:${avance}%"></i></div>
-              <strong>${fmt(p)}</strong>
-              <button class="btn chico" data-gacha-ver="${esc(id)}" aria-label="Ver a ${esc(b.nombre)}"><i class="fa-solid fa-id-card"></i></button></li>`;
-        }).join('');
+            const herido = lesionActiva(j, Date.now());
+            return `<button class="gh-ficha cat-${esc(j.categoria)} ${herido ? 'lesionado' : ''}" data-gacha-ver="${esc(id)}" style="--i:${i}" aria-label="Ver a ${esc(b.nombre)}">
+              <span class="gh-nombre"><span class="gacha-cat cat-${esc(j.categoria)}">${esc(j.categoria)}</span>${esc(b.nombre.split(' ')[0])}</span>
+              <span class="gh-figura">${figuraJugador(b, { portero: i === 0, dorsal: i === 0 ? 1 : i + 1 })}${herido ? '<i class="fa-solid fa-kit-medical gh-herido"></i>' : ''}</span>
+              <span class="gh-plataforma"></span>
+              <span class="gh-datos">Nv.${j.nivel} <span class="gh-estrellas">${'★'.repeat(j.estrellas)}</span></span>
+            </button>`;
+        });
+        // atrás: 2 · portero · 3 ; adelante: 4 · 5 · 6
+        $('gacha-equipo').innerHTML = `<div class="gh-fila atras">${[fichas[1], fichas[0], fichas[2]].join('')}</div><div class="gh-fila adelante">${fichas.slice(3).join('')}</div>`;
         $('gacha-poder').textContent = fmt(poder);
         pintarNube();
     }
 
     /** Opciones del menú (fases 3 y 4) con candado y «Se desbloquea en nivel X». */
+    // zona: 'tarjeta' (derecha, grandes), 'lado' (izquierda, redondos) o 'dock' (abajo)
     const OPCIONES = [
-        { id: 'historia', icono: 'fa-book-open', nombre: 'Modo historia', clave: null },
-        { id: 'reto', icono: 'fa-dumbbell', nombre: 'Reto diario', clave: 'reto' },
-        { id: 'torre', icono: 'fa-chess-rook', nombre: 'Torre', clave: 'torre' },
-        { id: 'equipo', icono: 'fa-people-group', nombre: 'Equipo', clave: null },
-        { id: 'sobres', icono: 'fa-envelope-open-text', nombre: 'Sobres', clave: 'sobres' },
-        { id: 'tiendas', icono: 'fa-store', nombre: 'Tiendas', clave: null },
-        { id: 'misiones', icono: 'fa-list-check', nombre: 'Misiones', clave: 'misiones' },
-        { id: 'taller', icono: 'fa-hammer', nombre: 'Taller', clave: 'equipo' },
-        { id: 'evento', icono: 'fa-calendar-days', nombre: 'Evento', clave: 'eventos' },
-        // Fase 5
-        { id: 'duelo', icono: 'fa-person-running', nombre: 'Duelo 1 vs 1', clave: 'duelo' },
-        { id: 'ranking', icono: 'fa-list-ol', nombre: 'Ranking', clave: 'ranking' },
-        { id: 'amigos', icono: 'fa-handshake', nombre: 'Ayuda de amigos', clave: 'ayuda' },
-        { id: 'arena', icono: 'fa-ranking-star', nombre: 'Arena', clave: 'arena' },
-        { id: 'club', icono: 'fa-shield-heart', nombre: 'Club', clave: 'club' },
-        { id: 'doble', icono: 'fa-people-arrows', nombre: 'Partido doble', clave: 'partidoDoble' },
+        { id: 'historia', icono: 'fa-book-open', nombre: 'Modo historia', clave: null, zona: 'tarjeta', grande: true },
+        { id: 'torre', icono: 'fa-chess-rook', nombre: 'Torre', clave: 'torre', zona: 'tarjeta' },
+        { id: 'arena', icono: 'fa-ranking-star', nombre: 'Arena', clave: 'arena', zona: 'tarjeta' },
+        { id: 'duelo', icono: 'fa-person-running', nombre: 'Duelo 1 vs 1', clave: 'duelo', zona: 'tarjeta' },
+        { id: 'doble', icono: 'fa-people-arrows', nombre: 'Partido doble', clave: 'partidoDoble', zona: 'tarjeta' },
+        { id: 'reto', icono: 'fa-dumbbell', nombre: 'Reto diario', clave: 'reto', zona: 'lado' },
+        { id: 'evento', icono: 'fa-calendar-days', nombre: 'Evento', clave: 'eventos', zona: 'lado' },
+        { id: 'ranking', icono: 'fa-list-ol', nombre: 'Ranking', clave: 'ranking', zona: 'lado' },
+        { id: 'amigos', icono: 'fa-handshake', nombre: 'Amigos', clave: 'ayuda', zona: 'lado' },
+        { id: 'club', icono: 'fa-shield-heart', nombre: 'Club', clave: 'club', zona: 'lado' },
+        { id: 'equipo', icono: 'fa-people-group', nombre: 'Equipo', clave: null, zona: 'dock' },
+        { id: 'sobres', icono: 'fa-envelope-open-text', nombre: 'Sobres', clave: 'sobres', zona: 'dock' },
+        { id: 'tiendas', icono: 'fa-store', nombre: 'Tiendas', clave: null, zona: 'dock' },
+        { id: 'misiones', icono: 'fa-list-check', nombre: 'Misiones', clave: 'misiones', zona: 'dock' },
+        { id: 'taller', icono: 'fa-hammer', nombre: 'Taller', clave: 'equipo', zona: 'dock' },
     ];
+    // Avisos que merecen punto rojo (algo para cobrar o hacer hoy)
+    const URGENTE = new Set(['misiones', 'sobres', 'reto', 'amigos']);
     function pintarOpciones(u) {
         const porCobrar = MISIONES.filter(m => misionCumplida(u, m) && !misionCobrada(u, m.id)).length;
         const aviso = {
@@ -258,12 +263,17 @@ export function crearGacha(ctx) {
             historia: historiaGanada(u) >= HISTORIA.niveles ? '¡Completa!' : `Nivel ${historiaGanada(u) + 1} de ${HISTORIA.niveles}`,
             arena: desbloqueado(u.nivelCuenta, 'arena') ? `${fmt(u.progreso?.arena?.trofeos ?? 1000)} trofeos` : '',
         };
-        $('gacha-opciones').innerHTML = OPCIONES.map(o => {
+        const boton = (o) => {
             const abierta = !o.clave || desbloqueado(u.nivelCuenta, o.clave);
-            return `<button class="gacha-opcion ${abierta ? '' : 'cerrada'}" data-gacha-seccion="${o.id}" ${abierta ? '' : 'disabled'}>
-              <i class="fa-solid ${abierta ? o.icono : 'fa-lock'}"></i><span><b>${esc(o.nombre)}</b>
-              <small>${abierta ? esc(aviso[o.id] || '') : esc(textoCandado(o.clave))}</small></span></button>`;
-        }).join('');
+            const texto = abierta ? aviso[o.id] || '' : textoCandado(o.clave);
+            const punto = abierta && URGENTE.has(o.id) && aviso[o.id] ? '<i class="gh-punto" aria-label="Pendiente"></i>' : '';
+            return `<button class="gh-op ${o.zona === 'tarjeta' ? 'gh-tarjeta' : `gh-en-${o.zona}`} ${o.grande ? 'grande' : ''} ${abierta ? '' : 'cerrada'}" data-gacha-seccion="${o.id}" ${abierta ? '' : 'disabled'} title="${esc(texto)}">
+              <span class="gh-op-ico"><i class="fa-solid ${abierta ? o.icono : 'fa-lock'}"></i>${punto}</span>
+              <span class="gh-op-texto"><b>${esc(o.nombre)}</b><small>${esc(texto)}</small></span></button>`;
+        };
+        $('gacha-opciones').innerHTML = OPCIONES.filter(o => o.zona === 'tarjeta').map(boton).join('');
+        $('gacha-lado').innerHTML = OPCIONES.filter(o => o.zona === 'lado').map(boton).join('');
+        $('gacha-dock').innerHTML = OPCIONES.filter(o => o.zona === 'dock').map(boton).join('');
     }
 
     // ------------------------------------------------------------ Torre y reto diario (un solo partido)
@@ -597,17 +607,12 @@ export function crearGacha(ctx) {
         $('gacha-buscar').addEventListener('input', (e) => { eleccion.busqueda = e.target.value; pintarElegir(); });
         $('btn-gacha-confirmar').addEventListener('click', confirmarEquipo);
         $('btn-gacha-copa').addEventListener('click', jugarCopa);
-        $('gacha-opciones').addEventListener('click', (e) => {
-            const b = e.target.closest('[data-gacha-seccion]');
-            if (!b || b.disabled) return;
-            sonar('boton');
-            secciones.abrir(b.dataset.gachaSeccion);
-        });
-        $('gacha-equipo').addEventListener('click', (e) => {
-            const b = e.target.closest('[data-gacha-ver]');
-            if (!b) return;
-            sonar('boton');
-            secciones.abrir('jugador', b.dataset.gachaVer);
+        // Un solo escucha para todo el home: opciones (tarjetas, lado y dock) y fichas del escenario
+        $('p-gacha-menu').addEventListener('click', (e) => {
+            const op = e.target.closest('[data-gacha-seccion]');
+            if (op && !op.disabled) { sonar('boton'); return secciones.abrir(op.dataset.gachaSeccion); }
+            const f = e.target.closest('[data-gacha-ver]');
+            if (f) { sonar('boton'); secciones.abrir('jugador', f.dataset.gachaVer); }
         });
         $('btn-gacha-fin-volver').addEventListener('click', (e) => { sonar('boton'); secciones.abrir(e.currentTarget.dataset.seccion || 'torre'); });
         $('btn-gacha-otra').addEventListener('click', jugarCopa);

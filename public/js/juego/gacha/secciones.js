@@ -19,6 +19,7 @@ import { JUGADAS_ESTILO, LESION } from './combate.js';
 import { ESTILOS, TALENTOS } from './catalogo.js';
 import { SUPER } from '../superpoderes.js';
 import { iconoRecurso, contar, lluvia, revelarSobre } from './visual.js';
+import { bustoJugador } from './avatar.js';
 
 const NOMBRE_RECURSO = {
     monedas: ['fa-coins', 'monedas'], diamantes: ['fa-gem', 'diamantes'], materialAscenso: ['fa-arrow-up-wide-short', 'material de ascenso'],
@@ -148,7 +149,7 @@ export function crearSecciones(c) {
         }).join('');
         const html = `
           <div class="gacha-ficha">
-            <span class="gacha-cat cat-${esc(j.categoria)} grande">${esc(j.categoria)}</span>
+            <span class="gacha-ficha-avatar cat-${esc(j.categoria)}">${bustoJugador(b, { portero: usr.alineacion[0] === id })}<span class="gacha-cat cat-${esc(j.categoria)}">${esc(j.categoria)}</span></span>
             <div><h2>${esc(b.nombre)}</h2>
               <p class="nota">${'★'.repeat(j.estrellas)}${'☆'.repeat(7 - j.estrellas)} · Nv ${j.nivel}/${max} · <i class="fa-solid ${est?.icono || 'fa-futbol'}"></i> ${esc(est?.nombre || '')}${b.vinculo ? ` · ${esc(b.vinculo)}` : ''}</p>
               <p class="nota">${desbloqueado(nc, 'talento') ? `<i class="fa-solid fa-dna"></i> Talento: ${esc(TALENTOS[b.talento]?.nombre || '')} — ${esc(TALENTOS[b.talento]?.detalle || '')}` : `<i class="fa-solid fa-lock"></i> Talento innato: ${esc(textoCandado('talento'))}`}</p>
