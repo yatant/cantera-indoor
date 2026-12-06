@@ -162,7 +162,11 @@
       <div><b id="gacha-nombre"></b><span id="gacha-nivel" class="gacha-nivel"></span></div>
       <i class="gacha-barra" id="gacha-xp"></i>
       <small class="nota" id="gacha-xp-texto"></small>
-      <div class="gacha-recursos"><span><i class="fa-solid fa-coins"></i> <b id="gacha-monedas">0</b> monedas</span><span id="gacha-diamantes-caja" hidden><i class="fa-solid fa-gem"></i> <b id="gacha-diamantes">0</b> diamantes</span><span><i class="fa-solid fa-bolt"></i> Poder <b id="gacha-poder">0</b></span></div>
+      <div class="gacha-recursos ccg-barra-recursos">
+        <span class="ccg-pildora" id="gacha-monedas-caja" title="Monedas"><span class="ccg-ico-lugar" data-icono="monedas"></span><b id="gacha-monedas">0</b></span>
+        <span class="ccg-pildora" id="gacha-diamantes-caja" title="Diamantes" hidden><span class="ccg-ico-lugar" data-icono="diamantes"></span><b id="gacha-diamantes">0</b></span>
+        <span class="ccg-pildora poder" title="Poder del equipo"><span class="ccg-ico-lugar" data-icono="energia"></span><b id="gacha-poder">0</b></span>
+      </div>
     </div>
     <button class="btn grande primario gacha-jugar" id="btn-gacha-copa"><i class="fa-solid fa-trophy"></i> Jugar la Copa</button>
     <div class="gacha-opciones" id="gacha-opciones"></div>

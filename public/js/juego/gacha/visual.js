@@ -8,18 +8,26 @@ const GRAD = {
     energia: `<defs><linearGradient id="ccg-ene" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f5d0fe"/><stop offset="1" stop-color="#9333ea"/></linearGradient></defs>`,
 };
 
+// Los degradados van una sola vez en un SVG invisible pero «pintado» (si vivieran dentro de una
+// pantalla oculta con display:none, el navegador no los aplicaría en las demás).
+if (typeof document !== 'undefined' && !document.getElementById('ccg-degradados')) {
+    const poner = () => document.body.insertAdjacentHTML('afterbegin',
+        `<svg id="ccg-degradados" width="0" height="0" style="position:absolute;width:0;height:0" aria-hidden="true">${Object.values(GRAD).join('')}</svg>`);
+    if (document.body) poner(); else document.addEventListener('DOMContentLoaded', poner);
+}
+
 /** Iconos SVG de los recursos principales (los demás siguen con Font Awesome). */
 export const ICONOS = {
-    diamantes: `<svg class="ccg-ico" viewBox="0 0 32 32" aria-hidden="true">${GRAD.diamante}
+    diamantes: `<svg class="ccg-ico" viewBox="0 0 32 32" aria-hidden="true">
       <path d="M9 5h14l6 8-13 15L3 13z" fill="url(#ccg-diam)" stroke="#e0f2fe" stroke-width="1.3" stroke-linejoin="round"/>
       <path d="M3 13h26M9 5l4 8 3 15M23 5l-4 8-3 15M13 13l3-8 3 8" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1"/>
       <path d="M10 7l2.6 5H5.6z" fill="#fff" opacity=".75"/></svg>`,
-    monedas: `<svg class="ccg-ico" viewBox="0 0 32 32" aria-hidden="true">${GRAD.moneda}
+    monedas: `<svg class="ccg-ico" viewBox="0 0 32 32" aria-hidden="true">
       <circle cx="16" cy="16" r="13" fill="url(#ccg-mon)" stroke="#92400e" stroke-width="1.5"/>
       <circle cx="16" cy="16" r="9.6" fill="none" stroke="#fde68a" stroke-width="1.2" opacity=".85"/>
       <path d="M16 9.5l1.9 4 4.3.5-3.2 2.9.9 4.3-3.9-2.2-3.9 2.2.9-4.3-3.2-2.9 4.3-.5z" fill="#fde047" stroke="#b45309" stroke-width=".8"/>
       <path d="M8 11a9 9 0 0 1 6-4" stroke="#fff" stroke-width="1.7" stroke-linecap="round" fill="none" opacity=".85"/></svg>`,
-    energia: `<svg class="ccg-ico" viewBox="0 0 32 32" aria-hidden="true">${GRAD.energia}
+    energia: `<svg class="ccg-ico" viewBox="0 0 32 32" aria-hidden="true">
       <path d="M18 3L6 18h8l-2 11 13-16h-8z" fill="url(#ccg-ene)" stroke="#fae8ff" stroke-width="1.3" stroke-linejoin="round"/></svg>`,
 };
 

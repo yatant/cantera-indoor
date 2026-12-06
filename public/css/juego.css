@@ -571,3 +571,92 @@ input { font: inherit; }
 .gacha-icono-lesion { color: #f87171; animation: gacha-latir .8s ease-in-out infinite alternate; }
 .gacha-aviso-lesion { margin: 8px 0; padding: 10px 12px; border-radius: 12px; background: rgba(239,68,68,.12); border: 1px solid rgba(239,68,68,.4); color: #fecaca; display: grid; gap: 8px; }
 li.gacha-lesion span, li.gacha-lesion b { color: #fca5a5; }
+
+/* ---- Juego gacha: iconos, píldoras de recursos y animaciones (arte propio) ---- */
+.ccg-ico { width: 1.25em; height: 1.25em; vertical-align: -0.28em; flex: none; filter: drop-shadow(0 1px 1px rgba(0,0,0,.45)); }
+.ccg-barra-recursos { gap: 10px; align-items: center; }
+.ccg-pildora { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 3px 12px 3px 4px; border-radius: 999px; background: linear-gradient(180deg, rgba(15,23,42,.95), rgba(30,41,59,.9)); border: 1px solid rgba(255,255,255,.14); box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 2px 6px rgba(0,0,0,.35); color: #fff; font-weight: 900; font-variant-numeric: tabular-nums; }
+.ccg-pildora[hidden] { display: none; }
+.ccg-pildora .ccg-ico { width: 26px; height: 26px; margin: -6px 0 -6px -6px; }
+.ccg-pildora b { font-size: 15px; min-width: 3ch; }
+.ccg-pildora.poder b { color: #e9d5ff; }
+.ccg-pildora.ccg-golpe { animation: ccg-golpe .28s ease-out; }
+@keyframes ccg-golpe { 40% { transform: scale(1.14); box-shadow: 0 0 18px rgba(250,204,21,.7); } }
+.ccg-subiendo { color: #fde047; text-shadow: 0 0 8px rgba(250,204,21,.6); }
+.ccg-vuela { position: fixed; left: 0; top: 0; width: 26px; height: 26px; margin: -13px 0 0 -13px; pointer-events: none; z-index: 9999; }
+.ccg-vuela .ccg-ico { width: 26px; height: 26px; }
+
+/* Botón principal del gacha con destello que pasa */
+.gacha-jugar, .gacha-accion.primario { position: relative; overflow: hidden; }
+.gacha-jugar::after, .gacha-accion.primario::after { content: ''; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.45), transparent); transform: skewX(-20deg); animation: ccg-destello 3.2s ease-in-out infinite; pointer-events: none; }
+@keyframes ccg-destello { 0%, 70% { left: -60%; } 100% { left: 130%; } }
+
+/* Categorías altas: marco que brilla */
+.gacha-cat.cat-SSR, .gacha-cat.cat-SR { box-shadow: 0 0 0 2px #fde68a, 0 0 12px rgba(245,158,11,.6); }
+.gacha-cat.cat-UR, .gacha-cat.cat-SP { box-shadow: 0 0 0 2px #f9a8d4, 0 0 14px rgba(168,85,247,.7); animation: ccg-aura 2s ease-in-out infinite alternate; }
+@keyframes ccg-aura { to { box-shadow: 0 0 0 2px #fff, 0 0 22px rgba(236,72,153,.85); } }
+
+/* Apertura de sobre */
+.ccg-revelar { position: fixed; inset: 0; z-index: 9000; display: grid; place-items: center; background: radial-gradient(circle at 50% 45%, rgba(30,27,75,.92), rgba(2,6,23,.97)); --c: #60a5fa; overflow: hidden; }
+.ccg-revelar.mejor-epico { --c: #c084fc; }
+.ccg-revelar.mejor-leyenda { --c: #fbbf24; }
+.ccg-revelar.saliendo { animation: ccg-salir .25s ease-in forwards; }
+@keyframes ccg-salir { to { opacity: 0; } }
+.ccg-rayos { position: absolute; width: 180vmax; height: 180vmax; background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--c) 35%, transparent) 0 8deg, transparent 8deg 22deg); opacity: 0; animation: gacha-girar 14s linear infinite; mask: radial-gradient(circle, #000 0, transparent 60%); }
+.ccg-revelar.fase-luz .ccg-rayos, .ccg-revelar.fase-cartas .ccg-rayos { opacity: .9; transition: opacity .4s; }
+.ccg-sobre-cerrado { position: absolute; width: 150px; height: 210px; border-radius: 16px; display: grid; place-content: center; gap: 8px; text-align: center; color: #fff; background: linear-gradient(160deg, #1d4ed8, #7c3aed 55%, #db2777); border: 3px solid #fde68a; box-shadow: 0 0 30px var(--c); font-family: var(--display); letter-spacing: .06em; }
+.ccg-sobre-cerrado i { font-size: 54px; color: #fde68a; }
+.ccg-revelar.fase-sobre .ccg-sobre-cerrado { animation: ccg-temblar .12s linear infinite; }
+@keyframes ccg-temblar { 0% { transform: rotate(-3deg); } 50% { transform: rotate(3deg) scale(1.03); } 100% { transform: rotate(-3deg); } }
+.ccg-revelar.fase-luz .ccg-sobre-cerrado { animation: ccg-explotar .6s ease-out forwards; }
+@keyframes ccg-explotar { 40% { transform: scale(1.25); filter: brightness(2.5); } 100% { transform: scale(2.2); opacity: 0; filter: brightness(4); } }
+.ccg-revelar.fase-cartas .ccg-sobre-cerrado { display: none; }
+.ccg-cartas { display: none; position: relative; gap: 10px; justify-content: center; flex-wrap: wrap; max-width: min(96vw, 640px); padding: 10px; }
+.ccg-revelar.fase-cartas .ccg-cartas { display: flex; }
+.ccg-carta { width: 104px; height: 146px; perspective: 700px; animation: ccg-entrar .35s cubic-bezier(.2,.9,.3,1.3) both; animation-delay: calc(var(--i) * 60ms); }
+.ccg-cartas.muchas .ccg-carta { width: 92px; height: 128px; }
+@keyframes ccg-entrar { from { transform: translateY(40px) scale(.6); opacity: 0; } }
+.ccg-cara { position: absolute; inset: 0; border-radius: 12px; backface-visibility: hidden; transition: transform .5s cubic-bezier(.3,.7,.3,1); display: grid; place-content: center; text-align: center; padding: 8px; }
+.ccg-cara.atras { background: linear-gradient(160deg, #1e3a8a, #312e81); border: 2px solid #93c5fd; color: #bfdbfe; font-size: 34px; }
+.ccg-cara.frente { transform: rotateY(180deg); background: linear-gradient(170deg, #1e293b, #0f172a); border: 2px solid #60a5fa; color: #fff; gap: 6px; }
+.ccg-carta.volteada .atras { transform: rotateY(-180deg); }
+.ccg-carta.volteada .frente { transform: rotateY(0); }
+.ccg-cara.frente small { font-weight: 900; letter-spacing: .08em; text-transform: uppercase; font-size: 10px; color: #93c5fd; }
+.ccg-cara.frente b { font-size: 13px; line-height: 1.15; }
+.ccg-cara.frente span { font-size: 12px; color: #fde68a; font-weight: 800; }
+.ccg-carta.rareza-epico .frente { border-color: #c084fc; box-shadow: 0 0 16px rgba(192,132,252,.7); background: linear-gradient(170deg, #3b0764, #1e1b4b); }
+.ccg-carta.rareza-epico .frente small { color: #e9d5ff; }
+.ccg-carta.rareza-leyenda .frente { border-color: #fde68a; box-shadow: 0 0 24px rgba(251,191,36,.9); background: linear-gradient(170deg, #78350f, #451a03); animation: ccg-aura-oro 1.2s ease-in-out infinite alternate; }
+.ccg-carta.rareza-leyenda .frente small { color: #fde68a; }
+@keyframes ccg-aura-oro { to { box-shadow: 0 0 36px rgba(251,191,36,1); } }
+.ccg-continuar { position: absolute; bottom: calc(24px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); min-width: 160px; }
+
+/* Modo historia */
+.gacha-historia-cabeza { display: flex; align-items: center; gap: 12px; margin: 8px 0; }
+.gacha-historia-cabeza > i { font-size: 26px; color: var(--oro); width: 48px; height: 48px; display: grid; place-items: center; border-radius: 14px; background: linear-gradient(160deg, #1e3a8a, #4c1d95); box-shadow: 0 0 12px rgba(124,58,237,.5); }
+.gacha-historia-cabeza div { display: grid; }
+.gacha-historia-cabeza small { color: var(--texto-2); }
+.gacha-historia-total { margin-left: auto; font-weight: 900; color: #fde68a; }
+.gacha-caps { display: flex; gap: 6px; overflow-x: auto; padding: 4px 0 8px; }
+.gacha-cap { flex: none; width: 46px; height: 50px; border-radius: 12px; border: 1px solid rgba(255,255,255,.15); background: var(--panel-2); color: #fff; display: grid; place-items: center; font: inherit; cursor: pointer; }
+.gacha-cap small { font-size: 10px; color: var(--texto-2); }
+.gacha-cap.activo { background: linear-gradient(160deg, #f59e0b, #b45309); border-color: #fde68a; }
+.gacha-cap.activo small { color: #fff; }
+.gacha-cap.cerrado { opacity: .45; cursor: default; }
+.gacha-mapa-historia { list-style: none; padding: 0; margin: 6px auto 12px; max-width: 420px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+.gacha-nivel-historia { position: relative; width: 100%; aspect-ratio: 1; border-radius: 50%; border: 2px solid rgba(255,255,255,.2); background: radial-gradient(circle at 35% 30%, #334155, #0f172a); color: #fff; font: inherit; font-weight: 900; font-size: 18px; display: grid; place-items: center; cursor: pointer; }
+.gacha-nivel-historia.ganado { background: radial-gradient(circle at 35% 30%, #22c55e, #14532d); border-color: #86efac; }
+.gacha-nivel-historia.siguiente { background: radial-gradient(circle at 35% 30%, #fbbf24, #b45309); border-color: #fde68a; animation: ccg-aura 1.2s ease-in-out infinite alternate; }
+.gacha-nivel-historia.cerrado { opacity: .4; cursor: default; }
+.gacha-nivel-historia.jefe { border-radius: 16px; border-color: #f87171; }
+.gacha-nivel-historia .corona { position: absolute; top: -8px; right: -4px; font-size: 13px; color: #fca5a5; }
+.gacha-nivel-historia .gacha-estrellas { position: absolute; bottom: -7px; left: 50%; transform: translateX(-50%); font-size: 9px; white-space: nowrap; }
+.gacha-estrellas i { color: #475569; }
+.gacha-estrellas i.si { color: #facc15; }
+.gacha-historia-rival { padding: 12px; border-radius: 14px; background: var(--panel-2); border: 1px solid rgba(255,255,255,.1); display: grid; gap: 6px; }
+.gacha-historia-rival.jefe { border-color: #f87171; box-shadow: 0 0 14px rgba(239,68,68,.35); }
+
+@media (prefers-reduced-motion: reduce) {
+  .gacha-jugar::after, .gacha-accion.primario::after, .ccg-rayos { animation: none; }
+  .gacha-cat.cat-UR, .gacha-cat.cat-SP, .gacha-nivel-historia.siguiente, .ccg-carta.rareza-leyenda .frente { animation: none; }
+}

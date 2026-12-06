@@ -18,6 +18,7 @@ import { crearSecciones } from './secciones.js';
 import { LESION } from './combate.js';
 import { crearSocial } from './socialPantallas.js';
 import { crearHistoria } from './historiaPantallas.js';
+import { ICONOS, contar, lluvia } from './visual.js';
 import { historiaGanada, HISTORIA } from './historia.js';
 import { ayudaPendiente, usarAyuda } from './social.js';
 import { ordenarConPortero, mediaEquipo } from '../estadisticas.js';
@@ -197,8 +198,12 @@ export function crearGacha(ctx) {
         $('gacha-nivel').textContent = `Nivel ${a.nivel}`;
         $('gacha-xp').style.setProperty('--v', `${Math.round(a.avance * 100)}%`);
         $('gacha-xp-texto').textContent = a.siguiente ? `${fmt(a.faltan)} XP para el nivel ${a.siguiente}` : 'Nivel máximo';
-        $('gacha-monedas').textContent = fmt(u.recursos.monedas);
-        $('gacha-diamantes').textContent = fmt(u.recursos.diamantes || 0);
+        // Monedas y diamantes: el número sube y, si ganaste, vuelan a su píldora
+        for (const [k, id] of [['monedas', 'gacha-monedas'], ['diamantes', 'gacha-diamantes']]) {
+            const el = $(id), antes = Number(el.dataset.valor || 0), ahora = u.recursos[k] || 0;
+            if (el.dataset.valor !== undefined && ahora > antes) lluvia(k, { x: innerWidth / 2, y: innerHeight * 0.6 }, el.parentElement, Math.min(10, 4 + Math.floor(Math.log10(ahora - antes + 1) * 2)));
+            if (el.dataset.valor === undefined) { el.dataset.valor = String(ahora); el.textContent = fmt(ahora); } else contar(el, ahora);
+        }
         $('gacha-diamantes-caja').hidden = !desbloqueado(u.nivelCuenta, 'diamantes');
         $('gacha-nombre').textContent = u.nombre || 'Sin nombre';
         pintarOpciones(u);
@@ -660,6 +665,8 @@ export function crearGacha(ctx) {
         $, esc, fmt, sonar, toast, sesion, secciones, mediaDe: ctx.mediaDe, refuerzo, equipoPartido, unPartido, finUnico, confirmar,
         duelo, resultadoUltimo: () => copa?.ultimo || null,
     }) : null;
+    // Iconos dibujados (diamante, moneda y energía) en la barra del menú
+    if (disponible) document.querySelectorAll('.ccg-ico-lugar').forEach(e => { e.outerHTML = ICONOS[e.dataset.icono] || ''; });
     if (disponible) crearHistoria({ esc, fmt, sonar, sesion, secciones, mediaDe: ctx.mediaDe, unPartido, finUnico, textoPremio, resultadoUltimo: () => copa?.ultimo || null });
 
     if (disponible) conectar();

@@ -18,6 +18,7 @@ import { nuevoJugador, sumarXpJugador, xpParaSubir, poderJugador, diaDe, jugador
 import { JUGADAS_ESTILO, LESION } from './combate.js';
 import { ESTILOS, TALENTOS } from './catalogo.js';
 import { SUPER } from '../superpoderes.js';
+import { iconoRecurso, contar, lluvia, revelarSobre } from './visual.js';
 
 const NOMBRE_RECURSO = {
     monedas: ['fa-coins', 'monedas'], diamantes: ['fa-gem', 'diamantes'], materialAscenso: ['fa-arrow-up-wide-short', 'material de ascenso'],
@@ -39,7 +40,20 @@ export function crearSecciones(c) {
 
     const u = () => sesion.usuario;
     const base = (id) => sesion.porId().get(id) || c.refuerzo(id);
-    const recurso = (k, n) => `<span class="gacha-rec"><i class="fa-solid ${NOMBRE_RECURSO[k]?.[0] || 'fa-circle'}"></i> ${fmt(n)} ${esc(NOMBRE_RECURSO[k]?.[1] || k)}</span>`;
+    const recurso = (k, n) => `<span class="gacha-rec">${iconoRecurso(k, NOMBRE_RECURSO[k]?.[0] || 'fa-circle')} ${fmt(n)} ${esc(NOMBRE_RECURSO[k]?.[1] || k)}</span>`;
+    // Barra de arriba de cada sección: píldoras que recuerdan el último valor para animar el cambio
+    const vistos = {};
+    function pintarBarra() {
+        const caja = $('gacha-seccion-recursos');
+        caja.classList.add('ccg-barra-recursos');
+        caja.innerHTML = ['monedas', 'diamantes'].map(k => `<span class="ccg-pildora" title="${esc(NOMBRE_RECURSO[k][1])}">${iconoRecurso(k)}<b data-k="${k}" data-valor="${vistos[k] ?? (u().recursos[k] || 0)}">${fmt(vistos[k] ?? (u().recursos[k] || 0))}</b></span>`).join('');
+        for (const b of caja.querySelectorAll('b[data-k]')) {
+            const k = b.dataset.k, ahora = u().recursos[k] || 0;
+            if (vistos[k] !== undefined && ahora > vistos[k]) lluvia(k, { x: innerWidth / 2, y: innerHeight * 0.55 }, b.parentElement, 6);
+            contar(b, ahora);
+            vistos[k] = ahora;
+        }
+    }
     const candado = (texto) => `<p class="gacha-candado"><i class="fa-solid fa-lock"></i> ${esc(texto)}</p>`;
     const boton = (accion, texto, motivo = '', extra = '') => `<button class="btn ${motivo ? '' : 'primario'} gacha-accion" data-accion="${accion}" ${extra} ${motivo ? 'disabled' : ''}>${texto}</button>${motivo ? `<small class="nota gacha-motivo">${esc(motivo)}</small>` : ''}`;
 
@@ -64,7 +78,7 @@ export function crearSecciones(c) {
         if (!p) return;
         const { titulo, html } = p(actual.arg);
         $('gacha-seccion-titulo').textContent = titulo;
-        $('gacha-seccion-recursos').innerHTML = ['monedas', 'diamantes'].map(k => recurso(k, u().recursos[k] || 0)).join('');
+        pintarBarra();
         $('gacha-seccion-cuerpo').innerHTML = html;
     }
 
@@ -193,7 +207,8 @@ export function crearSecciones(c) {
         if (!r.ok) { toast(esc(r.datos?.error || (r.status === 0 ? 'Sin conexión: los sobres necesitan internet' : 'No se pudo abrir el sobre'))); pintar(); return; }
         ultimoSobre = r.recibio;
         await sesion.guardarLocal(avanzarMisiones(sesion.usuario, { sobre1: 1 }));
-        sonar(r.recibio.some(x => x.rareza === 'leyenda') ? 'victoria' : 'superListo');
+        // Apertura animada: el sobre explota en luz y las cartas se voltean
+        await revelarSobre(r.recibio, { nombreDe: (id) => base(id).nombre, sonar });
         pintar();
     }
 
