@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Administrador · Copa Cantera</title>
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="/icons/icono.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
+  <link rel="stylesheet" href="/css/juego-admin.css">
+</head>
+<body>
+  <!-- Entrada -->
+  <main id="entrada" class="ja-entrada">
+    <form id="form-entrar" class="ja-caja" autocomplete="on">
+      <h1><i class="fa-solid fa-shield-halved"></i> Copa Cantera</h1>
+      <p class="ja-sub">Administrador del juego</p>
+      <label>Usuario <input id="usuario" name="username" autocomplete="username" required maxlength="40" autocapitalize="none" spellcheck="false"></label>
+      <label>Contraseña <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="200"></label>
+      <button class="ja-btn primario" type="submit"><i class="fa-solid fa-right-to-bracket"></i> Entrar</button>
+      <p id="error-entrar" class="ja-error" role="alert"></p>
+    </form>
+  </main>
+
+  <!-- Panel -->
+  <div id="panel" class="ja-panel" hidden>
+    <header class="ja-top">
+      <b><i class="fa-solid fa-shield-halved"></i> Administrador · Copa Cantera</b>
+      <nav class="ja-tabs" role="tablist">
+        <button class="ja-tab activa" data-tab="estado" role="tab"><i class="fa-solid fa-chart-simple"></i> Estado</button>
+        <button class="ja-tab" data-tab="usuarios" role="tab"><i class="fa-solid fa-users"></i> Jugadores</button>
+        <button class="ja-tab" data-tab="clubes" role="tab"><i class="fa-solid fa-flag"></i> Clubes</button>
+        <button class="ja-tab" data-tab="registro" role="tab"><i class="fa-solid fa-clock-rotate-left"></i> Registro</button>
+      </nav>
+      <span class="ja-yo"><span id="yo"></span> <button id="btn-salir" class="ja-btn chico"><i class="fa-solid fa-right-from-bracket"></i> Salir</button></span>
+    </header>
+
+    <section id="tab-estado" class="ja-seccion">
+      <div id="tarjetas" class="ja-tarjetas"></div>
+      <div class="ja-caja ancha">
+        <h2>Resumen diario de perfiles</h2>
+        <p id="resumen-texto" class="ja-sub"></p>
+        <button id="btn-resumen" class="ja-btn"><i class="fa-solid fa-rotate"></i> Armar resumen ahora</button>
+      </div>
+    </section>
+
+    <section id="tab-usuarios" class="ja-seccion" hidden>
+      <form id="form-buscar" class="ja-buscar">
+        <input id="buscar" placeholder="Nombre, uid o llave" maxlength="60" autocomplete="off">
+        <button class="ja-btn primario" type="submit"><i class="fa-solid fa-magnifying-glass"></i> Buscar</button>
+      </form>
+      <div class="ja-tabla-caja"><table class="ja-tabla">
+        <thead><tr><th>Nombre</th><th>Nivel</th><th>Monedas</th><th>Diamantes</th><th>Última subida</th><th>Estado</th></tr></thead>
+        <tbody id="lista-usuarios"></tbody>
+      </table></div>
+      <div id="detalle" class="ja-caja ancha" hidden></div>
+    </section>
+
+    <section id="tab-clubes" class="ja-seccion" hidden>
+      <div class="ja-tabla-caja"><table class="ja-tabla">
+        <thead><tr><th>Código</th><th>Nombre</th><th>Miembros</th><th>Líder</th><th>Creado</th><th></th></tr></thead>
+        <tbody id="lista-clubes"></tbody>
+      </table></div>
+    </section>
+
+    <section id="tab-registro" class="ja-seccion" hidden>
+      <div class="ja-tabla-caja"><table class="ja-tabla">
+        <thead><tr><th>Cuándo</th><th>Quién</th><th>Acción</th><th>Detalle</th></tr></thead>
+        <tbody id="lista-registro"></tbody>
+      </table></div>
+    </section>
+  </div>
+  <p id="aviso" class="ja-aviso" role="status" hidden></p>
+  <script type="module" src="/js/juego/admin/admin.js"></script>
+</body>
+</html>

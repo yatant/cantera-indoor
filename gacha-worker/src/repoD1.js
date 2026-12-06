@@ -3,14 +3,14 @@
 
 export function repoD1(db) {
     const filaUsuario = (r) => (r ? {
-        uid: r.uid, version: r.version, ultimaSync: r.ultima_sync,
+        uid: r.uid, version: r.version, ultimaSync: r.ultima_sync, bloqueado: !!r.bloqueado,
         // La llave vive en la tabla claves (se cambia sin tocar los datos); se pone al leer
         datos: { ...JSON.parse(r.datos), claveAcceso: r.llave || null },
     } : null);
 
     return {
         async obtenerUsuario(uid) {
-            const r = await db.prepare('SELECT u.uid, u.version, u.ultima_sync, u.datos, (SELECT llave FROM claves WHERE uid = u.uid LIMIT 1) AS llave FROM usuarios u WHERE u.uid = ?')
+            const r = await db.prepare('SELECT u.uid, u.version, u.ultima_sync, u.datos, u.bloqueado, (SELECT llave FROM claves WHERE uid = u.uid LIMIT 1) AS llave FROM usuarios u WHERE u.uid = ?')
                 .bind(uid).first();
             return filaUsuario(r);
         },
@@ -110,6 +110,45 @@ export function repoD1(db) {
         async idsClubes() {
             const r = await db.prepare('SELECT id FROM clubes').all();
             return (r.results || []).map(x => x.id);
+        },
+        // ---- Administrador del juego
+        async estadisticas(ahora) {
+            const dia = 86400000;
+            const u = await db.prepare(`SELECT COUNT(*) AS total, SUM(ultima_sync > ?) AS hoy, SUM(ultima_sync > ?) AS semana,
+                SUM(json_extract(datos, '$.creado') > ?) AS nuevos, SUM(bloqueado) AS bloqueados FROM usuarios`).bind(ahora - dia, ahora - 7 * dia, ahora - 7 * dia).first();
+            const c = await db.prepare('SELECT COUNT(*) AS n FROM clubes').first();
+            const s = await db.prepare('SELECT COALESCE(SUM(abiertos), 0) AS cartas FROM sobres').first();
+            return { usuarios: u?.total || 0, activosHoy: u?.hoy || 0, activosSemana: u?.semana || 0, nuevosSemana: u?.nuevos || 0, bloqueados: u?.bloqueados || 0, clubes: c?.n || 0, cartasSobres: s?.cartas || 0 };
+        },
+        async buscarUsuarios(texto, n = 50) {
+            const q = `%${texto}%`;
+            const r = await db.prepare(`SELECT uid, version, ultima_sync, bloqueado, json_extract(datos, '$.nombre') AS nombre, json_extract(datos, '$.nivelCuenta') AS nivel,
+                json_extract(datos, '$.recursos.monedas') AS monedas, json_extract(datos, '$.recursos.diamantes') AS diamantes, json_extract(datos, '$.creado') AS creado
+                FROM usuarios WHERE ? = '' OR uid LIKE ? OR json_extract(datos, '$.nombre') LIKE ? ORDER BY COALESCE(ultima_sync, json_extract(datos, '$.creado'), 0) DESC LIMIT ?`)
+                .bind(texto, q, q, n).all();
+            return (r.results || []).map(x => ({ uid: x.uid, nombre: x.nombre || '', nivelCuenta: x.nivel || 1, monedas: x.monedas || 0, diamantes: x.diamantes || 0, ultimaSync: x.ultima_sync, creado: x.creado, version: x.version, bloqueado: !!x.bloqueado }));
+        },
+        async bloquearUsuario(uid, bloqueado) {
+            const r = await db.prepare('UPDATE usuarios SET bloqueado = ? WHERE uid = ?').bind(bloqueado ? 1 : 0, uid).run();
+            return (r?.meta?.changes || 0) > 0;
+        },
+        async borrarUsuario(uid) {
+            await db.batch(['usuarios', 'claves', 'perfiles_publicos', 'sobres', 'club_miembros'].map(t => db.prepare(`DELETE FROM ${t} WHERE uid = ?`).bind(uid)));
+        },
+        async listarClubes(n = 200) {
+            const r = await db.prepare(`SELECT c.id, c.nombre, c.lider, c.creado, (SELECT COUNT(*) FROM club_miembros m WHERE m.club = c.id) AS miembros
+                FROM clubes c ORDER BY miembros DESC, c.creado DESC LIMIT ?`).bind(n).all();
+            return (r.results || []).map(x => ({ id: x.id, nombre: x.nombre, lider: x.lider, creado: x.creado, miembros: x.miembros }));
+        },
+        async borrarClubCompleto(id) {
+            await db.batch([db.prepare('DELETE FROM club_miembros WHERE club = ?').bind(id), db.prepare('DELETE FROM clubes WHERE id = ?').bind(id)]);
+        },
+        async registrarAdmin({ cuando, usuario, accion, detalle = '' }) {
+            await db.prepare('INSERT INTO admin_registro (cuando, usuario, accion, detalle) VALUES (?, ?, ?, ?)').bind(cuando, usuario, accion, String(detalle).slice(0, 500)).run();
+        },
+        async leerRegistro(n = 100) {
+            const r = await db.prepare('SELECT cuando, usuario, accion, detalle FROM admin_registro ORDER BY id DESC LIMIT ?').bind(n).all();
+            return r.results || [];
         },
         async contarIntentos(clave, ventana) {
             const r = await db.prepare('SELECT conteo FROM intentos WHERE clave = ? AND ventana = ?').bind(clave, ventana).first();

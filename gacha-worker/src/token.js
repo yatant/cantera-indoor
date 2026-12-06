@@ -11,9 +11,9 @@ async function llaveHmac(secreto) {
     return crypto.subtle.importKey('raw', codificador.encode(secreto), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
 }
 
-/** Token firmado para `uid`. */
-export async function firmarToken(uid, secreto, ahora) {
-    const cuerpo = aB64(codificador.encode(JSON.stringify({ uid, iat: ahora, exp: ahora + DURACION_MS })));
+/** Token firmado para `uid` (90 días; el del administrador dura menos, ver firmarTokenAdmin). */
+export async function firmarToken(uid, secreto, ahora, duracion = DURACION_MS) {
+    const cuerpo = aB64(codificador.encode(JSON.stringify({ uid, iat: ahora, exp: ahora + duracion })));
     const firma = await crypto.subtle.sign('HMAC', await llaveHmac(secreto), codificador.encode(cuerpo));
     return `${cuerpo}.${aB64(firma)}`;
 }
@@ -33,3 +33,11 @@ export async function verificarToken(token, secreto, ahora) {
         return null;
     }
 }
+
+// ---------------------------------------------------------------- Administrador del juego
+
+/** El token del administrador lleva uid «admin:<usuario>» y dura 12 horas. */
+export const DURACION_ADMIN_MS = 12 * 60 * 60 * 1000;
+export const PREFIJO_ADMIN = 'admin:';
+export const firmarTokenAdmin = (usuario, secreto, ahora) => firmarToken(`${PREFIJO_ADMIN}${usuario}`, secreto, ahora, DURACION_ADMIN_MS);
+export const esAdmin = (uid) => typeof uid === 'string' && uid.startsWith(PREFIJO_ADMIN);

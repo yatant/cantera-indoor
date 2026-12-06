@@ -5,6 +5,8 @@ compatibility_date = "2026-11-01"
 
 [vars]
 ORIGENES = "https://cantera-indoor.web.app,https://cantera-indoor.firebaseapp.com"
+# Administrador del juego (/juego/admin/). La contraseña va solo como huella en el secreto ADMIN_HASH.
+ADMIN_USUARIO = "yatant"
 
 [[d1_databases]]
 binding = "DB"

@@ -3,10 +3,13 @@
 //   node gacha-worker/servidor-local.mjs            → http://localhost:8787
 //   y abre http://localhost:5080/juego.html?gacha=http://localhost:8787
 // Opcional: ADELANTO_HORAS=3 adelanta el reloj del servidor para probar la espera de 2 h entre subidas.
+// Administrador local: http://localhost:5080/juego/admin/?gacha=http://localhost:8787 con usuario «yatant»
+// y la contraseña de prueba ADMIN_CLAVE_LOCAL (por defecto «admin-local»; nunca la real).
 // Atajos solo locales: /_adelantar?horas=3, /_resumen (como el Cron) y /_nivel?nivel=32.
 import { createServer } from 'node:http';
 import { crearManejador, armarResumen } from './src/manejador.js';
 import { repoMemoria } from './src/repoMemoria.js';
+import { huellaClave } from './src/clave.js';
 
 const PUERTO = Number(process.env.PUERTO) || 8787;
 let adelanto = Number(process.env.ADELANTO_HORAS || 0) * 3600e3;
@@ -16,6 +19,8 @@ const manejar = crearManejador({
     secreto: 'secreto-solo-local',
     origenes: ['http://localhost:5080', 'http://localhost:5081', 'http://127.0.0.1:5080'],
     ahora: () => Date.now() + adelanto,
+    adminUsuario: 'yatant',
+    adminHash: await huellaClave(process.env.ADMIN_CLAVE_LOCAL || 'admin-local', 1000),
 });
 
 createServer(async (req, res) => {

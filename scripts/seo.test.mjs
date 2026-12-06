@@ -55,6 +55,7 @@ test('robots.txt apunta al sitemap y bloquea el panel', () => {
     const r = leer('robots.txt');
     assert.match(r, /^Sitemap: https:\/\/cantera-indoor\.web\.app\/sitemap\.xml$/m);
     assert.match(r, /^Disallow: \/admin$/m);
+    assert.match(r, /^Disallow: \/juego\/admin$/m);
 });
 
 test('sitemap.xml: solo páginas públicas e indexables', () => {
@@ -79,7 +80,7 @@ test('páginas indexables: title, description, canonical, Open Graph y JSON-LD v
 });
 
 test('páginas privadas o de pantalla llevan noindex', () => {
-    for (const archivo of ['tv.html', 'manual.html', 'presentacion.html', '404.html', 'admin/index.html'])
+    for (const archivo of ['tv.html', 'manual.html', 'presentacion.html', '404.html', 'admin/index.html', 'juego/admin/index.html'])
         assert.match(leer(archivo), /<meta name="robots" content="noindex">/, archivo);
 });
 

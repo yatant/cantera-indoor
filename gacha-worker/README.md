@@ -13,12 +13,16 @@ Servidor del **juego gacha** de `/juego`: cuentas con llave de acceso, guardado 
 |---|---|
 | `src/index.js` | Entrada del Worker: arma el manejador con D1, `ORIGENES`, el secreto y la caché; `scheduled` corre el resumen diario (`crons` en `wrangler.toml`, 06:15 UTC) |
 | `src/manejador.js` | Rutas: crear cuenta, entrar, cambiar llave, bajar y subir (`/sync`) con los topes e intentos; `GET /sobre/estado` y `POST /sobre/abrir` (1 gratis por día UTC, 30 diamantes uno, 280 el de 10, máx. 60 por hora). `/sync` rechaza si los diamantes gastados o la garantía del teléfono no cuadran con la tabla `sobres`, y revisa candados por nivel, límites de tiendas y de la torre (`validarSync` de `reglas.js`) |
-| `src/token.js` | Token de sesión firmado con HMAC-SHA256 (90 días) |
+| `src/token.js` | Token de sesión firmado con HMAC-SHA256 (90 días; el del administrador, `admin:<usuario>`, 12 h) |
+| `src/admin.js` | Rutas `/admin/*` del administrador del juego (panel en `/juego/admin/`): entrar, estado, buscar y ver cuentas, bloquear, borrar cuentas y clubes, armar el resumen a mano y el registro de lo que hizo |
+| `src/clave.js` | Huella PBKDF2-SHA256 con sal de la contraseña del administrador y su comparación en tiempo constante |
+| `huella-admin.mjs` | Pide la contraseña sin mostrarla e imprime la huella para el secreto `ADMIN_HASH` |
 | `src/repoD1.js` | SQL de D1 |
 | `src/repoMemoria.js` | Lo mismo en memoria (pruebas y servidor local) |
 | `migrations/0001_inicial.sql` | Tablas `usuarios`, `claves`, `perfiles_publicos`, `resumenes`, `intentos` |
 | `migrations/0003_clubes.sql` | Tablas `clubes` (jefe y guerra en su JSON), `club_miembros` y `meta` (hasta dónde llegó el resumen) |
 | `migrations/0002_sobres.sql` | Tabla `sobres` (contador de garantía, diamantes gastados, sobre gratis del día y abiertos por cuenta) |
+| `migrations/0004_admin.sql` | Columna `bloqueado` en `usuarios` y tabla `admin_registro` (lo que hace el administrador) |
 | `servidor-local.mjs` | Las mismas rutas en `http://localhost:8787` con datos en memoria; `/_resumen` arma el resumen diario como el Cron |
 
 ## Comandos (desde esta carpeta)
@@ -33,6 +37,20 @@ npx wrangler tail                # ver los registros en vivo
 
 - El secreto `SECRETO_TOKEN` ya está puesto en Cloudflare y no vive en ningún archivo. Si se cambia (`npx wrangler secret put SECRETO_TOKEN`), todas las sesiones se cierran y el juego vuelve a entrar solo con la llave guardada en cada teléfono.
 - `ORIGENES` (en `wrangler.toml`): dominios que pueden llamar al Worker. Si el juego se sirve desde otro dominio, agrégalo aquí y vuelve a publicar.
+
+## Administrador del juego (`/juego/admin/`)
+
+Panel web en `https://cantera-indoor.web.app/juego/admin/` (sin índice en buscadores; `public/juego/admin/index.html`, `public/js/juego/admin/admin.js`, `public/css/juego-admin.css`). Muestra cuentas, activas hoy y en 7 días, nuevas, clubes, sobres y bloqueadas; busca jugadores por nombre, uid o llave; ve el detalle (la llave oculta hasta tocar «Mostrar» y el JSON completo); **bloquea** (la cuenta no puede entrar, bajar ni subir; responde 403) o **borra** una cuenta (pide escribir su uid; si era líder de club pasa el liderazgo, y el club se borra si queda vacío); borra clubes (pide su código); arma el resumen diario a mano, y guarda en `admin_registro` cada entrada y cada cambio.
+
+- Usuario: `ADMIN_USUARIO` en `wrangler.toml` (`yatant`). La contraseña **no vive en ningún archivo**: en Cloudflare solo está su huella PBKDF2 (secreto `ADMIN_HASH`). Para ponerla o cambiarla (desde esta carpeta; pide la contraseña sin mostrarla):
+
+  ```bash
+  node huella-admin.mjs | npx wrangler secret put ADMIN_HASH
+  ```
+
+- Sin `ADMIN_HASH` las rutas `/admin/*` responden 503 y el juego sigue igual.
+- Entrar: máx. 5 intentos fallidos por hora por IP y 30 en total; la sesión dura 12 h y se guarda solo en esa pestaña. El token del administrador no sirve en las rutas del juego ni el de un jugador en las del administrador.
+- En local: `servidor-local.mjs` usa el usuario `yatant` con la contraseña de prueba `ADMIN_CLAVE_LOCAL` (por defecto `admin-local`), y el panel se abre en `http://localhost:5080/juego/admin/index.html?gacha=http://localhost:8787`.
 
 ## Límites del plan gratis
 

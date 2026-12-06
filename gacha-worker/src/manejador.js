@@ -25,7 +25,8 @@
 import {
     nuevoUsuario, generarLlave, limpiarLlave, llaveValida, validarSync, perfilPublico, ESPERA_SYNC_MS, HORA_MS, TAMANO_MAXIMO,
 } from '../../public/js/juego/gacha/reglas.js';
-import { firmarToken, verificarToken } from './token.js';
+import { firmarToken, verificarToken, esAdmin } from './token.js';
+import { crearAdmin } from './admin.js';
 import { SOBRES, sortearSobre } from '../../public/js/juego/gacha/economia.js';
 import {
     paginar, diaUtc as diaResumen, limpiarNombreClub, generarCodigoClub, codigoValido, CLUB, JEFE, jefeDe, danoJefe, premioJefe,
@@ -62,8 +63,9 @@ export function aleatorioSeguro(n) {
     return b[0] % n;
 }
 
-export function crearManejador({ repo, secreto, origenes, ahora = () => Date.now(), aleatorio = aleatorioSeguro, cache = null }) {
+export function crearManejador({ repo, secreto, origenes, ahora = () => Date.now(), aleatorio = aleatorioSeguro, cache = null, adminUsuario = '', adminHash = '' }) {
     const permitidos = new Set(origenes);
+    const manejarAdmin = crearAdmin({ repo, secreto, adminUsuario, adminHash, armarResumen });
 
     const cabecerasCors = (origen) => ({
         'Access-Control-Allow-Origin': origen,
@@ -103,6 +105,9 @@ export function crearManejador({ repo, secreto, origenes, ahora = () => Date.now
         const respuestaUsuario = (fila) => ({ version: fila.version, ultimaSync: fila.ultimaSync, datos: fila.datos });
 
         try {
+            // Administrador del juego (panel /juego/admin/, ver admin.js)
+            if (ruta.startsWith('/admin/')) return await manejarAdmin(request, ruta, { json, error, leerCuerpo, ip, ventana, t });
+
             if (request.method === 'POST' && ruta === '/cuenta/crear') {
                 if (await repo.contarIntentos(`crear:${ip}`, ventana) >= LIMITES.crearIp) return error(429, 'Demasiadas cuentas nuevas; espera una hora');
                 await repo.sumarIntento(`crear:${ip}`, ventana);
@@ -130,6 +135,7 @@ export function crearManejador({ repo, secreto, origenes, ahora = () => Date.now
                     await repo.sumarIntento(claveIp, ventana);
                     return error(404, 'Llave no válida');
                 }
+                if (fila.bloqueado) return error(403, 'Esta cuenta está bloqueada');
                 return json({ uid, token: await firmarToken(uid, secreto, t), ...respuestaUsuario(fila) });
             }
 
@@ -154,9 +160,10 @@ export function crearManejador({ repo, secreto, origenes, ahora = () => Date.now
 
             const token = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
             const uid = await verificarToken(token, secreto, t);
-            if (!uid) return error(401, 'Sesión vencida o inválida');
+            if (!uid || esAdmin(uid)) return error(401, 'Sesión vencida o inválida');
             const fila = await repo.obtenerUsuario(uid);
             if (!fila) return error(404, 'La cuenta ya no existe');
+            if (fila.bloqueado) return error(403, 'Esta cuenta está bloqueada');
 
             if (request.method === 'GET' && ruta === '/usuario') return json(respuestaUsuario(fila));
 

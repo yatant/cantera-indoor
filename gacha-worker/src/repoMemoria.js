@@ -12,6 +12,8 @@ export function repoMemoria() {
     const meta = new Map();
     const clubes = new Map();     // id → { id, nombre, lider, creado, datos }
     const miembros = new Map();   // uid → club
+    const bloqueados = new Set(); // uid de cuentas bloqueadas
+    const registro = [];          // lo que hizo el administrador
     const copia = (o) => JSON.parse(JSON.stringify(o));
     const llaveDe = (uid) => [...claves].find(([, u]) => u === uid)?.[0] || null;
 
@@ -21,7 +23,7 @@ export function repoMemoria() {
         async guardarSobres(uid, s) { sobres.set(uid, copia(s)); },
         async obtenerUsuario(uid) {
             const u = usuarios.get(uid);
-            return u ? { ...copia(u), datos: { ...copia(u.datos), claveAcceso: llaveDe(uid) } } : null;
+            return u ? { ...copia(u), bloqueado: bloqueados.has(uid), datos: { ...copia(u.datos), claveAcceso: llaveDe(uid) } } : null;
         },
         async uidDeLlave(llave) { return claves.get(llave) || null; },
         async crearUsuario({ uid, llave, datos }) {
@@ -73,6 +75,40 @@ export function repoMemoria() {
         async unirClub(uid, id, ahora) { miembros.set(uid, { club: id, desde: ahora }); },
         async salirClub(uid) { miembros.delete(uid); },
         async idsClubes() { return [...clubes.keys()]; },
+        // Administrador del juego
+        async estadisticas(ahora) {
+            const dia = 86400000, lista = [...usuarios.values()];
+            return {
+                usuarios: lista.length, activosHoy: lista.filter(u => u.ultimaSync > ahora - dia).length, activosSemana: lista.filter(u => u.ultimaSync > ahora - 7 * dia).length,
+                nuevosSemana: lista.filter(u => u.datos.creado > ahora - 7 * dia).length, bloqueados: bloqueados.size, clubes: clubes.size,
+                cartasSobres: [...sobres.values()].reduce((t, x) => t + (x.abiertos || 0), 0),
+            };
+        },
+        async buscarUsuarios(texto, n = 50) {
+            const q = String(texto).toLowerCase();
+            return [...usuarios.values()].filter(u => !q || u.uid.toLowerCase().includes(q) || String(u.datos.nombre || '').toLowerCase().includes(q))
+                .sort((a, b) => (b.ultimaSync || b.datos.creado || 0) - (a.ultimaSync || a.datos.creado || 0)).slice(0, n)
+                .map(u => ({ uid: u.uid, nombre: u.datos.nombre || '', nivelCuenta: u.datos.nivelCuenta || 1, monedas: u.datos.recursos?.monedas || 0, diamantes: u.datos.recursos?.diamantes || 0, ultimaSync: u.ultimaSync, creado: u.datos.creado, version: u.version, bloqueado: bloqueados.has(u.uid) }));
+        },
+        async bloquearUsuario(uid, bloqueado) {
+            if (!usuarios.has(uid)) return false;
+            if (bloqueado) bloqueados.add(uid); else bloqueados.delete(uid);
+            return true;
+        },
+        async borrarUsuario(uid) {
+            usuarios.delete(uid); perfiles.delete(uid); sobres.delete(uid); miembros.delete(uid); sincronias.delete(uid); bloqueados.delete(uid);
+            for (const [k, u] of claves) if (u === uid) claves.delete(k);
+        },
+        async listarClubes() {
+            return [...clubes.values()].map(c => ({ id: c.id, nombre: c.nombre, lider: c.lider, creado: c.creado, miembros: [...miembros.values()].filter(m => m.club === c.id).length }))
+                .sort((a, b) => b.miembros - a.miembros || b.creado - a.creado);
+        },
+        async borrarClubCompleto(id) {
+            clubes.delete(id);
+            for (const [uid, m] of miembros) if (m.club === id) miembros.delete(uid);
+        },
+        async registrarAdmin(e) { registro.unshift({ ...e, detalle: String(e.detalle || '').slice(0, 500) }); },
+        async leerRegistro(n = 100) { return registro.slice(0, n); },
         async contarIntentos(clave, ventana) { return intentos.get(`${clave}|${ventana}`) || 0; },
         async sumarIntento(clave, ventana) { intentos.set(`${clave}|${ventana}`, (intentos.get(`${clave}|${ventana}`) || 0) + 1); },
     };

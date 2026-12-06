@@ -13,7 +13,9 @@ import { calcularEstadisticas, mediaDe } from '../public/js/juego/estadisticas.j
 import { FORMACIONES } from '../public/js/juego/cancha.js';
 import { crearManejador, LIMITES } from '../gacha-worker/src/manejador.js';
 import { repoMemoria } from '../gacha-worker/src/repoMemoria.js';
-import { firmarToken, verificarToken } from '../gacha-worker/src/token.js';
+import { firmarToken, verificarToken, firmarTokenAdmin, esAdmin } from '../gacha-worker/src/token.js';
+import { huellaClave, claveCorrecta } from '../gacha-worker/src/clave.js';
+import { LIMITES_ADMIN } from '../gacha-worker/src/admin.js';
 import {
     ENERGIA, nuevaEnergia, tickEnergia, gastarEnergia, ESTADOS, ponerEstado, aguantaEntrada, tickEstados, limpiarEstados,
     frenoEstados, probEfecto, sumarFuria, furiaLista, FURIA, jugadasDe, JUGADAS_ESTILO, JUGADAS_BASE, curvaMotor,
@@ -247,10 +249,10 @@ test('catálogo: estadísticas del motor más estilo, kit, talento y vínculo', 
 // ---------------- Worker
 
 const ORIGEN = 'https://cantera-indoor.web.app';
-function worker() {
+function worker(extra = {}) {
     const reloj = { t: T0 };
     const repo = repoMemoria();
-    const manejar = crearManejador({ repo, secreto: 'prueba', origenes: [ORIGEN], ahora: () => reloj.t });
+    const manejar = crearManejador({ repo, secreto: 'prueba', origenes: [ORIGEN], ahora: () => reloj.t, ...extra });
     const pedir = async (metodo, ruta, cuerpo, { token, origen = ORIGEN, ip = '1.1.1.1' } = {}) => {
         const res = await manejar(new Request(`https://w${ruta}`, {
             method: metodo,
@@ -982,4 +984,93 @@ test('modo historia: 100 niveles, se abren en orden, jefes cada 10 y tope diario
     assert.equal(validarSync(previo, { ...previo, progreso: { ...previo.progreso, historiaCapitulo: HISTORIA.porDia + 1 } }, { ahora: T0, referencia: T0 }).ok, false);
     const avanzado = { ...previo, progreso: { ...previo.progreso, historiaCapitulo: 5 } };
     assert.equal(validarSync(avanzado, { ...avanzado, progreso: { ...avanzado.progreso, historiaCapitulo: 3 } }, { ahora: T0, referencia: T0 }).ok, false);
+});
+
+// ---------------- Administrador del juego (/juego/admin/)
+
+test('admin: la huella PBKDF2 acepta solo la contraseña correcta y no guarda el texto', async () => {
+    const h = await huellaClave('clave-de-prueba', 1000);
+    assert.match(h, /^pbkdf2-sha256\$1000\$[\w-]+\$[\w-]+$/);
+    assert.equal(h.includes('clave-de-prueba'), false);
+    assert.notEqual(h, await huellaClave('clave-de-prueba', 1000));   // sal distinta cada vez
+    assert.equal(await claveCorrecta('clave-de-prueba', h), true);
+    assert.equal(await claveCorrecta('Clave-de-prueba', h), false);
+    assert.equal(await claveCorrecta('clave-de-prueba', 'basura'), false);
+    assert.equal(esAdmin('admin:yatant'), true);
+    assert.equal(esAdmin('u1'), false);
+});
+
+const adminWorker = async () => worker({ adminUsuario: 'yatant', adminHash: await huellaClave('clave-de-prueba', 1000) });
+
+test('admin: sin configurar no abre; entrar, tope de intentos y token separado del de jugador', async () => {
+    assert.equal((await worker().pedir('POST', '/admin/entrar', { usuario: 'yatant', password: 'x' })).status, 503);
+    const { pedir, reloj } = await adminWorker();
+    assert.equal((await pedir('GET', '/admin/estado')).status, 401);
+    assert.equal((await pedir('POST', '/admin/entrar', { usuario: 'otro', password: 'clave-de-prueba' })).status, 401);
+    assert.equal((await pedir('POST', '/admin/entrar', { usuario: 'yatant', password: 'mal' })).status, 401);
+    const ok = await pedir('POST', '/admin/entrar', { usuario: 'Yatant ', password: 'clave-de-prueba' });
+    assert.equal(ok.status, 200);
+    assert.equal(ok.datos.usuario, 'yatant');
+    const admin = ok.datos.token;
+    // El token de admin no sirve en rutas de jugador, ni el de jugador en las de admin
+    assert.equal((await pedir('GET', '/usuario', null, { token: admin })).status, 401);
+    const c = await pedir('POST', '/cuenta/crear');
+    assert.equal((await pedir('GET', '/admin/estado', null, { token: c.datos.token })).status, 401);
+    assert.equal((await pedir('GET', '/admin/estado', null, { token: await firmarTokenAdmin('otro', 'prueba', reloj.t) })).status, 401);
+    const e = await pedir('GET', '/admin/estado', null, { token: admin });
+    assert.equal(e.status, 200);
+    assert.equal(e.datos.usuarios, 1);
+    // Vence a las 12 h
+    reloj.t += 13 * 3600e3;
+    assert.equal((await pedir('GET', '/admin/estado', null, { token: admin })).status, 401);
+    // Tope por IP: tras 5 fallos ni la contraseña buena entra en esa hora
+    for (let i = 0; i < LIMITES_ADMIN.entrarIp; i++) await pedir('POST', '/admin/entrar', { usuario: 'yatant', password: `mal${i}` }, { ip: '9.9.9.9' });
+    assert.equal((await pedir('POST', '/admin/entrar', { usuario: 'yatant', password: 'clave-de-prueba' }, { ip: '9.9.9.9' })).status, 429);
+    assert.equal((await pedir('POST', '/admin/entrar', { usuario: 'yatant', password: 'clave-de-prueba' }, { ip: '8.8.8.8' })).status, 200);
+});
+
+test('admin: buscar, ver, bloquear, borrar cuentas y clubes, con registro', async () => {
+    const { pedir, repo } = await adminWorker();
+    const admin = (await pedir('POST', '/admin/entrar', { usuario: 'yatant', password: 'clave-de-prueba' })).datos.token;
+    const yo = { token: admin };
+    const nueva = async (nombre, nivel = 32) => {
+        const c = await pedir('POST', '/cuenta/crear');
+        const u = repo.usuarios.get(c.datos.uid);
+        u.datos = { ...ponerEquipoInicial(u.datos, IDS), nombre, xpCuenta: XP_CUENTA[nivel], nivelCuenta: nivel };
+        return c.datos;
+    };
+    const ana = await nueva('Ana'), beto = await nueva('Beto');
+    // Buscar por nombre y por llave
+    assert.deepEqual((await pedir('GET', '/admin/usuarios?q=an', null, yo)).datos.usuarios.map(u => u.nombre), ['Ana']);
+    assert.equal((await pedir('GET', '/admin/usuarios', null, yo)).datos.usuarios.length, 2);
+    assert.deepEqual((await pedir('GET', `/admin/usuarios?q=${ana.llave}`, null, yo)).datos.usuarios.map(u => u.uid), [ana.uid]);
+    // Detalle: la llave va aparte, no dentro de los datos
+    const d = await pedir('GET', `/admin/usuario/${ana.uid}`, null, yo);
+    assert.equal(d.status, 200);
+    assert.equal(d.datos.llave, ana.llave);
+    assert.equal(d.datos.datos.claveAcceso, undefined);
+    assert.equal((await pedir('GET', '/admin/usuario/no-existe', null, yo)).status, 404);
+    // Bloquear: no entra ni usa su token; desbloquear lo regresa
+    assert.equal((await pedir('POST', `/admin/usuario/${ana.uid}/bloquear`, { bloqueado: true, motivo: 'trampas' }, yo)).status, 200);
+    assert.equal((await pedir('POST', '/cuenta/entrar', { llave: ana.llave, dispositivo: 'x' })).status, 403);
+    assert.equal((await pedir('GET', '/usuario', null, { token: ana.token })).status, 403);
+    assert.equal((await pedir('GET', '/admin/estado', null, yo)).datos.bloqueados, 1);
+    await pedir('POST', `/admin/usuario/${ana.uid}/bloquear`, { bloqueado: false }, yo);
+    assert.equal((await pedir('GET', '/usuario', null, { token: ana.token })).status, 200);
+    // Clubes: Ana líder, Beto miembro. Borrar a Ana pasa el liderazgo a Beto
+    const club = (await pedir('POST', '/club/crear', { nombre: 'Los Toros' }, { token: ana.token })).datos.club.id;
+    await pedir('POST', '/club/unirse', { codigo: club }, { token: beto.token });
+    assert.deepEqual((await pedir('GET', '/admin/clubes', null, yo)).datos.clubes.map(c => [c.id, c.miembros]), [[club, 2]]);
+    assert.equal((await pedir('POST', `/admin/usuario/${ana.uid}/borrar`, { confirmar: 'otro' }, yo)).status, 400);
+    assert.equal((await pedir('POST', `/admin/usuario/${ana.uid}/borrar`, { confirmar: ana.uid }, yo)).status, 200);
+    assert.equal((await pedir('POST', '/cuenta/entrar', { llave: ana.llave, dispositivo: 'y' })).status, 404);
+    assert.equal((await pedir('GET', '/club', null, { token: beto.token })).datos.club.lider, beto.uid);
+    // Borrar club completo (confirmando el código)
+    assert.equal((await pedir('POST', `/admin/club/${club}/borrar`, { confirmar: 'NO' }, yo)).status, 400);
+    assert.equal((await pedir('POST', `/admin/club/${club}/borrar`, { confirmar: club }, yo)).status, 200);
+    assert.equal((await pedir('GET', '/club', null, { token: beto.token })).datos.club, null);
+    // Resumen a mano y registro de todo lo hecho (lo más nuevo primero)
+    assert.equal((await pedir('POST', '/admin/resumen', null, yo)).status, 200);
+    const reg = (await pedir('GET', '/admin/registro', null, yo)).datos.registro.map(r => r.accion);
+    assert.deepEqual(reg, ['armar resumen', 'borrar club', 'borrar cuenta', 'desbloquear', 'bloquear', 'entrar']);
 });
