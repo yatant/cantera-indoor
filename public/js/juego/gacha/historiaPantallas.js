@@ -30,6 +30,12 @@ export function crearHistoria(c) {
         const franja = lista.slice(desde, Math.max(desde + POR_EQUIPO * 3, desde + POR_EQUIPO));
         const elegidos = [];
         while (elegidos.length < POR_EQUIPO && franja.length) elegidos.push(franja.splice(Math.floor(rnd() * franja.length), 1)[0]);
+        // Catálogo chico (pocos jugadores fuera de tu equipo): se completa con refuerzos, como en la Copa
+        const base = elegidos.length ? elegidos : [...sesion.catalogo];
+        for (let k = 1; elegidos.length < POR_EQUIPO && base.length; k++) {
+            const b = base[(k - 1) % base.length];
+            elegidos.push({ ...b, id: `${b.id}_r${k}`, nombre: `Refuerzo ${k}` });
+        }
         const jugadores = ordenarConPortero(elegidos.map(b => jugadorParaPartido(b, { ...nuevoJugador(), categoria: h.categoria, nivel: h.nivel }, c.mediaDe, { nivelCuenta: u().nivelCuenta })));
         return {
             h, rival: {

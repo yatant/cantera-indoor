@@ -162,6 +162,12 @@ input { font: inherit; }
 .girar i { font-size: 56px; color: var(--texto); animation: girar 1.6s ease-in-out infinite; }
 @keyframes girar { 50% { transform: rotate(-90deg); } }
 @media (orientation: portrait) { body.horizontal .girar { display: flex; } }
+.girar-nota { display: none; font-size: 12px; font-weight: 600; opacity: .8; }
+/* Juego gacha en teléfonos: siempre acostado (juego.js → ir agrega body.gacha-horizontal) */
+@media (orientation: portrait) and (pointer: coarse) and (max-width: 600px) {
+  body.gacha-horizontal .girar { display: flex; }
+  body.gacha-horizontal .girar-nota { display: block; }
+}
 
 /* ---------- Penales (de frente, en canvas) ---------- */
 #p-penales { background: #0b0d12; touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -774,8 +780,9 @@ li.gacha-lesion span, li.gacha-lesion b { color: #fca5a5; }
 .gh-dock .gh-op.cerrada { opacity: .5; }
 .gh-nube { grid-area: nube; margin: 0; text-align: center; font-size: 11px; color: var(--texto-2); }
 
-/* Teléfono vertical o ventana angosta: todo en columna, escenario arriba y dock fijo abajo */
-@media (max-width: 760px), (orientation: portrait) {
+/* Vertical (tableta o ventana parada) o ventana muy angosta: todo en columna, escenario arriba y dock fijo abajo.
+   Los teléfonos juegan el gacha acostados (ver «Gira tu teléfono»), así que usan la vista horizontal de abajo. */
+@media (max-width: 560px), (orientation: portrait) {
   .gacha-home { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto auto; grid-template-areas: "top" "lado" "escena" "tarjetas" "nube"; align-content: start; overflow-y: auto; padding-bottom: calc(86px + env(safe-area-inset-bottom)); }
   .gh-escenario, .gh-tarjetas, .gh-lado { min-height: auto; }
   .gh-escenario { gap: 6px; padding: 4px 0 8px; }
@@ -796,7 +803,24 @@ li.gacha-lesion span, li.gacha-lesion b { color: #fca5a5; }
   .gh-ficha { width: clamp(56px, 21vw, 100px); }
 }
 /* Horizontal muy bajito (teléfono acostado): más compacto */
-@media (orientation: landscape) and (max-height: 430px) {
+@media (orientation: landscape) and (max-height: 500px) {
+  /* El dock va debajo de los jugadores y las tarjetas usan todo el alto de la derecha */
+  .gacha-home { grid-template-columns: 50px minmax(0, 1fr) minmax(210px, 33%); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "top top top" "lado escena tarjetas" "lado dock tarjetas"; gap: 6px 10px; padding-top: calc(6px + env(safe-area-inset-top)); padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
+  .gh-top { gap: 8px; }
+  .gh-volver { width: 34px; height: 34px; }
+  .gh-perfil { padding: 3px 12px 3px 3px; flex: 0 1 auto; }
+  .gh-perfil-datos > b { max-width: 110px; font-size: 14px; }
+  .gh-poder { font-size: 15px; }
+  .gh-xp .gacha-barra { min-width: 60px; }
+  .gh-recursos { gap: 6px; }
+  .gh-recursos > .ccg-pildora { font-size: .82rem; padding-right: 9px; }
+  .gh-lado { overflow-y: auto; justify-content: flex-start; }
+  .gh-tarjetas { overflow-y: auto; }
+  .gh-dock { justify-self: stretch; justify-content: space-around; padding: 4px 6px 3px; border-radius: 14px; }
+  .gh-dock .gh-op { min-width: 0; flex: 1; padding: 0 2px; }
+  .gh-dock .gh-op-texto b { font-size: 10.5px; }
+  .gh-tarjeta-texto { min-width: 0; }
+  .gh-tarjeta-texto small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11px; }
   .gh-avatar { width: 42px; height: 42px; }
   .gh-xp-texto { display: none; }
   .gh-tarjeta.gh-copa { min-height: 52px; padding: 6px 12px; }
@@ -873,3 +897,62 @@ li.gacha-lesion span, li.gacha-lesion b { color: #fca5a5; }
 #canchas .cancha-azul i { color: #3b82f6; }
 #canchas .cancha-verde i { color: #22c55e; }
 #canchas .cancha-roja i { color: #ef4444; }
+
+/* Juego gacha con el teléfono acostado (body.gacha-horizontal): barras bajitas, recursos arriba a la derecha
+   y listas en 2 columnas para aprovechar el ancho. Solo el gacha: el torneo de siempre no cambia. */
+@media (orientation: landscape) and (max-height: 500px) {
+  body.gacha-horizontal .barra { padding: calc(4px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 4px max(12px, env(safe-area-inset-left)); }
+  body.gacha-horizontal .barra-titulo { font-size: 20px; }
+  body.gacha-horizontal .contenido { max-width: 1100px; padding: 10px max(14px, env(safe-area-inset-right)) 14px max(14px, env(safe-area-inset-left)); }
+  body.gacha-horizontal #p-gacha-seccion .gacha-recursos { position: absolute; top: calc(5px + env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); margin: 0; z-index: 2; }
+  body.gacha-horizontal .gacha-equipo, body.gacha-horizontal .gacha-menu-lista, body.gacha-horizontal .gacha-lista-simple { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body.gacha-horizontal .modal .caja { max-height: calc(100dvh - 24px); overflow-y: auto; width: min(460px, 100%); }
+  /* Modo historia: el mapa a la izquierda y el rival con «Jugar» a la derecha */
+  body.gacha-horizontal #gacha-seccion-cuerpo:has(> .gacha-mapa-historia) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 14px; align-items: start; }
+  body.gacha-horizontal #gacha-seccion-cuerpo:has(> .gacha-mapa-historia) > * { grid-column: 1; min-width: 0; }
+  body.gacha-horizontal #gacha-seccion-cuerpo > .gacha-caps { overflow-x: auto; scrollbar-width: none; }
+  body.gacha-horizontal #gacha-seccion-cuerpo > .gacha-mapa-historia { margin: 0 auto; max-width: 330px; gap: 8px; width: 100%; }
+  body.gacha-horizontal #gacha-seccion-cuerpo > .gacha-historia-rival { grid-column: 2; grid-row: 1 / span 5; padding: 8px 10px; gap: 3px; font-size: 13px; position: sticky; top: 0; }
+  body.gacha-horizontal .gacha-historia-rival .gacha-historia-poder { padding: 5px 8px; margin: 2px 0; font-size: 12.5px; }
+  body.gacha-horizontal .gacha-historia-rival .btn { min-height: 40px; padding-block: 6px; margin-top: 4px; }
+  body.gacha-horizontal #gacha-seccion-cuerpo > .gacha-historia-cabeza { margin: 2px 0; }
+  /* Previa del gacha: datos y formación/cancha a la izquierda, plantillas a la derecha y botones siempre abajo */
+  body.gacha-horizontal .previa { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); column-gap: 14px; align-content: start; width: min(1000px, 100%); padding: 8px max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left)); margin: 0 auto; }
+  body.gacha-horizontal .previa > * { grid-column: 1; min-width: 0; }
+  body.gacha-horizontal .previa > .versus { grid-column: 2; grid-row: 1 / span 9; align-self: start; margin: 0; }
+  body.gacha-horizontal .previa > .botones { grid-column: 1 / -1; position: sticky; bottom: 0; z-index: 2; margin: 6px -12px 0; padding: 6px 12px calc(6px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, transparent, var(--fondo) 30%); }
+  body.gacha-horizontal .previa .etapas { margin-bottom: 4px; }
+  body.gacha-horizontal .previa .rival-nombre { font-size: 30px; }
+  body.gacha-horizontal .previa .lema { margin: 0 0 2px; font-size: 13px; }
+  body.gacha-horizontal .previa .dificultad { margin-bottom: 2px; font-size: 12px; }
+  body.gacha-horizontal .previa .clima { font-size: 12px; margin: 0 0 4px; }
+  body.gacha-horizontal .previa .formacion { margin-bottom: 4px; gap: 2px; }
+  body.gacha-horizontal .previa .formacion .chip { height: 30px; font-size: 12px; padding: 0 9px; }
+  body.gacha-horizontal .previa .formacion .nota { font-size: 11px; }
+  body.gacha-horizontal .previa .versus { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; font-size: 12px; }
+  body.gacha-horizontal .previa .plantilla h3 { font-size: 12px; gap: 4px; }
+  body.gacha-horizontal .previa .plantilla h3 span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  body.gacha-horizontal .previa .plantilla ol { font-size: 12px; }
+  body.gacha-horizontal .previa .formacion .chips { flex-wrap: nowrap; justify-content: flex-start; max-width: 100%; scrollbar-width: none; }
+  body.gacha-horizontal .previa #formaciones .chip small { display: none; }
+  body.gacha-horizontal .previa #canchas .chip small { display: none; }
+  body.gacha-horizontal .previa .plantilla { padding: 6px 8px; }
+  body.gacha-horizontal .previa .plantilla li { padding: 2px 0; }
+  body.gacha-horizontal .previa .botones .btn { min-height: 40px; }
+  /* Resultado y fin del gacha: marcador, totales, premios y botón a la izquierda; el desglose a la derecha */
+  body.gacha-horizontal .tarjeta-resultado { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 16px; align-content: start; width: min(1000px, 100%); padding: 10px max(14px, env(safe-area-inset-right)) 10px max(14px, env(safe-area-inset-left)); }
+  body.gacha-horizontal .tarjeta-resultado > * { grid-column: 1; min-width: 0; }
+  body.gacha-horizontal .tarjeta-resultado > .desglose, body.gacha-horizontal .tarjeta-resultado > .resumen-partido { grid-column: 2; }
+  body.gacha-horizontal .tarjeta-resultado > .desglose { grid-row: 1 / span 7; margin: 0 0 10px; }
+  body.gacha-horizontal .tarjeta-resultado h2 { font-size: 34px; }
+  body.gacha-horizontal .tarjeta-resultado .res-marcador { font-size: 22px; margin: 2px 0 6px; }
+  body.gacha-horizontal .tarjeta-resultado .res-total { font-size: 15px; }
+  body.gacha-horizontal .tarjeta-resultado .res-total b { font-size: 22px; }
+  body.gacha-horizontal .tarjeta-resultado .desglose li { padding: 4px 10px; font-size: 13px; }
+  body.gacha-horizontal .tarjeta-resultado > #btn-continuar { position: sticky; bottom: 0; align-self: end; z-index: 2; min-height: 44px; height: 44px; font-size: 18px; box-shadow: 0 -8px 14px var(--fondo); }
+  body.gacha-horizontal #p-gacha-fin .fin { width: min(760px, 100%); padding: 10px 14px; }
+  body.gacha-horizontal #p-gacha-fin .trofeo { font-size: 40px; }
+  body.gacha-horizontal #p-gacha-fin h2 { font-size: 32px; }
+  body.gacha-horizontal #p-gacha-fin .desglose { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body.gacha-horizontal #gacha-seccion-cuerpo:has(> .gacha-mapa-historia) > .nota { grid-column: 1; }
+}

@@ -176,9 +176,20 @@ const controles = crearControles({
 
 // ---------------------------------------------------------------- Navegación
 
+/** Pantallas del torneo que también usa el gacha (cuentan como gacha si el torneo es del gacha). */
+const PANTALLAS_COMPARTIDAS = new Set(['previa', 'llaves', 'final', 'campeon', 'partido', 'penales', 'resultado']);
+/** ¿Es teléfono? (táctil y pantalla chica): ahí el gacha se juega siempre acostado. */
+const esTelefono = () => matchMedia('(pointer: coarse) and (max-width: 950px) and (max-height: 950px)').matches;
+
 function ir(pantalla) {
     document.querySelectorAll('.pantalla').forEach(p => p.classList.toggle('activa', p.id === `p-${pantalla}`));
     document.body.classList.toggle('horizontal', pantalla === 'partido');
+    // Juego gacha: en teléfonos todo (home, secciones y partidos) va en horizontal; en vertical sale «Gira tu teléfono»
+    const enGacha = pantalla.startsWith('gacha') || (PANTALLAS_COMPARTIDAS.has(pantalla) && !!estado.torneo?.gacha);
+    const yaEstaba = document.body.classList.contains('gacha-horizontal');
+    document.body.classList.toggle('gacha-horizontal', enGacha);
+    if (enGacha && !yaEstaba && esTelefono()) pantallaCompletaHorizontal();
+    if (!enGacha && yaEstaba) salirPantallaCompleta();
     if (pantalla === 'seleccion') { if (estado.torneo) estado.torneo = null; pintarSeleccion(); }
     if (pantalla === 'top') pintarTop();
     if (pantalla === 'inicio') pintarInicio();
@@ -634,7 +645,7 @@ function pintarCanchas() {
     $('canchas-gacha').hidden = !c;
     if (!c) return;
     $('canchas').innerHTML = Object.values(CANCHAS).map(k =>
-        `<button class="chip cancha-${k.id} ${k.id === c.id ? 'on' : ''}" data-cancha="${k.id}"><i class="fa-solid fa-square"></i> ${k.nombre} <small>${k.detalle}</small></button>`).join('');
+        `<button class="chip cancha-${k.id} ${k.id === c.id ? 'on' : ''}" data-cancha="${k.id}" title="${k.detalle}"><i class="fa-solid fa-square"></i> ${k.nombre} <small>${k.detalle}</small></button>`).join('');
     const t = estado.torneo;
     $('cancha-nota').textContent = c.jugadores === 7
         ? `Juegan 7: ${t.gacha.septimo ? `${t.gacha.septimo.nombre} (de tu banca)` : 'un refuerzo (no tienes banca)'} entra con tu equipo; formación 2-2-2.`
@@ -725,6 +736,7 @@ async function pantallaCompletaHorizontal() {
 
 /** Al salir del partido se suelta la orientación, pero se queda en pantalla completa. */
 function salirPantallaCompleta() {
+    if (document.body.classList.contains('gacha-horizontal')) return;   // el gacha se queda acostado
     try { screen.orientation?.unlock?.(); } catch { /* nada */ }
 }
 

@@ -175,7 +175,7 @@
   <div class="gh-tarjetas">
     <button class="gh-tarjeta gh-copa" id="btn-gacha-copa">
       <span class="gh-tarjeta-arte"><i class="fa-solid fa-trophy"></i></span>
-      <span class="gh-tarjeta-texto"><b>Jugar la Copa</b><small>5 partidos · <i class="fa-solid fa-bolt"></i> 3 · premios ×3</small></span>
+      <span class="gh-tarjeta-texto"><b>Jugar la Copa</b><small><i class="fa-solid fa-bolt"></i> 3 · premios ×3 · 5 partidos</small></span>
     </button>
     <div class="gh-tarjetas-grid" id="gacha-opciones"></div>
   </div>
@@ -691,10 +691,11 @@
 <!-- Aviso de logros y desbloqueos -->
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<!-- En vertical durante el partido -->
+<!-- En vertical durante el partido (y en todo el juego gacha en teléfonos) -->
 <div class="girar" id="girar">
   <i class="fa-solid fa-mobile-screen-button"></i>
   <p>Gira tu teléfono para jugar</p>
+  <small class="girar-nota">El juego gacha se juega con el teléfono acostado</small>
 </div>
 
 <script type="module" src="/js/juego/juego.js"></script>
