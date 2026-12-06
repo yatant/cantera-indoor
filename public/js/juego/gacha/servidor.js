@@ -32,6 +32,9 @@ export function crearServidor(base) {
         abrirSobre: (token, tipo, diamantes) => pedir('POST', '/sobre/abrir', { tipo, diamantes }, token),
         // Catálogo de jugadores (lo sube el administrador; el gacha ya no lo saca de Firebase)
         versionCatalogo: () => pedir('GET', '/catalogo/version'),
+        // Buzón: regalos del administrador
+        buzon: (token) => pedir('GET', '/buzon', null, token),
+        cobrarRegalo: (token, id) => pedir('POST', '/buzon/cobrar', { id }, token),
         catalogo: (version) => pedir('GET', `/catalogo?v=${encodeURIComponent(version)}`),
         // Fase 5
         resumen: (fecha, n) => pedir('GET', `/resumen/${fecha}/${n}`),

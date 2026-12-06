@@ -16,11 +16,12 @@ export function repoMemoria() {
     const registro = [];          // lo que hizo el administrador
     const catalogo = new Map();   // id → jugador del catálogo
     const eventosMvp = new Map(); // id → evento MVP
+    const regalos = [];           // { id, uid, recursos, mensaje, creado, cobrado, sincronizado }
     const copia = (o) => JSON.parse(JSON.stringify(o));
     const llaveDe = (uid) => [...claves].find(([, u]) => u === uid)?.[0] || null;
 
     return {
-        usuarios, claves, perfiles, sobres, clubes, miembros, resumenes, catalogo, eventosMvp,
+        usuarios, claves, perfiles, sobres, clubes, miembros, resumenes, catalogo, eventosMvp, regalos,
         async obtenerSobres(uid) { return sobres.has(uid) ? copia(sobres.get(uid)) : null; },
         async guardarSobres(uid, s) { sobres.set(uid, copia(s)); },
         async obtenerUsuario(uid) {
@@ -100,6 +101,7 @@ export function repoMemoria() {
         async borrarUsuario(uid) {
             usuarios.delete(uid); perfiles.delete(uid); sobres.delete(uid); miembros.delete(uid); sincronias.delete(uid); bloqueados.delete(uid);
             for (const [k, u] of claves) if (u === uid) claves.delete(k);
+            for (let i = regalos.length - 1; i >= 0; i--) if (regalos[i].uid === uid) regalos.splice(i, 1);
         },
         async listarClubes() {
             return [...clubes.values()].map(c => ({ id: c.id, nombre: c.nombre, lider: c.lider, creado: c.creado, miembros: [...miembros.values()].filter(m => m.club === c.id).length }))
@@ -109,6 +111,27 @@ export function repoMemoria() {
             clubes.delete(id);
             for (const [uid, m] of miembros) if (m.club === id) miembros.delete(uid);
         },
+        async crearRegalo({ uid, recursos, mensaje, creado }) {
+            const id = regalos.length + 1;
+            regalos.push({ id, uid, recursos: copia(recursos), mensaje, creado, cobrado: null, sincronizado: false });
+            return id;
+        },
+        async regalosDe(uid, n = 30) {
+            return regalos.filter(r => r.uid === uid).reverse().slice(0, n).map(({ id, recursos, mensaje, creado, cobrado }) => copia({ id, recursos, mensaje, creado, cobrado }));
+        },
+        async regalosPendientes(uid) {
+            return regalos.filter(r => r.uid === uid && r.cobrado === null).map(({ id, recursos, mensaje, creado }) => copia({ id, recursos, mensaje, creado }));
+        },
+        async cobrarRegalo(uid, id, ahora) {
+            const r = regalos.find(x => x.id === id && x.uid === uid && x.cobrado === null);
+            if (!r) return null;
+            r.cobrado = ahora;
+            return copia({ id: r.id, recursos: r.recursos });
+        },
+        async regalosSinSincronizar(uid) {
+            return regalos.filter(r => r.uid === uid && r.cobrado !== null && !r.sincronizado).map(r => copia({ id: r.id, recursos: r.recursos }));
+        },
+        async marcarRegalosSincronizados(ids) { for (const r of regalos) if (ids.includes(r.id)) r.sincronizado = true; },
         async leerCatalogo() { return [...catalogo.keys()].sort().map(id => copia(catalogo.get(id))); },
         async idsCatalogo() { return new Set(catalogo.keys()); },
         async guardarCatalogo(lista, ahora, soloNuevos = false) {

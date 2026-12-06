@@ -4,11 +4,11 @@
 // Todo se guarda en el teléfono (sesion.guardarLocal); los sobres los abre el Worker.
 import {
     nivelMaximoJugador, desbloqueado, textoCandado, nivelPara, COSTO_ESTRELLA, NIVEL_POR_ESTRELLAS, FRAGMENTOS_RECLUTAR, motivoEstrella, subirEstrella,
-    ASCENSOS, siguienteCategoria, motivoAscenso, ascender, costoEntrenar, costoHabilidad, motivoHabilidad, mejorarHabilidad,
+    ASCENSOS, siguienteCategoria, motivoAscenso, ascender, baseDe, topeDeBase, aceptaGlobales, motivoGlobales, usarGlobales, costoEntrenar, costoHabilidad, motivoHabilidad, mejorarHabilidad,
     PUERTAS, PUERTAS_CATEGORIA, COSTO_PUERTA, motivoPuerta, abrirPuerta, quimica,
 } from './progreso.js';
 import {
-    TIENDAS, tiendaAbierta, candadoTienda, articulosDe, motivoCompra, comprar, comprasVigentes, proximoReinicio, dar,
+    TIENDAS, tiendaAbierta, candadoTienda, articulosDe, motivoCompra, comprar, articuloVigente, NIVEL_MAX_ARTEFACTO, comprasVigentes, proximoReinicio, dar,
     SOBRES, GARANTIA_LEYENDA, costoArma, motivoArma, mejorarArma, REQ_DESPERTAR, costoDespertar, motivoDespertar, despertarArma,
     ARTEFACTOS, costoArtefacto, motivoArtefacto, mejorarArtefacto, EQUIPO, costoEquipo, motivoEquipo, mejorarEquipo,
     ALMAS, LISTA_ALMAS, espaciosAlma, equiparAlma, pisoTorre, PISOS_POR_DIA, MISIONES, PREMIO_TODAS, misionCumplida, misionCobrada,
@@ -27,6 +27,7 @@ const NOMBRE_RECURSO = {
     materialPotencial: ['fa-dharmachakra', 'material de potencial'], libroHabilidad: ['fa-book', 'libros de habilidad'],
     medallasTorre: ['fa-medal', 'medallas de torre'], fichasEvento: ['fa-ticket', 'fichas de evento'],
     puntosArena: ['fa-ranking-star', 'puntos de arena'], monedasClub: ['fa-people-group', 'monedas de club'], tokensGuerra: ['fa-flag', 'tokens de guerra'],
+    fragmentosGlobales: ['fa-puzzle-piece', 'fragmentos globales'], diamantesArtefacto: ['fa-diamond', 'diamantes de artefacto'],
 };
 const RAREZA = { normal: 'Normal', epico: 'Épico', leyenda: 'Leyenda' };
 
@@ -41,6 +42,8 @@ export function crearSecciones(c) {
     let ultimoSobre = null;     // lo que salió en el último sobre
 
     const u = () => sesion.usuario;
+    /** Categoría del MVP del evento que corre ahora (sus fragmentos cuestan más), o null. */
+    const mvpCategoria = (ahora) => mvpActivo(sesion.mvps || [], ahora)?.mvp?.categoria || null;
     const base = (id) => sesion.porId().get(id) || c.refuerzo(id);
     const recurso = (k, n) => `<span class="gacha-rec">${iconoRecurso(k, NOMBRE_RECURSO[k]?.[0] || 'fa-circle')} ${fmt(n)} ${esc(NOMBRE_RECURSO[k]?.[1] || k)}</span>`;
     // Barra de arriba de cada sección: píldoras que recuerdan el último valor para animar el cambio
@@ -169,8 +172,11 @@ export function crearSecciones(c) {
           ${boton('entrenar', `Entrenar +1 nivel (${fmt(costoEntrenar(j.nivel, j.mvp))} <i class="fa-solid fa-coins"></i>)`, j.nivel >= max ? j.mvp ? 'Llegó a su nivel máximo' : (j.estrellas < 7 && max === NIVEL_POR_ESTRELLAS[j.estrellas] ? 'Sube de estrella para pasar del nivel ' + max : 'Llegó a su nivel máximo: asciende de categoría') : (usr.recursos.monedas < costoEntrenar(j.nivel, j.mvp) ? 'Faltan monedas' : ''))}
           <h3 class="titulo-top">Estrellas · ${fmt(j.fragmentos)} fragmentos</h3>
           ${j.estrellas < 7 ? boton('estrella', `Subir a ${j.estrellas + 1}★ (${COSTO_ESTRELLA[j.estrellas + 1]} fragmentos)`, motivoEstrella(j, nc)) : '<p class="nota">7★: el máximo.</p>'}
+          ${aceptaGlobales(j, b.base) ? `<p class="nota"><i class="fa-solid fa-puzzle-piece"></i> Fragmentos globales: tienes <b>${fmt(usr.recursos.fragmentosGlobales || 0)}</b>. Sirven para cualquier jugador de base C a SSR.</p>
+            <div class="gacha-fila-botones">${boton('globales-1', 'Usar 1 global', motivoGlobales(usr, id, b.base, 1))}${boton('globales-10', 'Usar 10 globales', motivoGlobales(usr, id, b.base, 10))}</div>` : ''}
           <h3 class="titulo-top">Categoría</h3>
-          ${j.mvp ? `<p class="nota">MVP ${esc(j.mvp)}: nació en su categoría y no asciende.</p>` : asc ? `<p class="nota">Para subir a ${sig}: nivel ${asc.nivel} · ${asc.fragmentos} fragmentos · ${fmt(asc.monedas)} monedas${asc.material ? ` · ${asc.material} material de ascenso` : ''}${asc.artefacto ? ` · artefacto nivel ${asc.artefacto}` : ''}</p>${boton('ascender', `Ascender a ${sig}`, motivoAscenso(usr, id))}` : '<p class="nota">Categoría más alta disponible (SS y SSS llegan después).</p>'}
+          ${j.mvp ? `<p class="nota">MVP ${esc(j.mvp)}: nació en su categoría y no asciende.</p>` : `<p class="nota"><i class="fa-solid fa-layer-group"></i> Base <b>${esc(baseDe(b.base))}</b>: llega hasta <b>${topeDeBase(b.base)}</b> con artefacto.</p>
+            ${asc && sig !== null && j.categoria !== topeDeBase(b.base) ? `<p class="nota">Para subir a ${sig}: nivel ${asc.nivel} · ${asc.fragmentos} fragmentos · ${fmt(asc.monedas)} monedas${asc.material ? ` · ${asc.material} material de ascenso` : ''}${asc.artefacto ? ` · artefacto nivel ${asc.artefacto}` : ''}</p>${boton('ascender', `Ascender a ${sig}`, motivoAscenso(usr, id, b.base))}` : '<p class="nota">Ya llegó a la categoría más alta de su base.</p>'}`}
           <h3 class="titulo-top">Habilidades</h3>
           ${desbloqueado(nc, 'habilidades') ? `<ul class="gacha-lista-simple">${habil}</ul>` : candado(textoCandado('habilidades'))}
           <h3 class="titulo-top">Potencial</h3>
@@ -240,8 +246,9 @@ export function crearSecciones(c) {
         const extra = id === 'eventos' ? `<p class="nota">Jugador del evento: <b>${esc(base(jugadorDelEvento(sesion.catalogo, ahora, sesion.mvps)).nombre)}</b></p>` : '';
         const html = `${recurso(t.moneda, usr.recursos[t.moneda] || 0)}${extra}
           <p class="nota">Se reinicia en ${cuando}.</p>
-          <ul class="gacha-lista-simple">${articulosDe(id, usr.uid, ahora).map(a => {
-            const motivo = motivoCompra(usr, id, a, ahora);
+          <ul class="gacha-lista-simple">${articulosDe(id, usr.uid, ahora).map(a0 => {
+            const cat = mvpCategoria(ahora), a = articuloVigente(usr, id, a0, ahora, cat);
+            const motivo = motivoCompra(usr, id, a0, ahora, cat);
             return `<li><span><b>${esc(a.nombre)}</b>${a.descuento ? ` <small class="gacha-descuento">-${a.descuento} %</small>` : ''}<small>${compras[a.id] || 0}/${a.limite} compradas</small></span>
               ${boton('comprar', `${fmt(a.precio)} <i class="fa-solid ${NOMBRE_RECURSO[t.moneda][0]}"></i>`, motivo, `data-id="${esc(a.id)}"`)}</li>`;
         }).join('')}</ul>`;
@@ -284,16 +291,17 @@ export function crearSecciones(c) {
         const artef = tiendaAbierta(usr.nivelCuenta, 'artefactos')
             ? `<ul class="gacha-lista-simple">${Object.entries(ARTEFACTOS).map(([id, a]) => {
                 const n = usr.artefactos?.[id] || 0, costo = costoArtefacto(n);
-                return `<li><span><i class="fa-solid ${a.icono}"></i> <b>${esc(a.nombre)}</b> Nv ${n}/10<small>${Object.keys(a.bono).join(' y ')} +${n} % a todo el equipo</small></span>
-                  ${n < 10 ? boton('artefacto', `${fmt(costo.monedas)} <i class="fa-solid fa-coins"></i> · ${costo.material} mat.`, motivoArtefacto(usr, id), `data-id="${id}"`) : ''}</li>`;
-            }).join('')}</ul><p class="nota">Los ascensos a SSR, UR y SP piden un artefacto nivel 1, 5 y 10.</p>` : candado(candadoTienda('artefactos'));
+                return `<li><span><i class="fa-solid ${a.icono}"></i> <b>${esc(a.nombre)}</b> Nv ${n}/${NIVEL_MAX_ARTEFACTO}<small>${Object.keys(a.bono).join(' y ')} +${n} % a todo el equipo</small></span>
+                  ${n < NIVEL_MAX_ARTEFACTO ? boton('artefacto', `${fmt(costo.monedas)} <i class="fa-solid fa-coins"></i> · ${fmt(costo.diamantes)} <i class="fa-solid fa-diamond"></i>`, motivoArtefacto(usr, id), `data-id="${id}"`) : ''}</li>`;
+            }).join('')}</ul>${recurso('diamantesArtefacto', usr.recursos.diamantesArtefacto || 0)}
+            <p class="nota">Cada nivel pide más diamantes de artefacto. Los ascensos a SSR, UR, SP, SS y SSS piden un artefacto nivel 1, 5, 10, 15 y 20. Base C a SSR llega hasta UR; solo base UR llega a SSS.</p>` : candado(candadoTienda('artefactos'));
         const almas = Object.entries(usr.inventario?.almas || {}).filter(([, n]) => n > 0);
         const html = `<h3 class="titulo-top">Equipo</h3>${equipo}
           <h3 class="titulo-top">Artefactos</h3>${artef}
           <h3 class="titulo-top">Almas sin equipar</h3>
           ${desbloqueado(usr.nivelCuenta, 'almas') ? (almas.length ? `<ul class="gacha-lista-simple">${almas.map(([a, n]) => `<li><span><i class="fa-solid ${ALMAS[a].icono}"></i> ${esc(ALMAS[a].nombre)}</span><b>×${n}</b></li>`).join('')}</ul><p class="nota">Se equipan en la ficha de cada jugador (S: 1 espacio, SSR: 2, SP: 3).</p>` : '<p class="nota">Salen en la torre y en las tiendas.</p>') : candado(textoCandado('almas'))}
           <h3 class="titulo-top">Materiales</h3>
-          <div class="gacha-recursos-lista">${['materialAscenso', 'materialPotencial', 'libroHabilidad', 'medallasTorre', 'fichasEvento'].map(k => recurso(k, usr.recursos[k] || 0)).join('')}</div>`;
+          <div class="gacha-recursos-lista">${['materialAscenso', 'materialPotencial', 'libroHabilidad', 'fragmentosGlobales', 'diamantesArtefacto', 'medallasTorre', 'fichasEvento'].map(k => recurso(k, usr.recursos[k] || 0)).join('')}</div>`;
         return { titulo: 'Taller', html };
     }
 
@@ -391,7 +399,12 @@ export function crearSecciones(c) {
         if (a === 'ascender') {
             const sig = siguienteCategoria(usr.jugadores[jid].categoria);
             if (!(await c.confirmar(`Ascender a ${sig}`, `Se gastan los fragmentos, monedas y material que pide. Solo 1 ascenso por día por jugador.`, 'Ascender'))) return;
-            return guardar(ascender(usr, jid), { evento: ['SSR', 'SP'].includes(sig), mejora: true, texto: `<i class="fa-solid fa-arrow-up"></i> ¡Ahora es ${sig}!` });
+            return guardar(ascender(usr, jid), { evento: ['SSR', 'SP', 'SS', 'SSS'].includes(sig), mejora: true, texto: `<i class="fa-solid fa-arrow-up"></i> ¡Ahora es ${sig}!` });
+        }
+        if (a === 'globales-1' || a === 'globales-10') {
+            const n = a === 'globales-1' ? 1 : 10;
+            if (motivoGlobales(usr, jid, base(jid).base, n)) return;
+            return guardar(usarGlobales(usr, jid, n), { mejora: true, texto: `<i class="fa-solid fa-puzzle-piece"></i> +${n} fragmentos` });
         }
         if (a.startsWith('habilidad-')) return guardar(mejorarHabilidad(usr, jid, Number(a.slice(10))), { mejora: true, texto: 'Habilidad mejorada' });
         if (a === 'puerta') return guardar(abrirPuerta(usr, jid), { mejora: true, texto: `Puerta ${(usr.jugadores[jid].potencial || 0) + 1} abierta` });
@@ -403,8 +416,9 @@ export function crearSecciones(c) {
         if (a === 'sobre-diez') return abrirSobre('diez');
         if (a === 'comprar') {
             const art = articulosDe(jid, usr.uid, Date.now()).find(x => x.id === id);
-            if (!art || motivoCompra(usr, jid, art, Date.now())) return;
-            const r = comprar(usr, jid, art, Date.now(), { elegir: c.elegirFragmento, almaAlAzar: () => LISTA_ALMAS[Math.floor(Math.random() * LISTA_ALMAS.length)] });
+            const cat = mvpCategoria(Date.now());
+            if (!art || motivoCompra(usr, jid, art, Date.now(), cat)) return;
+            const r = comprar(usr, jid, art, Date.now(), { elegir: c.elegirFragmento, mvpCategoria: cat, almaAlAzar: () => LISTA_ALMAS[Math.floor(Math.random() * LISTA_ALMAS.length)] });
             return guardar(r.usuario, { texto: esc(textoRecibio(r.recibio)) });
         }
         if (a === 'cobrar') {

@@ -23,6 +23,7 @@ import { figuraJugador, bustoPorDefecto } from './avatar.js';
 import { historiaGanada, HISTORIA } from './historia.js';
 import { ayudaPendiente, usarAyuda } from './social.js';
 import { ordenarConPortero, mediaEquipo } from '../estadisticas.js';
+import { textoRegalo, regaloDiarioPendiente, cobrarRegaloDiario, REGALO_DIARIO } from './regalos.js';
 
 /**
  * `ctx`: { $, esc, fmt, ir, sonar, toast, corto, mediaDe, base: () => { jugadores, crudos } (lo que el juego
@@ -48,8 +49,33 @@ export function crearGacha(ctx) {
         else if (!(await tenerCatalogo())) return irLlave('Espera a que carguen los jugadores y vuelve a intentar.');
         if (!u.jugadoresIniciales?.length) return ir('gacha-elegir');
         ir('gacha-menu');
+        await revisarBuzon();
+        await revisarRegaloDiario();
         sincronizar();
         social.alAbrir();
+    }
+
+    /** Regalos del administrador: se ofrecen uno por uno al abrir el gacha («Después» los deja en el buzón). */
+    async function revisarBuzon() {
+        for (const regalo of await sesion.buzon()) {
+            const texto = `${regalo.mensaje ? `«${regalo.mensaje}»\n\n` : ''}${textoRegalo(regalo.recursos)}`;
+            if (!(await confirmar('🎁 Regalo del administrador', texto, 'Cobrar', 'Después'))) return;
+            const r = await sesion.cobrarRegalo(regalo.id);
+            if (!r.ok) { toast(esc(mensajeError(r))); return; }
+            sonar('victoria');
+            toast(`<i class="fa-solid fa-gift"></i> ¡Recibiste ${esc(textoRegalo(r.recursos))}!`);
+            if ($('p-gacha-menu').classList.contains('activa')) pintarMenu();
+        }
+    }
+
+    /** Regalo del día: el primer ingreso después de las 12:00 a. m. (10,000 monedas y 3,000 diamantes). */
+    async function revisarRegaloDiario() {
+        if (!regaloDiarioPendiente(sesion.usuario, Date.now())) return;
+        if (!(await confirmar('🎁 Regalo del día', `Gracias por entrar hoy.\n\n${textoRegalo(REGALO_DIARIO)}`, 'Cobrar', 'Después'))) return;
+        await sesion.guardarLocal(cobrarRegaloDiario(sesion.usuario, Date.now()), { evento: true });
+        sonar('victoria');
+        toast(`<i class="fa-solid fa-gift"></i> ¡Recibiste ${esc(textoRegalo(REGALO_DIARIO))}!`);
+        if ($('p-gacha-menu').classList.contains('activa')) pintarMenu();
     }
 
     function irLlave(aviso = '') {
@@ -156,6 +182,7 @@ export function crearGacha(ctx) {
         await sesion.guardarLocal(u, { evento: true });
         eleccion.ids = []; eleccion.portero = null;
         ir('gacha-menu');
+        await revisarRegaloDiario();
         sincronizar();
     }
 
@@ -479,11 +506,12 @@ export function crearGacha(ctx) {
     }
 
     /** Diálogo de confirmación del gacha (sin confirm() del navegador). */
-    function confirmar(titulo, texto, boton) {
+    function confirmar(titulo, texto, boton, botonNo = 'Cancelar') {
         return new Promise((resolver) => {
             $('gacha-confirmar-titulo').textContent = titulo;
             $('gacha-confirmar-texto').textContent = texto;
             $('btn-gacha-confirmar-si').textContent = boton;
+            $('btn-gacha-confirmar-no').textContent = botonNo;
             $('modal-gacha-confirmar').hidden = false;
             const cerrar = (si) => { $('modal-gacha-confirmar').hidden = true; sonar('boton'); resolver(si); };
             $('btn-gacha-confirmar-si').onclick = () => cerrar(true);

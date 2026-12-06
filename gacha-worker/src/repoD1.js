@@ -133,7 +133,7 @@ export function repoD1(db) {
             return (r?.meta?.changes || 0) > 0;
         },
         async borrarUsuario(uid) {
-            await db.batch(['usuarios', 'claves', 'perfiles_publicos', 'sobres', 'club_miembros'].map(t => db.prepare(`DELETE FROM ${t} WHERE uid = ?`).bind(uid)));
+            await db.batch(['usuarios', 'claves', 'perfiles_publicos', 'sobres', 'club_miembros', 'regalos'].map(t => db.prepare(`DELETE FROM ${t} WHERE uid = ?`).bind(uid)));
         },
         async listarClubes(n = 200) {
             const r = await db.prepare(`SELECT c.id, c.nombre, c.lider, c.creado, (SELECT COUNT(*) FROM club_miembros m WHERE m.club = c.id) AS miembros
@@ -142,6 +142,31 @@ export function repoD1(db) {
         },
         async borrarClubCompleto(id) {
             await db.batch([db.prepare('DELETE FROM club_miembros WHERE club = ?').bind(id), db.prepare('DELETE FROM clubes WHERE id = ?').bind(id)]);
+        },
+        // ---- Regalos del administrador (migración 0006)
+        async crearRegalo({ uid, recursos, mensaje, creado }) {
+            const r = await db.prepare('INSERT INTO regalos (uid, recursos, mensaje, creado) VALUES (?, ?, ?, ?)').bind(uid, JSON.stringify(recursos), mensaje, creado).run();
+            return r.meta?.last_row_id ?? null;
+        },
+        async regalosDe(uid, n = 30) {
+            const r = await db.prepare('SELECT id, recursos, mensaje, creado, cobrado FROM regalos WHERE uid = ? ORDER BY id DESC LIMIT ?').bind(uid, n).all();
+            return (r.results || []).map(x => ({ id: x.id, recursos: JSON.parse(x.recursos), mensaje: x.mensaje, creado: x.creado, cobrado: x.cobrado }));
+        },
+        async regalosPendientes(uid) {
+            const r = await db.prepare('SELECT id, recursos, mensaje, creado FROM regalos WHERE uid = ? AND cobrado IS NULL ORDER BY id').bind(uid).all();
+            return (r.results || []).map(x => ({ id: x.id, recursos: JSON.parse(x.recursos), mensaje: x.mensaje, creado: x.creado }));
+        },
+        async cobrarRegalo(uid, id, ahora) {
+            const r = await db.prepare('UPDATE regalos SET cobrado = ? WHERE id = ? AND uid = ? AND cobrado IS NULL RETURNING id, recursos').bind(ahora, id, uid).first();
+            return r ? { id: r.id, recursos: JSON.parse(r.recursos) } : null;
+        },
+        async regalosSinSincronizar(uid) {
+            const r = await db.prepare('SELECT id, recursos FROM regalos WHERE uid = ? AND cobrado IS NOT NULL AND sincronizado = 0').bind(uid).all();
+            return (r.results || []).map(x => ({ id: x.id, recursos: JSON.parse(x.recursos) }));
+        },
+        async marcarRegalosSincronizados(ids) {
+            if (!ids.length) return;
+            await db.batch(ids.map(id => db.prepare('UPDATE regalos SET sincronizado = 1 WHERE id = ?').bind(id)));
         },
         // ---- Catálogo de jugadores y eventos MVP (migración 0005)
         async leerCatalogo() {

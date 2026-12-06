@@ -44,15 +44,31 @@ export const NIVEL_POR_ESTRELLAS = [0, 20, 33, 47, 60, 73, 87, 100];
 /** Fragmentos para conseguir a un jugador que no tienes. */
 export const FRAGMENTOS_RECLUTAR = 10;
 
-const NIVEL_CATEGORIA = { C: 20, B: 30, A: 40, S: 50, SR: 60, SSR: 70, UR: 80, SP: 90 };
-export const ORDEN_CATEGORIAS = ['C', 'B', 'A', 'S', 'SR', 'SSR', 'UR', 'SP'];
+const NIVEL_CATEGORIA = { C: 20, B: 30, A: 40, S: 50, SR: 60, SSR: 70, UR: 80, SP: 90, SS: 100, SSS: 110 };
+export const ORDEN_CATEGORIAS = ['C', 'B', 'A', 'S', 'SR', 'SSR', 'UR', 'SP', 'SS', 'SSS'];
 const ordenCat = (c) => ORDEN_CATEGORIAS.indexOf(c);
+
+// ---------------------------------------------------------------- Categoría base (la pone el administrador)
+
+/**
+ * Categoría base de cada jugador del catálogo: la pone el administrador en /juego/admin/ → Catálogo
+ * (sin base = C). Todos empiezan en C, pero la base marca hasta dónde pueden ascender con artefacto:
+ * base C a SSR → hasta UR; base UR → hasta SSS.
+ */
+export const BASES = ['C', 'B', 'A', 'S', 'SR', 'SSR', 'UR'];
+export const baseValida = (b) => BASES.includes(b);
+export const baseDe = (b) => (baseValida(b) ? b : 'C');
+export const topeDeBase = (b) => (ordenCat(baseDe(b)) >= ordenCat('UR') ? 'SSS' : 'UR');
+/** ¿La categoría `cat` está dentro de lo que permite la base? */
+export const dentroDeBase = (cat, b) => ordenCat(cat) <= ordenCat(topeDeBase(b));
 
 /** Nivel máximo de un jugador: lo que permitan su categoría y sus estrellas (el menor). */
 export function nivelMaximoJugador(j) {
     // MVP de evento (mvp.js): su tope es el de su categoría SP/SS/SSS, sin depender de estrellas
     if (j?.mvp && MVP[j.mvp]) return MVP[j.mvp].nivelMaximo;
-    return Math.min(NIVEL_CATEGORIA[j?.categoria] || 20, NIVEL_POR_ESTRELLAS[Math.max(1, Math.min(7, j?.estrellas || 1))]);
+    // Con 7★ un SSS llega a 110 (las demás categorías se quedan en su propio tope)
+    const e = Math.max(1, Math.min(7, j?.estrellas || 1));
+    return Math.min(NIVEL_CATEGORIA[j?.categoria] || 20, e === 7 ? 110 : NIVEL_POR_ESTRELLAS[e]);
 }
 
 /** ¿Puede subir de estrella? Regresa '' si sí o el motivo. */
@@ -71,7 +87,7 @@ export function subirEstrella(j) {
 
 /**
  * Lo que pide subir A esa categoría: nivel actual, fragmentos, monedas, material de ascenso y nivel del
- * mejor artefacto de la cuenta (SSR 1, UR 5, SP 10). SS y SSS siguen bloqueadas.
+ * mejor artefacto de la cuenta (SSR 1, UR 5, SP 10, SS 15, SSS 20). SP, SS y SSS solo con base UR.
  */
 export const ASCENSOS = {
     B: { nivel: 20, fragmentos: 20, monedas: 2000, material: 0, artefacto: 0 },
@@ -81,17 +97,20 @@ export const ASCENSOS = {
     SSR: { nivel: 60, fragmentos: 100, monedas: 40000, material: 15, artefacto: 1 },
     UR: { nivel: 70, fragmentos: 120, monedas: 70000, material: 20, artefacto: 5 },
     SP: { nivel: 80, fragmentos: 150, monedas: 120000, material: 30, artefacto: 10 },
+    SS: { nivel: 90, fragmentos: 220, monedas: 250000, material: 45, artefacto: 15 },
+    SSS: { nivel: 100, fragmentos: 320, monedas: 450000, material: 70, artefacto: 20 },
 };
 export const siguienteCategoria = (c) => ORDEN_CATEGORIAS[ordenCat(c) + 1] || null;
 export const mejorArtefacto = (u) => Math.max(0, ...Object.values(u.artefactos || {}).map(n => n || 0));
 
-/** ¿Puede ascender? `hoy` = ya ascendió a alguien hoy con este jugador (máx. 1 por día). Regresa '' o el motivo. */
-export function motivoAscenso(u, id) {
+/** ¿Puede ascender? `base` = su categoría base del catálogo (máx. 1 ascenso por día). Regresa '' o el motivo. */
+export function motivoAscenso(u, id, base = 'C') {
     const j = u.jugadores[id];
     if (!desbloqueado(u.nivelCuenta, 'ascenso')) return textoCandado('ascenso');
     if (j.mvp) return 'Un MVP no asciende: ya nació en su categoría';
     const sig = siguienteCategoria(j.categoria);
     if (!sig) return 'Ya está en la categoría más alta';
+    if (!dentroDeBase(sig, base)) return `Base ${baseDe(base)}: llega hasta ${topeDeBase(base)}`;
     const r = ASCENSOS[sig];
     if (j.nivel < r.nivel) return `Necesita nivel ${r.nivel}`;
     if ((j.fragmentos || 0) < r.fragmentos) return `Faltan ${r.fragmentos - (j.fragmentos || 0)} fragmentos`;
@@ -107,6 +126,29 @@ export function ascender(u, id) {
         ...u,
         recursos: { ...u.recursos, monedas: u.recursos.monedas - r.monedas, materialAscenso: u.recursos.materialAscenso - r.material },
         jugadores: { ...u.jugadores, [id]: { ...j, categoria: sig, fragmentos: j.fragmentos - r.fragmentos, ascensoDia: u.diario?.fecha || null } },
+    };
+}
+
+// ---------------------------------------------------------------- Fragmentos globales
+
+/** Los fragmentos globales sirven para cualquier jugador de base C a SSR (no UR ni MVP). */
+export const BASES_GLOBALES = ['C', 'B', 'A', 'S', 'SR', 'SSR'];
+export const aceptaGlobales = (j, base) => !!j && !j.mvp && BASES_GLOBALES.includes(baseDe(base));
+export function motivoGlobales(u, id, base, n) {
+    const j = u.jugadores[id];
+    if (!desbloqueado(u.nivelCuenta, 'fragmentos')) return textoCandado('fragmentos');
+    if (!aceptaGlobales(j, base)) return 'Los fragmentos globales son para jugadores de base C a SSR';
+    if (!Number.isInteger(n) || n < 1) return 'Cantidad inválida';
+    if ((u.recursos.fragmentosGlobales || 0) < n) return 'Faltan fragmentos globales';
+    return '';
+}
+/** Pasa `n` fragmentos globales a los fragmentos del jugador. */
+export function usarGlobales(u, id, n) {
+    const j = u.jugadores[id];
+    return {
+        ...u,
+        recursos: { ...u.recursos, fragmentosGlobales: u.recursos.fragmentosGlobales - n },
+        jugadores: { ...u.jugadores, [id]: { ...j, fragmentos: (j.fragmentos || 0) + n } },
     };
 }
 

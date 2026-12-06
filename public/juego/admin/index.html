@@ -69,7 +69,7 @@
     <section id="tab-catalogo" class="ja-seccion" hidden>
       <div class="ja-caja">
         <h2>Jugadores del juego gacha en Cloudflare</h2>
-        <p class="ja-sub">El juego baja los jugadores de aquí y ya no los lee de Firebase. Los datos salen de los registros reales de Firebase (lo lee esta página, no el juego) y se calculan igual que en el juego. Mientras Cloudflare no tenga jugadores, el gacha sigue usando los de Firebase.</p>
+        <p class="ja-sub">El juego baja los jugadores de aquí y ya no los lee de Firebase. Los datos salen de los registros reales de Firebase (lo lee esta página, no el juego) y se calculan igual que en el juego. Mientras Cloudflare no tenga jugadores, el gacha sigue usando los de Firebase. La <b>base</b> marca hasta dónde asciende cada jugador con artefacto: C a SSR llegan hasta UR; UR llega hasta SSS.</p>
         <p id="catalogo-estado" class="ja-sub"></p>
         <div class="ja-acciones">
           <button id="btn-cat-nuevos" class="ja-btn primario" disabled><i class="fa-solid fa-user-plus"></i> Guardar nuevos</button>
@@ -78,7 +78,7 @@
         <p id="catalogo-progreso" class="ja-sub" role="status"></p>
       </div>
       <div class="ja-tabla-caja ja-margen"><table class="ja-tabla">
-        <thead><tr><th>Jugador</th><th>Media</th><th>Estilo</th><th>Estado</th></tr></thead>
+        <thead><tr><th>Jugador</th><th>Media</th><th>Estilo</th><th>Base</th><th>Estado</th></tr></thead>
         <tbody id="lista-catalogo"></tbody>
       </table></div>
     </section>

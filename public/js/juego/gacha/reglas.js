@@ -8,13 +8,13 @@ import { TOPES_SOCIALES } from './social.js';
 import { HISTORIA } from './historia.js';
 import { MVP, esIdMvp } from './mvp.js';
 import {
-    nivelMaximoJugador, desbloqueado, PUERTAS_CATEGORIA, ORDEN_CATEGORIAS, kitJugador,
+    nivelMaximoJugador, desbloqueado, PUERTAS_CATEGORIA, ORDEN_CATEGORIAS, kitJugador, dentroDeBase, baseDe,
 } from './progreso.js';
-import { espaciosAlma, LISTA_ALMAS, TIENDAS, comprasVigentes, articulosDe, PISOS_POR_DIA, eventoDe, fichasPartido } from './economia.js';
+import { espaciosAlma, LISTA_ALMAS, TIENDAS, comprasVigentes, articulosDe, PISOS_POR_DIA, eventoDe, fichasPartido, NIVEL_MAX_ARTEFACTO } from './economia.js';
 
 // ---------------------------------------------------------------- Categorías (pestaña Categorias)
 
-/** Categorías de un jugador, de la más baja a la más alta. SS y SSS quedan reservadas a futuro. */
+/** Categorías de un jugador, de la más baja a la más alta. SP, SS y SSS: solo base UR (o MVP de evento). */
 export const CATEGORIAS = [
     { id: 'C', multiplicador: 1, nivelMaximo: 20, activa: true },
     { id: 'B', multiplicador: 1.15, nivelMaximo: 30, activa: true },
@@ -24,8 +24,8 @@ export const CATEGORIAS = [
     { id: 'SSR', multiplicador: 2.05, nivelMaximo: 70, activa: true },
     { id: 'UR', multiplicador: 2.4, nivelMaximo: 80, activa: true },
     { id: 'SP', multiplicador: 2.8, nivelMaximo: 90, activa: true },
-    { id: 'SS', multiplicador: 3.3, nivelMaximo: 100, activa: false },
-    { id: 'SSS', multiplicador: 3.9, nivelMaximo: 110, activa: false },
+    { id: 'SS', multiplicador: 3.3, nivelMaximo: 100, activa: true },
+    { id: 'SSS', multiplicador: 3.9, nivelMaximo: 110, activa: true },
 ];
 const POR_CATEGORIA = new Map(CATEGORIAS.map((c, i) => [c.id, { ...c, orden: i }]));
 export const categoriaDe = (id) => POR_CATEGORIA.get(id) || null;
@@ -143,7 +143,9 @@ export function generarLlave(aleatorio) {
 
 export const FORMACIONES_VALIDAS = ['2-1-2', '3-1-1', '1-3-1', '1-2-2'];
 export const POR_EQUIPO = 6;
-export const RECURSOS = ['monedas', 'diamantes', 'tokensGuerra', 'materialAscenso', 'materialPotencial', 'libroHabilidad', 'medallasTorre', 'puntosArena', 'monedasClub', 'fichasEvento'];
+export const RECURSOS = ['monedas', 'diamantes', 'tokensGuerra', 'materialAscenso', 'materialPotencial', 'libroHabilidad', 'medallasTorre', 'puntosArena', 'monedasClub', 'fichasEvento', 'fragmentosGlobales', 'diamantesArtefacto'];
+/** Lo más que puede subir por día cada recurso nuevo (sin contar regalos del administrador). */
+export const TOPES_RECURSOS_DIA = { fragmentosGlobales: 60, diamantesArtefacto: 400 };
 
 /** Día local AAAA-MM-DD (para las misiones y los topes por día del teléfono). */
 export function diaDe(ms) {
@@ -170,6 +172,9 @@ export function nuevoUsuario(uid, llave, ahora) {
     };
 }
 // (el regalo lo pone normalizarUsuario al abrir la cuenta en el teléfono, igual para nuevas y viejas)
+
+/** Regalo de cada día: el primer ingreso después de las 12:00 a. m. (regalos.js → cobrarRegaloDiario). */
+export const REGALO_DIARIO = { monedas: 10000, diamantes: 3000 };
 
 /** Lo del día: misiones y lo ganado hoy (para no pasar los topes que revisa el Worker). */
 export const nuevoDiario = (ahora, nivelCuenta) => ({ fecha: diaDe(ahora), misiones: {}, cobradas: {}, monedas: 0, diamantes: 0, nivelInicio: nivelCuenta });
@@ -327,7 +332,7 @@ const CAMPOS_SERVIDOR = ['uid', 'version', 'ultimaSync', 'creado', 'claveAcceso'
  * los topes por día; se da un día de margen porque el teléfono cuenta por día del calendario.
  * Regresa { ok: true, datos } con los campos del servidor puestos desde lo guardado, o { ok: false, motivo }.
  */
-export function validarSync(previo, nuevo, { ahora, referencia, sobres = null, club = undefined, mvps = new Map() }) {
+export function validarSync(previo, nuevo, { ahora, referencia, sobres = null, club = undefined, mvps = new Map(), regalos = {}, bases = new Map() }) {
     const mal = (motivo) => ({ ok: false, motivo });
     if (!nuevo || typeof nuevo !== 'object' || Array.isArray(nuevo)) return mal('Datos inválidos');
     let texto;
@@ -348,17 +353,27 @@ export function validarSync(previo, nuevo, { ahora, referencia, sobres = null, c
     // El regalo de inicio entra una sola vez y no se puede quitar la marca para pedirlo otra vez
     if (previo.regaloInicio && !nuevo.regaloInicio) return mal('El regalo de inicio ya se entregó');
     const regalo = !previo.regaloInicio && nuevo.regaloInicio ? REGALO_INICIO : { diamantes: 0, monedas: 0 };
-    if (rec.monedas - entero(previo.recursos?.monedas) - regalo.monedas > LIMITES_DIA.monedas * dias) return mal('Demasiadas monedas ganadas');
+    // `regalos`: lo que cobró de regalos del administrador desde la subida anterior (regalos.js); no cuenta contra los topes
+    const deAdmin = (k) => entero(regalos[k]);
+    // Regalo diario (regalos.js): uno por día, cuenta en progreso.regalosDiarios
+    const diariosAntes = entero(previo.progreso?.regalosDiarios), diarios = nuevo.progreso?.regalosDiarios ?? 0;
+    if (!esEntero(diarios) || diarios < diariosAntes) return mal('Los regalos diarios no pueden bajar');
+    if (diarios - diariosAntes > dias) return mal('Demasiados regalos diarios');
+    const deDiario = (k) => (diarios - diariosAntes) * (REGALO_DIARIO[k] || 0);
+    if (rec.monedas - entero(previo.recursos?.monedas) - regalo.monedas - deAdmin('monedas') - deDiario('monedas') > LIMITES_DIA.monedas * dias) return mal('Demasiadas monedas ganadas');
     // Diamantes: lo ganado (lo que subió + lo que se gastó en sobres del Worker) no pasa del tope por día
     const gastado = entero(nuevo.gacha?.gastado), gastadoAntes = entero(previo.gacha?.gastado);
     if (sobres) {
         if (gastado !== entero(sobres.gastado)) return mal('Los diamantes gastados no cuadran con los sobres');
         if (entero(nuevo.gacha?.contadorGarantia) !== entero(sobres.contador)) return mal('La garantía de sobres no cuadra');
     } else if (gastado < gastadoAntes) return mal('Los diamantes gastados no pueden bajar');
-    if (rec.diamantes - entero(previo.recursos?.diamantes) - regalo.diamantes + (gastado - gastadoAntes) > LIMITES_DIA.diamantes * dias) return mal('Demasiados diamantes ganados');
+    if (rec.diamantes - entero(previo.recursos?.diamantes) - regalo.diamantes - deAdmin('diamantes') - deDiario('diamantes') + (gastado - gastadoAntes) > LIMITES_DIA.diamantes * dias) return mal('Demasiados diamantes ganados');
+    for (const [r, tope] of Object.entries(TOPES_RECURSOS_DIA)) {
+        if (rec[r] - entero(previo.recursos?.[r]) - deAdmin(r) > tope * dias) return mal(`Demasiados ${r} ganados`);
+    }
     // Fase 5: monedas de arena, club y guerra, y trofeos de la arena (con tope por día)
     for (const r of ['puntosArena', 'monedasClub', 'tokensGuerra']) {
-        if (rec[r] - entero(previo.recursos?.[r]) > TOPES_SOCIALES[r] * dias) return mal(`Demasiados ${r} ganados`);
+        if (rec[r] - entero(previo.recursos?.[r]) - deAdmin(r) > TOPES_SOCIALES[r] * dias) return mal(`Demasiados ${r} ganados`);
     }
     const trofeos = nuevo.progreso?.arena?.trofeos ?? 1000, trofeosAntes = previo.progreso?.arena?.trofeos ?? 1000;
     if (!esEntero(trofeos) || trofeos < 0) return mal('Trofeos inválidos');
@@ -396,6 +411,9 @@ export function validarSync(previo, nuevo, { ahora, referencia, sobres = null, c
         if (esIdMvp(id) && (!mvp || j.mvp !== mvp || j.categoria !== mvp)) return mal(`MVP inválido: ${id}`);
         if (!esIdMvp(id) && j?.mvp) return mal(`MVP inválido: ${id}`);
         if (!cat || (!cat.activa && !mvp)) return mal(`Categoría inválida: ${id}`);
+        // Base del catálogo (la pone el administrador): base C a SSR llega hasta UR, base UR hasta SSS.
+        // El que ya estaba más arriba (la base cambió después) lo conserva.
+        if (!mvp && !dentroDeBase(cat.id, bases.get(id)) && !(a && a.categoria === cat.id)) return mal(`Su base ${baseDe(bases.get(id))} no llega a ${cat.id}: ${id}`);
         if (!esEntero(j.nivel) || j.nivel < 1 || j.nivel > nivelMaximoJugador(j)) return mal(`Nivel arriba de su máximo: ${id}`);
         // Candados por nivel de cuenta (fase 3 y 4)
         if (j.estrellas > 1 && !desbloqueado(nc, 'estrellas') && !(a && a.estrellas >= j.estrellas)) return mal(`Estrellas antes de tiempo: ${id}`);
@@ -432,7 +450,7 @@ export function validarSync(previo, nuevo, { ahora, referencia, sobres = null, c
 
     // Artefactos, equipo, torre y tiendas (fase 4)
     for (const [k, n] of Object.entries(nuevo.artefactos || {})) {
-        if (!esEntero(n) || n < 0 || n > 10) return mal('Artefacto inválido');
+        if (!esEntero(n) || n < 0 || n > NIVEL_MAX_ARTEFACTO) return mal('Artefacto inválido');
         if (n > (previo.artefactos?.[k] || 0) && nc < 25) return mal('Artefactos antes de tiempo');
     }
     for (const [k, v] of Object.entries(nuevo.inventario?.equipo || {})) {

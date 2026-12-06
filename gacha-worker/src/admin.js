@@ -7,6 +7,7 @@
 //   GET  /admin/usuario/{uid}          → la cuenta completa, su club y sus sobres
 //   POST /admin/usuario/{uid}/bloquear { bloqueado, motivo } → la cuenta no puede entrar ni subir
 //   POST /admin/usuario/{uid}/borrar   { confirmar: uid }    → borra la cuenta, su llave, perfil, sobres y club
+//   POST /admin/usuario/{uid}/regalo   { recursos, mensaje } → deja un regalo en su buzón (lo cobra al abrir el gacha)
 //   GET  /admin/clubes                 → clubes con número de miembros
 //   POST /admin/club/{id}/borrar       { confirmar: id }
 //   POST /admin/resumen                → arma el resumen diario ahora (como el Cron)
@@ -21,6 +22,8 @@ import { claveCorrecta } from './clave.js';
 import { limpiarLlave, llaveValida } from '../../public/js/juego/gacha/reglas.js';
 import { codigoValido } from '../../public/js/juego/gacha/social.js';
 import { validarEventoMvp, esIdMvp } from '../../public/js/juego/gacha/mvp.js';
+import { limpiarRegalo, textoRegalo } from '../../public/js/juego/gacha/regalos.js';
+import { BASES, baseValida } from '../../public/js/juego/gacha/progreso.js';
 
 export const LOTE_CATALOGO = 60;
 const STATS = ['tiro', 'velocidad', 'pase', 'defensa', 'control', 'porteria'];
@@ -90,7 +93,7 @@ export function crearAdmin({ repo, secreto, adminUsuario, adminHash, armarResume
             return json({ usuarios: await repo.buscarUsuarios(q.replace(/[%_]/g, ''), 50) });
         }
 
-        const mu = ruta.match(/^\/admin\/usuario\/([\w-]{1,64})(\/bloquear|\/borrar)?$/);
+        const mu = ruta.match(/^\/admin\/usuario\/([\w-]{1,64})(\/bloquear|\/borrar|\/regalo)?$/);
         if (mu) {
             const uid = mu[1], accion = mu[2];
             const fila = await repo.obtenerUsuario(uid);
@@ -98,13 +101,20 @@ export function crearAdmin({ repo, secreto, adminUsuario, adminHash, armarResume
             if (request.method === 'GET' && !accion) {
                 const club = await repo.clubDe(uid);
                 const { claveAcceso: llave = '', ...datos } = fila.datos;   // la llave va aparte (el panel la oculta)
-                return json({ ...fila, datos, llave, club: club ? await repo.obtenerClub(club) : null, sobres: await repo.obtenerSobres(uid) });
+                return json({ ...fila, datos, llave, club: club ? await repo.obtenerClub(club) : null, sobres: await repo.obtenerSobres(uid), regalos: await repo.regalosDe(uid, 30) });
             }
             if (request.method === 'POST' && accion === '/bloquear') {
                 const { bloqueado, motivo = '' } = await leerCuerpo();
                 await repo.bloquearUsuario(uid, !!bloqueado);
                 await anotar(t, yo, bloqueado ? 'bloquear' : 'desbloquear', `${uid} ${fila.datos.nombre || ''} ${String(motivo).slice(0, 200)}`.trim());
                 return json({ ok: true, bloqueado: !!bloqueado });
+            }
+            if (request.method === 'POST' && accion === '/regalo') {
+                const v = limpiarRegalo(await leerCuerpo());
+                if (!v.ok) return error(400, v.motivo);
+                const id = await repo.crearRegalo({ uid, recursos: v.recursos, mensaje: v.mensaje, creado: t });
+                await anotar(t, yo, 'regalo', `${uid} ${fila.datos.nombre || ''}: ${textoRegalo(v.recursos)}${v.mensaje ? ` «${v.mensaje}»` : ''}`.trim());
+                return json({ ok: true, id, recursos: v.recursos });
             }
             if (request.method === 'POST' && accion === '/borrar') {
                 const { confirmar } = await leerCuerpo();
@@ -147,11 +157,23 @@ export function crearAdmin({ repo, secreto, adminUsuario, adminHash, armarResume
 
         // ---- Catálogo de jugadores en Cloudflare
         if (request.method === 'GET' && ruta === '/admin/catalogo') {
-            const [lista, eventos, meta] = await Promise.all([repo.leerCatalogo(), repo.listarEventosMvp(), repo.leerMeta('catalogo')]);
+            const [lista, eventos, meta, bases] = await Promise.all([repo.leerCatalogo(), repo.listarEventosMvp(), repo.leerMeta('catalogo'), repo.leerMeta('bases')]);
             return json({
                 version: meta?.version || 0, actualizado: meta?.actualizado || null, total: lista.length, eventos,
-                jugadores: lista.map(j => ({ id: j.id, nombre: j.nombre, media: j.media, estilo: j.estilo })),
+                jugadores: lista.map(j => ({ id: j.id, nombre: j.nombre, media: j.media, estilo: j.estilo, base: bases?.mapa?.[j.id] || 'C' })),
             });
+        }
+        // Categoría base de un jugador (C, B, A, S, SR, SSR o UR): marca hasta dónde asciende (UR o SSS)
+        if (request.method === 'POST' && ruta === '/admin/catalogo/base') {
+            const { id, base } = await leerCuerpo();
+            if (!baseValida(base)) return error(400, `Base: ${BASES.join(', ')}`);
+            if (typeof id !== 'string' || !(await repo.idsCatalogo()).has(id)) return error(404, 'Ese jugador no está en el catálogo de Cloudflare');
+            const mapa = { ...((await repo.leerMeta('bases'))?.mapa || {}) };
+            if (base === 'C') delete mapa[id]; else mapa[id] = base;
+            await repo.guardarMeta('bases', { mapa });
+            await subirVersion(repo, t);
+            await anotar(t, yo, 'base de jugador', `${id} → ${base}`);
+            return json({ ok: true, id, base });
         }
         if (request.method === 'POST' && ruta === '/admin/catalogo') {
             const { jugadores, modo } = await leerCuerpo();

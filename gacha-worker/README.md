@@ -24,6 +24,7 @@ Servidor del **juego gacha** de `/juego`: cuentas con llave de acceso, guardado 
 | `migrations/0002_sobres.sql` | Tabla `sobres` (contador de garantía, diamantes gastados, sobre gratis del día y abiertos por cuenta) |
 | `migrations/0004_admin.sql` | Columna `bloqueado` en `usuarios` y tabla `admin_registro` (lo que hace el administrador) |
 | `migrations/0005_catalogo.sql` | Tablas `catalogo` (jugadores del gacha que sube el administrador) y `eventos_mvp` |
+| `migrations/0006_regalos.sql` | Tabla `regalos` (buzón: lo que regala el administrador, cuándo se cobró y si ya entró en un `/sync`) |
 | `servidor-local.mjs` | Las mismas rutas en `http://localhost:8787` con datos en memoria; `/_resumen` arma el resumen diario como el Cron |
 
 ## Comandos (desde esta carpeta)
@@ -32,7 +33,7 @@ Servidor del **juego gacha** de `/juego`: cuentas con llave de acceso, guardado 
 npm install                      # instala wrangler (solo la primera vez)
 npx wrangler login               # abre Cloudflare en el navegador para dar permiso
 npx wrangler deploy              # publica el Worker
-npx wrangler d1 migrations apply copa-gacha --remote   # aplica migraciones nuevas
+npx wrangler d1 migrations apply copa-gacha --remote   # aplica migraciones nuevas (antes de wrangler deploy)
 npx wrangler tail                # ver los registros en vivo
 ```
 
@@ -53,6 +54,11 @@ Panel web en `https://cantera-indoor.web.app/juego/admin/` (sin índice en busca
 - Entrar: máx. 5 intentos fallidos por hora por IP y 30 en total; la sesión dura 12 h y se guarda solo en esa pestaña. El token del administrador no sirve en las rutas del juego ni el de un jugador en las del administrador.
 - **Catálogo** (pestaña del panel): la página lee `resumen/jugadores` de Firebase, calcula el catálogo igual que el juego (`calcularEstadisticas` + `armarCatalogo`) y lo sube en lotes de 60 a `POST /admin/catalogo`: **Guardar nuevos** solo agrega los que no están; **Guardar todos** también actualiza estadísticas. El juego baja `GET /catalogo/version` (1 min de caché) y, si cambió, `GET /catalogo?v=<versión>` (24 h de caché en Cloudflare); ya no lee jugadores de Firebase para el gacha. Mientras la versión sea 0 (nada subido) sigue usando lo que el juego ya leyó de Firebase.
 - **Eventos MVP** (pestaña del panel; reglas en `public/js/juego/gacha/mvp.js`): se elige un jugador del catálogo, la categoría (SP, SS o SSS), hasta 1/2/3 poderes MVP según la categoría y las fechas. El catálogo público trae al MVP como jugador `mvp-<código>`. Mientras corre, el jugador del evento es el MVP (fragmentos en la tienda del evento) y el 40 % de las cartas leyenda de los sobres son suyas (`carta.mvp`, lo decide el Worker). `/sync` solo acepta un MVP nuevo si el Worker conoce su evento, en su categoría; quien ya lo tiene lo conserva. Un evento que ya empezó no cambia de jugador ni categoría y no se borra: se termina.
+- **Base de cada jugador** (columna Base del catálogo, `POST /admin/catalogo/base { id, base }`): C, B, A, S, SR, SSR o UR. Se guarda aparte en `meta` (`bases`), así que «Guardar todos» no la borra, y sube la versión del catálogo. El catálogo público trae `base` en cada jugador y `/sync` rechaza una categoría arriba de lo que permite (base C a SSR hasta UR, UR hasta SSS); el que ya estaba arriba lo conserva.
+- Los fragmentos del MVP son más difíciles según su categoría: el Worker marca como suyas el 40 % (SP), 25 % (SS) o 12 % (SSS) de las cartas leyenda (`probMvpLeyenda`).
+- **Regalos** (pestaña Jugadores → detalle de la cuenta; reglas en `public/js/juego/gacha/regalos.js`): `POST /admin/usuario/:uid/regalo { recursos, mensaje }` deja el regalo en el buzón (tope por recurso, mensaje de 140). El juego llama `GET /buzon` al abrir el gacha y `POST /buzon/cobrar { id }` (una sola vez; 404 si ya se cobró o es de otro). En el siguiente `/sync` el Worker deja pasar exactamente lo cobrado sin contarlo en los topes por día y lo marca como sincronizado. El detalle de la cuenta muestra los últimos 30 regalos (cobrado o en su buzón).
+- **Regalo del día** (sin ruta): el teléfono suma 10,000 monedas y 3,000 diamantes el primer ingreso del día y sube `progreso.regalosDiarios` en 1; `/sync` lo deja pasar sin topes, máximo uno por día transcurrido.
+- Recursos nuevos con tope por día en `/sync`: `fragmentosGlobales` (60) y `diamantesArtefacto` (400), sin contar regalos del administrador. Los artefactos llegan a nivel 20.
 - En local: `servidor-local.mjs` usa el usuario `yatant` con la contraseña de prueba `ADMIN_CLAVE_LOCAL` (por defecto `admin-local`), y el panel se abre en `http://localhost:5080/juego/admin/index.html?gacha=http://localhost:8787`.
 
 ## Límites del plan gratis

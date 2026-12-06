@@ -1823,76 +1823,77 @@ function superGachaListo(partido, j) {
 }
 
 /**
- * Poder MVP (gacha/mvp.js → PODERES_MVP): junta los súper que el motor ya sabe hacer (meteoro, muralla,
- * terremoto, teletransporte) con estados del gacha. Con varios poderes, cada súper usa el siguiente.
+ * Poder MVP (gacha/mvp.js → PODERES_MVP): hace en orden los bloques `efectos` del poder, que juntan los
+ * súper que el motor ya sabe hacer (meteoro, muralla, coloso, tornado…) con estados del gacha. Con varios
+ * poderes, cada súper usa el siguiente.
  */
 function poderMvp(partido, j, s) {
     const poder = poderEnTurno(j.mvp, s.usados);
-    const b = partido.balon;
-    const rivales = enCancha(partido).filter(o => o.eq !== j.eq);
-    const campo = rivales.filter(o => o.rol !== 'portero');
-    const portero = rivales.find(o => o.rol === 'portero');
-    const aliados = enCancha(partido).filter(o => o.eq === j.eq);
-    const congelar = (o, seg) => {
-        if (blindado(partido, o)) return;
-        o.congelado = Math.max(o.congelado || 0, seg); o.aturdido = Math.max(o.aturdido, seg); o.barrida = 0; o.recibir = 0; o.estirada = 0;
-        soltarBalon(partido, o);
-        emitir(partido, { tipo: 'efecto', efecto: 'congelar', i: o.i, x: o.x, y: o.y });
-    };
-    const quedarseBalon = () => {
-        const d = duenoRival(partido, j);
-        if (d) soltarBalon(partido, d);
-        if (b.dueno === null || b.dueno === j.i || partido.jugadores[b.dueno]?.eq !== j.eq) darBalon(partido, j);
-    };
-    const frenteArco = () => {
-        const p = dentro({ x: ANCHO / 2 + (partido.rnd() - 0.5) * 3, y: yArcoRival(j.eq) - sentido(j.eq) * 5 });
-        j.x = p.x; j.y = p.y; j.vx = j.vy = 0; j.aturdido = 0; j.congelado = 0;
-        return p;
-    };
-    // Visual y duración: el súper del motor que más se parece
-    const visual = { remate_dorado: 'meteoro', muro_mvp: 'muralla', tormenta: 'terremoto', relampago: 'teletransporte', modo_dios: 'meteoro', agujero_negro: 'terremoto' }[poder] || 'meteoro';
-    Object.assign(s, { carga: 0, poder: visual, t: visual === 'muralla' ? 8 : SUPER[visual].duracion, autor: j.i, x: j.x, y: j.y, usados: s.usados + 1 });
+    const datos = PODERES_MVP[poder] || PODERES_MVP.remate_dorado;
+    const b = partido.balon, g = partido.gacha;
+    const rivales = () => enCancha(partido).filter(o => o.eq !== j.eq);
+    const equipo = () => enCancha(partido).filter(o => o.eq === j.eq);
+    const visual = SUPER[datos.visual] ? datos.visual : 'meteoro';
+    Object.assign(s, { carga: 0, poder: visual, t: SUPER[visual].duracion, autor: j.i, x: j.x, y: j.y, usados: s.usados + 1 });
     registrar(partido, j, 'supers');
     const evento = { tipo: 'super', poder: visual, mvp: poder, eq: j.eq, nombre: j.nombre, i: j.i, x: j.x, y: j.y };
 
-    if (poder === 'remate_dorado') {
-        if (b.dueno === j.i) {
-            if (portero && !blindado(partido, portero)) portero.aturdido = Math.max(portero.aturdido, 1);
+    /** Rivales a los que les toca: 'campo', 'todos', 'portero', 'cercano', 'dueno' o un radio en metros. */
+    const blancos = (a = 'campo') => {
+        const r = rivales();
+        if (typeof a === 'number') return r.filter(o => dist(o, j) <= a);
+        if (a === 'todos') return r;
+        if (a === 'portero') return r.filter(o => o.rol === 'portero');
+        if (a === 'dueno') { const d = duenoRival(partido, j); return d ? [d] : []; }
+        const campo = r.filter(o => o.rol !== 'portero');
+        if (a === 'cercano') return campo.length ? [campo.reduce((m, o) => (dist(o, j) < dist(m, j) ? o : m))] : [];
+        return campo;
+    };
+    const malo = (o, estado, seg) => {
+        if (blindado(partido, o) || ponerEstado(o.ef, estado, { segundos: seg }) !== 'puesto') return;
+        if (estado === 'aturdido') { o.aturdido = Math.max(o.aturdido, seg); o.barrida = 0; o.recibir = 0; soltarBalon(partido, o); }
+        if (estado === 'congelado') {
+            o.congelado = Math.max(o.congelado || 0, seg); o.aturdido = Math.max(o.aturdido, seg); o.barrida = 0; o.recibir = 0; o.estirada = 0;
+            soltarBalon(partido, o);
+            emitir(partido, { tipo: 'efecto', efecto: 'congelar', i: o.i, x: o.x, y: o.y });
+        }
+        if (estado === 'paralisis') { o.electrocutado = Math.max(o.electrocutado || 0, seg); soltarBalon(partido, o); emitir(partido, { tipo: 'efecto', efecto: 'electrocutar', i: o.i, x: o.x, y: o.y }); }
+    };
+    const quedarseBalon = () => {
+        const d = duenoRival(partido, j);
+        if (d && !blindado(partido, d)) {
+            const p = dentro({ x: d.x, y: d.y + sentido(j.eq) * 0.9 });
+            j.x = p.x; j.y = p.y;
+            soltarBalon(partido, d);
+        }
+        if (b.dueno === null || partido.jugadores[b.dueno]?.eq !== j.eq) darBalon(partido, j);
+    };
+
+    for (const e of datos.efectos) {
+        if (e.t === 'malo') { for (const o of blancos(e.a)) malo(o, e.estado, e.seg); }
+        else if (e.t === 'tumbar') { for (const o of blancos(e.a)) { if (o.rol !== 'portero') tumbar(partido, o, j, e.seg, e.empuje ?? 7); } }
+        else if (e.t === 'bueno') {
+            const lista = e.a === 'equipo' ? equipo() : e.a === 'portero' ? equipo().filter(o => o.rol === 'portero') : [j];
+            for (const o of lista) ponerEstado(o.ef, e.estado, { segundos: e.seg ?? null });
+        } else if (e.t === 'super' && SUPER[e.poder]) {
+            Object.assign(s, { poder: e.poder, t: e.seg ?? SUPER[e.poder].duracion, x: j.x, y: j.y });
+            if (e.poder === 'turbo') j.energia = 1;
+        } else if (e.t === 'robar') quedarseBalon();
+        else if (e.t === 'arco') {
+            const p = dentro({ x: ANCHO / 2 + (partido.rnd() - 0.5) * 3, y: yArcoRival(j.eq) - sentido(j.eq) * 5 });
+            j.x = p.x; j.y = p.y; j.vx = j.vy = 0; j.aturdido = 0; j.congelado = 0;
+            Object.assign(evento, { x2: p.x, y2: p.y });
+        } else if (e.t === 'meteoro' && b.dueno === j.i) {
+            if (e.portero) for (const o of blancos('portero')) if (!blindado(partido, o)) o.aturdido = Math.max(o.aturdido, e.portero);
             tiroMeteoro(partido, j);
-        } else {
-            const d = duenoRival(partido, j);
-            if (d) { const p = dentro({ x: d.x, y: d.y + sentido(j.eq) * 0.9 }); j.x = p.x; j.y = p.y; Object.assign(evento, { x2: p.x, y2: p.y }); }
-            quedarseBalon();
-        }
-    } else if (poder === 'muro_mvp') {
-        for (const o of aliados) ponerEstado(o.ef, 'escudo');
-    } else if (poder === 'tormenta') {
-        for (const o of campo) if (tumbar(partido, o, j, 2, 4)) congelar(o, 2);
-        quedarseBalon();
-    } else if (poder === 'relampago') {
-        quedarseBalon();
-        const p = frenteArco();
-        Object.assign(evento, { x2: p.x, y2: p.y });
-        if (b.dueno === j.i) tiroMeteoro(partido, j);
-    } else if (poder === 'modo_dios') {
-        for (const o of rivales) congelar(o, 3);
-        quedarseBalon();
-        const p = frenteArco();
-        Object.assign(evento, { x2: p.x, y2: p.y });
-        ponerEstado(j.ef, 'invencible', { segundos: 4 });
-        if (b.dueno === j.i) tiroMeteoro(partido, j);
-    } else if (poder === 'agujero_negro') {
-        for (const o of rivales) {
-            if (o.rol !== 'portero') tumbar(partido, o, j, 2.5, 9);
-            ponerEstado(o.ef, 'silencio', { segundos: 5 });
-            o.furia = 0;
-        }
-        const en = partido.gacha.energia?.[j.eq];
-        if (en) en.valor = ENERGIA_MAXIMA;
-        for (const o of aliados) if (o !== j && o.rol !== 'portero') o.furia = 100;
-        quedarseBalon();
+        } else if (e.t === 'energia' && g.energia?.[j.eq]) g.energia[j.eq].valor = Math.min(ENERGIA_MAXIMA, g.energia[j.eq].valor + e.n);
+        else if (e.t === 'furia') { for (const o of equipo()) if (o !== j && o.rol !== 'portero') o.furia = Math.min(100, (o.furia || 0) + e.n); }
+        else if (e.t === 'quitarFuria') { for (const o of rivales()) o.furia = 0; }
+        else if (e.t === 'quitarEnergia' && g.energia?.[j.eq ? 0 : 1]) g.energia[j.eq ? 0 : 1].valor = 0;
+        else if (e.t === 'limpiar') { for (const o of equipo()) { limpiarEstados(o.ef); o.aturdido = 0; o.congelado = 0; o.electrocutado = 0; } }
+        else if (e.t === 'curar') { for (const o of equipo()) if (!o.lesionado) o.aguante = Math.min(LESION.aguante, (o.aguante || 0) + e.n); }
     }
-    avisoEstado(partido, j, `¡${PODERES_MVP[poder]?.nombre || 'Poder MVP'}!`, 1);
+    avisoEstado(partido, j, `¡${datos.nombre}!`, 1);
     emitir(partido, evento);
     emitir(partido, { tipo: 'sonido', nombre: 'super' });
     if (j.eq === 0 || partido.humanos[j.eq]) emitir(partido, { tipo: 'vibrar', ms: 140 });

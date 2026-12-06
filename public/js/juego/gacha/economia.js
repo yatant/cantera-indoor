@@ -54,6 +54,7 @@ export const TIENDAS = {
             { id: 'libro', nombre: 'Libro de habilidad', precio: 1000, limite: 5, da: { libroHabilidad: 1 } },
             { id: 'potencial', nombre: 'Material de potencial', precio: 1500, limite: 5, da: { materialPotencial: 1 } },
             { id: 'ascenso', nombre: 'Material de ascenso', precio: 3000, limite: 5, da: { materialAscenso: 1 } },
+            { id: 'globales', nombre: '3 fragmentos globales', precio: 4000, limite: 3, da: { fragmentosGlobales: 3 } },
         ],
     },
     diamantes: { nombre: 'Tienda de diamantes', icono: 'fa-gem', desbloqueo: 'tiendaGeneral', nota: 'Paquetes con dinero real: todavía no está disponible.' },
@@ -64,12 +65,16 @@ export const TIENDAS = {
             { id: 'alma', nombre: 'Alma al azar', precio: 200, limite: 3, da: { alma: 1 } },
             { id: 'libro', nombre: '3 libros de habilidad', precio: 50, limite: 3, da: { libroHabilidad: 3 } },
             { id: 'ascenso', nombre: '3 materiales de ascenso', precio: 300, limite: 3, da: { materialAscenso: 3 } },
+            { id: 'globales', nombre: '10 fragmentos globales', precio: 250, limite: 2, da: { fragmentosGlobales: 10 } },
+            { id: 'dart', nombre: '30 diamantes de artefacto', precio: 200, limite: 3, da: { diamantesArtefacto: 30 } },
         ],
     },
     eventos: {
         nombre: 'Tienda de eventos', icono: 'fa-calendar-days', desbloqueo: 'eventos', reinicio: 'evento', moneda: 'fichasEvento',
         articulos: [
-            { id: 'frag_evento', nombre: '10 fragmentos del jugador del evento', precio: 100, limite: 5, da: { fragmentos: 10, de: 'evento' } },
+            // escalaMvp: el precio y los fragmentos dependen de la categoría del MVP y el precio sube con cada compra (mvp.js)
+            { id: 'frag_evento', nombre: 'Fragmentos del jugador del evento', precio: 100, limite: 5, escalaMvp: true, da: { fragmentos: 10, de: 'evento' } },
+            { id: 'dart', nombre: '20 diamantes de artefacto', precio: 50, limite: 5, da: { diamantesArtefacto: 20 } },
             { id: 'libro', nombre: '2 libros de habilidad', precio: 40, limite: 5, da: { libroHabilidad: 2 } },
             { id: 'potencial', nombre: '2 materiales de potencial', precio: 60, limite: 5, da: { materialPotencial: 2 } },
         ],
@@ -80,6 +85,7 @@ export const TIENDAS = {
             { id: 'frag_top', nombre: '10 fragmentos de un jugador estrella (SR o SSR)', precio: 400, limite: 2, da: { fragmentos: 10, de: 'top' } },
             { id: 'alma', nombre: 'Alma al azar', precio: 800, limite: 2, da: { alma: 1 } },
             { id: 'potencial', nombre: '3 materiales de potencial', precio: 100, limite: 2, da: { materialPotencial: 3 } },
+            { id: 'globales', nombre: '10 fragmentos globales', precio: 300, limite: 2, da: { fragmentosGlobales: 10 } },
         ],
     },
     mercado: { nombre: 'Mercado misterioso', icono: 'fa-hat-wizard', desbloqueo: 'almas', reinicio: '8h', moneda: 'monedas', misterioso: true },
@@ -98,6 +104,7 @@ export const TIENDAS = {
             { id: 'frag_top', nombre: '20 fragmentos de un jugador estrella (UR)', precio: 2000, limite: 1, da: { fragmentos: 20, de: 'top' } },
             { id: 'ascenso', nombre: '10 materiales de ascenso', precio: 600, limite: 1, da: { materialAscenso: 10 } },
             { id: 'potencial', nombre: '10 materiales de potencial', precio: 300, limite: 1, da: { materialPotencial: 10 } },
+            { id: 'dart', nombre: '200 diamantes de artefacto', precio: 800, limite: 1, da: { diamantesArtefacto: 200 } },
         ],
     },
 };
@@ -126,6 +133,8 @@ const POOL_MERCADO = [
     { id: 'frag_equipo', nombre: '10 fragmentos de un jugador de tu equipo', precio: 3000, da: { fragmentos: 10, de: 'equipo' } },
     { id: 'medallas', nombre: '60 medallas de torre', precio: 4000, da: { medallasTorre: 60 } },
     { id: 'fichas', nombre: '40 fichas de evento', precio: 4000, da: { fichasEvento: 40 } },
+    { id: 'globales', nombre: '5 fragmentos globales', precio: 6000, da: { fragmentosGlobales: 5 } },
+    { id: 'dart', nombre: '40 diamantes de artefacto', precio: 7000, da: { diamantesArtefacto: 40 } },
 ];
 
 /** Los 6 artículos del mercado en esta ventana de 8 h (con 20 a 50 % de descuento), iguales para la misma cuenta. */
@@ -149,10 +158,29 @@ export function articulosDe(idTienda, uid, ahora) {
     return t.articulos || [];
 }
 
+/**
+ * El artículo como se vende ahora: los fragmentos del MVP del evento (escalaMvp) cuestan más y dan menos
+ * según su categoría (SP, SS, SSS) y cada compra sube el precio 50 %. `mvpCategoria`: la del MVP activo.
+ */
+export function articuloVigente(u, idTienda, articulo, ahora, mvpCategoria = null) {
+    const m = articulo.escalaMvp && MVP[mvpCategoria];
+    if (!m) return articulo;
+    const t = TIENDAS[idTienda];
+    const n = comprasVigentes(u.tiendas?.[idTienda], t.reinicio, ahora).compras[articulo.id] || 0;
+    const fragmentos = m.fragTienda;
+    return {
+        ...articulo,
+        nombre: `${fragmentos} fragmentos del MVP ${mvpCategoria} del evento`,
+        precio: Math.round(articulo.precio * m.precioFrag * (1 + 0.5 * n)),
+        da: { ...articulo.da, fragmentos },
+    };
+}
+
 /** ¿Se puede comprar? Regresa '' o el motivo. */
-export function motivoCompra(u, idTienda, articulo, ahora) {
+export function motivoCompra(u, idTienda, articulo, ahora, mvpCategoria = null) {
     if (!tiendaAbierta(u.nivelCuenta, idTienda)) return candadoTienda(idTienda);
     const t = TIENDAS[idTienda];
+    articulo = articuloVigente(u, idTienda, articulo, ahora, mvpCategoria);
     const { compras } = comprasVigentes(u.tiendas?.[idTienda], t.reinicio, ahora);
     if ((compras[articulo.id] || 0) >= articulo.limite) return 'Ya no hay más hasta el reinicio';
     if ((u.recursos[t.moneda] || 0) < articulo.precio) return 'No te alcanza';
@@ -164,8 +192,9 @@ export function motivoCompra(u, idTienda, articulo, ahora) {
  * fragmentos (la pantalla lo sortea del equipo, del catálogo, de los mejores o el del evento) y
  * `almaAlAzar()` el id del alma. Regresa { usuario, recibio: [texto] }.
  */
-export function comprar(u, idTienda, articulo, ahora, { elegir, almaAlAzar }) {
+export function comprar(u, idTienda, articulo, ahora, { elegir, almaAlAzar, mvpCategoria = null }) {
     const t = TIENDAS[idTienda];
+    articulo = articuloVigente(u, idTienda, articulo, ahora, mvpCategoria);
     const est = comprasVigentes(u.tiendas?.[idTienda], t.reinicio, ahora);
     est.compras[articulo.id] = (est.compras[articulo.id] || 0) + 1;
     let n = { ...u, recursos: { ...u.recursos, [t.moneda]: u.recursos[t.moneda] - articulo.precio }, tiendas: { ...u.tiendas, [idTienda]: est } };
@@ -325,19 +354,22 @@ export const ARTEFACTOS = {
     silbato: { nombre: 'Silbato', icono: 'fa-bullhorn', bono: { pase: 0.01, velocidad: 0.01 } },
     guante: { nombre: 'Guante de Oro', icono: 'fa-mitten', bono: { porteria: 0.01, defensa: 0.01 } },
 };
-export const costoArtefacto = (n) => ({ monedas: 5000 * (n + 1), material: 2 * (n + 1) });
+/** Nivel máximo de un artefacto (SSS pide nivel 20). */
+export const NIVEL_MAX_ARTEFACTO = 20;
+/** Subir del nivel n a n+1: monedas y diamantes de artefacto, cada vez más (×1.3 por nivel). */
+export const costoArtefacto = (n) => ({ monedas: 5000 * (n + 1), diamantes: Math.round(30 * 1.3 ** n / 5) * 5 });
 export function motivoArtefacto(u, id) {
     const n = u.artefactos?.[id] || 0;
     if (!tiendaAbierta(u.nivelCuenta, 'artefactos')) return candadoTienda('artefactos');
-    if (n >= 10) return 'Nivel máximo';
+    if (n >= NIVEL_MAX_ARTEFACTO) return 'Nivel máximo';
     const c = costoArtefacto(n);
     if ((u.recursos.monedas || 0) < c.monedas) return 'Faltan monedas';
-    if ((u.recursos.materialAscenso || 0) < c.material) return 'Falta material de ascenso';
+    if ((u.recursos.diamantesArtefacto || 0) < c.diamantes) return 'Faltan diamantes de artefacto';
     return '';
 }
 export function mejorarArtefacto(u, id) {
     const n = u.artefactos?.[id] || 0, c = costoArtefacto(n);
-    return { ...u, recursos: { ...u.recursos, monedas: u.recursos.monedas - c.monedas, materialAscenso: u.recursos.materialAscenso - c.material }, artefactos: { ...u.artefactos, [id]: n + 1 } };
+    return { ...u, recursos: { ...u.recursos, monedas: u.recursos.monedas - c.monedas, diamantesArtefacto: u.recursos.diamantesArtefacto - c.diamantes }, artefactos: { ...u.artefactos, [id]: n + 1 } };
 }
 
 // ---------------------------------------------------------------- Equipo (nivel 8, a todo el equipo)

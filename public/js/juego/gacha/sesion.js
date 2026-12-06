@@ -6,6 +6,7 @@ import { crearServidor } from './servidor.js';
 import { decidirSync, poderJugador, normalizarUsuario, diaDe } from './reglas.js';
 import { aplicarSobre } from './economia.js';
 import { fechasParaBajar, mezclarPerfiles } from './social.js';
+import { aplicarRegalo } from './regalos.js';
 
 // pendiente = hay un evento importante por subir; sucio = hay cambios en el teléfono que la nube no tiene
 const LOCALES = ['usuario', 'token', 'llave', 'pendiente', 'sucio', 'rechazo', 'perfiles', 'ultimaDescarga', 'intentoResumen', 'club'];
@@ -212,6 +213,20 @@ export function crearSesion(urlBase) {
          * Abre un sobre en el Worker (fase 4: el sorteo y la garantía son del servidor). Regresa
          * { ok, recibio: [{ id, rareza, cantidad }] } o el error del servidor.
          */
+        /** Regalos del administrador sin cobrar (sin internet, lista vacía). */
+        async buzon() {
+            const r = await conToken((tk) => servidor.buzon(tk));
+            return r.ok && Array.isArray(r.datos?.regalos) ? r.datos.regalos : [];
+        },
+
+        /** Cobra un regalo: el Worker lo marca y se suma a la cuenta (sin topes por día). */
+        async cobrarRegalo(id) {
+            const r = await conToken((tk) => servidor.cobrarRegalo(tk, id));
+            if (!r.ok) return r;
+            await this.guardarLocal(aplicarRegalo(usuario, r.datos.recursos), { evento: true });
+            return { ok: true, recursos: r.datos.recursos };
+        },
+
         async abrirSobre(tipo) {
             const r = await conToken((tk) => servidor.abrirSobre(tk, tipo, usuario.recursos.diamantes || 0));
             if (!r.ok) return r;

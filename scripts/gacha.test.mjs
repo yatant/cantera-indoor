@@ -29,9 +29,8 @@ const conEquipo = () => ponerEquipoInicial(nuevoUsuario('u1', 'ABCDE12345', T0),
 
 // ---------------- Categorías y niveles
 
-test('categorías: C a SP activas, SS y SSS a futuro; el nivel máximo lo pone la categoría', () => {
-    assert.deepEqual(CATEGORIAS.filter(c => c.activa).map(c => c.id), ['C', 'B', 'A', 'S', 'SR', 'SSR', 'UR', 'SP']);
-    assert.deepEqual(CATEGORIAS.filter(c => !c.activa).map(c => c.id), ['SS', 'SSS']);
+test('categorías: C a SSS activas (SP, SS y SSS solo con base UR); el nivel máximo lo pone la categoría', () => {
+    assert.deepEqual(CATEGORIAS.filter(c => c.activa).map(c => c.id), ['C', 'B', 'A', 'S', 'SR', 'SSR', 'UR', 'SP', 'SS', 'SSS']);
     assert.equal(nivelMaximoDe('C'), 20);
     assert.equal(nivelMaximoDe('SP'), 90);
     assert.equal(Math.round(70 * CATEGORIAS.find(c => c.id === 'SP').multiplicador), 196);   // ejemplo del Excel
@@ -185,8 +184,9 @@ test('validar sync: rechaza lo imposible', () => {
         [{ ...previo, xpCuenta: 300 }, /no cuadra/],
         [{ ...previo, xpCuenta: XP_CUENTA[20], nivelCuenta: 20 }, /demasiados niveles/],
         [{ ...previo, jugadores: { ...previo.jugadores, a: { ...previo.jugadores.a, nivel: 21 } } }, /arriba de su máximo/],
-        [{ ...previo, jugadores: { ...previo.jugadores, a: { ...previo.jugadores.a, categoria: 'SS' } } }, /Categoría inválida/],
-        [{ ...previo, jugadores: { ...previo.jugadores, a: { ...previo.jugadores.a, categoria: 'SP' } } }, /Ascenso antes de tiempo/],
+        [{ ...previo, jugadores: { ...previo.jugadores, a: { ...previo.jugadores.a, categoria: 'SS' } } }, /base C no llega a SS/],
+        [{ ...previo, jugadores: { ...previo.jugadores, a: { ...previo.jugadores.a, categoria: 'B' } } }, /Ascenso antes de tiempo/],
+        [{ ...previo, jugadores: { ...previo.jugadores, a: { ...previo.jugadores.a, categoria: 'XX' } } }, /Categoría inválida/],
         [{ ...previo, jugadores: { ...previo.jugadores, nuevo: nuevoJugador() } }, /reclutar/],
         [{ ...previo, jugadores: { ...previo.jugadores, a: { ...previo.jugadores.a, estrellas: 2 } } }, /Estrellas antes de tiempo/],
         [{ ...previo, progreso: { ...previo.progreso, torrePiso: 1 } }, /Torre antes de tiempo/],
@@ -1089,9 +1089,11 @@ import { limpiarJugadorCatalogo } from '../gacha-worker/src/admin.js';
 const EVENTO = { id: 'navidad', nombre: 'Navidad MVP', jugador: 'a', categoria: 'SS', poderes: ['tormenta', 'remate_dorado'], inicio: T0, fin: T0 + 7 * DIA_MS };
 
 test('MVP: poderes por categoría, cada vez más rotos, y validación del evento', () => {
-    assert.deepEqual(poderesDe('SP'), ['remate_dorado', 'muro_mvp']);
-    assert.equal(poderesDe('SS').length, 4);
+    assert.equal(LISTA_PODERES_MVP.length, 30);
+    assert.deepEqual([poderesDe('SP').length, poderesDe('SS').length, poderesDe('SSS').length], [10, 20, 30]);
     assert.deepEqual(poderesDe('SSS'), LISTA_PODERES_MVP);
+    // En orden de menos a más rotos: primero los 10 de SP, luego SS y al final SSS
+    assert.deepEqual(LISTA_PODERES_MVP.map(p => PODERES_MVP[p].desde), [...Array(10).fill('SP'), ...Array(10).fill('SS'), ...Array(10).fill('SSS')]);
     assert.deepEqual([MVP.SP, MVP.SS, MVP.SSS].map(m => m.maxPoderes), [1, 2, 3]);
     assert.ok(MVP.SP.porNivel < MVP.SS.porNivel && MVP.SS.porNivel < MVP.SSS.porNivel);
     assert.equal(poderEnTurno({ poderes: ['a', 'b'] }, 0), 'a');
@@ -1100,6 +1102,7 @@ test('MVP: poderes por categoría, cada vez más rotos, y validación del evento
     assert.equal(validarEventoMvp(EVENTO, ids).ok, true);
     assert.equal(validarEventoMvp({ ...EVENTO, jugador: 'zz' }, ids).ok, false);
     assert.equal(validarEventoMvp({ ...EVENTO, categoria: 'SP' }, ids).ok, false);              // SP: 1 poder y sin tormenta
+    assert.equal(validarEventoMvp({ ...EVENTO, categoria: 'SP', poderes: ['iman'] }, ids).ok, true);
     assert.equal(validarEventoMvp({ ...EVENTO, poderes: ['modo_dios'] }, ids).ok, false);        // modo dios es solo SSS
     assert.equal(validarEventoMvp({ ...EVENTO, categoria: 'SSS', poderes: ['modo_dios', 'agujero_negro', 'tormenta'] }, ids).ok, true);
     assert.equal(validarEventoMvp({ ...EVENTO, fin: T0 }, ids).ok, false);
@@ -1169,6 +1172,28 @@ test('MVP en el partido: su súper es el poder MVP y lo turna', () => {
     assert.ok(p.jugadores.filter(o => o.eq === 1).every(o => o.ef.silencio > 0 || o.ef.invencible > 0));
 });
 
+test('MVP: los 30 poderes funcionan en el partido (con y sin balón) y hacen algo', () => {
+    const EFECTOS = new Set(['malo', 'tumbar', 'bueno', 'super', 'robar', 'arco', 'meteoro', 'energia', 'furia', 'quitarFuria', 'quitarEnergia', 'limpiar', 'curar']);
+    for (const poder of LISTA_PODERES_MVP) {
+        const d = PODERES_MVP[poder];
+        assert.ok(d.efectos.length && d.efectos.every(e => EFECTOS.has(e.t)), poder);
+        for (const conBalon of [true, false]) {
+            const eq = equipoPrueba('A');
+            eq[1] = { ...eq[1], mvp: { categoria: 'SSS', poderes: [poder] } };
+            const p = crearPartido({ miEquipo: eq, rival: { jugadores: equipoPrueba('B') }, nivel: 1, semilla: 7, gacha: { energiaInicial: 3, nivelCuenta: 50 } });
+            for (let i = 0; i < 300; i++) paso(p, 1 / 120, {}, {});
+            const j = p.jugadores.find(x => x.eq === 0 && x.mvp);
+            const rival = p.jugadores.find(x => x.eq === 1 && x.rol !== 'portero');
+            if (conBalon) { p.balon.dueno = j.i; } else { p.balon.dueno = rival.i; rival.x = j.x + 1; rival.y = j.y; }
+            j.furia = 100; p.super[0].t = 0;
+            assert.equal(activarSuper(p, j), true, poder);
+            assert.equal(p.eventos.filter(e => e.tipo === 'super').at(-1).mvp, poder);
+            assert.equal(j.furia, 0);
+            for (let i = 0; i < 240; i++) paso(p, 1 / 120, {}, {});   // sigue el partido sin romperse
+        }
+    }
+});
+
 test('admin: catálogo en Cloudflare (lotes, nuevos y todos), eventos MVP y el juego lo baja sin token', async () => {
     const { pedir, reloj, repo } = await adminWorker();
     const yo = { token: (await pedir('POST', '/admin/entrar', { usuario: 'yatant', password: 'clave-de-prueba' })).datos.token };
@@ -1212,4 +1237,246 @@ test('admin: catálogo en Cloudflare (lotes, nuevos y todos), eventos MVP y el j
     assert.equal((await pedir('POST', '/admin/evento/navidad/terminar', null, yo)).status, 200);
     const reg = (await pedir('GET', '/admin/registro', null, yo)).datos.registro.map(x => x.accion);
     assert.ok(reg.includes('crear evento MVP') && reg.includes('terminar evento MVP') && reg.includes('catálogo: nuevos'));
+});
+
+// ---------------- Regalos del administrador (buzón)
+
+import { limpiarRegalo, sumarRegalos, aplicarRegalo, textoRegalo, TOPE_REGALO } from '../public/js/juego/gacha/regalos.js';
+
+test('regalos: limpiar lo que manda el administrador, sumar y aplicar', () => {
+    assert.deepEqual(limpiarRegalo({ recursos: { monedas: 5000, diamantes: 0 }, mensaje: '  hola  ' }), { ok: true, recursos: { monedas: 5000 }, mensaje: 'hola' });
+    assert.equal(limpiarRegalo({ recursos: {} }).ok, false);
+    assert.equal(limpiarRegalo({ recursos: { oro: 5 } }).ok, false);
+    assert.equal(limpiarRegalo({ recursos: { monedas: -5 } }).ok, false);
+    assert.equal(limpiarRegalo({ recursos: { monedas: 1.5 } }).ok, false);
+    assert.equal(limpiarRegalo({ recursos: { diamantes: TOPE_REGALO.diamantes + 1 } }).ok, false);
+    assert.deepEqual(sumarRegalos([{ recursos: { monedas: 10 } }, { recursos: { monedas: 5, diamantes: 2 } }]), { monedas: 15, diamantes: 2 });
+    const u = aplicarRegalo(conEquipo(), { monedas: 100, libroHabilidad: 3 });
+    assert.equal(u.recursos.monedas, conEquipo().recursos.monedas + 100);
+    assert.equal(u.recursos.libroHabilidad, 3);
+    assert.equal(textoRegalo({ monedas: 5000, diamantes: 100 }), '5,000 monedas · 100 diamantes');
+});
+
+test('regalos: el administrador regala, el jugador cobra una vez y el sync lo deja pasar sin topes', async () => {
+    const { pedir, reloj, repo } = await adminWorker();
+    const yo = { token: (await pedir('POST', '/admin/entrar', { usuario: 'yatant', password: 'clave-de-prueba' })).datos.token };
+    const c = await pedir('POST', '/cuenta/crear');
+    const tk = { token: c.datos.token }, uid = c.datos.uid;
+    // Primera subida con su equipo (para tener una versión base)
+    let datos = ponerEquipoInicial(normalizarUsuario(c.datos.datos, reloj.t), IDS);
+    assert.equal((await pedir('POST', '/sync', { version: 1, datos }, tk)).status, 200);
+    // Regalo enorme: más que cualquier tope del día
+    assert.equal((await pedir('POST', `/admin/usuario/${uid}/regalo`, { recursos: { monedas: -1 } }, yo)).status, 400);
+    assert.equal((await pedir('POST', `/admin/usuario/${uid}/regalo`, { recursos: { monedas: 1000000, diamantes: 50000 }, mensaje: 'Gracias' }, yo)).status, 200);
+    assert.equal((await pedir('POST', `/admin/usuario/${uid}/regalo`, { recursos: { monedas: 1 } })).status, 401);
+    const b = await pedir('GET', '/buzon', null, tk);
+    assert.equal(b.datos.regalos.length, 1);
+    assert.equal(b.datos.regalos[0].mensaje, 'Gracias');
+    // Sin cobrarlo, subir esos recursos es trampa
+    reloj.t += 3 * 3600e3;
+    const conRegalo = aplicarRegalo(datos, { monedas: 1000000, diamantes: 50000 });
+    assert.equal((await pedir('POST', '/sync', { version: 2, datos: conRegalo }, tk)).status, 422);
+    // Cobrado: entra una sola vez
+    const id = b.datos.regalos[0].id;
+    assert.deepEqual((await pedir('POST', '/buzon/cobrar', { id }, tk)).datos.recursos, { monedas: 1000000, diamantes: 50000 });
+    assert.equal((await pedir('POST', '/buzon/cobrar', { id }, tk)).status, 404);
+    assert.equal((await pedir('GET', '/buzon', null, tk)).datos.regalos.length, 0);
+    assert.equal((await pedir('POST', '/sync', { version: 2, datos: conRegalo }, tk)).status, 200);
+    // Ya sincronizado, no se puede volver a usar el mismo permiso
+    reloj.t += 3 * 3600e3;
+    const doble = aplicarRegalo(conRegalo, { monedas: 1000000 });
+    assert.equal((await pedir('POST', '/sync', { version: 3, datos: doble }, tk)).status, 422);
+    // Otro jugador no puede cobrar un regalo ajeno; el admin ve el regalo como cobrado y queda en el registro
+    await pedir('POST', `/admin/usuario/${uid}/regalo`, { recursos: { libroHabilidad: 5 } }, yo);
+    const otro = await pedir('POST', '/cuenta/crear');
+    const ajeno = repo.regalos.at(-1).id;
+    assert.equal((await pedir('POST', '/buzon/cobrar', { id: ajeno }, { token: otro.datos.token })).status, 404);
+    const det = await pedir('GET', `/admin/usuario/${uid}`, null, yo);
+    assert.deepEqual(det.datos.regalos.map(g => !!g.cobrado), [false, true]);
+    assert.ok((await pedir('GET', '/admin/registro', null, yo)).datos.registro.some(r => r.accion === 'regalo' && r.detalle.includes('1,000,000 monedas')));
+});
+
+// ---------------- Regalo diario, base del jugador, fragmentos globales y artefacto con diamantes
+
+import { regaloDiarioPendiente, cobrarRegaloDiario } from '../public/js/juego/gacha/regalos.js';
+import { REGALO_DIARIO, RECURSOS, TOPES_RECURSOS_DIA } from '../public/js/juego/gacha/reglas.js';
+import { topeDeBase, dentroDeBase, aceptaGlobales, motivoGlobales, usarGlobales, ASCENSOS as ASC } from '../public/js/juego/gacha/progreso.js';
+import { costoArtefacto, motivoArtefacto, mejorarArtefacto, NIVEL_MAX_ARTEFACTO, articuloVigente, TIENDAS as TIENDAS2, comprar as comprar2 } from '../public/js/juego/gacha/economia.js';
+import { probMvpLeyenda } from '../public/js/juego/gacha/mvp.js';
+
+test('regalo diario: 10,000 monedas y 3,000 diamantes una vez por día y el Worker lo deja pasar', () => {
+    const u = enNivel(5);
+    assert.ok(regaloDiarioPendiente(u, T0));
+    assert.equal(regaloDiarioPendiente(nuevoUsuario('x', 'ABCDE12345', T0), T0), false);   // sin equipo todavía no
+    const n = cobrarRegaloDiario(u, T0);
+    assert.equal(n.recursos.monedas - u.recursos.monedas, REGALO_DIARIO.monedas);
+    assert.equal(n.recursos.diamantes - u.recursos.diamantes, REGALO_DIARIO.diamantes);
+    assert.equal(cobrarRegaloDiario(n, T0 + 3600e3), n);                  // mismo día: nada
+    assert.equal(regaloDiarioPendiente(n, T0 + DIA_MS), true);            // al otro día sí
+    // Validación: pasa aunque sea más que el tope de diamantes del día; dos el mismo día no
+    assert.ok(validarSync(u, n, { ahora: T0, referencia: T0 }).ok);
+    const doble = { ...cobrarRegaloDiario({ ...n, progreso: { ...n.progreso, regaloDiario: 'x' } }, T0) };
+    assert.match(validarSync(u, doble, { ahora: T0, referencia: T0 }).motivo, /regalos diarios/);
+    assert.match(validarSync(n, u, { ahora: T0, referencia: T0 }).motivo, /no pueden bajar/);
+});
+
+test('base del jugador: C a SSR llegan hasta UR con artefacto; UR llega hasta SSS', () => {
+    assert.equal(topeDeBase('C'), 'UR');
+    assert.equal(topeDeBase('SSR'), 'UR');
+    assert.equal(topeDeBase('UR'), 'SSS');
+    assert.equal(topeDeBase(undefined), 'UR');
+    assert.ok(dentroDeBase('UR', 'C') && !dentroDeBase('SP', 'SSR') && dentroDeBase('SSS', 'UR'));
+    // El ascenso a SP lo frena la base; a SS/SSS piden artefacto 15 y 20
+    let u = enNivel(40);
+    u = con(u, 'a', { categoria: 'UR', nivel: 80, estrellas: 7, fragmentos: 999 });
+    u = { ...u, recursos: { ...u.recursos, monedas: 1e7, materialAscenso: 999 }, artefactos: { copa: 10 } };
+    assert.match(motivoAscenso(u, 'a', 'SR'), /Base SR: llega hasta UR/);
+    assert.equal(motivoAscenso(u, 'a', 'UR'), '');
+    assert.deepEqual([ASC.SS.artefacto, ASC.SSS.artefacto], [15, 20]);
+    assert.match(motivoAscenso(con(u, 'a', { categoria: 'SP', nivel: 90 }), 'a', 'UR'), /artefacto nivel 15/);
+    // 7★ SSS llega a nivel 110
+    assert.equal(nivelMaximoJugador({ categoria: 'SSS', estrellas: 7 }), 110);
+    assert.equal(nivelMaximoJugador({ categoria: 'SS', estrellas: 7 }), 100);
+    // El Worker revisa la base que le pasa el catálogo
+    const previo = con(enNivel(40), 'a', { categoria: 'UR', nivel: 80, estrellas: 7 });
+    const sp = con(previo, 'a', { categoria: 'SP' });
+    assert.match(validarSync(previo, sp, { ahora: T0, referencia: T0 }).motivo, /base C no llega a SP/);
+    assert.ok(validarSync(previo, sp, { ahora: T0, referencia: T0, bases: new Map([['a', 'UR']]) }).ok);
+    // Si la base baja después, el que ya estaba arriba lo conserva
+    assert.ok(validarSync(sp, sp, { ahora: T0, referencia: T0 }).ok);
+});
+
+test('fragmentos globales: sirven para base C a SSR (no UR ni MVP) y tienen tope por día', () => {
+    assert.ok(RECURSOS.includes('fragmentosGlobales') && RECURSOS.includes('diamantesArtefacto'));
+    let u = enNivel(5);
+    u = { ...u, recursos: { ...u.recursos, fragmentosGlobales: 12 } };
+    assert.ok(aceptaGlobales(u.jugadores.a, 'SSR'));
+    assert.equal(aceptaGlobales(u.jugadores.a, 'UR'), false);
+    assert.equal(aceptaGlobales({ ...u.jugadores.a, mvp: 'SP' }, 'C'), false);
+    assert.equal(motivoGlobales(u, 'a', 'C', 10), '');
+    assert.match(motivoGlobales(u, 'a', 'C', 13), /Faltan/);
+    assert.match(motivoGlobales(u, 'a', 'UR', 1), /base C a SSR/);
+    const n = usarGlobales(u, 'a', 10);
+    assert.deepEqual([n.recursos.fragmentosGlobales, n.jugadores.a.fragmentos], [2, 10]);
+    const base = enNivel(5);
+    const mucho = { ...base, recursos: { ...base.recursos, fragmentosGlobales: TOPES_RECURSOS_DIA.fragmentosGlobales + 1 } };
+    assert.match(validarSync(base, mucho, { ahora: T0, referencia: T0 }).motivo, /fragmentosGlobales/);
+    // Las tiendas los venden
+    assert.ok(TIENDAS2.general.articulos.some(a => a.da.fragmentosGlobales));
+});
+
+test('artefacto: nivel 20, cada nivel pide más diamantes de artefacto', () => {
+    assert.equal(NIVEL_MAX_ARTEFACTO, 20);
+    for (let n = 1; n < 20; n++) assert.ok(costoArtefacto(n).diamantes > costoArtefacto(n - 1).diamantes, `nivel ${n}`);
+    let u = enNivel(25);
+    u = { ...u, recursos: { ...u.recursos, monedas: 1e6, diamantesArtefacto: 10 } };
+    assert.match(motivoArtefacto(u, 'copa'), /diamantes de artefacto/);
+    u = { ...u, recursos: { ...u.recursos, diamantesArtefacto: 1000 } };
+    assert.equal(motivoArtefacto(u, 'copa'), '');
+    const n = mejorarArtefacto(u, 'copa');
+    assert.deepEqual([n.artefactos.copa, n.recursos.diamantesArtefacto], [1, 1000 - costoArtefacto(0).diamantes]);
+    assert.equal(motivoArtefacto({ ...u, artefactos: { copa: 20 } }, 'copa'), 'Nivel máximo');
+    assert.ok(validarSync(enNivel(25), { ...enNivel(25), artefactos: { copa: 20 } }, { ahora: T0, referencia: T0 }).ok);
+    assert.equal(validarSync(enNivel(25), { ...enNivel(25), artefactos: { copa: 21 } }, { ahora: T0, referencia: T0 }).ok, false);
+});
+
+test('fragmentos MVP: SP, SS y SSS cada vez más difíciles y caros', () => {
+    assert.ok(MVP.SP.reclutar < MVP.SS.reclutar && MVP.SS.reclutar < MVP.SSS.reclutar);
+    assert.ok(probMvpLeyenda('SP') > probMvpLeyenda('SS') && probMvpLeyenda('SS') > probMvpLeyenda('SSS'));
+    assert.equal(probMvpLeyenda(null), 0);
+    const art = TIENDAS2.eventos.articulos.find(a => a.id === 'frag_evento');
+    const u = { ...enNivel(14), recursos: { ...enNivel(14).recursos, fichasEvento: 10000 } };
+    const sp = articuloVigente(u, 'eventos', art, T0, 'SP'), sss = articuloVigente(u, 'eventos', art, T0, 'SSS');
+    assert.ok(sss.precio > sp.precio && sss.da.fragmentos < sp.da.fragmentos);
+    // Cada compra sube el precio
+    const r = comprar2(u, 'eventos', art, T0, { elegir: () => 'a', mvpCategoria: 'SS' });
+    assert.equal(r.usuario.recursos.fichasEvento, 10000 - articuloVigente(u, 'eventos', art, T0, 'SS').precio);
+    assert.ok(articuloVigente(r.usuario, 'eventos', art, T0, 'SS').precio > articuloVigente(u, 'eventos', art, T0, 'SS').precio);
+    assert.equal(articuloVigente(u, 'eventos', art, T0, null), art);       // sin evento, igual que antes
+});
+
+test('admin: base de un jugador del catálogo; el juego la baja y «Guardar todos» no la borra', async () => {
+    const { pedir, reloj } = await adminWorker();
+    const yo = { token: (await pedir('POST', '/admin/entrar', { usuario: 'yatant', password: 'clave-de-prueba' })).datos.token };
+    const cat = armarCatalogo(calcularEstadisticas(Array.from({ length: 3 }, (_, i) => ({ id: `j${i}`, nombre: `Jugador ${i}`, partidos: 10 }))));
+    await pedir('POST', '/admin/catalogo', { jugadores: cat, modo: 'nuevos' }, yo);
+    assert.equal((await pedir('POST', '/admin/catalogo/base', { id: 'j1', base: 'UR' })).status, 401);
+    assert.equal((await pedir('POST', '/admin/catalogo/base', { id: 'j1', base: 'SSS' }, yo)).status, 400);
+    assert.equal((await pedir('POST', '/admin/catalogo/base', { id: 'nadie', base: 'UR' }, yo)).status, 404);
+    const v0 = (await pedir('GET', '/catalogo/version')).datos.version;
+    reloj.t += 1000;
+    assert.equal((await pedir('POST', '/admin/catalogo/base', { id: 'j1', base: 'UR' }, yo)).status, 200);
+    reloj.t += 1000;
+    await pedir('POST', '/admin/catalogo', { jugadores: cat, modo: 'todos' }, yo);
+    const v = (await pedir('GET', '/catalogo/version')).datos.version;
+    assert.ok(v > v0);
+    const c = (await pedir('GET', `/catalogo?v=${v}`)).datos.jugadores;
+    assert.deepEqual(c.map(j => j.base), ['C', 'UR', 'C']);
+    assert.deepEqual((await pedir('GET', '/admin/catalogo', null, yo)).datos.jugadores.map(j => j.base), ['C', 'UR', 'C']);
+    assert.ok((await pedir('GET', '/admin/registro', null, yo)).datos.registro.some(r => r.accion === 'base de jugador'));
+});
+
+// ---------------- Partido por turnos en la cancha completa
+
+import { crearPartidoTurnos, simular as simularTurnos, resultadoTurnos, accionesDisponibles, jugar, elegirDefensa, posiciones, CANCHA as CANCHA_T, TURNOS as TURNOS_T } from '../public/js/juego/gacha/turnos.js';
+
+const jugT = (id, t, extra = {}) => ({ id, nombre: id, tiro: t, velocidad: 60, pase: 65, defensa: 60, control: 60, porteria: 55, super: 'turbo', ...extra });
+const equipoT = (p, t) => [jugT(`${p}0`, 40, { porteria: 75 }), ...[1, 2, 3, 4, 5].map(i => jugT(`${p}${i}`, t))];
+
+test('turnos: cada equipo en su mitad y el portero en su área', () => {
+    for (const eq of [0, 1]) {
+        const ps = posiciones(6, '2-1-2', eq);
+        assert.equal(ps.length, 6);
+        for (const q of ps) assert.ok(eq === 0 ? q.x < CANCHA_T.mitad : q.x > CANCHA_T.mitad);
+        assert.ok(eq === 0 ? ps[0].x < 3 : ps[0].x > CANCHA_T.largo - 3);
+    }
+    assert.equal(posiciones(4, '2-1-2', 0).length, 4);   // arena de 4
+});
+
+test('turnos: defensa, pase, tope de 3 pases, tiro y el balón cambia de lado', () => {
+    const p = crearPartidoTurnos({ mios: equipoT('a', 70), rivales: equipoT('b', 70), semilla: 7, nivelCuenta: 1 });
+    assert.equal(accionesDisponibles(p).length, 0);              // primero defiende el rival
+    elegirDefensa(p, 'presion');
+    const acc = accionesDisponibles(p);
+    assert.ok(acc.some(a => a.tipo === 'tiro' && !a.motivo));
+    assert.match(acc.find(a => a.tipo === 'jugada' && a.k === 2).motivo, /nivel 3/);   // jugada 3 cerrada en nivel 1
+    assert.match(acc.find(a => a.tipo === 'super').motivo, /Furia/);
+    assert.equal(jugar(p, { tipo: 'super' }), null);
+    // Pases seguidos hasta el tope (si uno se corta, el balón ya es del rival)
+    let pases = 0;
+    while (p.eq === 0 && pases < TURNOS_T.pasesMaximos) {
+        const destino = accionesDisponibles(p).find(a => a.tipo === 'pase' && !a.motivo);
+        const e = jugar(p, destino);
+        pases++;
+        if (e.resultado === 'cortado') break;
+    }
+    if (p.eq === 0) {
+        assert.ok(accionesDisponibles(p).filter(a => a.tipo === 'pase').every(a => a.motivo));
+        const e = jugar(p, { tipo: 'tiro' });
+        assert.ok(['gol', 'atajada', 'bloqueado', 'fuera'].includes(e.resultado));
+    }
+    assert.equal(p.eq, 1);
+    assert.equal(p.posesiones[0], 1);
+    assert.ok(p.defensaPendiente);
+});
+
+test('turnos: el partido termina con ganador, con premios para el torneo y es igual con la misma semilla', () => {
+    const r1 = resultadoTurnos(simularTurnos(crearPartidoTurnos({ mios: equipoT('a', 70), rivales: equipoT('b', 70), semilla: 42 })));
+    const r2 = resultadoTurnos(simularTurnos(crearPartidoTurnos({ mios: equipoT('a', 70), rivales: equipoT('b', 70), semilla: 42 })));
+    assert.deepEqual(r1, r2);
+    assert.equal(r1.turnos, true);
+    assert.equal(r1.resultado.empate, false);
+    assert.notEqual(r1.goles[0], r1.goles[1]);
+    assert.equal(Object.values(r1.golesPor).reduce((a, b) => a + b, 0), r1.goles[0]);   // solo tus goleadores
+    assert.ok(Object.keys(r1.golesPor).every(id => id.startsWith('a')));
+    // Muchas partidas: siempre terminan; el más fuerte gana más y hay pocos goles por partido
+    let gana = 0, goles = 0;
+    for (let s = 1; s <= 150; s++) {
+        const p = simularTurnos(crearPartidoTurnos({ mios: equipoT('a', 85), rivales: equipoT('b', 60), semilla: s }));
+        assert.ok(p.fin);
+        if (p.ganador === 0) gana++;
+        goles += p.goles[0] + p.goles[1];
+    }
+    assert.ok(gana / 150 > 0.6, `ganó ${gana}`);
+    assert.ok(goles / 150 < 8, `goles ${goles / 150}`);
 });

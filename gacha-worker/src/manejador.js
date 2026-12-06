@@ -21,6 +21,8 @@
 //   POST /club/jefe/cobrar      (token) → bono si el club derrotó al jefe de la semana
 //   GET  /club/guerra           (token) → { rival, puntos, puntosRival, semana }
 //   POST /club/guerra           (token) { gano } → máx. 3 al día: { puntos, premio }
+//   GET  /buzon                 (token) → { regalos: [{ id, recursos, mensaje, creado }] } regalos del administrador sin cobrar
+//   POST /buzon/cobrar          (token) { id } → { id, recursos } (una sola vez; el /sync deja pasar lo cobrado)
 //   El Cron Trigger (index.js → armarResumen) junta 1 vez al día los perfiles públicos que cambiaron.
 import {
     nuevoUsuario, generarLlave, limpiarLlave, llaveValida, validarSync, perfilPublico, ESPERA_SYNC_MS, HORA_MS, TAMANO_MAXIMO,
@@ -33,7 +35,8 @@ import {
     PREMIO_JEFE_DERROTADO, GUERRA, guerraDe, rivalGuerra, premioGuerra, semanaDe,
 } from '../../public/js/juego/gacha/social.js';
 import { desbloqueado, textoCandado } from '../../public/js/juego/gacha/progreso.js';
-import { jugadorMvp, mvpActivo, PREFIJO_MVP, PROB_MVP_LEYENDA } from '../../public/js/juego/gacha/mvp.js';
+import { jugadorMvp, mvpActivo, PREFIJO_MVP, probMvpLeyenda } from '../../public/js/juego/gacha/mvp.js';
+import { sumarRegalos } from '../../public/js/juego/gacha/regalos.js';
 
 /**
  * Cron diario (regla 18): junta en resumenes(fecha) los perfiles públicos que cambiaron desde la corrida
@@ -55,11 +58,15 @@ export async function armarResumen(repo, ahora) {
  * es su jugador original con id mvp-<evento>). `version` cambia cada vez que el administrador sube o edita.
  */
 export async function catalogoPublico(repo) {
-    const [jugadores, eventos, meta] = await Promise.all([repo.leerCatalogo(), repo.listarEventosMvp(), repo.leerMeta('catalogo')]);
+    const [lista, eventos, meta, bases] = await Promise.all([repo.leerCatalogo(), repo.listarEventosMvp(), repo.leerMeta('catalogo'), repo.leerMeta('bases')]);
+    // Categoría base de cada jugador (la pone el administrador; se guarda aparte para que «Guardar todos» no la borre)
+    const jugadores = lista.map(j => ({ ...j, base: bases?.mapa?.[j.id] || 'C' }));
     const porId = new Map(jugadores.map(j => [j.id, j]));
     const mvps = eventos.filter(e => porId.has(e.jugador)).map(e => jugadorMvp(porId.get(e.jugador), e));
     return { version: meta?.version || 0, jugadores, mvps };
 }
+/** id del jugador → su categoría base (sin base = C), para validar el /sync. */
+export const mapaBases = (meta) => new Map(Object.entries(meta?.mapa || {}));
 /** id del MVP → su categoría, para validar el /sync. */
 export const mapaMvps = (eventos) => new Map(eventos.map(e => [`${PREFIJO_MVP}${e.id}`, e.categoria]));
 
@@ -199,6 +206,15 @@ export function crearManejador({ repo, secreto, origenes, ahora = () => Date.now
 
             if (request.method === 'GET' && ruta === '/usuario') return json(respuestaUsuario(fila));
 
+            // Buzón: regalos del administrador
+            if (request.method === 'GET' && ruta === '/buzon') return json({ regalos: await repo.regalosPendientes(uid) });
+            if (request.method === 'POST' && ruta === '/buzon/cobrar') {
+                const { id } = await leerCuerpo();
+                if (!Number.isInteger(id)) return error(400, 'Regalo inválido');
+                const r = await repo.cobrarRegalo(uid, id, t);
+                return r ? json(r) : error(404, 'Ese regalo ya se cobró o no existe');
+            }
+
             const estadoSobres = async () => (await repo.obtenerSobres(uid)) || {
                 contador: Math.max(0, Math.floor(fila.datos.gacha?.contadorGarantia || 0)), gastado: Math.max(0, Math.floor(fila.datos.gacha?.gastado || 0)), gratisDia: null, abiertos: 0,
             };
@@ -219,7 +235,7 @@ export function crearManejador({ repo, secreto, origenes, ahora = () => Date.now
                 const r = sortearSobre(tipo, s.contador, () => aleatorio(1e9) / 1e9);
                 // Evento MVP corriendo: parte de las leyendas son fragmentos de su MVP
                 const eventoMvp = mvpActivo((await repo.listarEventosMvp()).map(e => ({ id: `${PREFIJO_MVP}${e.id}`, mvp: e })), t);
-                if (eventoMvp) for (const c of r.cartas) if (c.rareza === 'leyenda' && aleatorio(1000) < PROB_MVP_LEYENDA * 1000) c.mvp = eventoMvp.id;
+                if (eventoMvp) for (const c of r.cartas) if (c.rareza === 'leyenda' && aleatorio(1000) < probMvpLeyenda(eventoMvp.mvp.categoria) * 1000) c.mvp = eventoMvp.id;
                 const nuevo = { contador: r.contador, gastado: s.gastado + costo, gratisDia: tipo === 'gratis' ? hoy : s.gratisDia, abiertos: s.abiertos + SOBRES[tipo].cartas };
                 await repo.guardarSobres(uid, nuevo);
                 await repo.sumarIntento(`sobre:${uid}`, ventana);
@@ -342,12 +358,14 @@ export function crearManejador({ repo, secreto, origenes, ahora = () => Date.now
                     return error(429, 'Espera 2 horas entre subidas', { faltaMs: fila.ultimaSync + ESPERA_SYNC_MS - t });
                 }
                 if (cuerpo.version !== fila.version + 1) return error(409, 'Hay una versión más nueva en la nube', respuestaUsuario(fila));
-                const v = validarSync(fila.datos, cuerpo.datos, { ahora: t, referencia: fila.ultimaSync || fila.datos.creado || t, sobres: await repo.obtenerSobres(uid), club: await repo.clubDe(uid), mvps: mapaMvps(await repo.listarEventosMvp()) });
+                const cobrados = await repo.regalosSinSincronizar(uid);   // regalos del administrador ya cobrados en el teléfono
+                const v = validarSync(fila.datos, cuerpo.datos, { ahora: t, referencia: fila.ultimaSync || fila.datos.creado || t, sobres: await repo.obtenerSobres(uid), club: await repo.clubDe(uid), mvps: mapaMvps(await repo.listarEventosMvp()), regalos: sumarRegalos(cobrados), bases: mapaBases(await repo.leerMeta('bases')) });
                 if (!v.ok) return error(422, v.motivo);
                 const guardado = await repo.guardarSync({
                     uid, versionAnterior: fila.version, version: cuerpo.version, ahora: t, datos: v.datos, perfil: perfilPublico(v.datos, t),
                 });
                 if (!guardado) return error(409, 'Hay una versión más nueva en la nube', respuestaUsuario(await repo.obtenerUsuario(uid)));
+                await repo.marcarRegalosSincronizados(cobrados.map(r => r.id));
                 return json({ version: cuerpo.version, ultimaSync: t });
             }
 

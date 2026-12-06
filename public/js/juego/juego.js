@@ -8,6 +8,7 @@ import {
     RIVALES, dificultadDe, DIFICULTAD, mediaDe,
 } from './estadisticas.js';
 import { crearGacha } from './gacha/pantallas.js';
+import { iniciarPartidoTurnos } from './gacha/vistaTurnos.js';
 import { crearPartido } from './motor.js';
 import {
     puntuarPartido, totalTorneo, entraEnTop, lugarEnTop, limpiarNombreJugador, anotar,
@@ -188,7 +189,7 @@ function ir(pantalla) {
     if (pantalla === 'amigo') pintarAmigo();
     if (pantalla.startsWith('gacha')) gacha.alEntrar(pantalla);
     // Música en los menús; en el partido suena el público
-    if (pantalla === 'partido' || pantalla === 'penales') detenerMusica(); else iniciarMusica();
+    if (pantalla === 'partido' || pantalla === 'penales' || pantalla === 'gacha-turnos') detenerMusica(); else iniciarMusica();
 }
 
 document.addEventListener('click', (e) => {
@@ -638,6 +639,8 @@ let avance = null;
 function jugarPartido() {
     const t = estado.torneo;
     const rival = t.rivales[t.nivel - 1];
+    // Juego gacha: partido por turnos en la cancha completa (gacha/vistaTurnos.js); el torneo sigue igual
+    if (t.gacha && !t.gacha.duelo) return jugarTurnosGacha(t, rival);
     ir('partido');
     estado.resumenPartido = nuevoResumen();
     estado.partida = iniciarPartida({
@@ -660,6 +663,23 @@ function jugarPartido() {
     const guardarAvance = () => { const p = estado.partida?.partido; if (p) guardarTorneo(t, t.nivel, { tiempo: p.tiempo, goles: p.goles }); };
     guardarAvance();
     avance = setInterval(guardarAvance, 2000);
+}
+
+/** Partido del gacha por turnos: al terminar sigue el mismo camino del torneo (premios y resultado). */
+function jugarTurnosGacha(t, rival) {
+    ir('gacha-turnos');
+    estado.resumenPartido = nuevoResumen();
+    const semilla = semillaPartido(t);
+    estado.turnosGacha = iniciarPartidoTurnos({
+        $, esc, sonar, mios: t.equipo, rivales: rival.jugadores, nombreRival: rival.nombre, formacion: estado.formacion || '2-1-2',
+        semilla, energiaInicial: t.gacha.energiaInicial, nivelCuenta: t.gacha.nivelCuenta, nivel: t.nivel, colores: uniformesContra(t.nivel),
+        alTerminar: (partido) => {
+            estado.turnosGacha = null;
+            guardarTorneo(t, t.nivel, { tiempo: 999, goles: partido.goles });
+            cerrarPartido(partido, false);
+        },
+        alAbandonar: () => { estado.turnosGacha = null; terminarTorneo(false, true); },
+    });
 }
 
 function pausar(desdeRed = false) {
@@ -831,7 +851,7 @@ function mostrarResultado(p, partido, ganoPenales) {
     }).join('') || '<li><span>Sin acciones con puntos</span><b>0</b></li>';
     $('res-total').textContent = fmt(p.total);
     $('res-acumulado').textContent = fmt(totalTorneo(t.partidos, false));
-    pintarResumenPartido($('res-resumen'), partido, ['Tú', rival.nombre]);
+    pintarResumenPartido($('res-resumen'), partido, ['Tú', rival.nombre], !!partido.turnos);
     $('res-gacha').hidden = !p.premiosGacha;
     $('res-gacha').innerHTML = p.premiosGacha || '';
     const sigue = p.gano && t.nivel < NIVELES && !t.gacha?.unico;

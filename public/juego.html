@@ -367,6 +367,26 @@
   </div>
 </section>
 
+<!-- ====================== PARTIDO POR TURNOS (solo gacha) ====================== -->
+<section id="p-gacha-turnos" class="pantalla gacha-turnos">
+  <header class="gt-hud">
+    <span class="gt-eq mio"><b>Tú</b><span class="gt-goles" id="gt-goles-mio">0</span></span>
+    <span class="gt-centro"><b id="gt-posesion">Posesión 1</b><small id="gt-turno"></small></span>
+    <span class="gt-eq suyo"><span class="gt-goles" id="gt-goles-suyo">0</span><b id="gt-nombre-rival">Rival</b></span>
+  </header>
+  <div class="gt-cancha-caja"><canvas id="gt-cancha" aria-label="Cancha completa: tu equipo a la izquierda, el rival a la derecha"></canvas></div>
+  <p class="gt-narrador" id="gt-narrador" role="status" aria-live="polite"></p>
+  <div class="gt-barra">
+    <div class="gt-energia" id="gt-energia"></div>
+    <div class="gt-acciones" id="gt-acciones"></div>
+    <div class="gt-control">
+      <button class="btn chico" id="gt-auto" title="La máquina juega por ti"><i class="fa-solid fa-robot"></i> AUTO</button>
+      <button class="btn chico" id="gt-vel" title="Velocidad">x1</button>
+      <button class="btn chico fantasma" id="gt-salir"><i class="fa-solid fa-flag"></i> Salir</button>
+    </div>
+  </div>
+</section>
+
 <!-- =========================== PENALES =========================== -->
 <section id="p-penales" class="pantalla">
   <canvas id="canvas-penal"></canvas>

@@ -826,3 +826,35 @@ li.gacha-lesion span, li.gacha-lesion b { color: #fca5a5; }
 .gacha-mvp-evento b { font-size: 1.05rem; }
 .gacha-mvp-evento .gacha-ficha-avatar { flex: none; width: 64px; height: 64px; }
 @media (prefers-reduced-motion: reduce) { .gacha-cat.cat-SS, .gacha-cat.cat-SSS { animation: none; } }
+#gacha-confirmar-texto { white-space: pre-line; }
+
+/* ---------- Partido por turnos del gacha (cancha completa) ---------- */
+.gacha-turnos { gap: 6px; padding: 6px 10px calc(6px + env(safe-area-inset-bottom)); background: radial-gradient(circle at 50% 0, #14532d, #052e16 70%); color: #fff; }
+.gt-hud { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
+.gt-eq { display: flex; align-items: center; gap: 8px; font-weight: 800; text-transform: uppercase; letter-spacing: .03em; min-width: 0; }
+.gt-eq b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gt-eq.suyo { justify-content: flex-end; }
+.gt-goles { font: 900 1.7rem/1 system-ui; background: #0008; padding: 2px 10px; border-radius: 8px; }
+.gt-centro { display: grid; text-align: center; line-height: 1.15; }
+.gt-centro small { color: #bbf7d0; font-size: .8rem; }
+.gt-cancha-caja { flex: 1; min-height: 140px; position: relative; }
+.gt-cancha-caja canvas { position: absolute; inset: 0; display: block; border-radius: 10px; touch-action: manipulation; }
+.gt-narrador { margin: 0; min-height: 1.4em; text-align: center; font-size: .92rem; color: #ecfccb; }
+.gt-barra { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; }
+.gt-energia { font-weight: 800; color: #fde047; display: grid; line-height: 1.1; }
+.gt-energia small { color: #d1fae5; font-weight: 500; font-size: .72rem; }
+.gt-acciones { display: grid; gap: 6px; }
+.gt-fila { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.gt-btn { display: inline-grid; justify-items: center; gap: 1px; padding: 6px 10px; font-size: .85rem; line-height: 1.15; }
+.gt-btn small { font-size: .68rem; opacity: .85; font-weight: 500; }
+.gt-btn.gt-pase { background: #1e293bcc; }
+.gt-btn.gt-super { background: linear-gradient(180deg, #f43f5e, #9f1239); color: #fff; animation: gt-latido 1s infinite; }
+.gt-acciones > .btn { margin: 0 auto; }
+.gt-espera { margin: 0; text-align: center; color: #d1fae5; font-size: .85rem; }
+.gt-control { display: grid; gap: 4px; }
+.gt-control .activo { background: #facc15; color: #111; }
+@keyframes gt-latido { 50% { transform: scale(1.06); } }
+@media (orientation: portrait) {
+  .gt-barra { grid-template-columns: 1fr auto; }
+  .gt-acciones { grid-column: 1 / -1; grid-row: 2; }
+}

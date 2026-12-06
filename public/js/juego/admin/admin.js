@@ -4,6 +4,8 @@
 import { urlApi } from '../gacha/config.js';
 import { MVP, PODERES_MVP, LISTA_PODERES_MVP, poderesDe } from '../gacha/mvp.js';
 import { ESTILOS } from '../gacha/catalogo.js';
+import { NOMBRE_REGALO, TOPE_REGALO, textoRegalo } from '../gacha/regalos.js';
+import { BASES, topeDeBase } from '../gacha/progreso.js';
 
 const API = urlApi();
 const CLAVE_TOKEN = 'copaGachaAdmin';
@@ -142,6 +144,15 @@ async function verUsuario(uid) {
         <dt>Club</dt><dd>${u.club ? `${esc(u.club.nombre)} (${esc(u.club.id)})` : '—'}</dd>
         <dt>Sobres (servidor)</dt><dd>${u.sobres ? `${num(u.sobres.gastado)} diamantes gastados · garantía ${num(u.sobres.contador)}` : '—'}</dd>
       </dl>
+      <form class="ja-regalo" data-uid="${esc(u.uid)}">
+        <h3><i class="fa-solid fa-gift"></i> Regalar recursos</h3>
+        <p class="ja-sub">Le llega a su buzón y lo cobra la próxima vez que abra el gacha (no cuenta contra los topes por día).</p>
+        <div class="ja-regalo-campos">${Object.keys(NOMBRE_REGALO).map(k => `<label>${esc(NOMBRE_REGALO[k])}<input type="number" min="0" max="${TOPE_REGALO[k]}" step="1" name="${k}" placeholder="0" inputmode="numeric"></label>`).join('')}</div>
+        <label>Mensaje (opcional) <input name="mensaje" maxlength="140" placeholder="p. ej. ¡Gracias por jugar!"></label>
+        <button class="ja-btn primario" type="submit"><i class="fa-solid fa-paper-plane"></i> Enviar regalo</button>
+      </form>
+      <h3>Regalos enviados</h3>
+      <ul class="ja-regalos">${(u.regalos || []).length ? u.regalos.map(g => `<li><span>${esc(textoRegalo(g.recursos))}${g.mensaje ? ` · «${esc(g.mensaje)}»` : ''}<small>${fecha(g.creado)}</small></span>${g.cobrado ? `<span class="ja-etq">Cobrado ${fecha(g.cobrado)}</span>` : '<span class="ja-etq nuevo">En su buzón</span>'}</li>`).join('') : '<li class="ja-vacio">Todavía no le has regalado nada</li>'}</ul>
       <details><summary>Datos completos (JSON)</summary><pre>${esc(JSON.stringify(d, null, 2))}</pre></details>
       <div class="ja-acciones">
         <button class="ja-btn" data-accion="bloquear">${u.bloqueado ? '<i class="fa-solid fa-unlock"></i> Desbloquear' : '<i class="fa-solid fa-ban"></i> Bloquear'}</button>
@@ -152,6 +163,23 @@ async function verUsuario(uid) {
     el.dataset.nombre = d.nombre || '';
     el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
+
+$('detalle').addEventListener('submit', async (e) => {
+    const form = e.target.closest('.ja-regalo');
+    if (!form) return;
+    e.preventDefault();
+    const datos = new FormData(form);
+    const recursos = {};
+    for (const k of Object.keys(NOMBRE_REGALO)) { const n = Number(datos.get(k) || 0); if (n) recursos[k] = Math.floor(n); }
+    if (!Object.keys(recursos).length) return aviso('Pon al menos un recurso', true);
+    const nombre = $('detalle').dataset.nombre || form.dataset.uid;
+    if (!confirm(`¿Regalar a «${nombre}»: ${textoRegalo(recursos)}?`)) return;
+    try {
+        await pedir(`/admin/usuario/${encodeURIComponent(form.dataset.uid)}/regalo`, { metodo: 'POST', cuerpo: { recursos, mensaje: datos.get('mensaje') || '' } });
+        aviso('Regalo enviado a su buzón');
+        await verUsuario(form.dataset.uid);
+    } catch (err) { aviso(err.message, true); }
+});
 
 $('detalle').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-accion]');
@@ -251,8 +279,13 @@ function pintarCatalogo() {
         ...enNube.jugadores.filter(j => !deFirebase?.some(f => f.id === j.id)).map(j => ({ ...j, estado: deFirebase ? 'solo' : 'nube' }))]
         .sort((a, b) => b.media - a.media);
     const etiqueta = { nube: '<span class="ja-etq">En Cloudflare</span>', nuevo: '<span class="ja-etq nuevo">Nuevo</span>', solo: '<span class="ja-etq fin">Ya no está en Firebase</span>' };
-    $('lista-catalogo').innerHTML = filas.length ? filas.map(j => `<tr><td><b>${esc(j.nombre)}</b><small>${esc(j.id)}</small></td><td>${num(j.media)}</td><td>${esc(ESTILOS[j.estilo]?.nombre || j.estilo || '')}</td><td>${etiqueta[j.estado]}</td></tr>`).join('')
-        : '<tr><td colspan="4" class="ja-vacio">Sin jugadores</td></tr>';
+    const baseDe = new Map(enNube.jugadores.map(j => [j.id, j.base || 'C']));
+    // Base: solo para los que ya están en Cloudflare (marca hasta dónde ascienden: UR o SSS)
+    const selectBase = (j) => (ids.has(j.id)
+        ? `<select class="ja-base" data-id="${esc(j.id)}" title="Llega hasta ${topeDeBase(baseDe.get(j.id))}">${BASES.map(b => `<option ${b === baseDe.get(j.id) ? 'selected' : ''}>${b}</option>`).join('')}</select> <small>hasta ${topeDeBase(baseDe.get(j.id))}</small>`
+        : '<small>Guárdalo primero</small>');
+    $('lista-catalogo').innerHTML = filas.length ? filas.map(j => `<tr><td><b>${esc(j.nombre)}</b><small>${esc(j.id)}</small></td><td>${num(j.media)}</td><td>${esc(ESTILOS[j.estilo]?.nombre || j.estilo || '')}</td><td>${selectBase(j)}</td><td>${etiqueta[j.estado]}</td></tr>`).join('')
+        : '<tr><td colspan="5" class="ja-vacio">Sin jugadores</td></tr>';
 }
 
 async function subirCatalogo(modo) {
@@ -274,6 +307,18 @@ async function subirCatalogo(modo) {
     pintarCatalogo();
 }
 $('btn-cat-nuevos').addEventListener('click', () => subirCatalogo('nuevos'));
+$('lista-catalogo').addEventListener('change', async (e) => {
+    const s = e.target.closest('select.ja-base');
+    if (!s) return;
+    s.disabled = true;
+    try {
+        await pedir('/admin/catalogo/base', { metodo: 'POST', cuerpo: { id: s.dataset.id, base: s.value } });
+        const j = enNube.jugadores.find(x => x.id === s.dataset.id);
+        if (j) j.base = s.value;
+        aviso(`Base ${s.value}: llega hasta ${topeDeBase(s.value)}`);
+    } catch (err) { aviso(err.message, true); }
+    pintarCatalogo();
+});
 $('btn-cat-todos').addEventListener('click', () => subirCatalogo('todos'));
 
 // ——— Eventos MVP ———
@@ -285,9 +330,11 @@ function pintarPoderes(marcados = null) {
     const cat = categoriaElegida(), m = MVP[cat], abiertos = new Set(poderesDe(cat));
     const antes = marcados || [...document.querySelectorAll('#ev-poderes input:checked')].map(x => x.value);
     $('ev-reglas').textContent = `${cat}: nivel máximo ${m.nivelMaximo} · +${Math.round(m.porNivel * 100)} % de estadísticas por nivel (normal 1 %) · entrenar cuesta ×${m.costoEntrenar} · ${m.reclutar} fragmentos para reclutarlo · furia ×${m.furia} · hasta ${m.maxPoderes} poder(es).`;
-    $('ev-poderes').innerHTML = '<legend>Poderes (de menos a más rotos)</legend>' + LISTA_PODERES_MVP.map(p => {
+    $('ev-poderes').innerHTML = '<legend>Poderes (de menos a más rotos)</legend>' + LISTA_PODERES_MVP.map((p, k) => {
         const d = PODERES_MVP[p], ok = abiertos.has(p);
-        return `<label class="${ok ? '' : 'bloqueado'}"><input type="checkbox" value="${p}" ${ok ? '' : 'disabled'} ${ok && antes.includes(p) ? 'checked' : ''}>
+        const titulo = k === 0 || PODERES_MVP[LISTA_PODERES_MVP[k - 1]].desde !== d.desde
+            ? `<h3 class="ja-grupo">Desde ${d.desde} · ${LISTA_PODERES_MVP.filter(x => PODERES_MVP[x].desde === d.desde).length} poderes${ok ? '' : ' (no para esta categoría)'}</h3>` : '';
+        return `${titulo}<label class="${ok ? '' : 'bloqueado'}"><input type="checkbox" value="${p}" ${ok ? '' : 'disabled'} ${ok && antes.includes(p) ? 'checked' : ''}>
           <span><i class="fa-solid ${d.icono}"></i> ${esc(d.nombre)}<span class="tier">desde ${d.desde}</span><small>${esc(d.detalle)}</small></span></label>`;
     }).join('');
     limitarPoderes();
