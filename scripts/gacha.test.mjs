@@ -1480,3 +1480,115 @@ test('turnos: el partido termina con ganador, con premios para el torneo y es ig
     assert.ok(gana / 150 > 0.6, `ganó ${gana}`);
     assert.ok(goles / 150 < 8, `goles ${goles / 150}`);
 });
+
+// ---------------- Estrellas amarillas, rojas y doradas (después de las 7★)
+
+import {
+    ESTRELLAS_MAX, COSTO_ESTRELLA as COSTOS_EST, filaEstrella, bonoEstrellas, nombreEstrella, estrellasHtml,
+    motivoEstrella as motivoEst, subirEstrella as subirEst, nivelMaximoJugador as nivelMaxJ,
+} from '../public/js/juego/gacha/progreso.js';
+import { jugadorParaPartido as paraPartido, poderJugador as poderJ } from '../public/js/juego/gacha/reglas.js';
+
+test('estrellas de color: después de 7★ vienen 7 amarillas, 7 rojas y 7 doradas, cada vez más caras', () => {
+    assert.equal(ESTRELLAS_MAX, 28);
+    assert.equal(COSTOS_EST.length, 29);
+    for (let e = 3; e <= 28; e++) assert.ok(COSTOS_EST[e] > COSTOS_EST[e - 1], `costo ${e}`);
+    assert.deepEqual([7, 8, 14, 15, 22, 28].map(e => { const f = filaEstrella(e); return `${f.color.id}${f.n}`; }), ['normal7', 'amarilla1', 'amarilla7', 'roja1', 'dorada1', 'dorada7']);
+    assert.equal(nombreEstrella(5), '5★');
+    assert.equal(nombreEstrella(8), '1★ amarilla');
+    assert.equal(nombreEstrella(17), '3★ rojas');
+    // Bono: amarillas +1 %, rojas +2 %, doradas +3 % cada una
+    assert.equal(bonoEstrellas(7), 0);
+    assert.equal(bonoEstrellas(10), 0.03);
+    assert.equal(bonoEstrellas(14), 0.07);
+    assert.equal(bonoEstrellas(16), 0.11);
+    assert.equal(bonoEstrellas(28), 0.42);
+    // La carta: 3 amarillas y 4 normales
+    assert.match(estrellasHtml(10), /est-amarilla">★★★<\/i><i class="est-normal">★★★★</);
+    assert.match(estrellasHtml(3, true), /est-vacia">☆☆☆☆</);
+});
+
+test('estrellas de color: se suben con fragmentos del jugador, suben estadísticas y no el nivel máximo', () => {
+    const j = { ...nuevoJugador(), categoria: 'SSS', nivel: 100, estrellas: 7, fragmentos: 250 };
+    assert.equal(motivoEst(j, 40), '');
+    const s = subirEst(j);
+    assert.equal(s.estrellas, 8);
+    assert.equal(s.fragmentos, 250 - COSTOS_EST[8]);
+    assert.match(motivoEst(s, 40), /Faltan/);
+    assert.equal(nivelMaxJ(s), nivelMaxJ(j));
+    assert.match(motivoEst({ ...j, estrellas: 28, fragmentos: 99999 }, 40), /doradas/);
+    const base = { id: 'x', nombre: 'X', tiro: 60, velocidad: 60, pase: 60, defensa: 60, control: 60, porteria: 60, media: 60 };
+    const media = (s) => (s.tiro + s.pase) / 2;
+    const sin = paraPartido(base, { ...j, nivel: 1, categoria: 'C' }, media), con = paraPartido(base, { ...j, nivel: 1, categoria: 'C', estrellas: 28 }, media);
+    assert.ok(con.tiro > sin.tiro);
+    assert.equal(poderJ(60, { categoria: 'C', nivel: 1, estrellas: 28 }), Math.round((60 * 1.42) ** 2));
+});
+
+test('validar sync: deja pasar las estrellas de color hasta 28 y no más', () => {
+    const u = enNivel(40);
+    const a = u.jugadores.a;
+    const previo = con(u, 'a', { estrellas: 7 });
+    assert.ok(validarSync(previo, con(previo, 'a', { estrellas: 8, fragmentos: a.fragmentos }), { ahora: T0, referencia: T0 }).ok);
+    assert.match(validarSync(previo, con(previo, 'a', { estrellas: 29 }), { ahora: T0, referencia: T0 }).motivo, /Estrellas inválidas/);
+});
+
+// ---------------- Poder en millones y poder de cada nivel de la historia
+
+import { poderHistoria, ventajaPoder, nivelHistoria as nivelH } from '../public/js/juego/gacha/historia.js';
+import { crearPartidoTurnos as crearTurnos, simular as simularT } from '../public/js/juego/gacha/turnos.js';
+
+test('historia: cada nivel trae su poder, de 20,000 a 10 millones en el 100', () => {
+    assert.equal(poderHistoria(1), 20000);
+    assert.equal(poderHistoria(100), 10000000);
+    assert.equal(nivelH(100).poder, 10000000);
+    for (let n = 2; n <= 100; n++) if (n % 10 !== 1) assert.ok(poderHistoria(n) >= poderHistoria(n - 1), `nivel ${n}`);
+    assert.ok(poderHistoria(10) > poderHistoria(11));   // el jefe trae más que el siguiente
+    assert.ok(poderHistoria(90) > 3e6);
+});
+
+test('poder: un equipo nuevo ronda decenas de miles y uno SSS al tope, millones', () => {
+    assert.equal(poderJ(70, { categoria: 'C', nivel: 1 }), 4900);
+    const tope = poderJ(90, { categoria: 'SSS', nivel: 110, estrellas: 28 });
+    assert.ok(tope * 6 > 5e6, String(tope * 6));
+});
+
+test('ventaja por poder: con la mitad de poder casi no se gana', () => {
+    assert.deepEqual(ventajaPoder(0, 100), [1, 1]);
+    assert.deepEqual(ventajaPoder(100, 100), [1, 1]);
+    const [m, r] = ventajaPoder(5e6, 1e7);
+    assert.ok(m < 0.62 && r > 1.6);
+    const jug = (i) => ({ id: `j${i}`, nombre: `J${i}`, tiro: 75, velocidad: 75, pase: 75, defensa: 75, control: 75, porteria: 75, media: 75 });
+    const eq = Array.from({ length: 6 }, (_, i) => jug(i));
+    let parejo = 0, debil = 0;
+    for (let s = 1; s <= 60; s++) {
+        if (simularT(crearTurnos({ mios: eq, rivales: eq, semilla: s })).ganador === 0) parejo++;
+        if (simularT(crearTurnos({ mios: eq, rivales: eq, semilla: s, ventaja: ventajaPoder(5e6, 1e7) })).ganador === 0) debil++;
+    }
+    assert.ok(parejo >= 18, `parejo ${parejo}`);
+    assert.ok(debil <= 3, `con la mitad de poder ganó ${debil} de 60`);
+});
+
+// ---------------- Simular resultado
+
+import { simularTiempoReal, simularPenales, simularTurnos as simTurnos, ESPERA_SIMULACION } from '../public/js/juego/simulacion.js';
+import { armarRivales as armarR } from '../public/js/juego/estadisticas.js';
+
+test('simular resultado: juega el partido entero y saca un ganador (también por turnos)', () => {
+    assert.equal(ESPERA_SIMULACION, 1000);
+    const rs = armarR([], [], 3);
+    const eventos = [];
+    const p = simularTiempoReal({ miEquipo: rs[4].jugadores, rival: rs[0], nivel: 1, semilla: 9, duracion: 30, gacha: null }, (e) => eventos.push(e.tipo));
+    assert.equal(p.fase, 'fin');
+    assert.ok(p.resultado && Array.isArray(p.goles));
+    assert.ok(eventos.length > 0);
+    // Los penales: gana alguien, y el mismo azar da lo mismo
+    const azarFijo = () => { let x = 1; return () => ((x = (x * 16807) % 2147483647) / 2147483647); };
+    assert.equal(simularPenales(azarFijo(), rs[4].jugadores, rs[0].jugadores), simularPenales(azarFijo(), rs[4].jugadores, rs[0].jugadores));
+    const r = simTurnos({ mios: rs[4].jugadores, rivales: rs[0].jugadores, semilla: 4 });
+    assert.equal(r.turnos, true);
+    assert.ok(r.resultado.ganador === 0 || r.resultado.ganador === 1);
+    // El más fuerte gana casi siempre
+    let fuerte = 0;
+    for (let s = 1; s <= 40; s++) if (simTurnos({ mios: rs[4].jugadores, rivales: rs[0].jugadores, semilla: s }).resultado.ganador === 0) fuerte++;
+    assert.ok(fuerte >= 24, `ganó ${fuerte} de 40`);
+});

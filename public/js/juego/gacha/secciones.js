@@ -4,6 +4,7 @@
 // Todo se guarda en el teléfono (sesion.guardarLocal); los sobres los abre el Worker.
 import {
     nivelMaximoJugador, desbloqueado, textoCandado, nivelPara, COSTO_ESTRELLA, NIVEL_POR_ESTRELLAS, FRAGMENTOS_RECLUTAR, motivoEstrella, subirEstrella,
+    ESTRELLAS_MAX, estrellasHtml, nombreEstrella, bonoEstrellas,
     ASCENSOS, siguienteCategoria, motivoAscenso, ascender, baseDe, topeDeBase, aceptaGlobales, motivoGlobales, usarGlobales, costoEntrenar, costoHabilidad, motivoHabilidad, mejorarHabilidad,
     PUERTAS, PUERTAS_CATEGORIA, COSTO_PUERTA, motivoPuerta, abrirPuerta, quimica,
 } from './progreso.js';
@@ -98,7 +99,7 @@ export function crearSecciones(c) {
             return `<li class="gacha-jugador ${elegido ? 'elegido' : ''} ${herido ? 'lesionado' : ''}">
               <span class="gacha-cat cat-${esc(j.categoria)}">${esc(j.categoria)}</span>
               <div><b>${titulares && i === 0 ? '<i class="fa-solid fa-hand"></i> ' : ''}${esc(b.nombre)}${herido ? ` <i class="fa-solid fa-kit-medical gacha-icono-lesion" title="Lesionado: ${minutosLesion(j, Date.now())} min"></i>` : ''}</b>
-                <small>Nv ${j.nivel}/${nivelMaximoJugador(j)} · ${'★'.repeat(j.estrellas)} · ${fmt(j.fragmentos)} frag.</small></div>
+                <small>Nv ${j.nivel}/${nivelMaximoJugador(j)} · ${estrellasHtml(j.estrellas)} · ${fmt(j.fragmentos)} frag.</small></div>
               <div class="gacha-fila-botones">
                 ${titulares ? (cambio ? `<button class="btn chico primario" data-accion="entrar" data-id="${esc(id)}">Cambiar</button>` : '')
                     : `<button class="btn chico" data-accion="elegir-cambio" data-id="${esc(id)}">${elegido ? 'Elegido' : 'Al equipo'}</button>`}
@@ -155,7 +156,7 @@ export function crearSecciones(c) {
           <div class="gacha-ficha">
             <span class="gacha-ficha-avatar cat-${esc(j.categoria)}">${bustoJugador(b, { portero: usr.alineacion[0] === id })}<span class="gacha-cat cat-${esc(j.categoria)}">${esc(j.categoria)}</span></span>
             <div><h2>${esc(b.nombre)}</h2>
-              <p class="nota">${'★'.repeat(j.estrellas)}${'☆'.repeat(7 - j.estrellas)} · Nv ${j.nivel}/${max} · <i class="fa-solid ${est?.icono || 'fa-futbol'}"></i> ${esc(est?.nombre || '')}${b.vinculo ? ` · ${esc(b.vinculo)}` : ''}</p>
+              <p class="nota">${estrellasHtml(j.estrellas, true)} · Nv ${j.nivel}/${max} · <i class="fa-solid ${est?.icono || 'fa-futbol'}"></i> ${esc(est?.nombre || '')}${b.vinculo ? ` · ${esc(b.vinculo)}` : ''}</p>
               ${b.mvp ? `<p class="gacha-mvp-titulo" style="--c:${MVP[b.mvp.categoria]?.color}"><i class="fa-solid fa-crown"></i> MVP ${esc(b.mvp.categoria)} · ${esc(b.mvp.nombreEvento || '')}</p>` : ''}
               <p class="nota">${desbloqueado(nc, 'talento') ? `<i class="fa-solid fa-dna"></i> Talento: ${esc(TALENTOS[b.talento]?.nombre || '')} — ${esc(TALENTOS[b.talento]?.detalle || '')}` : `<i class="fa-solid fa-lock"></i> Talento innato: ${esc(textoCandado('talento'))}`}</p>
             </div>
@@ -171,7 +172,8 @@ export function crearSecciones(c) {
           <i class="gacha-barra" style="--v:${j.nivel >= max ? 100 : Math.round(j.xp / xpParaSubir(j.nivel) * 100)}%"></i>
           ${boton('entrenar', `Entrenar +1 nivel (${fmt(costoEntrenar(j.nivel, j.mvp))} <i class="fa-solid fa-coins"></i>)`, j.nivel >= max ? j.mvp ? 'Llegó a su nivel máximo' : (j.estrellas < 7 && max === NIVEL_POR_ESTRELLAS[j.estrellas] ? 'Sube de estrella para pasar del nivel ' + max : 'Llegó a su nivel máximo: asciende de categoría') : (usr.recursos.monedas < costoEntrenar(j.nivel, j.mvp) ? 'Faltan monedas' : ''))}
           <h3 class="titulo-top">Estrellas · ${fmt(j.fragmentos)} fragmentos</h3>
-          ${j.estrellas < 7 ? boton('estrella', `Subir a ${j.estrellas + 1}★ (${COSTO_ESTRELLA[j.estrellas + 1]} fragmentos)`, motivoEstrella(j, nc)) : '<p class="nota">7★: el máximo.</p>'}
+          ${j.estrellas >= 7 ? `<p class="nota"><i class="fa-solid fa-star"></i> Después de las 7★ vienen 7 amarillas (+1 % c/u), 7 rojas (+2 %) y 7 doradas (+3 %) a todas sus estadísticas.${bonoEstrellas(j.estrellas) ? ` Ahora: <b>+${Math.round(bonoEstrellas(j.estrellas) * 100)} %</b>.` : ''}</p>` : ''}
+          ${j.estrellas < ESTRELLAS_MAX ? boton('estrella', `Subir a ${nombreEstrella(j.estrellas + 1)} (${fmt(COSTO_ESTRELLA[j.estrellas + 1])} fragmentos)`, motivoEstrella(j, nc)) : '<p class="nota">7★ doradas: el máximo.</p>'}
           ${aceptaGlobales(j, b.base) ? `<p class="nota"><i class="fa-solid fa-puzzle-piece"></i> Fragmentos globales: tienes <b>${fmt(usr.recursos.fragmentosGlobales || 0)}</b>. Sirven para cualquier jugador de base C a SSR.</p>
             <div class="gacha-fila-botones">${boton('globales-1', 'Usar 1 global', motivoGlobales(usr, id, b.base, 1))}${boton('globales-10', 'Usar 10 globales', motivoGlobales(usr, id, b.base, 10))}</div>` : ''}
           <h3 class="titulo-top">Categoría</h3>
@@ -395,7 +397,7 @@ export function crearSecciones(c) {
             const { jugador } = sumarXpJugador(j, xpParaSubir(j.nivel) - j.xp);
             return guardar({ ...usr, recursos: { ...usr.recursos, monedas: usr.recursos.monedas - costo }, jugadores: { ...usr.jugadores, [jid]: jugador } }, { mejora: true, texto: `Nivel ${jugador.nivel}` });
         }
-        if (a === 'estrella') return guardar({ ...usr, jugadores: { ...usr.jugadores, [jid]: subirEstrella(usr.jugadores[jid]) } }, { mejora: true, texto: `<i class="fa-solid fa-star"></i> ${usr.jugadores[jid].estrellas + 1}★` });
+        if (a === 'estrella') return guardar({ ...usr, jugadores: { ...usr.jugadores, [jid]: subirEstrella(usr.jugadores[jid]) } }, { mejora: true, texto: `<i class="fa-solid fa-star"></i> ${nombreEstrella(usr.jugadores[jid].estrellas + 1)}` });
         if (a === 'ascender') {
             const sig = siguienteCategoria(usr.jugadores[jid].categoria);
             if (!(await c.confirmar(`Ascender a ${sig}`, `Se gastan los fragmentos, monedas y material que pide. Solo 1 ascenso por día por jugador.`, 'Ascender'))) return;

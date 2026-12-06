@@ -37,8 +37,53 @@ export const estadoAbierto = (nivelCuenta, estado) => !DESBLOQUEO_ESTADO[estado]
 
 // ---------------------------------------------------------------- Estrellas y nivel máximo
 
-/** Fragmentos para llegar a cada estrella (2★ a 7★): 10/20/40/80/120/160. */
-export const COSTO_ESTRELLA = [0, 0, 10, 20, 40, 80, 120, 160];
+/**
+ * Estrellas: después de las 7 normales vienen 7 amarillas, 7 rojas y 7 doradas (28 en total; se guardan
+ * como un solo número, `estrellas` de 1 a 28). Las normales suben el nivel máximo; las de color suben
+ * todas las estadísticas: cada amarilla +1 %, cada roja +2 % y cada dorada +3 % (+42 % con las 28).
+ */
+export const ESTRELLAS_MAX = 28;
+export const COLORES_ESTRELLA = [
+    { id: 'normal', uno: 'normal', varias: 'normales', desde: 1, bono: 0 },
+    { id: 'amarilla', uno: 'amarilla', varias: 'amarillas', desde: 8, bono: 0.01 },
+    { id: 'roja', uno: 'roja', varias: 'rojas', desde: 15, bono: 0.02 },
+    { id: 'dorada', uno: 'dorada', varias: 'doradas', desde: 22, bono: 0.03 },
+];
+/** Fragmentos del jugador para llegar a cada estrella: normales 10→160, amarillas 200→380, rojas 450→750 y doradas 900→1,500. */
+export const COSTO_ESTRELLA = [
+    0, 0, 10, 20, 40, 80, 120, 160,
+    200, 230, 260, 290, 320, 350, 380,
+    450, 500, 550, 600, 650, 700, 750,
+    900, 1000, 1100, 1200, 1300, 1400, 1500,
+];
+const estrellasDe = (e) => Math.max(1, Math.min(ESTRELLAS_MAX, Math.floor(e) || 1));
+/** Color de la estrella `e` y cuántas lleva de ese color (1 a 7). */
+export function filaEstrella(e) {
+    e = estrellasDe(e);
+    const k = e <= 7 ? 0 : Math.floor((e - 8) / 7) + 1;
+    return { color: COLORES_ESTRELLA[k], n: e - COLORES_ESTRELLA[k].desde + 1 };
+}
+/** Lo que suben las estadísticas por las estrellas de color (0.42 con las 28). */
+export function bonoEstrellas(e) {
+    e = estrellasDe(e);
+    return Math.round(COLORES_ESTRELLA.reduce((t, c) => t + Math.max(0, Math.min(7, e - c.desde + 1)) * c.bono, 0) * 1000) / 1000;
+}
+/** Nombre corto: «5★», «1★ amarilla», «3★ rojas». */
+export function nombreEstrella(e) {
+    const { color, n } = filaEstrella(e);
+    return color.id === 'normal' ? `${n}★` : `${n}★ ${n === 1 ? color.uno : color.varias}`;
+}
+/**
+ * Las 7 estrellas como se ven en la carta: las del color actual y el resto del color anterior (con
+ * `vacias` las normales que faltan salen como ☆). HTML con clases est-normal, est-amarilla…
+ */
+export function estrellasHtml(e, vacias = false) {
+    const { color, n } = filaEstrella(e);
+    const k = COLORES_ESTRELLA.indexOf(color);
+    const resto = 7 - n;
+    const atras = k === 0 ? (vacias && resto ? `<i class="est-vacia">${'☆'.repeat(resto)}</i>` : '') : resto ? `<i class="est-${COLORES_ESTRELLA[k - 1].id}">${'★'.repeat(resto)}</i>` : '';
+    return `<span class="estrellas" title="${nombreEstrella(e)}"><i class="est-${color.id}">${'★'.repeat(n)}</i>${atras}</span>`;
+}
 /** Nivel máximo por estrellas: 1★ = 20 … 7★ = 100. */
 export const NIVEL_POR_ESTRELLAS = [0, 20, 33, 47, 60, 73, 87, 100];
 /** Fragmentos para conseguir a un jugador que no tienes. */
@@ -74,7 +119,7 @@ export function nivelMaximoJugador(j) {
 /** ¿Puede subir de estrella? Regresa '' si sí o el motivo. */
 export function motivoEstrella(j, nivelCuenta) {
     if (!desbloqueado(nivelCuenta, 'estrellas')) return textoCandado('estrellas');
-    if (j.estrellas >= 7) return 'Ya tiene 7★';
+    if (j.estrellas >= ESTRELLAS_MAX) return 'Ya tiene las 7★ doradas';
     const costo = COSTO_ESTRELLA[j.estrellas + 1];
     if ((j.fragmentos || 0) < costo) return `Faltan ${costo - (j.fragmentos || 0)} fragmentos`;
     return '';

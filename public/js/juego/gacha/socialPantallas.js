@@ -1,7 +1,7 @@
 // Juego gacha, fase 5: secciones con otros usuarios (se registran en secciones.js). Los perfiles de los
 // demás salen del resumen diario bajado al teléfono; los clubes, el jefe y la guerra viven en el Worker.
 //   arena (formato de 4) · ranking · amigos (ayuda) · club (jefe y guerra) · partido doble · duelo 1 vs 1
-import { desbloqueado, textoCandado } from './progreso.js';
+import { desbloqueado, textoCandado, estrellasHtml } from './progreso.js';
 import { ganar } from './economia.js';
 import { diaDe, nuevoJugador, jugadorParaPartido, POR_EQUIPO } from './reglas.js';
 import {
@@ -137,7 +137,7 @@ export function crearSocial(c) {
             const p = amigos.find(x => x.uid === amigoVisto);
             if (p) {
                 return { titulo: p.nombre || 'Amigo', html: `<p class="nota">Elige a quién te presta para tu siguiente partido (1 al día).</p>
-                  <ul class="gacha-lista-simple">${(p.alineacion || []).map((j, k) => `<li><span><b>${esc(base(j.id).nombre)}</b><small>${esc(j.categoria || 'C')} · Nv ${j.nivel || 1} · ${'★'.repeat(j.estrellas || 1)}</small></span>
+                  <ul class="gacha-lista-simple">${(p.alineacion || []).map((j, k) => `<li><span><b>${esc(base(j.id).nombre)}</b><small>${esc(j.categoria || 'C')} · Nv ${j.nivel || 1} · ${estrellasHtml(j.estrellas || 1)}</small></span>
                     <button class="btn chico primario" data-accion="ayuda-pedir" data-id="${esc(p.uid)}" data-k="${k}">Pedir</button></li>`).join('')}</ul>
                   <button class="btn" data-accion="ayuda-volver"><i class="fa-solid fa-arrow-left"></i> Otros amigos</button>` };
             }

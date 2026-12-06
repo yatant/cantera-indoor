@@ -10,6 +10,7 @@ import {
 import { crearGacha } from './gacha/pantallas.js';
 import { iniciarPartidoTurnos } from './gacha/vistaTurnos.js';
 import { crearPartido } from './motor.js';
+import { simularTiempoReal, simularPenales, simularTurnos, ESPERA_SIMULACION } from './simulacion.js';
 import {
     puntuarPartido, totalTorneo, entraEnTop, lugarEnTop, limpiarNombreJugador, anotar,
     ETIQUETAS, PUNTOS, FINAL, PUNTOS_MAXIMOS, puntosMaximos, golesDeMarcadores,
@@ -590,6 +591,11 @@ function pintarPrevia() {
     $('nombre-suyo').textContent = rival.nombre;
     pintarFormaciones(formacionRival(t.nivel));
     $('previa-clima').innerHTML = textoClima(climaDe(semillaPartido(t)));
+    // Juego gacha: «Simular resultado» (el torneo actual no lo tiene)
+    const sim = $('btn-simular-partido');
+    sim.hidden = !t.gacha || !!t.gacha.duelo;
+    sim.disabled = false;
+    sim.innerHTML = '<i class="fa-solid fa-forward-fast"></i> Simular resultado';
 }
 
 /** Chips para elegir la formación de tu equipo (se recuerda en el teléfono). */
@@ -618,6 +624,47 @@ $('btn-jugar-partido').addEventListener('click', async () => {
 
 $('btn-abandonar-previa').addEventListener('click', () => terminarTorneo(false, true));
 
+/**
+ * Juego gacha: «Simular resultado». La máquina juega el partido entero por los dos equipos, sin dibujarlo,
+ * con las mismas reglas (habilidades, estadísticas, poderes y, en la historia, el poder del equipo); en
+ * 1 segundo sale el resultado y sigue igual que un partido jugado (premios, resultado y siguiente ronda).
+ */
+$('btn-simular-partido').addEventListener('click', () => {
+    const t = estado.torneo;
+    if (!t?.gacha || t.gacha.duelo) return;
+    activarSonido();
+    sonar('boton');
+    const btn = $('btn-simular-partido');
+    btn.disabled = true;
+    $('btn-jugar-partido').disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Simulando…';
+    const rival = t.rivales[t.nivel - 1];
+    const semilla = semillaPartido(t);
+    const inicio = performance.now();
+    estado.resumenPartido = nuevoResumen();
+    // Un cuadro para que se vea «Simulando…» antes del cálculo
+    setTimeout(() => {
+        let partido, penales = null;
+        if (t.gacha.unico) {
+            partido = simularTurnos({
+                mios: t.equipo, rivales: rival.jugadores, formacion: estado.formacion || '2-1-2', semilla,
+                energiaInicial: t.gacha.energiaInicial, nivelCuenta: t.gacha.nivelCuenta, nivel: t.nivel, ventaja: rival.ventaja || [1, 1],
+            });
+        } else {
+            partido = simularTiempoReal({
+                miEquipo: t.equipo, rival, nivel: t.nivel, semilla, duracion: DURACION_PRUEBA, clima: climaDe(semilla),
+                formaciones: [estado.formacion || '2-1-2'], gacha: null,
+            }, (e, p) => registrarEvento(estado.resumenPartido, e, p));
+            if (partido.resultado.empate) penales = simularPenales(partido.rnd, t.equipo, rival.jugadores);
+        }
+        guardarTorneo(t, t.nivel, { tiempo: 999, goles: partido.goles });
+        setTimeout(() => {
+            $('btn-jugar-partido').disabled = false;
+            cerrarPartido(partido, penales === null ? false : penales);
+        }, Math.max(0, ESPERA_SIMULACION - (performance.now() - inicio)));
+    }, 30);
+});
+
 async function pantallaCompletaHorizontal() {
     await pantallaCompleta();
     try { await screen.orientation?.lock?.('landscape'); } catch { /* iPhone y navegadores sin bloqueo: se pide girar el teléfono */ }
@@ -639,13 +686,14 @@ let avance = null;
 function jugarPartido() {
     const t = estado.torneo;
     const rival = t.rivales[t.nivel - 1];
-    // Juego gacha: partido por turnos en la cancha completa (gacha/vistaTurnos.js); el torneo sigue igual
-    if (t.gacha && !t.gacha.duelo) return jugarTurnosGacha(t, rival);
+    // Juego gacha: historia, torre y reto (partido único) van por turnos en la cancha completa
+    // (gacha/vistaTurnos.js). La Copa del gacha se juega igual que el torneo actual, con tu equipo del gacha.
+    if (t.gacha?.unico && !t.gacha.duelo) return jugarTurnosGacha(t, rival);
     ir('partido');
     estado.resumenPartido = nuevoResumen();
     estado.partida = iniciarPartida({
         controles, miEquipo: t.equipo, rival, nivel: t.nivel, semilla: semillaPartido(t), duracion: DURACION_PRUEBA,
-        clima: climaDe(semillaPartido(t)), gacha: t.gacha ? { energiaInicial: t.gacha.energiaInicial, nivelCuenta: t.gacha.nivelCuenta } : null,
+        clima: climaDe(semillaPartido(t)), gacha: null,
         nombreRival: rival.nombre, uniformes: uniformesContra(t.nivel), estiloBalon: balonMio(),
         formaciones: [estado.formacion || '2-1-2'],
         alEvento: (e, partido) => registrarEvento(estado.resumenPartido, e, partido),
@@ -677,6 +725,7 @@ function jugarTurnosGacha(t, rival) {
         esc, mios: t.equipo, rival, formacion: estado.formacion || '2-1-2', semilla,
         energiaInicial: t.gacha.energiaInicial, nivelCuenta: t.gacha.nivelCuenta, nivel: t.nivel,
         uniformes: uniformesContra(t.nivel), estiloBalon: balonMio(), clima: climaDe(semilla),
+        ventaja: rival.ventaja || [1, 1],   // modo historia: ventaja por poder (historia.js → ventajaPoder)
         alTerminar: (partido) => {
             estado.partida = null;
             guardarTorneo(t, t.nivel, { tiempo: 999, goles: partido.goles });

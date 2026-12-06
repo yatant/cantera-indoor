@@ -61,7 +61,7 @@ export function posiciones(n, formacion = '2-1-2', eq = 0) {
  * Partido nuevo. `mios` y `rivales`: jugadores listos para el partido (el primero es el portero), como los
  * arma jugadorParaPartido. Regresa el estado (se cambia en el lugar con jugar / elegirDefensa).
  */
-export function crearPartidoTurnos({ mios, rivales, formacion = '2-1-2', semilla = 1, energiaInicial = ENERGIA.inicial, nivelCuenta = 40, posesiones = TURNOS.posesiones, nivel = 3 }) {
+export function crearPartidoTurnos({ mios, rivales, formacion = '2-1-2', semilla = 1, energiaInicial = ENERGIA.inicial, nivelCuenta = 40, posesiones = TURNOS.posesiones, nivel = 3, ventaja = [1, 1] }) {
     const rnd = azarTurnos(semilla);
     const armar = (lista, eq) => {
         const lugares = posiciones(lista.length, eq === 0 ? formacion : '2-1-2', eq);
@@ -73,7 +73,7 @@ export function crearPartidoTurnos({ mios, rivales, formacion = '2-1-2', semilla
         }));
     };
     const p = {
-        turnos: true, rnd, nivelCuenta, nivelIa: limitar(nivel, 1, 5), posesionesPorEquipo: posesiones,
+        turnos: true, rnd, nivelCuenta, nivelIa: limitar(nivel, 1, 5), posesionesPorEquipo: posesiones, ventaja: [...ventaja],
         equipos: [armar(mios, 0), armar(rivales, 1)],
         goles: [0, 0], golesPor: {}, posesiones: [0, 0], extra: 0, tirosPuerta: [0, 0],
         energia: [limitar(energiaInicial, 0, ENERGIA.maxima), ENERGIA.inicial],
@@ -201,7 +201,8 @@ function pase(p, de, a) {
 export function potenciaTiro(p, j, bono = {}) {
     const extra = 0.15 * p.extra;
     const d = distanciaArco(j);
-    return j.s.tiro * (1 + 0.08 * p.combo + (bono.poder || 0) + extra) - Math.max(0, d - 20) * 1.2;
+    // Ventaja por poder (modo historia: historia.js → ventajaPoder); 1 si no hay
+    return (j.s.tiro * (1 + 0.08 * p.combo + (bono.poder || 0) + extra) - Math.max(0, d - 20) * 1.2) * (p.ventaja?.[j.eq] ?? 1);
 }
 
 function tiro(p, j, bono) {

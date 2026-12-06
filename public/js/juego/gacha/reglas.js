@@ -9,6 +9,7 @@ import { HISTORIA } from './historia.js';
 import { MVP, esIdMvp } from './mvp.js';
 import {
     nivelMaximoJugador, desbloqueado, PUERTAS_CATEGORIA, ORDEN_CATEGORIAS, kitJugador, dentroDeBase, baseDe,
+    bonoEstrellas, ESTRELLAS_MAX,
 } from './progreso.js';
 import { espaciosAlma, LISTA_ALMAS, TIENDAS, comprasVigentes, articulosDe, PISOS_POR_DIA, eventoDe, fichasPartido, NIVEL_MAX_ARTEFACTO } from './economia.js';
 
@@ -106,9 +107,10 @@ const porNivelDe = (progreso) => MVP[progreso?.mvp]?.porNivel ?? 0.01;
  * hacia 99 (combate.js → curvaMotor) y lo que pasa de 99 se aprovecha en `combate` (statsCombate).
  */
 export function jugadorParaPartido(base, progreso, mediaDe, extras = {}) {
-    // Fases 3 y 4: puertas 4 y 5 (+5 % c/u), química, arma, artefactos, equipo y almas se suman al factor
+    // Fases 3 y 4: puertas 4 y 5 (+5 % c/u), química, arma, artefactos, equipo y almas se suman al factor;
+    // también las estrellas de color (amarillas +1 %, rojas +2 % y doradas +3 % cada una)
     const f = factorStats(progreso.categoria, progreso.nivel, porNivelDe(progreso));
-    const puertas = Math.max(0, Math.min(2, (progreso.potencial || 0) - 3)) * 0.05;
+    const puertas = Math.max(0, Math.min(2, (progreso.potencial || 0) - 3)) * 0.05 + bonoEstrellas(progreso.estrellas);
     const mult = extras.mult || {};
     const crudo = Object.fromEntries(STATS.map(k => [k, (base[k] || 1) * f * (1 + puertas + (mult[k] || 0))]));
     const s = Object.fromEntries(STATS.map(k => [k, curvaMotor(crudo[k])]));
@@ -121,8 +123,15 @@ export function jugadorParaPartido(base, progreso, mediaDe, extras = {}) {
     };
 }
 
-/** «Poder» de un jugador como se ve en su carta: su media base × factor, sin tope. */
-export const poderJugador = (mediaBase, progreso) => Math.round(mediaBase * factorStats(progreso.categoria, progreso.nivel, porNivelDe(progreso)));
+/**
+ * «Poder» de un jugador como se ve en su carta: (media base × factor × estrellas de color)², sin tope.
+ * Al cuadrado para que crezca mucho al subir: un equipo nuevo ronda 25,000 y uno SSS al tope, millones
+ * (el modo historia pide hasta 10 millones: historia.js → poderHistoria).
+ */
+export const poderJugador = (mediaBase, progreso) => {
+    const v = mediaBase * factorStats(progreso.categoria, progreso.nivel, porNivelDe(progreso)) * (1 + bonoEstrellas(progreso.estrellas));
+    return Math.round(v * v);
+};
 
 // ---------------------------------------------------------------- Cuenta nueva y llave de acceso
 
@@ -431,7 +440,7 @@ export function validarSync(previo, nuevo, { ahora, referencia, sobres = null, c
         if (puestas.some(x => !LISTA_ALMAS.includes(x))) return mal(`Alma inválida: ${id}`);
         if (puestas.length && (!desbloqueado(nc, 'almas') || almas.slice(espaciosAlma(cat.id)).some(Boolean))) return mal(`Almas sin espacio: ${id}`);
         if (!esEntero(j.xp) || j.xp < 0) return mal(`XP inválida: ${id}`);
-        if (!esEntero(j.estrellas) || j.estrellas < 1 || j.estrellas > 7) return mal(`Estrellas inválidas: ${id}`);
+        if (!esEntero(j.estrellas) || j.estrellas < 1 || j.estrellas > ESTRELLAS_MAX) return mal(`Estrellas inválidas: ${id}`);
         if (!esEntero(j.fragmentos) || j.fragmentos < 0) return mal(`Fragmentos inválidos: ${id}`);
         if (!esEntero(j.potencial) || j.potencial < 0 || j.potencial > 6) return mal(`Potencial inválido: ${id}`);
         if (!Array.isArray(j.habilidades) || j.habilidades.length !== 4 || j.habilidades.some(h => !esEntero(h) || h < 1 || h > 10)) return mal(`Habilidades inválidas: ${id}`);
@@ -508,7 +517,7 @@ export function perfilPublico(datos, ultimaSync) {
     return {
         nombre: String(datos.nombre || '').slice(0, 20), nivelCuenta: datos.nivelCuenta, alineacion: resumen(datos.alineacion),
         alineacionB: resumen(datos.alineacionB), formacion: datos.formacion,
-        poderTotal: Math.max(0, Math.min(1e7, entero(datos.poderTotal))), arena: Math.max(0, Math.min(1e6, entero(datos.progreso?.arena?.trofeos ?? 1000))),
+        poderTotal: Math.max(0, Math.min(1e9, entero(datos.poderTotal))), arena: Math.max(0, Math.min(1e6, entero(datos.progreso?.arena?.trofeos ?? 1000))),
         club: datos.club?.id || null, ultimaSync,
     };
 }

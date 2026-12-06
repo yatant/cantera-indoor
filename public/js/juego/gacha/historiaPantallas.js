@@ -1,9 +1,9 @@
 // Juego gacha: pantalla del modo historia (100 niveles en 10 capítulos). Se registra en secciones.js.
 import { ganar, azarDe } from './economia.js';
-import { diaDe, nuevoJugador, jugadorParaPartido, POR_EQUIPO } from './reglas.js';
+import { diaDe, nuevoJugador, jugadorParaPartido, poderJugador, POR_EQUIPO } from './reglas.js';
 import {
     HISTORIA, CAPITULOS, nivelHistoria, historiaGanada, nivelAbierto, historiaHoy, estrellasNivel, totalEstrellas, motivoHistoria,
-    resultadoHistoria,
+    resultadoHistoria, ventajaPoder,
 } from './historia.js';
 import { ordenarConPortero, mediaEquipo } from '../estadisticas.js';
 
@@ -13,6 +13,11 @@ export function crearHistoria(c) {
     const u = () => sesion.usuario;
     const hoy = () => diaDe(Date.now());
     const { boton } = secciones;
+    /** Poder de tus 6 titulares (el mismo del home). */
+    function poderMio() {
+        const m = sesion.porId(), usr = u();
+        return (usr.alineacion || []).reduce((t, id) => t + (m.get(id) && usr.jugadores[id] ? poderJugador(m.get(id).media, usr.jugadores[id]) : 0), 0);
+    }
 
     /** Rival del nivel: 6 del catálogo (siempre los mismos para el mismo nivel), más fuertes conforme avanzas. */
     function rivalHistoria(n) {
@@ -25,9 +30,23 @@ export function crearHistoria(c) {
         const elegidos = [];
         while (elegidos.length < POR_EQUIPO && franja.length) elegidos.push(franja.splice(Math.floor(rnd() * franja.length), 1)[0]);
         const jugadores = ordenarConPortero(elegidos.map(b => jugadorParaPartido(b, { ...nuevoJugador(), categoria: h.categoria, nivel: h.nivel }, c.mediaDe, { nivelCuenta: u().nivelCuenta })));
-        return { h, rival: { nombre: h.rival, lema: `${h.jefe ? 'Jefe · ' : ''}Categoría ${h.categoria}, nivel ${h.nivel}`, jugadores, media: mediaEquipo(jugadores) } };
+        return {
+            h, rival: {
+                nombre: h.rival, lema: `${h.jefe ? 'Jefe · ' : ''}Poder ${fmt(h.poder)} · categoría ${h.categoria}, nivel ${h.nivel}`, jugadores, media: mediaEquipo(jugadores),
+                poder: h.poder, ventaja: ventajaPoder(poderMio(), h.poder),
+            },
+        };
     }
 
+    /** Qué tan difícil se ve: con la mitad de poder o menos es casi imposible. */
+    const proporcion = (mio, suyo) => (suyo > 0 ? mio / suyo : 1);
+    const claseVentaja = (mio, suyo) => { const r = proporcion(mio, suyo); return r >= 1 ? 'facil' : r >= 0.75 ? 'parejo' : r > 0.5 ? 'dificil' : 'imposible'; };
+    const textoVentaja = (mio, suyo) => ({
+        facil: 'Tienes más poder: tus tiros pegan más fuerte',
+        parejo: 'Parejo: se puede ganar',
+        dificil: 'Difícil: sus tiros pegan más fuerte que los tuyos',
+        imposible: 'Casi imposible: necesitas mucho más poder',
+    })[claseVentaja(mio, suyo)];
     const estrellas = (n) => `<span class="gacha-estrellas">${[1, 2, 3].map(k => `<i class="fa-solid fa-star ${k <= n ? 'si' : ''}"></i>`).join('')}</span>`;
 
     function pintarHistoria(arg) {
@@ -47,6 +66,7 @@ export function crearHistoria(c) {
               <b>${abierto ? n : '<i class="fa-solid fa-lock"></i>'}</b>${h.jefe ? '<i class="fa-solid fa-skull corona"></i>' : ''}${ganado ? estrellas(estrellasNivel(usr, n)) : ''}</button></li>`;
         }).join('');
         const h = nivelHistoria(sel);
+        const mio = poderMio();
         const motivo = motivoHistoria(usr, h.n, hoy());
         const premio = h.n <= ganados ? HISTORIA.premioRepetir : h.premio;
         const html = `
@@ -56,6 +76,7 @@ export function crearHistoria(c) {
           <ol class="gacha-mapa-historia">${niveles}</ol>
           <div class="gacha-historia-rival ${h.jefe ? 'jefe' : ''}">
             <p><b>Nivel ${h.n}${h.jefe ? ' · ¡Jefe!' : ''}</b> — ${esc(h.rival)}</p>
+            <p class="gacha-historia-poder ${claseVentaja(mio, h.poder)}"><i class="fa-solid fa-bolt"></i> Poder del rival <b>${fmt(h.poder)}</b> · el tuyo <b>${fmt(mio)}</b><small>${textoVentaja(mio, h.poder)}</small></p>
             <p class="nota">Categoría <b>${h.categoria}</b> nivel ${h.nivel} · inteligencia ${h.inteligencia}/5${h.n <= ganados ? ` · tus estrellas: ${estrellas(estrellasNivel(usr, h.n))}` : ''}</p>
             <p class="nota">Premio${h.n <= ganados ? ' (repetido)' : ''}: ${esc(c.textoPremio(premio))}</p>
             ${boton('historia-jugar', `<i class="fa-solid fa-futbol"></i> Jugar nivel ${h.n}`, motivo, `data-id="${h.n}"`)}

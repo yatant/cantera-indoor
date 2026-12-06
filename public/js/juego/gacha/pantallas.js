@@ -9,7 +9,7 @@ import {
     limpiarLlave, llaveValida, faltaParaSync, POR_EQUIPO, diaDe, nuevoJugador,
 } from './reglas.js';
 import { armarCatalogo, mejorPortero, ESTILOS, TALENTOS } from './catalogo.js';
-import { desbloqueado, textoCandado, quimica, nivelMaximoJugador } from './progreso.js';
+import { desbloqueado, textoCandado, quimica, nivelMaximoJugador, estrellasHtml } from './progreso.js';
 import {
     bonosEquipamiento, avanzarMisiones, eventoDe, fichasPartido, pisoTorre, ganar, darFragmentos, jugadorDelEvento,
     azarDe, ALMAS, MISIONES, misionCumplida, misionCobrada, lesionar, lesionActiva,
@@ -257,7 +257,7 @@ export function crearGacha(ctx) {
               <span class="gh-nombre"><span class="gacha-cat cat-${esc(j.categoria)}">${esc(j.categoria)}</span>${esc(b.nombre.split(' ')[0])}</span>
               <span class="gh-figura">${figuraJugador(b, { portero: i === 0, dorsal: i === 0 ? 1 : i + 1 })}${herido ? '<i class="fa-solid fa-kit-medical gh-herido"></i>' : ''}</span>
               <span class="gh-plataforma"></span>
-              <span class="gh-datos">Nv.${j.nivel} <span class="gh-estrellas">${'★'.repeat(j.estrellas)}</span></span>
+              <span class="gh-datos">Nv.${j.nivel} <span class="gh-estrellas">${estrellasHtml(j.estrellas)}</span></span>
             </button>`;
         });
         // atrás: 2 · portero · 3 ; adelante: 4 · 5 · 6

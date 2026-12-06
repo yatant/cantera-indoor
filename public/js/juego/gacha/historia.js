@@ -19,7 +19,31 @@ export const CAPITULOS = Object.freeze([
 ]);
 const RIVALES = ['Halcones', 'Vaqueros', 'Pumas', 'Cometas', 'Lobos', 'Dragones', 'Toros', 'Rayos', 'Búhos'];
 
-/** Datos del nivel `n` (1..100): rival, categoría y nivel de sus jugadores, inteligencia y premio. */
+/**
+ * Poder del rival del nivel `n`: 20,000 en el 1 y 10 millones en el 100. Sube poco al principio y muy
+ * rápido al final (los últimos niveles son casi imposibles sin un equipo de varios millones); los jefes
+ * traen 12 % más. Se redondea para que se lea fácil.
+ */
+export function poderHistoria(n) {
+    const k = Math.max(1, Math.min(HISTORIA.niveles, Math.floor(n)));
+    const t = ((k - 1) / (HISTORIA.niveles - 1)) ** 1.6;
+    const jefe = k % HISTORIA.porCapitulo === 0 && k < HISTORIA.niveles ? 1.12 : 1;
+    const v = 20000 * 500 ** t * jefe;
+    const paso = v >= 1e6 ? 10000 : v >= 1e5 ? 1000 : 100;
+    return Math.round(v / paso) * paso;
+}
+
+/**
+ * Ventaja por poder en el partido: con tu poder / el del rival = 0.5 tus tiros pegan ~40 % menos y los
+ * suyos ~70 % más (casi imposible ganar); con más poder que el rival, al revés. Regresa [tuyo, rival].
+ */
+export function ventajaPoder(mio, rival) {
+    if (!(mio > 0) || !(rival > 0)) return [1, 1];
+    const m = Math.max(0.25, Math.min(4, mio / rival)) ** 0.75;
+    return [Math.round(m * 1000) / 1000, Math.round(1000 / m) / 1000];
+}
+
+/** Datos del nivel `n` (1..100): rival, categoría y nivel de sus jugadores, inteligencia, poder y premio. */
 export function nivelHistoria(n) {
     const k = Math.max(1, Math.min(HISTORIA.niveles, Math.floor(n)));
     const cap = Math.floor((k - 1) / HISTORIA.porCapitulo);
@@ -33,6 +57,7 @@ export function nivelHistoria(n) {
         categoria,
         nivel: Math.min(100, 1 + Math.round((k - 1) * 0.95) + (jefe ? 4 : 0)),
         inteligencia: Math.min(5, 1 + Math.floor((k - 1) / 20) + (jefe ? 1 : 0)),
+        poder: poderHistoria(k),
         premio: jefe
             ? { monedas: 1000 + 60 * k, diamantes: 40, materialAscenso: 2 }
             : { monedas: 300 + 40 * k, diamantes: 10 },

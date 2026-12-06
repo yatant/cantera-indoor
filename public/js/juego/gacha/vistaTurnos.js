@@ -35,8 +35,8 @@ export function aCancha(t) {
  * siempre. `alTerminar(resultado)` recibe lo que pide cerrarPartido. Regresa lo mismo que
  * iniciarPartida (pausar, reanudar, detener…), así la pausa del juego funciona igual.
  */
-export function iniciarPartidoTurnos({ esc, mios, rival, formacion, semilla, energiaInicial, nivelCuenta, nivel, uniformes, estiloBalon = null, clima = 'despejado', alTerminar }) {
-    const p = crearPartidoTurnos({ mios, rivales: rival.jugadores, formacion, semilla, energiaInicial, nivelCuenta, nivel });
+export function iniciarPartidoTurnos({ esc, mios, rival, formacion, semilla, energiaInicial, nivelCuenta, nivel, uniformes, estiloBalon = null, clima = 'despejado', ventaja = [1, 1], alTerminar }) {
+    const p = crearPartidoTurnos({ mios, rivales: rival.jugadores, formacion, semilla, energiaInicial, nivelCuenta, nivel, ventaja });
     // Partido del motor solo para dibujar: no se corre; sus jugadores y su balón se ponen desde `p`
     const vista = crearPartido({ miEquipo: mios, rival, nivel, semilla, duracion: 999, formaciones: [formacion], clima, gacha: { energiaInicial, nivelCuenta } });
     vista.fase = 'juego';
