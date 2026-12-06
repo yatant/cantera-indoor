@@ -8,6 +8,8 @@
 
 // ---------------------------------------------------------------- Candados (pestaña Desbloqueos)
 
+import { MVP } from './mvp.js';
+
 /** Nivel de cuenta en que se abre cada cosa. Lo que no está aquí está abierto desde el nivel 1. */
 export const DESBLOQUEOS = {
     // Fase 2 (partido)
@@ -48,6 +50,8 @@ const ordenCat = (c) => ORDEN_CATEGORIAS.indexOf(c);
 
 /** Nivel máximo de un jugador: lo que permitan su categoría y sus estrellas (el menor). */
 export function nivelMaximoJugador(j) {
+    // MVP de evento (mvp.js): su tope es el de su categoría SP/SS/SSS, sin depender de estrellas
+    if (j?.mvp && MVP[j.mvp]) return MVP[j.mvp].nivelMaximo;
     return Math.min(NIVEL_CATEGORIA[j?.categoria] || 20, NIVEL_POR_ESTRELLAS[Math.max(1, Math.min(7, j?.estrellas || 1))]);
 }
 
@@ -85,6 +89,7 @@ export const mejorArtefacto = (u) => Math.max(0, ...Object.values(u.artefactos |
 export function motivoAscenso(u, id) {
     const j = u.jugadores[id];
     if (!desbloqueado(u.nivelCuenta, 'ascenso')) return textoCandado('ascenso');
+    if (j.mvp) return 'Un MVP no asciende: ya nació en su categoría';
     const sig = siguienteCategoria(j.categoria);
     if (!sig) return 'Ya está en la categoría más alta';
     const r = ASCENSOS[sig];
@@ -107,7 +112,7 @@ export function ascender(u, id) {
 
 // ---------------------------------------------------------------- Entrenar (monedas → un nivel)
 
-export const costoEntrenar = (nivel) => 100 + 40 * nivel;
+export const costoEntrenar = (nivel, mvp = null) => (100 + 40 * nivel) * (MVP[mvp]?.costoEntrenar || 1);
 
 // ---------------------------------------------------------------- Habilidades (1 a 10)
 
@@ -135,7 +140,7 @@ export function mejorarHabilidad(u, id, k) {
 // ---------------------------------------------------------------- Potencial (6 puertas)
 
 /** Puertas que permite cada categoría (A abre la 1ª, SSR la 4ª y 5ª, SP la 6ª). */
-export const PUERTAS_CATEGORIA = { C: 0, B: 0, A: 1, S: 2, SR: 3, SSR: 5, UR: 5, SP: 6 };
+export const PUERTAS_CATEGORIA = { C: 0, B: 0, A: 1, S: 2, SR: 3, SSR: 5, UR: 5, SP: 6, SS: 6, SSS: 6 };
 /** Costo de abrir la puerta n (1..6). */
 export const COSTO_PUERTA = [null,
     { material: 5, monedas: 3000 }, { material: 10, monedas: 6000 }, { material: 15, monedas: 10000 },

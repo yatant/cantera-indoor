@@ -30,6 +30,9 @@ export function crearServidor(base) {
         cambiarLlave: (token) => pedir('POST', '/cuenta/cambiar-llave', {}, token),
         estadoSobres: (token) => pedir('GET', '/sobre/estado', null, token),
         abrirSobre: (token, tipo, diamantes) => pedir('POST', '/sobre/abrir', { tipo, diamantes }, token),
+        // Catálogo de jugadores (lo sube el administrador; el gacha ya no lo saca de Firebase)
+        versionCatalogo: () => pedir('GET', '/catalogo/version'),
+        catalogo: (version) => pedir('GET', `/catalogo?v=${encodeURIComponent(version)}`),
         // Fase 5
         resumen: (fecha, n) => pedir('GET', `/resumen/${fecha}/${n}`),
         club: (token) => pedir('GET', '/club', null, token),

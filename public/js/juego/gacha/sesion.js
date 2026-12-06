@@ -15,8 +15,9 @@ const REINTENTO_RESUMEN_MS = 2 * 60 * 60 * 1000;
 export function crearSesion(urlBase) {
     const servidor = crearServidor(urlBase);
     let usuario = null, catalogo = [], subiendo = null, perfiles = {}, club = null;
+    let mvps = [], versionCatalogo = 0;   // MVP de los eventos (mvp.js) y versión del catálogo de Cloudflare
 
-    const porId = () => new Map(catalogo.map(j => [j.id, j]));
+    const porId = () => new Map([...catalogo, ...mvps].map(j => [j.id, j]));
     /** Poder total del equipo titular (sale en el perfil público). */
     function poderTotal(u) {
         const m = porId();
@@ -66,6 +67,8 @@ export function crearSesion(urlBase) {
             return usuario;
         },
         get catalogo() { return catalogo; },
+        /** Jugadores MVP de los eventos (no entran a sobres normales ni a rivales). */
+        get mvps() { return mvps; },
         /** Perfiles públicos de otros usuarios bajados de los resúmenes diarios (fase 5). */
         get perfiles() { return perfiles; },
         get club() { return club; },
@@ -75,15 +78,42 @@ export function crearSesion(urlBase) {
         async cargar() {
             usuario = normalizarUsuario(await almacen.leer('usuario'));
             catalogo = (await almacen.leer('catalogo')) || [];
+            mvps = (await almacen.leer('mvps')) || [];
+            versionCatalogo = (await almacen.leer('versionCatalogo')) || 0;
             perfiles = (await almacen.leer('perfiles')) || {};
             club = (await almacen.leer('club')) || null;
             return usuario;
         },
 
-        /** Guarda la copia del catálogo (solo al crear la cuenta o si este teléfono no la tiene). */
+        /**
+         * Copia del catálogo armada con los jugadores que el juego ya leyó de Firebase. Solo mientras el
+         * administrador no haya subido el catálogo a Cloudflare (versión 0).
+         */
         async ponerCatalogo(lista) {
+            if (versionCatalogo) return;
             catalogo = lista;
             await almacen.guardar('catalogo', lista);
+        },
+
+        /**
+         * Baja el catálogo de Cloudflare si cambió (pregunta la versión, que es chiquita). Regresa
+         * { ok, cambio, vacio }; vacio = el administrador todavía no lo sube.
+         */
+        async actualizarCatalogo() {
+            const v = await servidor.versionCatalogo();
+            if (!v.ok) return { ok: false };
+            const version = v.datos?.version || 0;
+            if (!version) return { ok: true, vacio: true };
+            if (version === versionCatalogo && catalogo.length) return { ok: true, cambio: false };
+            const r = await servidor.catalogo(version);
+            if (!r.ok || !Array.isArray(r.datos?.jugadores) || !r.datos.jugadores.length) return { ok: false };
+            catalogo = r.datos.jugadores;
+            mvps = Array.isArray(r.datos.mvps) ? r.datos.mvps : [];
+            versionCatalogo = version;
+            await almacen.guardar('catalogo', catalogo);
+            await almacen.guardar('mvps', mvps);
+            await almacen.guardar('versionCatalogo', version);
+            return { ok: true, cambio: true };
         },
 
         async crearCuenta() {

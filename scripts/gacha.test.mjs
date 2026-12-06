@@ -1074,3 +1074,142 @@ test('admin: buscar, ver, bloquear, borrar cuentas y clubes, con registro', asyn
     const reg = (await pedir('GET', '/admin/registro', null, yo)).datos.registro.map(r => r.accion);
     assert.deepEqual(reg, ['armar resumen', 'borrar club', 'borrar cuenta', 'desbloquear', 'bloquear', 'entrar']);
 });
+
+// ---------------- Catálogo en Cloudflare y eventos MVP
+
+import {
+    MVP, PODERES_MVP, LISTA_PODERES_MVP, poderesDe, poderEnTurno, validarEventoMvp, jugadorMvp, mvpActivo, fragmentosParaReclutar, esIdMvp,
+} from '../public/js/juego/gacha/mvp.js';
+import { poderJugador } from '../public/js/juego/gacha/reglas.js';
+import { jugadorDelEvento } from '../public/js/juego/gacha/economia.js';
+
+import { activarSuper } from '../public/js/juego/motor.js';
+import { limpiarJugadorCatalogo } from '../gacha-worker/src/admin.js';
+
+const EVENTO = { id: 'navidad', nombre: 'Navidad MVP', jugador: 'a', categoria: 'SS', poderes: ['tormenta', 'remate_dorado'], inicio: T0, fin: T0 + 7 * DIA_MS };
+
+test('MVP: poderes por categoría, cada vez más rotos, y validación del evento', () => {
+    assert.deepEqual(poderesDe('SP'), ['remate_dorado', 'muro_mvp']);
+    assert.equal(poderesDe('SS').length, 4);
+    assert.deepEqual(poderesDe('SSS'), LISTA_PODERES_MVP);
+    assert.deepEqual([MVP.SP, MVP.SS, MVP.SSS].map(m => m.maxPoderes), [1, 2, 3]);
+    assert.ok(MVP.SP.porNivel < MVP.SS.porNivel && MVP.SS.porNivel < MVP.SSS.porNivel);
+    assert.equal(poderEnTurno({ poderes: ['a', 'b'] }, 0), 'a');
+    assert.equal(poderEnTurno({ poderes: ['a', 'b'] }, 3), 'b');
+    const ids = new Set(['a', 'b']);
+    assert.equal(validarEventoMvp(EVENTO, ids).ok, true);
+    assert.equal(validarEventoMvp({ ...EVENTO, jugador: 'zz' }, ids).ok, false);
+    assert.equal(validarEventoMvp({ ...EVENTO, categoria: 'SP' }, ids).ok, false);              // SP: 1 poder y sin tormenta
+    assert.equal(validarEventoMvp({ ...EVENTO, poderes: ['modo_dios'] }, ids).ok, false);        // modo dios es solo SSS
+    assert.equal(validarEventoMvp({ ...EVENTO, categoria: 'SSS', poderes: ['modo_dios', 'agujero_negro', 'tormenta'] }, ids).ok, true);
+    assert.equal(validarEventoMvp({ ...EVENTO, fin: T0 }, ids).ok, false);
+    assert.equal(validarEventoMvp({ ...EVENTO, id: 'X!' }, ids).ok, false);
+    assert.ok(Object.values(PODERES_MVP).every(p => p.nombre && p.detalle));
+});
+
+test('MVP: jugador del catálogo, evento activo, costos, nivel máximo y estadísticas por nivel', () => {
+    const base = { id: 'a', nombre: 'Ana', media: 70, tiro: 70, velocidad: 60, pase: 60, defensa: 50, control: 60, porteria: 40 };
+    const m = jugadorMvp(base, EVENTO);
+    assert.equal(m.id, 'mvp-navidad');
+    assert.ok(esIdMvp(m.id));
+    assert.equal(m.nombre, 'Ana MVP');
+    assert.equal(m.mvp.categoria, 'SS');
+    assert.equal(mvpActivo([m], T0 + 1000)?.id, m.id);
+    assert.equal(mvpActivo([m], T0 + 8 * DIA_MS), null);
+    assert.equal(jugadorDelEvento([base], T0 + 1000, [m]), m.id);
+    assert.equal(fragmentosParaReclutar(m), MVP.SS.reclutar);
+    assert.equal(fragmentosParaReclutar(base), 10);
+    const j = { ...nuevoJugador(), categoria: 'SS', mvp: 'SS' };
+    assert.equal(nivelMaximoJugador(j), MVP.SS.nivelMaximo);
+    assert.equal(costoEntrenar(10, 'SS'), costoEntrenar(10) * MVP.SS.costoEntrenar);
+    assert.match(motivoAscenso({ nivelCuenta: 50, jugadores: { x: j }, recursos: {} }, 'x'), /no asciende/);
+    // Cada nivel sube más que a un jugador normal de la misma categoría
+    const normal = poderJugador(70, { categoria: 'SP', nivel: 50 }), mvp = poderJugador(70, { categoria: 'SP', nivel: 50, mvp: 'SP' });
+    assert.ok(mvp > normal);
+    assert.ok(Math.abs(factorStats('SS', 11, MVP.SS.porNivel) - 3.3 * 1.3) < 1e-9);
+    // Cartas del sobre marcadas como MVP dan fragmentos del MVP
+    const r = aplicarSobre(conEquipo(), [base], { cartas: [{ rareza: 'leyenda', r: 0.1, mvp: m.id }], contador: 0, gastado: 30, costo: 30 });
+    assert.equal(r.recibio[0].id, m.id);
+});
+
+test('MVP: el Worker acepta al MVP recién reclutado solo si conoce el evento', () => {
+    const previo = { ...conEquipo(), nivelCuenta: 20, xpCuenta: XP_CUENTA[20] };
+    const nuevo = { ...previo, jugadores: { ...previo.jugadores, 'mvp-navidad': { ...nuevoJugador(), categoria: 'SS', mvp: 'SS' } } };
+    const opc = { ahora: T0, referencia: T0 };
+    assert.equal(validarSync(previo, nuevo, opc).ok, false);
+    assert.ok(validarSync(previo, nuevo, { ...opc, mvps: new Map([['mvp-navidad', 'SS']]) }).ok);
+    assert.equal(validarSync(previo, nuevo, { ...opc, mvps: new Map([['mvp-navidad', 'SSS']]) }).ok, false);
+    // Un jugador normal no puede ser SS ni marcarse como MVP
+    const trampa = { ...previo, jugadores: { ...previo.jugadores, a: { ...previo.jugadores.a, categoria: 'SS' } } };
+    assert.equal(validarSync(previo, trampa, opc).ok, false);
+    const trampa2 = { ...previo, jugadores: { ...previo.jugadores, a: { ...previo.jugadores.a, mvp: 'SP' } } };
+    assert.equal(validarSync(previo, trampa2, opc).ok, false);
+    // El que ya lo tenía lo conserva aunque el evento ya no exista
+    assert.ok(validarSync(nuevo, { ...nuevo }, opc).ok);
+});
+
+test('MVP en el partido: su súper es el poder MVP y lo turna', () => {
+    const eq = equipoPrueba('A');
+    eq[1] = { ...eq[1], mvp: { categoria: 'SSS', poderes: ['modo_dios', 'agujero_negro'] } };
+    const p = crearPartido({ miEquipo: eq, rival: { jugadores: equipoPrueba('B') }, nivel: 1, semilla: 4, gacha: { energiaInicial: 3, nivelCuenta: 50 } });
+    for (let i = 0; i < 400; i++) paso(p, 1 / 120, {}, {});
+    const j = p.jugadores.find(x => x.eq === 0 && x.mvp);
+    j.furia = 100;
+    p.eventos.length = 0;
+    assert.equal(activarSuper(p, j), true);
+    const ev = p.eventos.find(e => e.tipo === 'super');
+    assert.equal(ev.mvp, 'modo_dios');
+    assert.ok(p.jugadores.filter(o => o.eq === 1).every(o => o.congelado > 0));
+    assert.ok(j.ef.invencible > 0);
+    // El siguiente súper usa el otro poder
+    p.super[0].t = 0; j.furia = 100; p.eventos.length = 0;
+    assert.equal(activarSuper(p, j), true);
+    assert.equal(p.eventos.find(e => e.tipo === 'super').mvp, 'agujero_negro');
+    assert.equal(p.gacha.energia[0].valor, 10);
+    assert.ok(p.jugadores.filter(o => o.eq === 1).every(o => o.ef.silencio > 0 || o.ef.invencible > 0));
+});
+
+test('admin: catálogo en Cloudflare (lotes, nuevos y todos), eventos MVP y el juego lo baja sin token', async () => {
+    const { pedir, reloj, repo } = await adminWorker();
+    const yo = { token: (await pedir('POST', '/admin/entrar', { usuario: 'yatant', password: 'clave-de-prueba' })).datos.token };
+    assert.deepEqual((await pedir('GET', '/catalogo/version')).datos, { version: 0 });
+    const cat = armarCatalogo(calcularEstadisticas(Array.from({ length: 8 }, (_, i) => ({ id: `j${i}`, nombre: `Jugador ${i}`, partidos: 10 + i, goles: i }))));
+    assert.equal(limpiarJugadorCatalogo({ ...cat[0], id: 'mvp-x' }), null);
+    assert.equal(limpiarJugadorCatalogo({ ...cat[0], tiro: 150 }), null);
+    assert.equal((await pedir('POST', '/admin/catalogo', { jugadores: cat.slice(0, 5), modo: 'nuevos' })).status, 401);
+    const r1 = await pedir('POST', '/admin/catalogo', { jugadores: cat.slice(0, 5), modo: 'nuevos' }, yo);
+    assert.deepEqual([r1.datos.guardados, r1.datos.total], [5, 5]);
+    // «Nuevos» no pisa a los que ya están; «todos» sí los actualiza
+    reloj.t += 1000;
+    const r2 = await pedir('POST', '/admin/catalogo', { jugadores: cat.map(j => ({ ...j, nombre: `${j.nombre}*` })), modo: 'nuevos' }, yo);
+    assert.deepEqual([r2.datos.guardados, r2.datos.total], [3, 8]);
+    assert.equal(repo.catalogo.get('j0').nombre, 'Jugador 0');
+    await pedir('POST', '/admin/catalogo', { jugadores: [{ ...cat[0], nombre: 'Nuevo nombre' }], modo: 'todos' }, yo);
+    assert.equal(repo.catalogo.get('j0').nombre, 'Nuevo nombre');
+    assert.equal((await pedir('POST', '/admin/catalogo', { jugadores: Array(61).fill(cat[0]), modo: 'todos' }, yo)).status, 400);
+    // Evento MVP
+    assert.equal((await pedir('POST', '/admin/evento', { ...EVENTO, jugador: 'nadie' }, yo)).status, 400);
+    assert.equal((await pedir('POST', '/admin/evento', { ...EVENTO, jugador: 'j3' }, yo)).status, 200);
+    const v = (await pedir('GET', '/catalogo/version')).datos.version;
+    const c = await pedir('GET', `/catalogo?v=${v}`);
+    assert.equal(c.status, 200);
+    assert.equal(c.datos.jugadores.length, 8);
+    assert.deepEqual(c.datos.mvps.map(m => [m.id, m.baseId, m.mvp.categoria]), [['mvp-navidad', 'j3', 'SS']]);
+    // Ya empezó: no cambia jugador ni categoría, no se borra; se termina
+    assert.equal((await pedir('POST', '/admin/evento', { ...EVENTO, jugador: 'j4' }, yo)).status, 409);
+    assert.equal((await pedir('POST', '/admin/evento', { ...EVENTO, jugador: 'j3', nombre: 'Otro nombre' }, yo)).status, 200);
+    assert.equal((await pedir('POST', '/admin/evento/navidad/borrar', null, yo)).status, 409);
+    // Sobres durante el evento: parte de las leyendas son del MVP (azar fijo en 0: todo sale leyenda y MVP)
+    const fijo = worker({ aleatorio: () => 0 });
+    fijo.reloj.t = reloj.t;
+    await fijo.repo.guardarEventoMvp({ ...EVENTO, jugador: 'j3' });
+    const cuenta = await fijo.pedir('POST', '/cuenta/crear');
+    const cartas = (await fijo.pedir('POST', '/sobre/abrir', { tipo: 'diez', diamantes: 280 }, { token: cuenta.datos.token })).datos.cartas;
+    assert.ok(cartas.length === 10 && cartas.every(k => k.rareza === 'leyenda' && k.mvp === 'mvp-navidad'));
+    // Sin evento corriendo, ninguna carta es MVP
+    fijo.reloj.t = EVENTO.fin + 1;
+    assert.ok((await fijo.pedir('POST', '/sobre/abrir', { tipo: 'uno', diamantes: 30 }, { token: cuenta.datos.token })).datos.cartas.every(k => !k.mvp));
+    assert.equal((await pedir('POST', '/admin/evento/navidad/terminar', null, yo)).status, 200);
+    const reg = (await pedir('GET', '/admin/registro', null, yo)).datos.registro.map(x => x.accion);
+    assert.ok(reg.includes('crear evento MVP') && reg.includes('terminar evento MVP') && reg.includes('catálogo: nuevos'));
+});

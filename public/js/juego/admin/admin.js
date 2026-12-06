@@ -2,6 +2,8 @@
 // (gacha-worker/src/admin.js). El token de administrador se guarda solo en la pestaña (sessionStorage):
 // al cerrarla hay que volver a entrar. La contraseña nunca se guarda.
 import { urlApi } from '../gacha/config.js';
+import { MVP, PODERES_MVP, LISTA_PODERES_MVP, poderesDe } from '../gacha/mvp.js';
+import { ESTILOS } from '../gacha/catalogo.js';
 
 const API = urlApi();
 const CLAVE_TOKEN = 'copaGachaAdmin';
@@ -68,7 +70,7 @@ function mostrarPanel() {
 }
 
 // ——— Pestañas ———
-const CARGAR = { estado: cargarEstado, usuarios: () => buscar($('buscar').value), clubes: cargarClubes, registro: cargarRegistro };
+const CARGAR = { estado: cargarEstado, usuarios: () => buscar($('buscar').value), clubes: cargarClubes, catalogo: cargarCatalogo, eventos: cargarEventos, registro: cargarRegistro };
 function abrirTab(nombre) {
     document.querySelectorAll('.ja-tab').forEach((b) => b.classList.toggle('activa', b.dataset.tab === nombre));
     document.querySelectorAll('.ja-seccion').forEach((s) => { s.hidden = s.id !== `tab-${nombre}`; });
@@ -210,5 +212,160 @@ async function cargarRegistro() {
       <tr><td>${fecha(r.cuando)}</td><td>${esc(r.usuario)}</td><td>${esc(r.accion)}</td><td><small>${esc(r.detalle)}</small></td></tr>`).join('')
         : '<tr><td colspan="4" class="ja-vacio">Sin movimientos</td></tr>';
 }
+
+// ——— Catálogo de jugadores en Cloudflare ———
+// Esta página lee Firebase (resumen/jugadores) una vez al abrir la pestaña y calcula el catálogo igual que
+// el juego (calcularEstadisticas + armarCatalogo). El juego después solo lo baja del Worker.
+const LOTE = 60;
+let enNube = null, deFirebase = null;
+
+async function catalogoDeFirebase() {
+    const [{ cargarJugadores }, { calcularEstadisticas }, { armarCatalogo }] = await Promise.all([
+        import('../datos.js'), import('../estadisticas.js'), import('../gacha/catalogo.js'),
+    ]);
+    const { jugadores: crudos } = await cargarJugadores();
+    return armarCatalogo(calcularEstadisticas(crudos), crudos);
+}
+
+async function cargarCatalogo() {
+    $('catalogo-progreso').textContent = '';
+    enNube = await pedir('/admin/catalogo');
+    pintarCatalogo();
+    if (!deFirebase) {
+        $('catalogo-estado').textContent += ' · Leyendo jugadores de Firebase…';
+        try { deFirebase = await catalogoDeFirebase(); } catch (err) { aviso(`No se pudo leer Firebase: ${err.message}`, true); }
+        pintarCatalogo();
+    }
+}
+
+function pintarCatalogo() {
+    const ids = new Set(enNube.jugadores.map(j => j.id));
+    const nuevos = deFirebase ? deFirebase.filter(j => !ids.has(j.id)) : [];
+    $('catalogo-estado').textContent = `En Cloudflare: ${enNube.total} jugadores${enNube.actualizado ? ` (última subida ${fecha(enNube.actualizado)})` : ' (todavía nada: el gacha usa los de Firebase)'}`
+        + (deFirebase ? ` · En Firebase: ${deFirebase.length} (${nuevos.length} nuevos)` : '');
+    $('btn-cat-nuevos').disabled = !nuevos.length;
+    $('btn-cat-nuevos').innerHTML = `<i class="fa-solid fa-user-plus"></i> Guardar nuevos (${nuevos.length})`;
+    $('btn-cat-todos').disabled = !deFirebase?.length;
+    $('btn-cat-todos').innerHTML = `<i class="fa-solid fa-cloud-arrow-up"></i> Guardar todos (${deFirebase?.length || 0}, actualiza estadísticas)`;
+    const filas = [...(deFirebase || []).map(j => ({ ...j, estado: ids.has(j.id) ? 'nube' : 'nuevo' })),
+        ...enNube.jugadores.filter(j => !deFirebase?.some(f => f.id === j.id)).map(j => ({ ...j, estado: deFirebase ? 'solo' : 'nube' }))]
+        .sort((a, b) => b.media - a.media);
+    const etiqueta = { nube: '<span class="ja-etq">En Cloudflare</span>', nuevo: '<span class="ja-etq nuevo">Nuevo</span>', solo: '<span class="ja-etq fin">Ya no está en Firebase</span>' };
+    $('lista-catalogo').innerHTML = filas.length ? filas.map(j => `<tr><td><b>${esc(j.nombre)}</b><small>${esc(j.id)}</small></td><td>${num(j.media)}</td><td>${esc(ESTILOS[j.estilo]?.nombre || j.estilo || '')}</td><td>${etiqueta[j.estado]}</td></tr>`).join('')
+        : '<tr><td colspan="4" class="ja-vacio">Sin jugadores</td></tr>';
+}
+
+async function subirCatalogo(modo) {
+    const ids = new Set(enNube.jugadores.map(j => j.id));
+    const lista = modo === 'nuevos' ? deFirebase.filter(j => !ids.has(j.id)) : deFirebase;
+    if (!lista.length) return;
+    if (modo === 'todos' && !confirm(`Se guardan los ${lista.length} jugadores con sus estadísticas de hoy. Los teléfonos bajarán el catálogo nuevo la próxima vez que abran el gacha. ¿Seguir?`)) return;
+    $('btn-cat-nuevos').disabled = $('btn-cat-todos').disabled = true;
+    let guardados = 0;
+    try {
+        for (let i = 0; i < lista.length; i += LOTE) {
+            $('catalogo-progreso').textContent = `Subiendo ${Math.min(i + LOTE, lista.length)} de ${lista.length}…`;
+            guardados += (await pedir('/admin/catalogo', { metodo: 'POST', cuerpo: { jugadores: lista.slice(i, i + LOTE), modo } })).guardados;
+        }
+        aviso(`Listo: ${guardados} jugadores guardados en Cloudflare`);
+        $('catalogo-progreso').textContent = '';
+        enNube = await pedir('/admin/catalogo');
+    } catch (err) { aviso(err.message, true); $('catalogo-progreso').textContent = `Se detuvo: ${err.message}`; }
+    pintarCatalogo();
+}
+$('btn-cat-nuevos').addEventListener('click', () => subirCatalogo('nuevos'));
+$('btn-cat-todos').addEventListener('click', () => subirCatalogo('todos'));
+
+// ——— Eventos MVP ———
+const categoriaElegida = () => document.querySelector('input[name="ev-cat"]:checked').value;
+const aLocal = (ms) => { const d = new Date(ms - new Date(ms).getTimezoneOffset() * 60000); return d.toISOString().slice(0, 16); };
+const deLocal = (texto) => new Date(texto).getTime();
+
+function pintarPoderes(marcados = null) {
+    const cat = categoriaElegida(), m = MVP[cat], abiertos = new Set(poderesDe(cat));
+    const antes = marcados || [...document.querySelectorAll('#ev-poderes input:checked')].map(x => x.value);
+    $('ev-reglas').textContent = `${cat}: nivel máximo ${m.nivelMaximo} · +${Math.round(m.porNivel * 100)} % de estadísticas por nivel (normal 1 %) · entrenar cuesta ×${m.costoEntrenar} · ${m.reclutar} fragmentos para reclutarlo · furia ×${m.furia} · hasta ${m.maxPoderes} poder(es).`;
+    $('ev-poderes').innerHTML = '<legend>Poderes (de menos a más rotos)</legend>' + LISTA_PODERES_MVP.map(p => {
+        const d = PODERES_MVP[p], ok = abiertos.has(p);
+        return `<label class="${ok ? '' : 'bloqueado'}"><input type="checkbox" value="${p}" ${ok ? '' : 'disabled'} ${ok && antes.includes(p) ? 'checked' : ''}>
+          <span><i class="fa-solid ${d.icono}"></i> ${esc(d.nombre)}<span class="tier">desde ${d.desde}</span><small>${esc(d.detalle)}</small></span></label>`;
+    }).join('');
+    limitarPoderes();
+}
+function limitarPoderes() {
+    const max = MVP[categoriaElegida()].maxPoderes, abiertos = new Set(poderesDe(categoriaElegida()));
+    const marcados = document.querySelectorAll('#ev-poderes input:checked').length;
+    document.querySelectorAll('#ev-poderes input').forEach(x => { x.disabled = !abiertos.has(x.value) || (!x.checked && marcados >= max); });
+}
+document.querySelectorAll('input[name="ev-cat"]').forEach(x => x.addEventListener('change', () => pintarPoderes()));
+$('ev-poderes').addEventListener('change', limitarPoderes);
+
+function limpiarEvento() {
+    const ahora = Date.now();
+    $('form-evento').reset();
+    $('ev-id').readOnly = false;
+    $('ev-inicio').value = aLocal(ahora);
+    $('ev-fin').value = aLocal(ahora + 7 * 86400000);
+    setTimeout(() => pintarPoderes([]), 0);
+}
+$('ev-limpiar').addEventListener('click', (e) => { e.preventDefault(); limpiarEvento(); });
+
+async function cargarEventos() {
+    enNube = await pedir('/admin/catalogo');
+    const jugadores = [...enNube.jugadores].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+    const actual = $('ev-jugador').value;
+    $('ev-jugador').innerHTML = jugadores.length ? jugadores.map(j => `<option value="${esc(j.id)}">${esc(j.nombre)} · media ${num(j.media)}</option>`).join('')
+        : '<option value="">Primero guarda el catálogo en Cloudflare</option>';
+    if (actual) $('ev-jugador').value = actual;
+    if (!$('ev-inicio').value) limpiarEvento(); else pintarPoderes();
+    const nombre = new Map(enNube.jugadores.map(j => [j.id, j.nombre]));
+    const ahora = Date.now();
+    $('lista-eventos').innerHTML = enNube.eventos.length ? enNube.eventos.map(e => {
+        const estado = e.fin <= ahora ? '<span class="ja-etq fin">Terminado</span>' : e.inicio > ahora ? '<span class="ja-etq nuevo">Próximo</span>' : '<span class="ja-etq curso">En curso</span>';
+        return `<tr><td><b>${esc(e.nombre)}</b><small>${esc(e.id)}</small></td><td>${esc(nombre.get(e.jugador) || e.jugador)} <span class="ja-etq curso">${esc(e.categoria)}</span></td>
+          <td><small>${e.poderes.map(p => esc(PODERES_MVP[p]?.nombre || p)).join('<br>')}</small></td><td><small>${fecha(e.inicio)}<br>${fecha(e.fin)}</small></td><td>${estado}</td>
+          <td><button class="ja-btn chico" data-ev="editar" data-id="${esc(e.id)}"><i class="fa-solid fa-pen"></i></button>
+            ${e.inicio > ahora ? `<button class="ja-btn chico peligro" data-ev="borrar" data-id="${esc(e.id)}"><i class="fa-solid fa-trash"></i></button>`
+              : e.fin > ahora ? `<button class="ja-btn chico peligro" data-ev="terminar" data-id="${esc(e.id)}">Terminar</button>` : ''}</td></tr>`;
+    }).join('') : '<tr><td colspan="6" class="ja-vacio">Sin eventos MVP</td></tr>';
+}
+
+$('form-evento').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const evento = {
+        id: $('ev-id').value.trim().toLowerCase(), nombre: $('ev-nombre').value.trim(), jugador: $('ev-jugador').value, categoria: categoriaElegida(),
+        poderes: [...document.querySelectorAll('#ev-poderes input:checked')].map(x => x.value),
+        inicio: deLocal($('ev-inicio').value), fin: deLocal($('ev-fin').value),
+    };
+    try {
+        await pedir('/admin/evento', { metodo: 'POST', cuerpo: evento });
+        aviso(`Evento «${evento.nombre}» guardado`);
+        limpiarEvento();
+        await cargarEventos();
+    } catch (err) { aviso(err.message, true); }
+});
+
+$('lista-eventos').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-ev]');
+    if (!b) return;
+    const ev = enNube.eventos.find(x => x.id === b.dataset.id);
+    if (!ev) return;
+    try {
+        if (b.dataset.ev === 'editar') {
+            $('ev-id').value = ev.id; $('ev-id').readOnly = true;
+            $('ev-nombre').value = ev.nombre; $('ev-jugador').value = ev.jugador;
+            document.querySelector(`input[name="ev-cat"][value="${ev.categoria}"]`).checked = true;
+            $('ev-inicio').value = aLocal(ev.inicio); $('ev-fin').value = aLocal(ev.fin);
+            pintarPoderes(ev.poderes);
+            $('form-evento').scrollIntoView({ behavior: 'smooth' });
+            return;
+        }
+        const texto = b.dataset.ev === 'borrar' ? `¿Borrar el evento «${ev.nombre}»? Todavía no empieza.` : `¿Terminar ahora «${ev.nombre}»? Quienes ya tienen al MVP lo conservan.`;
+        if (!confirm(texto)) return;
+        await pedir(`/admin/evento/${ev.id}/${b.dataset.ev}`, { metodo: 'POST' });
+        aviso(b.dataset.ev === 'borrar' ? 'Evento borrado' : 'Evento terminado');
+        await cargarEventos();
+    } catch (err) { aviso(err.message, true); }
+});
 
 if (sesion) mostrarPanel();

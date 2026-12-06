@@ -6,6 +6,7 @@
 import { curvaMotor, statsCombate } from './combate.js';
 import { TOPES_SOCIALES } from './social.js';
 import { HISTORIA } from './historia.js';
+import { MVP, esIdMvp } from './mvp.js';
 import {
     nivelMaximoJugador, desbloqueado, PUERTAS_CATEGORIA, ORDEN_CATEGORIAS, kitJugador,
 } from './progreso.js';
@@ -95,7 +96,9 @@ const STATS = ['tiro', 'velocidad', 'pase', 'defensa', 'control', 'porteria'];
  * Factor de las estadísticas según categoría y nivel: multiplicador de la categoría × (+1 % por nivel
  * arriba del 1). Un C nivel 1 juega con sus estadísticas base; un C nivel 20, ×1.19.
  */
-export const factorStats = (categoria, nivel) => (categoriaDe(categoria)?.multiplicador || 1) * (1 + 0.01 * (Math.max(1, nivel) - 1));
+export const factorStats = (categoria, nivel, porNivel = 0.01) => (categoriaDe(categoria)?.multiplicador || 1) * (1 + porNivel * (Math.max(1, nivel) - 1));
+/** Lo que sube por nivel: 1 %, o más si es MVP de evento (mvp.js). */
+const porNivelDe = (progreso) => MVP[progreso?.mvp]?.porNivel ?? 0.01;
 
 /**
  * Jugador listo para el motor del partido a partir del catálogo (estadísticas base 1..99) y de su
@@ -104,7 +107,7 @@ export const factorStats = (categoria, nivel) => (categoriaDe(categoria)?.multip
  */
 export function jugadorParaPartido(base, progreso, mediaDe, extras = {}) {
     // Fases 3 y 4: puertas 4 y 5 (+5 % c/u), química, arma, artefactos, equipo y almas se suman al factor
-    const f = factorStats(progreso.categoria, progreso.nivel);
+    const f = factorStats(progreso.categoria, progreso.nivel, porNivelDe(progreso));
     const puertas = Math.max(0, Math.min(2, (progreso.potencial || 0) - 3)) * 0.05;
     const mult = extras.mult || {};
     const crudo = Object.fromEntries(STATS.map(k => [k, (base[k] || 1) * f * (1 + puertas + (mult[k] || 0))]));
@@ -119,7 +122,7 @@ export function jugadorParaPartido(base, progreso, mediaDe, extras = {}) {
 }
 
 /** «Poder» de un jugador como se ve en su carta: su media base × factor, sin tope. */
-export const poderJugador = (mediaBase, progreso) => Math.round(mediaBase * factorStats(progreso.categoria, progreso.nivel));
+export const poderJugador = (mediaBase, progreso) => Math.round(mediaBase * factorStats(progreso.categoria, progreso.nivel, porNivelDe(progreso)));
 
 // ---------------------------------------------------------------- Cuenta nueva y llave de acceso
 
@@ -324,7 +327,7 @@ const CAMPOS_SERVIDOR = ['uid', 'version', 'ultimaSync', 'creado', 'claveAcceso'
  * los topes por día; se da un día de margen porque el teléfono cuenta por día del calendario.
  * Regresa { ok: true, datos } con los campos del servidor puestos desde lo guardado, o { ok: false, motivo }.
  */
-export function validarSync(previo, nuevo, { ahora, referencia, sobres = null, club = undefined }) {
+export function validarSync(previo, nuevo, { ahora, referencia, sobres = null, club = undefined, mvps = new Map() }) {
     const mal = (motivo) => ({ ok: false, motivo });
     if (!nuevo || typeof nuevo !== 'object' || Array.isArray(nuevo)) return mal('Datos inválidos');
     let texto;
@@ -387,11 +390,16 @@ export function validarSync(previo, nuevo, { ahora, referencia, sobres = null, c
         if (id.length > 64) return mal('Jugador inválido');
         const j = jug[id], a = previo.jugadores?.[id];
         const cat = categoriaDe(j?.categoria);
-        if (!cat || !cat.activa) return mal(`Categoría inválida: ${id}`);
+        // MVP de evento (mvp.js): id mvp-<evento>, nace en su categoría SP/SS/SSS y no asciende. `mvps` son los
+        // eventos que conoce el Worker (id → categoría); el que ya lo tenía lo conserva aunque el evento se borre.
+        const mvp = esIdMvp(id) ? (a?.mvp || mvps.get(id) || null) : null;
+        if (esIdMvp(id) && (!mvp || j.mvp !== mvp || j.categoria !== mvp)) return mal(`MVP inválido: ${id}`);
+        if (!esIdMvp(id) && j?.mvp) return mal(`MVP inválido: ${id}`);
+        if (!cat || (!cat.activa && !mvp)) return mal(`Categoría inválida: ${id}`);
         if (!esEntero(j.nivel) || j.nivel < 1 || j.nivel > nivelMaximoJugador(j)) return mal(`Nivel arriba de su máximo: ${id}`);
         // Candados por nivel de cuenta (fase 3 y 4)
         if (j.estrellas > 1 && !desbloqueado(nc, 'estrellas') && !(a && a.estrellas >= j.estrellas)) return mal(`Estrellas antes de tiempo: ${id}`);
-        if (cat.id !== 'C' && !desbloqueado(nc, 'ascenso') && !(a && a.categoria === cat.id)) return mal(`Ascenso antes de tiempo: ${id}`);
+        if (cat.id !== 'C' && !mvp && !desbloqueado(nc, 'ascenso') && !(a && a.categoria === cat.id)) return mal(`Ascenso antes de tiempo: ${id}`);
         if ((j.potencial || 0) > PUERTAS_CATEGORIA[cat.id]) return mal(`Potencial arriba de su categoría: ${id}`);
         if ((j.potencial || 0) > (a?.potencial || 0) && !desbloqueado(nc, 'potencial')) return mal(`Potencial antes de tiempo: ${id}`);
         if (Array.isArray(j.habilidades) && j.habilidades.some((h, k) => h > (a?.habilidades?.[k] || 1)) && !desbloqueado(nc, 'habilidades')) return mal(`Habilidades antes de tiempo: ${id}`);
@@ -414,6 +422,8 @@ export function validarSync(previo, nuevo, { ahora, referencia, sobres = null, c
             const antes = categoriaDe(a.categoria)?.orden ?? 0;
             if (cat.orden < antes) return mal(`La categoría no puede bajar: ${id}`);
             if (cat.orden - antes > dias) return mal(`Máximo 1 ascenso por día: ${id}`);
+        } else if (mvp) {
+            if (j.nivel > 20 || j.estrellas > 2) return mal(`MVP nuevo debe empezar en nivel bajo: ${id}`);
         } else if (cat.id !== 'C' || j.nivel > nivelMaximoDe('C') || j.estrellas > 2) {
             // Nuevo: empieza en C y 1★ (puede haber jugado y subido una estrella con sus fragmentos)
             return mal(`Jugador nuevo debe empezar en C y 1★: ${id}`);

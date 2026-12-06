@@ -8,6 +8,7 @@
 // Lógica pura, compartida con el Worker. Pruebas en scripts/gacha.test.mjs.
 import { desbloqueado, textoCandado, ORDEN_CATEGORIAS } from './progreso.js';
 import { LESION } from './combate.js';
+import { MVP, mvpActivo } from './mvp.js';
 
 const H = 60 * 60 * 1000;
 const D = 24 * H;
@@ -263,7 +264,8 @@ export function aplicarSobre(u, catalogo, respuesta) {
     n.recursos = { ...n.recursos, diamantes: Math.max(0, (n.recursos.diamantes || 0) - (respuesta.costo || 0)) };
     const recibio = [];
     for (const carta of respuesta.cartas) {
-        const id = jugadorDeCarta(catalogo, carta);
+        // Carta del MVP del evento (la marca el Worker) o un jugador del catálogo según su rareza
+        const id = carta.mvp || jugadorDeCarta(catalogo, carta);
         if (!id) continue;
         const cantidad = FRAGMENTOS_CARTA[carta.rareza];
         n = darFragmentos(n, id, cantidad);
@@ -369,7 +371,7 @@ export const ALMAS = {
     alma_velocidad: { nombre: 'Alma de la velocidad', icono: 'fa-wind', bono: { velocidad: 0.03 } },
 };
 export const LISTA_ALMAS = Object.keys(ALMAS);
-export const espaciosAlma = (cat) => (desde(cat, 'SP') ? 3 : desde(cat, 'SSR') ? 2 : desde(cat, 'S') ? 1 : 0);
+export const espaciosAlma = (cat) => (MVP[cat] || desde(cat, 'SP') ? 3 : desde(cat, 'SSR') ? 2 : desde(cat, 'S') ? 1 : 0);
 
 /** Pone el alma `alma` en el espacio `k` del jugador (o la quita con null); la anterior vuelve al inventario. */
 export function equiparAlma(u, id, k, alma) {
@@ -507,8 +509,13 @@ export function eventoDe(ahora) {
     const e = EVENTOS[((semana % EVENTOS.length) + EVENTOS.length) % EVENTOS.length];
     return { ...e, semana, inicio: LUNES_BASE + semana * 7 * D, fin: LUNES_BASE + (semana + 1) * 7 * D, clave: `${e.id}-${semana}` };
 }
-/** Jugador del evento: uno de los mejores del catálogo, distinto cada semana. */
-export function jugadorDelEvento(catalogo, ahora) {
+/**
+ * Jugador del evento: si el administrador puso un evento MVP que está corriendo, su MVP (`mvps`, del
+ * catálogo de Cloudflare); si no, uno de los mejores del catálogo, distinto cada semana.
+ */
+export function jugadorDelEvento(catalogo, ahora, mvps = []) {
+    const mvp = mvpActivo(mvps, ahora);
+    if (mvp) return mvp.id;
     const orden = [...catalogo].sort((a, b) => b.media - a.media || String(a.id).localeCompare(String(b.id)));
     const top = orden.slice(0, Math.max(1, Math.round(orden.length * 0.25)));
     return top.length ? top[((eventoDe(ahora).semana % top.length) + top.length) % top.length].id : null;

@@ -33,6 +33,7 @@ import {
     PREMIO_JEFE_DERROTADO, GUERRA, guerraDe, rivalGuerra, premioGuerra, semanaDe,
 } from '../../public/js/juego/gacha/social.js';
 import { desbloqueado, textoCandado } from '../../public/js/juego/gacha/progreso.js';
+import { jugadorMvp, mvpActivo, PREFIJO_MVP, PROB_MVP_LEYENDA } from '../../public/js/juego/gacha/mvp.js';
 
 /**
  * Cron diario (regla 18): junta en resumenes(fecha) los perfiles públicos que cambiaron desde la corrida
@@ -49,8 +50,21 @@ export async function armarResumen(repo, ahora) {
     return { fecha, perfiles: perfiles.length, paginas: paginas.length };
 }
 
+/**
+ * Catálogo que baja el juego: los jugadores que subió el administrador y los MVP de los eventos (cada MVP
+ * es su jugador original con id mvp-<evento>). `version` cambia cada vez que el administrador sube o edita.
+ */
+export async function catalogoPublico(repo) {
+    const [jugadores, eventos, meta] = await Promise.all([repo.leerCatalogo(), repo.listarEventosMvp(), repo.leerMeta('catalogo')]);
+    const porId = new Map(jugadores.map(j => [j.id, j]));
+    const mvps = eventos.filter(e => porId.has(e.jugador)).map(e => jugadorMvp(porId.get(e.jugador), e));
+    return { version: meta?.version || 0, jugadores, mvps };
+}
+/** id del MVP → su categoría, para validar el /sync. */
+export const mapaMvps = (eventos) => new Map(eventos.map(e => [`${PREFIJO_MVP}${e.id}`, e.categoria]));
+
 /** Topes de intentos por hora (tabla intentos). */
-export const LIMITES = { entrarDispositivo: 5, entrarIp: 50, crearIp: 10, sobresHora: 60, clubHora: 120, resumenIp: 300 };
+export const LIMITES = { entrarDispositivo: 5, entrarIp: 50, crearIp: 10, sobresHora: 60, clubHora: 120, resumenIp: 300, catalogoIp: 120 };
 
 /** Día UTC del servidor (para el sobre gratis). */
 export const diaUtc = (ms) => new Date(ms).toISOString().slice(0, 10);
@@ -158,6 +172,24 @@ export function crearManejador({ repo, secreto, origenes, ahora = () => Date.now
                 return new Response(cuerpo, { status: 200, headers: { ...cors, ...cab } });
             }
 
+            // Catálogo de jugadores (sin token). /catalogo/version es chiquito (1 min de caché); el completo va
+            // con ?v=<version> para que la caché de Cloudflare (24 h) cambie sola cuando el administrador sube.
+            if (request.method === 'GET' && (ruta === '/catalogo' || ruta === '/catalogo/version')) {
+                const guardada = cache ? await cache.match(request.url) : null;
+                if (guardada) {
+                    const r = new Response(guardada.body, guardada);
+                    for (const [k, v] of Object.entries(cors)) r.headers.set(k, v);
+                    return r;
+                }
+                if (await repo.contarIntentos(`catalogo:${ip}`, ventana) >= LIMITES.catalogoIp) return error(429, 'Demasiadas descargas; espera un rato');
+                await repo.sumarIntento(`catalogo:${ip}`, ventana);
+                const cuerpo = ruta === '/catalogo' ? await catalogoPublico(repo) : { version: (await repo.leerMeta('catalogo'))?.version || 0 };
+                const texto = JSON.stringify(cuerpo);
+                const cab = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': `public, max-age=${ruta === '/catalogo' ? 86400 : 60}` };
+                if (cache) await cache.put(request.url, new Response(texto, { headers: cab }));
+                return new Response(texto, { status: 200, headers: { ...cors, ...cab } });
+            }
+
             const token = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
             const uid = await verificarToken(token, secreto, t);
             if (!uid || esAdmin(uid)) return error(401, 'Sesión vencida o inválida');
@@ -185,6 +217,9 @@ export function crearManejador({ repo, secreto, origenes, ahora = () => Date.now
                 const costo = SOBRES[tipo].diamantes;
                 if (costo && !(Number.isInteger(cuerpo.diamantes) && cuerpo.diamantes >= costo)) return error(400, 'No te alcanzan los diamantes');
                 const r = sortearSobre(tipo, s.contador, () => aleatorio(1e9) / 1e9);
+                // Evento MVP corriendo: parte de las leyendas son fragmentos de su MVP
+                const eventoMvp = mvpActivo((await repo.listarEventosMvp()).map(e => ({ id: `${PREFIJO_MVP}${e.id}`, mvp: e })), t);
+                if (eventoMvp) for (const c of r.cartas) if (c.rareza === 'leyenda' && aleatorio(1000) < PROB_MVP_LEYENDA * 1000) c.mvp = eventoMvp.id;
                 const nuevo = { contador: r.contador, gastado: s.gastado + costo, gratisDia: tipo === 'gratis' ? hoy : s.gratisDia, abiertos: s.abiertos + SOBRES[tipo].cartas };
                 await repo.guardarSobres(uid, nuevo);
                 await repo.sumarIntento(`sobre:${uid}`, ventana);
@@ -307,7 +342,7 @@ export function crearManejador({ repo, secreto, origenes, ahora = () => Date.now
                     return error(429, 'Espera 2 horas entre subidas', { faltaMs: fila.ultimaSync + ESPERA_SYNC_MS - t });
                 }
                 if (cuerpo.version !== fila.version + 1) return error(409, 'Hay una versión más nueva en la nube', respuestaUsuario(fila));
-                const v = validarSync(fila.datos, cuerpo.datos, { ahora: t, referencia: fila.ultimaSync || fila.datos.creado || t, sobres: await repo.obtenerSobres(uid), club: await repo.clubDe(uid) });
+                const v = validarSync(fila.datos, cuerpo.datos, { ahora: t, referencia: fila.ultimaSync || fila.datos.creado || t, sobres: await repo.obtenerSobres(uid), club: await repo.clubDe(uid), mvps: mapaMvps(await repo.listarEventosMvp()) });
                 if (!v.ok) return error(422, v.motivo);
                 const guardado = await repo.guardarSync({
                     uid, versionAnterior: fila.version, version: cuerpo.version, ahora: t, datos: v.datos, perfil: perfilPublico(v.datos, t),

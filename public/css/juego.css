@@ -810,3 +810,19 @@ li.gacha-lesion span, li.gacha-lesion b { color: #fca5a5; }
 .gacha-ficha-avatar { position: relative; flex: none; width: 76px; height: 76px; border-radius: 16px; overflow: visible; background: linear-gradient(160deg, #334155, #0f172a); border: 2px solid rgba(255,255,255,.25); }
 .gacha-ficha-avatar > svg, .gacha-ficha-avatar > img { width: 100%; height: 100%; display: block; border-radius: 14px; object-fit: cover; }
 .gacha-ficha-avatar .gacha-cat { position: absolute; right: -8px; bottom: -8px; width: 30px; height: 26px; font-size: 13px; border-radius: 8px; }
+
+/* Juego gacha: MVP de evento (gacha/mvp.js), categorías SS y SSS */
+.gacha-cat.cat-SS { background: linear-gradient(135deg, #f97316, #dc2626); color: #fff; box-shadow: 0 0 0 2px #fdba74, 0 0 16px rgba(239,68,68,.8); animation: ccg-aura 1.6s ease-in-out infinite alternate; }
+.gacha-cat.cat-SSS { background: linear-gradient(135deg, #facc15, #a855f7 55%, #22d3ee); color: #fff; box-shadow: 0 0 0 2px #fde68a, 0 0 20px rgba(168,85,247,.9); animation: ccg-aura 1.2s ease-in-out infinite alternate; }
+.gh-ficha.cat-SS { --c: #f97316; } .gh-ficha.cat-SSS { --c: #c084fc; }
+.gacha-mvp-chip { display: inline-block; font-size: .7rem; font-weight: 900; letter-spacing: .04em; padding: .05rem .45rem; border-radius: 99px; background: linear-gradient(135deg, #facc15, #f97316); color: #1c1917; vertical-align: middle; }
+.gacha-mvp-titulo { margin: .1rem 0 .3rem; font-weight: 900; color: var(--c, #facc15); text-shadow: 0 0 10px color-mix(in srgb, var(--c, #facc15) 60%, transparent); }
+.gacha-mvp-poderes li { border-left: 3px solid #facc15; padding-left: .5rem; }
+.gacha-mvp-poderes i { color: #facc15; }
+.gacha-mvp-evento { display: flex; gap: .8rem; align-items: center; margin: .6rem 0; padding: .7rem .8rem; border-radius: 14px; border: 1px solid var(--c, #facc15);
+  background: radial-gradient(circle at 0 0, color-mix(in srgb, var(--c, #facc15) 35%, transparent), transparent 70%), rgba(15, 23, 42, .65); box-shadow: 0 0 18px color-mix(in srgb, var(--c, #facc15) 40%, transparent); }
+.gacha-mvp-evento > div { display: grid; gap: .15rem; }
+.gacha-mvp-evento small { color: var(--c, #facc15); font-weight: 800; }
+.gacha-mvp-evento b { font-size: 1.05rem; }
+.gacha-mvp-evento .gacha-ficha-avatar { flex: none; width: 64px; height: 64px; }
+@media (prefers-reduced-motion: reduce) { .gacha-cat.cat-SS, .gacha-cat.cat-SSS { animation: none; } }

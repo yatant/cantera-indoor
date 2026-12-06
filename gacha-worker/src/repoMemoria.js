@@ -14,11 +14,13 @@ export function repoMemoria() {
     const miembros = new Map();   // uid → club
     const bloqueados = new Set(); // uid de cuentas bloqueadas
     const registro = [];          // lo que hizo el administrador
+    const catalogo = new Map();   // id → jugador del catálogo
+    const eventosMvp = new Map(); // id → evento MVP
     const copia = (o) => JSON.parse(JSON.stringify(o));
     const llaveDe = (uid) => [...claves].find(([, u]) => u === uid)?.[0] || null;
 
     return {
-        usuarios, claves, perfiles, sobres, clubes, miembros, resumenes,
+        usuarios, claves, perfiles, sobres, clubes, miembros, resumenes, catalogo, eventosMvp,
         async obtenerSobres(uid) { return sobres.has(uid) ? copia(sobres.get(uid)) : null; },
         async guardarSobres(uid, s) { sobres.set(uid, copia(s)); },
         async obtenerUsuario(uid) {
@@ -107,6 +109,16 @@ export function repoMemoria() {
             clubes.delete(id);
             for (const [uid, m] of miembros) if (m.club === id) miembros.delete(uid);
         },
+        async leerCatalogo() { return [...catalogo.keys()].sort().map(id => copia(catalogo.get(id))); },
+        async idsCatalogo() { return new Set(catalogo.keys()); },
+        async guardarCatalogo(lista, ahora, soloNuevos = false) {
+            let n = 0;
+            for (const j of lista) if (!soloNuevos || !catalogo.has(j.id)) { catalogo.set(j.id, copia(j)); n++; }
+            return n;
+        },
+        async listarEventosMvp() { return [...eventosMvp.values()].reverse().map(copia); },
+        async guardarEventoMvp(e) { eventosMvp.set(e.id, copia(e)); },
+        async borrarEventoMvp(id) { eventosMvp.delete(id); },
         async registrarAdmin(e) { registro.unshift({ ...e, detalle: String(e.detalle || '').slice(0, 500) }); },
         async leerRegistro(n = 100) { return registro.slice(0, n); },
         async contarIntentos(clave, ventana) { return intentos.get(`${clave}|${ventana}`) || 0; },

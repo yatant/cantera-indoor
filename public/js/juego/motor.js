@@ -23,10 +23,12 @@ import { datosClima } from './clima.js';
 import {
     nuevaEnergia, tickEnergia, gastarEnergia, nuevosEstados, tiene, tickEstados, limpiarEstados, frenoEstados, probEfecto,
     ponerEstado, aguantaEntrada, sumarFuria, furiaLista, jugadasDe, statsCombate, convieneJugada, ESTADOS,
-    TURNOS, siguienteTurno, LESION, danoBalonazo,
+    TURNOS, siguienteTurno, LESION, danoBalonazo, ENERGIA,
 } from './gacha/combate.js';
+const ENERGIA_MAXIMA = ENERGIA.maxima;
 import { estiloDe } from './gacha/catalogo.js';
 import { desbloqueado, estadoAbierto } from './gacha/progreso.js';
+import { MVP, poderEnTurno, PODERES_MVP } from './gacha/mvp.js';
 
 /** Segundos de juego por partido y del gol de oro si terminan empatados. */
 export const DURACION = 120;
@@ -542,6 +544,8 @@ export function activarSuper(partido, j) {
     const listo = partido.gacha ? superGachaListo(partido, j) : superListo(s);
     if (partido.fase !== 'juego' || !listo || j.fuera > 0 || j.rol === 'portero') return false;
     if (partido.gacha) j.furia = 0;
+    // MVP de evento (gacha/mvp.js): su súper es un poder MVP
+    if (partido.gacha && j.mvp?.poderes?.length) return poderMvp(partido, j, s);
     const kitSuper = partido.gacha ? (j.kit?.super || 1) : 1;
     const poder = SUPER[j.super] ? j.super : 'turbo';
     const datos = SUPER[poder];
@@ -1699,6 +1703,7 @@ function prepararGacha(partido, { energiaInicial = 3, nivelCuenta = 40, turnos =
         j.estilo = j.s.estilo || estiloDe(j.s);
         j.cb = { ...(j.s.combate || statsCombate(j.s)) };
         j.kit = j.s.kit || { jugadas: [1, 1, 1], super: 1 };
+        j.mvp = j.s.mvp || null;   // MVP de evento: su súper es un poder MVP (poderMvp)
         // Candados: sin crítico antes del nivel 6; sin acierto/resistencia de efectos antes del 9
         if (!desbloqueado(nivelCuenta, 'critico')) j.cb.critico = 0;
         if (!desbloqueado(nivelCuenta, 'precisionEfectos')) { j.cb.precision = 50; j.cb.resistencia = 50; }
@@ -1815,6 +1820,84 @@ function avisoEstado(partido, j, texto, valor) {
 /** ¿Puede usar su súper? Furia llena, sin silencio y sin otro súper de su equipo corriendo. */
 function superGachaListo(partido, j) {
     return !!j && furiaLista(j) && !tiene(j.ef, 'silencio') && !(partido.super?.[j.eq]?.t > 0);
+}
+
+/**
+ * Poder MVP (gacha/mvp.js → PODERES_MVP): junta los súper que el motor ya sabe hacer (meteoro, muralla,
+ * terremoto, teletransporte) con estados del gacha. Con varios poderes, cada súper usa el siguiente.
+ */
+function poderMvp(partido, j, s) {
+    const poder = poderEnTurno(j.mvp, s.usados);
+    const b = partido.balon;
+    const rivales = enCancha(partido).filter(o => o.eq !== j.eq);
+    const campo = rivales.filter(o => o.rol !== 'portero');
+    const portero = rivales.find(o => o.rol === 'portero');
+    const aliados = enCancha(partido).filter(o => o.eq === j.eq);
+    const congelar = (o, seg) => {
+        if (blindado(partido, o)) return;
+        o.congelado = Math.max(o.congelado || 0, seg); o.aturdido = Math.max(o.aturdido, seg); o.barrida = 0; o.recibir = 0; o.estirada = 0;
+        soltarBalon(partido, o);
+        emitir(partido, { tipo: 'efecto', efecto: 'congelar', i: o.i, x: o.x, y: o.y });
+    };
+    const quedarseBalon = () => {
+        const d = duenoRival(partido, j);
+        if (d) soltarBalon(partido, d);
+        if (b.dueno === null || b.dueno === j.i || partido.jugadores[b.dueno]?.eq !== j.eq) darBalon(partido, j);
+    };
+    const frenteArco = () => {
+        const p = dentro({ x: ANCHO / 2 + (partido.rnd() - 0.5) * 3, y: yArcoRival(j.eq) - sentido(j.eq) * 5 });
+        j.x = p.x; j.y = p.y; j.vx = j.vy = 0; j.aturdido = 0; j.congelado = 0;
+        return p;
+    };
+    // Visual y duración: el súper del motor que más se parece
+    const visual = { remate_dorado: 'meteoro', muro_mvp: 'muralla', tormenta: 'terremoto', relampago: 'teletransporte', modo_dios: 'meteoro', agujero_negro: 'terremoto' }[poder] || 'meteoro';
+    Object.assign(s, { carga: 0, poder: visual, t: visual === 'muralla' ? 8 : SUPER[visual].duracion, autor: j.i, x: j.x, y: j.y, usados: s.usados + 1 });
+    registrar(partido, j, 'supers');
+    const evento = { tipo: 'super', poder: visual, mvp: poder, eq: j.eq, nombre: j.nombre, i: j.i, x: j.x, y: j.y };
+
+    if (poder === 'remate_dorado') {
+        if (b.dueno === j.i) {
+            if (portero && !blindado(partido, portero)) portero.aturdido = Math.max(portero.aturdido, 1);
+            tiroMeteoro(partido, j);
+        } else {
+            const d = duenoRival(partido, j);
+            if (d) { const p = dentro({ x: d.x, y: d.y + sentido(j.eq) * 0.9 }); j.x = p.x; j.y = p.y; Object.assign(evento, { x2: p.x, y2: p.y }); }
+            quedarseBalon();
+        }
+    } else if (poder === 'muro_mvp') {
+        for (const o of aliados) ponerEstado(o.ef, 'escudo');
+    } else if (poder === 'tormenta') {
+        for (const o of campo) if (tumbar(partido, o, j, 2, 4)) congelar(o, 2);
+        quedarseBalon();
+    } else if (poder === 'relampago') {
+        quedarseBalon();
+        const p = frenteArco();
+        Object.assign(evento, { x2: p.x, y2: p.y });
+        if (b.dueno === j.i) tiroMeteoro(partido, j);
+    } else if (poder === 'modo_dios') {
+        for (const o of rivales) congelar(o, 3);
+        quedarseBalon();
+        const p = frenteArco();
+        Object.assign(evento, { x2: p.x, y2: p.y });
+        ponerEstado(j.ef, 'invencible', { segundos: 4 });
+        if (b.dueno === j.i) tiroMeteoro(partido, j);
+    } else if (poder === 'agujero_negro') {
+        for (const o of rivales) {
+            if (o.rol !== 'portero') tumbar(partido, o, j, 2.5, 9);
+            ponerEstado(o.ef, 'silencio', { segundos: 5 });
+            o.furia = 0;
+        }
+        const en = partido.gacha.energia?.[j.eq];
+        if (en) en.valor = ENERGIA_MAXIMA;
+        for (const o of aliados) if (o !== j && o.rol !== 'portero') o.furia = 100;
+        quedarseBalon();
+    }
+    avisoEstado(partido, j, `¡${PODERES_MVP[poder]?.nombre || 'Poder MVP'}!`, 1);
+    emitir(partido, evento);
+    emitir(partido, { tipo: 'sonido', nombre: 'super' });
+    if (j.eq === 0 || partido.humanos[j.eq]) emitir(partido, { tipo: 'vibrar', ms: 140 });
+    jugada(partido, `super_${visual}`, j);
+    return true;
 }
 
 /** Suelta el balón si lo trae `o` (lo deja rodando cerca). */
@@ -2030,7 +2113,7 @@ function tickGacha(partido, dt, entrada = {}) {
         tickEstados(j.ef, dt);
         if (j.fuera > 0 || j.rol === 'portero') continue;
         if (j.aguante < LESION.aguante && !j.lesionado) j.aguante = Math.min(LESION.aguante, j.aguante + LESION.recupera * dt);
-        if (sumarFuria(j, { segundos: dt }) && j.eq === 0) emitir(partido, { tipo: 'superListo', eq: 0 });
+        if (sumarFuria(j, { segundos: dt * (MVP[j.mvp?.categoria]?.furia || 1) }) && j.eq === 0) emitir(partido, { tipo: 'superListo', eq: 0 });
     }
     if (entrada.jugada && !partido.autopiloto) usarJugada(partido, partido.jugadores[partido.controlado], entrada.jugada - 1);
     partido.humanos.forEach((h, eq) => { if (!h) jugadasMaquina(partido, eq, dt); });

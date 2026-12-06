@@ -11,10 +11,33 @@
 //   POST /admin/club/{id}/borrar       { confirmar: id }
 //   POST /admin/resumen                → arma el resumen diario ahora (como el Cron)
 //   GET  /admin/registro               → lo último que hizo el administrador
+//   GET  /admin/catalogo               → versión, jugadores que hay en Cloudflare y eventos MVP
+//   POST /admin/catalogo               { jugadores, modo: 'todos'|'nuevos' } → { guardados, total, version } (en lotes de ≤ 60)
+//   POST /admin/evento                 { id, nombre, jugador, categoria: 'SP'|'SS'|'SSS', poderes, inicio, fin } → crea o edita
+//   POST /admin/evento/{id}/terminar   → lo termina ahora (los que ya tienen al MVP lo conservan)
+//   POST /admin/evento/{id}/borrar     → solo si todavía no empieza
 import { firmarTokenAdmin, verificarToken, esAdmin, PREFIJO_ADMIN, DURACION_ADMIN_MS } from './token.js';
 import { claveCorrecta } from './clave.js';
 import { limpiarLlave, llaveValida } from '../../public/js/juego/gacha/reglas.js';
 import { codigoValido } from '../../public/js/juego/gacha/social.js';
+import { validarEventoMvp, esIdMvp } from '../../public/js/juego/gacha/mvp.js';
+
+export const LOTE_CATALOGO = 60;
+const STATS = ['tiro', 'velocidad', 'pase', 'defensa', 'control', 'porteria'];
+const esNum = (v) => typeof v === 'number' && Number.isFinite(v);
+
+/** Revisa un jugador del catálogo que manda el panel (sale de armarCatalogo con los datos de Firebase). */
+export function limpiarJugadorCatalogo(j) {
+    if (!j || typeof j !== 'object' || typeof j.id !== 'string' || !/^[\w-]{1,64}$/.test(j.id) || esIdMvp(j.id)) return null;
+    if (typeof j.nombre !== 'string' || !j.nombre.trim() || j.nombre.length > 60) return null;
+    if (STATS.some(k => !esNum(j[k]) || j[k] < 1 || j[k] > 99) || !esNum(j.media)) return null;
+    const { mvp, baseId, ...resto } = j;
+    const texto = JSON.stringify(resto);
+    return texto.length <= 8000 ? JSON.parse(texto) : null;
+}
+
+/** Nueva versión del catálogo (el juego baja el catálogo otra vez cuando cambia). */
+const subirVersion = async (repo, t) => repo.guardarMeta('catalogo', { version: t, actualizado: t });
 
 export const LIMITES_ADMIN = { entrarIp: 5, entrarTotal: 30 };
 
@@ -121,6 +144,58 @@ export function crearAdmin({ repo, secreto, adminUsuario, adminHash, armarResume
         }
 
         if (request.method === 'GET' && ruta === '/admin/registro') return json({ registro: await repo.leerRegistro(100) });
+
+        // ---- Catálogo de jugadores en Cloudflare
+        if (request.method === 'GET' && ruta === '/admin/catalogo') {
+            const [lista, eventos, meta] = await Promise.all([repo.leerCatalogo(), repo.listarEventosMvp(), repo.leerMeta('catalogo')]);
+            return json({
+                version: meta?.version || 0, actualizado: meta?.actualizado || null, total: lista.length, eventos,
+                jugadores: lista.map(j => ({ id: j.id, nombre: j.nombre, media: j.media, estilo: j.estilo })),
+            });
+        }
+        if (request.method === 'POST' && ruta === '/admin/catalogo') {
+            const { jugadores, modo } = await leerCuerpo();
+            if (!Array.isArray(jugadores) || !jugadores.length || jugadores.length > LOTE_CATALOGO) return error(400, `Manda de 1 a ${LOTE_CATALOGO} jugadores por vez`);
+            if (!['todos', 'nuevos'].includes(modo)) return error(400, 'Modo: todos o nuevos');
+            const limpios = jugadores.map(limpiarJugadorCatalogo);
+            const malo = limpios.findIndex(j => !j);
+            if (malo >= 0) return error(400, `Jugador inválido: ${String(jugadores[malo]?.nombre || jugadores[malo]?.id || malo).slice(0, 60)}`);
+            const guardados = await repo.guardarCatalogo(limpios, t, modo === 'nuevos');
+            if (guardados) await subirVersion(repo, t);
+            await anotar(t, yo, modo === 'nuevos' ? 'catálogo: nuevos' : 'catálogo: todos', `${guardados} de ${limpios.length} guardados`);
+            return json({ guardados, total: (await repo.idsCatalogo()).size, version: (await repo.leerMeta('catalogo'))?.version || 0 });
+        }
+
+        // ---- Eventos MVP
+        if (request.method === 'POST' && ruta === '/admin/evento') {
+            const v = validarEventoMvp(await leerCuerpo(), await repo.idsCatalogo());
+            if (!v.ok) return error(400, v.motivo);
+            const antes = (await repo.listarEventosMvp()).find(e => e.id === v.evento.id);
+            // Ya empezado: no se cambia el jugador ni la categoría (hay cuentas que ya lo tienen)
+            if (antes && antes.inicio <= t && (antes.jugador !== v.evento.jugador || antes.categoria !== v.evento.categoria)) {
+                return error(409, 'El evento ya empezó: no se puede cambiar el jugador ni la categoría');
+            }
+            await repo.guardarEventoMvp(v.evento, t);
+            await subirVersion(repo, t);
+            await anotar(t, yo, antes ? 'editar evento MVP' : 'crear evento MVP', `${v.evento.id} ${v.evento.categoria} ${v.evento.jugador} [${v.evento.poderes.join(', ')}]`);
+            return json({ ok: true, evento: v.evento });
+        }
+        const me = ruta.match(/^\/admin\/evento\/([a-z0-9]{3,24})\/(terminar|borrar)$/);
+        if (me && request.method === 'POST') {
+            const e = (await repo.listarEventosMvp()).find(x => x.id === me[1]);
+            if (!e) return error(404, 'No existe ese evento');
+            if (me[2] === 'terminar') {
+                if (e.fin <= t) return error(409, 'Ese evento ya terminó');
+                await repo.guardarEventoMvp({ ...e, fin: Math.max(e.inicio + 1, t) }, t);
+                await anotar(t, yo, 'terminar evento MVP', e.id);
+            } else {
+                if (e.inicio <= t) return error(409, 'Ya empezó: termínalo en vez de borrarlo (los que tienen al MVP lo conservan)');
+                await repo.borrarEventoMvp(e.id);
+                await anotar(t, yo, 'borrar evento MVP', e.id);
+            }
+            await subirVersion(repo, t);
+            return json({ ok: true });
+        }
 
         return error(404, 'Ruta no encontrada');
     };

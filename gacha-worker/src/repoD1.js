@@ -143,6 +143,33 @@ export function repoD1(db) {
         async borrarClubCompleto(id) {
             await db.batch([db.prepare('DELETE FROM club_miembros WHERE club = ?').bind(id), db.prepare('DELETE FROM clubes WHERE id = ?').bind(id)]);
         },
+        // ---- Catálogo de jugadores y eventos MVP (migración 0005)
+        async leerCatalogo() {
+            const r = await db.prepare('SELECT datos FROM catalogo ORDER BY id').all();
+            return (r.results || []).map(x => JSON.parse(x.datos));
+        },
+        async idsCatalogo() {
+            const r = await db.prepare('SELECT id FROM catalogo').all();
+            return new Set((r.results || []).map(x => x.id));
+        },
+        async guardarCatalogo(lista, ahora, soloNuevos = false) {
+            const sql = soloNuevos
+                ? 'INSERT INTO catalogo (id, datos, actualizado) VALUES (?, ?, ?) ON CONFLICT(id) DO NOTHING'
+                : 'INSERT INTO catalogo (id, datos, actualizado) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET datos = excluded.datos, actualizado = excluded.actualizado';
+            if (!lista.length) return 0;
+            const r = await db.batch(lista.map(j => db.prepare(sql).bind(j.id, JSON.stringify(j), ahora)));
+            return r.reduce((t, x) => t + (x.meta?.changes || 0), 0);
+        },
+        async listarEventosMvp() {
+            const r = await db.prepare('SELECT datos FROM eventos_mvp ORDER BY creado DESC').all();
+            return (r.results || []).map(x => JSON.parse(x.datos));
+        },
+        async guardarEventoMvp(e, ahora) {
+            await db.prepare('INSERT INTO eventos_mvp (id, datos, creado) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET datos = excluded.datos').bind(e.id, JSON.stringify(e), ahora).run();
+        },
+        async borrarEventoMvp(id) {
+            await db.prepare('DELETE FROM eventos_mvp WHERE id = ?').bind(id).run();
+        },
         async registrarAdmin({ cuando, usuario, accion, detalle = '' }) {
             await db.prepare('INSERT INTO admin_registro (cuando, usuario, accion, detalle) VALUES (?, ?, ?, ?)').bind(cuando, usuario, accion, String(detalle).slice(0, 500)).run();
         },

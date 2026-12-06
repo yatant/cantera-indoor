@@ -20,6 +20,7 @@ import { ESTILOS, TALENTOS } from './catalogo.js';
 import { SUPER } from '../superpoderes.js';
 import { iconoRecurso, contar, lluvia, revelarSobre } from './visual.js';
 import { bustoJugador } from './avatar.js';
+import { MVP, PODERES_MVP, mvpActivo, fragmentosParaReclutar } from './mvp.js';
 
 const NOMBRE_RECURSO = {
     monedas: ['fa-coins', 'monedas'], diamantes: ['fa-gem', 'diamantes'], materialAscenso: ['fa-arrow-up-wide-short', 'material de ascenso'],
@@ -114,8 +115,8 @@ export function crearSecciones(c) {
           <h3 class="titulo-top">Banca (${banca.length})</h3>
           ${banca.length ? `<ol class="gacha-equipo">${filas(banca, false)}</ol>` : '<p class="nota">Consigue más jugadores con fragmentos (sobres, tiendas, reto diario).</p>'}
           <h3 class="titulo-top">Por reclutar</h3>
-          ${!desbloqueado(usr.nivelCuenta, 'fragmentos') ? candado(textoCandado('fragmentos')) : sueltos.length ? `<ul class="gacha-lista-simple">${sueltos.map(([id, n]) => `<li><span>${esc(base(id).nombre)} · <b>${n}/${FRAGMENTOS_RECLUTAR}</b> fragmentos</span>
-              ${n >= FRAGMENTOS_RECLUTAR ? `<button class="btn chico primario" data-accion="reclutar" data-id="${esc(id)}">Reclutar</button>` : ''}</li>`).join('')}</ul>` : `<p class="nota">Con ${FRAGMENTOS_RECLUTAR} fragmentos de un jugador que no tienes, lo reclutas.</p>`}`;
+          ${!desbloqueado(usr.nivelCuenta, 'fragmentos') ? candado(textoCandado('fragmentos')) : sueltos.length ? `<ul class="gacha-lista-simple">${sueltos.map(([id, n]) => { const pide = fragmentosParaReclutar(base(id), FRAGMENTOS_RECLUTAR); return `<li><span>${base(id).mvp ? `<span class="gacha-mvp-chip">MVP ${esc(base(id).mvp.categoria)}</span> ` : ''}${esc(base(id).nombre)} · <b>${n}/${pide}</b> fragmentos</span>
+              ${n >= pide ? `<button class="btn chico primario" data-accion="reclutar" data-id="${esc(id)}">Reclutar</button>` : ''}</li>`; }).join('')}</ul>` : `<p class="nota">Con ${FRAGMENTOS_RECLUTAR} fragmentos de un jugador que no tienes, lo reclutas.</p>`}`;
         return { titulo: 'Equipo', html };
     }
 
@@ -133,7 +134,7 @@ export function crearSecciones(c) {
         const nombresJugadas = (JUGADAS_ESTILO[b.estilo] || []).map(x => x.nombre);
         const habil = ['1', '2', '3', 'S'].map((t, k) => {
             const n = j.habilidades[k], costo = costoHabilidad(n);
-            const nombre = k < 3 ? `${t} · ${nombresJugadas[k] || 'Jugada'}` : `Súper · ${SUPER[b.super]?.nombre || ''}`;
+            const nombre = k < 3 ? `${t} · ${nombresJugadas[k] || 'Jugada'}` : `Súper · ${b.mvp ? b.mvp.poderes.map(p => PODERES_MVP[p]?.nombre).join(' / ') : SUPER[b.super]?.nombre || ''}`;
             return `<li><span>${esc(nombre)} <b>Nv ${n}/10</b></span>${n < 10 ? boton(`habilidad-${k}`, `+1 (${costo.libros} <i class="fa-solid fa-book"></i> · ${fmt(costo.monedas)} <i class="fa-solid fa-coins"></i>)`, motivoHabilidad(usr, id, k)) : ''}</li>`;
         }).join('');
         const puertas = Array.from({ length: 6 }, (_, k) => `<span class="gacha-puerta ${k < (j.potencial || 0) ? 'abierta' : k < PUERTAS_CATEGORIA[j.categoria] ? '' : 'cerrada'}" title="${esc(PUERTAS[k + 1])}">${k + 1}</span>`).join('');
@@ -152,6 +153,7 @@ export function crearSecciones(c) {
             <span class="gacha-ficha-avatar cat-${esc(j.categoria)}">${bustoJugador(b, { portero: usr.alineacion[0] === id })}<span class="gacha-cat cat-${esc(j.categoria)}">${esc(j.categoria)}</span></span>
             <div><h2>${esc(b.nombre)}</h2>
               <p class="nota">${'★'.repeat(j.estrellas)}${'☆'.repeat(7 - j.estrellas)} · Nv ${j.nivel}/${max} · <i class="fa-solid ${est?.icono || 'fa-futbol'}"></i> ${esc(est?.nombre || '')}${b.vinculo ? ` · ${esc(b.vinculo)}` : ''}</p>
+              ${b.mvp ? `<p class="gacha-mvp-titulo" style="--c:${MVP[b.mvp.categoria]?.color}"><i class="fa-solid fa-crown"></i> MVP ${esc(b.mvp.categoria)} · ${esc(b.mvp.nombreEvento || '')}</p>` : ''}
               <p class="nota">${desbloqueado(nc, 'talento') ? `<i class="fa-solid fa-dna"></i> Talento: ${esc(TALENTOS[b.talento]?.nombre || '')} — ${esc(TALENTOS[b.talento]?.detalle || '')}` : `<i class="fa-solid fa-lock"></i> Talento innato: ${esc(textoCandado('talento'))}`}</p>
             </div>
           </div>
@@ -160,13 +162,15 @@ export function crearSecciones(c) {
           <p class="nota"><i class="fa-solid fa-shield-heart"></i> La resistencia aguanta los balonazos: con más resistencia, cada balonazo quita menos aguante (en 0 sale lesionado ${LESION.horas} h).</p>
           ${lesionActiva(j, Date.now()) ? `<div class="gacha-aviso-lesion"><i class="fa-solid fa-kit-medical"></i> Lesionado: sana en ${minutosLesion(j, Date.now())} min. Mientras, juega con la mitad de aguante.
             ${boton('curar', `Curar ya (${fmt(LESION.costoCurar)} <i class="fa-solid fa-coins"></i>)`, motivoCurar(usr, id, Date.now()))}</div>` : ''}
+          ${b.mvp ? `<h3 class="titulo-top">Poderes MVP</h3><ul class="gacha-lista-simple gacha-mvp-poderes">${b.mvp.poderes.map(p => `<li><span><i class="fa-solid ${PODERES_MVP[p]?.icono || 'fa-crown'}"></i> <b>${esc(PODERES_MVP[p]?.nombre || p)}</b> — ${esc(PODERES_MVP[p]?.detalle || '')}</span></li>`).join('')}</ul>
+            <p class="nota">Su furia se llena ×${MVP[b.mvp.categoria].furia} más rápido; con varios poderes, cada súper usa el siguiente. Cada nivel le sube ${Math.round(MVP[b.mvp.categoria].porNivel * 100)} % (un jugador normal, 1 %) y entrenarlo cuesta ×${MVP[b.mvp.categoria].costoEntrenar}.</p>` : ''}
           <h3 class="titulo-top">Nivel</h3>
           <i class="gacha-barra" style="--v:${j.nivel >= max ? 100 : Math.round(j.xp / xpParaSubir(j.nivel) * 100)}%"></i>
-          ${boton('entrenar', `Entrenar +1 nivel (${fmt(costoEntrenar(j.nivel))} <i class="fa-solid fa-coins"></i>)`, j.nivel >= max ? (j.estrellas < 7 && max === NIVEL_POR_ESTRELLAS[j.estrellas] ? 'Sube de estrella para pasar del nivel ' + max : 'Llegó a su nivel máximo: asciende de categoría') : (usr.recursos.monedas < costoEntrenar(j.nivel) ? 'Faltan monedas' : ''))}
+          ${boton('entrenar', `Entrenar +1 nivel (${fmt(costoEntrenar(j.nivel, j.mvp))} <i class="fa-solid fa-coins"></i>)`, j.nivel >= max ? j.mvp ? 'Llegó a su nivel máximo' : (j.estrellas < 7 && max === NIVEL_POR_ESTRELLAS[j.estrellas] ? 'Sube de estrella para pasar del nivel ' + max : 'Llegó a su nivel máximo: asciende de categoría') : (usr.recursos.monedas < costoEntrenar(j.nivel, j.mvp) ? 'Faltan monedas' : ''))}
           <h3 class="titulo-top">Estrellas · ${fmt(j.fragmentos)} fragmentos</h3>
           ${j.estrellas < 7 ? boton('estrella', `Subir a ${j.estrellas + 1}★ (${COSTO_ESTRELLA[j.estrellas + 1]} fragmentos)`, motivoEstrella(j, nc)) : '<p class="nota">7★: el máximo.</p>'}
           <h3 class="titulo-top">Categoría</h3>
-          ${asc ? `<p class="nota">Para subir a ${sig}: nivel ${asc.nivel} · ${asc.fragmentos} fragmentos · ${fmt(asc.monedas)} monedas${asc.material ? ` · ${asc.material} material de ascenso` : ''}${asc.artefacto ? ` · artefacto nivel ${asc.artefacto}` : ''}</p>${boton('ascender', `Ascender a ${sig}`, motivoAscenso(usr, id))}` : '<p class="nota">Categoría más alta disponible (SS y SSS llegan después).</p>'}
+          ${j.mvp ? `<p class="nota">MVP ${esc(j.mvp)}: nació en su categoría y no asciende.</p>` : asc ? `<p class="nota">Para subir a ${sig}: nivel ${asc.nivel} · ${asc.fragmentos} fragmentos · ${fmt(asc.monedas)} monedas${asc.material ? ` · ${asc.material} material de ascenso` : ''}${asc.artefacto ? ` · artefacto nivel ${asc.artefacto}` : ''}</p>${boton('ascender', `Ascender a ${sig}`, motivoAscenso(usr, id))}` : '<p class="nota">Categoría más alta disponible (SS y SSS llegan después).</p>'}
           <h3 class="titulo-top">Habilidades</h3>
           ${desbloqueado(nc, 'habilidades') ? `<ul class="gacha-lista-simple">${habil}</ul>` : candado(textoCandado('habilidades'))}
           <h3 class="titulo-top">Potencial</h3>
@@ -233,7 +237,7 @@ export function crearSecciones(c) {
         const { compras, reinicio } = comprasVigentes(usr.tiendas?.[id], t.reinicio, ahora);
         const falta = reinicio ? Math.max(0, reinicio - ahora) : 0;
         const cuando = falta > 86400000 ? `${Math.ceil(falta / 86400000)} días` : `${Math.floor(falta / 3600000)} h ${Math.ceil((falta % 3600000) / 60000)} min`;
-        const extra = id === 'eventos' ? `<p class="nota">Jugador del evento: <b>${esc(base(jugadorDelEvento(sesion.catalogo, ahora)).nombre)}</b></p>` : '';
+        const extra = id === 'eventos' ? `<p class="nota">Jugador del evento: <b>${esc(base(jugadorDelEvento(sesion.catalogo, ahora, sesion.mvps)).nombre)}</b></p>` : '';
         const html = `${recurso(t.moneda, usr.recursos[t.moneda] || 0)}${extra}
           <p class="nota">Se reinicia en ${cuando}.</p>
           <ul class="gacha-lista-simple">${articulosDe(id, usr.uid, ahora).map(a => {
@@ -328,10 +332,15 @@ export function crearSecciones(c) {
         const usr = u();
         if (!desbloqueado(usr.nivelCuenta, 'eventos')) return { titulo: 'Evento', html: candado(textoCandado('eventos')) };
         const e = eventoDe(Date.now());
+        const mvpEvento = mvpActivo(sesion.mvps, Date.now());
         const dias = Math.ceil((e.fin - Date.now()) / 86400000);
         const html = `<div class="gacha-torre"><i class="fa-solid ${e.icono}"></i><b>${esc(e.nombre)}</b></div>
           <p class="nota">${esc(e.detalle)} en cualquier partido del gacha. Termina en ${dias} ${dias === 1 ? 'día' : 'días'}; las fichas que no gastes se pierden.</p>
-          <p class="nota">Jugador del evento: <b>${esc(base(jugadorDelEvento(sesion.catalogo, Date.now())).nombre)}</b></p>
+          ${mvpEvento ? `<div class="gacha-mvp-evento" style="--c:${MVP[mvpEvento.mvp.categoria].color}"><span class="gacha-ficha-avatar cat-${esc(mvpEvento.mvp.categoria)}">${bustoJugador(mvpEvento)}</span>
+            <div><small><i class="fa-solid fa-crown"></i> ${esc(mvpEvento.mvp.nombreEvento)} · termina en ${Math.max(1, Math.ceil((mvpEvento.mvp.fin - Date.now()) / 86400000))} día(s)</small><b>${esc(mvpEvento.nombre)} · ${esc(mvpEvento.mvp.categoria)}</b>
+            <span>${mvpEvento.mvp.poderes.map(p => esc(PODERES_MVP[p]?.nombre || p)).join(' · ')}</span>
+            <span class="nota">Junta ${MVP[mvpEvento.mvp.categoria].reclutar} fragmentos en la tienda del evento o en cartas leyenda de los sobres para reclutarlo.</span></div></div>`
+            : `<p class="nota">Jugador del evento: <b>${esc(base(jugadorDelEvento(sesion.catalogo, Date.now(), sesion.mvps)).nombre)}</b></p>`}
           ${recurso('fichasEvento', usr.recursos.fichasEvento || 0)}
           <button class="btn primario" data-accion="tienda" data-id="eventos"><i class="fa-solid fa-store"></i> Tienda del evento</button>`;
         return { titulo: 'Evento', html };
@@ -363,14 +372,18 @@ export function crearSecciones(c) {
         }
         if (a === 'reclutar') {
             const sueltos = { ...usr.inventario.fragmentos };
-            const resto = sueltos[id] - FRAGMENTOS_RECLUTAR;
+            const b = base(id), pide = fragmentosParaReclutar(b, FRAGMENTOS_RECLUTAR);
+            if ((sueltos[id] || 0) < pide) return;
+            const resto = sueltos[id] - pide;
             delete sueltos[id];
-            return guardar({ ...usr, inventario: { ...usr.inventario, fragmentos: sueltos }, jugadores: { ...usr.jugadores, [id]: { ...nuevoJugador(), fragmentos: resto } } },
+            // Un MVP nace en su categoría (SP, SS o SSS) y no asciende
+            const nuevo = b.mvp ? { ...nuevoJugador(), categoria: b.mvp.categoria, mvp: b.mvp.categoria, fragmentos: resto } : { ...nuevoJugador(), fragmentos: resto };
+            return guardar({ ...usr, inventario: { ...usr.inventario, fragmentos: sueltos }, jugadores: { ...usr.jugadores, [id]: nuevo } },
                 { evento: true, texto: `<i class="fa-solid fa-user-plus"></i> ¡${esc(base(id).nombre)} se une a tu club!` });
         }
         const jid = actual.arg;
         if (a === 'entrenar') {
-            const j = usr.jugadores[jid], costo = costoEntrenar(j.nivel);
+            const j = usr.jugadores[jid], costo = costoEntrenar(j.nivel, j.mvp);
             const { jugador } = sumarXpJugador(j, xpParaSubir(j.nivel) - j.xp);
             return guardar({ ...usr, recursos: { ...usr.recursos, monedas: usr.recursos.monedas - costo }, jugadores: { ...usr.jugadores, [jid]: jugador } }, { mejora: true, texto: `Nivel ${jugador.nivel}` });
         }

@@ -43,7 +43,9 @@ export function crearGacha(ctx) {
         sonar('boton');
         const u = await sesion.cargar();
         if (!u) return irLlave();
-        if (!sesion.catalogo.length && !copiarCatalogo()) return irLlave('Espera a que carguen los jugadores y vuelve a intentar.');
+        // El catálogo sale de Cloudflare; si el teléfono ya tiene uno, se revisa sin esperar
+        if (sesion.catalogo.length) sesion.actualizarCatalogo().then(r => { if (r.cambio && $('p-gacha-menu').classList.contains('activa')) pintarMenu(); });
+        else if (!(await tenerCatalogo())) return irLlave('Espera a que carguen los jugadores y vuelve a intentar.');
         if (!u.jugadoresIniciales?.length) return ir('gacha-elegir');
         ir('gacha-menu');
         sincronizar();
@@ -55,6 +57,13 @@ export function crearGacha(ctx) {
         $('form-gacha-llave').hidden = true;
         $('gacha-llave-estado').textContent = aviso;
         ir('gacha-llave');
+    }
+
+    /** Catálogo de Cloudflare; si el administrador todavía no lo sube, la copia de lo que el juego ya leyó. */
+    async function tenerCatalogo() {
+        const r = await sesion.actualizarCatalogo();
+        if (sesion.catalogo.length >= POR_EQUIPO) return true;
+        return r.vacio ? copiarCatalogo() : false;
     }
 
     /** Copia el catálogo de los jugadores que el juego ya leyó (no hace lecturas nuevas). */
@@ -69,7 +78,7 @@ export function crearGacha(ctx) {
 
     async function crearCuenta() {
         sonar('boton');
-        if (!copiarCatalogo()) { $('gacha-llave-estado').textContent = 'Espera a que carguen los jugadores y vuelve a intentar.'; return; }
+        if (!sesion.catalogo.length && !(await tenerCatalogo())) { $('gacha-llave-estado').textContent = 'Espera a que carguen los jugadores y vuelve a intentar.'; return; }
         $('gacha-llave-estado').textContent = 'Creando tu cuenta…';
         $('btn-gacha-no').disabled = true;
         const r = await sesion.crearCuenta();
@@ -94,7 +103,7 @@ export function crearGacha(ctx) {
         const r = await sesion.entrar(llave);
         $('btn-gacha-entrar').disabled = false;
         if (!r.ok) { $('gacha-llave-estado').textContent = mensajeError(r); return; }
-        if (!sesion.catalogo.length) copiarCatalogo();
+        if (!sesion.catalogo.length) await tenerCatalogo();
         $('gacha-llave-estado').textContent = '';
         $('input-gacha-llave').value = '';
         toast('<i class="fa-solid fa-cloud-arrow-down"></i> Se cargó tu progreso');
@@ -657,7 +666,7 @@ export function crearGacha(ctx) {
         const u = sesion.usuario, cat = sesion.catalogo;
         const azar = (lista) => lista[Math.floor(Math.random() * lista.length)];
         if (de === 'equipo') return azar(Object.keys(u.jugadores));
-        if (de === 'evento') return jugadorDelEvento(cat, Date.now());
+        if (de === 'evento') return jugadorDelEvento(cat, Date.now(), sesion.mvps);
         if (de === 'top') return azar([...cat].sort((a, b) => b.media - a.media).slice(0, Math.max(1, Math.round(cat.length * 0.1)))).id;
         return azar(cat).id;
     }

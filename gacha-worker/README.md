@@ -23,6 +23,7 @@ Servidor del **juego gacha** de `/juego`: cuentas con llave de acceso, guardado 
 | `migrations/0003_clubes.sql` | Tablas `clubes` (jefe y guerra en su JSON), `club_miembros` y `meta` (hasta dónde llegó el resumen) |
 | `migrations/0002_sobres.sql` | Tabla `sobres` (contador de garantía, diamantes gastados, sobre gratis del día y abiertos por cuenta) |
 | `migrations/0004_admin.sql` | Columna `bloqueado` en `usuarios` y tabla `admin_registro` (lo que hace el administrador) |
+| `migrations/0005_catalogo.sql` | Tablas `catalogo` (jugadores del gacha que sube el administrador) y `eventos_mvp` |
 | `servidor-local.mjs` | Las mismas rutas en `http://localhost:8787` con datos en memoria; `/_resumen` arma el resumen diario como el Cron |
 
 ## Comandos (desde esta carpeta)
@@ -50,6 +51,8 @@ Panel web en `https://cantera-indoor.web.app/juego/admin/` (sin índice en busca
 
 - Sin `ADMIN_HASH` las rutas `/admin/*` responden 503 y el juego sigue igual.
 - Entrar: máx. 5 intentos fallidos por hora por IP y 30 en total; la sesión dura 12 h y se guarda solo en esa pestaña. El token del administrador no sirve en las rutas del juego ni el de un jugador en las del administrador.
+- **Catálogo** (pestaña del panel): la página lee `resumen/jugadores` de Firebase, calcula el catálogo igual que el juego (`calcularEstadisticas` + `armarCatalogo`) y lo sube en lotes de 60 a `POST /admin/catalogo`: **Guardar nuevos** solo agrega los que no están; **Guardar todos** también actualiza estadísticas. El juego baja `GET /catalogo/version` (1 min de caché) y, si cambió, `GET /catalogo?v=<versión>` (24 h de caché en Cloudflare); ya no lee jugadores de Firebase para el gacha. Mientras la versión sea 0 (nada subido) sigue usando lo que el juego ya leyó de Firebase.
+- **Eventos MVP** (pestaña del panel; reglas en `public/js/juego/gacha/mvp.js`): se elige un jugador del catálogo, la categoría (SP, SS o SSS), hasta 1/2/3 poderes MVP según la categoría y las fechas. El catálogo público trae al MVP como jugador `mvp-<código>`. Mientras corre, el jugador del evento es el MVP (fragmentos en la tienda del evento) y el 40 % de las cartas leyenda de los sobres son suyas (`carta.mvp`, lo decide el Worker). `/sync` solo acepta un MVP nuevo si el Worker conoce su evento, en su categoría; quien ya lo tiene lo conserva. Un evento que ya empezó no cambia de jugador ni categoría y no se borra: se termina.
 - En local: `servidor-local.mjs` usa el usuario `yatant` con la contraseña de prueba `ADMIN_CLAVE_LOCAL` (por defecto `admin-local`), y el panel se abre en `http://localhost:5080/juego/admin/index.html?gacha=http://localhost:8787`.
 
 ## Límites del plan gratis
