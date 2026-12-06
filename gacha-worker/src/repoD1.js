@@ -52,6 +52,65 @@ export function repoD1(db) {
                 ON CONFLICT(uid) DO UPDATE SET contador = excluded.contador, gastado = excluded.gastado, gratis_dia = excluded.gratis_dia, abiertos = excluded.abiertos`)
                 .bind(uid, s.contador, s.gastado, s.gratisDia, s.abiertos).run();
         },
+        // ---- Fase 5: resumen diario
+        async perfilesDesde(desde, hasta) {
+            const r = await db.prepare('SELECT uid, perfil FROM perfiles_publicos WHERE ultima_sync > ? AND ultima_sync <= ? ORDER BY ultima_sync LIMIT 6000').bind(desde, hasta).all();
+            return (r.results || []).map(x => ({ uid: x.uid, perfil: JSON.parse(x.perfil) }));
+        },
+        async perfilesDe(uids) {
+            if (!uids.length) return [];
+            const r = await db.prepare(`SELECT uid, perfil FROM perfiles_publicos WHERE uid IN (${uids.map(() => '?').join(',')})`).bind(...uids).all();
+            return (r.results || []).map(x => ({ uid: x.uid, perfil: JSON.parse(x.perfil) }));
+        },
+        async guardarResumen(fecha, paginas) {
+            await db.batch([
+                db.prepare('DELETE FROM resumenes WHERE fecha = ?').bind(fecha),
+                ...paginas.map((p, n) => db.prepare('INSERT INTO resumenes (fecha, n, json) VALUES (?, ?, ?)').bind(fecha, n, JSON.stringify(p))),
+            ]);
+        },
+        async obtenerResumen(fecha, n) {
+            const r = await db.prepare('SELECT json, (SELECT COUNT(*) FROM resumenes WHERE fecha = ?) AS paginas FROM resumenes WHERE fecha = ? AND n = ?').bind(fecha, fecha, n).first();
+            return r ? { paginas: r.paginas, perfiles: JSON.parse(r.json) } : null;
+        },
+        async leerMeta(clave) {
+            const r = await db.prepare('SELECT valor FROM meta WHERE clave = ?').bind(clave).first();
+            return r ? JSON.parse(r.valor) : null;
+        },
+        async guardarMeta(clave, valor) {
+            await db.prepare('INSERT INTO meta (clave, valor) VALUES (?, ?) ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor').bind(clave, JSON.stringify(valor)).run();
+        },
+        // ---- Fase 5: clubes
+        async crearClub(club, uid, ahora) {
+            try {
+                await db.batch([
+                    db.prepare('INSERT INTO clubes (id, nombre, lider, creado, datos) VALUES (?, ?, ?, ?, ?)').bind(club.id, club.nombre, club.lider, club.creado, JSON.stringify(club.datos)),
+                    db.prepare('INSERT INTO club_miembros (uid, club, desde) VALUES (?, ?, ?)').bind(uid, club.id, ahora),
+                ]);
+                return true;
+            } catch { return false; }
+        },
+        async obtenerClub(id) {
+            const r = await db.prepare('SELECT id, nombre, lider, creado, datos FROM clubes WHERE id = ?').bind(id).first();
+            return r ? { id: r.id, nombre: r.nombre, lider: r.lider, creado: r.creado, datos: JSON.parse(r.datos) } : null;
+        },
+        async guardarClub(club) {
+            await db.prepare('UPDATE clubes SET nombre = ?, lider = ?, datos = ? WHERE id = ?').bind(club.nombre, club.lider, JSON.stringify(club.datos), club.id).run();
+        },
+        async borrarClub(id) { await db.prepare('DELETE FROM clubes WHERE id = ?').bind(id).run(); },
+        async clubDe(uid) {
+            const r = await db.prepare('SELECT club FROM club_miembros WHERE uid = ?').bind(uid).first();
+            return r?.club || null;
+        },
+        async miembrosDe(id) {
+            const r = await db.prepare('SELECT uid FROM club_miembros WHERE club = ? ORDER BY desde').bind(id).all();
+            return (r.results || []).map(x => x.uid);
+        },
+        async unirClub(uid, id, ahora) { await db.prepare('INSERT INTO club_miembros (uid, club, desde) VALUES (?, ?, ?)').bind(uid, id, ahora).run(); },
+        async salirClub(uid) { await db.prepare('DELETE FROM club_miembros WHERE uid = ?').bind(uid).run(); },
+        async idsClubes() {
+            const r = await db.prepare('SELECT id FROM clubes').all();
+            return (r.results || []).map(x => x.id);
+        },
         async contarIntentos(clave, ventana) {
             const r = await db.prepare('SELECT conteo FROM intentos WHERE clave = ? AND ventana = ?').bind(clave, ventana).first();
             return r?.conteo || 0;

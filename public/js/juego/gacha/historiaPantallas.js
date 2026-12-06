@@ -1,0 +1,97 @@
+// Juego gacha: pantalla del modo historia (100 niveles en 10 capítulos). Se registra en secciones.js.
+import { ganar, azarDe } from './economia.js';
+import { diaDe, nuevoJugador, jugadorParaPartido, POR_EQUIPO } from './reglas.js';
+import {
+    HISTORIA, CAPITULOS, nivelHistoria, historiaGanada, nivelAbierto, historiaHoy, estrellasNivel, totalEstrellas, motivoHistoria,
+    resultadoHistoria,
+} from './historia.js';
+import { ordenarConPortero, mediaEquipo } from '../estadisticas.js';
+
+/** `c`: { esc, fmt, sonar, sesion, secciones, mediaDe, unPartido({ ... }), finUnico(), textoPremio(dado) }. */
+export function crearHistoria(c) {
+    const { esc, fmt, sonar, sesion, secciones } = c;
+    const u = () => sesion.usuario;
+    const hoy = () => diaDe(Date.now());
+    const { boton } = secciones;
+
+    /** Rival del nivel: 6 del catálogo (siempre los mismos para el mismo nivel), más fuertes conforme avanzas. */
+    function rivalHistoria(n) {
+        const h = nivelHistoria(n);
+        const rnd = azarDe(`historia-${n}`);
+        const mios = new Set(u().alineacion);
+        const lista = [...sesion.catalogo].filter(j => !mios.has(j.id)).sort((a, b) => a.media - b.media);
+        const desde = Math.floor(Math.min(0.85, (n - 1) / 110) * lista.length);
+        const franja = lista.slice(desde, Math.max(desde + POR_EQUIPO * 3, desde + POR_EQUIPO));
+        const elegidos = [];
+        while (elegidos.length < POR_EQUIPO && franja.length) elegidos.push(franja.splice(Math.floor(rnd() * franja.length), 1)[0]);
+        const jugadores = ordenarConPortero(elegidos.map(b => jugadorParaPartido(b, { ...nuevoJugador(), categoria: h.categoria, nivel: h.nivel }, c.mediaDe, { nivelCuenta: u().nivelCuenta })));
+        return { h, rival: { nombre: h.rival, lema: `${h.jefe ? 'Jefe · ' : ''}Categoría ${h.categoria}, nivel ${h.nivel}`, jugadores, media: mediaEquipo(jugadores) } };
+    }
+
+    const estrellas = (n) => `<span class="gacha-estrellas">${[1, 2, 3].map(k => `<i class="fa-solid fa-star ${k <= n ? 'si' : ''}"></i>`).join('')}</span>`;
+
+    function pintarHistoria(arg) {
+        const usr = u(), ganados = historiaGanada(usr);
+        const actual = Math.min(HISTORIA.niveles, ganados + 1);
+        const sel = nivelAbierto(usr, Number(arg)) ? Number(arg) : actual;
+        const cap = Math.ceil(sel / HISTORIA.porCapitulo);
+        const capitulos = CAPITULOS.map((cp, k) => {
+            const abierto = k * HISTORIA.porCapitulo < actual;
+            return `<button class="gacha-cap ${k + 1 === cap ? 'activo' : ''} ${abierto ? '' : 'cerrado'}" data-accion="historia-cap" data-id="${k + 1}" ${abierto ? '' : 'disabled'} title="${esc(cp.nombre)}">
+              <i class="fa-solid ${abierto ? cp.icono : 'fa-lock'}"></i><small>${k + 1}</small></button>`;
+        }).join('');
+        const niveles = Array.from({ length: HISTORIA.porCapitulo }, (_, k) => {
+            const n = (cap - 1) * HISTORIA.porCapitulo + k + 1, h = nivelHistoria(n);
+            const abierto = nivelAbierto(usr, n), ganado = n <= ganados;
+            return `<li><button class="gacha-nivel-historia ${h.jefe ? 'jefe' : ''} ${ganado ? 'ganado' : abierto ? 'siguiente' : 'cerrado'}" data-accion="historia-ver" data-id="${n}" ${abierto ? '' : 'disabled'}>
+              <b>${abierto ? n : '<i class="fa-solid fa-lock"></i>'}</b>${h.jefe ? '<i class="fa-solid fa-skull corona"></i>' : ''}${ganado ? estrellas(estrellasNivel(usr, n)) : ''}</button></li>`;
+        }).join('');
+        const h = nivelHistoria(sel);
+        const motivo = motivoHistoria(usr, h.n, hoy());
+        const premio = h.n <= ganados ? HISTORIA.premioRepetir : h.premio;
+        const html = `
+          <div class="gacha-historia-cabeza"><i class="fa-solid ${CAPITULOS[cap - 1].icono}"></i><div><small>Capítulo ${cap}</small><b>${esc(CAPITULOS[cap - 1].nombre)}</b></div>
+            <span class="gacha-historia-total"><i class="fa-solid fa-star"></i> ${totalEstrellas(usr)}/${HISTORIA.niveles * 3}</span></div>
+          <div class="gacha-caps">${capitulos}</div>
+          <ol class="gacha-mapa-historia">${niveles}</ol>
+          <div class="gacha-historia-rival ${h.jefe ? 'jefe' : ''}">
+            <p><b>Nivel ${h.n}${h.jefe ? ' · ¡Jefe!' : ''}</b> — ${esc(h.rival)}</p>
+            <p class="nota">Categoría <b>${h.categoria}</b> nivel ${h.nivel} · inteligencia ${h.inteligencia}/5${h.n <= ganados ? ` · tus estrellas: ${estrellas(estrellasNivel(usr, h.n))}` : ''}</p>
+            <p class="nota">Premio${h.n <= ganados ? ' (repetido)' : ''}: ${esc(c.textoPremio(premio))}</p>
+            ${boton('historia-jugar', `<i class="fa-solid fa-futbol"></i> Jugar nivel ${h.n}`, motivo, `data-id="${h.n}"`)}
+          </div>
+          <p class="nota"><i class="fa-solid fa-star"></i> 1 estrella al ganar, 2 ganando por 2 o más, 3 sin recibir gol. Niveles nuevos hoy: ${historiaHoy(usr, hoy())}/${HISTORIA.porDia}.</p>`;
+        return { titulo: 'Modo historia', html };
+    }
+
+    function jugar(n) {
+        sonar('boton');
+        const { h, rival } = rivalHistoria(n);
+        c.unPartido({
+            rival, nivel: h.inteligencia, titulo: `Historia · nivel ${n}`,
+            alTerminar: async ({ abandono }) => {
+                if (abandono) return secciones.abrir('historia', String(n));
+                const r = c.resultadoUltimo() || { gano: false };
+                const res = resultadoHistoria(sesion.usuario, n, r, hoy());
+                let usuario = res.usuario, texto = r.gano ? '¡Ganaste!' : 'Perdiste: inténtalo otra vez.';
+                if (res.premio) {
+                    const g = ganar(usuario, res.premio);
+                    usuario = g.usuario;
+                    texto = `${res.nuevo ? `¡Nivel ${n} superado!${n < HISTORIA.niveles ? ` Se abrió el nivel ${n + 1}.` : ' ¡Terminaste la historia!'}` : `Nivel ${n} repetido.`} ${'★'.repeat(res.estrellas)}${'☆'.repeat(3 - res.estrellas)} · ${c.textoPremio(g.dado)}`;
+                }
+                await sesion.guardarLocal(usuario, { evento: res.nuevo && nivelHistoria(n).jefe });
+                c.finUnico(r.gano ? (h.jefe ? '¡Jefe derrotado!' : '¡Nivel superado!') : 'Nivel perdido', texto, !!r.gano, 'historia');
+            },
+        });
+    }
+
+    async function accion(a, b) {
+        if (a === 'historia-cap') { sonar('boton'); secciones.abrir('historia', String((Number(b.dataset.id) - 1) * HISTORIA.porCapitulo + 1)); return true; }
+        if (a === 'historia-ver') { sonar('boton'); secciones.abrir('historia', b.dataset.id); return true; }
+        if (a === 'historia-jugar') { jugar(Number(b.dataset.id)); return true; }
+        return false;
+    }
+
+    secciones.registrar({ pintores: { historia: pintarHistoria }, accion });
+    return { rivalHistoria };
+}

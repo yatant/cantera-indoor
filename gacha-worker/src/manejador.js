@@ -13,14 +13,43 @@
 //   POST /sobre/abrir           (token) { tipo: 'gratis'|'uno'|'diez', diamantes } → { cartas, contador, gastado, costo, gratisDia }
 //        El sorteo y la garantía los hace el Worker (fase 4, anti-trampas fuerte); el /sync revisa que los
 //        diamantes gastados y la garantía del teléfono cuadren con esto.
+//   Fase 5:
+//   GET  /resumen/{fecha}/{n}   (sin token, caché 24 h) → { fecha, n, paginas, perfiles: [{ uid, perfil }] }
+//   GET  /club                  (token) → { club: null } o { club: { id, nombre, lider, miembros, jefe, guerra } }
+//   POST /club/crear            (token) { nombre } · POST /club/unirse { codigo } · POST /club/salir
+//   POST /club/jefe             (token) { gano, goles } → 1 golpe al día: { dano, jefe, premio }
+//   POST /club/jefe/cobrar      (token) → bono si el club derrotó al jefe de la semana
+//   GET  /club/guerra           (token) → { rival, puntos, puntosRival, semana }
+//   POST /club/guerra           (token) { gano } → máx. 3 al día: { puntos, premio }
+//   El Cron Trigger (index.js → armarResumen) junta 1 vez al día los perfiles públicos que cambiaron.
 import {
     nuevoUsuario, generarLlave, limpiarLlave, llaveValida, validarSync, perfilPublico, ESPERA_SYNC_MS, HORA_MS, TAMANO_MAXIMO,
 } from '../../public/js/juego/gacha/reglas.js';
 import { firmarToken, verificarToken } from './token.js';
 import { SOBRES, sortearSobre } from '../../public/js/juego/gacha/economia.js';
+import {
+    paginar, diaUtc as diaResumen, limpiarNombreClub, generarCodigoClub, codigoValido, CLUB, JEFE, jefeDe, danoJefe, premioJefe,
+    PREMIO_JEFE_DERROTADO, GUERRA, guerraDe, rivalGuerra, premioGuerra, semanaDe,
+} from '../../public/js/juego/gacha/social.js';
+import { desbloqueado, textoCandado } from '../../public/js/juego/gacha/progreso.js';
+
+/**
+ * Cron diario (regla 18): junta en resumenes(fecha) los perfiles públicos que cambiaron desde la corrida
+ * anterior, en páginas de 600. Si corre dos veces el mismo día, rehace ese día desde el mismo punto.
+ */
+export async function armarResumen(repo, ahora) {
+    const fecha = diaResumen(ahora);
+    const m = (await repo.leerMeta('resumen')) || { fecha: null, desde: 0, hasta: 0 };
+    const desde = m.fecha === fecha ? m.desde : m.hasta;
+    const perfiles = await repo.perfilesDesde(desde, ahora);
+    const paginas = paginar(perfiles);
+    await repo.guardarResumen(fecha, paginas);
+    await repo.guardarMeta('resumen', { fecha, desde, hasta: ahora });
+    return { fecha, perfiles: perfiles.length, paginas: paginas.length };
+}
 
 /** Topes de intentos por hora (tabla intentos). */
-export const LIMITES = { entrarDispositivo: 5, entrarIp: 50, crearIp: 10, sobresHora: 60 };
+export const LIMITES = { entrarDispositivo: 5, entrarIp: 50, crearIp: 10, sobresHora: 60, clubHora: 120, resumenIp: 300 };
 
 /** Día UTC del servidor (para el sobre gratis). */
 export const diaUtc = (ms) => new Date(ms).toISOString().slice(0, 10);
@@ -33,7 +62,7 @@ export function aleatorioSeguro(n) {
     return b[0] % n;
 }
 
-export function crearManejador({ repo, secreto, origenes, ahora = () => Date.now(), aleatorio = aleatorioSeguro }) {
+export function crearManejador({ repo, secreto, origenes, ahora = () => Date.now(), aleatorio = aleatorioSeguro, cache = null }) {
     const permitidos = new Set(origenes);
 
     const cabecerasCors = (origen) => ({
@@ -104,6 +133,25 @@ export function crearManejador({ repo, secreto, origenes, ahora = () => Date.now
                 return json({ uid, token: await firmarToken(uid, secreto, t), ...respuestaUsuario(fila) });
             }
 
+            // Fase 5: resumen diario de perfiles públicos (sin token; Cloudflare lo guarda 24 h)
+            const mr = request.method === 'GET' && ruta.match(/^\/resumen\/(\d{4}-\d{2}-\d{2})\/(\d{1,3})$/);
+            if (mr) {
+                const guardada = cache ? await cache.match(request.url) : null;
+                if (guardada) {
+                    const r = new Response(guardada.body, guardada);
+                    for (const [k, v] of Object.entries(cors)) r.headers.set(k, v);
+                    return r;
+                }
+                if (await repo.contarIntentos(`resumen:${ip}`, ventana) >= LIMITES.resumenIp) return error(429, 'Demasiadas descargas; espera un rato');
+                await repo.sumarIntento(`resumen:${ip}`, ventana);
+                const r = await repo.obtenerResumen(mr[1], Number(mr[2]));
+                if (!r) return error(404, 'Todavía no hay resumen de ese día');
+                const cuerpo = JSON.stringify({ fecha: mr[1], n: Number(mr[2]), paginas: r.paginas, perfiles: r.perfiles });
+                const cab = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=86400' };
+                if (cache) await cache.put(request.url, new Response(cuerpo, { headers: cab }));
+                return new Response(cuerpo, { status: 200, headers: { ...cors, ...cab } });
+            }
+
             const token = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
             const uid = await verificarToken(token, secreto, t);
             if (!uid) return error(401, 'Sesión vencida o inválida');
@@ -136,6 +184,109 @@ export function crearManejador({ repo, secreto, origenes, ahora = () => Date.now
                 return json({ cartas: r.cartas, contador: nuevo.contador, gastado: nuevo.gastado, costo, gratisDia: nuevo.gratisDia });
             }
 
+            // ---------------- Fase 5: clubes, jefe y guerra
+            if (ruta === '/club' || ruta.startsWith('/club/')) {
+                if (await repo.contarIntentos(`club:${uid}`, ventana) >= LIMITES.clubHora) return error(429, 'Demasiadas acciones del club; espera un rato');
+                await repo.sumarIntento(`club:${uid}`, ventana);
+                const nivel = fila.datos.nivelCuenta || 1;
+                const pide = (clave) => (desbloqueado(nivel, clave) ? null : error(403, `${textoCandado(clave)} (sube tu progreso a la nube si ya llegaste)`));
+                const idClub = await repo.clubDe(uid);
+                const club = idClub ? await repo.obtenerClub(idClub) : null;
+                const conMiembros = async (c) => {
+                    const uids = await repo.miembrosDe(c.id);
+                    const perfiles = new Map((await repo.perfilesDe(uids)).map(x => [x.uid, x.perfil]));
+                    return {
+                        id: c.id, nombre: c.nombre, lider: c.lider, soyLider: c.lider === uid,
+                        miembros: uids.map(u => ({ uid: u, perfil: perfiles.get(u) || null })),
+                        jefe: jefeDe(c.datos, t), guerra: guerraDe(c.datos, t),
+                    };
+                };
+
+                if (request.method === 'GET' && ruta === '/club') return json({ club: club ? await conMiembros(club) : null });
+
+                if (request.method === 'POST' && ruta === '/club/crear') {
+                    const no = pide('club'); if (no) return no;
+                    if (club) return error(409, 'Ya estás en un club');
+                    const nombre = limpiarNombreClub((await leerCuerpo()).nombre);
+                    if (!nombre) return error(400, 'El nombre del club lleva de 3 a 20 letras');
+                    for (let i = 0; i < 8; i++) {
+                        const nuevo = { id: generarCodigoClub(aleatorio), nombre, lider: uid, creado: t, datos: {} };
+                        if (await repo.crearClub(nuevo, uid, t)) return json({ club: await conMiembros(nuevo) });
+                    }
+                    return error(503, 'No se pudo crear el club; inténtalo otra vez');
+                }
+
+                if (request.method === 'POST' && ruta === '/club/unirse') {
+                    const no = pide('club'); if (no) return no;
+                    if (club) return error(409, 'Ya estás en un club');
+                    const codigo = String((await leerCuerpo()).codigo || '').toUpperCase().replace(/\s/g, '');
+                    const destino = codigoValido(codigo) ? await repo.obtenerClub(codigo) : null;
+                    if (!destino) return error(404, 'No hay ningún club con ese código');
+                    if ((await repo.miembrosDe(destino.id)).length >= CLUB.maxMiembros) return error(409, `El club está lleno (${CLUB.maxMiembros})`);
+                    await repo.unirClub(uid, destino.id, t);
+                    return json({ club: await conMiembros(destino) });
+                }
+
+                if (!club) return error(404, 'No estás en ningún club');
+
+                if (request.method === 'POST' && ruta === '/club/salir') {
+                    await repo.salirClub(uid);
+                    const quedan = await repo.miembrosDe(club.id);
+                    if (!quedan.length) await repo.borrarClub(club.id);
+                    else if (club.lider === uid) await repo.guardarClub({ ...club, lider: quedan[0] });
+                    return json({ club: null });
+                }
+
+                if (request.method === 'POST' && ruta === '/club/jefe') {
+                    const no = pide('jefeClub'); if (no) return no;
+                    const cuerpo = await leerCuerpo();
+                    const jefe = jefeDe(club.datos, t);
+                    const hoy = diaUtc(t);
+                    if (jefe.dias[uid] === hoy) return error(409, 'Ya le pegaste al jefe hoy');
+                    if (jefe.vida <= 0) return error(409, 'El jefe de esta semana ya cayó');
+                    const goles = Math.max(0, Math.min(30, Math.floor(Number(cuerpo.goles) || 0)));
+                    const dano = Math.min(jefe.vida, danoJefe({ gano: cuerpo.gano === true, goles }));
+                    const nuevo = { ...jefe, vida: jefe.vida - dano, danos: { ...jefe.danos, [uid]: (jefe.danos[uid] || 0) + dano }, dias: { ...jefe.dias, [uid]: hoy } };
+                    await repo.guardarClub({ ...club, datos: { ...club.datos, jefe: nuevo } });
+                    return json({ dano, jefe: nuevo, premio: premioJefe({ goles }) });
+                }
+
+                if (request.method === 'POST' && ruta === '/club/jefe/cobrar') {
+                    const jefe = jefeDe(club.datos, t);
+                    if (jefe.vida > 0) return error(409, 'El jefe sigue en pie');
+                    if (!jefe.danos[uid]) return error(409, 'Solo cobran los que le pegaron');
+                    if (jefe.cobrados[uid]) return error(409, 'Ya cobraste este jefe');
+                    const nuevo = { ...jefe, cobrados: { ...jefe.cobrados, [uid]: true } };
+                    await repo.guardarClub({ ...club, datos: { ...club.datos, jefe: nuevo } });
+                    return json({ jefe: nuevo, premio: PREMIO_JEFE_DERROTADO });
+                }
+
+                if (ruta === '/club/guerra') {
+                    const no = pide('guerra'); if (no) return no;
+                    const semana = semanaDe(t);
+                    const idRival = rivalGuerra(await repo.idsClubes(), club.id, semana);
+                    const rival = idRival ? await repo.obtenerClub(idRival) : null;
+                    if (request.method === 'GET') {
+                        return json({
+                            semana, puntos: guerraDe(club.datos, t).puntos,
+                            rival: rival ? { ...(await conMiembros(rival)), puntos: guerraDe(rival.datos, t).puntos } : null,
+                        });
+                    }
+                    if (request.method === 'POST') {
+                        if (!rival) return error(409, 'Esta semana tu club no tiene rival (hacen falta al menos 2 clubes)');
+                        const gano = (await leerCuerpo()).gano === true;
+                        const g = guerraDe(club.datos, t);
+                        const hoy = diaUtc(t);
+                        const mios = g.combates[uid]?.dia === hoy ? g.combates[uid].n : 0;
+                        if (mios >= GUERRA.combatesDia) return error(409, `Ya jugaste tus ${GUERRA.combatesDia} combates de guerra de hoy`);
+                        const nuevo = { ...g, puntos: g.puntos + (gano ? GUERRA.puntosGana : GUERRA.puntosPierde), combates: { ...g.combates, [uid]: { dia: hoy, n: mios + 1 } } };
+                        await repo.guardarClub({ ...club, datos: { ...club.datos, guerra: nuevo } });
+                        return json({ puntos: nuevo.puntos, premio: premioGuerra(gano), quedan: GUERRA.combatesDia - mios - 1 });
+                    }
+                }
+                return error(404, 'Ruta no encontrada');
+            }
+
             if (request.method === 'POST' && ruta === '/cuenta/cambiar-llave') {
                 const llave = await llaveLibre();
                 if (!llave) return error(503, 'No se pudo generar la llave; inténtalo otra vez');
@@ -149,7 +300,7 @@ export function crearManejador({ repo, secreto, origenes, ahora = () => Date.now
                     return error(429, 'Espera 2 horas entre subidas', { faltaMs: fila.ultimaSync + ESPERA_SYNC_MS - t });
                 }
                 if (cuerpo.version !== fila.version + 1) return error(409, 'Hay una versión más nueva en la nube', respuestaUsuario(fila));
-                const v = validarSync(fila.datos, cuerpo.datos, { ahora: t, referencia: fila.ultimaSync || fila.datos.creado || t, sobres: await repo.obtenerSobres(uid) });
+                const v = validarSync(fila.datos, cuerpo.datos, { ahora: t, referencia: fila.ultimaSync || fila.datos.creado || t, sobres: await repo.obtenerSobres(uid), club: await repo.clubDe(uid) });
                 if (!v.ok) return error(422, v.motivo);
                 const guardado = await repo.guardarSync({
                     uid, versionAnterior: fila.version, version: cuerpo.version, ahora: t, datos: v.datos, perfil: perfilPublico(v.datos, t),

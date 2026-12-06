@@ -245,6 +245,10 @@ function decidirConBalon(partido, j, dif) {
     if (dGol > 7 && dGol < 20 && porteroAdelantado(partido, j.eq) && rnd() < 0.15 + dif.lectura * 0.35) {
         return { objetivo: j, correr: 0.6, accion: { tipo: 'vaselina', x: c.x } };
     }
+    // Juego gacha por turnos: se dispara todo el tiempo (casi en cuanto hay distancia de tiro)
+    if (partido.gacha?.turnos && dGol < 17 && (dGol < 10 || calidad > 0.12 || rnd() < 0.45)) {
+        return { objetivo: j, correr: 0.6, accion: { tipo: 'tiro', x: apuntarTiro(partido, j), potencia: 0.65 + rnd() * 0.35 } };
+    }
     // Tirar: buena posición, o desesperado cerca del área
     const umbral = 0.36 - dif.lectura * 0.1;
     if ((calidad > umbral && rnd() < 0.55 + dif.lectura * 0.4) || (dGol < 9 && presion < 1.6 && rnd() < 0.7)) {

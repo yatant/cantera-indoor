@@ -30,6 +30,16 @@ export function crearServidor(base) {
         cambiarLlave: (token) => pedir('POST', '/cuenta/cambiar-llave', {}, token),
         estadoSobres: (token) => pedir('GET', '/sobre/estado', null, token),
         abrirSobre: (token, tipo, diamantes) => pedir('POST', '/sobre/abrir', { tipo, diamantes }, token),
+        // Fase 5
+        resumen: (fecha, n) => pedir('GET', `/resumen/${fecha}/${n}`),
+        club: (token) => pedir('GET', '/club', null, token),
+        crearClub: (token, nombre) => pedir('POST', '/club/crear', { nombre }, token),
+        unirseClub: (token, codigo) => pedir('POST', '/club/unirse', { codigo }, token),
+        salirClub: (token) => pedir('POST', '/club/salir', {}, token),
+        golpeJefe: (token, gano, goles) => pedir('POST', '/club/jefe', { gano, goles }, token),
+        cobrarJefe: (token) => pedir('POST', '/club/jefe/cobrar', {}, token),
+        guerra: (token) => pedir('GET', '/club/guerra', null, token),
+        combateGuerra: (token, gano) => pedir('POST', '/club/guerra', { gano }, token),
     };
 }
 

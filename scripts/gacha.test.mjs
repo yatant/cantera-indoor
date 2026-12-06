@@ -516,7 +516,7 @@ import {
     candadoTienda, motivoArma, mejorarArma, equiparAlma, espaciosAlma, bonosEquipamiento, pisoTorre, MISIONES, avanzarMisiones,
     cobrarMision, ganar, TOPE_MONEDAS_DIA, eventoDe, fichasPartido, articulosMercado,
 } from '../public/js/juego/gacha/economia.js';
-import { normalizarUsuario } from '../public/js/juego/gacha/reglas.js';
+import { normalizarUsuario, REGALO_INICIO } from '../public/js/juego/gacha/reglas.js';
 
 /** Cuenta con equipo en un nivel de cuenta dado (XP que cuadra con el nivel). */
 const enNivel = (nivel, extra = {}) => normalizarUsuario({ ...conEquipo(), xpCuenta: XP_CUENTA[nivel], nivelCuenta: nivel, ...extra }, T0);
@@ -648,7 +648,7 @@ test('torre, misiones, eventos y tope de monedas', () => {
     for (const m of MISIONES) u = cobrarMision(u, m.id);
     u = cobrarMision(u, 'todas');
     assert.equal(cobrarMision(u, 'todas'), null);
-    assert.equal(u.recursos.diamantes, MISIONES.length * 20 + 50);
+    assert.equal(u.recursos.diamantes, REGALO_INICIO.diamantes + MISIONES.length * 20 + 50);
     assert.ok(validarSync(enNivel(2), u, { ahora: T0, referencia: T0 }).ok);
     assert.equal(avanzarMisiones(enNivel(1), { jugar3: 1 }).diario.misiones.jugar3, undefined);   // nivel 1: sin misiones
     const g = ganar({ ...u, diario: { ...u.diario, monedas: TOPE_MONEDAS_DIA - 100 } }, { monedas: 500, medallasTorre: 10 });
@@ -693,4 +693,293 @@ test('worker: sobres en el servidor (gratis 1 al día, diamantes y sync que cuad
     assert.match(mal.datos.error, /no cuadran/);
     const bien = await pedir('POST', '/sync', { version: 1, datos: { ...datos, gacha: { ...datos.gacha, gastado: 30, contadorGarantia: 2 } } }, { token });
     assert.equal(bien.status, 200);
+});
+
+// ---------------- Fase 5: perfiles, resumen, arena, ranking, ayuda, clubes, jefe, guerra, doble y duelo
+
+import {
+    paginar, fechasParaBajar, mezclarPerfiles, ARENA, arenaDe, rivalesArena, resultadoArena, ranking, pedirAyuda, ayudaPendiente,
+    usarAyuda, limpiarNombreClub, generarCodigoClub, codigoValido, danoJefe, jefeDe, rivalGuerra, resultadoDoble, TOPES_SOCIALES, JEFE,
+} from '../public/js/juego/gacha/social.js';
+import { armarResumen } from '../gacha-worker/src/manejador.js';
+
+test('resumen: páginas de 600, hasta 3 días y perfiles mezclados sin el propio', () => {
+    assert.equal(paginar(Array.from({ length: 1201 }, (_, i) => i)).length, 3);
+    assert.deepEqual(paginar([]), [[]]);
+    assert.deepEqual(fechasParaBajar(null, T0), ['2026-12-03', '2026-12-04', '2026-12-05']);
+    assert.deepEqual(fechasParaBajar('2026-12-04', T0), ['2026-12-05']);
+    assert.deepEqual(fechasParaBajar('2026-12-05', T0), []);
+    const m = mezclarPerfiles({ x: { nombre: 'viejo' } }, [{ uid: 'x', perfil: { nombre: 'nuevo' } }, { uid: 'yo', perfil: { nombre: 'yo' } }], 'yo');
+    assert.equal(m.x.nombre, 'nuevo');
+    assert.equal(m.yo, undefined);
+});
+
+test('arena y ranking: rivales parecidos, trofeos que no bajan de 0 y lugar propio', () => {
+    const al = IDS.map(id => ({ id, categoria: 'C', nivel: 1 }));
+    const perfiles = Object.fromEntries([800, 1000, 1010, 1500, 3000].map((t, i) => [`p${i}`, { uid: `p${i}`, nombre: `P${i}`, arena: t, poderTotal: t, alineacion: al }]));
+    const r = rivalesArena(perfiles, 1000, 'u1-dia');
+    assert.equal(r.length, ARENA.opciones);
+    assert.ok(!r.some(p => p.arena === 3000));
+    assert.deepEqual(rivalesArena(perfiles, 1000, 'u1-dia'), r);   // igual todo el día
+    assert.equal(resultadoArena(5, false).trofeos, 0);
+    assert.equal(resultadoArena(1000, true).trofeos, 1000 + ARENA.gana);
+    assert.equal(arenaDe({ progreso: {} }, 'd').trofeos, ARENA.trofeosInicio);
+    const k = ranking(perfiles, { uid: 'u1', nombre: 'Yo', poderTotal: 1200, nivelCuenta: 20 }, 'poder');
+    assert.equal(k.mio.lugar, 3);
+    assert.equal(k.lista[0].valor, 3000);
+});
+
+test('ayuda de amigos: 1 al día desde el nivel 9 y se gasta al usarla', () => {
+    const perfil = { nombre: 'Ana', alineacion: [{ id: 'z', categoria: 'S', nivel: 40, estrellas: 3, habilidades: [1, 1, 1, 1] }] };
+    assert.equal(pedirAyuda(enNivel(8), perfil, 0, '2026-12-05'), null);
+    const u = pedirAyuda(enNivel(9), perfil, 0, '2026-12-05');
+    assert.equal(ayudaPendiente(u, '2026-12-05').jugador.id, 'z');
+    assert.equal(ayudaPendiente(usarAyuda(u), '2026-12-05'), null);
+    assert.equal(pedirAyuda(usarAyuda(u), perfil, 0, '2026-12-05'), null);
+    assert.ok(validarSync(enNivel(9), u, { ahora: T0, referencia: T0 }).ok);
+});
+
+test('clubes: nombre, código, jefe semanal, guerra emparejada y partido doble', () => {
+    assert.equal(limpiarNombreClub('  Los <Toros>  '), 'Los Toros');
+    assert.equal(limpiarNombreClub('ab'), '');
+    const codigo = generarCodigoClub((n) => n - 1);
+    assert.ok(codigoValido(codigo));
+    assert.equal(codigoValido('ABC10O'), false);
+    assert.ok(danoJefe({ gano: true, goles: 3 }) > danoJefe({ gano: false, goles: 3 }));
+    assert.equal(danoJefe({ gano: true, goles: 99 }), 30000);
+    assert.equal(jefeDe({ jefe: { semana: -1, vida: 5 } }, T0).vida, JEFE.vida);   // semana nueva, jefe nuevo
+    const ids = ['A', 'B', 'C', 'D', 'E'];
+    for (const s of [0, 1, 2]) {
+        for (const id of ids) {
+            const r = rivalGuerra(ids, id, s);
+            assert.ok(r && r !== id, `${id} semana ${s}`);
+        }
+        assert.equal(rivalGuerra(ids, rivalGuerra(ids, 'A', s), s) === 'A' || ids.length % 2 === 1, true);
+    }
+    assert.equal(rivalGuerra(['A'], 'A', 0), null);
+    assert.equal(resultadoDoble({ gano: true, golesFavor: 3, golesContra: 0 }, { gano: false, golesFavor: 0, golesContra: 1 }), true);
+    assert.equal(resultadoDoble({ gano: true, golesFavor: 1, golesContra: 0 }, { gano: false, golesFavor: 0, golesContra: 3 }), false);
+    assert.equal(resultadoDoble({ gano: true }, { gano: true }), true);
+});
+
+test('validar sync de fase 5: topes de monedas sociales y trofeos, y el club lo pone el servidor', () => {
+    const p = enNivel(15);
+    const ok = (n, extra = {}) => validarSync(p, n, { ahora: T0, referencia: T0, ...extra });
+    assert.match(ok({ ...p, recursos: { ...p.recursos, puntosArena: TOPES_SOCIALES.puntosArena + 1 } }).motivo, /puntosArena/);
+    assert.ok(ok({ ...p, recursos: { ...p.recursos, puntosArena: TOPES_SOCIALES.puntosArena } }).ok);
+    assert.match(ok({ ...p, progreso: { ...p.progreso, arena: { trofeos: 2000 } } }).motivo, /trofeos/);
+    assert.match(validarSync(enNivel(14), { ...enNivel(14), progreso: { ...enNivel(14).progreso, arena: { trofeos: 1025 } } }, { ahora: T0, referencia: T0 }).motivo, /Arena antes/);
+    const v = ok({ ...p, club: { id: 'TRAMPA' } }, { club: 'ABCDEF' });
+    assert.equal(v.datos.club.id, 'ABCDEF');
+    assert.equal(ok({ ...p, club: { id: 'TRAMPA' } }, { club: null }).datos.club.id, null);
+});
+
+test('worker fase 5: resumen diario por Cron y descarga sin token', async () => {
+    const { pedir, reloj, repo } = worker();
+    const c = await pedir('POST', '/cuenta/crear');
+    const datos = { ...ponerEquipoInicial(c.datos.datos, IDS), nombre: 'Ana' };
+    assert.equal((await pedir('POST', '/sync', { version: 1, datos }, { token: c.datos.token })).status, 200);
+    assert.equal((await pedir('GET', '/resumen/2026-12-05/0')).status, 404);
+    reloj.t += 1000;
+    const r = await armarResumen(repo, reloj.t);
+    assert.deepEqual(r, { fecha: '2026-12-05', perfiles: 1, paginas: 1 });
+    const g = await pedir('GET', '/resumen/2026-12-05/0');
+    assert.equal(g.status, 200);
+    assert.equal(g.datos.perfiles[0].perfil.nombre, 'Ana');
+    assert.equal(g.datos.perfiles[0].perfil.claveAcceso, undefined);
+    assert.equal(g.datos.perfiles[0].perfil.recursos, undefined);
+    assert.match(g.res.headers.get('Cache-Control'), /max-age=86400/);
+    // Al día siguiente solo van los que cambiaron
+    reloj.t += DIA_MS;
+    assert.equal((await armarResumen(repo, reloj.t)).perfiles, 0);
+});
+
+test('worker fase 5: club, jefe 1 vez al día, guerra entre 2 clubes y el club en el sync', async () => {
+    const { pedir, reloj, repo } = worker();
+    const cuenta = async (nivel) => {
+        const c = await pedir('POST', '/cuenta/crear');
+        const u = repo.usuarios.get(c.datos.uid);
+        u.datos = { ...ponerEquipoInicial(u.datos, IDS), xpCuenta: XP_CUENTA[nivel], nivelCuenta: nivel };
+        return c.datos.token;
+    };
+    const chico = await cuenta(19);
+    assert.equal((await pedir('POST', '/club/crear', { nombre: 'Los Toros' }, { token: chico })).status, 403);
+    const a = await cuenta(32), b = await cuenta(32);
+    const cr = await pedir('POST', '/club/crear', { nombre: 'Los Toros' }, { token: a });
+    assert.equal(cr.status, 200);
+    const codigo = cr.datos.club.id;
+    assert.ok(codigoValido(codigo));
+    assert.equal((await pedir('POST', '/club/unirse', { codigo }, { token: a })).status, 409);
+    assert.equal((await pedir('POST', '/club/unirse', { codigo: 'ZZZZZZ' }, { token: b })).status, 404);
+    assert.equal((await pedir('POST', '/club/unirse', { codigo }, { token: b })).status, 200);
+    const info = await pedir('GET', '/club', null, { token: b });
+    assert.equal(info.datos.club.miembros.length, 2);
+    // Jefe
+    const j = await pedir('POST', '/club/jefe', { gano: true, goles: 2 }, { token: a });
+    assert.equal(j.status, 200);
+    assert.equal(j.datos.dano, danoJefe({ gano: true, goles: 2 }));
+    assert.equal((await pedir('POST', '/club/jefe', { gano: true, goles: 2 }, { token: a })).status, 409);
+    assert.equal((await pedir('POST', '/club/jefe/cobrar', {}, { token: a })).status, 409);   // sigue en pie
+    // Guerra: con un solo club no hay rival
+    assert.equal((await pedir('GET', '/club/guerra', null, { token: a })).datos.rival, null);
+    const c2 = await cuenta(32);
+    await pedir('POST', '/club/crear', { nombre: 'Las Águilas' }, { token: c2 });
+    const gu = await pedir('GET', '/club/guerra', null, { token: a });
+    assert.equal(gu.datos.rival.nombre, 'Las Águilas');
+    for (let i = 0; i < 3; i++) assert.equal((await pedir('POST', '/club/guerra', { gano: true }, { token: a })).status, 200);
+    assert.equal((await pedir('POST', '/club/guerra', { gano: true }, { token: a })).status, 409);
+    assert.equal((await pedir('GET', '/club/guerra', null, { token: b })).datos.puntos, 9);
+    // El sync pone el club del servidor aunque el teléfono diga otro
+    reloj.t += 1000;
+    const fila = await repo.obtenerUsuario([...repo.miembros.keys()][0]);
+    const s = await pedir('POST', '/sync', { version: 1, datos: { ...fila.datos, club: { id: 'OTRO12' } } }, { token: a });
+    assert.equal(s.status, 200);
+    assert.equal(repo.usuarios.get([...repo.miembros.keys()][0]).datos.club.id, codigo);
+    // Salir: el líder pasa al siguiente; el último en salir borra el club
+    assert.equal((await pedir('POST', '/club/salir', {}, { token: a })).status, 200);
+    assert.equal((await repo.obtenerClub(codigo)).lider !== undefined, true);
+    await pedir('POST', '/club/salir', {}, { token: b });
+    assert.equal(await repo.obtenerClub(codigo), null);
+});
+
+test('partido de 4 y duelo: el motor juega con 4 y con 2 por equipo', () => {
+    for (const n of [4, 2]) {
+        const eq = (p) => equipoPrueba(p).slice(0, n);
+        const p = crearPartido({ miEquipo: eq('A'), rival: { jugadores: eq('B') }, nivel: 3, autopiloto: true, semilla: 3, gacha: { energiaInicial: 3, nivelCuenta: 20 } });
+        for (let t = 0; t < 120 * 220 && p.fase !== 'fin'; t++) { paso(p, 1 / 120, {}, {}); p.eventos.length = 0; }
+        assert.equal(p.fase, 'fin');
+        assert.equal(p.jugadores.length, 2 * n);
+    }
+});
+
+test('regalo de inicio: 10,000 diamantes y 100,000 monedas una sola vez', () => {
+    const base = { ...conEquipo(), regaloInicio: undefined };
+    delete base.regaloInicio;
+    const antes = base.recursos;
+    const u = normalizarUsuario(base, T0);
+    assert.equal(u.regaloInicio, true);
+    assert.equal(u.recursos.diamantes, (antes.diamantes || 0) + 10000);
+    assert.equal(u.recursos.monedas, (antes.monedas || 0) + 100000);
+    // No se vuelve a dar
+    assert.equal(normalizarUsuario(u, T0).recursos.diamantes, u.recursos.diamantes);
+    // El servidor lo acepta la primera vez
+    assert.ok(validarSync(base, u, { ahora: T0, referencia: T0 }).ok);
+    // Pero no si ya lo tenía, ni quitando la marca
+    assert.equal(validarSync(u, { ...u, recursos: { ...u.recursos, diamantes: u.recursos.diamantes + 10000 } }, { ahora: T0, referencia: T0 }).ok, false);
+    assert.equal(validarSync(u, { ...u, regaloInicio: false }, { ahora: T0, referencia: T0 }).ok, false);
+});
+
+// ---------------- Cancha a la mitad, turnos, balonazos, lesiones y modo historia
+
+import { TURNOS, siguienteTurno, LESION, danoBalonazo } from '../public/js/juego/gacha/combate.js';
+import { lesionActiva, lesionar, curarLesion, motivoCurar, minutosLesion } from '../public/js/juego/gacha/economia.js';
+import {
+    HISTORIA, CAPITULOS, nivelHistoria, historiaGanada, nivelAbierto, estrellasDe, motivoHistoria, resultadoHistoria, totalEstrellas,
+} from '../public/js/juego/gacha/historia.js';
+import { CANCHA_MITAD, CANCHA_NORMAL } from '../public/js/juego/cancha.js';
+import { diaDe } from '../public/js/juego/gacha/reglas.js';
+
+test('el gacha juega en la cancha de la mitad y el torneo en la normal', () => {
+    const g = crearPartido({ miEquipo: equipoPrueba('A'), rival: { jugadores: equipoPrueba('B') }, nivel: 1, semilla: 2, gacha: { energiaInicial: 3 } });
+    assert.equal(g.medidas.id, CANCHA_MITAD.id);
+    const t = crearPartido({ miEquipo: equipoPrueba('A'), rival: { jugadores: equipoPrueba('B') }, nivel: 1, semilla: 2 });
+    assert.equal(t.medidas.id, CANCHA_NORMAL.id);
+    assert.ok(CANCHA_MITAD.ancho * CANCHA_MITAD.largo <= CANCHA_NORMAL.ancho * CANCHA_NORMAL.largo / 2 + 1);
+});
+
+test('turnos: el balón rota entre jugadores y se dispara todo el tiempo', () => {
+    assert.equal(siguienteTurno(-1, 5), 0);
+    assert.equal(siguienteTurno(4, 5), 0);
+    assert.ok(TURNOS.relojMaquina < TURNOS.relojPersona);
+    const p = crearPartido({ miEquipo: equipoPrueba('A'), rival: { jugadores: equipoPrueba('B') }, nivel: 3, autopiloto: true, semilla: 5, duracion: 60, gacha: { nivelCuenta: 40 } });
+    const turnos = [0, 0];
+    while (p.fase !== 'fin') { paso(p, 1 / 120); for (const e of p.eventos) if (e.tipo === 'turnoGacha') turnos[e.eq]++; p.eventos.length = 0; }
+    assert.ok(turnos[0] > 3 && turnos[1] > 3, `turnos ${turnos}`);
+    assert.ok(p.stats.tiros[0] + p.stats.tiros[1] >= 25, `tiros ${p.stats.tiros}`);   // ~1 tiro cada 2 s
+    // Sin turnos (el torneo no tiene gacha): no hay eventos de turno
+    const t = crearPartido({ miEquipo: equipoPrueba('A'), rival: { jugadores: equipoPrueba('B') }, nivel: 3, autopiloto: true, semilla: 5, duracion: 20 });
+    let hay = false;
+    while (t.fase !== 'fin') { paso(t, 1 / 120); if (t.eventos.some(e => e.tipo === 'turnoGacha' || e.tipo === 'balonazo')) hay = true; t.eventos.length = 0; }
+    assert.equal(hay, false);
+});
+
+test('balonazos: la resistencia amortigua y en 0 de aguante sale lesionado', () => {
+    assert.equal(danoBalonazo(LESION.velMinima - 1, 50), 0);
+    assert.ok(danoBalonazo(30, 20) > danoBalonazo(30, 90));
+    assert.ok(danoBalonazo(35, 50) > danoBalonazo(20, 50));
+    let golpes = 0, lesiones = 0;
+    for (const semilla of [1, 2, 3, 4]) {
+        const p = crearPartido({ miEquipo: equipoPrueba('A'), rival: { jugadores: equipoPrueba('B') }, nivel: 3, autopiloto: true, semilla, duracion: 90, gacha: { nivelCuenta: 40 } });
+        while (p.fase !== 'fin') {
+            paso(p, 1 / 120);
+            for (const e of p.eventos) {
+                if (e.tipo === 'balonazo') { golpes++; assert.ok(e.dano > 0); }
+                if (e.tipo === 'lesion') { lesiones++; assert.ok(p.jugadores[e.i].fuera > 0); }
+            }
+            p.eventos.length = 0;
+        }
+        assert.equal(p.gacha.lesiones.length, p.jugadores.filter(j => j.lesionado).length);
+        // Siempre quedan al menos 2 de campo por equipo
+        for (const eq of [0, 1]) assert.ok(p.jugadores.filter(j => j.eq === eq && j.rol !== 'portero' && !j.lesionado).length >= 2);
+    }
+    assert.ok(golpes > 10, `balonazos ${golpes}`);
+    // El que viene lesionado empieza con la mitad de aguante
+    const eq = equipoPrueba('A'); eq[2] = { ...eq[2], lesionado: true };
+    const p = crearPartido({ miEquipo: eq, rival: { jugadores: equipoPrueba('B') }, nivel: 1, semilla: 1, gacha: {} });
+    assert.equal(p.jugadores[2].aguante, LESION.lesionado);
+    assert.equal(p.jugadores[3].aguante, LESION.aguante);
+});
+
+test('lesiones en la cuenta: duran unas horas y se curan con monedas', () => {
+    let u = lesionar(conEquipo(), ['b'], T0);
+    assert.ok(lesionActiva(u.jugadores.b, T0 + 1000));
+    assert.equal(lesionActiva(u.jugadores.b, T0 + LESION.horas * 3600000 + 1), false);
+    assert.equal(minutosLesion(u.jugadores.b, T0), LESION.horas * 60);
+    assert.equal(motivoCurar(u, 'c', T0), 'No está lesionado');
+    u = { ...u, recursos: { ...u.recursos, monedas: LESION.costoCurar } };
+    assert.equal(motivoCurar(u, 'b', T0), '');
+    const c = curarLesion(u, 'b', T0);
+    assert.equal(lesionActiva(c.jugadores.b, T0), false);
+    assert.equal(c.recursos.monedas, 0);
+    assert.equal(motivoCurar({ ...u, recursos: { ...u.recursos, monedas: 0 } }, 'b', T0), 'Faltan monedas');
+});
+
+test('modo historia: 100 niveles, se abren en orden, jefes cada 10 y tope diario', () => {
+    assert.equal(CAPITULOS.length * HISTORIA.porCapitulo, HISTORIA.niveles);
+    assert.equal(nivelHistoria(10).jefe, true);
+    assert.equal(nivelHistoria(11).jefe, false);
+    assert.equal(nivelHistoria(100).capitulo, 10);
+    assert.ok(nivelHistoria(90).nivel > nivelHistoria(5).nivel);
+    assert.ok(nivelHistoria(100).inteligencia <= 5);
+    assert.equal(estrellasDe({ gano: false }), 0);
+    assert.equal(estrellasDe({ gano: true, golesFavor: 2, golesContra: 0 }), 3);
+    assert.equal(estrellasDe({ gano: true, golesFavor: 3, golesContra: 1 }), 2);
+    assert.equal(estrellasDe({ gano: true, golesFavor: 2, golesContra: 1 }), 1);
+    const dia = diaDe(T0);
+    let u = conEquipo();
+    assert.ok(nivelAbierto(u, 1));
+    assert.equal(nivelAbierto(u, 2), false);
+    assert.notEqual(motivoHistoria(u, 2, dia), '');
+    // Perder no abre nada
+    assert.equal(resultadoHistoria(u, 1, { gano: false }, dia).usuario, u);
+    let r = resultadoHistoria(u, 1, { gano: true, golesFavor: 1, golesContra: 0 }, dia);
+    assert.equal(r.nuevo, true); assert.equal(r.estrellas, 3); assert.deepEqual(r.premio, nivelHistoria(1).premio);
+    u = r.usuario;
+    assert.equal(historiaGanada(u), 1);
+    assert.ok(nivelAbierto(u, 2));
+    // Repetir mejora estrellas con premio chico
+    r = resultadoHistoria(u, 1, { gano: true, golesFavor: 2, golesContra: 1 }, dia);
+    assert.equal(r.nuevo, false); assert.deepEqual(r.premio, HISTORIA.premioRepetir); assert.equal(r.usuario.progreso.historiaEstrellas[1], 3);
+    // Tope de niveles nuevos por día
+    for (let n = 2; n <= HISTORIA.porDia; n++) u = resultadoHistoria(u, n, { gano: true, golesFavor: 1, golesContra: 0 }, dia).usuario;
+    assert.equal(historiaGanada(u), HISTORIA.porDia);
+    assert.match(motivoHistoria(u, HISTORIA.porDia + 1, dia), /mañana/);
+    assert.equal(motivoHistoria(u, HISTORIA.porDia + 1, diaDe(T0 + DIA_MS)), '');
+    assert.equal(totalEstrellas(u), HISTORIA.porDia * 3);
+    // Validación del Worker
+    const previo = conEquipo();
+    assert.ok(validarSync(previo, { ...previo, progreso: { ...previo.progreso, historiaCapitulo: HISTORIA.porDia } }, { ahora: T0, referencia: T0 }).ok);
+    assert.equal(validarSync(previo, { ...previo, progreso: { ...previo.progreso, historiaCapitulo: HISTORIA.porDia + 1 } }, { ahora: T0, referencia: T0 }).ok, false);
+    const avanzado = { ...previo, progreso: { ...previo.progreso, historiaCapitulo: 5 } };
+    assert.equal(validarSync(avanzado, { ...avanzado, progreso: { ...avanzado.progreso, historiaCapitulo: 3 } }, { ahora: T0, referencia: T0 }).ok, false);
 });

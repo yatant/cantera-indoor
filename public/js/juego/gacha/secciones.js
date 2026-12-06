@@ -12,10 +12,10 @@ import {
     SOBRES, GARANTIA_LEYENDA, costoArma, motivoArma, mejorarArma, REQ_DESPERTAR, costoDespertar, motivoDespertar, despertarArma,
     ARTEFACTOS, costoArtefacto, motivoArtefacto, mejorarArtefacto, EQUIPO, costoEquipo, motivoEquipo, mejorarEquipo,
     ALMAS, LISTA_ALMAS, espaciosAlma, equiparAlma, pisoTorre, PISOS_POR_DIA, MISIONES, PREMIO_TODAS, misionCumplida, misionCobrada,
-    cobrarMision, avanzarMisiones, eventoDe, jugadorDelEvento,
+    cobrarMision, avanzarMisiones, eventoDe, jugadorDelEvento, lesionActiva, minutosLesion, motivoCurar, curarLesion,
 } from './economia.js';
 import { nuevoJugador, sumarXpJugador, xpParaSubir, poderJugador, diaDe, jugadorParaPartido } from './reglas.js';
-import { JUGADAS_ESTILO } from './combate.js';
+import { JUGADAS_ESTILO, LESION } from './combate.js';
 import { ESTILOS, TALENTOS } from './catalogo.js';
 import { SUPER } from '../superpoderes.js';
 
@@ -75,9 +75,10 @@ export function crearSecciones(c) {
         const filas = (ids, titulares) => ids.map((id, i) => {
             const j = usr.jugadores[id], b = base(id);
             const elegido = cambio === id;
-            return `<li class="gacha-jugador ${elegido ? 'elegido' : ''}">
+            const herido = lesionActiva(j, Date.now());
+            return `<li class="gacha-jugador ${elegido ? 'elegido' : ''} ${herido ? 'lesionado' : ''}">
               <span class="gacha-cat cat-${esc(j.categoria)}">${esc(j.categoria)}</span>
-              <div><b>${titulares && i === 0 ? '<i class="fa-solid fa-hand"></i> ' : ''}${esc(b.nombre)}</b>
+              <div><b>${titulares && i === 0 ? '<i class="fa-solid fa-hand"></i> ' : ''}${esc(b.nombre)}${herido ? ` <i class="fa-solid fa-kit-medical gacha-icono-lesion" title="Lesionado: ${minutosLesion(j, Date.now())} min"></i>` : ''}</b>
                 <small>Nv ${j.nivel}/${nivelMaximoJugador(j)} · ${'★'.repeat(j.estrellas)} · ${fmt(j.fragmentos)} frag.</small></div>
               <div class="gacha-fila-botones">
                 ${titulares ? (cambio ? `<button class="btn chico primario" data-accion="entrar" data-id="${esc(id)}">Cambiar</button>` : '')
@@ -141,6 +142,9 @@ export function crearSecciones(c) {
           </div>
           <div class="barras gacha-barras">${stats.map(s => `<div>${s.slice(0, 3).toUpperCase()}<b>${Math.round(enPartido[s])}</b><i style="--v:${Math.min(100, enPartido[s])}%;--c:#a855f7"></i></div>`).join('')}</div>
           <p class="nota">Crítico ${Math.round((enPartido.combate?.critico || 0) * 100)} % · Precisión ${enPartido.combate?.precision} · Resistencia ${enPartido.combate?.resistencia} · Poder ${fmt(poderJugador(b.media, j))}</p>
+          <p class="nota"><i class="fa-solid fa-shield-heart"></i> La resistencia aguanta los balonazos: con más resistencia, cada balonazo quita menos aguante (en 0 sale lesionado ${LESION.horas} h).</p>
+          ${lesionActiva(j, Date.now()) ? `<div class="gacha-aviso-lesion"><i class="fa-solid fa-kit-medical"></i> Lesionado: sana en ${minutosLesion(j, Date.now())} min. Mientras, juega con la mitad de aguante.
+            ${boton('curar', `Curar ya (${fmt(LESION.costoCurar)} <i class="fa-solid fa-coins"></i>)`, motivoCurar(usr, id, Date.now()))}</div>` : ''}
           <h3 class="titulo-top">Nivel</h3>
           <i class="gacha-barra" style="--v:${j.nivel >= max ? 100 : Math.round(j.xp / xpParaSubir(j.nivel) * 100)}%"></i>
           ${boton('entrenar', `Entrenar +1 nivel (${fmt(costoEntrenar(j.nivel))} <i class="fa-solid fa-coins"></i>)`, j.nivel >= max ? (j.estrellas < 7 && max === NIVEL_POR_ESTRELLAS[j.estrellas] ? 'Sube de estrella para pasar del nivel ' + max : 'Llegó a su nivel máximo: asciende de categoría') : (usr.recursos.monedas < costoEntrenar(j.nivel) ? 'Faltan monedas' : ''))}
@@ -318,16 +322,19 @@ export function crearSecciones(c) {
     }
 
     const PINTORES = {
+        // las de la fase 5 se agregan con registrar() (socialPantallas.js)
         equipo: pintarEquipo, jugador: pintarJugador, sobres: pintarSobres, tiendas: pintarTiendas, tienda: pintarTienda,
         misiones: pintarMisiones, taller: pintarTaller, torre: pintarTorre, reto: pintarReto, evento: pintarEvento,
     };
 
     // ------------------------------------------------------------ Acciones
 
+    const accionesExtra = [];
     async function accion(e) {
         const b = e.target.closest('[data-accion]');
         if (!b || b.disabled) return;
         const a = b.dataset.accion, id = b.dataset.id;
+        for (const fn of accionesExtra) if (await fn(a, b, actual)) return;
         const usr = u();
         if (a === 'ver') return abrir('jugador', id);
         if (a === 'tienda') return abrir('tienda', id);
@@ -360,6 +367,7 @@ export function crearSecciones(c) {
         if (a.startsWith('habilidad-')) return guardar(mejorarHabilidad(usr, jid, Number(a.slice(10))), { mejora: true, texto: 'Habilidad mejorada' });
         if (a === 'puerta') return guardar(abrirPuerta(usr, jid), { mejora: true, texto: `Puerta ${(usr.jugadores[jid].potencial || 0) + 1} abierta` });
         if (a === 'arma') return guardar(mejorarArma(usr, jid), { mejora: true, texto: 'Botín mejorado' });
+        if (a === 'curar') return guardar(curarLesion(usr, jid, Date.now()), { mejora: true, texto: '<i class="fa-solid fa-kit-medical"></i> ¡Curado!' });
         if (a === 'despertar') return guardar(despertarArma(usr, jid), { mejora: true, texto: '¡Botín despertado!' });
         if (a === 'sobre-gratis') return abrirSobre('gratis');
         if (a === 'sobre-uno') return abrirSobre('uno');
@@ -394,6 +402,7 @@ export function crearSecciones(c) {
         if (actual.tipo === 'jugador') return abrir('equipo');
         if (actual.tipo === 'tienda' && actual.arg !== 'eventos') return abrir('tiendas');
         if (actual.tipo === 'tienda') return abrir('evento');
+        if (VOLVER_A[actual.tipo]) return abrir(VOLVER_A[actual.tipo]);
         c.ir('gacha-menu');
     }
 
@@ -401,7 +410,15 @@ export function crearSecciones(c) {
     $('gacha-seccion-cuerpo').addEventListener('click', accion);
     $('gacha-seccion-cuerpo').addEventListener('change', cambiarAlma);
 
-    return { abrir, pintar, get actual() { return actual; }, textoRecibio, recurso, NOMBRE_RECURSO };
+    const VOLVER_A = {};
+    /** Fase 5: agrega secciones (pintores), a dónde regresa cada una y quién atiende sus botones. */
+    function registrar({ pintores, volver = {}, accion: fn }) {
+        Object.assign(PINTORES, pintores);
+        Object.assign(VOLVER_A, volver);
+        if (fn) accionesExtra.push(fn);
+    }
+
+    return { abrir, pintar, registrar, guardar, boton, candado, get actual() { return actual; }, textoRecibio, recurso, NOMBRE_RECURSO };
 }
 
 export { NOMBRE_RECURSO };

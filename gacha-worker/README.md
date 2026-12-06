@@ -1,6 +1,6 @@
 # Worker del juego gacha (Copa Cantera)
 
-Servidor del **juego gacha** de `/juego`: cuentas con llave de acceso, guardado del progreso y **sobres** (fase 4: el sorteo, la garantía y los diamantes gastados se deciden aquí, no en el teléfono). Corre en **Cloudflare Workers + D1** con el plan gratis. El torneo actual, el ranking, el catálogo de jugadores y el hosting siguen en Firebase sin cambios.
+Servidor del **juego gacha** de `/juego`: cuentas con llave de acceso, guardado del progreso, **sobres** (fase 4: el sorteo, la garantía y los diamantes gastados se deciden aquí, no en el teléfono) y, en la fase 5, **resumen diario** de perfiles públicos (Cron Trigger) y **clubes** con jefe y guerra. Corre en **Cloudflare Workers + D1** con el plan gratis. El torneo actual, el ranking, el catálogo de jugadores y el hosting siguen en Firebase sin cambios.
 
 - Publicado en: `https://copa-gacha.copa-gacha-worker.workers.dev` (Worker `copa-gacha`, base D1 `copa-gacha`).
 - El juego lo usa por `API_GACHA` en `public/js/juego/gacha/config.js`. Vacío = el juego se ve como antes.
@@ -11,14 +11,15 @@ Servidor del **juego gacha** de `/juego`: cuentas con llave de acceso, guardado 
 
 | Archivo | Qué hace |
 |---|---|
-| `src/index.js` | Entrada del Worker: arma el manejador con D1, `ORIGENES` y el secreto |
+| `src/index.js` | Entrada del Worker: arma el manejador con D1, `ORIGENES`, el secreto y la caché; `scheduled` corre el resumen diario (`crons` en `wrangler.toml`, 06:15 UTC) |
 | `src/manejador.js` | Rutas: crear cuenta, entrar, cambiar llave, bajar y subir (`/sync`) con los topes e intentos; `GET /sobre/estado` y `POST /sobre/abrir` (1 gratis por día UTC, 30 diamantes uno, 280 el de 10, máx. 60 por hora). `/sync` rechaza si los diamantes gastados o la garantía del teléfono no cuadran con la tabla `sobres`, y revisa candados por nivel, límites de tiendas y de la torre (`validarSync` de `reglas.js`) |
 | `src/token.js` | Token de sesión firmado con HMAC-SHA256 (90 días) |
 | `src/repoD1.js` | SQL de D1 |
 | `src/repoMemoria.js` | Lo mismo en memoria (pruebas y servidor local) |
 | `migrations/0001_inicial.sql` | Tablas `usuarios`, `claves`, `perfiles_publicos`, `resumenes`, `intentos` |
+| `migrations/0003_clubes.sql` | Tablas `clubes` (jefe y guerra en su JSON), `club_miembros` y `meta` (hasta dónde llegó el resumen) |
 | `migrations/0002_sobres.sql` | Tabla `sobres` (contador de garantía, diamantes gastados, sobre gratis del día y abiertos por cuenta) |
-| `servidor-local.mjs` | Las mismas rutas en `http://localhost:8787` con datos en memoria |
+| `servidor-local.mjs` | Las mismas rutas en `http://localhost:8787` con datos en memoria; `/_resumen` arma el resumen diario como el Cron |
 
 ## Comandos (desde esta carpeta)
 

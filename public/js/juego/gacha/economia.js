@@ -7,6 +7,7 @@
 // - Torre, misiones diarias y eventos por tiempo.
 // Lógica pura, compartida con el Worker. Pruebas en scripts/gacha.test.mjs.
 import { desbloqueado, textoCandado, ORDEN_CATEGORIAS } from './progreso.js';
+import { LESION } from './combate.js';
 
 const H = 60 * 60 * 1000;
 const D = 24 * H;
@@ -72,11 +73,32 @@ export const TIENDAS = {
             { id: 'potencial', nombre: '2 materiales de potencial', precio: 60, limite: 5, da: { materialPotencial: 2 } },
         ],
     },
-    arena: { nombre: 'Tienda de arena', icono: 'fa-ranking-star', desbloqueo: 'arena', nota: 'Llega con la arena (fase 5).' },
+    arena: {
+        nombre: 'Tienda de arena', icono: 'fa-ranking-star', desbloqueo: 'arena', reinicio: 'semanal', moneda: 'puntosArena',
+        articulos: [
+            { id: 'frag_top', nombre: '10 fragmentos de un jugador estrella (SR o SSR)', precio: 400, limite: 2, da: { fragmentos: 10, de: 'top' } },
+            { id: 'alma', nombre: 'Alma al azar', precio: 800, limite: 2, da: { alma: 1 } },
+            { id: 'potencial', nombre: '3 materiales de potencial', precio: 100, limite: 2, da: { materialPotencial: 3 } },
+        ],
+    },
     mercado: { nombre: 'Mercado misterioso', icono: 'fa-hat-wizard', desbloqueo: 'almas', reinicio: '8h', moneda: 'monedas', misterioso: true },
-    club: { nombre: 'Tienda de club', icono: 'fa-people-group', desbloqueo: 'club', nota: 'Llega con los clubes (fase 5).' },
+    club: {
+        nombre: 'Tienda de club', icono: 'fa-people-group', desbloqueo: 'club', reinicio: 'semanal', moneda: 'monedasClub',
+        articulos: [
+            { id: 'ascenso', nombre: '3 materiales de ascenso', precio: 200, limite: 3, da: { materialAscenso: 3 } },
+            { id: 'libro', nombre: '3 libros de habilidad', precio: 300, limite: 3, da: { libroHabilidad: 3 } },
+            { id: 'frag_equipo', nombre: '10 fragmentos de un jugador de tu equipo', precio: 1000, limite: 3, da: { fragmentos: 10, de: 'equipo' } },
+        ],
+    },
     artefactos: { nombre: 'Tienda de artefactos', icono: 'fa-trophy', desbloqueo: 'artefactos', artefactos: true },
-    guerra: { nombre: 'Tienda de guerra', icono: 'fa-flag', desbloqueo: 'guerra', nota: 'Llega con la guerra de clubes (fase 5).' },
+    guerra: {
+        nombre: 'Tienda de guerra', icono: 'fa-flag', desbloqueo: 'guerra', reinicio: 'semanal', moneda: 'tokensGuerra',
+        articulos: [
+            { id: 'frag_top', nombre: '20 fragmentos de un jugador estrella (UR)', precio: 2000, limite: 1, da: { fragmentos: 20, de: 'top' } },
+            { id: 'ascenso', nombre: '10 materiales de ascenso', precio: 600, limite: 1, da: { materialAscenso: 10 } },
+            { id: 'potencial', nombre: '10 materiales de potencial', precio: 300, limite: 1, da: { materialPotencial: 10 } },
+        ],
+    },
 };
 /** Niveles de las tiendas que no están en DESBLOQUEOS de progreso.js. */
 export const NIVEL_TIENDA = { tiendaGeneral: 5, arena: 15, club: 20, guerra: 32 };
@@ -512,4 +534,33 @@ export function azarDe(texto) {
         t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
         return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
+}
+
+// ---------------------------------------------------------------- Lesiones (balonazos)
+
+/** ¿Sigue lesionado? `j` = progreso del jugador; la lesión dura LESION.horas desde el partido. */
+export const lesionActiva = (j, ahora) => !!j && Number(j.lesion) > ahora;
+
+/** Minutos que le faltan para sanar (0 si está sano). */
+export const minutosLesion = (j, ahora) => (lesionActiva(j, ahora) ? Math.ceil((j.lesion - ahora) / 60000) : 0);
+
+/** Marca como lesionados a los `ids` que salieron del partido por balonazos. */
+export function lesionar(u, ids, ahora) {
+    const jugadores = { ...u.jugadores };
+    for (const id of ids) if (jugadores[id]) jugadores[id] = { ...jugadores[id], lesion: ahora + LESION.horas * 3600000 };
+    return { ...u, jugadores };
+}
+
+/** '' si se puede curar ya con monedas, o el motivo. */
+export function motivoCurar(u, id, ahora) {
+    if (!lesionActiva(u.jugadores?.[id], ahora)) return 'No está lesionado';
+    if ((u.recursos?.monedas || 0) < LESION.costoCurar) return 'Faltan monedas';
+    return '';
+}
+
+/** Cura al instante pagando monedas. */
+export function curarLesion(u, id, ahora) {
+    if (motivoCurar(u, id, ahora)) return u;
+    const { lesion, ...sano } = u.jugadores[id];
+    return { ...u, recursos: { ...u.recursos, monedas: u.recursos.monedas - LESION.costoCurar }, jugadores: { ...u.jugadores, [id]: sano } };
 }

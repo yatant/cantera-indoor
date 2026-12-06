@@ -1,6 +1,6 @@
 // Copa Cantera: corre un partido en pantalla (ciclo de cuadros, HUD, avisos, narrador, repetición
 // del gol, sonidos y pausa). Une el motor (motor.js), el dibujo (dibujo.js) y los controles.
-import { crearPartido, paso, DURACION_ORO, factorCamaraLenta, jugadasActuales, motivoJugada } from './motor.js';
+import { crearPartido, paso, DURACION_ORO, factorCamaraLenta, jugadasActuales, motivoJugada, relojTiro } from './motor.js';
 import { ENERGIA, furiaLista, tiene, FURIA } from './gacha/combate.js';
 import { crearDibujo, UNIFORMES } from './dibujo.js';
 import { crearDibujo3d } from './dibujo3d.js';
@@ -57,6 +57,13 @@ function nuevoDibujo(canvas) {
     }
     return crearDibujo(canvas);
 }
+
+// Juego gacha: simular solo (AUTO) y velocidad del partido (se recuerdan entre partidos)
+export const VELOCIDADES = [1, 2, 3, 5, 10];
+const leerLocal = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
+const guardarLocal = (k, v) => { try { localStorage.setItem(k, String(v)); } catch { /* sin almacenamiento */ } };
+/** Siguiente velocidad de la lista (después de x10 vuelve a x1). */
+export const siguienteVelocidad = (v) => VELOCIDADES[(VELOCIDADES.indexOf(v) + 1) % VELOCIDADES.length];
 
 /** Segundos finales en los que se avisa y el reloj se pone rojo (en partidos de más de 30 s). */
 export const AVISO_FINAL = 15;
@@ -150,6 +157,33 @@ export function iniciarPartida({
     $('p-partido').classList.toggle('modo-gacha', enGacha);
     panelJugadas.hidden = !enGacha;
     hudEnergia.hidden = !enGacha;
+    // AUTO y velocidad (solo gacha; en el torneo todo sigue igual)
+    const controlGacha = $('control-gacha'), btnAuto = $('btn-auto'), btnVel = $('btn-velocidad'), relojTiroEl = $('reloj-tiro');
+    controlGacha.hidden = !enGacha;
+    relojTiroEl.hidden = true;
+    let velocidad = 1;
+    const ponerAuto = (on) => {
+        partido.autopiloto = on;
+        partido.humanos[0] = !on;
+        btnAuto.classList.toggle('activo', on);
+        btnAuto.setAttribute('aria-pressed', String(on));
+        $('p-partido').classList.toggle('en-auto', on);
+        if (enGacha) guardarLocal('copaGachaAuto', on ? '1' : '0');
+    };
+    const ponerVelocidad = (v) => {
+        velocidad = VELOCIDADES.includes(v) ? v : 1;
+        btnVel.textContent = `x${velocidad}`;
+        btnVel.classList.toggle('activo', velocidad > 1);
+        if (enGacha) guardarLocal('copaGachaVelocidad', velocidad);
+    };
+    const tocarAuto = (e) => { e.preventDefault(); e.stopPropagation(); ponerAuto(!partido.autopiloto); };
+    const tocarVel = (e) => { e.preventDefault(); e.stopPropagation(); ponerVelocidad(siguienteVelocidad(velocidad)); };
+    if (enGacha) {
+        ponerAuto(leerLocal('copaGachaAuto', '0') === '1');
+        ponerVelocidad(Number(leerLocal('copaGachaVelocidad', '1')));
+        btnAuto.addEventListener('click', tocarAuto);
+        btnVel.addEventListener('click', tocarVel);
+    }
     let jugadaPedida = 0;
     const pedirJugada = (e) => {
         const btn = e.target.closest('[data-jugada]');
@@ -224,7 +258,7 @@ export function iniciarPartida({
                 dibujo.gol(e.eq, partido.balon);
                 festejoPublico(e.eq === 0 || dosJugadores);
                 narrarEvento(e);
-                if (!sinRepeticion) esperaRepeticion = ESPERA_REPETICION;
+                if (!sinRepeticion && velocidad === 1 && !partido.autopiloto) esperaRepeticion = ESPERA_REPETICION;
             } else if (e.tipo === 'poder') {
                 const p = PODERES[e.poder];
                 mensaje.style.setProperty('--c', p.color);
@@ -255,6 +289,14 @@ export function iniciarPartida({
                 if (e.eq === 0) sonar(e.costo === 3 ? 'superListo' : 'pase');
             } else if (e.tipo === 'estadoGacha') {
                 dibujo.flotante(e.x, e.y - 0.6, e.texto, e.valor);
+            } else if (e.tipo === 'turnoGacha') {
+                dibujo.flotante(e.x, e.y - 1, e.eq === 0 ? 'Tu turno' : 'Turno rival', e.eq === 0 ? 1 : -1, e.eq === 0 ? '#fde68a' : '#fda4af');
+            } else if (e.tipo === 'balonazo') {
+                if (velocidad <= 2) dibujo.sacudir(e.eq === 0 ? 0.18 : 0.1);
+                if (e.eq === 0) vibrar(40);
+            } else if (e.tipo === 'lesion') {
+                avisar(`<i class="fa-solid fa-kit-medical"></i> ¡Lesionado!<small>${e.nombre}</small>`, 1600);
+                if (e.eq === 0) vibrar(150);
             } else if (e.tipo === 'superListo') {
                 if (e.eq === 0) { sonar('superListo'); vibrar(30); }
             } else if (e.tipo === 'efecto') {
@@ -351,6 +393,10 @@ export function iniciarPartida({
             btn.classList.toggle('sin-energia', motivo === 'energia');
             btn.title = motivo === 'bloqueada' ? 'Se desbloquea en nivel 3' : motivo === 'silencio' ? 'Silenciado' : motivo === 'lejos' ? 'Acércate al que trae el balón' : '';
         });
+        // Reloj de tiro: barra que se acaba (tu color o el del rival)
+        const r = relojTiro(partido);
+        if (relojTiroEl.hidden === !!r) relojTiroEl.hidden = !r;
+        if (r) { relojTiroEl.style.setProperty('--v', `${Math.round(r.resta * 100)}%`); relojTiroEl.classList.toggle('suyo', r.eq !== 0); relojTiroEl.classList.toggle('poco', r.resta < 0.3); }
         if (!j) return;
         const p = SUPER[j.super] || SUPER.turbo;
         const listo = furiaLista(j) && !tiene(j.ef, 'silencio') && !(partido.super?.[0]?.t > 0);
@@ -417,9 +463,10 @@ export function iniciarPartida({
             jugado = dt;
         } else {
             // Cámara lenta dramática en los tiros a portería del final (y del gol de oro)
-            lento += (factorCamaraLenta(partido) - lento) * Math.min(1, dt * 10);
+            // (con velocidad x2 o más no hay cámara lenta)
+            lento += ((velocidad > 1 ? 1 : factorCamaraLenta(partido)) - lento) * Math.min(1, dt * 10);
             partido.lento = lento;
-            acumulado += dt * lento;
+            acumulado += dt * lento * velocidad;
             let primero = true;
             while (acumulado >= PASO_FIJO) {
                 // Los botones "recién presionados" solo cuentan en el primer paso del cuadro
@@ -460,7 +507,11 @@ export function iniciarPartida({
         canvas.removeEventListener('pointerdown', alTocar);
         panelJugadas.removeEventListener('pointerdown', pedirJugada);
         window.removeEventListener('keydown', teclaJugada);
-        $('p-partido').classList.remove('modo-gacha');
+        $('p-partido').classList.remove('modo-gacha', 'en-auto');
+        btnAuto.removeEventListener('click', tocarAuto);
+        btnVel.removeEventListener('click', tocarVel);
+        controlGacha.hidden = true;
+        relojTiroEl.hidden = true;
         panelJugadas.hidden = true;
         hudEnergia.hidden = true;
         clearTimeout(tMensaje);

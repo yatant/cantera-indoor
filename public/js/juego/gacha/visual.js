@@ -1,0 +1,133 @@
+// Juego gacha: lo visual propio del gacha (iconos de recursos dibujados en SVG, números que suben,
+// monedas y diamantes que vuelan a la barra y la apertura de sobres con cartas que se voltean).
+// Arte original de Copa Cantera. Respeta «reducir movimiento» del sistema.
+
+const GRAD = {
+    diamante: `<defs><linearGradient id="ccg-diam" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#cffafe"/><stop offset=".45" stop-color="#22d3ee"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs>`,
+    moneda: `<defs><radialGradient id="ccg-mon" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#fffbe0"/><stop offset=".45" stop-color="#facc15"/><stop offset="1" stop-color="#b45309"/></radialGradient></defs>`,
+    energia: `<defs><linearGradient id="ccg-ene" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f5d0fe"/><stop offset="1" stop-color="#9333ea"/></linearGradient></defs>`,
+};
+
+/** Iconos SVG de los recursos principales (los demás siguen con Font Awesome). */
+export const ICONOS = {
+    diamantes: `<svg class="ccg-ico" viewBox="0 0 32 32" aria-hidden="true">${GRAD.diamante}
+      <path d="M9 5h14l6 8-13 15L3 13z" fill="url(#ccg-diam)" stroke="#e0f2fe" stroke-width="1.3" stroke-linejoin="round"/>
+      <path d="M3 13h26M9 5l4 8 3 15M23 5l-4 8-3 15M13 13l3-8 3 8" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1"/>
+      <path d="M10 7l2.6 5H5.6z" fill="#fff" opacity=".75"/></svg>`,
+    monedas: `<svg class="ccg-ico" viewBox="0 0 32 32" aria-hidden="true">${GRAD.moneda}
+      <circle cx="16" cy="16" r="13" fill="url(#ccg-mon)" stroke="#92400e" stroke-width="1.5"/>
+      <circle cx="16" cy="16" r="9.6" fill="none" stroke="#fde68a" stroke-width="1.2" opacity=".85"/>
+      <path d="M16 9.5l1.9 4 4.3.5-3.2 2.9.9 4.3-3.9-2.2-3.9 2.2.9-4.3-3.2-2.9 4.3-.5z" fill="#fde047" stroke="#b45309" stroke-width=".8"/>
+      <path d="M8 11a9 9 0 0 1 6-4" stroke="#fff" stroke-width="1.7" stroke-linecap="round" fill="none" opacity=".85"/></svg>`,
+    energia: `<svg class="ccg-ico" viewBox="0 0 32 32" aria-hidden="true">${GRAD.energia}
+      <path d="M18 3L6 18h8l-2 11 13-16h-8z" fill="url(#ccg-ene)" stroke="#fae8ff" stroke-width="1.3" stroke-linejoin="round"/></svg>`,
+};
+
+export const iconoRecurso = (k, fa = 'fa-circle') => ICONOS[k] || `<i class="fa-solid ${fa}"></i>`;
+
+const sinMovimiento = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
+const fmt = (n) => Math.round(n).toLocaleString('es-MX');
+
+/** Píldora de recurso al estilo de los gacha: icono grande a la izquierda y el número. */
+export function pildora(k, n, etiqueta = '') {
+    return `<span class="ccg-pildora" data-recurso="${k}" title="${etiqueta}">${iconoRecurso(k)}<b data-valor="${Math.round(n)}">${fmt(n)}</b></span>`;
+}
+
+/** Sube (o baja) el número de `el` hasta `a` en `ms`. */
+export function contar(el, a, ms = 700) {
+    if (!el) return;
+    const de = Number(el.dataset.valor ?? String(el.textContent).replace(/[^\d-]/g, '')) || 0;
+    el.dataset.valor = String(Math.round(a));
+    if (de === a || sinMovimiento()) { el.textContent = fmt(a); return; }
+    const t0 = performance.now();
+    el.classList.add('ccg-subiendo');
+    const paso = (t) => {
+        const k = Math.min(1, (t - t0) / ms), e = 1 - (1 - k) ** 3;
+        el.textContent = fmt(de + (a - de) * e);
+        if (k < 1) requestAnimationFrame(paso); else el.classList.remove('ccg-subiendo');
+    };
+    requestAnimationFrame(paso);
+}
+
+/** Monedas o diamantes que salen de `desde` (elemento o {x,y}) y vuelan a `hacia` (elemento). */
+export function lluvia(tipo, desde, hacia, cuantos = 8) {
+    if (!hacia || sinMovimiento() || !ICONOS[tipo]) return;
+    const r0 = desde?.getBoundingClientRect ? desde.getBoundingClientRect() : { left: desde?.x ?? innerWidth / 2, top: desde?.y ?? innerHeight / 2, width: 0, height: 0 };
+    const r1 = hacia.getBoundingClientRect();
+    const x0 = r0.left + r0.width / 2, y0 = r0.top + r0.height / 2;
+    const x1 = r1.left + 14, y1 = r1.top + r1.height / 2;
+    for (let i = 0; i < cuantos; i++) {
+        const el = document.createElement('div');
+        el.className = 'ccg-vuela';
+        el.innerHTML = ICONOS[tipo];
+        document.body.appendChild(el);
+        const ax = (Math.random() - 0.5) * 140, ay = -40 - Math.random() * 90;
+        const anim = el.animate([
+            { transform: `translate(${x0}px, ${y0}px) scale(.4)`, opacity: 0 },
+            { transform: `translate(${x0 + ax}px, ${y0 + ay}px) scale(1.15)`, opacity: 1, offset: 0.35 },
+            { transform: `translate(${x1}px, ${y1}px) scale(.6)`, opacity: 0.9 },
+        ], { duration: 750 + i * 60, easing: 'cubic-bezier(.3,.7,.4,1)', fill: 'forwards' });
+        anim.onfinish = () => { el.remove(); hacia.classList.remove('ccg-golpe'); void hacia.offsetWidth; hacia.classList.add('ccg-golpe'); };
+    }
+}
+
+const NOMBRE_RAREZA = { normal: 'Normal', epico: 'Épico', leyenda: 'Leyenda' };
+const ORDEN_RAREZA = ['normal', 'epico', 'leyenda'];
+
+/**
+ * Apertura de sobre: el sobre tiembla, explota en luz del color de la mejor carta y las cartas
+ * salen boca abajo y se voltean una por una. Tocar volta todas; «Continuar» cierra. Regresa una promesa.
+ * `cartas` = [{ id, rareza, cantidad }], `nombreDe(id)`, `sonar(nombre)`.
+ */
+export function revelarSobre(cartas, { nombreDe = (id) => id, sonar = () => {} } = {}) {
+    return new Promise((listo) => {
+        const mejor = cartas.reduce((m, c) => (ORDEN_RAREZA.indexOf(c.rareza) > ORDEN_RAREZA.indexOf(m) ? c.rareza : m), 'normal');
+        const capa = document.createElement('div');
+        capa.className = `ccg-revelar mejor-${mejor}`;
+        capa.setAttribute('role', 'dialog');
+        capa.setAttribute('aria-label', 'Abriendo sobre');
+        capa.innerHTML = `
+          <div class="ccg-rayos"></div>
+          <div class="ccg-sobre-cerrado"><i class="fa-solid fa-futbol"></i><b>COPA CANTERA</b></div>
+          <div class="ccg-cartas ${cartas.length > 1 ? 'muchas' : ''}">${cartas.map((c, i) => `
+            <div class="ccg-carta rareza-${c.rareza}" style="--i:${i}">
+              <div class="ccg-cara atras"><i class="fa-solid fa-futbol"></i></div>
+              <div class="ccg-cara frente"><small>${NOMBRE_RAREZA[c.rareza] || c.rareza}</small><b>${escapar(nombreDe(c.id))}</b><span>+${c.cantidad} frag.</span></div>
+            </div>`).join('')}</div>
+          <button class="btn primario ccg-continuar" hidden>Continuar</button>`;
+        document.body.appendChild(capa);
+        const cartasEl = [...capa.querySelectorAll('.ccg-carta')];
+        const boton = capa.querySelector('.ccg-continuar');
+        const tiempos = [];
+        let volteadas = 0;
+        const voltear = (el) => {
+            if (el.classList.contains('volteada')) return;
+            el.classList.add('volteada');
+            volteadas++;
+            if (el.classList.contains('rareza-leyenda')) sonar('victoria');
+            else if (el.classList.contains('rareza-epico')) sonar('superListo');
+            if (volteadas === cartasEl.length) boton.hidden = false;
+        };
+        const rapido = sinMovimiento();
+        capa.classList.add('fase-sobre');
+        tiempos.push(setTimeout(() => { capa.classList.remove('fase-sobre'); capa.classList.add('fase-luz'); sonar('superListo'); }, rapido ? 0 : 900));
+        tiempos.push(setTimeout(() => {
+            capa.classList.remove('fase-luz'); capa.classList.add('fase-cartas');
+            cartasEl.forEach((el, i) => tiempos.push(setTimeout(() => voltear(el), rapido ? 0 : 450 + i * 180)));
+        }, rapido ? 0 : 1500));
+        capa.addEventListener('click', (e) => {
+            if (e.target === boton) {
+                tiempos.forEach(clearTimeout);
+                capa.classList.add('saliendo');
+                setTimeout(() => { capa.remove(); listo(); }, rapido ? 0 : 250);
+                return;
+            }
+            // Tocar adelanta: se voltean todas
+            if (capa.classList.contains('fase-cartas')) cartasEl.forEach(voltear);
+        });
+    });
+}
+
+function escapar(t) {
+    return String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}

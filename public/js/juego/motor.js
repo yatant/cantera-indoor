@@ -4,7 +4,7 @@
 import {
     ANCHO, LARGO, ARCO, POSTE_IZQ, POSTE_DER, RADIO_BALON, RADIO_AREA, ALTO_ARCO, formacionDe, formacionRival,
     aMetros, avance, centroArcoRival, cruceLinea, dentro, dist, distSegmento, enArea, entrePostes,
-    limitar, normalizar, sentido, yArcoRival,
+    limitar, normalizar, sentido, yArcoRival, usarCancha, CANCHA_NORMAL, CANCHA_MITAD,
 } from './cancha.js';
 import {
     decidir, equipoConBalon, elegirPase, mejorPase, apuntarTiro, presionEn, puntoHueco, porteroEnArco, enCancha,
@@ -23,6 +23,7 @@ import { datosClima } from './clima.js';
 import {
     nuevaEnergia, tickEnergia, gastarEnergia, nuevosEstados, tiene, tickEstados, limpiarEstados, frenoEstados, probEfecto,
     ponerEstado, aguantaEntrada, sumarFuria, furiaLista, jugadasDe, statsCombate, convieneJugada, ESTADOS,
+    TURNOS, siguienteTurno, LESION, danoBalonazo,
 } from './gacha/combate.js';
 import { estiloDe } from './gacha/catalogo.js';
 import { desbloqueado, estadoAbierto } from './gacha/progreso.js';
@@ -59,9 +60,12 @@ export const FINAL_DRAMATICO = 10;
  */
 export function crearPartido({
     miEquipo, rival, nivel, semilla = Date.now(), duracion = DURACION, autopiloto = false, difRival = null,
-    formaciones = [], dosJugadores = false, clima = 'despejado', gacha = null,
+    formaciones = [], dosJugadores = false, clima = 'despejado', gacha = null, cancha = null,
 }) {
     duracion = duracion || DURACION;
+    // El torneo juega en la cancha normal; el gacha, en la de la mitad (o la que se pida)
+    const medidas = cancha || (gacha ? CANCHA_MITAD : CANCHA_NORMAL);
+    usarCancha(medidas);
     const rnd = azar(semilla);
     const jugadores = [];
     const agregar = (eq, lista) => lista.forEach((s, slot) => jugadores.push({
@@ -78,6 +82,7 @@ export function crearPartido({
     agregar(1, rival.jugadores);
     const difBase = difRival || dificultadDe(nivel);
     const partido = {
+        medidas,
         rnd, nivel, autopiloto, clima: datosClima(clima) === datosClima(null) ? 'despejado' : clima, dif: [dificultadDe(0), difBase], difBase, refuerzo: 0,
         humanos: [!autopiloto, !!dosJugadores],
         formacion: [formaciones[0] || '2-1-2', formaciones[1] || formacionRival(nivel)],
@@ -189,11 +194,12 @@ export function saque(partido, eq) {
         j.dir = { x: 0, y: sentido(j.eq) };
     }
     const campo = enCancha(partido).filter(j => j.eq === eq && j.rol !== 'portero');
-    const saca = campo.find(j => j.slot === 3) || campo[0];
+    const saca = partido.gacha?.turnos ? quienTiene(partido, eq) || campo[0] : campo.find(j => j.slot === 3) || campo[0];
     saca.x = ANCHO / 2; saca.y = LARGO / 2 - sentido(eq) * 0.8;
     const b = partido.balon;
     Object.assign(b, { x: ANCHO / 2, y: LARGO / 2, z: 0, vx: 0, vy: 0, vz: 0, tipo: null, fuego: false, efecto: null, intentos: new Set() });
     partido.racha = { eq, n: 0 };
+    if (partido.gacha) Object.assign(partido.gacha, { tiroEq: null, cambio: 0, reloj: 0, relojEq: eq });
     darBalon(partido, saca);
     partido.cargaTiro = partido.cargaPase = partido.cargaTiro2 = partido.cargaPase2 = null;
     partido.tiroLibre = null;
@@ -252,6 +258,7 @@ function elegirControlado(partido, forzar = false, eq = 0) {
  */
 export function paso(partido, dt, entrada = {}, entrada2 = {}) {
     dt = Math.min(dt, 0.05);
+    if (partido.medidas) usarCancha(partido.medidas);
     if (partido.fase === 'fin') return;
     if (partido.fase === 'tiroLibre') return pasoTiroLibre(partido, dt, entrada, entrada2);
     if (partido.fase !== 'juego') {
@@ -1237,7 +1244,8 @@ function festejo(partido, j) {
     return { dx: ox / d * v, dy: oy / d * v };
 }
 
-const POSTES = [
+// (función: las medidas cambian entre la cancha normal y la del gacha)
+const postes = () => [
     { x: POSTE_IZQ, y: 0 }, { x: POSTE_DER, y: 0 }, { x: POSTE_IZQ, y: LARGO }, { x: POSTE_DER, y: LARGO },
 ];
 
@@ -1271,7 +1279,7 @@ function moverBalon(partido, dt, pausa) {
     if (b.x > ANCHO - RADIO_BALON) { b.x = ANCHO - RADIO_BALON; b.vx = -Math.abs(b.vx) * 0.72; rebote(partido); }
 
     // Postes
-    for (const p of POSTES) {
+    for (const p of postes()) {
         const d = dist(b, p);
         if (d < 0.32 && d > 1e-4 && b.z < ALTO_ARCO) {
             const n = { x: (b.x - p.x) / d, y: (b.y - p.y) / d };
@@ -1308,7 +1316,7 @@ function moverBalon(partido, dt, pausa) {
     }
     if (pausa) return;
 
-    if (b.tipo === 'tiro') { atravesar(partido); revisarAtajada(partido); }
+    if (b.tipo === 'tiro') { atravesar(partido); if (partido.gacha) balonazos(partido); if (b.tipo === 'tiro') revisarAtajada(partido); }
     if (b.dueno === null) revisarControl(partido, rapidez);
     if (b.tipo && rapidez < (b.hueco ? 2.5 : 5)) b.tipo = null;
 }
@@ -1665,7 +1673,7 @@ function finalizar(partido) {
 // ── Juego gacha (gacha/combate.js): energía, jugadas de 1/2/3 puntos, furia y estados ──
 // Solo si el partido se creó con `gacha` (Copa del juego gacha). El torneo nunca entra aquí.
 
-function prepararGacha(partido, { energiaInicial = 3, nivelCuenta = 40 } = {}) {
+function prepararGacha(partido, { energiaInicial = 3, nivelCuenta = 40, turnos = true } = {}) {
     partido.gacha = {
         nivel: nivelCuenta,    // candados de la cuenta (fase 3); valen para los dos equipos
         usadas: [0, 0],        // jugadas usadas por equipo (misiones y eventos)
@@ -1675,6 +1683,15 @@ function prepararGacha(partido, { energiaInicial = 3, nivelCuenta = 40 } = {}) {
         ia: [1, 1],            // segundos para que la máquina vuelva a pensar en una jugada
         tiro: null,            // datos de la jugada de tiro que se está haciendo
         seguro: false,         // pase de jugada (sin error)
+        turnos,                // balón por turnos y reloj de tiro
+        turno: [-1, -1],       // a quién le tocó el balón la última vez (por equipo)
+        tiroEq: null,          // equipo del tiro que va en el aire
+        cambio: 0,             // segundos para dar el balón al otro equipo
+        cambioA: null,
+        reloj: 0,              // segundos que lleva el equipo con el balón sin tirar
+        relojEq: null,
+        lesiones: [],          // { eq, id, nombre } de los que salieron lesionados
+        balonazos: [0, 0],     // balonazos que recibió cada equipo
     };
     for (const j of partido.jugadores) {
         j.ef = nuevosEstados();
@@ -1685,7 +1702,109 @@ function prepararGacha(partido, { energiaInicial = 3, nivelCuenta = 40 } = {}) {
         // Candados: sin crítico antes del nivel 6; sin acierto/resistencia de efectos antes del 9
         if (!desbloqueado(nivelCuenta, 'critico')) j.cb.critico = 0;
         if (!desbloqueado(nivelCuenta, 'precisionEfectos')) { j.cb.precision = 50; j.cb.resistencia = 50; }
+        j.aguante = j.s.lesionado ? LESION.lesionado : LESION.aguante;
+        j.lesionado = false;
     }
+}
+
+/** Jugador de campo de `eq` al que le toca el balón ahora (avanza la rotación). */
+function quienTiene(partido, eq) {
+    const g = partido.gacha;
+    const campo = enCancha(partido).filter(j => j.eq === eq && j.rol !== 'portero').sort((a, c) => a.slot - c.slot);
+    if (!campo.length) return null;
+    g.turno[eq] = siguienteTurno(g.turno[eq], campo.length);
+    return campo[g.turno[eq]];
+}
+
+/** Da el balón por turno al equipo `eq`: al siguiente de la rotación, donde esté parado. */
+function darTurno(partido, eq) {
+    const j = quienTiene(partido, eq);
+    if (!j) return;
+    const b = partido.balon;
+    Object.assign(b, { vx: 0, vy: 0, vz: 0, tipo: null, intentos: new Set() });
+    darBalon(partido, j);
+    j.tDecision = 0.15;
+    j.enfriamiento = 0.25;
+    // Los rivales se abren un poco para que no se la quiten al instante
+    for (const o of enCancha(partido)) if (o.eq !== eq) o.enfriamientoEntrada = Math.max(o.enfriamientoEntrada, 0.7);
+    partido.gacha.reloj = 0; partido.gacha.relojEq = eq;
+    emitir(partido, { tipo: 'turnoGacha', eq, i: j.i, nombre: j.nombre, x: j.x, y: j.y });
+}
+
+/** Balonazo: un tiro rápido le pega a un jugador de campo rival: le quita aguante y el balón rebota. */
+function balonazos(partido) {
+    const b = partido.balon, t = b.tiro;
+    if (!t || b.z > 1.9 || t.poder === 'rayo' || t.poder === 'gigante') return;
+    const vel = Math.hypot(b.vx, b.vy);
+    if (vel < LESION.velMinima) return;
+    if (!b.golpeados) b.golpeados = new Set();
+    for (const j of enCancha(partido)) {
+        if (j.eq === t.eq || j.rol === 'portero' || b.golpeados.has(j.i) || dist(j, b) > 0.7) continue;
+        b.golpeados.add(j.i);
+        const g = partido.gacha;
+        g.balonazos[j.eq]++;
+        resultadoTiro(partido, t, 'bloqueado');
+        // El balón rebota en él
+        b.vx = -b.vx * 0.35 + (partido.rnd() - 0.5) * 5; b.vy = -b.vy * 0.35; b.vz = 2.5;
+        b.tipo = null; b.fuego = false; b.efecto = null; b.ultimo = j.i;
+        emitir(partido, { tipo: 'sonido', nombre: 'atajada' });
+        if (blindado(partido, j)) { avisoEstado(partido, j, '¡Escudo!', 1); return; }
+        const dano = danoBalonazo(vel, j.cb.resistencia, partido.rnd());
+        const quedan = enCancha(partido).filter(o => o.eq === j.eq && o.rol !== 'portero').length;
+        j.aguante = Math.max(quedan > 2 ? 0 : 1, j.aguante - dano);
+        j.aturdido = Math.max(j.aturdido, 0.5); j.barrida = 0; j.recibir = 0;
+        emitir(partido, { tipo: 'balonazo', eq: j.eq, i: j.i, dano, aguante: j.aguante, x: j.x, y: j.y });
+        avisoEstado(partido, j, `Balonazo −${dano}`, -1);
+        if (j.aguante <= 0) {
+            j.lesionado = true;
+            j.fuera = 1e6;      // fuera el resto del partido (a la banca)
+            j.controlado = false;
+            g.lesiones.push({ eq: j.eq, id: j.s.id, nombre: j.nombre });
+            emitir(partido, { tipo: 'lesion', eq: j.eq, i: j.i, id: j.s.id, nombre: j.nombre, x: j.x, y: j.y });
+            emitir(partido, { tipo: 'texto', texto: `¡${j.eq === 0 ? '' : 'Rival '}${j.nombre.split(' ')[0]} lesionado!` });
+            if (partido.controlado === j.i) elegirControlado(partido, true, 0);
+        }
+        return;
+    }
+}
+
+/** Turnos y reloj de tiro (cada paso del gacha, en juego). */
+function tickTurnos(partido, dt) {
+    const g = partido.gacha, b = partido.balon;
+    if (!g.turnos || partido.fase !== 'juego') { g.tiroEq = null; g.cambio = 0; return; }
+    if (b.tipo === 'tiro' && b.tiro) { g.tiroEq = b.tiro.eq; g.cambio = 0; g.reloj = 0; return; }
+    // El tiro terminó (atajada, rebote, balonazo o se frenó): en un momento el balón es del otro equipo
+    if (g.tiroEq !== null) { g.cambioA = 1 - g.tiroEq; g.cambio = TURNOS.cambio; g.tiroEq = null; }
+    if (g.cambio > 0) {
+        if ((g.cambio -= dt) <= 0) { g.cambio = 0; darTurno(partido, g.cambioA); }
+        return;
+    }
+    // Reloj de tiro
+    const dueno = b.dueno !== null ? partido.jugadores[b.dueno] : null;
+    if (!dueno) return;
+    if (g.relojEq !== dueno.eq) { g.relojEq = dueno.eq; g.reloj = 0; }
+    g.reloj += dt;
+    if (dueno.rol === 'portero') {
+        // El portero no se queda con él: lo sueltan al de campo que sigue
+        if (g.reloj > 1.2) darTurno(partido, dueno.eq);
+        return;
+    }
+    const limite = esHumano(partido, dueno) ? TURNOS.relojPersona : TURNOS.relojMaquina;
+    if (g.reloj >= limite && dueno.enfriamiento <= 0 && !(dueno.aturdido > 0)) {
+        g.reloj = 0;
+        avisoEstado(partido, dueno, '¡Tiro!', 1);
+        ejecutarTiro(partido, dueno, apuntarTiro(partido, dueno), 0.7 + partido.rnd() * 0.25);
+    }
+}
+
+/** Reloj de tiro que le queda al equipo con el balón (0..1), para el HUD. */
+export function relojTiro(partido) {
+    const g = partido.gacha, b = partido.balon;
+    if (!g?.turnos || b.dueno === null) return null;
+    const d = partido.jugadores[b.dueno];
+    if (d.rol === 'portero') return null;
+    const limite = esHumano(partido, d) ? TURNOS.relojPersona : TURNOS.relojMaquina;
+    return { eq: d.eq, resta: Math.max(0, 1 - g.reloj / limite) };
 }
 
 /** Aviso flotante sobre un jugador (estado puesto, escudo, crítico…). `valor` > 0 verde, < 0 rojo. */
@@ -1906,9 +2025,11 @@ function tickGacha(partido, dt, entrada = {}) {
         }
     }
     g.visto = partido.eventos.length;
+    tickTurnos(partido, dt);
     for (const j of partido.jugadores) {
         tickEstados(j.ef, dt);
         if (j.fuera > 0 || j.rol === 'portero') continue;
+        if (j.aguante < LESION.aguante && !j.lesionado) j.aguante = Math.min(LESION.aguante, j.aguante + LESION.recupera * dt);
         if (sumarFuria(j, { segundos: dt }) && j.eq === 0) emitir(partido, { tipo: 'superListo', eq: 0 });
     }
     if (entrada.jugada && !partido.autopiloto) usarJugada(partido, partido.jugadores[partido.controlado], entrada.jugada - 1);

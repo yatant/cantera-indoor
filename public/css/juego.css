@@ -542,3 +542,32 @@ input { font: inherit; }
 .gacha-recursos-lista i, .gacha-seccion .gacha-rec i { color: var(--oro); }
 .jugada-gacha.bloqueada { opacity: .5; filter: grayscale(1); }
 .jugada-gacha.bloqueada b::before { content: '🔒'; }
+
+/* Juego gacha, fase 5: arena, ranking, club, partido doble y duelo (gacha/socialPantallas.js) */
+.gacha-form-linea { display: flex; gap: 8px; align-items: center; }
+.gacha-form-linea .gacha-input { height: 44px; flex: 1; min-width: 0; }
+.gacha-codigo { font-family: var(--display); letter-spacing: .12em; color: #d8b4fe; font-size: 18px; }
+.gacha-lista-simple li.mio { border-color: #a855f7; background: linear-gradient(90deg, rgba(168, 85, 247, .18), var(--panel)); }
+.gacha-ranking li > b { font-family: var(--display); color: var(--oro); font-size: 18px; }
+.gacha-vida { height: 10px; border-radius: 5px; }
+.gacha-vida::before { background: linear-gradient(90deg, #ef4444, #f97316); }
+
+/* ---- Juego gacha: AUTO, velocidad y reloj de tiro ---- */
+.control-gacha { position: absolute; top: calc(52px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); display: flex; gap: 6px; pointer-events: auto; z-index: 5; }
+.control-gacha[hidden] { display: none; }
+.control-gacha button { font: inherit; font-weight: 900; font-size: 12px; letter-spacing: .04em; color: #fff; border: 1px solid rgba(255,255,255,.25); border-radius: 999px; padding: 6px 11px; background: linear-gradient(180deg, rgba(30,41,59,.85), rgba(2,6,23,.85)); box-shadow: 0 2px 8px rgba(0,0,0,.35); cursor: pointer; }
+.control-gacha button.activo { background: linear-gradient(180deg, #fde047, #f59e0b); color: #3b1d00; border-color: #fff7c2; box-shadow: 0 0 14px rgba(250,204,21,.65); }
+.btn-gacha-auto.activo i { animation: gacha-girar 1.6s linear infinite; }
+.btn-gacha-vel { min-width: 44px; }
+@keyframes gacha-girar { to { transform: rotate(360deg); } }
+.reloj-tiro { position: absolute; top: calc(44px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: 160px; height: 5px; border-radius: 9px; background: rgba(0,0,0,.45); overflow: hidden; }
+.reloj-tiro[hidden] { display: none; }
+.reloj-tiro i { display: block; height: 100%; width: var(--v, 100%); background: linear-gradient(90deg, #60a5fa, #a78bfa); transition: width .1s linear; }
+.reloj-tiro.suyo i { background: linear-gradient(90deg, #fb7185, #f97316); }
+.reloj-tiro.poco i { animation: gacha-latir .35s ease-in-out infinite alternate; }
+@keyframes gacha-latir { from { opacity: 1; } to { opacity: .35; } }
+#p-partido.en-auto .zona-joystick, #p-partido.en-auto .botones-juego, #p-partido.en-auto .jugadas-gacha { opacity: .25; pointer-events: none; }
+.gacha-jugador.lesionado { box-shadow: inset 3px 0 0 #ef4444; }
+.gacha-icono-lesion { color: #f87171; animation: gacha-latir .8s ease-in-out infinite alternate; }
+.gacha-aviso-lesion { margin: 8px 0; padding: 10px 12px; border-radius: 12px; background: rgba(239,68,68,.12); border: 1px solid rgba(239,68,68,.4); color: #fecaca; display: grid; gap: 8px; }
+li.gacha-lesion span, li.gacha-lesion b { color: #fca5a5; }

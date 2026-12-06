@@ -5,13 +5,16 @@ import * as almacen from './almacen.js';
 import { crearServidor } from './servidor.js';
 import { decidirSync, poderJugador, normalizarUsuario, diaDe } from './reglas.js';
 import { aplicarSobre } from './economia.js';
+import { fechasParaBajar, mezclarPerfiles } from './social.js';
 
 // pendiente = hay un evento importante por subir; sucio = hay cambios en el teléfono que la nube no tiene
-const LOCALES = ['usuario', 'token', 'llave', 'pendiente', 'sucio', 'rechazo'];
+const LOCALES = ['usuario', 'token', 'llave', 'pendiente', 'sucio', 'rechazo', 'perfiles', 'ultimaDescarga', 'intentoResumen', 'club'];
+/** Si el resumen de hoy todavía no está, se vuelve a intentar a las 2 h. */
+const REINTENTO_RESUMEN_MS = 2 * 60 * 60 * 1000;
 
 export function crearSesion(urlBase) {
     const servidor = crearServidor(urlBase);
-    let usuario = null, catalogo = [], subiendo = null;
+    let usuario = null, catalogo = [], subiendo = null, perfiles = {}, club = null;
 
     const porId = () => new Map(catalogo.map(j => [j.id, j]));
     /** Poder total del equipo titular (sale en el perfil público). */
@@ -24,6 +27,26 @@ export function crearSesion(urlBase) {
         let d = await almacen.leer('dispositivo');
         if (!d) { d = crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`; await almacen.guardar('dispositivo', d); }
         return d;
+    }
+
+    /** Llama al Worker con el token; si venció, vuelve a entrar con la llave guardada y reintenta. */
+    async function conToken(fn) {
+        let r = await fn(await almacen.leer('token'));
+        if (r.status === 401) {
+            const llave = await almacen.leer('llave');
+            const e = llave ? await servidor.entrar(llave, await dispositivo()) : null;
+            if (e?.ok) { await almacen.guardar('token', e.datos.token); r = await fn(e.datos.token); }
+        }
+        return r;
+    }
+    async function ponerClub(c) {
+        club = c || null;
+        await almacen.guardar('club', club);
+        // El id del club lo pone el Worker al subir; aquí solo se refleja en la copia del teléfono
+        if (usuario && (usuario.club?.id || null) !== (club?.id || null)) {
+            usuario = { ...usuario, club: { id: club?.id || null } };
+            await almacen.guardar('usuario', usuario);
+        }
     }
 
     async function guardarDeServidor(r, llave) {
@@ -43,12 +66,17 @@ export function crearSesion(urlBase) {
             return usuario;
         },
         get catalogo() { return catalogo; },
+        /** Perfiles públicos de otros usuarios bajados de los resúmenes diarios (fase 5). */
+        get perfiles() { return perfiles; },
+        get club() { return club; },
         porId,
 
         /** Lee la cuenta de este teléfono (null si no hay). */
         async cargar() {
             usuario = normalizarUsuario(await almacen.leer('usuario'));
             catalogo = (await almacen.leer('catalogo')) || [];
+            perfiles = (await almacen.leer('perfiles')) || {};
+            club = (await almacen.leer('club')) || null;
             return usuario;
         },
 
@@ -155,17 +183,50 @@ export function crearSesion(urlBase) {
          * { ok, recibio: [{ id, rareza, cantidad }] } o el error del servidor.
          */
         async abrirSobre(tipo) {
-            let r = await servidor.abrirSobre(await almacen.leer('token'), tipo, usuario.recursos.diamantes || 0);
-            if (r.status === 401) {
-                const llave = await almacen.leer('llave');
-                const e = llave ? await servidor.entrar(llave, await dispositivo()) : null;
-                if (e?.ok) { await almacen.guardar('token', e.datos.token); r = await servidor.abrirSobre(e.datos.token, tipo, usuario.recursos.diamantes || 0); }
-            }
+            const r = await conToken((tk) => servidor.abrirSobre(tk, tipo, usuario.recursos.diamantes || 0));
             if (!r.ok) return r;
             const a = aplicarSobre(usuario, catalogo, r.datos);
             await this.guardarLocal(a.usuario, { evento: (r.datos.costo || 0) > 0 });
             return { ok: true, recibio: a.recibio };
         },
+
+        /**
+         * Baja los resúmenes diarios que falten (máximo 3 días) y los junta en el teléfono (reglas 18 y 19).
+         * Regresa cuántos perfiles nuevos llegaron. Sin internet o sin resumen todavía, no pasa nada.
+         */
+        async bajarResumen({ forzar = false } = {}) {
+            if (!usuario) return 0;
+            const ahora = Date.now();
+            const intento = await almacen.leer('intentoResumen');
+            if (!forzar && intento && ahora - intento < REINTENTO_RESUMEN_MS) return 0;
+            await almacen.guardar('intentoResumen', ahora);
+            let nuevos = 0;
+            for (const fecha of fechasParaBajar(await almacen.leer('ultimaDescarga'), ahora)) {
+                const r0 = await servidor.resumen(fecha, 0);
+                if (r0.status === 404) continue;      // ese día no hubo resumen (o todavía no se arma)
+                if (!r0.ok) break;                    // sin conexión: se intenta después
+                const lista = [...r0.datos.perfiles];
+                for (let n = 1; n < r0.datos.paginas; n++) {
+                    const r = await servidor.resumen(fecha, n);
+                    if (r.ok) lista.push(...r.datos.perfiles);
+                }
+                perfiles = mezclarPerfiles(perfiles, lista, usuario.uid);
+                nuevos += lista.length;
+                await almacen.guardar('perfiles', perfiles);
+                await almacen.guardar('ultimaDescarga', fecha);
+            }
+            return nuevos;
+        },
+
+        // ---- Clubes (fase 5): viven en el Worker; aquí solo se guarda la última copia
+        async leerClub() { const r = await conToken(tk => servidor.club(tk)); if (r.ok) await ponerClub(r.datos.club); return r; },
+        async crearClub(nombre) { const r = await conToken(tk => servidor.crearClub(tk, nombre)); if (r.ok) await ponerClub(r.datos.club); return r; },
+        async unirseClub(codigo) { const r = await conToken(tk => servidor.unirseClub(tk, codigo)); if (r.ok) await ponerClub(r.datos.club); return r; },
+        async salirClub() { const r = await conToken(tk => servidor.salirClub(tk)); if (r.ok) await ponerClub(null); return r; },
+        golpeJefe: (gano, goles) => conToken(tk => servidor.golpeJefe(tk, gano, goles)),
+        cobrarJefe: () => conToken(tk => servidor.cobrarJefe(tk)),
+        guerra: () => conToken(tk => servidor.guerra(tk)),
+        combateGuerra: (gano) => conToken(tk => servidor.combateGuerra(tk, gano)),
 
         async cambiarLlave() {
             const r = await servidor.cambiarLlave(await almacen.leer('token'));
@@ -179,7 +240,7 @@ export function crearSesion(urlBase) {
         /** Quita la cuenta de este teléfono (sigue en la nube; se vuelve a entrar con la llave). */
         async salir() {
             for (const c of LOCALES) await almacen.borrar(c);
-            usuario = null;
+            usuario = null; perfiles = {}; club = null;
         },
     };
 }

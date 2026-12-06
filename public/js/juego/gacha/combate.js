@@ -266,3 +266,29 @@ export function convieneJugada(jugada, s) {
         default: return false;
     }
 }
+
+// ---------------------------------------------------------------- Turnos y balonazos
+
+/**
+ * Balón por turnos: cuando un tiro termina (gol, atajada, rebote o balonazo) el balón pasa al otro
+ * equipo, al siguiente jugador de campo en la rotación. Reloj de tiro: si el equipo no tira en estos
+ * segundos, el que trae el balón tira solo (así se dispara todo el tiempo).
+ */
+export const TURNOS = Object.freeze({ cambio: 0.6, relojMaquina: 3.5, relojPersona: 6 });
+
+/** Siguiente en la rotación: índice dentro de `n` jugadores de campo. */
+export const siguienteTurno = (actual, n) => (n > 0 ? (actual + 1) % n : 0);
+
+/**
+ * Lesiones: cada jugador trae aguante (100). Un balonazo (tiro rápido que le pega) le quita aguante
+ * según la velocidad y su resistencia; en 0 sale lesionado del partido. El que ya venía lesionado
+ * (de otro partido) empieza con la mitad.
+ */
+export const LESION = Object.freeze({ aguante: 100, lesionado: 50, velMinima: 12, factor: 1.3, recupera: 1, horas: 2, costoCurar: 2000 });
+
+/** Aguante que quita un balonazo: más rápido pega más; la resistencia (0..100+) lo amortigua. */
+export function danoBalonazo(velocidad, resistencia, azar = 0.5) {
+    if (velocidad < LESION.velMinima) return 0;
+    const r = Math.max(0, Math.min(120, Number.isFinite(resistencia) ? resistencia : 50));
+    return Math.max(1, Math.round(velocidad * LESION.factor * (1.3 - r / 100) * (0.8 + azar * 0.4)));
+}

@@ -11,3 +11,7 @@ binding = "DB"
 database_name = "copa-gacha"
 database_id = "6fa9db04-6195-49e8-8346-9aebcd5c25e3"
 migrations_dir = "migrations"
+
+# Fase 5: resumen diario de perfiles públicos (06:15 UTC, 00:15 en Ciudad de México)
+[triggers]
+crons = ["15 6 * * *"]

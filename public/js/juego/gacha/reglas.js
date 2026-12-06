@@ -4,6 +4,8 @@
 // «SNK All-Star a futbol de 6 - mecanicas» (pestañas Categorias, Desbloqueos, Esquema usuario y
 // Guardado y sync). Solo existe en la web pública (sin espejo en la app Android).
 import { curvaMotor, statsCombate } from './combate.js';
+import { TOPES_SOCIALES } from './social.js';
+import { HISTORIA } from './historia.js';
 import {
     nivelMaximoJugador, desbloqueado, PUERTAS_CATEGORIA, ORDEN_CATEGORIAS, kitJugador,
 } from './progreso.js';
@@ -146,6 +148,9 @@ export function diaDe(ms) {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+/** Regalo de inicio para todos los jugadores (una sola vez por cuenta, también las que ya existían). */
+export const REGALO_INICIO = { diamantes: 10000, monedas: 100000 };
+
 /** Datos de una cuenta recién creada (pestaña Esquema usuario). `ahora` en ms. */
 export function nuevoUsuario(uid, llave, ahora) {
     return {
@@ -161,6 +166,7 @@ export function nuevoUsuario(uid, llave, ahora) {
         claveAcceso: llave, jugadoresIniciales: [],
     };
 }
+// (el regalo lo pone normalizarUsuario al abrir la cuenta en el teléfono, igual para nuevas y viejas)
 
 /** Lo del día: misiones y lo ganado hoy (para no pasar los topes que revisa el Worker). */
 export const nuevoDiario = (ahora, nivelCuenta) => ({ fecha: diaDe(ahora), misiones: {}, cobradas: {}, monedas: 0, diamantes: 0, nivelInicio: nivelCuenta });
@@ -179,6 +185,11 @@ export function normalizarUsuario(u, ahora = Date.now()) {
     n.gacha = { contadorGarantia: 0, gastado: 0, gratisDia: null, ...(u.gacha || {}) };
     n.tiendas = { ...(u.tiendas || {}) };
     n.jugadores = Object.fromEntries(Object.entries(u.jugadores || {}).map(([id, j]) => [id, { ...nuevoJugador(), ...j }]));
+    // Regalo de inicio: 10,000 diamantes y 100,000 monedas, una sola vez
+    if (!n.regaloInicio && n.uid) {
+        n.recursos = { ...n.recursos, diamantes: n.recursos.diamantes + REGALO_INICIO.diamantes, monedas: n.recursos.monedas + REGALO_INICIO.monedas };
+        n.regaloInicio = true;
+    }
     if (n.diario?.fecha !== diaDe(ahora)) n.diario = nuevoDiario(ahora, n.nivelCuenta || 1);
     else n.diario = { misiones: {}, cobradas: {}, monedas: 0, diamantes: 0, ...n.diario };
     return n;
@@ -305,7 +316,7 @@ export const faltaParaSync = (ultimaSync, ahora) => (ultimaSync ? Math.max(0, ul
 
 /** Tamaño máximo del JSON del usuario (D1 aguanta 2 MB por fila; esto deja mucho margen). */
 export const TAMANO_MAXIMO = 300 * 1024;
-const CAMPOS_SERVIDOR = ['uid', 'version', 'ultimaSync', 'creado', 'claveAcceso'];
+const CAMPOS_SERVIDOR = ['uid', 'version', 'ultimaSync', 'creado', 'claveAcceso', 'club'];
 
 /**
  * Validación del Worker en POST /sync (regla 12, «Validación en el Worker» de Esquema usuario): compara
@@ -313,7 +324,7 @@ const CAMPOS_SERVIDOR = ['uid', 'version', 'ultimaSync', 'creado', 'claveAcceso'
  * los topes por día; se da un día de margen porque el teléfono cuenta por día del calendario.
  * Regresa { ok: true, datos } con los campos del servidor puestos desde lo guardado, o { ok: false, motivo }.
  */
-export function validarSync(previo, nuevo, { ahora, referencia, sobres = null }) {
+export function validarSync(previo, nuevo, { ahora, referencia, sobres = null, club = undefined }) {
     const mal = (motivo) => ({ ok: false, motivo });
     if (!nuevo || typeof nuevo !== 'object' || Array.isArray(nuevo)) return mal('Datos inválidos');
     let texto;
@@ -331,14 +342,25 @@ export function validarSync(previo, nuevo, { ahora, referencia, sobres = null })
     // (un recurso que todavía no existía en una versión vieja del juego cuenta como 0)
     const rec = { ...Object.fromEntries(RECURSOS.map(r => [r, 0])), ...nuevo.recursos };
     for (const r of RECURSOS) if (!esEntero(rec[r]) || rec[r] < 0) return mal(`Recurso inválido: ${r}`);
-    if (rec.monedas - entero(previo.recursos?.monedas) > LIMITES_DIA.monedas * dias) return mal('Demasiadas monedas ganadas');
+    // El regalo de inicio entra una sola vez y no se puede quitar la marca para pedirlo otra vez
+    if (previo.regaloInicio && !nuevo.regaloInicio) return mal('El regalo de inicio ya se entregó');
+    const regalo = !previo.regaloInicio && nuevo.regaloInicio ? REGALO_INICIO : { diamantes: 0, monedas: 0 };
+    if (rec.monedas - entero(previo.recursos?.monedas) - regalo.monedas > LIMITES_DIA.monedas * dias) return mal('Demasiadas monedas ganadas');
     // Diamantes: lo ganado (lo que subió + lo que se gastó en sobres del Worker) no pasa del tope por día
     const gastado = entero(nuevo.gacha?.gastado), gastadoAntes = entero(previo.gacha?.gastado);
     if (sobres) {
         if (gastado !== entero(sobres.gastado)) return mal('Los diamantes gastados no cuadran con los sobres');
         if (entero(nuevo.gacha?.contadorGarantia) !== entero(sobres.contador)) return mal('La garantía de sobres no cuadra');
     } else if (gastado < gastadoAntes) return mal('Los diamantes gastados no pueden bajar');
-    if (rec.diamantes - entero(previo.recursos?.diamantes) + (gastado - gastadoAntes) > LIMITES_DIA.diamantes * dias) return mal('Demasiados diamantes ganados');
+    if (rec.diamantes - entero(previo.recursos?.diamantes) - regalo.diamantes + (gastado - gastadoAntes) > LIMITES_DIA.diamantes * dias) return mal('Demasiados diamantes ganados');
+    // Fase 5: monedas de arena, club y guerra, y trofeos de la arena (con tope por día)
+    for (const r of ['puntosArena', 'monedasClub', 'tokensGuerra']) {
+        if (rec[r] - entero(previo.recursos?.[r]) > TOPES_SOCIALES[r] * dias) return mal(`Demasiados ${r} ganados`);
+    }
+    const trofeos = nuevo.progreso?.arena?.trofeos ?? 1000, trofeosAntes = previo.progreso?.arena?.trofeos ?? 1000;
+    if (!esEntero(trofeos) || trofeos < 0) return mal('Trofeos inválidos');
+    if (trofeos !== trofeosAntes && !desbloqueado(nuevo.nivelCuenta, 'arena')) return mal('Arena antes de tiempo');
+    if (Math.abs(trofeos - trofeosAntes) > TOPES_SOCIALES.trofeos * dias) return mal('Demasiados trofeos en la arena');
     if (!esEntero(nuevo.energiaInicial) || nuevo.energiaInicial < 3 || nuevo.energiaInicial > 5) return mal('Energía inicial inválida');
 
     // Equipo inicial: solo una vez y no se cambia
@@ -411,6 +433,11 @@ export function validarSync(previo, nuevo, { ahora, referencia, sobres = null })
     if (piso < pisoAntes) return mal('La torre no puede bajar');
     if (piso > pisoAntes && !desbloqueado(nc, 'torre')) return mal('Torre antes de tiempo');
     if (piso - pisoAntes > PISOS_POR_DIA * dias) return mal('Demasiados pisos de la torre');
+    // Modo historia: no baja, no pasa de 100 y a lo más HISTORIA.porDia niveles nuevos por día
+    const hist = entero(nuevo.progreso?.historiaCapitulo), histAntes = entero(previo.progreso?.historiaCapitulo);
+    if (hist < histAntes) return mal('La historia no puede bajar');
+    if (hist > HISTORIA.niveles) return mal('Nivel de historia inválido');
+    if (hist - histAntes > HISTORIA.porDia * dias) return mal('Demasiados niveles de historia');
     for (const [idT, est] of Object.entries(nuevo.tiendas || {})) {
         const t = TIENDAS[idT];
         if (!t) return mal('Tienda inválida');
@@ -436,6 +463,7 @@ export function validarSync(previo, nuevo, { ahora, referencia, sobres = null })
     datos.creado = previo.creado;
     datos.claveAcceso = previo.claveAcceso;
     datos.uid = previo.uid;
+    datos.club = { id: club === undefined ? previo.club?.id ?? null : club };
     return { ok: true, datos };
 }
 
@@ -444,13 +472,16 @@ export function validarSync(previo, nuevo, { ahora, referencia, sobres = null })
  * `poderTotal` lo calcula el teléfono (necesita el catálogo); aquí solo se acota.
  */
 export function perfilPublico(datos, ultimaSync) {
-    const alineacion = (datos.alineacion || []).map(id => {
+    const resumen = (ids) => (ids || []).map(id => {
         const j = datos.jugadores?.[id] || {};
         return { id, categoria: j.categoria, nivel: j.nivel, estrellas: j.estrellas, habilidades: j.habilidades };
     });
+    // Fase 5: segunda alineación (partido doble), trofeos de arena y club
     return {
-        nombre: String(datos.nombre || '').slice(0, 20), nivelCuenta: datos.nivelCuenta, alineacion,
-        formacion: datos.formacion, poderTotal: Math.max(0, Math.min(1e7, entero(datos.poderTotal))), ultimaSync,
+        nombre: String(datos.nombre || '').slice(0, 20), nivelCuenta: datos.nivelCuenta, alineacion: resumen(datos.alineacion),
+        alineacionB: resumen(datos.alineacionB), formacion: datos.formacion,
+        poderTotal: Math.max(0, Math.min(1e7, entero(datos.poderTotal))), arena: Math.max(0, Math.min(1e6, entero(datos.progreso?.arena?.trofeos ?? 1000))),
+        club: datos.club?.id || null, ultimaSync,
     };
 }
 

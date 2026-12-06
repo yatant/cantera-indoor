@@ -2,12 +2,23 @@
 // La cancha es vertical: el equipo del participante (0) defiende abajo (y = LARGO) y ataca hacia
 // arriba (y = 0); el rival (1) al revés. Es fútbol indoor: el balón rebota en las paredes.
 
-export const ANCHO = 30;
-export const LARGO = 48;
-export const ARCO = 7;                       // ancho de la portería
-export const POSTE_IZQ = (ANCHO - ARCO) / 2;
-export const POSTE_DER = (ANCHO + ARCO) / 2;
-export const RADIO_AREA = 7;                 // área del portero (semicírculo)
+// Medidas de la cancha. El torneo usa siempre la normal; los partidos del juego gacha, la de la mitad
+// (la mitad del área, mismas proporciones). Son `let` para que usarCancha() las cambie en todos los
+// módulos que las importan (los imports de ES son enlaces vivos); el motor las pone en cada paso.
+export const CANCHA_NORMAL = Object.freeze({ id: 'normal', ancho: 30, largo: 48, arco: 7, area: 7 });
+export const CANCHA_MITAD = Object.freeze({ id: 'mitad', ancho: 21, largo: 34, arco: 5.6, area: 5.2 });
+export let ANCHO = 30;
+export let LARGO = 48;
+export let ARCO = 7;                         // ancho de la portería
+export let POSTE_IZQ = (ANCHO - ARCO) / 2;
+export let POSTE_DER = (ANCHO + ARCO) / 2;
+export let RADIO_AREA = 7;                   // área del portero (semicírculo)
+/** Cambia las medidas (CANCHA_NORMAL o CANCHA_MITAD). */
+export function usarCancha(m = CANCHA_NORMAL) {
+    if (ANCHO === m.ancho && LARGO === m.largo) return;
+    ANCHO = m.ancho; LARGO = m.largo; ARCO = m.arco; RADIO_AREA = m.area;
+    POSTE_IZQ = (ANCHO - ARCO) / 2; POSTE_DER = (ANCHO + ARCO) / 2;
+}
 export const RADIO_JUGADOR = 0.55;
 export const RADIO_BALON = 0.22;
 export const ALTO_ARCO = 2.1;                // altura del travesaño

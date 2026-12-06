@@ -8,6 +8,7 @@ import {
     RIVALES, dificultadDe, DIFICULTAD, mediaDe,
 } from './estadisticas.js';
 import { crearGacha } from './gacha/pantallas.js';
+import { crearPartido } from './motor.js';
 import {
     puntuarPartido, totalTorneo, entraEnTop, lugarEnTop, limpiarNombreJugador, anotar,
     ETIQUETAS, PUNTOS, FINAL, PUNTOS_MAXIMOS, puntosMaximos, golesDeMarcadores,
@@ -30,7 +31,7 @@ import {
     UNIFORMES_PROPIOS, BALONES, CLAVE_PUNTOS_TOTALES, CLAVE_VESTIDOR, desbloqueado, elegido, siguienteDesbloqueo, uniformeRival,
 } from './vestidor.js';
 import { diaReto, textoDia, equiposDelDia, nivelReto } from './reto.js';
-import { FORMACIONES, NOMBRES_FORMACION, formacionRival, ANCHO as ANCHO_CANCHA, LARGO as LARGO_CANCHA, POSTE_IZQ, POSTE_DER, RADIO_AREA } from './cancha.js';
+import { usarCancha, CANCHA_NORMAL, FORMACIONES, NOMBRES_FORMACION, formacionRival, ANCHO as ANCHO_CANCHA, LARGO as LARGO_CANCHA, POSTE_IZQ, POSTE_DER, RADIO_AREA } from './cancha.js';
 import { PASOS, CLAVE_PRACTICA, DURACION_PRACTICA, crearPractica, avanzarPractica } from './practica.js';
 import { compartirResultado, resumenTorneo, hastaDonde } from './compartir.js';
 import {
@@ -740,12 +741,15 @@ matchMedia('(orientation: portrait)').addEventListener('change', (e) => { if (e.
 // ---------------------------------------------------------------- Penales
 
 function iniciarPenales(partido) {
+    // Los penales siempre con la portería normal (también después de un partido del gacha)
+    usarCancha(CANCHA_NORMAL);
     const t = estado.torneo;
     const rival = t.rivales[t.nivel - 1];
     ir('penales');
     document.body.classList.add('horizontal');
     const instruccion = $('penal-instruccion');
-    const tirador = (lado, ronda) => (lado === 'mio' ? t.equipo : rival.jugadores)[1 + (ronda % 5)];
+    // Con menos de 6 (arena de 4, duelo 1 vs 1) los tiradores dan la vuelta
+    const tirador = (lado, ronda) => { const l = lado === 'mio' ? t.equipo : rival.jugadores; return l[1 + (ronda % Math.min(5, Math.max(1, l.length - 1)))]; };
     estado.penales = jugarTanda({
         canvas: $('canvas-penal'), rnd: partido.rnd,
         tiradores: tirador,
@@ -790,6 +794,7 @@ function cerrarPartido(partido, ganoPenales) {
         p.premiosGacha = t.gacha.alPartido({
             gano: p.gano, nivel: t.nivel, golesFavor: gf, golesContra: gc, golesPor: partido.golesPor || {},
             campeon: !t.gacha.unico && p.gano && t.nivel === NIVELES, jugadas: partido.gacha?.usadas?.[0] || 0,
+            lesionados: (partido.gacha?.lesiones || []).filter(l => l.eq === 0).map(l => l.id),
         });
     } else {
         // Los goles se juntan y se mandan a Firestore al terminar el torneo; el torneo se guarda para seguir
@@ -1617,11 +1622,28 @@ function empezarPartidoGacha({ equipo, formacion, energiaInicial = 3, nivelCuent
     irAPrevia();
 }
 
+/**
+ * Duelo 1 vs 1 del gacha (fase 5): una tanda de penales mano a mano; tu jugador tira y ataja, igual el
+ * rival. Al terminar llama alTerminar({ campeon: ganó }) como un partido único.
+ */
+function empezarDueloGacha({ jugador, rival, titulo, nivel = 3, alPartido, alTerminar }) {
+    activarSonido();
+    const semilla = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
+    const suyo = { nombre: rival.nombre, lema: titulo, jugadores: [rival.jugador, rival.jugador], media: rival.jugador.media };
+    estado.torneo = {
+        equipo: [jugador, jugador], semilla, nivel, partidos: [], rivales: Array.from({ length: NIVELES }, () => suyo),
+        gacha: { alPartido, alTerminar, energiaInicial: 3, nivelCuenta: 1, unico: true, duelo: true, titulo },
+    };
+    const partido = crearPartido({ miEquipo: [jugador, jugador], rival: suyo, nivel, semilla, clima: climaDe(semilla) });
+    iniciarPenales(partido);
+}
+
 const gacha = crearGacha({
     $, esc, fmt, ir, sonar, toast, corto, mediaDe,
     base: () => estado.base,
     empezarCopa: empezarCopaGacha,
     empezarPartido: empezarPartidoGacha,
+    empezarDuelo: empezarDueloGacha,
     irVestidor: () => ir('vestidor'),
 });
 // Con el Worker conectado se abre primero la pantalla de entrada (Torneo actual / Juego gacha)

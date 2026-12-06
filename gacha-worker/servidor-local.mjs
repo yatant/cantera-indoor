@@ -3,14 +3,16 @@
 //   node gacha-worker/servidor-local.mjs            → http://localhost:8787
 //   y abre http://localhost:5080/juego.html?gacha=http://localhost:8787
 // Opcional: ADELANTO_HORAS=3 adelanta el reloj del servidor para probar la espera de 2 h entre subidas.
+// Atajos solo locales: /_adelantar?horas=3, /_resumen (como el Cron) y /_nivel?nivel=32.
 import { createServer } from 'node:http';
-import { crearManejador } from './src/manejador.js';
+import { crearManejador, armarResumen } from './src/manejador.js';
 import { repoMemoria } from './src/repoMemoria.js';
 
 const PUERTO = Number(process.env.PUERTO) || 8787;
 let adelanto = Number(process.env.ADELANTO_HORAS || 0) * 3600e3;
+const repo = repoMemoria();
 const manejar = crearManejador({
-    repo: repoMemoria(),
+    repo,
     secreto: 'secreto-solo-local',
     origenes: ['http://localhost:5080', 'http://localhost:5081', 'http://127.0.0.1:5080'],
     ahora: () => Date.now() + adelanto,
@@ -21,6 +23,19 @@ createServer(async (req, res) => {
     if (req.url.startsWith('/_adelantar')) {
         adelanto += Number(new URL(req.url, 'http://x').searchParams.get('horas') || 0) * 3600e3;
         res.end(`adelanto: ${adelanto / 3600e3} h`);
+        return;
+    }
+    // /_nivel?nivel=32 sube de nivel todas las cuentas en el servidor (solo aquí, para probar clubes)
+    if (req.url.startsWith('/_nivel')) {
+        const { XP_CUENTA } = await import('../public/js/juego/gacha/reglas.js');
+        const nivel = Number(new URL(req.url, 'http://x').searchParams.get('nivel') || 20);
+        for (const u of repo.usuarios.values()) u.datos = { ...u.datos, nivelCuenta: nivel, xpCuenta: XP_CUENTA[nivel] };
+        res.end(`nivel ${nivel} en ${repo.usuarios.size} cuentas`);
+        return;
+    }
+    // /_resumen arma el resumen diario como lo haría el Cron Trigger
+    if (req.url.startsWith('/_resumen')) {
+        res.end(JSON.stringify(await armarResumen(repo, Date.now() + adelanto)));
         return;
     }
     const cuerpo = await new Promise((resolver) => { let d = ''; req.on('data', c => { d += c; }); req.on('end', () => resolver(d)); });
