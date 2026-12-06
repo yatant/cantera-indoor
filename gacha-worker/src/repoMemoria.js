@@ -6,11 +6,14 @@ export function repoMemoria() {
     const claves = new Map();     // llave → uid
     const perfiles = new Map();   // uid → perfil
     const intentos = new Map();   // `${clave}|${ventana}` → conteo
+    const sobres = new Map();     // uid → { contador, gastado, gratisDia, abiertos }
     const copia = (o) => JSON.parse(JSON.stringify(o));
     const llaveDe = (uid) => [...claves].find(([, u]) => u === uid)?.[0] || null;
 
     return {
-        usuarios, claves, perfiles,
+        usuarios, claves, perfiles, sobres,
+        async obtenerSobres(uid) { return sobres.has(uid) ? copia(sobres.get(uid)) : null; },
+        async guardarSobres(uid, s) { sobres.set(uid, copia(s)); },
         async obtenerUsuario(uid) {
             const u = usuarios.get(uid);
             return u ? { ...copia(u), datos: { ...copia(u.datos), claveAcceso: llaveDe(uid) } } : null;

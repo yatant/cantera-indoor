@@ -28,6 +28,8 @@ export function crearServidor(base) {
         usuario: (token) => pedir('GET', '/usuario', null, token),
         sync: (token, version, datos) => pedir('POST', '/sync', { version, datos }, token),
         cambiarLlave: (token) => pedir('POST', '/cuenta/cambiar-llave', {}, token),
+        estadoSobres: (token) => pedir('GET', '/sobre/estado', null, token),
+        abrirSobre: (token, tipo, diamantes) => pedir('POST', '/sobre/abrir', { tipo, diamantes }, token),
     };
 }
 

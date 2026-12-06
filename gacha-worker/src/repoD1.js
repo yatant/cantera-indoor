@@ -42,6 +42,16 @@ export function repoD1(db) {
             ]);
             return (r?.meta?.changes || 0) > 0;
         },
+        /** Estado de los sobres de la cuenta (null si nunca abrió uno). */
+        async obtenerSobres(uid) {
+            const r = await db.prepare('SELECT contador, gastado, gratis_dia, abiertos FROM sobres WHERE uid = ?').bind(uid).first();
+            return r ? { contador: r.contador, gastado: r.gastado, gratisDia: r.gratis_dia, abiertos: r.abiertos } : null;
+        },
+        async guardarSobres(uid, s) {
+            await db.prepare(`INSERT INTO sobres (uid, contador, gastado, gratis_dia, abiertos) VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(uid) DO UPDATE SET contador = excluded.contador, gastado = excluded.gastado, gratis_dia = excluded.gratis_dia, abiertos = excluded.abiertos`)
+                .bind(uid, s.contador, s.gastado, s.gratisDia, s.abiertos).run();
+        },
         async contarIntentos(clave, ventana) {
             const r = await db.prepare('SELECT conteo FROM intentos WHERE clave = ? AND ventana = ?').bind(clave, ventana).first();
             return r?.conteo || 0;

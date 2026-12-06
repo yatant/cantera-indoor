@@ -182,10 +182,12 @@ test('validar sync: rechaza lo imposible', () => {
         [{ ...previo, recursos: { ...previo.recursos, monedas: -1 } }, /monedas/],
         [{ ...previo, xpCuenta: 300 }, /no cuadra/],
         [{ ...previo, xpCuenta: XP_CUENTA[20], nivelCuenta: 20 }, /demasiados niveles/],
-        [{ ...previo, jugadores: { ...previo.jugadores, a: { ...previo.jugadores.a, nivel: 21 } } }, /fuera de su categoría/],
+        [{ ...previo, jugadores: { ...previo.jugadores, a: { ...previo.jugadores.a, nivel: 21 } } }, /arriba de su máximo/],
         [{ ...previo, jugadores: { ...previo.jugadores, a: { ...previo.jugadores.a, categoria: 'SS' } } }, /Categoría inválida/],
-        [{ ...previo, jugadores: { ...previo.jugadores, a: { ...previo.jugadores.a, categoria: 'SP' } } }, /1 ascenso por día/],
-        [{ ...previo, jugadores: { ...previo.jugadores, nuevo: nuevoJugador() } }, /no se consiguió/],
+        [{ ...previo, jugadores: { ...previo.jugadores, a: { ...previo.jugadores.a, categoria: 'SP' } } }, /Ascenso antes de tiempo/],
+        [{ ...previo, jugadores: { ...previo.jugadores, nuevo: nuevoJugador() } }, /reclutar/],
+        [{ ...previo, jugadores: { ...previo.jugadores, a: { ...previo.jugadores.a, estrellas: 2 } } }, /Estrellas antes de tiempo/],
+        [{ ...previo, progreso: { ...previo.progreso, torrePiso: 1 } }, /Torre antes de tiempo/],
         [{ ...previo, jugadoresIniciales: ['a', 'b', 'c', 'd', 'e', 'g'] }, /no se puede cambiar/],
         [{ ...previo, alineacion: ['a', 'b', 'c', 'd', 'e', 'zz'] }, /Alineación/],
         [{ ...previo, formacion: '5-0-0' }, /Formación/],
@@ -501,4 +503,194 @@ test('partido normal (torneo): sin gacha no hay energía, estados ni furia', () 
     assert.equal(p.gacha, null);
     assert.ok(p.jugadores.every(j => j.ef === undefined && j.furia === undefined));
     assert.deepEqual(jugadasActuales(p, p.jugadores[1]), []);
+});
+
+// ---------------- Fases 3 y 4: progreso, economía, sobres y candados
+
+import {
+    desbloqueado, textoCandado, nivelMaximoJugador, motivoEstrella, subirEstrella, motivoAscenso, ascender, costoEntrenar,
+    motivoHabilidad, mejorarHabilidad, motivoPuerta, abrirPuerta, kitJugador, quimica, COSTO_ESTRELLA,
+} from '../public/js/juego/gacha/progreso.js';
+import {
+    sortearSobre, jugadorDeCarta, aplicarSobre, GARANTIA_LEYENDA, TIENDAS, articulosDe, motivoCompra, comprar, tiendaAbierta,
+    candadoTienda, motivoArma, mejorarArma, equiparAlma, espaciosAlma, bonosEquipamiento, pisoTorre, MISIONES, avanzarMisiones,
+    cobrarMision, ganar, TOPE_MONEDAS_DIA, eventoDe, fichasPartido, articulosMercado,
+} from '../public/js/juego/gacha/economia.js';
+import { normalizarUsuario } from '../public/js/juego/gacha/reglas.js';
+
+/** Cuenta con equipo en un nivel de cuenta dado (XP que cuadra con el nivel). */
+const enNivel = (nivel, extra = {}) => normalizarUsuario({ ...conEquipo(), xpCuenta: XP_CUENTA[nivel], nivelCuenta: nivel, ...extra }, T0);
+const con = (u, id, cambios) => ({ ...u, jugadores: { ...u.jugadores, [id]: { ...u.jugadores[id], ...cambios } } });
+
+test('candados: cada mecánica se abre en su nivel y el texto lo dice', () => {
+    assert.equal(desbloqueado(2, 'estrellas'), false);
+    assert.equal(desbloqueado(3, 'estrellas'), true);
+    assert.equal(textoCandado('torre'), 'Se desbloquea en nivel 12');
+    assert.equal(tiendaAbierta(4, 'general'), false);
+    assert.equal(tiendaAbierta(5, 'general'), true);
+    assert.equal(candadoTienda('arena'), 'Se desbloquea en nivel 15');
+});
+
+test('estrellas: cuestan fragmentos y suben el nivel máximo', () => {
+    const j = { ...nuevoJugador(), fragmentos: 15 };
+    assert.equal(nivelMaximoJugador({ ...j, categoria: 'B' }), 20);   // 1★ limita a 20 aunque B dé 30
+    assert.match(motivoEstrella(j, 2), /nivel 3/);
+    assert.equal(motivoEstrella(j, 3), '');
+    const s = subirEstrella(j);
+    assert.equal(s.estrellas, 2);
+    assert.equal(s.fragmentos, 15 - COSTO_ESTRELLA[2]);
+    assert.equal(nivelMaximoJugador({ ...s, categoria: 'B' }), 30);
+    assert.match(motivoEstrella(s, 3), /Faltan/);
+});
+
+test('ascenso: pide nivel, fragmentos y monedas; máximo 1 por día', () => {
+    let u = enNivel(4);
+    u = con(u, 'a', { nivel: 20, fragmentos: 25 });
+    u = { ...u, recursos: { ...u.recursos, monedas: 5000 } };
+    assert.equal(motivoAscenso(u, 'a'), '');
+    const n = ascender(u, 'a');
+    assert.equal(n.jugadores.a.categoria, 'B');
+    assert.equal(n.jugadores.a.fragmentos, 5);
+    assert.equal(n.recursos.monedas, 3000);
+    assert.ok(motivoAscenso(con(n, 'a', { nivel: 30, fragmentos: 99 }), 'a'));   // ya ascendió hoy
+    assert.match(motivoAscenso(enNivel(3), 'a'), /nivel 4/);
+    assert.equal(costoEntrenar(1), 140);
+});
+
+test('habilidades y potencial: candado, costo y efecto en el kit', () => {
+    let u = enNivel(5, { recursos: { ...conEquipo().recursos, monedas: 10000, libroHabilidad: 5 } });
+    assert.equal(motivoHabilidad(u, 'a', 0), '');
+    u = mejorarHabilidad(u, 'a', 0);
+    assert.equal(u.jugadores.a.habilidades[0], 2);
+    assert.equal(u.recursos.libroHabilidad, 4);
+    assert.match(motivoHabilidad(enNivel(4), 'a', 0), /nivel 5/);
+    assert.match(motivoPuerta(u, 'a'), /nivel 15/);
+    let v = enNivel(15, { recursos: { ...conEquipo().recursos, monedas: 10000, materialPotencial: 10 } });
+    v = con(v, 'a', { categoria: 'A' });
+    assert.equal(motivoPuerta(v, 'a'), '');
+    v = abrirPuerta(v, 'a');
+    assert.equal(v.jugadores.a.potencial, 1);
+    assert.ok(kitJugador(v.jugadores.a, 15).jugadas[0] > kitJugador(u.jugadores.b, 15).jugadas[0]);
+});
+
+test('química: formación, estilos y vínculos se abren por nivel', () => {
+    const bases = IDS.map((id, i) => ({ id, estilo: i < 3 ? 'goleador' : 'muro', vinculo: i < 2 ? '2015' : null }));
+    const bajo = quimica(bases, '2-1-2', 1);
+    assert.ok(bajo.lineas.length > 0 && bajo.lineas.every(l => !l.abierto));
+    assert.deepEqual(bajo.porJugador.a, {});
+    const alto = quimica(bases, '2-1-2', 10);
+    assert.ok(alto.lineas.every(l => l.abierto));
+    assert.ok(Object.values(alto.porJugador.a).some(v => v > 0));
+    assert.ok(Object.keys(alto.porJugador.a).length >= Object.keys(alto.porJugador.f).length);
+});
+
+test('sobres: leyenda segura a los 60, el de 10 trae épico y la carta elige jugador', () => {
+    const r = sortearSobre('uno', GARANTIA_LEYENDA - 1, () => 0.99);
+    assert.equal(r.cartas[0].rareza, 'leyenda');
+    assert.equal(r.contador, 0);
+    const d = sortearSobre('diez', 0, () => 0.99);
+    assert.equal(d.cartas.length, 10);
+    assert.ok(d.cartas.some(k => k.rareza === 'epico'));
+    assert.equal(d.contador, 10);
+    const cat = Array.from({ length: 50 }, (_, i) => ({ id: `j${i}`, media: 40 + i }));
+    assert.equal(jugadorDeCarta(cat, { rareza: 'leyenda', r: 0 }), 'j49');
+    const n = jugadorDeCarta(cat, { rareza: 'normal', r: 0.5 });
+    assert.ok(Number(n.slice(1)) < 30);
+    const u = aplicarSobre({ ...conEquipo(), recursos: { ...conEquipo().recursos, diamantes: 40 } }, cat, { cartas: [{ rareza: 'leyenda', r: 0 }], contador: 0, gastado: 30, costo: 30 });
+    assert.equal(u.usuario.recursos.diamantes, 10);
+    assert.equal(u.usuario.inventario.fragmentos.j49, 20);
+    assert.equal(u.usuario.gacha.gastado, 30);
+});
+
+test('tiendas: límite por reinicio, precio y fragmentos al elegido', () => {
+    let u = enNivel(5, { recursos: { ...conEquipo().recursos, monedas: 100000 } });
+    const art = articulosDe('general', u.uid, T0).find(a => a.id === 'libro');
+    for (let i = 0; i < art.limite; i++) {
+        assert.equal(motivoCompra(u, 'general', art, T0), '');
+        u = comprar(u, 'general', art, T0, { elegir: () => 'a' }).usuario;
+    }
+    assert.equal(u.recursos.libroHabilidad, art.limite);
+    assert.match(motivoCompra(u, 'general', art, T0), /reinicio/);
+    assert.equal(motivoCompra(u, 'general', art, T0 + DIA_MS), '');   // al día siguiente se reinicia
+    const frag = articulosDe('general', u.uid, T0).find(a => a.id === 'frag_equipo');
+    const r = comprar(u, 'general', frag, T0, { elegir: () => 'b' });
+    assert.equal(r.usuario.jugadores.b.fragmentos, 5);
+    assert.ok(validarSync(enNivel(5), { ...r.usuario, recursos: { ...r.usuario.recursos, monedas: 0 } }, { ahora: T0, referencia: T0 }).ok);
+    // El mercado misterioso cambia cada 8 h pero es el mismo en todos los teléfonos
+    assert.deepEqual(articulosMercado('u1', T0), articulosMercado('u1', T0 + 1000));
+});
+
+test('botín, almas y equipamiento: candados y bonos al partido', () => {
+    let u = enNivel(20, { recursos: { ...conEquipo().recursos, monedas: 100000 } });
+    assert.match(motivoArma(u, 'a'), /SR/);
+    u = con(u, 'a', { categoria: 'SR', nivel: 50, estrellas: 5, fragmentos: 50 });
+    assert.equal(motivoArma(u, 'a'), '');
+    u = mejorarArma(u, 'a');
+    assert.equal(u.jugadores.a.arma.nivel, 1);
+    assert.ok(bonosEquipamiento(u, 'a').mult.tiro > 0);
+    assert.equal(espaciosAlma('C'), 0);
+    assert.equal(espaciosAlma('SP'), 3);
+    let v = enNivel(18, { inventario: { almas: { alma_critico: 1 }, equipo: {}, fragmentos: {} } });
+    v = con(v, 'a', { categoria: 'S' });
+    v = equiparAlma(v, 'a', 0, 'alma_critico');
+    assert.equal(v.jugadores.a.almas[0], 'alma_critico');
+    assert.equal(v.inventario.almas.alma_critico, 0);
+    assert.ok(bonosEquipamiento(v, 'a').combate.critico > 0);
+    assert.equal(equiparAlma(v, 'b', 0, 'alma_critico'), v);   // ya no quedan
+});
+
+test('torre, misiones, eventos y tope de monedas', () => {
+    assert.equal(pisoTorre(1).categoria, 'C');
+    assert.ok(pisoTorre(5).premio.alma);
+    assert.ok(pisoTorre(20).inteligencia > pisoTorre(1).inteligencia);
+    let u = enNivel(2);
+    u = avanzarMisiones(u, Object.fromEntries(MISIONES.map(m => [m.id, m.meta])));
+    for (const m of MISIONES) u = cobrarMision(u, m.id);
+    u = cobrarMision(u, 'todas');
+    assert.equal(cobrarMision(u, 'todas'), null);
+    assert.equal(u.recursos.diamantes, MISIONES.length * 20 + 50);
+    assert.ok(validarSync(enNivel(2), u, { ahora: T0, referencia: T0 }).ok);
+    assert.equal(avanzarMisiones(enNivel(1), { jugar3: 1 }).diario.misiones.jugar3, undefined);   // nivel 1: sin misiones
+    const g = ganar({ ...u, diario: { ...u.diario, monedas: TOPE_MONEDAS_DIA - 100 } }, { monedas: 500, medallasTorre: 10 });
+    assert.equal(g.dado.monedas, 100);
+    assert.equal(g.dado.medallasTorre, 10);
+    assert.notEqual(eventoDe(T0).clave, eventoDe(T0 + 7 * DIA_MS).clave);
+    assert.equal(fichasPartido({ id: 'goleador' }, { gano: true, golesFavor: 2 }), 70);
+    assert.equal(fichasPartido({ id: 'muralla' }, { gano: false, golesContra: 0 }), 40);
+});
+
+test('partido del gacha en nivel 1: la jugada 3 queda bloqueada', () => {
+    const p = crearPartido({ miEquipo: equipoPrueba('A'), rival: { jugadores: equipoPrueba('B') }, nivel: 1, semilla: 4, gacha: { energiaInicial: 3, nivelCuenta: 1 } });
+    for (let i = 0; i < 200; i++) paso(p, 1 / 120, {}, {});
+    const j = p.jugadores[p.controlado];
+    p.gacha.energia[0].valor = 10;
+    assert.equal(motivoJugada(p, j, 2), 'bloqueada');
+    assert.equal(usarJugada(p, j, 2), false);
+    assert.equal(motivoJugada(p, j, 0), '');
+});
+
+test('worker: sobres en el servidor (gratis 1 al día, diamantes y sync que cuadra)', async () => {
+    const { pedir, reloj } = worker();
+    const c = await pedir('POST', '/cuenta/crear');
+    const token = c.datos.token;
+    const g = await pedir('POST', '/sobre/abrir', { tipo: 'gratis', diamantes: 0 }, { token });
+    assert.equal(g.status, 200);
+    assert.equal(g.datos.cartas.length, 1);
+    assert.equal(g.datos.costo, 0);
+    assert.equal((await pedir('POST', '/sobre/abrir', { tipo: 'gratis', diamantes: 0 }, { token })).status, 409);
+    assert.equal((await pedir('POST', '/sobre/abrir', { tipo: 'uno', diamantes: 10 }, { token })).status, 400);
+    const u = await pedir('POST', '/sobre/abrir', { tipo: 'uno', diamantes: 30 }, { token });
+    assert.equal(u.status, 200);
+    assert.equal(u.datos.gastado, 30);
+    const e = await pedir('GET', '/sobre/estado', null, { token });
+    assert.equal(e.datos.gastado, 30);
+    assert.equal(e.datos.contador, 2);
+    // La subida debe traer lo mismo que dice el servidor
+    reloj.t += 1000;
+    const datos = ponerEquipoInicial(c.datos.datos, IDS);
+    const mal = await pedir('POST', '/sync', { version: 1, datos }, { token });
+    assert.equal(mal.status, 422);
+    assert.match(mal.datos.error, /no cuadran/);
+    const bien = await pedir('POST', '/sync', { version: 1, datos: { ...datos, gacha: { ...datos.gacha, gastado: 30, contadorGarantia: 2 } } }, { token });
+    assert.equal(bien.status, 200);
 });

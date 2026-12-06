@@ -9,13 +9,21 @@
 //   POST /sync                  (token) { version, datos } → { version, ultimaSync }
 //        429 si no han pasado 2 h · 409 { version, ultimaSync, datos } si la versión no es la guardada + 1
 //        422 { motivo } si los datos no son posibles
+//   GET  /sobre/estado          (token) → { contador, gastado, gratisDia }
+//   POST /sobre/abrir           (token) { tipo: 'gratis'|'uno'|'diez', diamantes } → { cartas, contador, gastado, costo, gratisDia }
+//        El sorteo y la garantía los hace el Worker (fase 4, anti-trampas fuerte); el /sync revisa que los
+//        diamantes gastados y la garantía del teléfono cuadren con esto.
 import {
     nuevoUsuario, generarLlave, limpiarLlave, llaveValida, validarSync, perfilPublico, ESPERA_SYNC_MS, HORA_MS, TAMANO_MAXIMO,
 } from '../../public/js/juego/gacha/reglas.js';
 import { firmarToken, verificarToken } from './token.js';
+import { SOBRES, sortearSobre } from '../../public/js/juego/gacha/economia.js';
 
 /** Topes de intentos por hora (tabla intentos). */
-export const LIMITES = { entrarDispositivo: 5, entrarIp: 50, crearIp: 10 };
+export const LIMITES = { entrarDispositivo: 5, entrarIp: 50, crearIp: 10, sobresHora: 60 };
+
+/** Día UTC del servidor (para el sobre gratis). */
+export const diaUtc = (ms) => new Date(ms).toISOString().slice(0, 10);
 
 /** Entero 0..n-1 con crypto (sin sesgo). */
 export function aleatorioSeguro(n) {
@@ -104,6 +112,30 @@ export function crearManejador({ repo, secreto, origenes, ahora = () => Date.now
 
             if (request.method === 'GET' && ruta === '/usuario') return json(respuestaUsuario(fila));
 
+            const estadoSobres = async () => (await repo.obtenerSobres(uid)) || {
+                contador: Math.max(0, Math.floor(fila.datos.gacha?.contadorGarantia || 0)), gastado: Math.max(0, Math.floor(fila.datos.gacha?.gastado || 0)), gratisDia: null, abiertos: 0,
+            };
+            if (request.method === 'GET' && ruta === '/sobre/estado') {
+                const s = await estadoSobres();
+                return json({ contador: s.contador, gastado: s.gastado, gratisDia: s.gratisDia });
+            }
+            if (request.method === 'POST' && ruta === '/sobre/abrir') {
+                const cuerpo = await leerCuerpo();
+                const tipo = cuerpo.tipo;
+                if (!SOBRES[tipo]) return error(400, 'Sobre inválido');
+                if (await repo.contarIntentos(`sobre:${uid}`, ventana) >= LIMITES.sobresHora) return error(429, 'Demasiados sobres seguidos; espera un rato');
+                const s = await estadoSobres();
+                const hoy = diaUtc(t);
+                if (tipo === 'gratis' && s.gratisDia === hoy) return error(409, 'Ya abriste el sobre gratis de hoy');
+                const costo = SOBRES[tipo].diamantes;
+                if (costo && !(Number.isInteger(cuerpo.diamantes) && cuerpo.diamantes >= costo)) return error(400, 'No te alcanzan los diamantes');
+                const r = sortearSobre(tipo, s.contador, () => aleatorio(1e9) / 1e9);
+                const nuevo = { contador: r.contador, gastado: s.gastado + costo, gratisDia: tipo === 'gratis' ? hoy : s.gratisDia, abiertos: s.abiertos + SOBRES[tipo].cartas };
+                await repo.guardarSobres(uid, nuevo);
+                await repo.sumarIntento(`sobre:${uid}`, ventana);
+                return json({ cartas: r.cartas, contador: nuevo.contador, gastado: nuevo.gastado, costo, gratisDia: nuevo.gratisDia });
+            }
+
             if (request.method === 'POST' && ruta === '/cuenta/cambiar-llave') {
                 const llave = await llaveLibre();
                 if (!llave) return error(503, 'No se pudo generar la llave; inténtalo otra vez');
@@ -117,7 +149,7 @@ export function crearManejador({ repo, secreto, origenes, ahora = () => Date.now
                     return error(429, 'Espera 2 horas entre subidas', { faltaMs: fila.ultimaSync + ESPERA_SYNC_MS - t });
                 }
                 if (cuerpo.version !== fila.version + 1) return error(409, 'Hay una versión más nueva en la nube', respuestaUsuario(fila));
-                const v = validarSync(fila.datos, cuerpo.datos, { ahora: t, referencia: fila.ultimaSync || fila.datos.creado || t });
+                const v = validarSync(fila.datos, cuerpo.datos, { ahora: t, referencia: fila.ultimaSync || fila.datos.creado || t, sobres: await repo.obtenerSobres(uid) });
                 if (!v.ok) return error(422, v.motivo);
                 const guardado = await repo.guardarSync({
                     uid, versionAnterior: fila.version, version: cuerpo.version, ahora: t, datos: v.datos, perfil: perfilPublico(v.datos, t),

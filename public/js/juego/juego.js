@@ -572,7 +572,8 @@ function pintarPrevia() {
         const clase = i + 1 < t.nivel ? 'hecha' : i + 1 === t.nivel ? 'actual' : '';
         return `<span class="${clase} ${i === NIVELES - 1 ? 'leyendas' : ''}" title="${esc(r.nombre)}"></span>`;
     }).join('');
-    $('previa-nivel').textContent = `${RONDAS[t.nivel - 1]} · Partido ${t.nivel} de ${NIVELES}`;
+    $('previa-nivel').textContent = t.gacha?.unico ? t.gacha.titulo : `${RONDAS[t.nivel - 1]} · Partido ${t.nivel} de ${NIVELES}`;
+    $('etapas').hidden = !!t.gacha?.unico;
     $('previa-rival').textContent = rival.nombre;
     $('previa-lema').textContent = rival.lema;
     const estrellas = t.nivel;
@@ -640,7 +641,7 @@ function jugarPartido() {
     estado.resumenPartido = nuevoResumen();
     estado.partida = iniciarPartida({
         controles, miEquipo: t.equipo, rival, nivel: t.nivel, semilla: semillaPartido(t), duracion: DURACION_PRUEBA,
-        clima: climaDe(semillaPartido(t)), gacha: t.gacha ? { energiaInicial: t.gacha.energiaInicial } : null,
+        clima: climaDe(semillaPartido(t)), gacha: t.gacha ? { energiaInicial: t.gacha.energiaInicial, nivelCuenta: t.gacha.nivelCuenta } : null,
         nombreRival: rival.nombre, uniformes: uniformesContra(t.nivel), estiloBalon: balonMio(),
         formaciones: [estado.formacion || '2-1-2'],
         alEvento: (e, partido) => registrarEvento(estado.resumenPartido, e, partido),
@@ -786,7 +787,10 @@ function cerrarPartido(partido, ganoPenales) {
     t.partidos.push(p);
     if (t.gacha) {
         // Juego gacha: nada va a Firestore ni toca el torneo guardado; XP y monedas se guardan en la cuenta
-        p.premiosGacha = t.gacha.alPartido({ gano: p.gano, nivel: t.nivel, golesFavor: gf, golesPor: partido.golesPor || {}, campeon: p.gano && t.nivel === NIVELES });
+        p.premiosGacha = t.gacha.alPartido({
+            gano: p.gano, nivel: t.nivel, golesFavor: gf, golesContra: gc, golesPor: partido.golesPor || {},
+            campeon: !t.gacha.unico && p.gano && t.nivel === NIVELES, jugadas: partido.gacha?.usadas?.[0] || 0,
+        });
     } else {
         // Los goles se juntan y se mandan a Firestore al terminar el torneo; el torneo se guarda para seguir
         juntarGoles(partido.golesPor);
@@ -795,7 +799,7 @@ function cerrarPartido(partido, ganoPenales) {
     }
     const rival = t.rivales[t.nivel - 1];
     salirPantallaCompleta();
-    if (p.gano && t.nivel === NIVELES) {
+    if (p.gano && t.nivel === NIVELES && !t.gacha?.unico) {
         // Ganó la final: primero la celebración, luego sus puntos
         const texto = `Tú ${gf} – ${gc} Leyendas${gf === gc ? ' (penales)' : ''}`;
         mostrarAnimacion('campeon', () => pintarCampeon(texto), 7000, () => mostrarResultado(p, partido, ganoPenales));
@@ -810,7 +814,7 @@ function mostrarResultado(p, partido, ganoPenales) {
     const rival = t.rivales[t.nivel - 1];
     ir('resultado');
     sonar(p.gano ? 'victoria' : 'derrota');
-    $('res-nivel').textContent = `Partido ${t.nivel} de ${NIVELES} · ${rival.nombre}`;
+    $('res-nivel').textContent = t.gacha?.unico ? `${t.gacha.titulo} · ${rival.nombre}` : `Partido ${t.nivel} de ${NIVELES} · ${rival.nombre}`;
     const titulo = $('res-titulo');
     titulo.textContent = p.gano ? (ganoPenales ? '¡Ganaste en penales!' : '¡Ganaste!') : (ganoPenales === false && gf === gc ? 'Perdiste en penales' : 'Perdiste');
     titulo.className = p.gano ? 'gano' : 'perdio';
@@ -825,14 +829,14 @@ function mostrarResultado(p, partido, ganoPenales) {
     pintarResumenPartido($('res-resumen'), partido, ['Tú', rival.nombre]);
     $('res-gacha').hidden = !p.premiosGacha;
     $('res-gacha').innerHTML = p.premiosGacha || '';
-    const sigue = p.gano && t.nivel < NIVELES;
+    const sigue = p.gano && t.nivel < NIVELES && !t.gacha?.unico;
     const btn = $('btn-continuar');
     btn.innerHTML = sigue
         ? `Siguiente: ${esc(t.rivales[t.nivel].nombre)} <i class="fa-solid fa-arrow-right"></i>`
-        : 'Ver puntuación final <i class="fa-solid fa-flag-checkered"></i>';
+        : t.gacha?.unico ? 'Continuar <i class="fa-solid fa-arrow-right"></i>' : 'Ver puntuación final <i class="fa-solid fa-flag-checkered"></i>';
     btn.onclick = () => {
         sonar('boton');
-        if (sigue) { t.nivel++; antesDelPartido(); } else terminarTorneo(p.gano && t.nivel === NIVELES);
+        if (sigue) { t.nivel++; antesDelPartido(); } else terminarTorneo(t.gacha?.unico ? p.gano : p.gano && t.nivel === NIVELES);
     };
 }
 
@@ -1584,7 +1588,7 @@ function terminarRed(partido, aviso = '') {
 // `torneo.gacha`: tu equipo sale de tu cuenta, los rivales del catálogo guardado en el teléfono, y no se
 // escribe nada en Firestore (ni elecciones, ni goles, ni top 10) ni se toca el torneo guardado.
 
-function empezarCopaGacha({ equipo, formacion, energiaInicial = 3, catalogo, alPartido, alTerminar, alFormacion }) {
+function empezarCopaGacha({ equipo, formacion, energiaInicial = 3, nivelCuenta = 1, catalogo, alPartido, alTerminar, alFormacion }) {
     activarSonido();
     const semilla = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
     const ids = equipo.map(j => j.id);
@@ -1592,15 +1596,33 @@ function empezarCopaGacha({ equipo, formacion, energiaInicial = 3, catalogo, alP
     estado.torneo = {
         equipo, semilla, nivel: 1, partidos: [],
         rivales: armarRivales(catalogo, ids, semilla),
-        gacha: { alPartido, alTerminar, alFormacion, energiaInicial },
+        gacha: { alPartido, alTerminar, alFormacion, energiaInicial, nivelCuenta },
     };
     antesDelPartido();
+}
+
+/**
+ * Un solo partido del gacha (torre, reto diario): `rival` = { nombre, lema, jugadores, media }, `nivel` =
+ * inteligencia 1..5 y `titulo` lo que se ve en la previa. Al terminar llama alTerminar({ campeon: ganó }).
+ */
+function empezarPartidoGacha({ equipo, formacion, energiaInicial = 3, nivelCuenta = 1, rival, nivel, titulo, alPartido, alTerminar, alFormacion }) {
+    activarSonido();
+    const semilla = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
+    estado.formacion = formacion;
+    const rivales = Array.from({ length: NIVELES }, () => rival);
+    estado.torneo = {
+        equipo, semilla, nivel: Math.max(1, Math.min(NIVELES, nivel)), partidos: [], rivales,
+        gacha: { alPartido, alTerminar, alFormacion, energiaInicial, nivelCuenta, unico: true, titulo },
+    };
+    irAPrevia();
 }
 
 const gacha = crearGacha({
     $, esc, fmt, ir, sonar, toast, corto, mediaDe,
     base: () => estado.base,
     empezarCopa: empezarCopaGacha,
+    empezarPartido: empezarPartidoGacha,
+    irVestidor: () => ir('vestidor'),
 });
 // Con el Worker conectado se abre primero la pantalla de entrada (Torneo actual / Juego gacha)
 if (gacha.disponible) {

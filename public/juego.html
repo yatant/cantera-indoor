@@ -162,10 +162,11 @@
       <div><b id="gacha-nombre"></b><span id="gacha-nivel" class="gacha-nivel"></span></div>
       <i class="gacha-barra" id="gacha-xp"></i>
       <small class="nota" id="gacha-xp-texto"></small>
-      <div class="gacha-recursos"><span><i class="fa-solid fa-coins"></i> <b id="gacha-monedas">0</b> monedas</span><span><i class="fa-solid fa-bolt"></i> Poder <b id="gacha-poder">0</b></span></div>
+      <div class="gacha-recursos"><span><i class="fa-solid fa-coins"></i> <b id="gacha-monedas">0</b> monedas</span><span id="gacha-diamantes-caja" hidden><i class="fa-solid fa-gem"></i> <b id="gacha-diamantes">0</b> diamantes</span><span><i class="fa-solid fa-bolt"></i> Poder <b id="gacha-poder">0</b></span></div>
     </div>
     <button class="btn grande primario gacha-jugar" id="btn-gacha-copa"><i class="fa-solid fa-trophy"></i> Jugar la Copa</button>
-    <h3 class="titulo-top">Tu equipo</h3>
+    <div class="gacha-opciones" id="gacha-opciones"></div>
+    <h3 class="titulo-top">Titulares</h3>
     <ol class="gacha-equipo" id="gacha-equipo"></ol>
     <p class="nota" id="gacha-nube"></p>
   </div>
@@ -200,6 +201,18 @@
 </section>
 
 <!-- =========================== GACHA: FIN DE LA COPA =========================== -->
+<!-- Juego gacha (fases 3 y 4): una sola pantalla para equipo, ficha, sobres, tiendas, misiones, taller, torre, reto y evento -->
+<section id="p-gacha-seccion" class="pantalla">
+  <header class="barra">
+    <button class="icono" id="btn-gacha-seccion-volver" aria-label="Volver"><i class="fa-solid fa-arrow-left"></i></button>
+    <div class="barra-titulo" id="gacha-seccion-titulo"></div>
+  </header>
+  <div class="contenido gacha-seccion">
+    <div class="gacha-recursos" id="gacha-seccion-recursos"></div>
+    <div id="gacha-seccion-cuerpo"></div>
+  </div>
+</section>
+
 <section id="p-gacha-fin" class="pantalla">
   <div class="fin">
     <div class="trofeo" id="gacha-fin-icono"><i class="fa-solid fa-trophy"></i></div>
@@ -209,6 +222,7 @@
     <div class="botones fila">
       <button class="btn" data-ir="gacha-menu"><i class="fa-solid fa-house"></i> Menú del gacha</button>
       <button class="btn primario" id="btn-gacha-otra"><i class="fa-solid fa-rotate-right"></i> Jugar otra vez</button>
+      <button class="btn primario" id="btn-gacha-fin-volver" hidden><i class="fa-solid fa-arrow-right"></i> Continuar</button>
     </div>
   </div>
 </section>

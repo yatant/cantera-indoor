@@ -452,7 +452,7 @@ input { font: inherit; }
 .gacha-recursos i { color: var(--oro); }
 .gacha-jugar { width: 100%; }
 .gacha-equipo { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; }
-.gacha-jugador { display: grid; grid-template-columns: 44px 1fr auto; gap: 10px; align-items: center; background: var(--panel); border: 1px solid var(--borde); border-radius: 14px; padding: 8px 12px; }
+.gacha-jugador { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; background: var(--panel); border: 1px solid var(--borde); border-radius: 14px; padding: 8px 12px; }
 .gacha-jugador b { display: block; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gacha-jugador small { display: block; color: var(--texto-3); font-size: 12px; margin-bottom: 4px; }
 .gacha-jugador strong { font-family: var(--display); font-size: 22px; color: var(--oro); }
@@ -491,3 +491,54 @@ input { font: inherit; }
 .jugada-gacha.apagada { opacity: .45; filter: saturate(.4); }
 .jugada-gacha.sin-energia b { color: #fca5a5; }
 @media (max-height: 420px) { .jugadas-gacha { bottom: calc(178px + env(safe-area-inset-bottom)); } .jugada-gacha { width: 66px; height: 42px; } }
+
+/* Juego gacha, fases 3 y 4: menú con candados y secciones (gacha/secciones.js) */
+.btn.chico { height: 34px; min-height: 34px; padding: 0 10px; font-size: 13px; border-radius: 10px; }
+.gacha-opciones { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 12px 0; }
+.gacha-opcion { display: flex; align-items: center; gap: 10px; text-align: left; background: var(--panel); border: 1px solid var(--borde); border-radius: 14px; padding: 10px 12px; color: var(--texto); font-family: inherit; cursor: pointer; width: 100%; }
+.gacha-opcion > i { font-size: 20px; color: #d8b4fe; width: 24px; text-align: center; }
+.gacha-opcion b { display: block; font-size: 15px; }
+.gacha-opcion small { display: block; color: var(--texto-3); font-size: 12px; }
+.gacha-opcion:not(.cerrada):hover { border-color: #a855f7; }
+.gacha-opcion.cerrada { opacity: .55; cursor: not-allowed; }
+.gacha-opcion.cerrada > i { color: var(--texto-3); }
+.gacha-menu-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.gacha-seccion { display: flex; flex-direction: column; gap: 6px; max-width: 640px; }
+.gacha-seccion .titulo-top { margin: 14px 0 4px; }
+.gacha-rec { display: inline-flex; align-items: center; gap: 4px; }
+.gacha-candado { display: flex; align-items: center; gap: 8px; color: var(--texto-3); background: var(--panel); border: 1px dashed var(--borde); border-radius: 12px; padding: 10px 12px; margin: 0; }
+.gacha-lista-simple { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.gacha-lista-simple li { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--borde); border-radius: 12px; padding: 8px 12px; }
+.gacha-lista-simple li > span { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.gacha-lista-simple li small { color: var(--texto-3); font-size: 12px; }
+.gacha-lista-simple li.cerrado { opacity: .6; }
+.gacha-lista-simple li.hecha { opacity: .7; }
+.gacha-lista-simple li.hecha > i { color: #22c55e; }
+.gacha-lista-simple li.rareza-epico { border-color: #a855f7; }
+.gacha-lista-simple li.rareza-leyenda { border-color: var(--oro); background: linear-gradient(90deg, rgba(245, 158, 11, .18), var(--panel)); }
+.gacha-accion { align-self: flex-start; }
+.gacha-motivo { display: block; width: 100%; color: #fca5a5; font-size: 12px; }
+.gacha-lista-simple li .gacha-motivo { width: auto; }
+.gacha-fila-botones { display: flex; gap: 6px; }
+.gacha-jugador.elegido { border-color: #a855f7; }
+.gacha-ficha { display: flex; gap: 12px; align-items: center; }
+.gacha-ficha h2 { margin: 0; font-family: var(--display); font-style: italic; text-transform: uppercase; }
+.gacha-ficha .nota { margin: 2px 0; }
+.gacha-cat.grande { width: 64px; height: 64px; font-size: 26px; flex: none; }
+.gacha-seccion .gacha-barras { grid-template-columns: repeat(6, 1fr); }
+.gacha-puertas { display: flex; gap: 6px; }
+.gacha-puerta { width: 34px; height: 34px; border-radius: 8px; display: grid; place-items: center; background: var(--panel-2); border: 1px solid var(--borde); font-weight: 800; }
+.gacha-puerta.abierta { background: linear-gradient(135deg, #7c3aed, #a855f7); color: #fff; border-color: #a855f7; }
+.gacha-puerta.cerrada { opacity: .35; }
+.gacha-select { height: 34px; border-radius: 10px; border: 1px solid var(--borde); background: var(--fondo); color: var(--texto); padding: 0 8px; }
+.gacha-sobres { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.gacha-sobre { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; background: var(--panel); border: 1px solid #7c3aed; border-radius: 14px; padding: 12px; }
+.gacha-sobre > i { font-size: 30px; color: #d8b4fe; }
+.gacha-sobre .gacha-accion { align-self: stretch; }
+.gacha-descuento { color: #22c55e; font-weight: 800; }
+.gacha-torre { display: flex; align-items: center; gap: 12px; font-family: var(--display); font-style: italic; text-transform: uppercase; font-size: 26px; }
+.gacha-torre i { font-size: 34px; color: #d8b4fe; }
+.gacha-recursos-lista { display: flex; flex-wrap: wrap; gap: 8px 16px; color: var(--texto-2); font-size: 14px; }
+.gacha-recursos-lista i, .gacha-seccion .gacha-rec i { color: var(--oro); }
+.jugada-gacha.bloqueada { opacity: .5; filter: grayscale(1); }
+.jugada-gacha.bloqueada b::before { content: '🔒'; }

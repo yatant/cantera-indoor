@@ -4,6 +4,10 @@
 // «SNK All-Star a futbol de 6 - mecanicas» (pestañas Categorias, Desbloqueos, Esquema usuario y
 // Guardado y sync). Solo existe en la web pública (sin espejo en la app Android).
 import { curvaMotor, statsCombate } from './combate.js';
+import {
+    nivelMaximoJugador, desbloqueado, PUERTAS_CATEGORIA, ORDEN_CATEGORIAS, kitJugador,
+} from './progreso.js';
+import { espaciosAlma, LISTA_ALMAS, TIENDAS, comprasVigentes, articulosDe, PISOS_POR_DIA, eventoDe, fichasPartido } from './economia.js';
 
 // ---------------------------------------------------------------- Categorías (pestaña Categorias)
 
@@ -22,7 +26,7 @@ export const CATEGORIAS = [
 ];
 const POR_CATEGORIA = new Map(CATEGORIAS.map((c, i) => [c.id, { ...c, orden: i }]));
 export const categoriaDe = (id) => POR_CATEGORIA.get(id) || null;
-/** El nivel máximo lo pone la categoría (decidido sobre las estrellas: pestaña Categorias). */
+/** Nivel máximo de la categoría (el del jugador también depende de sus estrellas: progreso.js → nivelMaximoJugador). */
 export const nivelMaximoDe = (categoria) => categoriaDe(categoria)?.nivelMaximo || 1;
 
 // ---------------------------------------------------------------- Nivel de cuenta (pestaña Desbloqueos)
@@ -70,11 +74,11 @@ export function avanceCuenta(xp) {
 export const xpParaSubir = (n) => 100 + 30 * (Math.max(1, n) - 1);
 
 /**
- * Suma XP a un jugador respetando el nivel máximo de su categoría. Regresa un jugador nuevo y cuántos
- * niveles subió. En el tope, la XP se queda llena (no se pierde lo que ya tenía, pero no junta más).
+ * Suma XP a un jugador respetando su nivel máximo (categoría y estrellas). Regresa un jugador nuevo y
+ * cuántos niveles subió. En el tope, la XP se queda llena (no se pierde lo que ya tenía, pero no junta más).
  */
 export function sumarXpJugador(jugador, xp) {
-    const tope = nivelMaximoDe(jugador.categoria);
+    const tope = nivelMaximoJugador(jugador);
     let nivel = jugador.nivel, resto = jugador.xp + Math.max(0, Math.round(xp));
     while (nivel < tope && resto >= xpParaSubir(nivel)) { resto -= xpParaSubir(nivel); nivel++; }
     if (nivel >= tope) resto = Math.min(resto, xpParaSubir(nivel) - 1);
@@ -96,12 +100,20 @@ export const factorStats = (categoria, nivel) => (categoriaDe(categoria)?.multip
  * progreso en la cuenta. El motor trabaja con 1..99: las estadísticas pasan por una curva que se aplana
  * hacia 99 (combate.js → curvaMotor) y lo que pasa de 99 se aprovecha en `combate` (statsCombate).
  */
-export function jugadorParaPartido(base, progreso, mediaDe) {
+export function jugadorParaPartido(base, progreso, mediaDe, extras = {}) {
+    // Fases 3 y 4: puertas 4 y 5 (+5 % c/u), química, arma, artefactos, equipo y almas se suman al factor
     const f = factorStats(progreso.categoria, progreso.nivel);
-    const crudo = Object.fromEntries(STATS.map(k => [k, (base[k] || 1) * f]));
+    const puertas = Math.max(0, Math.min(2, (progreso.potencial || 0) - 3)) * 0.05;
+    const mult = extras.mult || {};
+    const crudo = Object.fromEntries(STATS.map(k => [k, (base[k] || 1) * f * (1 + puertas + (mult[k] || 0))]));
     const s = Object.fromEntries(STATS.map(k => [k, curvaMotor(crudo[k])]));
-    const combate = statsCombate({ ...crudo, estamina: (base.estamina || 60) * f });
-    return { ...base, ...s, media: mediaDe(s), poder: base.poder, nivelGacha: progreso.nivel, categoria: progreso.categoria, combate };
+    const combate = statsCombate({ ...crudo, estamina: ((base.estamina || 60) + (extras.estamina || 0)) * f });
+    for (const [k, v] of Object.entries(extras.combate || {})) combate[k] = Math.round(((combate[k] || 0) + v) * 1000) / 1000;
+    if (combate.critico > 0.4) combate.critico = 0.4;
+    return {
+        ...base, ...s, media: mediaDe(s), poder: base.poder, nivelGacha: progreso.nivel, categoria: progreso.categoria, combate,
+        kit: kitJugador(progreso, extras.nivelCuenta || 1),
+    };
 }
 
 /** «Poder» de un jugador como se ve en su carta: su media base × factor, sin tope. */
@@ -126,7 +138,7 @@ export function generarLlave(aleatorio) {
 
 export const FORMACIONES_VALIDAS = ['2-1-2', '3-1-1', '1-3-1', '1-2-2'];
 export const POR_EQUIPO = 6;
-export const RECURSOS = ['monedas', 'diamantes', 'tokensGuerra', 'materialAscenso', 'materialPotencial', 'libroHabilidad', 'medallasTorre', 'puntosArena', 'monedasClub'];
+export const RECURSOS = ['monedas', 'diamantes', 'tokensGuerra', 'materialAscenso', 'materialPotencial', 'libroHabilidad', 'medallasTorre', 'puntosArena', 'monedasClub', 'fichasEvento'];
 
 /** Día local AAAA-MM-DD (para las misiones y los topes por día del teléfono). */
 export function diaDe(ms) {
@@ -141,17 +153,36 @@ export function nuevoUsuario(uid, llave, ahora) {
         nivelCuenta: 1, xpCuenta: 0,
         recursos: Object.fromEntries(RECURSOS.map(r => [r, 0])),
         energiaInicial: 3,
-        jugadores: {}, artefactos: {}, inventario: { almas: {}, equipo: {} },
+        jugadores: {}, artefactos: {}, inventario: { almas: {}, equipo: {}, fragmentos: {} },
         alineacion: [], alineacionB: [], formacion: '2-1-2',
-        progreso: { torrePiso: 0, historiaCapitulo: 0, logros: {} },
-        gacha: { contadorGarantia: 0 }, club: { id: null },
+        progreso: { torrePiso: 0, torreDia: null, torreHoy: 0, historiaCapitulo: 0, logros: {}, evento: null, retoDia: null },
+        gacha: { contadorGarantia: 0, gastado: 0, gratisDia: null }, club: { id: null },
         diario: nuevoDiario(ahora, 1), ajustes: {}, tiendas: {},
         claveAcceso: llave, jugadoresIniciales: [],
     };
 }
 
 /** Lo del día: misiones y lo ganado hoy (para no pasar los topes que revisa el Worker). */
-export const nuevoDiario = (ahora, nivelCuenta) => ({ fecha: diaDe(ahora), misiones: {}, monedas: 0, nivelInicio: nivelCuenta });
+export const nuevoDiario = (ahora, nivelCuenta) => ({ fecha: diaDe(ahora), misiones: {}, cobradas: {}, monedas: 0, diamantes: 0, nivelInicio: nivelCuenta });
+
+/**
+ * Completa una cuenta de una fase anterior con los campos nuevos (fases 3 y 4) y renueva lo del día.
+ * Se usa al cargar del teléfono o de la nube.
+ */
+export function normalizarUsuario(u, ahora = Date.now()) {
+    if (!u) return u;
+    const n = { ...u };
+    n.recursos = { ...Object.fromEntries(RECURSOS.map(r => [r, 0])), ...(u.recursos || {}) };
+    n.artefactos = { ...(u.artefactos || {}) };
+    n.inventario = { almas: {}, equipo: {}, fragmentos: {}, ...(u.inventario || {}) };
+    n.progreso = { torrePiso: 0, torreDia: null, torreHoy: 0, historiaCapitulo: 0, logros: {}, evento: null, retoDia: null, ...(u.progreso || {}) };
+    n.gacha = { contadorGarantia: 0, gastado: 0, gratisDia: null, ...(u.gacha || {}) };
+    n.tiendas = { ...(u.tiendas || {}) };
+    n.jugadores = Object.fromEntries(Object.entries(u.jugadores || {}).map(([id, j]) => [id, { ...nuevoJugador(), ...j }]));
+    if (n.diario?.fecha !== diaDe(ahora)) n.diario = nuevoDiario(ahora, n.nivelCuenta || 1);
+    else n.diario = { misiones: {}, cobradas: {}, monedas: 0, diamantes: 0, ...n.diario };
+    return n;
+}
 
 /** Un jugador recién conseguido: categoría C, nivel 1 y 1★ (pestaña Esquema usuario). */
 export const nuevoJugador = () => ({
@@ -182,6 +213,7 @@ export const PREMIOS = {
     xpCuenta: { victoria: 80, derrota: 40, campeon: 200 },
     monedas: { victoria: 300, derrota: 100, porGol: 50, campeon: 1000 },
     xpJugador: { victoria: 60, derrota: 30, porGol: 20 },
+    fragmentos: { victoria: 4, campeon: 10 },
 };
 /** Topes por día que revisa el Worker (pestaña Esquema usuario). */
 export const LIMITES_DIA = { monedas: 50000, diamantes: 500, nivelesCuenta: 5 };
@@ -190,13 +222,20 @@ export const LIMITES_DIA = { monedas: 50000, diamantes: 500, nivelesCuenta: 5 };
  * Premios de un partido de la Copa: { xpCuenta, monedas, xpJugadores: { id: xp } }.
  * `nivel` = ronda 1..5 (las monedas suben ×0.25 por ronda); `golesPor` = { idJugador: goles }.
  */
-export function premiosPartido({ gano, nivel, golesFavor = 0, golesPor = {}, equipoIds = [], campeon = false }) {
+export function premiosPartido({ gano, nivel, golesFavor = 0, golesPor = {}, equipoIds = [], campeon = false, azar = Math.random, nivelCuenta = 1 }) {
     const r = gano ? 'victoria' : 'derrota';
+    // Fase 3: fragmentos (desde el nivel 2) para un jugador al azar de tu equipo: 4 por victoria, +10 de campeón
+    const fragmentos = {};
+    if (desbloqueado(nivelCuenta, 'fragmentos') && equipoIds.length) {
+        const dar = (n) => { const id = equipoIds[Math.floor(azar() * equipoIds.length)]; fragmentos[id] = (fragmentos[id] || 0) + n; };
+        if (gano) dar(PREMIOS.fragmentos.victoria);
+        if (campeon) dar(PREMIOS.fragmentos.campeon);
+    }
     const xpCuenta = PREMIOS.xpCuenta[r] + (campeon ? PREMIOS.xpCuenta.campeon : 0);
     const ronda = 1 + 0.25 * (Math.max(1, Math.min(5, nivel)) - 1);
     const monedas = Math.round((PREMIOS.monedas[r] + PREMIOS.monedas.porGol * entero(golesFavor)) * ronda) + (campeon ? PREMIOS.monedas.campeon : 0);
     const xpJugadores = Object.fromEntries(equipoIds.map(id => [id, PREMIOS.xpJugador[r] + PREMIOS.xpJugador.porGol * entero(golesPor[id])]));
-    return { xpCuenta, monedas, xpJugadores };
+    return { xpCuenta, monedas, xpJugadores, fragmentos };
 }
 
 /**
@@ -230,6 +269,10 @@ export function aplicarPremios(usuario, premios, ahora) {
         const { jugador, subio } = sumarXpJugador(u.jugadores[id], xp);
         if (subio) subieron.push({ id, de: u.jugadores[id].nivel, a: jugador.nivel });
         u.jugadores[id] = jugador;
+    }
+    // Fragmentos (fase 3)
+    for (const [id, n] of Object.entries(premios.fragmentos || {})) {
+        if (u.jugadores[id]) u.jugadores[id] = { ...u.jugadores[id], fragmentos: (u.jugadores[id].fragmentos || 0) + n };
     }
     return { usuario: u, real: { xpCuenta: xpDespues - xpAntes, monedas }, subioCuenta: u.nivelCuenta > nivelAntes, subieron, tope };
 }
@@ -270,7 +313,7 @@ const CAMPOS_SERVIDOR = ['uid', 'version', 'ultimaSync', 'creado', 'claveAcceso'
  * los topes por día; se da un día de margen porque el teléfono cuenta por día del calendario.
  * Regresa { ok: true, datos } con los campos del servidor puestos desde lo guardado, o { ok: false, motivo }.
  */
-export function validarSync(previo, nuevo, { ahora, referencia }) {
+export function validarSync(previo, nuevo, { ahora, referencia, sobres = null }) {
     const mal = (motivo) => ({ ok: false, motivo });
     if (!nuevo || typeof nuevo !== 'object' || Array.isArray(nuevo)) return mal('Datos inválidos');
     let texto;
@@ -284,11 +327,18 @@ export function validarSync(previo, nuevo, { ahora, referencia }) {
     if (nuevo.nivelCuenta < previo.nivelCuenta) return mal('El nivel de cuenta no puede bajar');
     if (nuevo.nivelCuenta - previo.nivelCuenta > LIMITES_DIA.nivelesCuenta * dias) return mal('Subió demasiados niveles de cuenta');
 
-    const rec = nuevo.recursos;
-    if (!rec || typeof rec !== 'object') return mal('Recursos inválidos');
+    if (!nuevo.recursos || typeof nuevo.recursos !== 'object') return mal('Recursos inválidos');
+    // (un recurso que todavía no existía en una versión vieja del juego cuenta como 0)
+    const rec = { ...Object.fromEntries(RECURSOS.map(r => [r, 0])), ...nuevo.recursos };
     for (const r of RECURSOS) if (!esEntero(rec[r]) || rec[r] < 0) return mal(`Recurso inválido: ${r}`);
     if (rec.monedas - entero(previo.recursos?.monedas) > LIMITES_DIA.monedas * dias) return mal('Demasiadas monedas ganadas');
-    if (rec.diamantes - entero(previo.recursos?.diamantes) > LIMITES_DIA.diamantes * dias) return mal('Demasiados diamantes ganados');
+    // Diamantes: lo ganado (lo que subió + lo que se gastó en sobres del Worker) no pasa del tope por día
+    const gastado = entero(nuevo.gacha?.gastado), gastadoAntes = entero(previo.gacha?.gastado);
+    if (sobres) {
+        if (gastado !== entero(sobres.gastado)) return mal('Los diamantes gastados no cuadran con los sobres');
+        if (entero(nuevo.gacha?.contadorGarantia) !== entero(sobres.contador)) return mal('La garantía de sobres no cuadra');
+    } else if (gastado < gastadoAntes) return mal('Los diamantes gastados no pueden bajar');
+    if (rec.diamantes - entero(previo.recursos?.diamantes) + (gastado - gastadoAntes) > LIMITES_DIA.diamantes * dias) return mal('Demasiados diamantes ganados');
     if (!esEntero(nuevo.energiaInicial) || nuevo.energiaInicial < 3 || nuevo.energiaInicial > 5) return mal('Energía inicial inválida');
 
     // Equipo inicial: solo una vez y no se cambia
@@ -299,18 +349,39 @@ export function validarSync(previo, nuevo, { ahora, referencia }) {
         if (ini.length !== POR_EQUIPO || new Set(ini).size !== POR_EQUIPO || ini.some(id => typeof id !== 'string' || !id || id.length > 64)) return mal('Equipo inicial inválido');
     }
 
-    // Jugadores: solo los que ya tenía o los del equipo inicial (en la fase 1 no hay otra forma de conseguirlos)
+    // Jugadores: los que ya tenía, los del equipo inicial y los reclutados con fragmentos (máx. 10 por día)
     const jug = nuevo.jugadores;
     if (!jug || typeof jug !== 'object' || Array.isArray(jug)) return mal('Jugadores inválidos');
     const ids = Object.keys(jug);
     if (ids.length > 200) return mal('Máximo 200 jugadores');
     const permitidos = new Set([...Object.keys(previo.jugadores || {}), ...ini]);
+    const nuevos = ids.filter(id => !permitidos.has(id));
+    if (nuevos.length && !desbloqueado(nuevo.nivelCuenta, 'fragmentos')) return mal('Todavía no puede reclutar jugadores');
+    if (nuevos.length > 10 * dias) return mal('Demasiados jugadores nuevos');
+    const nc = nuevo.nivelCuenta;
+    const almasInv = nuevo.inventario?.almas || {};
+    for (const [a, n] of Object.entries(almasInv)) if (!LISTA_ALMAS.includes(a) || !esEntero(n) || n < 0) return mal('Almas inválidas');
     for (const id of ids) {
-        if (!permitidos.has(id)) return mal(`Jugador que no se consiguió: ${id}`);
+        if (id.length > 64) return mal('Jugador inválido');
         const j = jug[id], a = previo.jugadores?.[id];
         const cat = categoriaDe(j?.categoria);
         if (!cat || !cat.activa) return mal(`Categoría inválida: ${id}`);
-        if (!esEntero(j.nivel) || j.nivel < 1 || j.nivel > cat.nivelMaximo) return mal(`Nivel fuera de su categoría: ${id}`);
+        if (!esEntero(j.nivel) || j.nivel < 1 || j.nivel > nivelMaximoJugador(j)) return mal(`Nivel arriba de su máximo: ${id}`);
+        // Candados por nivel de cuenta (fase 3 y 4)
+        if (j.estrellas > 1 && !desbloqueado(nc, 'estrellas') && !(a && a.estrellas >= j.estrellas)) return mal(`Estrellas antes de tiempo: ${id}`);
+        if (cat.id !== 'C' && !desbloqueado(nc, 'ascenso') && !(a && a.categoria === cat.id)) return mal(`Ascenso antes de tiempo: ${id}`);
+        if ((j.potencial || 0) > PUERTAS_CATEGORIA[cat.id]) return mal(`Potencial arriba de su categoría: ${id}`);
+        if ((j.potencial || 0) > (a?.potencial || 0) && !desbloqueado(nc, 'potencial')) return mal(`Potencial antes de tiempo: ${id}`);
+        if (Array.isArray(j.habilidades) && j.habilidades.some((h, k) => h > (a?.habilidades?.[k] || 1)) && !desbloqueado(nc, 'habilidades')) return mal(`Habilidades antes de tiempo: ${id}`);
+        const arma = j.arma || { nivel: 0, despertar: 0 };
+        if (!esEntero(arma.nivel) || arma.nivel < 0 || arma.nivel > 10 || !esEntero(arma.despertar) || arma.despertar < 0 || arma.despertar > 3) return mal(`Botín inválido: ${id}`);
+        if (arma.nivel > (a?.arma?.nivel || 0) && (!desbloqueado(nc, 'arma') || cat.orden < ORDEN_CATEGORIAS.indexOf('SR'))) return mal(`Botín antes de tiempo: ${id}`);
+        if (arma.despertar > (a?.arma?.despertar || 0) && (!desbloqueado(nc, 'despertarArma') || cat.orden < ORDEN_CATEGORIAS.indexOf('SSR'))) return mal(`Despertar antes de tiempo: ${id}`);
+        const almas = j.almas || [];
+        if (!Array.isArray(almas) || almas.length > 3) return mal(`Almas inválidas: ${id}`);
+        const puestas = almas.filter(Boolean);
+        if (puestas.some(x => !LISTA_ALMAS.includes(x))) return mal(`Alma inválida: ${id}`);
+        if (puestas.length && (!desbloqueado(nc, 'almas') || almas.slice(espaciosAlma(cat.id)).some(Boolean))) return mal(`Almas sin espacio: ${id}`);
         if (!esEntero(j.xp) || j.xp < 0) return mal(`XP inválida: ${id}`);
         if (!esEntero(j.estrellas) || j.estrellas < 1 || j.estrellas > 7) return mal(`Estrellas inválidas: ${id}`);
         if (!esEntero(j.fragmentos) || j.fragmentos < 0) return mal(`Fragmentos inválidos: ${id}`);
@@ -321,9 +392,34 @@ export function validarSync(previo, nuevo, { ahora, referencia }) {
             const antes = categoriaDe(a.categoria)?.orden ?? 0;
             if (cat.orden < antes) return mal(`La categoría no puede bajar: ${id}`);
             if (cat.orden - antes > dias) return mal(`Máximo 1 ascenso por día: ${id}`);
-        } else if (cat.id !== 'C' || j.nivel > nivelMaximoDe('C') || j.estrellas !== 1) {
-            // Nuevo: empieza en C y 1★ (el nivel puede haber subido ya jugando)
+        } else if (cat.id !== 'C' || j.nivel > nivelMaximoDe('C') || j.estrellas > 2) {
+            // Nuevo: empieza en C y 1★ (puede haber jugado y subido una estrella con sus fragmentos)
             return mal(`Jugador nuevo debe empezar en C y 1★: ${id}`);
+        }
+    }
+
+    // Artefactos, equipo, torre y tiendas (fase 4)
+    for (const [k, n] of Object.entries(nuevo.artefactos || {})) {
+        if (!esEntero(n) || n < 0 || n > 10) return mal('Artefacto inválido');
+        if (n > (previo.artefactos?.[k] || 0) && nc < 25) return mal('Artefactos antes de tiempo');
+    }
+    for (const [k, v] of Object.entries(nuevo.inventario?.equipo || {})) {
+        if (!esEntero(v?.nivel) || v.nivel < 0 || v.nivel > 10) return mal('Equipo inválido');
+        if (v.nivel > (previo.inventario?.equipo?.[k]?.nivel || 0) && !desbloqueado(nc, 'equipo')) return mal('Equipo antes de tiempo');
+    }
+    const piso = entero(nuevo.progreso?.torrePiso), pisoAntes = entero(previo.progreso?.torrePiso);
+    if (piso < pisoAntes) return mal('La torre no puede bajar');
+    if (piso > pisoAntes && !desbloqueado(nc, 'torre')) return mal('Torre antes de tiempo');
+    if (piso - pisoAntes > PISOS_POR_DIA * dias) return mal('Demasiados pisos de la torre');
+    for (const [idT, est] of Object.entries(nuevo.tiendas || {})) {
+        const t = TIENDAS[idT];
+        if (!t) return mal('Tienda inválida');
+        if (!t.reinicio || t.sobres) continue;
+        const vig = comprasVigentes(est, t.reinicio, ahora);
+        const lim = new Map(articulosDe(idT, previo.uid, ahora).map(x => [x.id, x.limite]));
+        for (const [art, n] of Object.entries(vig.compras)) {
+            if (!esEntero(n) || n < 0) return mal('Compras inválidas');
+            if (lim.has(art) && n > lim.get(art)) return mal(`Pasó el límite de la tienda: ${t.nombre}`);
         }
     }
 

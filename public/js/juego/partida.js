@@ -342,12 +342,14 @@ export function iniciarPartida({
         botonesJugada.forEach((btn, k) => {
             const jug = lista[k];
             const span = btn.querySelector('span');
-            const texto = jug ? jug.nombre : '—';
-            if (span.textContent !== texto) span.textContent = texto;
             const motivo = jug ? motivoJugada(partido, j, k) : 'sin jugada';
+            // Fase 3: la jugada 3 se abre en el nivel 3 de cuenta
+            const texto = motivo === 'bloqueada' ? 'Nivel 3' : jug ? jug.nombre : '—';
+            if (span.textContent !== texto) span.textContent = texto;
             btn.classList.toggle('apagada', !!motivo);
+            btn.classList.toggle('bloqueada', motivo === 'bloqueada');
             btn.classList.toggle('sin-energia', motivo === 'energia');
-            btn.title = motivo === 'silencio' ? 'Silenciado' : motivo === 'lejos' ? 'Acércate al que trae el balón' : '';
+            btn.title = motivo === 'bloqueada' ? 'Se desbloquea en nivel 3' : motivo === 'silencio' ? 'Silenciado' : motivo === 'lejos' ? 'Acércate al que trae el balón' : '';
         });
         if (!j) return;
         const p = SUPER[j.super] || SUPER.turbo;

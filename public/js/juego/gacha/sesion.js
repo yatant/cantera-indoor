@@ -3,7 +3,8 @@
 // (pestaña «Guardado y sync», reglas 4 a 10). Las decisiones están en reglas.js (decidirSync).
 import * as almacen from './almacen.js';
 import { crearServidor } from './servidor.js';
-import { decidirSync, poderJugador } from './reglas.js';
+import { decidirSync, poderJugador, normalizarUsuario, diaDe } from './reglas.js';
+import { aplicarSobre } from './economia.js';
 
 // pendiente = hay un evento importante por subir; sucio = hay cambios en el teléfono que la nube no tiene
 const LOCALES = ['usuario', 'token', 'llave', 'pendiente', 'sucio', 'rechazo'];
@@ -26,7 +27,7 @@ export function crearSesion(urlBase) {
     }
 
     async function guardarDeServidor(r, llave) {
-        usuario = { ...r.datos, version: r.version, ultimaSync: r.ultimaSync };
+        usuario = normalizarUsuario({ ...r.datos, version: r.version, ultimaSync: r.ultimaSync });
         await almacen.guardar('usuario', usuario);
         if (r.token) await almacen.guardar('token', r.token);
         if (llave) await almacen.guardar('llave', llave);
@@ -36,13 +37,17 @@ export function crearSesion(urlBase) {
     }
 
     return {
-        get usuario() { return usuario; },
+        get usuario() {
+            // Al cambiar de día se renuevan las misiones y los topes del día
+            if (usuario && usuario.diario?.fecha !== diaDe(Date.now())) usuario = normalizarUsuario(usuario);
+            return usuario;
+        },
         get catalogo() { return catalogo; },
         porId,
 
         /** Lee la cuenta de este teléfono (null si no hay). */
         async cargar() {
-            usuario = await almacen.leer('usuario');
+            usuario = normalizarUsuario(await almacen.leer('usuario'));
             catalogo = (await almacen.leer('catalogo')) || [];
             return usuario;
         },
@@ -95,6 +100,9 @@ export function crearSesion(urlBase) {
                     if (decision === 'esperar' && manual) await almacen.guardar('pendiente', true);
                     return { resultado: decision };
                 }
+                // Los sobres los lleva el Worker: antes de subir se copia su garantía y lo gastado
+                const est = await servidor.estadoSobres(await almacen.leer('token'));
+                if (est.ok) usuario = { ...usuario, gacha: { ...usuario.gacha, contadorGarantia: est.datos.contador, gastado: est.datos.gastado, gratisDia: est.datos.gratisDia } };
                 const subir = async () => {
                     const { version, ultimaSync, ...datos } = usuario;
                     return servidor.sync(await almacen.leer('token'), version + 1, datos);
@@ -140,6 +148,23 @@ export function crearSesion(urlBase) {
             const r = await servidor.usuario(await almacen.leer('token'));
             if (r.ok) await guardarDeServidor(r.datos);
             return r;
+        },
+
+        /**
+         * Abre un sobre en el Worker (fase 4: el sorteo y la garantía son del servidor). Regresa
+         * { ok, recibio: [{ id, rareza, cantidad }] } o el error del servidor.
+         */
+        async abrirSobre(tipo) {
+            let r = await servidor.abrirSobre(await almacen.leer('token'), tipo, usuario.recursos.diamantes || 0);
+            if (r.status === 401) {
+                const llave = await almacen.leer('llave');
+                const e = llave ? await servidor.entrar(llave, await dispositivo()) : null;
+                if (e?.ok) { await almacen.guardar('token', e.datos.token); r = await servidor.abrirSobre(e.datos.token, tipo, usuario.recursos.diamantes || 0); }
+            }
+            if (!r.ok) return r;
+            const a = aplicarSobre(usuario, catalogo, r.datos);
+            await this.guardarLocal(a.usuario, { evento: (r.datos.costo || 0) > 0 });
+            return { ok: true, recibio: a.recibio };
         },
 
         async cambiarLlave() {
