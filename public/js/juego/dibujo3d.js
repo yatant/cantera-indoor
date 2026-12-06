@@ -236,6 +236,7 @@ export function crearDibujo3d(canvas, T) {
     return {
         ...capa2d,
         ajustar,
+        pasto(colores = null) { capa2d.pasto(colores); estadio.pasto(colores); },
         calidad(c) {
             capa2d.calidad(c);
             const nueva = c !== 'baja';

@@ -61,10 +61,10 @@ export function posiciones(n, formacion = '2-1-2', eq = 0) {
  * Partido nuevo. `mios` y `rivales`: jugadores listos para el partido (el primero es el portero), como los
  * arma jugadorParaPartido. Regresa el estado (se cambia en el lugar con jugar / elegirDefensa).
  */
-export function crearPartidoTurnos({ mios, rivales, formacion = '2-1-2', semilla = 1, energiaInicial = ENERGIA.inicial, nivelCuenta = 40, posesiones = TURNOS.posesiones, nivel = 3, ventaja = [1, 1] }) {
+export function crearPartidoTurnos({ mios, rivales, formacion = '2-1-2', semilla = 1, energiaInicial = ENERGIA.inicial, nivelCuenta = 40, posesiones = TURNOS.posesiones, nivel = 3, ventaja = [1, 1], formacionRival = '2-1-2' }) {
     const rnd = azarTurnos(semilla);
     const armar = (lista, eq) => {
-        const lugares = posiciones(lista.length, eq === 0 ? formacion : '2-1-2', eq);
+        const lugares = posiciones(lista.length, eq === 0 ? formacion : formacionRival, eq);
         return lista.map((s, i) => ({
             i, eq, id: s.id, nombre: s.nombre, s, portero: i === 0, ...lugares[i],
             estilo: s.estilo || estiloDe(s), cb: { ...(s.combate || statsCombate(s)) },

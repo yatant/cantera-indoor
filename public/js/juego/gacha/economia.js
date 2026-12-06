@@ -499,7 +499,7 @@ export function cobrarMision(u, id) {
 }
 
 /** Tope de monedas ganadas por día (igual a LIMITES_DIA.monedas de reglas.js, que revisa el Worker). */
-export const TOPE_MONEDAS_DIA = 50000;
+export const TOPE_MONEDAS_DIA = 150000;
 
 /**
  * Suma premios (recursos y 'alma') a la cuenta. Las monedas cuentan para el tope del día (diario.monedas)

@@ -1592,3 +1592,84 @@ test('simular resultado: juega el partido entero y saca un ganador (también por
     for (let s = 1; s <= 40; s++) if (simTurnos({ mios: rs[4].jugadores, rivales: rs[0].jugadores, semilla: s }).resultado.ganador === 0) fuerte++;
     assert.ok(fuerte >= 24, `ganó ${fuerte} de 40`);
 });
+
+// ---------------- Energía de juego y canchas
+
+import { ENERGIA_JUEGO, MS_ENERGIA, energiaJuego, gastarEnergia as gastarJuego, motivoEnergia, comprarEnergia, motivoCompraEnergia, motivoEnergiaSync } from '../public/js/juego/gacha/energia.js';
+import { premiosPartido as premiosP } from '../public/js/juego/gacha/reglas.js';
+import { CANCHAS, FORMACIONES_7, formacionDe } from '../public/js/juego/cancha.js';
+
+test('energía: empieza llena, historia 1 y Copa 3, se recupera 1 cada 20 min hasta 30', () => {
+    assert.equal(MS_ENERGIA, 20 * 60 * 1000);
+    const t0 = new Date(2026, 11, 6, 10).getTime();
+    let u = { recursos: { diamantes: 0 } };
+    assert.equal(energiaJuego(u, t0).valor, 30);
+    u = gastarJuego(u, ENERGIA_JUEGO.costo.copa, t0);
+    u = gastarJuego(u, ENERGIA_JUEGO.costo.historia, t0);
+    assert.equal(energiaJuego(u, t0).valor, 26);
+    assert.equal(energiaJuego(u, t0 + MS_ENERGIA - 1).valor, 26);
+    assert.equal(energiaJuego(u, t0 + MS_ENERGIA).valor, 27);
+    assert.equal(energiaJuego(u, t0 + 100 * MS_ENERGIA).valor, 30);
+    u = gastarJuego(u, 26, t0);
+    assert.equal(energiaJuego(u, t0).valor, 0);
+    assert.match(motivoEnergia(u, 1, t0), /Falta energía/);
+    assert.equal(motivoEnergia(u, 1, t0 + MS_ENERGIA), '');
+});
+
+test('energía: se compra +10 por 100 diamantes, máximo 50 por día', () => {
+    const t0 = new Date(2026, 11, 6, 10).getTime();
+    let u = { recursos: { diamantes: 1000 } };
+    for (let i = 0; i < 5; i++) { assert.equal(motivoCompraEnergia(u, t0), ''); u = comprarEnergia(u, t0); }
+    assert.equal(energiaJuego(u, t0).valor, 80);
+    assert.equal(u.recursos.diamantes, 500);
+    assert.match(motivoCompraEnergia(u, t0), /máximo por día/);
+    // Al otro día se puede otra vez
+    const manana = new Date(2026, 11, 7, 10).getTime();
+    assert.equal(motivoCompraEnergia(u, manana), '');
+    assert.equal(motivoCompraEnergia({ recursos: { diamantes: 50 } }, t0), 'Faltan diamantes');
+});
+
+test('energía: el Worker no acepta energía de más, compras de más ni relojes hacia atrás', () => {
+    const t0 = new Date(2026, 11, 6, 10).getTime();
+    const previo = gastarJuego({ recursos: { diamantes: 1000 } }, 10, t0);
+    const con = (e) => ({ progreso: { energiaJuego: { ...previo.progreso.energiaJuego, ...e } } });
+    assert.equal(motivoEnergiaSync(previo, gastarJuego(previo, 1, t0), t0), '');
+    assert.equal(motivoEnergiaSync(previo, comprarEnergia(previo, t0), t0), '');
+    assert.match(motivoEnergiaSync(previo, con({ valor: 25 }), t0), /Demasiada/);
+    assert.equal(motivoEnergiaSync(previo, con({ valor: 23 }), t0 + 3 * MS_ENERGIA), '');
+    assert.match(motivoEnergiaSync(previo, con({ valor: 99, compradas: 6 }), t0), /50 de energía por día/);
+    assert.match(motivoEnergiaSync(previo, con({ t: t0 - 1 }), t0), /reloj/);
+    assert.match(motivoEnergiaSync(comprarEnergia(previo, t0), con({ compradas: 0 }), t0), /no pueden bajar/);
+    assert.match(motivoEnergiaSync(previo, con({ valor: 1.5 }), t0), /inválida/);
+});
+
+test('Copa: da el triple de premios', () => {
+    const azar = () => 0.5;
+    const base = { gano: true, nivel: 3, golesFavor: 2, golesPor: { a: 1 }, equipoIds: ['a', 'b'], nivelCuenta: 60, azar };
+    const uno = premiosP(base), tres = premiosP({ ...base, multiplicador: 3 });
+    assert.equal(tres.monedas, uno.monedas * 3);
+    assert.equal(tres.xpCuenta, uno.xpCuenta * 3);
+    assert.equal(tres.xpJugadores.a, uno.xpJugadores.a * 3);
+});
+
+test('canchas: azul de 7, verde la de siempre y roja chica, con su pasto', () => {
+    assert.deepEqual(Object.keys(CANCHAS), ['azul', 'verde', 'roja']);
+    assert.equal(CANCHAS.azul.jugadores, 7);
+    assert.equal(CANCHAS.verde.jugadores, 6);
+    assert.equal(CANCHAS.roja.jugadores, 6);
+    assert.equal(CANCHAS.azul.medidas, CANCHA_NORMAL);
+    assert.equal(CANCHAS.roja.medidas, CANCHA_MITAD);
+    assert.equal(CANCHAS.verde.pasto, null);
+    assert.equal(FORMACIONES_7['2-2-2'].length, 7);
+    // El séptimo tiene lugar aunque la formación sea de 6
+    assert.ok(formacionDe({ formacion: ['2-1-2'] }, { eq: 0, slot: 6 }));
+    assert.deepEqual(formacionDe({ formacion: ['2-2-2'] }, { eq: 0, slot: 6 }), FORMACIONES_7['2-2-2'][6]);
+    // Partidos de 7 vs 7: en vivo (simulado) y por turnos
+    const rs = armarR([], [], 5);
+    const siete = (l) => [...l, { ...l[3], id: `${l[3].id}_7` }];
+    const p = simularTiempoReal({ miEquipo: siete(rs[4].jugadores), rival: { ...rs[0], jugadores: siete(rs[0].jugadores) }, nivel: 1, semilla: 3, duracion: 30, gacha: null, cancha: CANCHA_NORMAL, formaciones: ['2-2-2', '2-2-2'] });
+    assert.equal(p.jugadores.length, 14);
+    assert.equal(p.fase, 'fin');
+    const r = simTurnos({ mios: siete(rs[4].jugadores), rivales: siete(rs[0].jugadores), formacion: '2-2-2', formacionRival: '2-2-2', semilla: 2 });
+    assert.ok(r.resultado.ganador === 0 || r.resultado.ganador === 1);
+});

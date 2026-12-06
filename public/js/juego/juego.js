@@ -33,7 +33,7 @@ import {
     UNIFORMES_PROPIOS, BALONES, CLAVE_PUNTOS_TOTALES, CLAVE_VESTIDOR, desbloqueado, elegido, siguienteDesbloqueo, uniformeRival,
 } from './vestidor.js';
 import { diaReto, textoDia, equiposDelDia, nivelReto } from './reto.js';
-import { usarCancha, CANCHA_NORMAL, FORMACIONES, NOMBRES_FORMACION, formacionRival, ANCHO as ANCHO_CANCHA, LARGO as LARGO_CANCHA, POSTE_IZQ, POSTE_DER, RADIO_AREA } from './cancha.js';
+import { usarCancha, CANCHA_NORMAL, CANCHAS, canchaDe, FORMACION_7, FORMACIONES, NOMBRES_FORMACION, formacionRival, ANCHO as ANCHO_CANCHA, LARGO as LARGO_CANCHA, POSTE_IZQ, POSTE_DER, RADIO_AREA } from './cancha.js';
 import { PASOS, CLAVE_PRACTICA, DURACION_PRACTICA, crearPractica, avanzarPractica } from './practica.js';
 import { compartirResultado, resumenTorneo, hastaDonde } from './compartir.js';
 import {
@@ -590,6 +590,7 @@ function pintarPrevia() {
     $('media-suya').textContent = rival.media;
     $('nombre-suyo').textContent = rival.nombre;
     pintarFormaciones(formacionRival(t.nivel));
+    pintarCanchas();
     $('previa-clima').innerHTML = textoClima(climaDe(semillaPartido(t)));
     // Juego gacha: «Simular resultado» (el torneo actual no lo tiene)
     const sim = $('btn-simular-partido');
@@ -597,6 +598,56 @@ function pintarPrevia() {
     sim.disabled = false;
     sim.innerHTML = '<i class="fa-solid fa-forward-fast"></i> Simular resultado';
 }
+
+// ---------------------------------------------------------------- Canchas del gacha (cancha.js → CANCHAS)
+
+/** Cancha elegida para el partido del gacha (azul, verde o roja); null en el torneo de siempre y en el duelo. */
+function canchaPartido(t = estado.torneo) {
+    if (!t?.gacha || t.gacha.duelo) return null;
+    estado.cancha = estado.cancha || leerLocal('copaGachaCancha') || 'verde';
+    return canchaDe(estado.cancha);
+}
+
+/** Copia de un jugador para completar los 7 (sin banca, o el rival). */
+function refuerzoDe(lista, nombre) {
+    const campo = lista.slice(1);
+    const base = campo.reduce((a, b) => ((b.media || 0) > (a.media || 0) ? b : a), campo[0] || lista[0]);
+    return { ...base, id: `${base.id}_7`, nombre, refuerzo7: true };
+}
+
+/**
+ * Equipos y formaciones según la cancha: en la azul juegan 7 (tu séptimo es el mejor de tu banca; el rival
+ * suma un refuerzo) con la formación 2-2-2; en la verde y la roja, los 6 de siempre.
+ */
+function equiposCancha(t, rival, formacion = estado.formacion || '2-1-2') {
+    const c = canchaPartido(t);
+    const base = { cancha: c, mios: t.equipo, suyos: rival.jugadores, formaciones: [formacion, null], rivalConJugadores: rival };
+    if (!c || c.jugadores !== 7 || t.equipo.length >= 7) return base;
+    const septimo = t.gacha.septimo ? { ...t.gacha.septimo } : refuerzoDe(t.equipo, 'Refuerzo');
+    const suyos = [...rival.jugadores, refuerzoDe(rival.jugadores, 'Refuerzo')];
+    return { cancha: c, mios: [...t.equipo, septimo], suyos, formaciones: [FORMACION_7, FORMACION_7], rivalConJugadores: { ...rival, jugadores: suyos } };
+}
+
+/** Chips para elegir la cancha (solo en el gacha; se recuerda en el teléfono). */
+function pintarCanchas() {
+    const c = canchaPartido();
+    $('canchas-gacha').hidden = !c;
+    if (!c) return;
+    $('canchas').innerHTML = Object.values(CANCHAS).map(k =>
+        `<button class="chip cancha-${k.id} ${k.id === c.id ? 'on' : ''}" data-cancha="${k.id}"><i class="fa-solid fa-square"></i> ${k.nombre} <small>${k.detalle}</small></button>`).join('');
+    const t = estado.torneo;
+    $('cancha-nota').textContent = c.jugadores === 7
+        ? `Juegan 7: ${t.gacha.septimo ? `${t.gacha.septimo.nombre} (de tu banca)` : 'un refuerzo (no tienes banca)'} entra con tu equipo; formación 2-2-2.`
+        : '';
+}
+$('canchas').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-cancha]');
+    if (!b) return;
+    estado.cancha = b.dataset.cancha;
+    escribirLocal('copaGachaCancha', estado.cancha);
+    sonar('boton');
+    pintarCanchas();
+});
 
 /** Chips para elegir la formación de tu equipo (se recuerda en el teléfono). */
 function pintarFormaciones(deRival) {
@@ -645,17 +696,19 @@ $('btn-simular-partido').addEventListener('click', () => {
     // Un cuadro para que se vea «Simulando…» antes del cálculo
     setTimeout(() => {
         let partido, penales = null;
+        const k = equiposCancha(t, rival);
         if (t.gacha.unico) {
             partido = simularTurnos({
-                mios: t.equipo, rivales: rival.jugadores, formacion: estado.formacion || '2-1-2', semilla,
+                mios: k.mios, rivales: k.suyos, formacion: k.formaciones[0], formacionRival: k.formaciones[1] || '2-1-2', semilla,
                 energiaInicial: t.gacha.energiaInicial, nivelCuenta: t.gacha.nivelCuenta, nivel: t.nivel, ventaja: rival.ventaja || [1, 1],
             });
         } else {
             partido = simularTiempoReal({
-                miEquipo: t.equipo, rival, nivel: t.nivel, semilla, duracion: DURACION_PRUEBA, clima: climaDe(semilla),
-                formaciones: [estado.formacion || '2-1-2'], gacha: null,
+                miEquipo: k.mios, rival: k.rivalConJugadores, nivel: t.nivel, semilla, duracion: DURACION_PRUEBA, clima: climaDe(semilla),
+                formaciones: k.formaciones.filter(Boolean), gacha: null, cancha: k.cancha?.medidas || null,
             }, (e, p) => registrarEvento(estado.resumenPartido, e, p));
-            if (partido.resultado.empate) penales = simularPenales(partido.rnd, t.equipo, rival.jugadores);
+            usarCancha(CANCHA_NORMAL);
+            if (partido.resultado.empate) penales = simularPenales(partido.rnd, k.mios, k.suyos);
         }
         guardarTorneo(t, t.nivel, { tiempo: 999, goles: partido.goles });
         setTimeout(() => {
@@ -691,11 +744,12 @@ function jugarPartido() {
     if (t.gacha?.unico && !t.gacha.duelo) return jugarTurnosGacha(t, rival);
     ir('partido');
     estado.resumenPartido = nuevoResumen();
+    const k = equiposCancha(t, rival);   // Copa del gacha: cancha azul (7), verde o roja
     estado.partida = iniciarPartida({
-        controles, miEquipo: t.equipo, rival, nivel: t.nivel, semilla: semillaPartido(t), duracion: DURACION_PRUEBA,
-        clima: climaDe(semillaPartido(t)), gacha: null,
+        controles, miEquipo: k.mios, rival: k.rivalConJugadores, nivel: t.nivel, semilla: semillaPartido(t), duracion: DURACION_PRUEBA,
+        clima: climaDe(semillaPartido(t)), gacha: null, cancha: k.cancha?.medidas || null, pasto: k.cancha?.pasto || null,
         nombreRival: rival.nombre, uniformes: uniformesContra(t.nivel), estiloBalon: balonMio(),
-        formaciones: [estado.formacion || '2-1-2'],
+        formaciones: k.formaciones.filter(Boolean),
         alEvento: (e, partido) => registrarEvento(estado.resumenPartido, e, partido),
         alTerminar: (partido) => {
             clearInterval(avance);
@@ -721,8 +775,10 @@ function jugarTurnosGacha(t, rival) {
     ir('partido');
     estado.resumenPartido = nuevoResumen();
     const semilla = semillaPartido(t);
+    const k = equiposCancha(t, rival);   // cancha azul (7), verde o roja
     estado.partida = iniciarPartidoTurnos({
-        esc, mios: t.equipo, rival, formacion: estado.formacion || '2-1-2', semilla,
+        esc, mios: k.mios, rival: k.rivalConJugadores, formacion: k.formaciones[0], formacionRival: k.formaciones[1] || '2-1-2', semilla,
+        cancha: k.cancha?.medidas || null, pasto: k.cancha?.pasto || null,
         energiaInicial: t.gacha.energiaInicial, nivelCuenta: t.gacha.nivelCuenta, nivel: t.nivel,
         uniformes: uniformesContra(t.nivel), estiloBalon: balonMio(), clima: climaDe(semilla),
         ventaja: rival.ventaja || [1, 1],   // modo historia: ventaja por poder (historia.js → ventajaPoder)
@@ -865,7 +921,7 @@ function cerrarPartido(partido, ganoPenales) {
         // Juego gacha: nada va a Firestore ni toca el torneo guardado; XP y monedas se guardan en la cuenta
         p.premiosGacha = t.gacha.alPartido({
             gano: p.gano, nivel: t.nivel, golesFavor: gf, golesContra: gc, golesPor: partido.golesPor || {},
-            campeon: !t.gacha.unico && p.gano && t.nivel === NIVELES, jugadas: partido.gacha?.usadas?.[0] || 0,
+            campeon: !t.gacha.unico && p.gano && t.nivel === NIVELES, jugadas: partido.gacha?.usadas?.[0] || 0, copa: !t.gacha.unico,
             lesionados: (partido.gacha?.lesiones || []).filter(l => l.eq === 0).map(l => l.id),
         });
     } else {
@@ -1665,7 +1721,7 @@ function terminarRed(partido, aviso = '') {
 // `torneo.gacha`: tu equipo sale de tu cuenta, los rivales del catálogo guardado en el teléfono, y no se
 // escribe nada en Firestore (ni elecciones, ni goles, ni top 10) ni se toca el torneo guardado.
 
-function empezarCopaGacha({ equipo, formacion, energiaInicial = 3, nivelCuenta = 1, catalogo, alPartido, alTerminar, alFormacion }) {
+function empezarCopaGacha({ equipo, septimo = null, formacion, energiaInicial = 3, nivelCuenta = 1, catalogo, alPartido, alTerminar, alFormacion }) {
     activarSonido();
     const semilla = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
     const ids = equipo.map(j => j.id);
@@ -1673,7 +1729,7 @@ function empezarCopaGacha({ equipo, formacion, energiaInicial = 3, nivelCuenta =
     estado.torneo = {
         equipo, semilla, nivel: 1, partidos: [],
         rivales: armarRivales(catalogo, ids, semilla),
-        gacha: { alPartido, alTerminar, alFormacion, energiaInicial, nivelCuenta },
+        gacha: { alPartido, alTerminar, alFormacion, energiaInicial, nivelCuenta, septimo },
     };
     antesDelPartido();
 }
@@ -1682,14 +1738,14 @@ function empezarCopaGacha({ equipo, formacion, energiaInicial = 3, nivelCuenta =
  * Un solo partido del gacha (torre, reto diario): `rival` = { nombre, lema, jugadores, media }, `nivel` =
  * inteligencia 1..5 y `titulo` lo que se ve en la previa. Al terminar llama alTerminar({ campeon: ganó }).
  */
-function empezarPartidoGacha({ equipo, formacion, energiaInicial = 3, nivelCuenta = 1, rival, nivel, titulo, alPartido, alTerminar, alFormacion }) {
+function empezarPartidoGacha({ equipo, septimo = null, formacion, energiaInicial = 3, nivelCuenta = 1, rival, nivel, titulo, alPartido, alTerminar, alFormacion }) {
     activarSonido();
     const semilla = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
     estado.formacion = formacion;
     const rivales = Array.from({ length: NIVELES }, () => rival);
     estado.torneo = {
         equipo, semilla, nivel: Math.max(1, Math.min(NIVELES, nivel)), partidos: [], rivales,
-        gacha: { alPartido, alTerminar, alFormacion, energiaInicial, nivelCuenta, unico: true, titulo },
+        gacha: { alPartido, alTerminar, alFormacion, energiaInicial, nivelCuenta, unico: true, titulo, septimo },
     };
     irAPrevia();
 }

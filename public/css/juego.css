@@ -782,6 +782,10 @@ li.gacha-lesion span, li.gacha-lesion b { color: #fca5a5; }
   .gh-figura { height: clamp(70px, 14vh, 130px); }
   .gh-top { flex-wrap: wrap; }
   .gh-recursos { margin-left: 0; width: 100%; justify-content: flex-end; }
+  .gh-recursos { gap: 5px; flex-wrap: wrap; row-gap: 6px; }
+  .gh-recursos > .ccg-pildora { flex: 0 0 auto; padding-right: 9px; font-size: .85rem; }
+  .gh-energia .gh-energia-mas { display: none; }
+  .gh-energia small { font-size: .62rem; }
   .gh-perfil { flex: 1; }
   .gh-lado { flex-direction: row; justify-content: space-around; overflow: visible; }
   .gh-lado .gh-op { width: auto; }
@@ -855,3 +859,17 @@ li.gacha-lesion span, li.gacha-lesion b { color: #fca5a5; }
 .pases-turnos .jugada-gacha { border-color: rgba(147, 197, 253, .8); background: rgba(29, 78, 216, .88); }
 .pases-turnos .jugada-gacha b::before { content: '➜'; }
 @media (max-height: 420px) { #p-partido.modo-turnos .pases-turnos { bottom: calc(60px + env(safe-area-inset-bottom)); } }
+
+/* Energía de juego en el home del gacha (energia.js) */
+.gh-energia { font: inherit; color: #fff; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
+.gh-energia > .fa-bolt { color: #facc15; }
+.gh-energia small { font-size: .7rem; color: #cbd5e1; font-variant-numeric: tabular-nums; }
+.gh-energia small:empty { display: none; }
+.gh-energia .gh-energia-mas { font-size: .65rem; background: #16a34a; border-radius: 50%; padding: 3px; color: #fff; }
+.gh-energia.poca b { color: #fca5a5; }
+
+/* Canchas del gacha en la previa (juego.js → pintarCanchas) */
+#canchas .chip i { margin-right: 2px; }
+#canchas .cancha-azul i { color: #3b82f6; }
+#canchas .cancha-verde i { color: #22c55e; }
+#canchas .cancha-roja i { color: #ef4444; }

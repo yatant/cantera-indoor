@@ -32,6 +32,7 @@ export function crearEstadio(T, escena, modelos, calidadAlta) {
     const texCancha = new T.CanvasTexture(lienzo);
     texCancha.colorSpace = T.SRGBColorSpace;
     let climaPintado = null;
+    let pastoPropio = null;   // canchas azul y roja del gacha (cancha.js → CANCHAS)
 
     /** Pinta el pasto, las franjas, las líneas y el logo para el clima dado. */
     function pintarCancha(clima) {
@@ -41,9 +42,10 @@ export function crearEstadio(T, escena, modelos, calidadAlta) {
         const W = lienzo.width, H = lienzo.height, m = PX_METRO;
         // En la textura: u (horizontal) = LARGO - y + ORILLA (como se ve en pantalla), v = x
         const U = (y) => (LARGO - y + ORILLA) * m, V = (x) => x * m;
-        t.fillStyle = pal.pasto[0]; t.fillRect(0, 0, W, H);
+        const colorPasto = pastoPropio || pal.pasto;
+        t.fillStyle = colorPasto[0]; t.fillRect(0, 0, W, H);
         for (let i = 0; i < 12; i += 2) {
-            t.fillStyle = pal.pasto[1];
+            t.fillStyle = colorPasto[1];
             const y0 = i * LARGO / 12, y1 = (i + 1) * LARGO / 12;
             t.fillRect(U(y1), 0, U(y0) - U(y1), H);
         }
@@ -434,6 +436,13 @@ export function crearEstadio(T, escena, modelos, calidadAlta) {
         }
     }
 
+    /** Colores propios del pasto (canchas azul y roja del gacha); null = los del clima. */
+    function pasto(colores = null) {
+        if (String(colores) === String(pastoPropio)) return;
+        pastoPropio = colores;
+        if (climaPintado) pintarCancha(climaPintado);
+    }
+
     /** Ajusta cielo, luces, pasto y clima. */
     let climaActual = null;
     function clima(c, alta) {
@@ -490,5 +499,5 @@ export function crearEstadio(T, escena, modelos, calidadAlta) {
         luz.position.x = centroX + off;
     }
 
-    return { clima, calidad, actualizar, luz };
+    return { clima, calidad, actualizar, luz, pasto };
 }

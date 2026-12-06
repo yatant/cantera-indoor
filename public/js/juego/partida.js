@@ -116,8 +116,10 @@ export function iniciarPartida({
     controles, miEquipo, rival, nivel, semilla, duracion, nombreRival, alTerminar, alEvento = null, difRival = null,
     controles2 = null, dosJugadores = false, uniformes: uniformesDados = null, estiloBalon = null, formaciones = [],
     nombreMio = 'Tú', vista = null, alCuadro = null, sinRepeticion = false, clima = 'despejado', gacha = null,
+    cancha = null, pasto = null,
 }) {
-    const partido = crearPartido({ miEquipo, rival, nivel, semilla, duracion, difRival, formaciones, dosJugadores, clima, gacha });
+    // `cancha` (medidas) y `pasto` (colores): canchas azul, verde y roja del juego gacha (cancha.js → CANCHAS)
+    const partido = crearPartido({ miEquipo, rival, nivel, semilla, duracion, difRival, formaciones, dosJugadores, clima, gacha, cancha });
     const canvas = $('cancha');
     const uniformes = uniformesDados || [UNIFORMES[0], UNIFORMES[Math.max(1, nivel)]];
     const cuadros = [];
@@ -129,6 +131,7 @@ export function iniciarPartida({
         dibujo = nuevoDibujo(canvas);
         dibujo.camara(camara);
         dibujo.estiloBalon(estiloBalon);
+        dibujo.pasto?.(pasto);
         if (calidadBaja) dibujo.calidad('baja');
         dibujo.ajustar();
         dibujo.centrar(partido);

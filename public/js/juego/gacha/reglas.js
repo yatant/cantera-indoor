@@ -7,6 +7,7 @@ import { curvaMotor, statsCombate } from './combate.js';
 import { TOPES_SOCIALES } from './social.js';
 import { HISTORIA } from './historia.js';
 import { MVP, esIdMvp } from './mvp.js';
+import { motivoEnergiaSync, energiaJuego, ENERGIA_JUEGO } from './energia.js';
 import {
     nivelMaximoJugador, desbloqueado, PUERTAS_CATEGORIA, ORDEN_CATEGORIAS, kitJugador, dentroDeBase, baseDe,
     bonoEstrellas, ESTRELLAS_MAX,
@@ -244,13 +245,13 @@ export const PREMIOS = {
     fragmentos: { victoria: 4, campeon: 10 },
 };
 /** Topes por día que revisa el Worker (pestaña Esquema usuario). */
-export const LIMITES_DIA = { monedas: 50000, diamantes: 500, nivelesCuenta: 5 };
+export const LIMITES_DIA = { monedas: 150000, diamantes: 500, nivelesCuenta: 5 };
 
 /**
  * Premios de un partido de la Copa: { xpCuenta, monedas, xpJugadores: { id: xp } }.
  * `nivel` = ronda 1..5 (las monedas suben ×0.25 por ronda); `golesPor` = { idJugador: goles }.
  */
-export function premiosPartido({ gano, nivel, golesFavor = 0, golesPor = {}, equipoIds = [], campeon = false, azar = Math.random, nivelCuenta = 1 }) {
+export function premiosPartido({ gano, nivel, golesFavor = 0, golesPor = {}, equipoIds = [], campeon = false, azar = Math.random, nivelCuenta = 1, multiplicador = 1 }) {
     const r = gano ? 'victoria' : 'derrota';
     // Fase 3: fragmentos (desde el nivel 2) para un jugador al azar de tu equipo: 4 por victoria, +10 de campeón
     const fragmentos = {};
@@ -263,7 +264,11 @@ export function premiosPartido({ gano, nivel, golesFavor = 0, golesPor = {}, equ
     const ronda = 1 + 0.25 * (Math.max(1, Math.min(5, nivel)) - 1);
     const monedas = Math.round((PREMIOS.monedas[r] + PREMIOS.monedas.porGol * entero(golesFavor)) * ronda) + (campeon ? PREMIOS.monedas.campeon : 0);
     const xpJugadores = Object.fromEntries(equipoIds.map(id => [id, PREMIOS.xpJugador[r] + PREMIOS.xpJugador.porGol * entero(golesPor[id])]));
-    return { xpCuenta, monedas, xpJugadores, fragmentos };
+    // La Copa (gasta 3 de energía) da el triple: `multiplicador` = 3 (energia.js → ENERGIA_JUEGO.premioCopa)
+    const m = Math.max(1, Math.floor(multiplicador) || 1);
+    if (m === 1) return { xpCuenta, monedas, xpJugadores, fragmentos };
+    const por = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v * m]));
+    return { xpCuenta: xpCuenta * m, monedas: monedas * m, xpJugadores: por(xpJugadores), fragmentos: por(fragmentos) };
 }
 
 /**
@@ -376,7 +381,11 @@ export function validarSync(previo, nuevo, { ahora, referencia, sobres = null, c
         if (gastado !== entero(sobres.gastado)) return mal('Los diamantes gastados no cuadran con los sobres');
         if (entero(nuevo.gacha?.contadorGarantia) !== entero(sobres.contador)) return mal('La garantía de sobres no cuadra');
     } else if (gastado < gastadoAntes) return mal('Los diamantes gastados no pueden bajar');
-    if (rec.diamantes - entero(previo.recursos?.diamantes) - regalo.diamantes - deAdmin('diamantes') - deDiario('diamantes') + (gastado - gastadoAntes) > LIMITES_DIA.diamantes * dias) return mal('Demasiados diamantes ganados');
+    // Energía de juego (energia.js): lo que recuperó sola más lo que compró; cada compra son 100 diamantes
+    const malEnergia = motivoEnergiaSync(previo, nuevo, ahora, dias);
+    if (malEnergia) return mal(malEnergia);
+    const comprasEnergia = Math.max(0, entero(nuevo.progreso?.energiaJuego?.compradas) - energiaJuego(previo, ahora).compradas);
+    if (rec.diamantes - entero(previo.recursos?.diamantes) - regalo.diamantes - deAdmin('diamantes') - deDiario('diamantes') + (gastado - gastadoAntes) + comprasEnergia * ENERGIA_JUEGO.compra.diamantes > LIMITES_DIA.diamantes * dias) return mal('Demasiados diamantes ganados');
     for (const [r, tope] of Object.entries(TOPES_RECURSOS_DIA)) {
         if (rec[r] - entero(previo.recursos?.[r]) - deAdmin(r) > tope * dias) return mal(`Demasiados ${r} ganados`);
     }

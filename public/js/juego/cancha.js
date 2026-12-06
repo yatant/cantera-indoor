@@ -62,11 +62,40 @@ export const NOMBRES_FORMACION = {
 /** La de siempre (2-1-2). */
 export const FORMACION = FORMACIONES['2-1-2'];
 
+/**
+ * Formaciones de 7 (cancha azul del juego gacha): 0 portero, 1 y 2 defensas, 3 medio, 4 y 5 delanteros
+ * y 6 el séptimo (otro medio adelantado; la IA lo trata como delantero).
+ */
+export const FORMACIONES_7 = {
+    '2-2-2': [
+        { x: 0.5, y: 0.03 },
+        { x: 0.27, y: 0.19 }, { x: 0.73, y: 0.19 },
+        { x: 0.3, y: 0.36 },
+        { x: 0.3, y: 0.56 }, { x: 0.7, y: 0.56 },
+        { x: 0.7, y: 0.36 },
+    ],
+};
+export const FORMACION_7 = '2-2-2';
+
+/**
+ * Canchas del juego gacha (se eligen antes del partido): azul de 7 jugadores, verde (la de siempre) y
+ * roja, de 6 en la cancha chica. `pasto` = colores de las franjas (null = los del clima).
+ */
+export const CANCHAS = Object.freeze({
+    azul: Object.freeze({ id: 'azul', nombre: 'Azul', jugadores: 7, medidas: CANCHA_NORMAL, pasto: ['#1d4f91', '#245ca8'], detalle: '7 vs 7' }),
+    verde: Object.freeze({ id: 'verde', nombre: 'Verde', jugadores: 6, medidas: CANCHA_NORMAL, pasto: null, detalle: '6 vs 6, la de siempre' }),
+    roja: Object.freeze({ id: 'roja', nombre: 'Roja', jugadores: 6, medidas: CANCHA_MITAD, pasto: ['#9b2c2c', '#b23535'], detalle: '6 vs 6 en cancha chica' }),
+});
+export const canchaDe = (id) => CANCHAS[id] || CANCHAS.verde;
+
 /** Formación del rival según el nivel (fija para que cada rival tenga su estilo). */
 export const formacionRival = (nivel) => ['2-1-2', '2-1-2', '3-1-1', '1-3-1', '1-2-2', '2-1-2'][Math.max(0, Math.min(5, nivel || 0))];
 
 /** Lugar en la formación de un jugador dentro de un partido. */
-export const formacionDe = (partido, j) => (FORMACIONES[partido.formacion?.[j.eq]] || FORMACION)[j.slot];
+export const formacionDe = (partido, j) => {
+    const f = partido.formacion?.[j.eq];
+    return (FORMACIONES[f] || FORMACIONES_7[f] || FORMACION)[j.slot] || (FORMACIONES_7[FORMACION_7][j.slot]) || FORMACION[Math.min(j.slot, 5)];
+};
 
 /** Hacia dónde ataca cada equipo en y (-1 = arriba). */
 export const sentido = (eq) => (eq === 0 ? -1 : 1);

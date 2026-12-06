@@ -24,6 +24,7 @@ import { historiaGanada, HISTORIA } from './historia.js';
 import { ayudaPendiente, usarAyuda } from './social.js';
 import { ordenarConPortero, mediaEquipo } from '../estadisticas.js';
 import { textoRegalo, regaloDiarioPendiente, cobrarRegaloDiario, REGALO_DIARIO } from './regalos.js';
+import { ENERGIA_JUEGO, energiaJuego, textoSiguiente, motivoEnergia, gastarEnergia, motivoCompraEnergia, comprarEnergia } from './energia.js';
 
 /**
  * `ctx`: { $, esc, fmt, ir, sonar, toast, corto, mediaDe, base: () => { jugadores, crudos } (lo que el juego
@@ -206,6 +207,17 @@ export function crearGacha(ctx) {
      * Fase 5: si pidió ayuda de un amigo, el prestado entra por el jugador de campo más débil y la ayuda
      * se gasta en este partido (o Copa).
      */
+    /**
+     * Séptimo jugador para la cancha azul (7 vs 7): el mejor de tu banca que no esté lesionado. null si no
+     * tienes banca (entonces juega un refuerzo, juego.js → equiposCancha).
+     */
+    function septimoJugador(equipo) {
+        const u = sesion.usuario, m = sesion.porId(), usados = new Set([...(u.alineacion || []), ...equipo.map(j => j.id)]);
+        const banca = Object.keys(u.jugadores || {}).filter(id => !usados.has(id) && m.has(id));
+        const lista = banca.map(id => equipoPartido([id])[0]).filter(Boolean).sort((a, b) => (b.lesionado ? 0 : 1) - (a.lesionado ? 0 : 1) || b.media - a.media);
+        return lista[0] || null;
+    }
+
     function equipoConAyuda() {
         const equipo = equipoPartido();
         const u = sesion.usuario, ayuda = ayudaPendiente(u, diaDe(Date.now()));
@@ -263,6 +275,7 @@ export function crearGacha(ctx) {
         // atrás: 2 · portero · 3 ; adelante: 4 · 5 · 6
         $('gacha-equipo').innerHTML = `<div class="gh-fila atras">${[fichas[1], fichas[0], fichas[2]].join('')}</div><div class="gh-fila adelante">${fichas.slice(3).join('')}</div>`;
         $('gacha-poder').textContent = fmt(poder);
+        pintarEnergia();
         pintarNube();
     }
 
@@ -392,8 +405,9 @@ export function crearGacha(ctx) {
     function unPartido({ rival, nivel, titulo, alTerminar, equipo = null }) {
         const u = sesion.usuario;
         const mia = copa = nuevaCopa();
+        const listo = equipo || equipoConAyuda();
         ctx.empezarPartido({
-            equipo: equipo || equipoConAyuda(), formacion: u.formacion, energiaInicial: u.energiaInicial || 3, nivelCuenta: u.nivelCuenta,
+            equipo: listo, septimo: septimoJugador(listo), formacion: u.formacion, energiaInicial: u.energiaInicial || 3, nivelCuenta: u.nivelCuenta,
             rival, nivel, titulo,
             alFormacion: (f) => { sesion.guardarLocal({ ...sesion.usuario, formacion: f }); },
             alPartido,
@@ -521,12 +535,51 @@ export function crearGacha(ctx) {
 
     // ------------------------------------------------------------ Copa
 
-    function jugarCopa() {
+    // ------------------------------------------------------------ Energía de juego (energia.js)
+
+    /** Píldora del home: energía, reloj del siguiente punto y + para comprar. */
+    function pintarEnergia() {
+        const u = sesion.usuario;
+        if (!u || !$('gacha-energia')) return;
+        const e = energiaJuego(u, Date.now());
+        $('gacha-energia').textContent = `${e.valor}/${ENERGIA_JUEGO.maxima}`;
+        $('gacha-energia-reloj').textContent = e.siguiente ? textoSiguiente(e.siguiente) : '';
+        $('gacha-energia-caja').classList.toggle('poca', e.valor < ENERGIA_JUEGO.costo.copa);
+    }
+    setInterval(() => { if ($('p-gacha-menu')?.classList.contains('activa')) pintarEnergia(); }, 1000);
+
+    /** Compra +10 de energía por 100 diamantes (pregunta antes). Regresa true si compró. */
+    async function ofrecerEnergia(titulo = 'Comprar energía', extra = '') {
+        const { compra } = ENERGIA_JUEGO;
+        const motivo = motivoCompraEnergia(sesion.usuario, Date.now());
+        if (motivo) { toast(esc(motivo)); return false; }
+        if (!(await confirmar(titulo, `${extra}+${compra.da} de energía por ${compra.diamantes} diamantes (tienes ${fmt(sesion.usuario.recursos.diamantes || 0)}).\nHoy puedes comprar ${ENERGIA_JUEGO.compraDia - energiaJuego(sesion.usuario, Date.now()).hoy * compra.da} más (máximo ${ENERGIA_JUEGO.compraDia} por día).`, 'Comprar', 'Ahora no'))) return false;
+        await sesion.guardarLocal(comprarEnergia(sesion.usuario, Date.now()));
+        toast(`<i class="fa-solid fa-bolt"></i> +${compra.da} de energía`);
+        pintarEnergia();
+        return true;
+    }
+
+    /** Gasta `n` de energía antes de un partido; si no alcanza, ofrece comprar. Regresa true si se pudo. */
+    async function usarEnergia(n) {
+        let motivo = motivoEnergia(sesion.usuario, n, Date.now());
+        while (motivo) {
+            if (!(await ofrecerEnergia('Falta energía', `${motivo}.\n\n`))) return false;
+            motivo = motivoEnergia(sesion.usuario, n, Date.now());
+        }
+        await sesion.guardarLocal(gastarEnergia(sesion.usuario, n, Date.now()));
+        pintarEnergia();
+        return true;
+    }
+
+    async function jugarCopa() {
         sonar('boton');
+        if (!(await usarEnergia(ENERGIA_JUEGO.costo.copa))) return;
         const u = sesion.usuario;
         copa = nuevaCopa();
+        const listo = equipoConAyuda();
         ctx.empezarCopa({
-            equipo: equipoConAyuda(),
+            equipo: listo, septimo: septimoJugador(listo),
             formacion: u.formacion,
             energiaInicial: u.energiaInicial || 3,
             nivelCuenta: u.nivelCuenta,
@@ -543,9 +596,11 @@ export function crearGacha(ctx) {
      * Al terminar cada partido: XP, nivel, monedas y fragmentos; misiones del día y fichas del evento.
      * Todo se guarda en el teléfono. Regresa el HTML de los premios.
      */
-    function alPartido({ gano, nivel, golesFavor, golesContra, golesPor, campeon, jugadas = 0, lesionados = [] }) {
+    function alPartido({ gano, nivel, golesFavor, golesContra, golesPor, campeon, jugadas = 0, lesionados = [], copa: esCopa = false }) {
         const u = lesionados.length ? lesionar(sesion.usuario, lesionados, Date.now()) : sesion.usuario;
-        const premios = premiosPartido({ gano, nivel, golesFavor, golesPor, equipoIds: u.alineacion, campeon, nivelCuenta: u.nivelCuenta });
+        // La Copa gasta 3 de energía y da el triple de recursos
+        const mult = esCopa ? ENERGIA_JUEGO.premioCopa : 1;
+        const premios = premiosPartido({ gano, nivel, golesFavor, golesPor, equipoIds: u.alineacion, campeon, nivelCuenta: u.nivelCuenta, multiplicador: mult });
         const r = aplicarPremios(u, premios, Date.now());
         let n = avanzarMisiones(r.usuario, { jugar3: 1, ganar2: gano ? 1 : 0, goles5: golesFavor || 0, jugadas10: jugadas });
         // Fichas del evento de la semana (se reinician al cambiar de evento)
@@ -553,7 +608,7 @@ export function crearGacha(ctx) {
         if (desbloqueado(n.nivelCuenta, 'eventos')) {
             const e = eventoDe(Date.now());
             const base = n.progreso?.evento === e.clave ? n.recursos.fichasEvento || 0 : 0;
-            fichas = fichasPartido(e, { gano, golesFavor, golesContra, jugadas });
+            fichas = fichasPartido(e, { gano, golesFavor, golesContra, jugadas }) * mult;
             n = { ...n, recursos: { ...n.recursos, fichasEvento: base + fichas }, progreso: { ...n.progreso, evento: e.clave } };
         }
         sesion.guardarLocal(n, { evento: campeon });
@@ -644,6 +699,7 @@ export function crearGacha(ctx) {
         $('gacha-buscar').addEventListener('input', (e) => { eleccion.busqueda = e.target.value; pintarElegir(); });
         $('btn-gacha-confirmar').addEventListener('click', confirmarEquipo);
         $('btn-gacha-copa').addEventListener('click', jugarCopa);
+        $('gacha-energia-caja').addEventListener('click', () => { sonar('boton'); ofrecerEnergia(); });
         // Un solo escucha para todo el home: opciones (tarjetas, lado y dock) y fichas del escenario
         $('p-gacha-menu').addEventListener('click', (e) => {
             const op = e.target.closest('[data-gacha-seccion]');
@@ -709,7 +765,7 @@ export function crearGacha(ctx) {
     }) : null;
     // Iconos dibujados (diamante, moneda y energía) en la barra del menú
     if (disponible) document.querySelectorAll('.ccg-ico-lugar').forEach(e => { e.outerHTML = ICONOS[e.dataset.icono] || ''; });
-    if (disponible) crearHistoria({ esc, fmt, sonar, sesion, secciones, mediaDe: ctx.mediaDe, unPartido, finUnico, textoPremio, resultadoUltimo: () => copa?.ultimo || null });
+    if (disponible) crearHistoria({ esc, fmt, sonar, sesion, secciones, mediaDe: ctx.mediaDe, unPartido, finUnico, textoPremio, resultadoUltimo: () => copa?.ultimo || null, usarEnergia });
 
     if (disponible) conectar();
 

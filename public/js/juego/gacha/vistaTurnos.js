@@ -35,10 +35,11 @@ export function aCancha(t) {
  * siempre. `alTerminar(resultado)` recibe lo que pide cerrarPartido. Regresa lo mismo que
  * iniciarPartida (pausar, reanudar, detener…), así la pausa del juego funciona igual.
  */
-export function iniciarPartidoTurnos({ esc, mios, rival, formacion, semilla, energiaInicial, nivelCuenta, nivel, uniformes, estiloBalon = null, clima = 'despejado', ventaja = [1, 1], alTerminar }) {
-    const p = crearPartidoTurnos({ mios, rivales: rival.jugadores, formacion, semilla, energiaInicial, nivelCuenta, nivel, ventaja });
+export function iniciarPartidoTurnos({ esc, mios, rival, formacion, semilla, energiaInicial, nivelCuenta, nivel, uniformes, estiloBalon = null, clima = 'despejado', ventaja = [1, 1], cancha = null, pasto = null, formacionRival = '2-1-2', alTerminar }) {
+    // `cancha`/`pasto`: la cancha elegida en la previa (azul de 7, verde o roja; cancha.js → CANCHAS)
+    const p = crearPartidoTurnos({ mios, rivales: rival.jugadores, formacion, semilla, energiaInicial, nivelCuenta, nivel, ventaja, formacionRival });
     // Partido del motor solo para dibujar: no se corre; sus jugadores y su balón se ponen desde `p`
-    const vista = crearPartido({ miEquipo: mios, rival, nivel, semilla, duracion: 999, formaciones: [formacion], clima, gacha: { energiaInicial, nivelCuenta } });
+    const vista = crearPartido({ miEquipo: mios, rival, nivel, semilla, duracion: 999, formaciones: [formacion, formacionRival], clima, gacha: { energiaInicial, nivelCuenta }, cancha });
     vista.fase = 'juego';
     vista.humanos = [true, false];
     const n0 = mios.length;
@@ -67,6 +68,7 @@ export function iniciarPartidoTurnos({ esc, mios, rival, formacion, semilla, ene
         dibujo?.destruir?.();
         dibujo = nuevoDibujo(canvas);
         dibujo.completa(true);
+        dibujo.pasto?.(pasto);
         dibujo.estiloBalon(estiloBalon);
         if (configGraficos() === 'baja') dibujo.calidad('baja');
         dibujo.ajustar();

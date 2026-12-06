@@ -5,6 +5,7 @@ import {
     HISTORIA, CAPITULOS, nivelHistoria, historiaGanada, nivelAbierto, historiaHoy, estrellasNivel, totalEstrellas, motivoHistoria,
     resultadoHistoria, ventajaPoder,
 } from './historia.js';
+import { ENERGIA_JUEGO, energiaJuego } from './energia.js';
 import { ordenarConPortero, mediaEquipo } from '../estadisticas.js';
 
 /** `c`: { esc, fmt, sonar, sesion, secciones, mediaDe, unPartido({ ... }), finUnico(), textoPremio(dado) }. */
@@ -79,14 +80,17 @@ export function crearHistoria(c) {
             <p class="gacha-historia-poder ${claseVentaja(mio, h.poder)}"><i class="fa-solid fa-bolt"></i> Poder del rival <b>${fmt(h.poder)}</b> · el tuyo <b>${fmt(mio)}</b><small>${textoVentaja(mio, h.poder)}</small></p>
             <p class="nota">Categoría <b>${h.categoria}</b> nivel ${h.nivel} · inteligencia ${h.inteligencia}/5${h.n <= ganados ? ` · tus estrellas: ${estrellas(estrellasNivel(usr, h.n))}` : ''}</p>
             <p class="nota">Premio${h.n <= ganados ? ' (repetido)' : ''}: ${esc(c.textoPremio(premio))}</p>
-            ${boton('historia-jugar', `<i class="fa-solid fa-futbol"></i> Jugar nivel ${h.n}`, motivo, `data-id="${h.n}"`)}
+            ${boton('historia-jugar', `<i class="fa-solid fa-futbol"></i> Jugar nivel ${h.n} · <i class="fa-solid fa-bolt"></i> ${ENERGIA_JUEGO.costo.historia}`, motivo, `data-id="${h.n}"`)}
+            <p class="nota"><i class="fa-solid fa-bolt"></i> Energía: <b>${energiaJuego(usr, Date.now()).valor}/${ENERGIA_JUEGO.maxima}</b> (1 cada ${ENERGIA_JUEGO.minutos} min; si no alcanza, se compra con diamantes).</p>
           </div>
           <p class="nota"><i class="fa-solid fa-star"></i> 1 estrella al ganar, 2 ganando por 2 o más, 3 sin recibir gol. Niveles nuevos hoy: ${historiaHoy(usr, hoy())}/${HISTORIA.porDia}.</p>`;
         return { titulo: 'Modo historia', html };
     }
 
-    function jugar(n) {
+    async function jugar(n) {
         sonar('boton');
+        // Cada partido de la historia gasta 1 de energía (si no alcanza, se ofrece comprar)
+        if (!(await c.usarEnergia(ENERGIA_JUEGO.costo.historia))) return;
         const { h, rival } = rivalHistoria(n);
         c.unPartido({
             rival, nivel: h.inteligencia, titulo: `Historia · nivel ${n}`,

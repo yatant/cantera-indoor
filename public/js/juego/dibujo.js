@@ -122,7 +122,7 @@ export function crearDibujo(canvas, capa = null) {
         colorDestello: '255,255,255', aura: null, rayos: [], ondas: [], escarcha: 0, temblor: 0, flashes: [],
         acercar: 1, calidad: 'alta', meteoros: [], grietas: [], orientacion: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], trazo: [],
         balonEstilo: { base: '#ffffff', sombra: '#c9d2de', parches: ['#111111'] },
-        zoomCamara: 1, completa: false, clima: 'despejado', gotas: [], copos: [], salpicaduras: [], marcas: [],
+        zoomCamara: 1, completa: false, pasto: null, clima: 'despejado', gotas: [], copos: [], salpicaduras: [], marcas: [],
         arbitro: nuevoArbitro(), tGol: -9, textNieve: null,
     };
     const paleta = () => PALETAS[estado.clima] || PALETAS.despejado;
@@ -446,11 +446,12 @@ export function crearDibujo(canvas, capa = null) {
         // Pasto con franjas, textura y luz al centro
         const pasto = [[0, -3], [ANCHO, -3], [ANCHO, LARGO + 3], [0, LARGO + 3]];
         const pal = paleta();
-        poligono(g, pasto, pal.pasto[0]);
+        const colorPasto = estado.pasto || pal.pasto;   // canchas azul y roja del gacha (cancha.js → CANCHAS)
+        poligono(g, pasto, colorPasto[0]);
         const franjas = 12;
         for (let i = 0; i < franjas; i += 2) {
             const y0 = i * LARGO / franjas, y1 = (i + 1) * LARGO / franjas;
-            poligono(g, [[0, y0], [ANCHO, y0], [ANCHO, y1], [0, y1]], pal.pasto[1]);
+            poligono(g, [[0, y0], [ANCHO, y0], [ANCHO, y1], [0, y1]], colorPasto[1]);
         }
         if (alta()) {
             // Las franjas se ven más claras hacia la cámara (luz de frente)
@@ -1591,6 +1592,8 @@ export function crearDibujo(canvas, capa = null) {
         camara(c) { estado.zoomCamara = ZOOM_CAMARA[c] || 1; },
         /** Cámara fija que muestra la cancha completa (solo el partido por turnos del gacha). */
         completa(si = true) { estado.completa = !!si; },
+        /** Colores propios del pasto [franja, franja] (canchas del gacha); null = los del clima. */
+        pasto(colores = null) { estado.pasto = colores; },
         /** Racha de pases: onda dorada y chispas alrededor del balón. */
         racha(eq, balon) {
             estado.ondas.push({ x: balon.x, y: balon.y, t: 0.6, dura: 0.6, radio: 3.5, color: eq === 0 ? '#facc15' : '#f87171' });
