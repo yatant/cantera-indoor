@@ -258,7 +258,7 @@ export const PREMIOS = {
     fragmentos: { victoria: 4, campeon: 10 },
 };
 /** Topes por día que revisa el Worker (pestaña Esquema usuario). */
-export const LIMITES_DIA = { monedas: 150000, diamantes: 500, nivelesCuenta: 5 };
+export const LIMITES_DIA = { monedas: 150000, diamantes: 500, nivelesCuenta: 50 };
 
 /**
  * Premios de un partido de la Copa: { xpCuenta, monedas, xpJugadores: { id: xp } }.
@@ -299,7 +299,7 @@ export function aplicarPremios(usuario, premios, ahora) {
     if (monedas < premios.monedas) tope = true;
     u.recursos.monedas = entero(u.recursos.monedas) + monedas;
     u.diario.monedas = entero(u.diario.monedas) + monedas;
-    // XP de cuenta: no más de 5 niveles arriba del nivel con que empezó el día
+    // XP de cuenta: no más de 50 niveles arriba del nivel con que empezó el día
     const nivelTope = Math.min(NIVEL_CUENTA_MAXIMO, entero(u.diario.nivelInicio || u.nivelCuenta) + LIMITES_DIA.nivelesCuenta);
     const xpTope = nivelTope >= NIVEL_CUENTA_MAXIMO ? Infinity : XP_CUENTA[nivelTope + 1] - 1;
     const xpAntes = entero(u.xpCuenta);

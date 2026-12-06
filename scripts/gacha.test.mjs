@@ -139,14 +139,17 @@ test('aplicar premios: suben cuenta, monedas y jugadores; se respetan los topes 
     const lleno = aplicarPremios({ ...u, diario: { ...u.diario, monedas: LIMITES_DIA.monedas - 100 } }, { xpCuenta: 0, monedas: 400, xpJugadores: {} }, T0);
     assert.equal(lleno.real.monedas, 100);
     assert.ok(lleno.tope);
-    // Tope de 5 niveles de cuenta por día (desde el nivel con que empezó)
-    const mucho = aplicarPremios(u, { xpCuenta: 50000, monedas: 0, xpJugadores: {} }, T0);
-    assert.equal(mucho.usuario.nivelCuenta, 6);
-    assert.equal(mucho.usuario.xpCuenta, XP_CUENTA[7] - 1);
+    // Tope de 50 niveles de cuenta por día (desde el nivel con que empezó)
+    assert.equal(LIMITES_DIA.nivelesCuenta, 50);
+    const mucho = aplicarPremios(u, { xpCuenta: 1e9, monedas: 0, xpJugadores: {} }, T0);
+    assert.equal(mucho.usuario.nivelCuenta, 51);
+    assert.equal(mucho.usuario.xpCuenta, XP_CUENTA[52] - 1);
+    // Una cuenta nueva sí pasa del 6 el primer día
+    assert.equal(aplicarPremios(u, { xpCuenta: 25300, monedas: 0, xpJugadores: {} }, T0).usuario.nivelCuenta, 40);
     // Al otro día se reinician los topes
     const manana = aplicarPremios(mucho.usuario, { xpCuenta: 100, monedas: 10, xpJugadores: {} }, T0 + DIA_MS);
     assert.equal(manana.real.xpCuenta, 100);
-    assert.equal(manana.usuario.diario.nivelInicio, 6);
+    assert.equal(manana.usuario.diario.nivelInicio, 51);
 });
 
 // ---------------- Sincronización
@@ -182,7 +185,7 @@ test('validar sync: rechaza lo imposible', () => {
         [{ ...previo, recursos: { ...previo.recursos, monedas: 999999 } }, /monedas/],
         [{ ...previo, recursos: { ...previo.recursos, monedas: -1 } }, /monedas/],
         [{ ...previo, xpCuenta: 300 }, /no cuadra/],
-        [{ ...previo, xpCuenta: XP_CUENTA[20], nivelCuenta: 20 }, /demasiados niveles/],
+        [{ ...previo, xpCuenta: XP_CUENTA[60], nivelCuenta: 60 }, /demasiados niveles/],
         [{ ...previo, jugadores: { ...previo.jugadores, a: { ...previo.jugadores.a, nivel: 21 } } }, /arriba de su máximo/],
         [{ ...previo, jugadores: { ...previo.jugadores, a: { ...previo.jugadores.a, categoria: 'SS' } } }, /base C no llega a SS/],
         [{ ...previo, jugadores: { ...previo.jugadores, a: { ...previo.jugadores.a, categoria: 'B' } } }, /Ascenso antes de tiempo/],
