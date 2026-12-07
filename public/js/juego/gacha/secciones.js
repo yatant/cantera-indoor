@@ -21,6 +21,7 @@ import { ESTILOS, TALENTOS } from './catalogo.js';
 import { SUPER } from '../superpoderes.js';
 import { iconoRecurso, contar, lluvia, revelarSobre } from './visual.js';
 import { bustoJugador } from './avatar.js';
+import { chipCuenta, pildoraEnergia, pintarEnergiaEn } from './barra.js';
 import { MVP, PODERES_MVP, mvpActivo, fragmentosParaReclutar } from './mvp.js';
 
 const NOMBRE_RECURSO = {
@@ -47,12 +48,17 @@ export function crearSecciones(c) {
     const mvpCategoria = (ahora) => mvpActivo(sesion.mvps || [], ahora)?.mvp?.categoria || null;
     const base = (id) => sesion.porId().get(id) || c.refuerzo(id);
     const recurso = (k, n) => `<span class="gacha-rec">${iconoRecurso(k, NOMBRE_RECURSO[k]?.[0] || 'fa-circle')} ${fmt(n)} ${esc(NOMBRE_RECURSO[k]?.[1] || k)}</span>`;
-    // Barra de arriba de cada sección: píldoras que recuerdan el último valor para animar el cambio
+    // Barra superior global, versión compacta (barra.js): chip de la cuenta, energía, monedas y diamantes.
+    // Las píldoras recuerdan el último valor para animar el cambio.
     const vistos = {};
     function pintarBarra() {
+        const usr = u();
+        $('gacha-seccion-cuenta').innerHTML = chipCuenta(usr, esc);
         const caja = $('gacha-seccion-recursos');
-        caja.classList.add('ccg-barra-recursos');
-        caja.innerHTML = ['monedas', 'diamantes'].map(k => `<span class="ccg-pildora" title="${esc(NOMBRE_RECURSO[k][1])}">${iconoRecurso(k)}<b data-k="${k}" data-valor="${vistos[k] ?? (u().recursos[k] || 0)}">${fmt(vistos[k] ?? (u().recursos[k] || 0))}</b></span>`).join('');
+        const monedas = ['monedas', ...(desbloqueado(usr.nivelCuenta, 'diamantes') ? ['diamantes'] : [])];
+        caja.innerHTML = pildoraEnergia('gacha-seccion-energia') + monedas.map(k => `<span class="ccg-pildora" title="${esc(NOMBRE_RECURSO[k][1])}">${iconoRecurso(k)}<b data-k="${k}" data-valor="${vistos[k] ?? (usr.recursos[k] || 0)}">${fmt(vistos[k] ?? (usr.recursos[k] || 0))}</b></span>`).join('');
+        pintarEnergiaEn($('gacha-seccion-energia'), usr);
+        $('gacha-seccion-energia').addEventListener('click', async () => { sonar('boton'); if (await c.ofrecerEnergia?.()) pintarBarra(); });
         for (const b of caja.querySelectorAll('b[data-k]')) {
             const k = b.dataset.k, ahora = u().recursos[k] || 0;
             if (vistos[k] !== undefined && ahora > vistos[k]) lluvia(k, { x: innerWidth / 2, y: innerHeight * 0.55 }, b.parentElement, 6);

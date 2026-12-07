@@ -47,6 +47,7 @@
   <link rel="preload" href="/fonts/saira-italica.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/fuentes.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
+  <link rel="stylesheet" href="/css/juego-sistema.css">
   <link rel="stylesheet" href="/css/juego.css">
 </head>
 <body>
@@ -165,7 +166,7 @@
       </span>
     </button>
     <div class="gh-recursos ccg-barra-recursos">
-      <button class="ccg-pildora gh-energia" id="gacha-energia-caja" title="Energía de juego: historia 1, Copa 3. Toca para comprar con diamantes (máximo 50 por día)"><i class="fa-solid fa-bolt"></i><b id="gacha-energia">30/30</b><small id="gacha-energia-reloj"></small><i class="fa-solid fa-plus gh-energia-mas"></i></button>
+      <button class="ccg-pildora cc-energia" id="gacha-energia-caja" title="Energía de juego: historia 1, Copa 3. Toca para comprar con diamantes (máximo 50 por día)"><span class="ccg-ico-lugar" data-icono="rayo"></span><b id="gacha-energia">30/30</b><small id="gacha-energia-reloj"></small><span class="cc-mas" aria-hidden="true"><i class="fa-solid fa-plus"></i></span></button>
       <span class="ccg-pildora" id="gacha-monedas-caja" title="Monedas"><span class="ccg-ico-lugar" data-icono="monedas"></span><b id="gacha-monedas">0</b></span>
       <span class="ccg-pildora" id="gacha-diamantes-caja" title="Diamantes" hidden><span class="ccg-ico-lugar" data-icono="diamantes"></span><b id="gacha-diamantes">0</b></span>
     </div>
@@ -214,12 +215,13 @@
 <!-- =========================== GACHA: FIN DE LA COPA =========================== -->
 <!-- Juego gacha (fases 3 y 4): una sola pantalla para equipo, ficha, sobres, tiendas, misiones, taller, torre, reto y evento -->
 <section id="p-gacha-seccion" class="pantalla">
-  <header class="barra">
+  <header class="barra cc-barra">
     <button class="icono" id="btn-gacha-seccion-volver" aria-label="Volver"><i class="fa-solid fa-arrow-left"></i></button>
     <div class="barra-titulo" id="gacha-seccion-titulo"></div>
+    <span id="gacha-seccion-cuenta"></span>
+    <div class="ccg-barra-recursos" id="gacha-seccion-recursos"></div>
   </header>
   <div class="contenido gacha-seccion">
-    <div class="gacha-recursos" id="gacha-seccion-recursos"></div>
     <div id="gacha-seccion-cuerpo"></div>
   </div>
 </section>

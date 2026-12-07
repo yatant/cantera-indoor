@@ -3,24 +3,24 @@
    Estilo arcade oscuro con el rojo de la marca.
    ========================================================= */
 
+/* Los nombres de siempre apuntan a los tokens del sistema de diseño (juego-sistema.css) */
 :root {
-  --fondo: #0b0d12;
-  --panel: #151922;
-  --panel-2: #1e2430;
-  --borde: #2a3140;
-  --texto: #f5f5f4;
-  --texto-2: #b6bcc8;
-  --texto-3: #7b8394;
-  --rojo: #e23b3e;
-  --oro: #facc15;
-  --verde: #22c55e;
-  --display: 'Saira Condensed', 'Saira', sans-serif;
-  --font: 'Saira', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  color-scheme: dark;
+  --fondo: var(--cc-fondo-1);
+  --panel: var(--cc-sup-1);
+  --panel-2: var(--cc-sup-2);
+  --borde: var(--cc-borde);
+  --texto: var(--cc-texto-1);
+  --texto-2: var(--cc-texto-2);
+  --texto-3: var(--cc-texto-3);
+  --rojo: var(--cc-rojo);
+  --oro: var(--cc-oro);
+  --verde: var(--cc-verde);
+  --display: var(--t-titulo);
+  --font: var(--t-cuerpo);
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; height: 100%; background: var(--fondo); color: var(--texto); font-family: var(--font); overscroll-behavior: none; }
+html, body { margin: 0; height: 100%; overscroll-behavior: none; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 input { font: inherit; }
 [hidden] { display: none !important; }
@@ -29,15 +29,8 @@ input { font: inherit; }
 .pantalla.activa { display: flex; }
 
 /* ---------- Botones ---------- */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; padding: 0 20px; border-radius: 14px; background: var(--panel-2); border: 1px solid var(--borde); font-weight: 700; font-size: 16px; text-decoration: none; color: var(--texto); transition: transform .1s, background .2s; }
-.btn:active { transform: scale(.97); }
-.btn:disabled { opacity: .4; cursor: default; }
-.btn.primario { background: var(--rojo); border-color: var(--rojo); color: #fff; }
-.btn.fantasma { background: transparent; }
-.btn.grande { min-height: 58px; font-size: 20px; font-family: var(--display); font-weight: 800; font-style: italic; text-transform: uppercase; letter-spacing: .03em; }
 .botones { display: flex; flex-direction: column; gap: 10px; width: min(360px, 100%); }
 .botones.fila { flex-direction: row; justify-content: center; width: auto; flex-wrap: wrap; }
-.icono { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font-size: 18px; }
 .estado { color: var(--texto-2); min-height: 1.4em; text-align: center; margin: 8px 0; }
 .nota { color: var(--texto-3); font-size: 13px; }
 
@@ -57,26 +50,20 @@ input { font: inherit; }
 }
 
 /* ---------- Barras ---------- */
-.barra { display: flex; align-items: center; gap: 8px; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; background: var(--panel); border-bottom: 1px solid var(--borde); flex: none; }
-.barra-titulo { font-family: var(--display); font-weight: 800; font-style: italic; text-transform: uppercase; font-size: 24px; display: flex; align-items: baseline; gap: 10px; }
-.barra-titulo small { font-family: var(--font); font-style: normal; font-size: 14px; color: var(--oro); font-weight: 700; text-transform: none; }
 .contenido { flex: 1; overflow-y: auto; padding: 16px; max-width: 760px; width: 100%; margin: 0 auto; }
 
 /* ---------- Selección ---------- */
 .filtros { display: flex; gap: 8px; padding: 10px 12px; flex-wrap: wrap; flex: none; }
 .buscar { flex: 1 1 200px; display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--borde); border-radius: 12px; padding: 0 12px; height: 42px; color: var(--texto-3); }
 .buscar input { flex: 1; background: none; border: 0; outline: none; color: var(--texto); min-width: 0; }
-.chips { display: flex; gap: 6px; overflow-x: auto; }
-.chip { white-space: nowrap; padding: 0 12px; height: 42px; border-radius: 12px; background: var(--panel); border: 1px solid var(--borde); font-weight: 700; font-size: 14px; color: var(--texto-2); }
-.chip.on { background: var(--texto); color: var(--fondo); }
 .lista { flex: 1; overflow-y: auto; padding: 4px 12px 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px; align-content: start; }
 .carta { text-align: left; background: var(--panel); border: 2px solid var(--borde); border-radius: 16px; padding: 10px 12px; display: grid; grid-template-columns: 52px 1fr; gap: 4px 10px; position: relative; transition: border-color .15s, transform .1s; }
 .carta:active { transform: scale(.98); }
 .carta.elegida { border-color: var(--rojo); background: linear-gradient(160deg, rgba(226, 59, 62, .2), var(--panel) 60%); }
 .carta.leyenda::after { content: 'LEYENDA'; position: absolute; top: 8px; right: 10px; font-size: 10px; font-weight: 800; letter-spacing: .08em; color: var(--oro); }
 .carta .media { grid-row: span 2; display: grid; place-items: center; font-family: var(--display); font-weight: 900; font-size: 30px; border-radius: 12px; background: var(--panel-2); line-height: 1; }
-.carta .media.oro { color: #111; background: linear-gradient(135deg, #fde68a, #f59e0b); }
-.carta .media.plata { color: #111; background: linear-gradient(135deg, #f1f5f9, #94a3b8); }
+.carta .media.oro { color: #111; background: linear-gradient(135deg, var(--cc-oro-claro), var(--cc-naranja)); }
+.carta .media.plata { color: #111; background: linear-gradient(135deg, #f1f5f9, var(--cc-bloqueado-texto)); }
 .carta .nombre { font-weight: 800; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 54px; }
 .carta .registro { font-size: 12px; color: var(--texto-3); }
 .barras { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-top: 4px; }
@@ -120,7 +107,7 @@ input { font: inherit; }
 .plantilla li b { color: var(--texto-2); }
 
 /* ---------- Partido ---------- */
-#p-partido { background: #0f1218; touch-action: none; user-select: none; -webkit-user-select: none; }
+#p-partido { background: var(--cc-fondo-0); touch-action: none; user-select: none; -webkit-user-select: none; }
 #cancha { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 /* Vista 3D: el canvas WebGL va debajo del de siempre, que queda transparente con los efectos */
 .cancha-3d { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
@@ -130,7 +117,7 @@ input { font: inherit; }
 .marcador { display: flex; align-items: center; gap: 8px; background: rgba(0, 0, 0, .55); border-radius: 12px; padding: 4px 10px; font-weight: 800; margin-right: auto; }
 .marcador b { font-family: var(--display); font-size: 24px; min-width: 52px; text-align: center; }
 .marcador .eq { font-size: 12px; text-transform: uppercase; max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.marcador .mio { color: #fca5a5; }
+.marcador .mio { color: var(--cc-peligro-claro); }
 .reloj { background: rgba(0, 0, 0, .55); border-radius: 12px; padding: 4px 10px; font-family: var(--display); font-weight: 800; font-size: 22px; font-variant-numeric: tabular-nums; margin-left: auto; }
 .reloj.oro { color: var(--oro); }
 .hud-puntos { background: rgba(0, 0, 0, .55); border-radius: 12px; padding: 4px 10px; font-weight: 800; color: var(--oro); font-variant-numeric: tabular-nums; }
@@ -150,13 +137,13 @@ input { font: inherit; }
 .boton-juego.a { left: 0; bottom: 0; background: rgba(37, 99, 235, .85); }
 .boton-juego.b { right: 0; top: 0; width: 96px; height: 96px; background: rgba(226, 59, 62, .9); font-size: 15px; }
 .boton-juego.c { right: 6px; bottom: -4px; width: 64px; height: 64px; font-size: 11px; --energia: 100%; background: linear-gradient(to top, rgba(34, 197, 94, .9) var(--energia), rgba(20, 30, 24, .75) var(--energia)); }
-.boton-juego.d { left: 6px; top: -6px; width: 62px; height: 62px; font-size: 10px; display: flex; flex-direction: column; justify-content: center; gap: 1px; --carga: 0%; --c: #facc15; background: conic-gradient(var(--c) var(--carga), rgba(20, 22, 30, .78) var(--carga)); opacity: .8; }
+.boton-juego.d { left: 6px; top: -6px; width: 62px; height: 62px; font-size: 10px; display: flex; flex-direction: column; justify-content: center; gap: 1px; --carga: 0%; --c: var(--cc-oro); background: conic-gradient(var(--c) var(--carga), rgba(20, 22, 30, .78) var(--carga)); opacity: .8; }
 .boton-juego.d i { font-size: 15px; }
 .boton-juego.d.listo { opacity: 1; animation: super-listo .9s ease-in-out infinite; box-shadow: 0 6px 0 rgba(0, 0, 0, .35), 0 0 0 3px #fff, 0 0 26px var(--c); }
 @keyframes super-listo { 50% { transform: scale(1.08); } }
 .hud-super { display: flex; flex-direction: column; gap: 3px; margin-left: 4px; }
-.hud-super i { display: block; width: 46px; height: 5px; border-radius: 3px; background: linear-gradient(90deg, var(--c, #facc15) var(--v, 0%), rgba(255, 255, 255, .15) var(--v, 0%)); }
-.hud-super i.listo { box-shadow: 0 0 8px var(--c, #facc15); }
+.hud-super i { display: block; width: 46px; height: 5px; border-radius: 3px; background: linear-gradient(90deg, var(--c, var(--cc-oro)) var(--v, 0%), rgba(255, 255, 255, .15) var(--v, 0%)); }
+.hud-super i.listo { box-shadow: 0 0 8px var(--c, var(--cc-oro)); }
 .boton-juego.c.cansado { background: linear-gradient(to top, rgba(239, 68, 68, .9) var(--energia), rgba(30, 20, 20, .75) var(--energia)); }
 .girar { display: none; position: fixed; inset: 0; z-index: 60; background: var(--fondo); flex-direction: column; align-items: center; justify-content: center; gap: 12px; font-weight: 700; color: var(--texto-2); }
 .girar i { font-size: 56px; color: var(--texto); animation: girar 1.6s ease-in-out infinite; }
@@ -170,7 +157,7 @@ input { font: inherit; }
 }
 
 /* ---------- Penales (de frente, en canvas) ---------- */
-#p-penales { background: #0b0d12; touch-action: none; user-select: none; -webkit-user-select: none; }
+#p-penales { background: var(--cc-fondo-0); touch-action: none; user-select: none; -webkit-user-select: none; }
 #canvas-penal { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .penales-hud { position: absolute; top: calc(6px + env(safe-area-inset-top)); left: 0; right: 0; text-align: center; pointer-events: none; }
 .penales-hud h2 { font-family: var(--display); font-style: italic; text-transform: uppercase; font-size: 22px; margin: 0; text-shadow: 0 2px 6px rgba(0, 0, 0, .7); }
@@ -193,7 +180,7 @@ input { font: inherit; }
 .desglose li { display: flex; justify-content: space-between; gap: 10px; padding: 7px 12px; border-bottom: 1px solid var(--borde); font-size: 14px; }
 .desglose li:last-child { border: 0; }
 .desglose li b { font-variant-numeric: tabular-nums; }
-.desglose li b.neg { color: #f87171; }
+.desglose li b.neg { color: var(--cc-peligro); }
 .desglose li.bono { color: var(--oro); font-weight: 700; }
 .desglose .veces { color: var(--texto-3); }
 .res-total, .res-acumulado { display: flex; justify-content: space-between; font-weight: 700; padding: 4px 12px; font-size: 18px; }
@@ -233,9 +220,6 @@ input { font: inherit; }
 .tabla-puntos tr.titulo td { color: var(--texto); font-weight: 800; padding-top: 12px; }
 
 /* ---------- Modal ---------- */
-.modal { position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, .7); display: grid; place-items: center; padding: 16px; }
-.modal .caja { background: var(--panel); border: 1px solid var(--borde); border-radius: 18px; padding: 18px; width: min(320px, 100%); display: grid; gap: 10px; text-align: center; }
-.modal h2 { font-family: var(--display); font-style: italic; text-transform: uppercase; margin: 0 0 4px; font-size: 32px; }
 
 @media (max-height: 420px) {
   .boton-juego.a { width: 72px; height: 72px; }
@@ -276,9 +260,9 @@ input { font: inherit; }
 .cruce div span { overflow: hidden; text-overflow: ellipsis; }
 .cruce b { font-variant-numeric: tabular-nums; }
 .cruce.fantasma { opacity: .28; transform: scale(.88); }
-.cruce .tu { color: #fca5a5; font-weight: 800; }
+.cruce .tu { color: var(--cc-peligro-claro); font-weight: 800; }
 .cruce.ganado { border-color: var(--verde); }
-.cruce.ganado .tu::after { content: ' ✓'; color: var(--verde); }
+.cruce.ganado .tu::after { content: '\f00c'; font-family: 'Font Awesome 6 Free'; font-weight: 900; font-size: .85em; margin-left: 4px; color: var(--verde); }
 .cruce.actual { border: 2px solid var(--oro); box-shadow: 0 0 0 0 rgba(250, 204, 21, .6); animation: latido 1.2s ease-in-out .8s infinite; }
 .cruce.final { border-color: var(--oro); }
 .cruce.futuro { opacity: .55; }
@@ -301,12 +285,12 @@ input { font: inherit; }
 @keyframes copa { from { transform: scale(0) rotate(-30deg); opacity: 0; } }
 @keyframes levantar { 50% { transform: translateY(-14px) rotate(-4deg); } }
 .final-sub { color: var(--texto-2); font-weight: 700; text-transform: uppercase; letter-spacing: .14em; font-size: 13px; margin: 6px 0 0; animation: entrar .5s .3s both; }
-.final-titulo { font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: clamp(44px, 11vw, 92px); line-height: .9; margin: 4px 0; background: linear-gradient(180deg, #fff7c2, #facc15 55%, #b45309); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 4px 0 rgba(0, 0, 0, .5)); animation: golpe .7s cubic-bezier(.2, 1.6, .4, 1) .4s both; }
+.final-titulo { font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: clamp(44px, 11vw, 92px); line-height: .9; margin: 4px 0; background: linear-gradient(180deg, #fff7c2, var(--cc-oro) 55%, var(--cc-oro-osc)); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 4px 0 rgba(0, 0, 0, .5)); animation: golpe .7s cubic-bezier(.2, 1.6, .4, 1) .4s both; }
 @keyframes golpe { from { transform: scale(2.4); opacity: 0; } }
 .final-vs { font-family: var(--display); font-weight: 800; font-size: 26px; text-transform: uppercase; margin: 4px 0; animation: entrar .5s .9s both; }
 .final-vs span { color: var(--oro); margin: 0 8px; }
 .final-leyendas { list-style: none; padding: 0; margin: 6px 0 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 620px; }
-.final-leyendas li { background: rgba(250, 204, 21, .12); border: 1px solid rgba(250, 204, 21, .5); color: #fde68a; border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 800; animation: entrar .4s both; }
+.final-leyendas li { background: rgba(250, 204, 21, .12); border: 1px solid rgba(250, 204, 21, .5); color: var(--cc-oro-claro); border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 800; animation: entrar .4s both; }
 .confeti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .confeti i { position: absolute; top: -20px; width: 8px; height: 14px; border-radius: 2px; animation: caer linear infinite; }
 @keyframes caer { to { transform: translateY(110vh) rotate(720deg); } }
@@ -379,16 +363,13 @@ input { font: inherit; }
 .pelota { width: 46px; height: 46px; border-radius: 50%; display: block; background: radial-gradient(circle at 30% 35%, var(--p) 0 16%, transparent 17%), radial-gradient(circle at 70% 40%, var(--p2) 0 14%, transparent 15%), radial-gradient(circle at 50% 75%, var(--p) 0 15%, transparent 16%), radial-gradient(circle at 35% 30%, #fff, var(--b) 70%); box-shadow: inset -4px -6px 10px rgba(0, 0, 0, .25); }
 
 /* ---------- Avisos de logros ---------- */
-.toast { position: fixed; z-index: 70; top: calc(10px + env(safe-area-inset-top)); left: 50%; transform: translate(-50%, calc(-100% - 30px)); opacity: 0; background: rgba(11, 13, 18, .95); border: 1px solid var(--oro); color: #fde68a; border-radius: 14px; padding: 8px 14px; font-weight: 700; font-size: 14px; transition: transform .3s cubic-bezier(.2, 1.4, .4, 1); pointer-events: none; max-width: 90vw; }
-.toast.ver { transform: translate(-50%, 0); opacity: 1; }
-.toast i { margin-right: 6px; color: var(--oro); }
 
 /* ---------- 2 jugadores ---------- */
 .dos-jugadores .zona-joystick, .dos-jugadores .botones-juego, .dos-jugadores .hud-puntos { display: none; }
 .dos-jugadores .marcador .suyo { color: #67e8f9; }
 
 /* ---------- Nivel de los jugadores (sube con las veces que los eligen) ---------- */
-.nivel-jugador { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 800; color: #93c5fd; margin: 2px 0; }
+.nivel-jugador { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 800; color: var(--cc-azul-claro); margin: 2px 0; }
 .nivel-jugador b { color: #4ade80; }
 .nivel-jugador i { flex: 1; height: 4px; border-radius: 2px; background: linear-gradient(90deg, #60a5fa var(--v), rgba(255, 255, 255, .12) var(--v)); }
 .nivel-jugador.max { color: var(--oro); }
@@ -405,12 +386,12 @@ input { font: inherit; }
 /* ---------- Clima, racha, últimos segundos y resumen del partido ---------- */
 .previa .clima, .clima { margin: 4px 0 0; font-weight: 700; color: var(--texto-2); font-size: 14px; }
 .clima i { color: var(--oro); margin-right: 4px; }
-.reloj.final { color: #fca5a5; animation: reloj-final .8s ease-in-out infinite; }
+.reloj.final { color: var(--cc-peligro-claro); animation: reloj-final .8s ease-in-out infinite; }
 @keyframes reloj-final { 50% { transform: scale(1.12); background: rgba(185, 28, 28, .75); color: #fff; } }
-.hud-racha { background: linear-gradient(135deg, #facc15, #f59e0b); color: #111; border-radius: 12px; padding: 3px 10px; font-family: var(--display); font-weight: 900; font-style: italic; font-size: 18px; text-transform: uppercase; box-shadow: 0 2px 10px rgba(250, 204, 21, .35); margin-left: auto; }
+.hud-racha { background: linear-gradient(135deg, var(--cc-oro), var(--cc-naranja)); color: #111; border-radius: 12px; padding: 3px 10px; font-family: var(--display); font-weight: 900; font-style: italic; font-size: 18px; text-transform: uppercase; box-shadow: 0 2px 10px rgba(250, 204, 21, .35); margin-left: auto; }
 .hud-racha + .reloj { margin-left: 0; }
 .hud-racha.premio { animation: racha-premio .6s ease-out; }
-@keyframes racha-premio { 0% { transform: scale(1); } 35% { transform: scale(1.45) rotate(-4deg); box-shadow: 0 0 24px #facc15; } 100% { transform: scale(1); } }
+@keyframes racha-premio { 0% { transform: scale(1); } 35% { transform: scale(1.45) rotate(-4deg); box-shadow: 0 0 24px var(--cc-oro); } 100% { transform: scale(1); } }
 .resumen-partido { display: grid; gap: 10px; margin: 0 0 12px; text-align: left; }
 .resumen-partido .mvp { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 14px; background: linear-gradient(135deg, rgba(250, 204, 21, .18), rgba(250, 204, 21, .04)); border: 1px solid rgba(250, 204, 21, .45); }
 .resumen-partido .mvp > i { font-size: 26px; color: var(--oro); filter: drop-shadow(0 0 6px rgba(250, 204, 21, .6)); }
@@ -420,14 +401,14 @@ input { font: inherit; }
 .resumen-partido .mvp span { color: var(--texto-2); font-size: 13px; }
 .stats-equipos { background: var(--panel); border: 1px solid var(--borde); border-radius: 14px; padding: 8px 12px; }
 .stats-nombres { display: flex; justify-content: space-between; font-family: var(--display); font-style: italic; text-transform: uppercase; font-size: 16px; padding-bottom: 4px; }
-.stats-nombres .mio, .stats-equipos .mio { color: #fca5a5; }
-.stats-nombres .suyo { color: #93c5fd; }
+.stats-nombres .mio, .stats-equipos .mio { color: var(--cc-peligro-claro); }
+.stats-nombres .suyo { color: var(--cc-azul-claro); }
 .stats-equipos ul { list-style: none; margin: 0; padding: 0; }
 .stats-equipos li { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 8px; padding: 4px 0; font-size: 13px; }
 .stats-equipos li .v { font-weight: 800; font-variant-numeric: tabular-nums; }
 .stats-equipos li .v:last-child { text-align: right; }
 .stats-equipos li .n { display: grid; gap: 3px; text-align: center; color: var(--texto-2); font-weight: 600; }
-.linea-stat { display: block; height: 6px; border-radius: 6px; background: linear-gradient(90deg, var(--rojo) 0 var(--p), #3b82f6 var(--p) 100%); }
+.linea-stat { display: block; height: 6px; border-radius: 6px; background: linear-gradient(90deg, var(--rojo) 0 var(--p), var(--cc-azul) var(--p) 100%); }
 .mapa-tiros { background: var(--panel); border: 1px solid var(--borde); border-radius: 14px; padding: 8px 12px; display: grid; gap: 6px; }
 .mapa-tiros small { font-weight: 800; color: var(--texto-2); text-transform: uppercase; font-size: 11px; letter-spacing: .06em; }
 .mapa-tiros canvas { width: 100%; height: auto; border-radius: 10px; }
@@ -437,96 +418,82 @@ input { font: inherit; }
 .dos-jugadores .hud-racha, .en-linea .hud-racha { margin-left: auto; }
 
 /* ======================== Juego gacha (gacha/pantallas.js) ======================== */
-.btn.gacha { border-color: #a855f7; color: #d8b4fe; }
-.btn.grande.gacha { background: linear-gradient(135deg, #7c3aed, #a855f7); border-color: #a855f7; color: #fff; }
 .gacha-centro { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 8px; }
 .gacha-centro .botones { align-items: stretch; }
 .gacha-h2 { font-family: var(--display); font-style: italic; text-transform: uppercase; font-size: 30px; margin: 0; }
-.gacha-form { width: min(360px, 100%); grid-template-columns: 1fr; border-color: #a855f7; }
-.gacha-llave-input, .gacha-input { height: 52px; border-radius: 12px; border: 1px solid var(--borde); background: var(--fondo); color: var(--texto); padding: 0 12px; outline: none; width: 100%; }
+.gacha-form { width: min(360px, 100%); grid-template-columns: 1fr; border-color: var(--cc-morado-claro); }
+.gacha-llave-input, .gacha-input { height: 52px; padding: 0 12px; width: 100%; }
 .gacha-llave-input { text-align: center; font-family: var(--display); font-size: 28px; letter-spacing: .18em; text-transform: uppercase; }
-.gacha-llave-input:focus, .gacha-input:focus { border-color: #a855f7; }
-.gacha-llave { font-family: var(--display); font-weight: 900; font-size: clamp(40px, 11vw, 64px); letter-spacing: .14em; margin: 4px 0 8px; color: #d8b4fe; user-select: all; }
+.gacha-llave { font-family: var(--display); font-weight: 900; font-size: clamp(40px, 11vw, 64px); letter-spacing: .14em; margin: 4px 0 8px; color: var(--cc-morado-texto); user-select: all; }
 .gacha-llave.chica { font-size: 32px; margin: 0 0 8px; }
 .gacha-barras { grid-template-columns: repeat(5, 1fr); }
 .gacha-cuenta { background: var(--panel); border: 1px solid var(--borde); border-radius: 16px; padding: 12px 14px; display: grid; gap: 6px; margin-bottom: 12px; }
 .gacha-cuenta > div:first-child { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 18px; }
-.gacha-nivel { font-family: var(--display); font-weight: 800; font-style: italic; color: #d8b4fe; font-size: 22px; }
-.gacha-barra { display: block; height: 6px; border-radius: 3px; background: var(--panel-2); overflow: hidden; }
-.gacha-barra::before { content: ''; display: block; height: 100%; width: var(--v, 0%); background: linear-gradient(90deg, #7c3aed, #a855f7); }
-.gacha-recursos { display: flex; gap: 16px; flex-wrap: wrap; color: var(--texto-2); font-size: 14px; }
-.gacha-recursos i { color: var(--oro); }
 .gacha-jugar { width: 100%; }
 .gacha-equipo { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; }
 .gacha-jugador { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; background: var(--panel); border: 1px solid var(--borde); border-radius: 14px; padding: 8px 12px; }
 .gacha-jugador b { display: block; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gacha-jugador small { display: block; color: var(--texto-3); font-size: 12px; margin-bottom: 4px; }
 .gacha-jugador strong { font-family: var(--display); font-size: 22px; color: var(--oro); }
-.gacha-cat { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font-family: var(--display); font-weight: 900; font-size: 18px; background: var(--panel-2); color: var(--texto-2); }
-.gacha-cat.cat-B { background: #14532d; color: #86efac; }
-.gacha-cat.cat-A { background: #1e3a8a; color: #93c5fd; }
-.gacha-cat.cat-S { background: #581c87; color: #e9d5ff; }
-.gacha-cat.cat-SR, .gacha-cat.cat-SSR { background: linear-gradient(135deg, #f59e0b, #b45309); color: #fff; }
-.gacha-cat.cat-UR, .gacha-cat.cat-SP { background: linear-gradient(135deg, #ef4444, #7c3aed); color: #fff; }
+.gacha-cat.cat-SR, .gacha-cat.cat-SSR { background: linear-gradient(135deg, var(--cc-naranja), var(--cc-oro-osc)); color: #fff; }
+.gacha-cat.cat-UR, .gacha-cat.cat-SP { background: linear-gradient(135deg, var(--cc-rojo-vivo), var(--cc-morado)); color: #fff; }
 .gacha-perfil-btn { margin-left: auto; }
 .gacha-perfil { display: flex; flex-direction: column; gap: 6px; max-width: 480px; }
 .gacha-perfil .botones { width: 100%; }
 .premios-gacha { margin: 0 0 10px; }
-.premios-gacha h3 { margin: 6px 0; font-family: var(--display); font-style: italic; text-transform: uppercase; color: #d8b4fe; font-size: 18px; }
-.premios-gacha .desglose { border-color: #7c3aed; }
+.premios-gacha h3 { margin: 6px 0; font-family: var(--display); font-style: italic; text-transform: uppercase; color: var(--cc-morado-texto); font-size: 18px; }
+.premios-gacha .desglose { border-color: var(--cc-morado); }
 #p-gacha-fin .desglose { margin: 12px 0; }
 
 /* Juego gacha, fase 2: energía en el marcador y los 3 botones de jugada (solo en partidos del gacha) */
 #p-partido.modo-gacha .hud-super { display: none; }
-.hud-energia { display: flex; align-items: center; gap: 4px; margin-left: 6px; color: #e9d5ff; font-weight: 800; }
+.hud-energia { display: flex; align-items: center; gap: 4px; margin-left: 6px; color: var(--cc-morado-suave); font-weight: 800; }
 .hud-energia[hidden] { display: none; }
-.hud-energia i { color: #a855f7; font-size: 12px; }
+.hud-energia i { color: var(--cc-morado-claro); font-size: 12px; }
 .hud-energia b { min-width: 14px; text-align: right; font-size: 15px; }
 .hud-energia small { font-size: 11px; color: #fda4af; opacity: .85; }
 .barra-energia { position: relative; width: 70px; height: 8px; border-radius: 4px; overflow: hidden; --v: 0%; --sig: 0%;
   background:
     repeating-linear-gradient(90deg, transparent 0 6px, rgba(0, 0, 0, .55) 6px 7px),
-    linear-gradient(90deg, #a855f7 var(--v), rgba(168, 85, 247, .35) var(--v) var(--sig), rgba(255, 255, 255, .12) var(--sig)); }
+    linear-gradient(90deg, var(--cc-morado-claro) var(--v), rgba(168, 85, 247, .35) var(--v) var(--sig), rgba(255, 255, 255, .12) var(--sig)); }
 .jugadas-gacha { position: absolute; right: calc(14px + env(safe-area-inset-right)); bottom: calc(196px + env(safe-area-inset-bottom)); display: flex; gap: 6px; touch-action: none; }
 .jugadas-gacha[hidden] { display: none; }
 .jugada-gacha { width: 72px; height: 46px; padding: 3px 4px; border-radius: 12px; border: 2px solid rgba(216, 180, 254, .7); background: rgba(91, 33, 182, .85); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; box-shadow: 0 4px 0 rgba(0, 0, 0, .35); touch-action: none; font-family: inherit; }
-.jugada-gacha b { font-size: 11px; line-height: 1; letter-spacing: 2px; color: #facc15; }
-.jugada-gacha b::before { content: '⚡'; letter-spacing: 0; margin-right: 1px; }
+.jugada-gacha b { font-size: 11px; line-height: 1; letter-spacing: 2px; color: var(--cc-oro); }
+.jugada-gacha b::before { content: '\f0e7'; font-family: 'Font Awesome 6 Free'; font-weight: 900; letter-spacing: 0; margin-right: 2px; }
 .jugada-gacha span { font-size: 9px; letter-spacing: -.2px; font-weight: 800; line-height: 1.05; text-transform: uppercase; text-align: center; max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .jugada-gacha.presionado { transform: translateY(3px) scale(.96); box-shadow: 0 1px 0 rgba(0, 0, 0, .35); }
 .jugada-gacha.apagada { opacity: .45; filter: saturate(.4); }
-.jugada-gacha.sin-energia b { color: #fca5a5; }
+.jugada-gacha.sin-energia b { color: var(--cc-peligro-claro); }
 @media (max-height: 420px) { .jugadas-gacha { bottom: calc(178px + env(safe-area-inset-bottom)); } .jugada-gacha { width: 66px; height: 42px; } }
 
 /* Juego gacha, fases 3 y 4: menú con candados y secciones (gacha/secciones.js) */
-.btn.chico { height: 34px; min-height: 34px; padding: 0 10px; font-size: 13px; border-radius: 10px; }
 .gacha-opciones { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 12px 0; }
 .gacha-opcion { display: flex; align-items: center; gap: 10px; text-align: left; background: var(--panel); border: 1px solid var(--borde); border-radius: 14px; padding: 10px 12px; color: var(--texto); font-family: inherit; cursor: pointer; width: 100%; }
-.gacha-opcion > i { font-size: 20px; color: #d8b4fe; width: 24px; text-align: center; }
+.gacha-opcion > i { font-size: 20px; color: var(--cc-morado-texto); width: 24px; text-align: center; }
 .gacha-opcion b { display: block; font-size: 15px; }
 .gacha-opcion small { display: block; color: var(--texto-3); font-size: 12px; }
-.gacha-opcion:not(.cerrada):hover { border-color: #a855f7; }
+.gacha-opcion:not(.cerrada):hover { border-color: var(--cc-morado-claro); }
 .gacha-opcion.cerrada { opacity: .55; cursor: not-allowed; }
 .gacha-opcion.cerrada > i { color: var(--texto-3); }
 .gacha-menu-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .gacha-seccion { display: flex; flex-direction: column; gap: 6px; max-width: 640px; }
 .gacha-seccion .titulo-top { margin: 14px 0 4px; }
 .gacha-rec { display: inline-flex; align-items: center; gap: 4px; }
-.gacha-candado { display: flex; align-items: center; gap: 8px; color: var(--texto-3); background: var(--panel); border: 1px dashed var(--borde); border-radius: 12px; padding: 10px 12px; margin: 0; }
 .gacha-lista-simple { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .gacha-lista-simple li { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--borde); border-radius: 12px; padding: 8px 12px; }
 .gacha-lista-simple li > span { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .gacha-lista-simple li small { color: var(--texto-3); font-size: 12px; }
 .gacha-lista-simple li.cerrado { opacity: .6; }
 .gacha-lista-simple li.hecha { opacity: .7; }
-.gacha-lista-simple li.hecha > i { color: #22c55e; }
-.gacha-lista-simple li.rareza-epico { border-color: #a855f7; }
+.gacha-lista-simple li.hecha > i { color: var(--cc-verde); }
+.gacha-lista-simple li.rareza-epico { border-color: var(--cc-morado-claro); }
 .gacha-lista-simple li.rareza-leyenda { border-color: var(--oro); background: linear-gradient(90deg, rgba(245, 158, 11, .18), var(--panel)); }
 .gacha-accion { align-self: flex-start; }
-.gacha-motivo { display: block; width: 100%; color: #fca5a5; font-size: 12px; }
+.gacha-motivo { display: block; width: 100%; color: var(--cc-peligro-claro); font-size: 12px; }
 .gacha-lista-simple li .gacha-motivo { width: auto; }
 .gacha-fila-botones { display: flex; gap: 6px; }
-.gacha-jugador.elegido { border-color: #a855f7; }
+.gacha-jugador.elegido { border-color: var(--cc-morado-claro); }
 .gacha-ficha { display: flex; gap: 12px; align-items: center; }
 .gacha-ficha h2 { margin: 0; font-family: var(--display); font-style: italic; text-transform: uppercase; }
 .gacha-ficha .nota { margin: 2px 0; }
@@ -534,60 +501,51 @@ input { font: inherit; }
 .gacha-seccion .gacha-barras { grid-template-columns: repeat(6, 1fr); }
 .gacha-puertas { display: flex; gap: 6px; }
 .gacha-puerta { width: 34px; height: 34px; border-radius: 8px; display: grid; place-items: center; background: var(--panel-2); border: 1px solid var(--borde); font-weight: 800; }
-.gacha-puerta.abierta { background: linear-gradient(135deg, #7c3aed, #a855f7); color: #fff; border-color: #a855f7; }
+.gacha-puerta.abierta { background: linear-gradient(135deg, var(--cc-morado), var(--cc-morado-claro)); color: #fff; border-color: var(--cc-morado-claro); }
 .gacha-puerta.cerrada { opacity: .35; }
-.gacha-select { height: 34px; border-radius: 10px; border: 1px solid var(--borde); background: var(--fondo); color: var(--texto); padding: 0 8px; }
+.gacha-select { height: 34px; padding: 0 8px; }
 .gacha-sobres { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
-.gacha-sobre { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; background: var(--panel); border: 1px solid #7c3aed; border-radius: 14px; padding: 12px; }
-.gacha-sobre > i { font-size: 30px; color: #d8b4fe; }
+.gacha-sobre { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; background: var(--panel); border: 1px solid var(--cc-morado); border-radius: 14px; padding: 12px; }
+.gacha-sobre > i { font-size: 30px; color: var(--cc-morado-texto); }
 .gacha-sobre .gacha-accion { align-self: stretch; }
-.gacha-descuento { color: #22c55e; font-weight: 800; }
+.gacha-descuento { color: var(--cc-verde); font-weight: 800; }
 .gacha-torre { display: flex; align-items: center; gap: 12px; font-family: var(--display); font-style: italic; text-transform: uppercase; font-size: 26px; }
-.gacha-torre i { font-size: 34px; color: #d8b4fe; }
+.gacha-torre i { font-size: 34px; color: var(--cc-morado-texto); }
 .gacha-recursos-lista { display: flex; flex-wrap: wrap; gap: 8px 16px; color: var(--texto-2); font-size: 14px; }
 .gacha-recursos-lista i, .gacha-seccion .gacha-rec i { color: var(--oro); }
 .jugada-gacha.bloqueada { opacity: .5; filter: grayscale(1); }
-.jugada-gacha.bloqueada b::before { content: '🔒'; }
+.jugada-gacha.bloqueada b::before { content: '\f023'; }
 
 /* Juego gacha, fase 5: arena, ranking, club, partido doble y duelo (gacha/socialPantallas.js) */
 .gacha-form-linea { display: flex; gap: 8px; align-items: center; }
 .gacha-form-linea .gacha-input { height: 44px; flex: 1; min-width: 0; }
-.gacha-codigo { font-family: var(--display); letter-spacing: .12em; color: #d8b4fe; font-size: 18px; }
-.gacha-lista-simple li.mio { border-color: #a855f7; background: linear-gradient(90deg, rgba(168, 85, 247, .18), var(--panel)); }
+.gacha-codigo { font-family: var(--display); letter-spacing: .12em; color: var(--cc-morado-texto); font-size: 18px; }
+.gacha-lista-simple li.mio { border-color: var(--cc-morado-claro); background: linear-gradient(90deg, rgba(168, 85, 247, .18), var(--panel)); }
 .gacha-ranking li > b { font-family: var(--display); color: var(--oro); font-size: 18px; }
 .gacha-vida { height: 10px; border-radius: 5px; }
-.gacha-vida::before { background: linear-gradient(90deg, #ef4444, #f97316); }
+.gacha-vida::before { background: linear-gradient(90deg, var(--cc-rojo-vivo), var(--cc-naranja-vivo)); }
 
 /* ---- Juego gacha: AUTO, velocidad y reloj de tiro ---- */
 .control-gacha { position: absolute; top: calc(52px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); display: flex; gap: 6px; pointer-events: auto; z-index: 5; }
 .control-gacha[hidden] { display: none; }
 .control-gacha button { font: inherit; font-weight: 900; font-size: 12px; letter-spacing: .04em; color: #fff; border: 1px solid rgba(255,255,255,.25); border-radius: 999px; padding: 6px 11px; background: linear-gradient(180deg, rgba(30,41,59,.85), rgba(2,6,23,.85)); box-shadow: 0 2px 8px rgba(0,0,0,.35); cursor: pointer; }
-.control-gacha button.activo { background: linear-gradient(180deg, #fde047, #f59e0b); color: #3b1d00; border-color: #fff7c2; box-shadow: 0 0 14px rgba(250,204,21,.65); }
+.control-gacha button.activo { background: linear-gradient(180deg, #fde047, var(--cc-naranja)); color: #3b1d00; border-color: #fff7c2; box-shadow: 0 0 14px rgba(250,204,21,.65); }
 .btn-gacha-auto.activo i { animation: gacha-girar 1.6s linear infinite; }
 .btn-gacha-vel { min-width: 44px; }
 @keyframes gacha-girar { to { transform: rotate(360deg); } }
 .reloj-tiro { position: absolute; top: calc(44px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: 160px; height: 5px; border-radius: 9px; background: rgba(0,0,0,.45); overflow: hidden; }
 .reloj-tiro[hidden] { display: none; }
 .reloj-tiro i { display: block; height: 100%; width: var(--v, 100%); background: linear-gradient(90deg, #60a5fa, #a78bfa); transition: width .1s linear; }
-.reloj-tiro.suyo i { background: linear-gradient(90deg, #fb7185, #f97316); }
+.reloj-tiro.suyo i { background: linear-gradient(90deg, #fb7185, var(--cc-naranja-vivo)); }
 .reloj-tiro.poco i { animation: gacha-latir .35s ease-in-out infinite alternate; }
 @keyframes gacha-latir { from { opacity: 1; } to { opacity: .35; } }
 #p-partido.en-auto .zona-joystick, #p-partido.en-auto .botones-juego, #p-partido.en-auto .jugadas-gacha { opacity: .25; pointer-events: none; }
-.gacha-jugador.lesionado { box-shadow: inset 3px 0 0 #ef4444; }
-.gacha-icono-lesion { color: #f87171; animation: gacha-latir .8s ease-in-out infinite alternate; }
+.gacha-jugador.lesionado { box-shadow: inset 3px 0 0 var(--cc-rojo-vivo); }
+.gacha-icono-lesion { color: var(--cc-peligro); animation: gacha-latir .8s ease-in-out infinite alternate; }
 .gacha-aviso-lesion { margin: 8px 0; padding: 10px 12px; border-radius: 12px; background: rgba(239,68,68,.12); border: 1px solid rgba(239,68,68,.4); color: #fecaca; display: grid; gap: 8px; }
-li.gacha-lesion span, li.gacha-lesion b { color: #fca5a5; }
+li.gacha-lesion span, li.gacha-lesion b { color: var(--cc-peligro-claro); }
 
 /* ---- Juego gacha: iconos, píldoras de recursos y animaciones (arte propio) ---- */
-.ccg-ico { width: 1.25em; height: 1.25em; vertical-align: -0.28em; flex: none; filter: drop-shadow(0 1px 1px rgba(0,0,0,.45)); }
-.ccg-barra-recursos { gap: 10px; align-items: center; }
-.ccg-pildora { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 3px 12px 3px 4px; border-radius: 999px; background: linear-gradient(180deg, rgba(15,23,42,.95), rgba(30,41,59,.9)); border: 1px solid rgba(255,255,255,.14); box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 2px 6px rgba(0,0,0,.35); color: #fff; font-weight: 900; font-variant-numeric: tabular-nums; }
-.ccg-pildora[hidden] { display: none; }
-.ccg-pildora .ccg-ico { width: 26px; height: 26px; margin: -6px 0 -6px -6px; }
-.ccg-pildora b { font-size: 15px; min-width: 3ch; }
-.ccg-pildora.poder b { color: #e9d5ff; }
-.ccg-pildora.ccg-golpe { animation: ccg-golpe .28s ease-out; }
-@keyframes ccg-golpe { 40% { transform: scale(1.14); box-shadow: 0 0 18px rgba(250,204,21,.7); } }
 .ccg-subiendo { color: #fde047; text-shadow: 0 0 8px rgba(250,204,21,.6); }
 .ccg-vuela { position: fixed; left: 0; top: 0; width: 26px; height: 26px; margin: -13px 0 0 -13px; pointer-events: none; z-index: 9999; }
 .ccg-vuela .ccg-ico { width: 26px; height: 26px; }
@@ -595,10 +553,9 @@ li.gacha-lesion span, li.gacha-lesion b { color: #fca5a5; }
 /* Botón principal del gacha con destello que pasa */
 .gacha-jugar, .gacha-accion.primario { position: relative; overflow: hidden; }
 .gacha-jugar::after, .gacha-accion.primario::after { content: ''; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.45), transparent); transform: skewX(-20deg); animation: ccg-destello 3.2s ease-in-out infinite; pointer-events: none; }
-@keyframes ccg-destello { 0%, 70% { left: -60%; } 100% { left: 130%; } }
 
 /* Categorías altas: marco que brilla */
-.gacha-cat.cat-SSR, .gacha-cat.cat-SR { box-shadow: 0 0 0 2px #fde68a, 0 0 12px rgba(245,158,11,.6); }
+.gacha-cat.cat-SSR, .gacha-cat.cat-SR { box-shadow: 0 0 0 2px var(--cc-oro-claro), 0 0 12px rgba(245,158,11,.6); }
 .gacha-cat.cat-UR, .gacha-cat.cat-SP { box-shadow: 0 0 0 2px #f9a8d4, 0 0 14px rgba(168,85,247,.7); animation: ccg-aura 2s ease-in-out infinite alternate; }
 @keyframes ccg-aura { to { box-shadow: 0 0 0 2px #fff, 0 0 22px rgba(236,72,153,.85); } }
 
@@ -610,8 +567,8 @@ li.gacha-lesion span, li.gacha-lesion b { color: #fca5a5; }
 @keyframes ccg-salir { to { opacity: 0; } }
 .ccg-rayos { position: absolute; width: 180vmax; height: 180vmax; background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--c) 35%, transparent) 0 8deg, transparent 8deg 22deg); opacity: 0; animation: gacha-girar 14s linear infinite; mask: radial-gradient(circle, #000 0, transparent 60%); }
 .ccg-revelar.fase-luz .ccg-rayos, .ccg-revelar.fase-cartas .ccg-rayos { opacity: .9; transition: opacity .4s; }
-.ccg-sobre-cerrado { position: absolute; width: 150px; height: 210px; border-radius: 16px; display: grid; place-content: center; gap: 8px; text-align: center; color: #fff; background: linear-gradient(160deg, #1d4ed8, #7c3aed 55%, #db2777); border: 3px solid #fde68a; box-shadow: 0 0 30px var(--c); font-family: var(--display); letter-spacing: .06em; }
-.ccg-sobre-cerrado i { font-size: 54px; color: #fde68a; }
+.ccg-sobre-cerrado { position: absolute; width: 150px; height: 210px; border-radius: 16px; display: grid; place-content: center; gap: 8px; text-align: center; color: #fff; background: linear-gradient(160deg, var(--cc-azul-osc), var(--cc-morado) 55%, #db2777); border: 3px solid var(--cc-oro-claro); box-shadow: 0 0 30px var(--c); font-family: var(--display); letter-spacing: .06em; }
+.ccg-sobre-cerrado i { font-size: 54px; color: var(--cc-oro-claro); }
 .ccg-revelar.fase-sobre .ccg-sobre-cerrado { animation: ccg-temblar .12s linear infinite; }
 @keyframes ccg-temblar { 0% { transform: rotate(-3deg); } 50% { transform: rotate(3deg) scale(1.03); } 100% { transform: rotate(-3deg); } }
 .ccg-revelar.fase-luz .ccg-sobre-cerrado { animation: ccg-explotar .6s ease-out forwards; }
@@ -623,17 +580,17 @@ li.gacha-lesion span, li.gacha-lesion b { color: #fca5a5; }
 .ccg-cartas.muchas .ccg-carta { width: 92px; height: 128px; }
 @keyframes ccg-entrar { from { transform: translateY(40px) scale(.6); opacity: 0; } }
 .ccg-cara { position: absolute; inset: 0; border-radius: 12px; backface-visibility: hidden; transition: transform .5s cubic-bezier(.3,.7,.3,1); display: grid; place-content: center; text-align: center; padding: 8px; }
-.ccg-cara.atras { background: linear-gradient(160deg, #1e3a8a, #312e81); border: 2px solid #93c5fd; color: #bfdbfe; font-size: 34px; }
+.ccg-cara.atras { background: linear-gradient(160deg, #1e3a8a, #312e81); border: 2px solid var(--cc-azul-claro); color: #bfdbfe; font-size: 34px; }
 .ccg-cara.frente { transform: rotateY(180deg); background: linear-gradient(170deg, #1e293b, #0f172a); border: 2px solid #60a5fa; color: #fff; gap: 6px; }
 .ccg-carta.volteada .atras { transform: rotateY(-180deg); }
 .ccg-carta.volteada .frente { transform: rotateY(0); }
-.ccg-cara.frente small { font-weight: 900; letter-spacing: .08em; text-transform: uppercase; font-size: 10px; color: #93c5fd; }
+.ccg-cara.frente small { font-weight: 900; letter-spacing: .08em; text-transform: uppercase; font-size: 10px; color: var(--cc-azul-claro); }
 .ccg-cara.frente b { font-size: 13px; line-height: 1.15; }
-.ccg-cara.frente span { font-size: 12px; color: #fde68a; font-weight: 800; }
+.ccg-cara.frente span { font-size: 12px; color: var(--cc-oro-claro); font-weight: 800; }
 .ccg-carta.rareza-epico .frente { border-color: #c084fc; box-shadow: 0 0 16px rgba(192,132,252,.7); background: linear-gradient(170deg, #3b0764, #1e1b4b); }
-.ccg-carta.rareza-epico .frente small { color: #e9d5ff; }
-.ccg-carta.rareza-leyenda .frente { border-color: #fde68a; box-shadow: 0 0 24px rgba(251,191,36,.9); background: linear-gradient(170deg, #78350f, #451a03); animation: ccg-aura-oro 1.2s ease-in-out infinite alternate; }
-.ccg-carta.rareza-leyenda .frente small { color: #fde68a; }
+.ccg-carta.rareza-epico .frente small { color: var(--cc-morado-suave); }
+.ccg-carta.rareza-leyenda .frente { border-color: var(--cc-oro-claro); box-shadow: 0 0 24px rgba(251,191,36,.9); background: linear-gradient(170deg, #78350f, #451a03); animation: ccg-aura-oro 1.2s ease-in-out infinite alternate; }
+.ccg-carta.rareza-leyenda .frente small { color: var(--cc-oro-claro); }
 @keyframes ccg-aura-oro { to { box-shadow: 0 0 36px rgba(251,191,36,1); } }
 .ccg-continuar { position: absolute; bottom: calc(24px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); min-width: 160px; }
 
@@ -642,35 +599,35 @@ li.gacha-lesion span, li.gacha-lesion b { color: #fca5a5; }
 .gacha-historia-cabeza > i { font-size: 26px; color: var(--oro); width: 48px; height: 48px; display: grid; place-items: center; border-radius: 14px; background: linear-gradient(160deg, #1e3a8a, #4c1d95); box-shadow: 0 0 12px rgba(124,58,237,.5); }
 .gacha-historia-cabeza div { display: grid; }
 .gacha-historia-cabeza small { color: var(--texto-2); }
-.gacha-historia-total { margin-left: auto; font-weight: 900; color: #fde68a; }
+.gacha-historia-total { margin-left: auto; font-weight: 900; color: var(--cc-oro-claro); }
 .gacha-caps { display: flex; gap: 6px; overflow-x: auto; padding: 4px 0 8px; }
 .gacha-cap { flex: none; width: 46px; height: 50px; border-radius: 12px; border: 1px solid rgba(255,255,255,.15); background: var(--panel-2); color: #fff; display: grid; place-items: center; font: inherit; cursor: pointer; }
 .gacha-cap small { font-size: 10px; color: var(--texto-2); }
-.gacha-cap.activo { background: linear-gradient(160deg, #f59e0b, #b45309); border-color: #fde68a; }
+.gacha-cap.activo { background: linear-gradient(160deg, var(--cc-naranja), var(--cc-oro-osc)); border-color: var(--cc-oro-claro); }
 .gacha-cap.activo small { color: #fff; }
 .gacha-cap.cerrado { opacity: .45; cursor: default; }
 .gacha-mapa-historia { list-style: none; padding: 0; margin: 6px auto 12px; max-width: 420px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
 .gacha-nivel-historia { position: relative; width: 100%; aspect-ratio: 1; border-radius: 50%; border: 2px solid rgba(255,255,255,.2); background: radial-gradient(circle at 35% 30%, #334155, #0f172a); color: #fff; font: inherit; font-weight: 900; font-size: 18px; display: grid; place-items: center; cursor: pointer; }
-.gacha-nivel-historia.ganado { background: radial-gradient(circle at 35% 30%, #22c55e, #14532d); border-color: #86efac; }
-.gacha-nivel-historia.siguiente { background: radial-gradient(circle at 35% 30%, #fbbf24, #b45309); border-color: #fde68a; animation: ccg-aura 1.2s ease-in-out infinite alternate; }
+.gacha-nivel-historia.ganado { background: radial-gradient(circle at 35% 30%, var(--cc-verde), #14532d); border-color: var(--cc-verde-claro); }
+.gacha-nivel-historia.siguiente { background: radial-gradient(circle at 35% 30%, #fbbf24, var(--cc-oro-osc)); border-color: var(--cc-oro-claro); animation: ccg-aura 1.2s ease-in-out infinite alternate; }
 .gacha-nivel-historia.cerrado { opacity: .4; cursor: default; }
-.gacha-nivel-historia.jefe { border-radius: 16px; border-color: #f87171; }
-.gacha-nivel-historia .corona { position: absolute; top: -8px; right: -4px; font-size: 13px; color: #fca5a5; }
+.gacha-nivel-historia.jefe { border-radius: 16px; border-color: var(--cc-peligro); }
+.gacha-nivel-historia .corona { position: absolute; top: -8px; right: -4px; font-size: 13px; color: var(--cc-peligro-claro); }
 .gacha-nivel-historia .gacha-estrellas { position: absolute; bottom: -7px; left: 50%; transform: translateX(-50%); font-size: 9px; white-space: nowrap; }
 .gacha-estrellas i { color: #475569; }
-.gacha-estrellas i.si { color: #facc15; }
+.gacha-estrellas i.si { color: var(--cc-oro); }
 .gacha-historia-rival { padding: 12px; border-radius: 14px; background: var(--panel-2); border: 1px solid rgba(255,255,255,.1); display: grid; gap: 6px; }
-.gacha-historia-rival.jefe { border-color: #f87171; box-shadow: 0 0 14px rgba(239,68,68,.35); }
+.gacha-historia-rival.jefe { border-color: var(--cc-peligro); box-shadow: 0 0 14px rgba(239,68,68,.35); }
 .gacha-historia-simular { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .gacha-historia-simular .btn { min-height: 38px; font-size: 13px; padding-inline: 6px; }
-.gacha-jefe-portero { color: #fca5a5; }
+.gacha-jefe-portero { color: var(--cc-peligro-claro); }
 .gacha-historia-poder { margin: 0; padding: 6px 10px; border-radius: 10px; display: block; line-height: 1.35; background: rgba(255,255,255,.06); border-left: 4px solid var(--c, #a3a3a3); }
 .gacha-historia-poder i { color: var(--c); }
 .gacha-historia-poder small { display: block; color: var(--c); font-weight: 700; }
 .gacha-historia-poder.facil { --c: #4ade80; }
-.gacha-historia-poder.parejo { --c: #facc15; }
+.gacha-historia-poder.parejo { --c: var(--cc-oro); }
 .gacha-historia-poder.dificil { --c: #fb923c; }
-.gacha-historia-poder.imposible { --c: #f87171; }
+.gacha-historia-poder.imposible { --c: var(--cc-peligro); }
 
 @media (prefers-reduced-motion: reduce) {
   .gacha-jugar::after, .gacha-accion.primario::after, .ccg-rayos { animation: none; }
@@ -697,11 +654,11 @@ li.gacha-lesion span, li.gacha-lesion b { color: #fca5a5; }
 .gh-top { grid-area: top; display: flex; align-items: center; gap: 10px; min-width: 0; }
 .gh-volver { width: 38px; height: 38px; border-radius: 12px; border: 1px solid rgba(255,255,255,.15); background: rgba(2,6,23,.55); color: #fff; font-size: 16px; flex: none; cursor: pointer; }
 .gh-perfil { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 4px 18px 4px 4px; border: 0; border-radius: 16px 40px 40px 16px; background: linear-gradient(90deg, rgba(30,41,59,.95), rgba(30,41,59,.55) 75%, transparent); color: #fff; font: inherit; text-align: left; cursor: pointer; }
-.gh-avatar { width: 54px; height: 54px; flex: none; border-radius: 12px; overflow: hidden; border: 2px solid #fde68a; background: linear-gradient(160deg, #334155, #0f172a); box-shadow: 0 0 12px rgba(250,204,21,.35); }
+.gh-avatar { width: 54px; height: 54px; flex: none; border-radius: 12px; overflow: hidden; border: 2px solid var(--cc-oro-claro); background: linear-gradient(160deg, #334155, #0f172a); box-shadow: 0 0 12px rgba(250,204,21,.35); }
 .gh-avatar svg, .gh-avatar img { width: 100%; height: 100%; display: block; object-fit: cover; }
 .gh-perfil-datos { display: grid; grid-template-columns: auto auto; gap: 2px 12px; align-items: center; min-width: 0; }
 .gh-perfil-datos > b { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 160px; }
-.gh-poder { display: inline-flex; align-items: center; gap: 4px; font-family: var(--display); font-style: italic; font-size: 18px; color: #fde68a; text-shadow: 0 2px 0 #92400e; }
+.gh-poder { display: inline-flex; align-items: center; gap: 4px; font-family: var(--display); font-style: italic; font-size: 18px; color: var(--cc-oro-claro); text-shadow: 0 2px 0 #92400e; }
 .gh-poder .ccg-ico { width: 18px; height: 18px; }
 .gh-xp { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; }
 .gh-xp .gacha-nivel { margin: 0; flex: none; }
@@ -714,7 +671,6 @@ li.gacha-lesion span, li.gacha-lesion b { color: #fca5a5; }
 .gh-op { position: relative; font: inherit; color: #fff; cursor: pointer; border: 0; background: none; }
 .gh-op.cerrada { cursor: default; }
 .gh-op-ico { position: relative; display: grid; place-items: center; }
-.gh-punto { position: absolute; top: -2px; right: -2px; width: 11px; height: 11px; border-radius: 50%; background: #ef4444; border: 2px solid #fff; box-shadow: 0 0 6px rgba(239,68,68,.8); }
 .gh-lado .gh-op { display: grid; justify-items: center; gap: 3px; width: 76px; flex: none; }
 .gh-lado .gh-op-ico { width: 48px; height: 48px; border-radius: 50%; font-size: 19px; background: radial-gradient(circle at 35% 30%, #475569, #0f172a); border: 2px solid rgba(255,255,255,.25); box-shadow: 0 3px 8px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.2); }
 .gh-lado .gh-op:not(.cerrada) .gh-op-ico i { color: #e0f2fe; }
@@ -727,14 +683,12 @@ li.gacha-lesion span, li.gacha-lesion b { color: #fca5a5; }
 .gh-fila { display: flex; justify-content: center; gap: clamp(4px, 2vw, 22px); min-height: 0; align-items: flex-end; }
 .gh-fila.adelante { transform: translateY(-6px); }
 .gh-fila.atras { transform: scale(.88); transform-origin: bottom center; }
-.gh-ficha { --c: #94a3b8; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; border: 0; background: none; color: #fff; font: inherit; cursor: pointer; width: clamp(70px, 11vw, 120px); padding: 0; }
-.gh-ficha.cat-B { --c: #4ade80; } .gh-ficha.cat-A { --c: #60a5fa; } .gh-ficha.cat-S { --c: #c084fc; }
-.gh-ficha.cat-SR, .gh-ficha.cat-SSR { --c: #fbbf24; } .gh-ficha.cat-UR, .gh-ficha.cat-SP { --c: #f472b6; }
+.gh-ficha { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; border: 0; background: none; color: #fff; font: inherit; cursor: pointer; width: clamp(70px, 11vw, 120px); padding: 0; }
 .gh-figura { position: relative; z-index: 1; height: clamp(64px, 21vh, 170px); aspect-ratio: 3 / 5; margin-bottom: -9px; animation: gh-respira 2.6s ease-in-out infinite; animation-delay: calc(var(--i) * -.4s); transition: transform .15s; }
 .gh-ficha:hover .gh-figura, .gh-ficha:focus-visible .gh-figura { transform: translateY(-6px) scale(1.04); }
 .gh-figura-svg, .gh-figura-img { width: 100%; height: 100%; display: block; object-fit: contain; filter: drop-shadow(0 6px 6px rgba(0,0,0,.45)); }
 @keyframes gh-respira { 50% { translate: 0 -3px; } }
-.gh-herido { position: absolute; top: 6%; right: 4%; color: #f87171; font-size: 16px; filter: drop-shadow(0 0 3px #000); }
+.gh-herido { position: absolute; top: 6%; right: 4%; color: var(--cc-peligro); font-size: 16px; filter: drop-shadow(0 0 3px #000); }
 .gh-ficha.lesionado .gh-figura { filter: saturate(.55); }
 .gh-plataforma { width: 92%; height: 18px; border-radius: 50%; background: radial-gradient(ellipse, color-mix(in srgb, var(--c) 55%, transparent) 0%, color-mix(in srgb, var(--c) 25%, transparent) 45%, transparent 70%); box-shadow: 0 0 18px color-mix(in srgb, var(--c) 60%, transparent); border: 2px solid color-mix(in srgb, var(--c) 80%, #fff); }
 .gh-nombre { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; font-size: 11px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 2px #000; margin-bottom: 2px; }
@@ -746,32 +700,32 @@ li.gacha-lesion span, li.gacha-lesion b { color: #fca5a5; }
 .estrellas i { font-style: normal; }
 .estrellas .est-normal { color: #e5e7eb; text-shadow: 0 0 1px rgba(0, 0, 0, .6); }
 .estrellas .est-vacia { color: rgba(229, 231, 235, .45); }
-.estrellas .est-amarilla { color: #facc15; text-shadow: 0 0 4px rgba(250, 204, 21, .6); }
-.estrellas .est-roja { color: #ef4444; text-shadow: 0 0 5px rgba(239, 68, 68, .7); }
-.estrellas .est-dorada { color: #fde68a; background: linear-gradient(180deg, #fffbeb 10%, #fcd34d 50%, #f59e0b 90%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; text-shadow: none; filter: drop-shadow(0 0 2px #f59e0b) drop-shadow(0 0 5px rgba(253, 230, 138, .9)); }
+.estrellas .est-amarilla { color: var(--cc-oro); text-shadow: 0 0 4px rgba(250, 204, 21, .6); }
+.estrellas .est-roja { color: var(--cc-rojo-vivo); text-shadow: 0 0 5px rgba(239, 68, 68, .7); }
+.estrellas .est-dorada { color: var(--cc-oro-claro); background: linear-gradient(180deg, #fffbeb 10%, #fcd34d 50%, var(--cc-naranja) 90%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; text-shadow: none; filter: drop-shadow(0 0 2px var(--cc-naranja)) drop-shadow(0 0 5px rgba(253, 230, 138, .9)); }
 
 /* Tarjetas de la derecha */
 .gh-tarjetas { grid-area: tarjetas; display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; scrollbar-width: none; }
 .gh-tarjeta, .gh-tarjeta-grande { font: inherit; color: #fff; cursor: pointer; }
-.gh-tarjeta.gh-copa { position: relative; overflow: hidden; display: flex; align-items: center; gap: 12px; min-height: 92px; padding: 12px 16px; border-radius: 16px; border: 2px solid #fde68a; background: linear-gradient(120deg, #b91c1c 0%, #dc2626 40%, #f59e0b 100%); box-shadow: 0 6px 18px rgba(220,38,38,.35), inset 0 1px 0 rgba(255,255,255,.35); text-align: left; }
+.gh-tarjeta.gh-copa { position: relative; overflow: hidden; display: flex; align-items: center; gap: 12px; min-height: 92px; padding: 12px 16px; border-radius: 16px; border: 2px solid var(--cc-oro-claro); background: linear-gradient(120deg, var(--cc-rojo-osc) 0%, #dc2626 40%, var(--cc-naranja) 100%); box-shadow: 0 6px 18px rgba(220,38,38,.35), inset 0 1px 0 rgba(255,255,255,.35); text-align: left; }
 .gh-tarjeta.gh-copa::after { content: ''; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.5), transparent); transform: skewX(-20deg); animation: ccg-destello 3.2s ease-in-out infinite; }
-.gh-tarjeta-arte { font-size: 40px; color: #fde68a; filter: drop-shadow(0 3px 0 #7f1d1d); }
+.gh-tarjeta-arte { font-size: 40px; color: var(--cc-oro-claro); filter: drop-shadow(0 3px 0 #7f1d1d); }
 .gh-tarjeta-texto { display: grid; }
 .gh-tarjeta-texto b { font-family: var(--display); font-style: italic; font-size: 24px; text-transform: uppercase; letter-spacing: .02em; text-shadow: 0 2px 0 rgba(0,0,0,.35); }
 .gh-tarjeta-texto small { font-size: 12px; opacity: .9; }
 .gh-tarjetas-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .gh-tarjeta { display: flex; align-items: center; gap: 10px; min-height: 58px; padding: 8px 10px; border-radius: 12px; text-align: left; background: linear-gradient(150deg, rgba(248,250,252,.96), rgba(203,213,225,.92)); color: #0f172a; border: 2px solid #fff; box-shadow: 0 4px 10px rgba(0,0,0,.35); }
-.gh-tarjeta .gh-op-ico { width: 34px; height: 34px; flex: none; border-radius: 10px; font-size: 16px; background: linear-gradient(160deg, #1d4ed8, #4c1d95); color: #fff; }
+.gh-tarjeta .gh-op-ico { width: 34px; height: 34px; flex: none; border-radius: 10px; font-size: 16px; background: linear-gradient(160deg, var(--cc-azul-osc), #4c1d95); color: #fff; }
 .gh-tarjeta .gh-op-texto { display: grid; min-width: 0; }
 .gh-tarjeta .gh-op-texto b { font-size: 14px; font-style: italic; font-family: var(--display); text-transform: uppercase; line-height: 1.05; }
 .gh-tarjeta .gh-op-texto small { font-size: 10.5px; color: #475569; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gh-tarjeta.grande { grid-column: 1 / -1; min-height: 70px; background: linear-gradient(120deg, #1e1b4b, #4c1d95 55%, #7c3aed); color: #fff; border-color: #c4b5fd; }
-.gh-tarjeta.grande .gh-op-ico { width: 46px; height: 46px; font-size: 22px; background: linear-gradient(160deg, #fde68a, #f59e0b); color: #78350f; }
+.gh-tarjeta.grande { grid-column: 1 / -1; min-height: 70px; background: linear-gradient(120deg, #1e1b4b, #4c1d95 55%, var(--cc-morado)); color: #fff; border-color: #c4b5fd; }
+.gh-tarjeta.grande .gh-op-ico { width: 46px; height: 46px; font-size: 22px; background: linear-gradient(160deg, var(--cc-oro-claro), var(--cc-naranja)); color: #78350f; }
 .gh-tarjeta.grande .gh-op-texto b { font-size: 20px; }
 .gh-tarjeta.grande .gh-op-texto small { color: #ddd6fe; }
-.gh-tarjeta.cerrada { background: linear-gradient(150deg, rgba(51,65,85,.9), rgba(30,41,59,.9)); color: #94a3b8; border-color: rgba(255,255,255,.12); box-shadow: none; }
-.gh-tarjeta.cerrada .gh-op-ico { background: #334155; color: #94a3b8; }
-.gh-tarjeta.cerrada .gh-op-texto small { color: #94a3b8; }
+.gh-tarjeta.cerrada { background: linear-gradient(150deg, rgba(51,65,85,.9), rgba(30,41,59,.9)); color: var(--cc-bloqueado-texto); border-color: rgba(255,255,255,.12); box-shadow: none; }
+.gh-tarjeta.cerrada .gh-op-ico { background: #334155; color: var(--cc-bloqueado-texto); }
+.gh-tarjeta.cerrada .gh-op-texto small { color: var(--cc-bloqueado-texto); }
 
 /* Dock de abajo */
 .gh-dock { grid-area: dock; justify-self: center; display: flex; gap: 4px; padding: 6px 14px 4px; border-radius: 18px 18px 12px 12px; background: linear-gradient(180deg, rgba(30,58,138,.85), rgba(15,23,42,.92)); border: 1px solid rgba(147,197,253,.35); box-shadow: 0 -2px 14px rgba(59,130,246,.25); max-width: 100%; overflow-x: auto; scrollbar-width: none; }
@@ -794,8 +748,8 @@ li.gacha-lesion span, li.gacha-lesion b { color: #fca5a5; }
   .gh-recursos { margin-left: 0; width: 100%; justify-content: flex-end; }
   .gh-recursos { gap: 5px; flex-wrap: wrap; row-gap: 6px; }
   .gh-recursos > .ccg-pildora { flex: 0 0 auto; padding-right: 9px; font-size: .85rem; }
-  .gh-energia .gh-energia-mas { display: none; }
-  .gh-energia small { font-size: .62rem; }
+  .cc-energia .cc-mas { display: none; }
+  .cc-energia small { font-size: .62rem; }
   .gh-perfil { flex: 1; }
   .gh-lado { flex-direction: row; justify-content: space-around; overflow: visible; }
   .gh-lado .gh-op { width: auto; }
@@ -858,17 +812,16 @@ li.gacha-lesion span, li.gacha-lesion b { color: #fca5a5; }
 .gacha-ficha-avatar .gacha-cat { position: absolute; right: -8px; bottom: -8px; width: 30px; height: 26px; font-size: 13px; border-radius: 8px; }
 
 /* Juego gacha: MVP de evento (gacha/mvp.js), categorías SS y SSS */
-.gacha-cat.cat-SS { background: linear-gradient(135deg, #f97316, #dc2626); color: #fff; box-shadow: 0 0 0 2px #fdba74, 0 0 16px rgba(239,68,68,.8); animation: ccg-aura 1.6s ease-in-out infinite alternate; }
-.gacha-cat.cat-SSS { background: linear-gradient(135deg, #facc15, #a855f7 55%, #22d3ee); color: #fff; box-shadow: 0 0 0 2px #fde68a, 0 0 20px rgba(168,85,247,.9); animation: ccg-aura 1.2s ease-in-out infinite alternate; }
-.gh-ficha.cat-SS { --c: #f97316; } .gh-ficha.cat-SSS { --c: #c084fc; }
-.gacha-mvp-chip { display: inline-block; font-size: .7rem; font-weight: 900; letter-spacing: .04em; padding: .05rem .45rem; border-radius: 99px; background: linear-gradient(135deg, #facc15, #f97316); color: #1c1917; vertical-align: middle; }
-.gacha-mvp-titulo { margin: .1rem 0 .3rem; font-weight: 900; color: var(--c, #facc15); text-shadow: 0 0 10px color-mix(in srgb, var(--c, #facc15) 60%, transparent); }
-.gacha-mvp-poderes li { border-left: 3px solid #facc15; padding-left: .5rem; }
-.gacha-mvp-poderes i { color: #facc15; }
-.gacha-mvp-evento { display: flex; gap: .8rem; align-items: center; margin: .6rem 0; padding: .7rem .8rem; border-radius: 14px; border: 1px solid var(--c, #facc15);
-  background: radial-gradient(circle at 0 0, color-mix(in srgb, var(--c, #facc15) 35%, transparent), transparent 70%), rgba(15, 23, 42, .65); box-shadow: 0 0 18px color-mix(in srgb, var(--c, #facc15) 40%, transparent); }
+.gacha-cat.cat-SS { background: linear-gradient(135deg, var(--cc-naranja-vivo), #dc2626); color: #fff; box-shadow: 0 0 0 2px #fdba74, 0 0 16px rgba(239,68,68,.8); animation: ccg-aura 1.6s ease-in-out infinite alternate; }
+.gacha-cat.cat-SSS { background: linear-gradient(135deg, var(--cc-oro), var(--cc-morado-claro) 55%, #22d3ee); color: #fff; box-shadow: 0 0 0 2px var(--cc-oro-claro), 0 0 20px rgba(168,85,247,.9); animation: ccg-aura 1.2s ease-in-out infinite alternate; }
+.gacha-mvp-chip { display: inline-block; font-size: .7rem; font-weight: 900; letter-spacing: .04em; padding: .05rem .45rem; border-radius: 99px; background: linear-gradient(135deg, var(--cc-oro), var(--cc-naranja-vivo)); color: #1c1917; vertical-align: middle; }
+.gacha-mvp-titulo { margin: .1rem 0 .3rem; font-weight: 900; color: var(--c, var(--cc-oro)); text-shadow: 0 0 10px color-mix(in srgb, var(--c, var(--cc-oro)) 60%, transparent); }
+.gacha-mvp-poderes li { border-left: 3px solid var(--cc-oro); padding-left: .5rem; }
+.gacha-mvp-poderes i { color: var(--cc-oro); }
+.gacha-mvp-evento { display: flex; gap: .8rem; align-items: center; margin: .6rem 0; padding: .7rem .8rem; border-radius: 14px; border: 1px solid var(--c, var(--cc-oro));
+  background: radial-gradient(circle at 0 0, color-mix(in srgb, var(--c, var(--cc-oro)) 35%, transparent), transparent 70%), rgba(15, 23, 42, .65); box-shadow: 0 0 18px color-mix(in srgb, var(--c, var(--cc-oro)) 40%, transparent); }
 .gacha-mvp-evento > div { display: grid; gap: .15rem; }
-.gacha-mvp-evento small { color: var(--c, #facc15); font-weight: 800; }
+.gacha-mvp-evento small { color: var(--c, var(--cc-oro)); font-weight: 800; }
 .gacha-mvp-evento b { font-size: 1.05rem; }
 .gacha-mvp-evento .gacha-ficha-avatar { flex: none; width: 64px; height: 64px; }
 @media (prefers-reduced-motion: reduce) { .gacha-cat.cat-SS, .gacha-cat.cat-SSS { animation: none; } }
@@ -884,22 +837,16 @@ li.gacha-lesion span, li.gacha-lesion b { color: #fca5a5; }
 #p-partido.modo-turnos .jugadas-gacha { right: auto; left: calc(14px + env(safe-area-inset-left)); bottom: calc(12px + env(safe-area-inset-bottom)); }
 #p-partido.modo-turnos .pases-turnos { bottom: calc(66px + env(safe-area-inset-bottom)); }
 .pases-turnos .jugada-gacha { border-color: rgba(147, 197, 253, .8); background: rgba(29, 78, 216, .88); }
-.pases-turnos .jugada-gacha b::before { content: '➜'; }
+.pases-turnos .jugada-gacha b::before { content: '\f061'; }
 @media (max-height: 420px) { #p-partido.modo-turnos .pases-turnos { bottom: calc(60px + env(safe-area-inset-bottom)); } }
 
 /* Energía de juego en el home del gacha (energia.js) */
-.gh-energia { font: inherit; color: #fff; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
-.gh-energia > .fa-bolt { color: #facc15; }
-.gh-energia small { font-size: .7rem; color: #cbd5e1; font-variant-numeric: tabular-nums; }
-.gh-energia small:empty { display: none; }
-.gh-energia .gh-energia-mas { font-size: .65rem; background: #16a34a; border-radius: 50%; padding: 3px; color: #fff; }
-.gh-energia.poca b { color: #fca5a5; }
 
 /* Canchas del gacha en la previa (juego.js → pintarCanchas) */
 #canchas .chip i { margin-right: 2px; }
-#canchas .cancha-azul i { color: #3b82f6; }
-#canchas .cancha-verde i { color: #22c55e; }
-#canchas .cancha-roja i { color: #ef4444; }
+#canchas .cancha-azul i { color: var(--cc-azul); }
+#canchas .cancha-verde i { color: var(--cc-verde); }
+#canchas .cancha-roja i { color: var(--cc-rojo-vivo); }
 
 /* Juego gacha con el teléfono acostado (body.gacha-horizontal): barras bajitas, recursos arriba a la derecha
    y listas en 2 columnas para aprovechar el ancho. Solo el gacha: el torneo de siempre no cambia. */
@@ -907,7 +854,6 @@ li.gacha-lesion span, li.gacha-lesion b { color: #fca5a5; }
   body.gacha-horizontal .barra { padding: calc(4px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 4px max(12px, env(safe-area-inset-left)); }
   body.gacha-horizontal .barra-titulo { font-size: 20px; }
   body.gacha-horizontal .contenido { max-width: 1100px; padding: 10px max(14px, env(safe-area-inset-right)) 14px max(14px, env(safe-area-inset-left)); }
-  body.gacha-horizontal #p-gacha-seccion .gacha-recursos { position: absolute; top: calc(5px + env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); margin: 0; z-index: 2; }
   body.gacha-horizontal .gacha-equipo, body.gacha-horizontal .gacha-menu-lista, body.gacha-horizontal .gacha-lista-simple { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   body.gacha-horizontal .modal .caja { max-height: calc(100dvh - 24px); overflow-y: auto; width: min(460px, 100%); }
   /* Modo historia: el mapa a la izquierda y el rival con «Jugar» a la derecha */

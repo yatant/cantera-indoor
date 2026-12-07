@@ -20,11 +20,12 @@ import { crearSocial } from './socialPantallas.js';
 import { crearHistoria } from './historiaPantallas.js';
 import { ICONOS, contar, lluvia } from './visual.js';
 import { figuraJugador, bustoPorDefecto } from './avatar.js';
+import { pintarEnergiaEn } from './barra.js';
 import { historiaGanada, HISTORIA } from './historia.js';
 import { ayudaPendiente, usarAyuda } from './social.js';
 import { ordenarConPortero, mediaEquipo } from '../estadisticas.js';
 import { textoRegalo, regaloDiarioPendiente, cobrarRegaloDiario, REGALO_DIARIO } from './regalos.js';
-import { ENERGIA_JUEGO, energiaJuego, textoSiguiente, motivoEnergia, gastarEnergia, motivoCompraEnergia, comprarEnergia } from './energia.js';
+import { ENERGIA_JUEGO, energiaJuego, motivoEnergia, gastarEnergia, motivoCompraEnergia, comprarEnergia } from './energia.js';
 
 /**
  * `ctx`: { $, esc, fmt, ir, sonar, toast, corto, mediaDe, base: () => { jugadores, crudos } (lo que el juego
@@ -60,7 +61,7 @@ export function crearGacha(ctx) {
     async function revisarBuzon() {
         for (const regalo of await sesion.buzon()) {
             const texto = `${regalo.mensaje ? `«${regalo.mensaje}»\n\n` : ''}${textoRegalo(regalo.recursos)}`;
-            if (!(await confirmar('🎁 Regalo del administrador', texto, 'Cobrar', 'Después'))) return;
+            if (!(await confirmar('Regalo del administrador', texto, 'Cobrar', 'Después'))) return;
             const r = await sesion.cobrarRegalo(regalo.id);
             if (!r.ok) { toast(esc(mensajeError(r))); return; }
             sonar('victoria');
@@ -72,7 +73,7 @@ export function crearGacha(ctx) {
     /** Regalo del día: el primer ingreso después de las 12:00 a. m. (10,000 monedas y 3,000 diamantes). */
     async function revisarRegaloDiario() {
         if (!regaloDiarioPendiente(sesion.usuario, Date.now())) return;
-        if (!(await confirmar('🎁 Regalo del día', `Gracias por entrar hoy.\n\n${textoRegalo(REGALO_DIARIO)}`, 'Cobrar', 'Después'))) return;
+        if (!(await confirmar('Regalo del día', `Gracias por entrar hoy.\n\n${textoRegalo(REGALO_DIARIO)}`, 'Cobrar', 'Después'))) return;
         await sesion.guardarLocal(cobrarRegaloDiario(sesion.usuario, Date.now()), { evento: true });
         sonar('victoria');
         toast(`<i class="fa-solid fa-gift"></i> ¡Recibiste ${esc(textoRegalo(REGALO_DIARIO))}!`);
@@ -540,13 +541,12 @@ export function crearGacha(ctx) {
     /** Píldora del home: energía, reloj del siguiente punto y + para comprar. */
     function pintarEnergia() {
         const u = sesion.usuario;
-        if (!u || !$('gacha-energia')) return;
-        const e = energiaJuego(u, Date.now());
-        $('gacha-energia').textContent = `${e.valor}/${ENERGIA_JUEGO.maxima}`;
-        $('gacha-energia-reloj').textContent = e.siguiente ? textoSiguiente(e.siguiente) : '';
-        $('gacha-energia-caja').classList.toggle('poca', e.valor < ENERGIA_JUEGO.costo.copa);
+        if (!u) return;
+        // La misma píldora de la barra superior global en el home y en la sección abierta (barra.js)
+        pintarEnergiaEn($('gacha-energia-caja'), u);
+        pintarEnergiaEn($('gacha-seccion-energia'), u);
     }
-    setInterval(() => { if ($('p-gacha-menu')?.classList.contains('activa')) pintarEnergia(); }, 1000);
+    setInterval(() => { if ($('p-gacha-menu')?.classList.contains('activa') || $('p-gacha-seccion')?.classList.contains('activa')) pintarEnergia(); }, 1000);
 
     /** Compra +10 de energía por 100 diamantes (pregunta antes). Regresa true si compró. */
     async function ofrecerEnergia(titulo = 'Comprar energía', extra = '') {
@@ -757,7 +757,7 @@ export function crearGacha(ctx) {
 
     const secciones = disponible ? crearSecciones({
         $, esc, fmt, ir, sonar, toast, sesion, mediaDe: ctx.mediaDe, refuerzo, equipoPartido, jugarTorre, jugarReto, retoDelDia,
-        elegirFragmento, confirmar, irVestidor: ctx.irVestidor,
+        elegirFragmento, confirmar, irVestidor: ctx.irVestidor, ofrecerEnergia: () => ofrecerEnergia(),
     }) : null;
     const social = disponible ? crearSocial({
         $, esc, fmt, sonar, toast, sesion, secciones, mediaDe: ctx.mediaDe, refuerzo, equipoPartido, unPartido, finUnico, confirmar,

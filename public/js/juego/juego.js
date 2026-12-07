@@ -1141,7 +1141,7 @@ function pintarListaTop(ol, top, mio = null) {
     ol.innerHTML = top.map(r => {
         const tuyo = !marcado && mio && r.nombre === mio.nombre && r.puntos === mio.puntos;
         if (tuyo) marcado = true;
-        const detalle = r.ganados === undefined ? esc(r.equipo || '') : `${r.campeon ? '🏆 Campeón · ' : `${r.ganados} ganados · `}${esc(r.equipo || '')}`;
+        const detalle = r.ganados === undefined ? esc(r.equipo || '') : `${r.campeon ? '<i class="fa-solid fa-trophy"></i> Campeón · ' : `${r.ganados} ganados · `}${esc(r.equipo || '')}`;
         return `<li class="${tuyo ? 'tuyo' : ''}"><span class="t-nombre">${esc(r.nombre)}</span><span class="t-puntos">${fmt(r.puntos)}</span><span class="t-detalle">${detalle}</span></li>`;
     }).join('') || '<p class="estado">Todavía nadie entra al top. ¡Sé el primero!</p>';
 }

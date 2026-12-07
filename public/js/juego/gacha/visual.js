@@ -6,6 +6,7 @@ const GRAD = {
     diamante: `<defs><linearGradient id="ccg-diam" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#cffafe"/><stop offset=".45" stop-color="#22d3ee"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs>`,
     moneda: `<defs><radialGradient id="ccg-mon" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#fffbe0"/><stop offset=".45" stop-color="#facc15"/><stop offset="1" stop-color="#b45309"/></radialGradient></defs>`,
     energia: `<defs><linearGradient id="ccg-ene" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f5d0fe"/><stop offset="1" stop-color="#9333ea"/></linearGradient></defs>`,
+    rayo: `<defs><linearGradient id="ccg-rayo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fef9c3"/><stop offset=".5" stop-color="#facc15"/><stop offset="1" stop-color="#ea580c"/></linearGradient></defs>`,
 };
 
 // Los degradados van una sola vez en un SVG invisible pero «pintado» (si vivieran dentro de una
@@ -16,8 +17,12 @@ if (typeof document !== 'undefined' && !document.getElementById('ccg-degradados'
     if (document.body) poner(); else document.addEventListener('DOMContentLoaded', poner);
 }
 
-/** Iconos SVG de los recursos principales (los demás siguen con Font Awesome). */
+/** Iconos SVG de los recursos principales (los demás siguen con Font Awesome).
+ *  `energia` es el rayo morado del poder; `rayo` el amarillo de la energía de juego. */
 export const ICONOS = {
+    rayo: `<svg class="ccg-ico" viewBox="0 0 32 32" aria-hidden="true">
+      <path d="M18 3L6 18h8l-2 11 13-16h-8z" fill="url(#ccg-rayo)" stroke="#fffbeb" stroke-width="1.3" stroke-linejoin="round"/>
+      <path d="M17 6.5L10 16" stroke="#fff" stroke-width="1.4" stroke-linecap="round" opacity=".7"/></svg>`,
     diamantes: `<svg class="ccg-ico" viewBox="0 0 32 32" aria-hidden="true">
       <path d="M9 5h14l6 8-13 15L3 13z" fill="url(#ccg-diam)" stroke="#e0f2fe" stroke-width="1.3" stroke-linejoin="round"/>
       <path d="M3 13h26M9 5l4 8 3 15M23 5l-4 8-3 15M13 13l3-8 3 8" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1"/>
