@@ -3,14 +3,14 @@
 //   arena (formato de 4) · ranking · amigos (ayuda) · club (jefe y guerra) · partido doble · duelo 1 vs 1
 import { desbloqueado, textoCandado, estrellasHtml } from './progreso.js';
 import { ganar } from './economia.js';
-import { diaDe, nuevoJugador, jugadorParaPartido, POR_EQUIPO } from './reglas.js';
+import { diaDe, nuevoJugador, jugadorParaPartido, poderJugador, POR_EQUIPO } from './reglas.js';
 import {
-    ARENA, arenaDe, rivalesArena, resultadoArena, ranking, faltaParaSubir, ayudaDisponible, pedirAyuda, ayudaPendiente, JEFE, GUERRA,
+    ARENA, arenaDe, rivalesArena, resultadoArena, ranking, rankingJugadores, faltaParaSubir, ayudaDisponible, pedirAyuda, ayudaPendiente, JEFE, GUERRA,
     resultadoDoble, DUELO, duelosHoy, limpiarNombreClub, codigoValido, CLUB, azarTexto,
 } from './social.js';
 import { mensajeError } from './servidor.js';
 import { ordenarConPortero, mediaEquipo } from '../estadisticas.js';
-import { bustoPorDefecto } from './avatar.js';
+import { bustoPorDefecto, bustoJugador } from './avatar.js';
 
 const ORDEN_CAT = ['C', 'B', 'A', 'S', 'SR', 'SSR', 'UR', 'SP'];
 
@@ -102,36 +102,66 @@ export function crearSocial(c) {
         const usr = u();
         return { uid: usr.uid, nombre: usr.nombre || 'Tú', nivelCuenta: usr.nivelCuenta, poderTotal: usr.poderTotal || 0, arena: arenaDe(usr, hoy()).trofeos, club: sesion.club?.id || null };
     }
+    /** Poder de un jugador como en su carta, con la media del catálogo (null si no está; el MVP con su categoría). */
+    function poderDe(id, j) {
+        const b = sesion.porId().get(id);
+        return b ? poderJugador(b.media, { ...j, mvp: j.mvp || b.mvp?.categoria }) : null;
+    }
+    /** Ranking ya armado para pintarlo igual en las tres pestañas: { lista, mio, total } con nombre, detalle y avatar. */
+    function rankingVista(campo) {
+        const usr = u();
+        if (campo === 'jugadores') {
+            const yo = { uid: usr.uid, nombre: usr.nombre || 'Tú', alineacion: (usr.alineacion || []).map(id => ({ id, ...usr.jugadores[id] })),
+                alineacionB: (usr.alineacionB || []).map(id => ({ id, ...usr.jugadores[id] })) };
+            const r = rankingJugadores(sesion.perfiles, yo, poderDe);
+            const vista = (x) => x && ({ ...x, nombre: base(x.id).nombre, detalle: `de ${x.uid === usr.uid ? 'ti' : x.dueno} · ${x.categoria || 'C'} Nv. ${x.nivel}`,
+                avatar: `<span class="cc-rank-avatar cat-${esc(x.categoria || 'C')}">${bustoJugador(base(x.id))}</span>` });
+            return { lista: r.lista.map(vista), mio: vista(r.mio), total: r.total };
+        }
+        const r = ranking(sesion.perfiles, miPerfil(), campo);
+        const vista = (x) => x && ({ ...x, detalle: `Nivel ${x.nivelCuenta}`, avatar: `<span class="cc-rank-avatar">${bustoPorDefecto(x.uid || 'x')}</span>` });
+        return { lista: r.lista.map(vista), mio: vista(r.mio), total: r.total };
+    }
     function pintarRanking() {
         const usr = u();
         if (!desbloqueado(usr.nivelCuenta, 'ranking')) return { titulo: 'Ranking', html: candado(textoCandado('ranking')) };
-        const r = ranking(sesion.perfiles, miPerfil(), rankingCampo);
-        const icono = rankingCampo === 'arena' ? '<i class="fa-solid fa-trophy"></i>' : '<i class="fa-solid fa-bolt"></i>';
-        const avatar = (x) => `<span class="cc-rank-avatar">${bustoPorDefecto(x.uid || 'x')}</span>`;
-        const fila = (x, i = 0) => `<li class="cc-fila cc-rank-fila cc-entrar ${x.uid === usr.uid ? 'mio' : ''}" style="--i:${Math.min(i, 12)}">
-            <b class="cc-rank-lugar">${x.lugar}</b>${avatar(x)}
-            <span class="cc-rank-nombre"><b>${esc(x.nombre)}${x.uid === usr.uid ? ' <span class="cc-etiqueta especial">Tú</span>' : ''}</b><small>Nivel ${x.nivelCuenta}</small></span>
+        if (rankingCampo === 'arena' && !desbloqueado(usr.nivelCuenta, 'arena')) rankingCampo = 'poder';
+        const r = rankingVista(rankingCampo);
+        const icono = { arena: '<i class="fa-solid fa-trophy"></i>', jugadores: '<i class="fa-solid fa-fire"></i>' }[rankingCampo] || '<i class="fa-solid fa-bolt"></i>';
+        // En el de jugadores la fila es tuya si el jugador es tuyo (puedes tener varios en la lista)
+        const tuyo = (x) => x.uid === usr.uid;
+        const fila = (x, i = 0) => `<li class="cc-fila cc-rank-fila cc-entrar ${tuyo(x) ? 'mio' : ''}" style="--i:${Math.min(i, 12)}">
+            <b class="cc-rank-lugar">${x.lugar}</b>${x.avatar}
+            <span class="cc-rank-nombre"><b>${esc(x.nombre)}${tuyo(x) ? ' <span class="cc-etiqueta especial">Tú</span>' : ''}</b><small>${esc(x.detalle)}</small></span>
             <b class="cc-rank-valor">${icono} ${fmt(x.valor)}</b></li>`;
         // Podio: 2.º a la izquierda, 1.º al centro y más alto, 3.º a la derecha
-        const podio = [r.lista[1], r.lista[0], r.lista[2]].map((x, k) => x ? `<div class="cc-podio-lugar l${x.lugar} ${x.uid === usr.uid ? 'mio' : ''}">
-            ${x.lugar === 1 ? '<i class="fa-solid fa-crown cc-podio-corona"></i>' : ''}${avatar(x)}
+        const podio = [r.lista[1], r.lista[0], r.lista[2]].map((x, k) => x ? `<div class="cc-podio-lugar l${x.lugar} ${tuyo(x) ? 'mio' : ''}">
+            ${x.lugar === 1 ? '<i class="fa-solid fa-crown cc-podio-corona"></i>' : ''}${x.avatar}
             <b class="cc-podio-nombre">${esc(x.nombre)}</b><small>${icono} ${fmt(x.valor)}</small>
+            ${rankingCampo === 'jugadores' ? `<small class="cc-podio-dueno">${esc(x.uid === usr.uid ? 'Tuyo' : x.dueno)}</small>` : ''}
             <span class="cc-podio-base"><b>${x.lugar}</b></span></div>` : `<div class="cc-podio-lugar vacio l${[2, 1, 3][k]}"><span class="cc-podio-base"><b>${[2, 1, 3][k]}</b></span></div>`).join('');
         const sube = faltaParaSubir(r);
+        const jug = rankingCampo === 'jugadores';
+        if (sube && jug) sube.dueno = r.lista[sube.lugar - 1]?.uid === usr.uid ? 'ti' : r.lista[sube.lugar - 1]?.dueno;
+        const quien = jug && r.mio ? `Tu mejor jugador, ${esc(r.mio.nombre)}` : 'Tu lugar';
+        const pestana = (campo, ico, texto) => `<button class="cc-pestana ${rankingCampo === campo ? 'on' : ''}" data-accion="ranking-campo" data-id="${campo}"><i class="fa-solid ${ico}"></i> ${texto}</button>`;
         const html = `<div class="cc-pestanas">
-            <button class="cc-pestana ${rankingCampo === 'poder' ? 'on' : ''}" data-accion="ranking-campo" data-id="poder"><i class="fa-solid fa-bolt"></i> Poder</button>
-            ${desbloqueado(usr.nivelCuenta, 'arena') ? `<button class="cc-pestana ${rankingCampo === 'arena' ? 'on' : ''}" data-accion="ranking-campo" data-id="arena"><i class="fa-solid fa-trophy"></i> Trofeos de arena</button>` : ''}</div>
+            ${pestana('poder', 'fa-bolt', 'Poder del equipo')}
+            ${pestana('jugadores', 'fa-fire', 'Jugadores más poderosos')}
+            ${desbloqueado(usr.nivelCuenta, 'arena') ? pestana('arena', 'fa-trophy', 'Trofeos de arena') : ''}</div>
           <div class="cc-rank-cabeza">
             <div class="cc-podio">${podio}</div>
             <div class="cc-panel cc-rank-tu">
-              <small>Tu lugar</small><b class="cc-rank-tu-lugar">${r.mio.lugar}<small> de ${fmt(r.total)}</small></b>
-              ${sube ? `<span class="cc-rank-sube"><i class="fa-solid fa-arrow-trend-up"></i> Te faltan <b>${fmt(sube.falta)}</b> para pasar a ${esc(sube.nombre)} (${sube.lugar}.º)</span>` : '<span class="cc-rank-sube"><i class="fa-solid fa-crown"></i> ¡Vas primero!</span>'}
+              <small>${quien}</small>${r.mio ? `<b class="cc-rank-tu-lugar">${r.mio.lugar}<small> de ${fmt(r.total)}</small></b>
+              ${sube ? `<span class="cc-rank-sube"><i class="fa-solid fa-arrow-trend-up"></i> ${jug ? 'Le' : 'Te'} faltan <b>${fmt(sube.falta)}</b> para pasar a ${esc(sube.nombre)}${jug ? ` de ${esc(sube.dueno)}` : ''} (${sube.lugar}.º)</span>` : `<span class="cc-rank-sube"><i class="fa-solid fa-crown"></i> ¡${jug ? 'Va' : 'Vas'} primero!</span>`}` : '<b class="cc-rank-tu-lugar">—</b>'}
               <button class="btn chico" data-accion="resumen-bajar"><i class="fa-solid fa-cloud-arrow-down"></i> Buscar resumen nuevo</button>
             </div>
           </div>
           <ol class="cc-lista cc-rank-lista">${r.lista.slice(3).map(fila).join('')}</ol>
-          ${r.mio.lugar > r.lista.length ? `<ul class="cc-lista cc-rank-lista">${fila(r.mio)}</ul>` : ''}
-          <p class="nota">Se arma con el resumen diario de los demás (se baja 1 vez al día).</p>`;
+          ${r.mio && r.mio.lugar > r.lista.length ? `<ul class="cc-lista cc-rank-lista">${fila(r.mio)}</ul>` : ''}
+          <p class="nota">${rankingCampo === 'jugadores'
+            ? 'Cada jugador titular de cada usuario cuenta aparte: el mismo jugador puede salir varias veces, una por cada usuario que lo tiene, con su propio nivel y estrellas. '
+            : ''}Se arma con el resumen diario de los demás (se baja 1 vez al día).</p>`;
         return { titulo: 'Ranking del gacha', html };
     }
 

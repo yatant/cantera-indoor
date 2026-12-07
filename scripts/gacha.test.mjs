@@ -702,7 +702,7 @@ test('worker: sobres en el servidor (gratis 1 al día, diamantes y sync que cuad
 
 // ---------------- Fase 5: perfiles, resumen, arena, ranking, ayuda, clubes, jefe, guerra, doble y duelo
 
-import { faltaParaSubir,
+import { faltaParaSubir, rankingJugadores,
     paginar, fechasParaBajar, mezclarPerfiles, ARENA, arenaDe, rivalesArena, resultadoArena, ranking, pedirAyuda, ayudaPendiente,
     usarAyuda, limpiarNombreClub, generarCodigoClub, codigoValido, danoJefe, jefeDe, rivalGuerra, resultadoDoble, TOPES_SOCIALES, JEFE,
 } from '../public/js/juego/gacha/social.js';
@@ -1736,4 +1736,23 @@ test('barra: los diamantes se ven desde que se desbloquean o desde que tienes al
     assert.equal(verDiamantes({ nivelCuenta: 1, recursos: { diamantes: 0 } }), false);
     assert.equal(verDiamantes({ nivelCuenta: 1, recursos: { diamantes: 10000 } }), true);
     assert.equal(verDiamantes({ nivelCuenta: 2, recursos: { diamantes: 0 } }), true);
+});
+
+test('ranking de jugadores: el mismo jugador de usuarios distintos cuenta aparte', () => {
+    // Poder de prueba: nivel × 100 (el real es poderJugador con la media del catálogo); 'x' no está en el catálogo
+    const poderDe = (id, j) => (id === 'x' ? null : j.nivel * 100);
+    const perfiles = {
+        a: { uid: 'a', nombre: 'Ana', alineacion: [{ id: 'messi', categoria: 'S', nivel: 9, estrellas: 3 }, { id: 'x', nivel: 50 }] },
+        b: { uid: 'b', nombre: 'Beto', alineacion: [{ id: 'messi', categoria: 'B', nivel: 4 }], alineacionB: [{ id: 'messi', nivel: 4 }, { id: 'pepe', nivel: 2 }] },
+    };
+    const yo = { uid: 'yo', nombre: 'Yo', alineacion: [{ id: 'messi', categoria: 'A', nivel: 6 }, { id: 'pepe', nivel: 7 }] };
+    const r = rankingJugadores(perfiles, yo, poderDe);
+    assert.deepEqual(r.lista.map(x => `${x.lugar}:${x.id}@${x.uid}=${x.valor}`), ['1:messi@a=900', '2:pepe@yo=700', '3:messi@yo=600', '4:messi@b=400', '5:pepe@b=200']);
+    assert.equal(r.total, 5);   // sin el que no está en el catálogo y sin repetir a messi en la alineación B de Beto
+    assert.equal(r.mio.id, 'pepe');
+    const sube = faltaParaSubir(r);   // el nombre del jugador lo pone la pantalla con el catálogo
+    assert.deepEqual([sube.lugar, sube.falta], [1, 200]);
+    assert.equal(r.lista[0].dueno, 'Ana');
+    assert.equal(rankingJugadores({}, { uid: 'yo', alineacion: [] }, poderDe).mio, null);
+    assert.equal(faltaParaSubir(rankingJugadores({}, { uid: 'yo', alineacion: [] }, poderDe)), null);
 });

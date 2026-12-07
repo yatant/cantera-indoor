@@ -93,9 +93,33 @@ export function ranking(perfiles, mio, campo = 'poder', n = 50) {
     return { lista: todos.slice(0, n), mio: todos.find(x => x.uid === mio.uid), total: todos.length };
 }
 
+/**
+ * Ranking de los jugadores más poderosos: cada jugador titular (alineación A y B) de cada usuario cuenta
+ * por separado, así el mismo jugador real puede salir varias veces, una por cada usuario que lo tiene.
+ * `poderDe(id, jugador)` da su poder como en su carta (null si no está en el catálogo).
+ * Regresa { lista: los primeros `n` con lugar, dueño y valor, mio: tu mejor jugador, total }.
+ */
+export function rankingJugadores(perfiles, mio, poderDe, n = 50) {
+    const todos = [];
+    for (const p of [...Object.values(perfiles || {}).filter(x => x.uid !== mio.uid), mio]) {
+        const vistos = new Set();
+        for (const j of [...(p.alineacion || []), ...(p.alineacionB || [])]) {
+            if (!j?.id || vistos.has(j.id)) continue;
+            vistos.add(j.id);
+            const valor = poderDe(j.id, j);
+            if (valor == null) continue;
+            todos.push({ uid: p.uid, dueno: p.nombre || 'Sin nombre', id: j.id, categoria: j.categoria, nivel: j.nivel || 1, estrellas: j.estrellas || 1, valor });
+        }
+    }
+    todos.sort((a, b) => b.valor - a.valor || b.nivel - a.nivel || String(a.uid).localeCompare(String(b.uid)) || String(a.id).localeCompare(String(b.id)));
+    todos.forEach((x, i) => { x.lugar = i + 1; });
+    return { lista: todos.slice(0, n), mio: todos.find(x => x.uid === mio.uid) || null, total: todos.length };
+}
+
 /** Cuánto te falta para pasar al de arriba en un ranking ya armado: { lugar, nombre, falta } o null si vas primero.
  *  Si empatan en valor, falta 1 para pasarlo. */
 export function faltaParaSubir(r) {
+    if (!r.mio) return null;
     const arriba = r.lista[r.mio.lugar - 2] || null;
     if (!arriba || r.mio.lugar === 1) return null;
     return { lugar: arriba.lugar, nombre: arriba.nombre, falta: Math.max(1, arriba.valor - r.mio.valor + (arriba.valor === r.mio.valor ? 1 : 0)) };
