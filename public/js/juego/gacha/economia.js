@@ -249,6 +249,11 @@ export const GARANTIA_LEYENDA = 60;
 export const PROB = { leyenda: 0.015, epico: 0.12 };
 /** Fragmentos que da cada carta según su rareza. */
 export const FRAGMENTOS_CARTA = { normal: 5, epico: 10, leyenda: 20 };
+/** Probabilidad de cada rareza por carta, en % con un decimal (para mostrarla en la pantalla de sobres). */
+export function probabilidadesSobre() {
+    const r = (x) => Math.round(x * 1000) / 10;
+    return { normal: r(1 - PROB.leyenda - PROB.epico), epico: r(PROB.epico), leyenda: r(PROB.leyenda) };
+}
 
 /**
  * Sorteo de un sobre (lo corre el Worker con su azar). `contador` = sobres desde la última leyenda.
@@ -479,6 +484,16 @@ export function avanzarMisiones(u, avance) {
 }
 export const misionCumplida = (u, mision) => (u.diario?.misiones?.[mision.id] || 0) >= mision.meta;
 export const misionCobrada = (u, id) => !!u.diario?.cobradas?.[id];
+
+/** Estado de una misión para la pantalla: avance (topado a la meta), meta, % y 'cobrada' | 'lista' | 'pendiente'.
+ *  `m` puede ser 'todas' (el bono por completarlas: avance = misiones cumplidas). */
+export function estadoMision(u, m) {
+    const todas = m === 'todas';
+    const meta = todas ? MISIONES.length : m.meta;
+    const valor = Math.min(meta, todas ? MISIONES.filter(x => misionCumplida(u, x)).length : (u.diario?.misiones?.[m.id] || 0));
+    const estado = misionCobrada(u, todas ? 'todas' : m.id) ? 'cobrada' : valor >= meta ? 'lista' : 'pendiente';
+    return { valor, meta, pct: Math.round(valor / meta * 100), estado };
+}
 
 /** Cobra una misión (o 'todas' = el bono por completarlas). Regresa el usuario o null si no se puede. */
 export function cobrarMision(u, id) {

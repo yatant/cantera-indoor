@@ -518,7 +518,7 @@ import {
 } from '../public/js/juego/gacha/progreso.js';
 import {
     sortearSobre, jugadorDeCarta, aplicarSobre, GARANTIA_LEYENDA, TIENDAS, articulosDe, motivoCompra, comprar, tiendaAbierta,
-    candadoTienda, motivoArma, mejorarArma, equiparAlma, espaciosAlma, bonosEquipamiento, pisoTorre, MISIONES, avanzarMisiones,
+    estadoMision, probabilidadesSobre, candadoTienda, motivoArma, mejorarArma, equiparAlma, espaciosAlma, bonosEquipamiento, pisoTorre, MISIONES, avanzarMisiones,
     cobrarMision, ganar, TOPE_MONEDAS_DIA, eventoDe, fichasPartido, articulosMercado,
 } from '../public/js/juego/gacha/economia.js';
 import { normalizarUsuario, REGALO_INICIO } from '../public/js/juego/gacha/reglas.js';
@@ -702,7 +702,7 @@ test('worker: sobres en el servidor (gratis 1 al día, diamantes y sync que cuad
 
 // ---------------- Fase 5: perfiles, resumen, arena, ranking, ayuda, clubes, jefe, guerra, doble y duelo
 
-import {
+import { faltaParaSubir,
     paginar, fechasParaBajar, mezclarPerfiles, ARENA, arenaDe, rivalesArena, resultadoArena, ranking, pedirAyuda, ayudaPendiente,
     usarAyuda, limpiarNombreClub, generarCodigoClub, codigoValido, danoJefe, jefeDe, rivalGuerra, resultadoDoble, TOPES_SOCIALES, JEFE,
 } from '../public/js/juego/gacha/social.js';
@@ -1708,4 +1708,25 @@ test('jefes: el portero gigante ataja más', () => {
     const normal = goles(false), gigante = goles(true);
     assert.ok(gigante < normal, `gigante ${gigante} vs normal ${normal}`);
     assert.ok(gigante > normal * 0.4, 'un poco más difícil, no imposible');
+});
+
+test('pantallas: estado de las misiones y probabilidades de los sobres', () => {
+    let u = { ...nuevoUsuario('m1', 'k'), nivelCuenta: 10 };
+    const jugar = MISIONES.find(m => m.id === 'jugar3');
+    assert.deepEqual(estadoMision(u, jugar), { valor: 0, meta: 3, pct: 0, estado: 'pendiente' });
+    u = avanzarMisiones(u, { jugar3: 5 });
+    assert.deepEqual(estadoMision(u, jugar), { valor: 3, meta: 3, pct: 100, estado: 'lista' });
+    u = cobrarMision(u, 'jugar3');
+    assert.equal(estadoMision(u, jugar).estado, 'cobrada');
+    assert.deepEqual(estadoMision(u, 'todas'), { valor: 1, meta: MISIONES.length, pct: Math.round(100 / MISIONES.length), estado: 'pendiente' });
+    const p = probabilidadesSobre();
+    assert.deepEqual(p, { normal: 86.5, epico: 12, leyenda: 1.5 });
+});
+
+test('ranking: cuánto falta para pasar al de arriba', () => {
+    const perfiles = { a: { uid: 'a', nombre: 'Ana', poderTotal: 900, nivelCuenta: 5 }, b: { uid: 'b', nombre: 'Beto', poderTotal: 500, nivelCuenta: 5 } };
+    let r = ranking(perfiles, { uid: 'yo', nombre: 'Yo', poderTotal: 600, nivelCuenta: 5 });
+    assert.deepEqual(faltaParaSubir(r), { lugar: 1, nombre: 'Ana', falta: 300 });
+    r = ranking(perfiles, { uid: 'yo', nombre: 'Yo', poderTotal: 1000, nivelCuenta: 5 });
+    assert.equal(faltaParaSubir(r), null);
 });

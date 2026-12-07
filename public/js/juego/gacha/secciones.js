@@ -13,13 +13,13 @@ import {
     SOBRES, GARANTIA_LEYENDA, costoArma, motivoArma, mejorarArma, REQ_DESPERTAR, costoDespertar, motivoDespertar, despertarArma,
     ARTEFACTOS, costoArtefacto, motivoArtefacto, mejorarArtefacto, EQUIPO, costoEquipo, motivoEquipo, mejorarEquipo,
     ALMAS, LISTA_ALMAS, espaciosAlma, equiparAlma, pisoTorre, PISOS_POR_DIA, MISIONES, PREMIO_TODAS, misionCumplida, misionCobrada,
-    cobrarMision, avanzarMisiones, eventoDe, jugadorDelEvento, lesionActiva, minutosLesion, motivoCurar, curarLesion,
+    cobrarMision, avanzarMisiones, estadoMision, probabilidadesSobre, eventoDe, jugadorDelEvento, lesionActiva, minutosLesion, motivoCurar, curarLesion,
 } from './economia.js';
 import { nuevoJugador, sumarXpJugador, xpParaSubir, poderJugador, diaDe, jugadorParaPartido } from './reglas.js';
 import { JUGADAS_ESTILO, LESION } from './combate.js';
 import { ESTILOS, TALENTOS } from './catalogo.js';
 import { SUPER } from '../superpoderes.js';
-import { iconoRecurso, contar, lluvia, revelarSobre } from './visual.js';
+import { iconoRecurso, contar, lluvia, revelarSobre, sobreArte } from './visual.js';
 import { bustoJugador } from './avatar.js';
 import { chipCuenta, pildoraEnergia, pintarEnergiaEn } from './barra.js';
 import { MVP, PODERES_MVP, mvpActivo, fragmentosParaReclutar } from './mvp.js';
@@ -67,7 +67,7 @@ export function crearSecciones(c) {
         }
     }
     const candado = (texto) => `<p class="gacha-candado"><i class="fa-solid fa-lock"></i> ${esc(texto)}</p>`;
-    const boton = (accion, texto, motivo = '', extra = '') => `<button class="btn ${motivo ? '' : 'primario'} gacha-accion" data-accion="${accion}" ${extra} ${motivo ? 'disabled' : ''}>${texto}</button>${motivo ? `<small class="nota gacha-motivo">${esc(motivo)}</small>` : ''}`;
+    const boton = (accion, texto, motivo = '', extra = '', clase = 'primario') => `<button class="btn ${motivo ? '' : clase} gacha-accion" data-accion="${accion}" ${extra} ${motivo ? 'disabled' : ''}>${texto}</button>${motivo ? `<small class="nota gacha-motivo">${esc(motivo)}</small>` : ''}`;
 
     async function guardar(nuevo, { evento = false, mejora = false, texto = '' } = {}) {
         let n = nuevo;
@@ -205,17 +205,32 @@ export function crearSecciones(c) {
         if (!desbloqueado(usr.nivelCuenta, 'sobres')) return { titulo: 'Sobres', html: candado(textoCandado('sobres')) };
         const hoyUtc = new Date().toISOString().slice(0, 10);
         const gratis = usr.gacha?.gratisDia !== hoyUtc;
-        const falta = GARANTIA_LEYENDA - (usr.gacha?.contadorGarantia || 0);
+        const llevas = usr.gacha?.contadorGarantia || 0, falta = GARANTIA_LEYENDA - llevas;
         const d = usr.recursos.diamantes || 0;
+        const p = probabilidadesSobre();
+        const precio = (n) => `Abrir · ${iconoRecurso('diamantes')} ${fmt(n)}`;
+        const sobre = (tipo, nombre, detalle, texto, motivo, etiqueta = '') => `<article class="cc-sobre ${tipo}">
+            ${etiqueta ? `<span class="cc-etiqueta llena">${etiqueta}</span>` : ''}
+            <div class="cc-sobre-arte">${sobreArte(tipo)}</div>
+            <b>${nombre}</b><small>${detalle}</small>
+            ${boton(`sobre-${tipo}`, texto, motivo, '', tipo === 'gratis' ? 'ok' : 'primario')}</article>`;
         const html = `
-          <p class="nota">Cada carta da fragmentos de un jugador: normal 5, épico 10, leyenda 20. Con ${FRAGMENTOS_RECLUTAR} de uno que no tienes, lo reclutas. El sobre de 10 trae al menos 1 épico; la leyenda sale segura a más tardar en <b>${falta}</b> ${falta === 1 ? 'carta' : 'cartas'}.</p>
-          <div class="gacha-sobres">
-            <div class="gacha-sobre"><i class="fa-solid fa-gift"></i><b>Sobre gratis</b><small>1 al día</small>${boton('sobre-gratis', 'Abrir', gratis ? '' : 'Ya lo abriste hoy')}</div>
-            <div class="gacha-sobre"><i class="fa-solid fa-envelope"></i><b>Sobre</b><small>${SOBRES.uno.diamantes} <i class="fa-solid fa-gem"></i></small>${boton('sobre-uno', 'Abrir', d < SOBRES.uno.diamantes ? 'Faltan diamantes' : '')}</div>
-            <div class="gacha-sobre"><i class="fa-solid fa-layer-group"></i><b>Sobre ×10</b><small>${SOBRES.diez.diamantes} <i class="fa-solid fa-gem"></i></small>${boton('sobre-diez', 'Abrir', d < SOBRES.diez.diamantes ? 'Faltan diamantes' : '')}</div>
+          <div class="cc-sobres">
+            ${sobre('gratis', 'Sobre gratis', '1 carta · 1 al día', '<i class="fa-solid fa-gift"></i> Abrir gratis', gratis ? '' : 'Ya lo abriste hoy', gratis ? 'Hoy' : '')}
+            ${sobre('uno', 'Sobre', '1 carta', precio(SOBRES.uno.diamantes), d < SOBRES.uno.diamantes ? 'Faltan diamantes' : '')}
+            ${sobre('diez', 'Sobre ×10', '10 cartas · 1 épico seguro', precio(SOBRES.diez.diamantes), d < SOBRES.diez.diamantes ? 'Faltan diamantes' : '', 'Mejor precio')}
           </div>
-          <p class="nota">Los sobres se abren en el servidor (necesitas internet). Los diamantes salen de las misiones diarias.</p>
-          ${ultimoSobre ? `<h3 class="titulo-top">Te salió</h3><ul class="gacha-lista-simple">${ultimoSobre.map(r => `<li class="rareza-${r.rareza}"><span><b>${RAREZA[r.rareza]}</b> · ${esc(base(r.id).nombre)}</span><b>+${r.cantidad} frag.</b></li>`).join('')}</ul>` : ''}`;
+          <div class="cc-panel cc-sobres-info">
+            <div class="cc-rarezas">
+              <span class="cc-etiqueta rareza-normal">Normal ${p.normal} % · 5 frag.</span>
+              <span class="cc-etiqueta rareza-epico">Épico ${p.epico} % · 10 frag.</span>
+              <span class="cc-etiqueta rareza-leyenda">Leyenda ${p.leyenda} % · 20 frag.</span>
+            </div>
+            <div class="cc-garantia"><span><i class="fa-solid fa-crown"></i> Leyenda segura en <b>${falta}</b> ${falta === 1 ? 'carta' : 'cartas'}</span><i class="cc-progreso premio" style="--v:${Math.round(llevas / GARANTIA_LEYENDA * 100)}%"></i></div>
+            <p class="nota">Cada carta da fragmentos de un jugador; con ${FRAGMENTOS_RECLUTAR} de uno que no tienes, lo reclutas. Los sobres se abren en el servidor (necesitas internet) y los diamantes salen de las misiones diarias.</p>
+          </div>
+          ${ultimoSobre ? `<h3 class="titulo-top">Te salió</h3><div class="cc-cartas-mini">${ultimoSobre.map((r, i) => `<div class="cc-mini-carta rareza-${r.rareza}" style="--i:${i}">
+              <span class="cc-mini-busto">${bustoJugador(base(r.id))}</span><small>${RAREZA[r.rareza]}</small><b>${esc(base(r.id).nombre)}</b><span>+${r.cantidad} frag.</span></div>`).join('')}</div>` : ''}`;
         return { titulo: 'Sobres', html };
     }
 
@@ -233,33 +248,50 @@ export function crearSecciones(c) {
 
     // ------------------------------------------------------------ Tiendas
 
+    const REINICIO = { diario: 'Diaria', semanal: 'Semanal', evento: 'Por evento', '8h': 'Cada 8 h' };
     function pintarTiendas() {
         const usr = u();
-        const html = `<ul class="gacha-menu-lista">${Object.entries(TIENDAS).map(([id, t]) => {
+        const html = `<div class="cc-tiendas">${Object.entries(TIENDAS).map(([id, t], i) => {
             const abierta = tiendaAbierta(usr.nivelCuenta, id);
-            return `<li><button class="gacha-opcion ${abierta ? '' : 'cerrada'}" data-accion="tienda" data-id="${id}" ${abierta ? '' : 'disabled'}>
-              <i class="fa-solid ${t.icono}"></i><span><b>${esc(t.nombre)}</b><small>${abierta ? esc(t.nota || (t.moneda ? `Se paga con ${NOMBRE_RECURSO[t.moneda][1]}` : t.sobres ? 'Sobres de jugadores' : 'Mejoras de artefactos')) : `<i class="fa-solid fa-lock"></i> ${esc(candadoTienda(id))}`}</small></span></button></li>`;
-        }).join('')}</ul>`;
+            const nota = abierta ? esc(t.nota || (t.moneda ? `Se paga con ${NOMBRE_RECURSO[t.moneda][1]}` : t.sobres ? 'Sobres de jugadores' : 'Mejoras de artefactos')) : esc(candadoTienda(id));
+            return `<button class="cc-tarjeta cc-tienda cc-entrar ${abierta ? '' : 'bloqueada'}" style="--i:${i}" data-accion="tienda" data-id="${id}" ${abierta ? '' : 'disabled'}>
+              <span class="cc-tienda-ico"><i class="fa-solid ${abierta ? t.icono : 'fa-lock'}"></i></span>
+              <span class="cc-tienda-texto"><b>${esc(t.nombre)}</b><small>${nota}</small></span>
+              ${abierta && REINICIO[t.reinicio] ? `<span class="cc-etiqueta">${REINICIO[t.reinicio]}</span>` : ''}</button>`;
+        }).join('')}</div>`;
         return { titulo: 'Tiendas', html };
+    }
+
+    /** Icono de un artículo de tienda según lo que da. */
+    function iconoArticulo(a) {
+        const k = Object.keys(a.da || {}).find(x => x !== 'de' && x !== 'escalaMvp');
+        if (k === 'fragmentos') return '<i class="fa-solid fa-puzzle-piece"></i>';
+        if (k === 'alma') return '<i class="fa-solid fa-wand-sparkles"></i>';
+        return NOMBRE_RECURSO[k] ? iconoRecurso(k, NOMBRE_RECURSO[k][0]) : '<i class="fa-solid fa-box-open"></i>';
     }
 
     function pintarTienda(id) {
         const usr = u(), t = TIENDAS[id], ahora = Date.now();
         if (t.sobres) { setTimeout(() => abrir('sobres'), 0); return { titulo: t.nombre, html: '' }; }
         if (t.artefactos) { setTimeout(() => abrir('taller'), 0); return { titulo: t.nombre, html: '' }; }
-        if (!t.articulos && !t.misterioso) return { titulo: t.nombre, html: `<p class="nota">${esc(t.nota || '')}</p>${id === 'guardarropa' ? '<button class="btn" data-accion="vestidor"><i class="fa-solid fa-shirt"></i> Ir al vestidor</button>' : ''}` };
+        if (!t.articulos && !t.misterioso) return { titulo: t.nombre, html: `<div class="cc-panel cc-aviso"><i class="fa-solid ${t.icono}"></i><p>${esc(t.nota || '')}</p>${id === 'guardarropa' ? '<button class="btn" data-accion="vestidor"><i class="fa-solid fa-shirt"></i> Ir al vestidor</button>' : ''}</div>` };
         const { compras, reinicio } = comprasVigentes(usr.tiendas?.[id], t.reinicio, ahora);
         const falta = reinicio ? Math.max(0, reinicio - ahora) : 0;
         const cuando = falta > 86400000 ? `${Math.ceil(falta / 86400000)} días` : `${Math.floor(falta / 3600000)} h ${Math.ceil((falta % 3600000) / 60000)} min`;
-        const extra = id === 'eventos' ? `<p class="nota">Jugador del evento: <b>${esc(base(jugadorDelEvento(sesion.catalogo, ahora, sesion.mvps)).nombre)}</b></p>` : '';
-        const html = `${recurso(t.moneda, usr.recursos[t.moneda] || 0)}${extra}
-          <p class="nota">Se reinicia en ${cuando}.</p>
-          <ul class="gacha-lista-simple">${articulosDe(id, usr.uid, ahora).map(a0 => {
+        const extra = id === 'eventos' ? `<p class="nota"><i class="fa-solid fa-star"></i> Jugador del evento: <b>${esc(base(jugadorDelEvento(sesion.catalogo, ahora, sesion.mvps)).nombre)}</b></p>` : '';
+        const saldo = ['monedas', 'diamantes'].includes(t.moneda) ? '' : `<span class="ccg-pildora" title="${esc(NOMBRE_RECURSO[t.moneda][1])}">${iconoRecurso(t.moneda, NOMBRE_RECURSO[t.moneda][0])}<b>${fmt(usr.recursos[t.moneda] || 0)}</b></span>`;
+        const html = `<div class="cc-tienda-cabeza">${saldo}<span class="cc-etiqueta especial"><i class="fa-regular fa-clock"></i> Se reinicia en ${cuando}</span></div>${extra}
+          <div class="cc-productos">${articulosDe(id, usr.uid, ahora).map((a0, i) => {
             const cat = mvpCategoria(ahora), a = articuloVigente(usr, id, a0, ahora, cat);
             const motivo = motivoCompra(usr, id, a0, ahora, cat);
-            return `<li><span><b>${esc(a.nombre)}</b>${a.descuento ? ` <small class="gacha-descuento">-${a.descuento} %</small>` : ''}<small>${compras[a.id] || 0}/${a.limite} compradas</small></span>
-              ${boton('comprar', `${fmt(a.precio)} <i class="fa-solid ${NOMBRE_RECURSO[t.moneda][0]}"></i>`, motivo, `data-id="${esc(a.id)}"`)}</li>`;
-        }).join('')}</ul>`;
+            const n = compras[a.id] || 0, agotado = n >= a.limite;
+            return `<article class="cc-producto cc-entrar ${agotado ? 'agotado' : ''}" style="--i:${i}">
+              ${a.descuento ? `<span class="cc-etiqueta oferta">-${a.descuento} %</span>` : ''}
+              <span class="cc-producto-ico">${iconoArticulo(a)}</span>
+              <b>${esc(a.nombre)}</b>
+              <small>${agotado ? '<i class="fa-solid fa-check"></i> Agotado' : `Quedan ${a.limite - n} de ${a.limite}`}</small>
+              ${boton('comprar', `${iconoRecurso(t.moneda, NOMBRE_RECURSO[t.moneda][0])} ${fmt(a.precio)}`, motivo, `data-id="${esc(a.id)}"`)}</article>`;
+        }).join('')}</div>`;
         return { titulo: t.nombre, html };
     }
 
@@ -273,16 +305,19 @@ export function crearSecciones(c) {
     function pintarMisiones() {
         const usr = u();
         if (!desbloqueado(usr.nivelCuenta, 'misiones')) return { titulo: 'Misiones del día', html: candado(textoCandado('misiones')) };
-        const todas = MISIONES.every(m => misionCumplida(usr, m));
-        const html = `<ul class="gacha-lista-simple">${MISIONES.map(m => {
-            const v = Math.min(m.meta, usr.diario?.misiones?.[m.id] || 0);
-            const cobrada = misionCobrada(usr, m.id);
-            return `<li class="${cobrada ? 'hecha' : ''}"><span><b>${esc(m.nombre)}</b><small>${v}/${m.meta} · ${fmt(m.premio.monedas)} monedas · ${m.premio.diamantes} diamantes</small></span>
-              ${cobrada ? '<i class="fa-solid fa-check"></i>' : boton('cobrar', 'Cobrar', misionCumplida(usr, m) ? '' : 'En progreso', `data-id="${m.id}"`)}</li>`;
-        }).join('')}
-          <li class="${misionCobrada(usr, 'todas') ? 'hecha' : ''}"><span><b>Todas las misiones</b><small>${PREMIO_TODAS.diamantes} diamantes extra</small></span>
-            ${misionCobrada(usr, 'todas') ? '<i class="fa-solid fa-check"></i>' : boton('cobrar', 'Cobrar', todas ? '' : 'Completa las 6', 'data-id="todas"')}</li></ul>
-          <p class="nota">Se reinician cada día.</p>`;
+        const premio = (p) => `<span class="cc-premios">${p.monedas ? `<span>${iconoRecurso('monedas')} ${fmt(p.monedas)}</span>` : ''}${p.diamantes ? `<span>${iconoRecurso('diamantes')} ${fmt(p.diamantes)}</span>` : ''}</span>`;
+        const tarjeta = (m, nombre, p, i) => {
+            const e = estadoMision(usr, m), mid = m === 'todas' ? 'todas' : m.id;
+            const accion = e.estado === 'cobrada' ? '<span class="cc-hecho"><i class="fa-solid fa-check"></i> Cobrada</span>'
+                : boton('cobrar', '<i class="fa-solid fa-gift"></i> Cobrar', e.estado === 'lista' ? '' : 'En progreso', `data-id="${mid}"`, 'premio');
+            return `<li class="cc-mision cc-entrar ${e.estado}${m === 'todas' ? ' todas' : ''}" style="--i:${i}">
+              <span class="cc-mision-ico"><i class="fa-solid ${e.estado === 'cobrada' ? 'fa-check' : m === 'todas' ? 'fa-trophy' : 'fa-bullseye'}"></i></span>
+              <span class="cc-mision-texto"><b>${esc(nombre)}</b><span class="cc-mision-avance"><i class="cc-progreso ${e.estado === 'pendiente' ? '' : 'ok'}" style="--v:${e.pct}%"></i><small>${e.valor}/${e.meta}</small></span>${premio(p)}</span>
+              <span class="cc-mision-accion ${e.estado === 'lista' ? 'cc-listo' : ''}">${accion}</span></li>`;
+        };
+        const html = `<ul class="cc-misiones">${MISIONES.map((m, i) => tarjeta(m, m.nombre, m.premio, i)).join('')}
+            ${tarjeta('todas', 'Todas las misiones', PREMIO_TODAS, MISIONES.length)}</ul>
+          <p class="nota"><i class="fa-regular fa-clock"></i> Se reinician cada día.</p>`;
         return { titulo: 'Misiones del día', html };
     }
 
@@ -426,6 +461,8 @@ export function crearSecciones(c) {
             const art = articulosDe(jid, usr.uid, Date.now()).find(x => x.id === id);
             const cat = mvpCategoria(Date.now());
             if (!art || motivoCompra(usr, jid, art, Date.now(), cat)) return;
+            const vigente = articuloVigente(usr, jid, art, Date.now(), cat), moneda = TIENDAS[jid].moneda;
+            if (!(await c.confirmar('Comprar', `${vigente.nombre}\nPor ${fmt(vigente.precio)} ${NOMBRE_RECURSO[moneda]?.[1] || moneda}.`, 'Comprar'))) return;
             const r = comprar(usr, jid, art, Date.now(), { elegir: c.elegirFragmento, mvpCategoria: cat, almaAlAzar: () => LISTA_ALMAS[Math.floor(Math.random() * LISTA_ALMAS.length)] });
             return guardar(r.usuario, { texto: esc(textoRecibio(r.recibio)) });
         }

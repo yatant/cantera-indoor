@@ -36,6 +36,24 @@ export const ICONOS = {
       <path d="M18 3L6 18h8l-2 11 13-16h-8z" fill="url(#ccg-ene)" stroke="#fae8ff" stroke-width="1.3" stroke-linejoin="round"/></svg>`,
 };
 
+/** Arte de los sobres (SVG): 'gratis' (verde), 'uno' (azul y morado) y 'diez' (dorado, tres sobres apilados). */
+const COLORES_SOBRE = { gratis: ['#16a34a', '#0e7490', '#bbf7d0'], uno: ['#1d4ed8', '#7c3aed', '#c4b5fd'], diez: ['#b45309', '#f59e0b', '#fde68a'] };
+export function sobreArte(tipo = 'uno') {
+    const [a, b, luz] = COLORES_SOBRE[tipo] || COLORES_SOBRE.uno;
+    const id = `ccg-sobre-${tipo}`;
+    const uno = (dx, dy, giro, op = 1) => `<g transform="translate(${dx} ${dy}) rotate(${giro} 40 52)" opacity="${op}">
+        <rect x="10" y="6" width="60" height="92" rx="8" fill="url(#${id})" stroke="${luz}" stroke-width="2.4"/>
+        <path d="M10 30 L40 50 L70 30" fill="none" stroke="${luz}" stroke-width="2" stroke-linejoin="round" opacity=".8"/>
+        <path d="M14 10h22l-20 64z" fill="#fff" opacity=".12"/>
+        <circle cx="40" cy="62" r="13" fill="rgba(2,6,23,.35)" stroke="${luz}" stroke-width="2"/>
+        <path d="M40 53.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z" fill="${luz}"/>
+      </g>`;
+    return `<svg class="ccg-sobre-arte" viewBox="0 0 80 104" aria-hidden="true">
+      <defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>
+      ${tipo === 'diez' ? uno(-7, 3, -9, .55) + uno(7, 3, 9, .75) : ''}${uno(0, 0, 0)}
+    </svg>`;
+}
+
 export const iconoRecurso = (k, fa = 'fa-circle') => ICONOS[k] || `<i class="fa-solid ${fa}"></i>`;
 
 const sinMovimiento = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };

@@ -267,10 +267,10 @@ export function crearGacha(ctx) {
             poder += p;
             const herido = lesionActiva(j, Date.now());
             return `<button class="gh-ficha cat-${esc(j.categoria)} ${herido ? 'lesionado' : ''}" data-gacha-ver="${esc(id)}" style="--i:${i}" aria-label="Ver a ${esc(b.nombre)}">
-              <span class="gh-nombre"><span class="gacha-cat cat-${esc(j.categoria)}">${esc(j.categoria)}</span>${esc(b.nombre.split(' ')[0])}</span>
+              <span class="gh-nombre">${esc(b.nombre.split(' ')[0])}</span>
               <span class="gh-figura">${figuraJugador(b, { portero: i === 0, dorsal: i === 0 ? 1 : i + 1 })}${herido ? '<i class="fa-solid fa-kit-medical gh-herido"></i>' : ''}</span>
               <span class="gh-plataforma"></span>
-              <span class="gh-datos">Nv.${j.nivel} <span class="gh-estrellas">${estrellasHtml(j.estrellas)}</span></span>
+              <span class="gh-placa"><span class="gacha-cat cat-${esc(j.categoria)}">${esc(j.categoria)}</span><b>Nv.${j.nivel}</b><span class="gh-estrellas">${estrellasHtml(j.estrellas)}</span></span>
             </button>`;
         });
         // atrás: 2 · portero · 3 ; adelante: 4 · 5 · 6
@@ -317,7 +317,8 @@ export function crearGacha(ctx) {
             const abierta = !o.clave || desbloqueado(u.nivelCuenta, o.clave);
             const texto = abierta ? aviso[o.id] || '' : textoCandado(o.clave);
             const punto = abierta && URGENTE.has(o.id) && aviso[o.id] ? '<i class="gh-punto" aria-label="Pendiente"></i>' : '';
-            return `<button class="gh-op ${o.zona === 'tarjeta' ? 'gh-tarjeta' : `gh-en-${o.zona}`} ${o.grande ? 'grande' : ''} ${abierta ? '' : 'cerrada'}" data-gacha-seccion="${o.id}" ${abierta ? '' : 'disabled'} title="${esc(texto)}">
+            // En el home, el dock marca «Equipo» como la sección en la que estás
+            return `<button class="gh-op ${o.zona === 'tarjeta' ? 'gh-tarjeta' : `gh-en-${o.zona}`} ${o.grande ? 'grande' : ''} ${abierta ? '' : 'cerrada'} ${o.id === 'equipo' ? 'actual' : ''}" data-gacha-seccion="${o.id}" ${abierta ? '' : 'disabled'} title="${esc(texto)}">
               <span class="gh-op-ico"><i class="fa-solid ${abierta ? o.icono : 'fa-lock'}"></i>${punto}</span>
               <span class="gh-op-texto"><b>${esc(o.nombre)}</b><small>${esc(texto)}</small></span></button>`;
         };

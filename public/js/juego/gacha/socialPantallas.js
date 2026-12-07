@@ -5,11 +5,12 @@ import { desbloqueado, textoCandado, estrellasHtml } from './progreso.js';
 import { ganar } from './economia.js';
 import { diaDe, nuevoJugador, jugadorParaPartido, POR_EQUIPO } from './reglas.js';
 import {
-    ARENA, arenaDe, rivalesArena, resultadoArena, ranking, ayudaDisponible, pedirAyuda, ayudaPendiente, JEFE, GUERRA,
+    ARENA, arenaDe, rivalesArena, resultadoArena, ranking, faltaParaSubir, ayudaDisponible, pedirAyuda, ayudaPendiente, JEFE, GUERRA,
     resultadoDoble, DUELO, duelosHoy, limpiarNombreClub, codigoValido, CLUB, azarTexto,
 } from './social.js';
 import { mensajeError } from './servidor.js';
 import { ordenarConPortero, mediaEquipo } from '../estadisticas.js';
+import { bustoPorDefecto } from './avatar.js';
 
 const ORDEN_CAT = ['C', 'B', 'A', 'S', 'SR', 'SSR', 'UR', 'SP'];
 
@@ -105,14 +106,32 @@ export function crearSocial(c) {
         const usr = u();
         if (!desbloqueado(usr.nivelCuenta, 'ranking')) return { titulo: 'Ranking', html: candado(textoCandado('ranking')) };
         const r = ranking(sesion.perfiles, miPerfil(), rankingCampo);
-        const fila = (x) => `<li class="${x.uid === usr.uid ? 'mio' : ''}"><span><b>${x.lugar}. ${esc(x.nombre)}</b><small>Nivel ${x.nivelCuenta}</small></span><b>${fmt(x.valor)}</b></li>`;
-        const html = `<div class="gacha-fila-botones">
-            <button class="btn chico ${rankingCampo === 'poder' ? 'primario' : ''}" data-accion="ranking-campo" data-id="poder">Poder</button>
-            ${desbloqueado(usr.nivelCuenta, 'arena') ? `<button class="btn chico ${rankingCampo === 'arena' ? 'primario' : ''}" data-accion="ranking-campo" data-id="arena">Trofeos de arena</button>` : ''}</div>
-          <p class="nota">Vas en el lugar <b>${r.mio.lugar}</b> de ${fmt(r.total)}. Se arma con el resumen diario de los demás (se baja 1 vez al día).</p>
-          <ol class="gacha-lista-simple gacha-ranking">${r.lista.map(fila).join('')}</ol>
-          ${r.mio.lugar > r.lista.length ? `<ul class="gacha-lista-simple">${fila(r.mio)}</ul>` : ''}
-          <button class="btn" data-accion="resumen-bajar"><i class="fa-solid fa-cloud-arrow-down"></i> Buscar resumen nuevo</button>`;
+        const icono = rankingCampo === 'arena' ? '<i class="fa-solid fa-trophy"></i>' : '<i class="fa-solid fa-bolt"></i>';
+        const avatar = (x) => `<span class="cc-rank-avatar">${bustoPorDefecto(x.uid || 'x')}</span>`;
+        const fila = (x, i = 0) => `<li class="cc-fila cc-rank-fila cc-entrar ${x.uid === usr.uid ? 'mio' : ''}" style="--i:${Math.min(i, 12)}">
+            <b class="cc-rank-lugar">${x.lugar}</b>${avatar(x)}
+            <span class="cc-rank-nombre"><b>${esc(x.nombre)}${x.uid === usr.uid ? ' <span class="cc-etiqueta especial">Tú</span>' : ''}</b><small>Nivel ${x.nivelCuenta}</small></span>
+            <b class="cc-rank-valor">${icono} ${fmt(x.valor)}</b></li>`;
+        // Podio: 2.º a la izquierda, 1.º al centro y más alto, 3.º a la derecha
+        const podio = [r.lista[1], r.lista[0], r.lista[2]].map((x, k) => x ? `<div class="cc-podio-lugar l${x.lugar} ${x.uid === usr.uid ? 'mio' : ''}">
+            ${x.lugar === 1 ? '<i class="fa-solid fa-crown cc-podio-corona"></i>' : ''}${avatar(x)}
+            <b class="cc-podio-nombre">${esc(x.nombre)}</b><small>${icono} ${fmt(x.valor)}</small>
+            <span class="cc-podio-base"><b>${x.lugar}</b></span></div>` : `<div class="cc-podio-lugar vacio l${[2, 1, 3][k]}"><span class="cc-podio-base"><b>${[2, 1, 3][k]}</b></span></div>`).join('');
+        const sube = faltaParaSubir(r);
+        const html = `<div class="cc-pestanas">
+            <button class="cc-pestana ${rankingCampo === 'poder' ? 'on' : ''}" data-accion="ranking-campo" data-id="poder"><i class="fa-solid fa-bolt"></i> Poder</button>
+            ${desbloqueado(usr.nivelCuenta, 'arena') ? `<button class="cc-pestana ${rankingCampo === 'arena' ? 'on' : ''}" data-accion="ranking-campo" data-id="arena"><i class="fa-solid fa-trophy"></i> Trofeos de arena</button>` : ''}</div>
+          <div class="cc-rank-cabeza">
+            <div class="cc-podio">${podio}</div>
+            <div class="cc-panel cc-rank-tu">
+              <small>Tu lugar</small><b class="cc-rank-tu-lugar">${r.mio.lugar}<small> de ${fmt(r.total)}</small></b>
+              ${sube ? `<span class="cc-rank-sube"><i class="fa-solid fa-arrow-trend-up"></i> Te faltan <b>${fmt(sube.falta)}</b> para pasar a ${esc(sube.nombre)} (${sube.lugar}.º)</span>` : '<span class="cc-rank-sube"><i class="fa-solid fa-crown"></i> ¡Vas primero!</span>'}
+              <button class="btn chico" data-accion="resumen-bajar"><i class="fa-solid fa-cloud-arrow-down"></i> Buscar resumen nuevo</button>
+            </div>
+          </div>
+          <ol class="cc-lista cc-rank-lista">${r.lista.slice(3).map(fila).join('')}</ol>
+          ${r.mio.lugar > r.lista.length ? `<ul class="cc-lista cc-rank-lista">${fila(r.mio)}</ul>` : ''}
+          <p class="nota">Se arma con el resumen diario de los demás (se baja 1 vez al día).</p>`;
         return { titulo: 'Ranking del gacha', html };
     }
 

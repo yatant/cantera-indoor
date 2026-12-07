@@ -93,6 +93,14 @@ export function ranking(perfiles, mio, campo = 'poder', n = 50) {
     return { lista: todos.slice(0, n), mio: todos.find(x => x.uid === mio.uid), total: todos.length };
 }
 
+/** Cuánto te falta para pasar al de arriba en un ranking ya armado: { lugar, nombre, falta } o null si vas primero.
+ *  Si empatan en valor, falta 1 para pasarlo. */
+export function faltaParaSubir(r) {
+    const arriba = r.lista[r.mio.lugar - 2] || null;
+    if (!arriba || r.mio.lugar === 1) return null;
+    return { lugar: arriba.lugar, nombre: arriba.nombre, falta: Math.max(1, arriba.valor - r.mio.valor + (arriba.valor === r.mio.valor ? 1 : 0)) };
+}
+
 // ---------------------------------------------------------------- Ayuda de amigos (nivel 9)
 
 /** ¿Ya pidió ayuda hoy? */
