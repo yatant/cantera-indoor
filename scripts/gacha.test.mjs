@@ -517,7 +517,7 @@ import {
     motivoHabilidad, mejorarHabilidad, motivoPuerta, abrirPuerta, kitJugador, quimica, COSTO_ESTRELLA,
 } from '../public/js/juego/gacha/progreso.js';
 import {
-    sortearSobre, jugadorDeCarta, aplicarSobre, GARANTIA_LEYENDA, TIENDAS, articulosDe, motivoCompra, comprar, tiendaAbierta,
+    sortearSobre, agruparCartas, SOBRES, jugadorDeCarta, aplicarSobre, GARANTIA_LEYENDA, TIENDAS, articulosDe, motivoCompra, comprar, tiendaAbierta,
     estadoMision, probabilidadesSobre, candadoTienda, motivoArma, mejorarArma, equiparAlma, espaciosAlma, bonosEquipamiento, pisoTorre, MISIONES, avanzarMisiones,
     cobrarMision, ganar, TOPE_MONEDAS_DIA, eventoDe, fichasPartido, articulosMercado,
 } from '../public/js/juego/gacha/economia.js';
@@ -1755,4 +1755,22 @@ test('ranking de jugadores: el mismo jugador de usuarios distintos cuenta aparte
     assert.equal(r.lista[0].dueno, 'Ana');
     assert.equal(rankingJugadores({}, { uid: 'yo', alineacion: [] }, poderDe).mio, null);
     assert.equal(faltaParaSubir(rankingJugadores({}, { uid: 'yo', alineacion: [] }, poderDe)), null);
+});
+
+test('sobre ×100: 100 cartas, 1 épico seguro en cada 10, leyenda a los 60 y cartas juntas por jugador', () => {
+    assert.deepEqual(SOBRES.cien, { cartas: 100, diamantes: 2800 });   // el mismo precio por carta que el de 10
+    const r = sortearSobre('cien', 0, () => 0.99);   // azar que nunca da épico ni leyenda
+    assert.equal(r.cartas.length, 100);
+    for (let i = 0; i < 100; i += 10) assert.ok(r.cartas.slice(i, i + 10).some(k => k.rareza !== 'normal'), `bloque ${i / 10 + 1}`);
+    assert.equal(r.cartas[59].rareza, 'leyenda');   // la garantía de leyenda sigue contando dentro del sobre
+    assert.equal(r.contador, 40);
+    const g = agruparCartas([
+        { id: 'a', rareza: 'normal', cantidad: 5 }, { id: 'b', rareza: 'epico', cantidad: 10 },
+        { id: 'a', rareza: 'leyenda', cantidad: 20 }, { id: 'c', rareza: 'normal', cantidad: 5 }, { id: 'c', rareza: 'normal', cantidad: 5 },
+    ]);
+    assert.deepEqual(g, [
+        { id: 'a', rareza: 'leyenda', cantidad: 25, veces: 2 },
+        { id: 'b', rareza: 'epico', cantidad: 10, veces: 1 },
+        { id: 'c', rareza: 'normal', cantidad: 10, veces: 2 },
+    ]);
 });

@@ -37,7 +37,7 @@ export const ICONOS = {
 };
 
 /** Arte de los sobres (SVG): 'gratis' (verde), 'uno' (azul y morado) y 'diez' (dorado, tres sobres apilados). */
-const COLORES_SOBRE = { gratis: ['#16a34a', '#0e7490', '#bbf7d0'], uno: ['#1d4ed8', '#7c3aed', '#c4b5fd'], diez: ['#b45309', '#f59e0b', '#fde68a'] };
+const COLORES_SOBRE = { gratis: ['#16a34a', '#0e7490', '#bbf7d0'], uno: ['#1d4ed8', '#7c3aed', '#c4b5fd'], diez: ['#b45309', '#f59e0b', '#fde68a'], cien: ['#6d28d9', '#db2777', '#fbcfe8'] };
 export function sobreArte(tipo = 'uno') {
     const [a, b, luz] = COLORES_SOBRE[tipo] || COLORES_SOBRE.uno;
     const id = `ccg-sobre-${tipo}`;
@@ -50,7 +50,7 @@ export function sobreArte(tipo = 'uno') {
       </g>`;
     return `<svg class="ccg-sobre-arte" viewBox="0 0 80 104" aria-hidden="true">
       <defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>
-      ${tipo === 'diez' ? uno(-7, 3, -9, .55) + uno(7, 3, 9, .75) : ''}${uno(0, 0, 0)}
+      ${tipo === 'diez' ? uno(-7, 3, -9, .55) + uno(7, 3, 9, .75) : ''}${tipo === 'cien' ? uno(-12, 6, -16, .4) + uno(12, 6, 16, .4) + uno(-6, 3, -8, .65) + uno(6, 3, 8, .65) : ''}${uno(0, 0, 0)}
     </svg>`;
 }
 
@@ -120,10 +120,10 @@ export function revelarSobre(cartas, { nombreDe = (id) => id, sonar = () => {} }
         capa.innerHTML = `
           <div class="ccg-rayos"></div>
           <div class="ccg-sobre-cerrado"><i class="fa-solid fa-futbol"></i><b>COPA CANTERA</b></div>
-          <div class="ccg-cartas ${cartas.length > 1 ? 'muchas' : ''}">${cartas.map((c, i) => `
+          <div class="ccg-cartas ${cartas.length > 1 ? 'muchas' : ''} ${cartas.length > 12 ? 'montones' : ''}">${cartas.map((c, i) => `
             <div class="ccg-carta rareza-${c.rareza}" style="--i:${i}">
               <div class="ccg-cara atras"><i class="fa-solid fa-futbol"></i></div>
-              <div class="ccg-cara frente"><small>${NOMBRE_RAREZA[c.rareza] || c.rareza}</small><b>${escapar(nombreDe(c.id))}</b><span>+${c.cantidad} frag.</span></div>
+              <div class="ccg-cara frente"><small>${NOMBRE_RAREZA[c.rareza] || c.rareza}</small><b>${escapar(nombreDe(c.id))}</b><span>+${c.cantidad} frag.</span>${c.veces > 1 ? `<em class="ccg-veces">×${c.veces}</em>` : ''}</div>
             </div>`).join('')}</div>
           <button class="btn primario ccg-continuar" hidden>Continuar</button>`;
         document.body.appendChild(capa);
@@ -144,7 +144,9 @@ export function revelarSobre(cartas, { nombreDe = (id) => id, sonar = () => {} }
         tiempos.push(setTimeout(() => { capa.classList.remove('fase-sobre'); capa.classList.add('fase-luz'); sonar('superListo'); }, rapido ? 0 : 900));
         tiempos.push(setTimeout(() => {
             capa.classList.remove('fase-luz'); capa.classList.add('fase-cartas');
-            cartasEl.forEach((el, i) => tiempos.push(setTimeout(() => voltear(el), rapido ? 0 : 450 + i * 180)));
+            // Con muchas cartas (sobre de 100) se voltean más rápido para no esperar tanto
+            const paso = cartasEl.length > 12 ? 70 : 180;
+            cartasEl.forEach((el, i) => tiempos.push(setTimeout(() => voltear(el), rapido ? 0 : 450 + i * paso)));
         }, rapido ? 0 : 1500));
         capa.addEventListener('click', (e) => {
             if (e.target === boton) {

@@ -239,11 +239,15 @@ export function darFragmentos(u, id, cantidad) {
 
 // ---------------------------------------------------------------- Sobres (los abre el Worker)
 
-/** Precio y garantía (pestaña Tiendas): 30 diamantes uno; 280 el de 10 con 1 épico seguro; leyenda cada 60. */
+/**
+ * Precio y garantía (pestaña Tiendas): 30 diamantes uno; 280 el de 10 con 1 épico seguro; el de 100 al mismo
+ * precio por carta que el de 10 (2,800) con 1 épico seguro en cada 10 cartas; leyenda cada 60.
+ */
 export const SOBRES = {
     gratis: { cartas: 1, diamantes: 0 },
     uno: { cartas: 1, diamantes: 30 },
     diez: { cartas: 10, diamantes: 280 },
+    cien: { cartas: 100, diamantes: 2800 },
 };
 export const GARANTIA_LEYENDA = 60;
 export const PROB = { leyenda: 0.015, epico: 0.12 };
@@ -273,9 +277,32 @@ export function sortearSobre(tipo, contador, aleatorio01) {
         if (rareza === 'leyenda') c = 0;
         cartas.push({ rareza, r: aleatorio01() });
     }
-    // Sobre de 10: al menos 1 épico (la última carta sube si no salió ninguno)
-    if (s.cartas === 10 && !cartas.some(k => k.rareza !== 'normal')) cartas[9].rareza = 'epico';
+    // Sobres de 10 y de 100: al menos 1 épico en cada 10 cartas (la última de esas 10 sube si no salió ninguno)
+    if (s.cartas >= 10) {
+        for (let i = 0; i + 10 <= cartas.length; i += 10) {
+            if (!cartas.slice(i, i + 10).some(k => k.rareza !== 'normal')) cartas[i + 9].rareza = 'epico';
+        }
+    }
     return { cartas, contador: c };
+}
+
+/**
+ * Junta las cartas recibidas por jugador (para el sobre de 100): suma fragmentos y cuenta cuántas salieron.
+ * Regresa [{ id, rareza (la mejor), cantidad, veces }] de la mejor rareza a la peor y de más a menos fragmentos.
+ */
+export function agruparCartas(recibio) {
+    const orden = ['normal', 'epico', 'leyenda'];
+    const por = new Map();
+    for (const c of recibio) {
+        const g = por.get(c.id);
+        if (!g) por.set(c.id, { id: c.id, rareza: c.rareza, cantidad: c.cantidad, veces: 1 });
+        else {
+            g.cantidad += c.cantidad;
+            g.veces++;
+            if (orden.indexOf(c.rareza) > orden.indexOf(g.rareza)) g.rareza = c.rareza;
+        }
+    }
+    return [...por.values()].sort((a, b) => orden.indexOf(b.rareza) - orden.indexOf(a.rareza) || b.cantidad - a.cantidad || String(a.id).localeCompare(String(b.id)));
 }
 
 /**

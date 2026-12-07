@@ -922,9 +922,9 @@ li.gacha-lesion span, li.gacha-lesion b { color: var(--cc-peligro-claro); }
 
 /* =================== Fase 3 del sistema de diseño: sobres, tiendas y misiones (gacha/secciones.js) =================== */
 /* Sobres: tres sobres con arte y luz por tipo, rarezas, garantía y las cartas que salieron */
-.cc-sobres { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--e-3); }
+.cc-sobres { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--e-3); }
 .cc-sobre { --c: var(--cc-azul-claro); position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; padding: var(--e-4) var(--e-3) var(--e-3); border-radius: var(--r-l); background: radial-gradient(120% 70% at 50% 18%, color-mix(in srgb, var(--c) 28%, transparent), transparent 65%), var(--cc-grad-panel); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); box-shadow: var(--cc-luz-borde), var(--sombra-2); overflow: hidden; }
-.cc-sobre.gratis { --c: #4ade80; } .cc-sobre.uno { --c: #a78bfa; } .cc-sobre.diez { --c: var(--cc-oro); }
+.cc-sobre.gratis { --c: #4ade80; } .cc-sobre.uno { --c: #a78bfa; } .cc-sobre.diez { --c: var(--cc-oro); } .cc-sobre.cien { --c: #f472b6; }
 .cc-sobre > .cc-etiqueta { position: absolute; top: 10px; right: 10px; z-index: 2; }
 .cc-sobre-arte { width: 92px; height: 120px; margin-bottom: 4px; filter: drop-shadow(0 0 16px color-mix(in srgb, var(--c) 60%, transparent)); animation: gh-respira 3s ease-in-out infinite; transition: transform var(--dur-m) var(--curva-rebote); }
 .cc-sobre:hover .cc-sobre-arte { transform: translateY(-4px) rotate(-3deg) scale(1.05); }
@@ -997,7 +997,7 @@ li.gacha-lesion span, li.gacha-lesion b { color: var(--cc-peligro-claro); }
 .cc-hecho { color: var(--cc-verde-claro); font-weight: 800; font-size: var(--fs-s); }
 @media (max-width: 700px) { .cc-sobres { grid-template-columns: minmax(0, 1fr); } .cc-sobre { flex-direction: row; flex-wrap: wrap; text-align: left; gap: 2px 12px; } .cc-sobre-arte { width: 56px; height: 74px; } }
 @media (orientation: landscape) and (max-height: 500px) {
-  .cc-sobres { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cc-sobres { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .cc-sobre { flex-direction: column; text-align: center; padding: var(--e-2); }
   .cc-sobre-arte { width: 64px; height: 84px; }
   .cc-misiones { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1174,3 +1174,11 @@ body.gacha-horizontal .cc-perfil-cols { grid-template-columns: 1fr 1fr; }
 .cc-podio-lugar .cc-rank-avatar[class*="cat-"] { --c: inherit; }
 .cc-rank-fila .cc-rank-avatar[class*="cat-"] { border: 2px solid var(--c); }
 .cc-podio-dueno { font-size: var(--fs-xs); color: var(--cc-texto-3); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---- Sobre ×100: cartas juntas por jugador, más chicas y con desplazamiento ---- */
+.ccg-cartas.montones { max-width: min(96vw, 900px); max-height: 72vh; overflow-y: auto; gap: 8px; }
+.ccg-cartas.montones .ccg-carta { width: 78px; height: 108px; animation-delay: calc(min(var(--i), 20) * 30ms); }
+.ccg-cartas.montones .ccg-cara.frente b { font-size: 11px; }
+@media (max-width: 1000px) and (max-height: 500px) { .ccg-cartas.montones { max-height: 62vh; } .ccg-cartas.montones .ccg-carta { width: 66px; height: 92px; } }
+.cc-mini-carta { position: relative; }
+.ccg-veces { position: absolute; top: -7px; right: -7px; min-width: 26px; padding: 2px 6px; border-radius: var(--r-pill); background: var(--cc-grad-premio); color: #1c1917; font: italic 900 12px var(--t-titulo); text-align: center; box-shadow: var(--sombra-1); }

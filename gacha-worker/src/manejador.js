@@ -10,7 +10,7 @@
 //        429 si no han pasado 2 h · 409 { version, ultimaSync, datos } si la versión no es la guardada + 1
 //        422 { motivo } si los datos no son posibles
 //   GET  /sobre/estado          (token) → { contador, gastado, gratisDia }
-//   POST /sobre/abrir           (token) { tipo: 'gratis'|'uno'|'diez', diamantes } → { cartas, contador, gastado, costo, gratisDia }
+//   POST /sobre/abrir           (token) { tipo: 'gratis'|'uno'|'diez'|'cien', diamantes } → { cartas, contador, gastado, costo, gratisDia }
 //        El sorteo y la garantía los hace el Worker (fase 4, anti-trampas fuerte); el /sync revisa que los
 //        diamantes gastados y la garantía del teléfono cuadren con esto.
 //   Fase 5:

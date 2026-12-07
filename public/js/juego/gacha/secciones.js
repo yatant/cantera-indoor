@@ -13,7 +13,7 @@ import {
     SOBRES, GARANTIA_LEYENDA, costoArma, motivoArma, mejorarArma, REQ_DESPERTAR, costoDespertar, motivoDespertar, despertarArma,
     ARTEFACTOS, costoArtefacto, motivoArtefacto, mejorarArtefacto, EQUIPO, costoEquipo, motivoEquipo, mejorarEquipo,
     ALMAS, LISTA_ALMAS, espaciosAlma, equiparAlma, pisoTorre, PISOS_POR_DIA, MISIONES, PREMIO_TODAS, misionCumplida, misionCobrada,
-    cobrarMision, avanzarMisiones, estadoMision, probabilidadesSobre, eventoDe, jugadorDelEvento, lesionActiva, minutosLesion, motivoCurar, curarLesion,
+    cobrarMision, avanzarMisiones, estadoMision, probabilidadesSobre, agruparCartas, eventoDe, jugadorDelEvento, lesionActiva, minutosLesion, motivoCurar, curarLesion,
 } from './economia.js';
 import { nuevoJugador, sumarXpJugador, xpParaSubir, poderJugador, diaDe, jugadorParaPartido } from './reglas.js';
 import { JUGADAS_ESTILO, LESION } from './combate.js';
@@ -233,6 +233,7 @@ export function crearSecciones(c) {
             ${sobre('gratis', 'Sobre gratis', '1 carta · 1 al día', '<i class="fa-solid fa-gift"></i> Abrir gratis', gratis ? '' : 'Ya lo abriste hoy', gratis ? 'Hoy' : '')}
             ${sobre('uno', 'Sobre', '1 carta', precio(SOBRES.uno.diamantes), d < SOBRES.uno.diamantes ? 'Faltan diamantes' : '')}
             ${sobre('diez', 'Sobre ×10', '10 cartas · 1 épico seguro', precio(SOBRES.diez.diamantes), d < SOBRES.diez.diamantes ? 'Faltan diamantes' : '', 'Mejor precio')}
+            ${sobre('cien', 'Sobre ×100', '100 cartas · 10 épicos seguros', precio(SOBRES.cien.diamantes), d < SOBRES.cien.diamantes ? 'Faltan diamantes' : '', 'Más cartas')}
           </div>
           <div class="cc-panel cc-sobres-info">
             <div class="cc-rarezas">
@@ -244,19 +245,21 @@ export function crearSecciones(c) {
             <p class="nota">Cada carta da fragmentos de un jugador; con ${FRAGMENTOS_RECLUTAR} de uno que no tienes, lo reclutas. Los sobres se abren en el servidor (necesitas internet) y los diamantes salen de las misiones diarias.</p>
           </div>
           ${ultimoSobre ? `<h3 class="titulo-top">Te salió</h3><div class="cc-cartas-mini">${ultimoSobre.map((r, i) => `<div class="cc-mini-carta rareza-${r.rareza}" style="--i:${i}">
-              <span class="cc-mini-busto">${bustoJugador(base(r.id))}</span><small>${RAREZA[r.rareza]}</small><b>${esc(base(r.id).nombre)}</b><span>+${r.cantidad} frag.</span></div>`).join('')}</div>` : ''}`;
+              <span class="cc-mini-busto">${bustoJugador(base(r.id))}</span><small>${RAREZA[r.rareza]}</small><b>${esc(base(r.id).nombre)}</b><span>+${r.cantidad} frag.</span>${r.veces > 1 ? `<em class="ccg-veces">×${r.veces}</em>` : ''}</div>`).join('')}</div>` : ''}`;
         return { titulo: 'Sobres', html };
     }
 
     async function abrirSobre(tipo) {
+        if (tipo === 'cien' && !(await c.confirmar('Sobre ×100', `100 cartas con 10 épicos seguros por ${fmt(SOBRES.cien.diamantes)} diamantes (tienes ${fmt(u().recursos.diamantes || 0)}).`, 'Abrir', 'Cancelar'))) return;
         const b = $('gacha-seccion-cuerpo').querySelectorAll('[data-accion^="sobre-"]');
         b.forEach(x => { x.disabled = true; });
         const r = await sesion.abrirSobre(tipo);
         if (!r.ok) { toast(esc(r.datos?.error || (r.status === 0 ? 'Sin conexión: los sobres necesitan internet' : 'No se pudo abrir el sobre'))); pintar(); return; }
-        ultimoSobre = r.recibio;
+        // El de 100 junta las cartas por jugador (fragmentos sumados y cuántas veces salió)
+        ultimoSobre = tipo === 'cien' ? agruparCartas(r.recibio) : r.recibio;
         await sesion.guardarLocal(avanzarMisiones(sesion.usuario, { sobre1: 1 }));
         // Apertura animada: el sobre explota en luz y las cartas se voltean
-        await revelarSobre(r.recibio, { nombreDe: (id) => base(id).nombre, sonar });
+        await revelarSobre(ultimoSobre, { nombreDe: (id) => base(id).nombre, sonar });
         pintar();
     }
 
@@ -479,6 +482,7 @@ export function crearSecciones(c) {
         if (a === 'sobre-gratis') return abrirSobre('gratis');
         if (a === 'sobre-uno') return abrirSobre('uno');
         if (a === 'sobre-diez') return abrirSobre('diez');
+        if (a === 'sobre-cien') return abrirSobre('cien');
         if (a === 'comprar') {
             const art = articulosDe(jid, usr.uid, Date.now()).find(x => x.id === id);
             const cat = mvpCategoria(Date.now());

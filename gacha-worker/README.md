@@ -12,7 +12,7 @@ Servidor del **juego gacha** de `/juego`: cuentas con llave de acceso, guardado 
 | Archivo | Qué hace |
 |---|---|
 | `src/index.js` | Entrada del Worker: arma el manejador con D1, `ORIGENES`, el secreto y la caché; `scheduled` corre el resumen diario (`crons` en `wrangler.toml`, 06:15 UTC) |
-| `src/manejador.js` | Rutas: crear cuenta, entrar, cambiar llave, bajar y subir (`/sync`) con los topes e intentos; `GET /sobre/estado` y `POST /sobre/abrir` (1 gratis por día UTC, 30 diamantes uno, 280 el de 10, máx. 60 por hora). `/sync` rechaza si los diamantes gastados o la garantía del teléfono no cuadran con la tabla `sobres`, y revisa candados por nivel, límites de tiendas y de la torre (`validarSync` de `reglas.js`) |
+| `src/manejador.js` | Rutas: crear cuenta, entrar, cambiar llave, bajar y subir (`/sync`) con los topes e intentos; `GET /sobre/estado` y `POST /sobre/abrir` (1 gratis por día UTC, 30 diamantes uno, 280 el de 10 y 2,800 el de 100, máx. 60 por hora). `/sync` rechaza si los diamantes gastados o la garantía del teléfono no cuadran con la tabla `sobres`, y revisa candados por nivel, límites de tiendas y de la torre (`validarSync` de `reglas.js`) |
 | `src/token.js` | Token de sesión firmado con HMAC-SHA256 (90 días; el del administrador, `admin:<usuario>`, 12 h) |
 | `src/admin.js` | Rutas `/admin/*` del administrador del juego (panel en `/juego/admin/`): entrar, estado, buscar y ver cuentas, bloquear, borrar cuentas y clubes, armar el resumen a mano y el registro de lo que hizo |
 | `src/clave.js` | Huella PBKDF2-SHA256 con sal de la contraseña del administrador y su comparación en tiempo constante |
