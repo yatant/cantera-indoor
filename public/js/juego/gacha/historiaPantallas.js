@@ -84,8 +84,9 @@ export function crearHistoria(c) {
         const motivo = motivoHistoria(usr, h.n, hoy());
         const premio = h.n <= ganados ? HISTORIA.premioRepetir : h.premio;
         const html = `
-          <div class="gacha-historia-cabeza"><i class="fa-solid ${CAPITULOS[cap - 1].icono}"></i><div><small>Capítulo ${cap}</small><b>${esc(CAPITULOS[cap - 1].nombre)}</b></div>
-            <span class="gacha-historia-total"><i class="fa-solid fa-star"></i> ${totalEstrellas(usr)}/${HISTORIA.niveles * 3}</span></div>
+          ${c.secciones.hero({ icono: CAPITULOS[cap - 1].icono, titulo: esc(CAPITULOS[cap - 1].nombre), sub: `Capítulo ${cap} de ${CAPITULOS.length}`, tono: 'especial',
+            dato: `<i class="fa-solid fa-star"></i> ${totalEstrellas(usr)}`, datoSub: `de ${HISTORIA.niveles * 3}`,
+            chips: `<span class="cc-hero-avance"><i class="cc-progreso premio" style="--v:${Math.round(Math.min(HISTORIA.porCapitulo, Math.max(0, ganados - (cap - 1) * HISTORIA.porCapitulo)) / HISTORIA.porCapitulo * 100)}%"></i><small>${Math.min(HISTORIA.porCapitulo, Math.max(0, ganados - (cap - 1) * HISTORIA.porCapitulo))}/${HISTORIA.porCapitulo} niveles</small></span>` })}
           <div class="gacha-caps">${capitulos}</div>
           <ol class="gacha-mapa-historia">${niveles}</ol>
           <div class="gacha-historia-rival ${h.jefe ? 'jefe' : ''}">

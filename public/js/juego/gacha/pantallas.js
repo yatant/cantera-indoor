@@ -507,6 +507,11 @@ export function crearGacha(ctx) {
         const u = sesion.usuario;
         if (!u) return;
         $('input-gacha-nombre').value = u.nombre || '';
+        // Cabecera del perfil: el mismo busto y nivel de la barra superior (barra.js)
+        const a = avanceCuenta(u.xpCuenta);
+        $('gacha-perfil-busto').innerHTML = bustoPorDefecto(u.uid || 'yo');
+        $('gacha-perfil-nivel').innerHTML = `<span class="cc-nivel">Nv. ${a.nivel}</span>
+          <span class="cc-hero-avance"><i class="gacha-barra" style="--v:${Math.round(a.avance * 100)}%"></i></span>`;
         llaveVisible = false;
         pintarLlave();
         pintarNube();
@@ -774,6 +779,8 @@ export function crearGacha(ctx) {
     if (disponible) crearHistoria({ esc, fmt, sonar, sesion, secciones, mediaDe: ctx.mediaDe, unPartido, finUnico, textoPremio, resultadoUltimo: () => copa?.ultimo || null, usarEnergia, equipoPartido, simulados });
 
     if (disponible) conectar();
+    // En localhost: la sesión y las secciones del gacha para revisar pantallas desde la consola (no guarda nada por sí solo)
+    if (disponible && ['localhost', '127.0.0.1'].includes(location.hostname)) window.copaGacha = { sesion, secciones, social };
 
     return {
         disponible,

@@ -1039,3 +1039,132 @@ li.gacha-lesion span, li.gacha-lesion b { color: var(--cc-peligro-claro); }
 .cc-rank-lista + .cc-rank-lista { margin-top: var(--e-2); }
 @media (max-width: 640px) { .cc-rank-cabeza { grid-template-columns: minmax(0, 1fr); } }
 @media (orientation: landscape) and (max-height: 500px) { body.gacha-horizontal .cc-rank-lista { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cc-podio-lugar.l1 .cc-podio-base { height: 46px; } .cc-podio-base { height: 32px; } .cc-podio-lugar.l3 .cc-podio-base { height: 24px; } }
+
+/* =================== Fase 4 del sistema de diseño: modos (reto, evento, torre, historia, arena, duelo, doble, amigos, club) =================== */
+/* Cabecera de modo: icono o busto, título deportivo, subtítulo, chips y dato a la derecha; el tono sale de la identidad */
+.cc-hero { --c: var(--cc-azul); --g: var(--cc-grad-nav); position: relative; overflow: hidden; display: flex; align-items: center; gap: var(--e-3); padding: var(--e-3) var(--e-4); margin-bottom: var(--e-2); border-radius: var(--r-l); background: radial-gradient(90% 140% at 0% 0%, color-mix(in srgb, var(--c) 45%, transparent), transparent 60%), var(--g); border: 2px solid color-mix(in srgb, var(--c) 60%, #fff 10%); box-shadow: 0 6px 18px color-mix(in srgb, var(--c) 25%, transparent), var(--cc-luz-borde); }
+.cc-hero.accion { --c: var(--cc-rojo-vivo); --g: linear-gradient(120deg, #7f1d1d, #b91c1c 50%, #c2410c); }
+.cc-hero.especial { --c: var(--cc-morado-claro); --g: var(--cc-grad-especial); }
+.cc-hero.premio { --c: var(--cc-oro); --g: linear-gradient(120deg, #451a03, #92400e 55%, #b45309); }
+.cc-hero.ok { --c: var(--cc-verde); --g: linear-gradient(120deg, #052e16, #166534 60%, #15803d); }
+.cc-hero::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(115deg, rgba(255,255,255,.035) 0 14px, transparent 14px 28px); pointer-events: none; }
+.cc-hero-ico { position: relative; z-index: 1; width: 58px; height: 58px; flex: none; display: grid; place-items: center; border-radius: var(--r-m); font-size: 26px; color: #fff; background: rgba(2,6,23,.4); border: 2px solid rgba(255,255,255,.35); box-shadow: 0 0 14px color-mix(in srgb, var(--c) 50%, transparent); overflow: hidden; }
+.cc-hero-ico svg, .cc-hero-ico img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.cc-hero-texto { position: relative; z-index: 1; display: grid; gap: 2px; flex: 1; min-width: 0; }
+.cc-hero-texto > small { font-size: var(--fs-xs); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: rgba(255,255,255,.75); }
+.cc-hero-texto > b { font-family: var(--t-titulo); font-style: italic; font-weight: 900; font-size: 26px; line-height: 1.05; text-transform: uppercase; text-shadow: 0 2px 0 rgba(0,0,0,.35); overflow: hidden; text-overflow: ellipsis; }
+.cc-hero-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
+.cc-hero-chips .cc-etiqueta { --c: #fff; }
+.cc-hero-chips .cc-etiqueta.oferta { --c: var(--cc-verde-claro); }
+.cc-hero-chips .cc-etiqueta.especial { --c: var(--cc-morado-suave); }
+.cc-hero-avance { display: grid; grid-template-columns: minmax(80px, 180px) auto; align-items: center; gap: 8px; }
+.cc-hero-avance small { font-size: var(--fs-xs); font-weight: 800; color: rgba(255,255,255,.85); }
+.cc-hero-dato { position: relative; z-index: 1; display: grid; justify-items: end; flex: none; }
+.cc-hero-dato b { font-family: var(--t-titulo); font-style: italic; font-weight: 900; font-size: 30px; line-height: 1; font-variant-numeric: tabular-nums; color: var(--cc-oro-claro); text-shadow: 0 2px 0 rgba(0,0,0,.4); }
+.cc-hero-dato small { font-size: var(--fs-xs); font-weight: 800; color: rgba(255,255,255,.75); text-transform: uppercase; letter-spacing: .06em; }
+/* Datos del modo (rival, premio, avance del día) */
+.cc-modo-info { display: grid; gap: 8px; margin-bottom: var(--e-2); }
+.cc-modo-fila { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: var(--fs-s); color: var(--cc-texto-2); }
+.cc-modo-fila > i:first-child { width: 20px; text-align: center; color: var(--cc-azul-claro); }
+.cc-modo-fila .gacha-cat { width: 24px; height: 22px; font-size: 11px; border-radius: 6px; animation: none; }
+.cc-modo-fila .cc-progreso { flex: 1; min-width: 80px; }
+.cc-premios-chips { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.cc-etiqueta.premio-chip { --c: var(--cc-oro-claro); text-transform: none; letter-spacing: 0; font-size: 12px; }
+.cc-etiqueta.premio-chip .ccg-ico { width: 14px; height: 14px; vertical-align: -2px; }
+.cc-modo-info + .gacha-accion, .cc-hero + .nota + .btn { align-self: stretch; }
+/* Filas con jugador (busto con su categoría) y listas en 2 columnas */
+.cc-lista-2 { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+.cc-fila-busto { --c: var(--rar-C); position: relative; width: 42px; height: 42px; flex: none; border-radius: 50%; background: linear-gradient(160deg, var(--cc-bloqueado), var(--cc-fondo-1)); border: 2px solid var(--c); box-shadow: 0 0 8px color-mix(in srgb, var(--c) 40%, transparent); }
+.cc-fila-busto > svg, .cc-fila-busto > img { width: 100%; height: 100%; display: block; border-radius: 50%; object-fit: cover; }
+.cc-fila-busto .gacha-cat { position: absolute; right: -6px; bottom: -4px; width: 22px; height: 18px; font-size: 10px; border-radius: 5px; animation: none; }
+.cc-fila-texto { display: grid; flex: 1; min-width: 0; }
+.cc-fila-texto b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cc-fila-texto small { color: var(--cc-texto-3); font-size: 12px; }
+.cc-fila .gacha-accion { min-height: 36px; padding: 0 12px; font-size: 14px; }
+.cc-fila .gacha-motivo { width: auto; }
+
+/* Listas, opciones y fichas de siempre con el lenguaje del sistema (equipo, taller, ficha, clubes…) */
+.gacha-lista-simple li { background: var(--cc-grad-panel); border-color: var(--cc-borde); border-radius: var(--r-m); box-shadow: var(--cc-luz-borde); }
+.gacha-lista-simple li.mio { border-color: var(--cc-morado-claro); background: linear-gradient(90deg, rgba(168, 85, 247, .22), var(--cc-sup-1)); }
+.gacha-lista-simple li.rareza-leyenda { background: linear-gradient(90deg, rgba(245, 158, 11, .2), var(--cc-sup-1)); }
+.gacha-opcion, .gacha-jugador, .gacha-sobre { background: var(--cc-grad-panel); border-color: var(--cc-borde-fuerte); border-radius: var(--r-m); box-shadow: var(--cc-luz-borde), var(--sombra-1); }
+.gacha-opcion > i { color: var(--cc-azul-claro); }
+.gacha-opcion.cerrada { background: var(--cc-grad-bloqueado); box-shadow: none; }
+.gacha-jugador strong { font-family: var(--t-titulo); font-style: italic; }
+.titulo-top { font-family: var(--t-titulo); font-weight: 800; font-style: italic; text-transform: uppercase; letter-spacing: .02em; }
+.gacha-ficha h2 { font-weight: 900; font-size: var(--fs-xxl); }
+.gacha-ficha-avatar { border-radius: var(--r-l); border-color: var(--c, rgba(255,255,255,.25)); box-shadow: 0 0 14px color-mix(in srgb, var(--c, transparent) 45%, transparent); background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--c, #334155) 30%, var(--cc-sup-2)), var(--cc-fondo-1)); }
+
+/* Modo historia con tokens: capítulos como pestañas y nodos del mapa */
+.gacha-cap { border-radius: var(--r-m); border-color: var(--cc-borde-fuerte); background: var(--cc-grad-panel); }
+.gacha-cap i { color: var(--cc-azul-claro); }
+.gacha-cap.activo { background: var(--cc-grad-premio); border-color: #fff7c2; box-shadow: 0 0 12px rgba(250,204,21,.45); }
+.gacha-cap.activo i, .gacha-cap.activo small { color: #3b1d00; }
+.gacha-cap.cerrado { background: var(--cc-grad-bloqueado); }
+.gacha-cap.cerrado i { color: var(--cc-bloqueado-texto); }
+.gacha-nivel-historia { font-family: var(--t-titulo); font-style: italic; border-color: var(--cc-borde-fuerte); background: radial-gradient(circle at 35% 30%, var(--cc-sup-3), var(--cc-fondo-1)); box-shadow: var(--sombra-1); transition: transform var(--dur-r); }
+.gacha-nivel-historia:not(:disabled):hover { transform: scale(1.06); }
+.gacha-nivel-historia.ganado { background: radial-gradient(circle at 35% 30%, #4ade80, #14532d); border-color: var(--cc-verde-claro); }
+.gacha-nivel-historia.siguiente { background: radial-gradient(circle at 35% 30%, #fde047, var(--cc-oro-osc)); border-color: var(--cc-oro-claro); color: #3b1d00; }
+.gacha-nivel-historia.jefe { border-color: var(--cc-peligro); box-shadow: 0 0 10px rgba(239,68,68,.45); }
+.gacha-historia-rival { background: var(--cc-grad-panel); border-color: var(--cc-borde-fuerte); border-radius: var(--r-l); box-shadow: var(--cc-luz-borde), var(--sombra-2); }
+.gacha-historia-rival.jefe { border-color: var(--cc-peligro); }
+.gacha-historia-rival > p:first-child b { font-family: var(--t-titulo); font-style: italic; text-transform: uppercase; font-size: var(--fs-l); }
+@media (max-width: 560px) { .cc-hero { flex-wrap: wrap; } .cc-hero-texto > b { font-size: 22px; } .cc-hero-dato b { font-size: 24px; } }
+@media (orientation: landscape) and (max-height: 500px) {
+  .cc-hero { padding: 8px 12px; gap: 10px; }
+  .cc-hero-ico { width: 46px; height: 46px; font-size: 20px; }
+  .cc-hero-texto > b { font-size: 20px; }
+  .cc-hero-dato b { font-size: 24px; }
+  body.gacha-horizontal #gacha-seccion-cuerpo > .cc-hero { margin: 0 0 4px; }
+}
+
+/* ---- Fase 4: ficha del jugador (sistema de diseño) ---- */
+.gacha-ficha[class*="cat-"] { position: relative; padding: 14px 16px; border-radius: var(--r-l); border: 1px solid color-mix(in srgb, var(--c) 55%, transparent); background: linear-gradient(120deg, color-mix(in srgb, var(--c) 26%, var(--cc-sup-1)), var(--cc-sup-1) 65%); box-shadow: var(--sombra-2); overflow: hidden; }
+.gacha-ficha[class*="cat-"]::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(115deg, rgba(255,255,255,.035) 0 14px, transparent 14px 28px); pointer-events: none; }
+.gacha-ficha h2 { font-size: var(--fs-xl); letter-spacing: .02em; }
+.gacha-ficha-avatar { border-color: color-mix(in srgb, var(--c, #fff) 70%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c, #fff) 22%, transparent); }
+.gacha-seccion .gacha-barras { margin: 12px 0 4px; padding: 10px 12px; border-radius: var(--r-m); background: var(--cc-sup-1); border: 1px solid var(--cc-borde); }
+.gacha-seccion .gacha-barras i { height: 6px; }
+.gacha-fila-botones { flex-wrap: wrap; align-items: center; }
+.gacha-fila-botones .gacha-accion { white-space: nowrap; }
+.gacha-fila-botones .gacha-motivo { width: auto; flex: 1 1 140px; }
+.gacha-puerta { border-radius: var(--r-s); border-color: var(--cc-borde); background: var(--cc-sup-3); }
+
+/* ---- Fase 4: Perfil y ajustes ---- */
+.gacha-perfil { max-width: 1000px; gap: var(--e-3); }
+.cc-perfil-hero .cc-hero-texto { gap: 6px; }
+.cc-perfil-busto { width: 64px; height: 64px; padding: 0; overflow: hidden; }
+.cc-perfil-busto > svg { width: 100%; height: 100%; display: block; }
+.cc-perfil-hero .gacha-input { height: 44px; max-width: 360px; font-family: var(--t-titulo); font-weight: 800; font-style: italic; font-size: var(--fs-l); text-transform: uppercase; background: rgba(2, 6, 23, .35); border: 1px solid var(--cc-borde-fuerte); border-radius: var(--r-s); color: var(--cc-texto-1); }
+.cc-perfil-hero .cc-hero-chips { align-items: center; }
+.cc-perfil-hero .cc-hero-avance { width: 160px; }
+.cc-perfil-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--e-3); align-items: start; }
+.cc-perfil-bloque { padding: var(--e-4); display: flex; flex-direction: column; gap: 6px; }
+.cc-perfil-bloque .titulo-top { margin: 4px 0 2px; }
+.cc-perfil-bloque .titulo-top i { color: var(--cc-azul-claro); margin-right: 4px; }
+.cc-perfil-bloque .estado { text-align: left; margin: 0; }
+.cc-ajustes { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--e-2); }
+.cc-ajuste { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 12px; border-radius: var(--r-m); border: 1px solid var(--cc-borde); background: var(--cc-grad-nav); color: var(--cc-texto-1); font: 700 var(--fs-s) var(--t-cuerpo); text-align: left; cursor: pointer; transition: transform var(--dur-r) var(--curva), border-color var(--dur-r); }
+.cc-ajuste > i { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: var(--r-s); background: rgba(59, 130, 246, .2); color: var(--cc-azul-claro); }
+.cc-ajuste:hover { border-color: var(--cc-borde-fuerte); }
+.cc-ajuste:active { transform: scale(.97); }
+.cc-ajuste.apagado > i { background: rgba(51, 65, 85, .6); color: var(--cc-bloqueado-texto); }
+.cc-ajuste.apagado { color: var(--cc-texto-2); }
+@media (max-width: 520px) { .cc-ajustes { grid-template-columns: 1fr; } }
+body.gacha-horizontal .cc-perfil-cols { grid-template-columns: 1fr 1fr; }
+.cc-perfil-hero .cc-hero-sub { font-size: var(--fs-xs); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: rgba(255,255,255,.75); }
+.gacha-perfil > * { flex-shrink: 0; }
+
+/* ---- Fase 4: pantallas de fin (victoria en oro, derrota en gris azulado) ---- */
+.fin { --c: var(--cc-oro); margin: auto; padding: var(--e-5) var(--e-4); border-radius: var(--r-l); background: radial-gradient(80% 60% at 50% 0%, color-mix(in srgb, var(--c) 22%, transparent), transparent 70%), var(--cc-grad-panel); border: 2px solid color-mix(in srgb, var(--c) 55%, transparent); box-shadow: 0 10px 30px color-mix(in srgb, var(--c) 18%, transparent), var(--cc-luz-borde); animation: cc-abrir var(--dur-l) var(--curva-rebote) both; }
+.fin:has(.trofeo.eliminado) { --c: var(--cc-bloqueado-texto); }
+.trofeo { width: 104px; height: 104px; margin: -4px auto 8px; display: grid; place-items: center; border-radius: 50%; font-size: 52px; background: radial-gradient(circle, color-mix(in srgb, var(--c, var(--cc-oro)) 30%, transparent), transparent 70%); }
+.fin:not(:has(.trofeo.eliminado)) h2 { background: var(--cc-grad-premio); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 2px 0 rgba(0,0,0,.35)); }
+.fin .sub { color: var(--cc-texto-2); }
+.fin .desglose, .tarjeta-resultado .desglose { background: var(--cc-sup-1); border-color: var(--cc-borde); border-radius: var(--r-m); }
+.fin .desglose li, .tarjeta-resultado .desglose li { border-color: var(--cc-borde); }
+.desglose li.bono { color: var(--cc-oro); }
+.tarjeta-resultado h2.gano { color: var(--cc-verde); text-shadow: 0 0 18px rgba(34, 197, 94, .35); }
+.tarjeta-resultado h2.perdio { color: var(--cc-rojo-vivo); }
+.res-total b { color: var(--cc-oro); }

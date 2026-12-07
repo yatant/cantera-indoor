@@ -67,6 +67,20 @@ export function crearSecciones(c) {
         }
     }
     const candado = (texto) => `<p class="gacha-candado"><i class="fa-solid fa-lock"></i> ${esc(texto)}</p>`;
+    /** Cabecera de una sección de modo (sistema de diseño → .cc-hero). `tono`: accion, especial, premio, ok o azul.
+     *  `arte` reemplaza al icono (p. ej. el busto de un jugador); `dato`/`datoSub` van a la derecha; `chips` debajo. */
+    const hero = ({ icono = 'fa-futbol', arte = '', titulo, sub = '', tono = 'azul', dato = '', datoSub = '', chips = '' }) => `<div class="cc-hero ${tono}">
+        <span class="cc-hero-ico">${arte || `<i class="fa-solid ${icono}"></i>`}</span>
+        <span class="cc-hero-texto">${sub ? `<small>${sub}</small>` : ''}<b>${titulo}</b>${chips ? `<span class="cc-hero-chips">${chips}</span>` : ''}</span>
+        ${dato !== '' ? `<span class="cc-hero-dato"><b>${dato}</b>${datoSub ? `<small>${datoSub}</small>` : ''}</span>` : ''}</div>`;
+    /** Fila de jugador con busto, categoría, nivel y estrellas (listas de duelo, partido doble, amigos…). */
+    const filaJugador = (id, j, derecha = '', clase = '') => `<li class="cc-fila cc-fila-jugador ${clase}">
+        <span class="cc-fila-busto cat-${esc(j?.categoria || 'C')}">${bustoJugador(base(id))}<span class="gacha-cat cat-${esc(j?.categoria || 'C')}">${esc(j?.categoria || 'C')}</span></span>
+        <span class="cc-fila-texto"><b>${esc(base(id).nombre)}</b><small>Nv. ${j?.nivel || 1} · ${estrellasHtml(j?.estrellas || 1)}</small></span>${derecha}</li>`;
+    /** Tiempo hasta la medianoche (los retos y límites del día se reinician con diaDe, en hora local). */
+    const hastaManana = () => { const a = new Date(), m = new Date(a); m.setHours(24, 0, 0, 0); const f = m - a; return `${Math.floor(f / 3600000)} h ${Math.floor((f % 3600000) / 60000)} min`; };
+    /** Premios como chips con icono. */
+    const chipsPremio = (premio) => Object.entries(premio).map(([k, v]) => `<span class="cc-etiqueta premio-chip">${k === 'alma' ? '<i class="fa-solid fa-wand-sparkles"></i> Alma' : `${iconoRecurso(k, NOMBRE_RECURSO[k]?.[0] || 'fa-circle')} ${fmt(v)}`}</span>`).join('');
     const boton = (accion, texto, motivo = '', extra = '', clase = 'primario') => `<button class="btn ${motivo ? '' : clase} gacha-accion" data-accion="${accion}" ${extra} ${motivo ? 'disabled' : ''}>${texto}</button>${motivo ? `<small class="nota gacha-motivo">${esc(motivo)}</small>` : ''}`;
 
     async function guardar(nuevo, { evento = false, mejora = false, texto = '' } = {}) {
@@ -159,7 +173,7 @@ export function crearSecciones(c) {
             return `<li><span>Espacio ${k + 1}</span><select class="gacha-select" data-alma="${k}" data-id="${esc(id)}">${opciones}</select></li>`;
         }).join('');
         const html = `
-          <div class="gacha-ficha">
+          <div class="gacha-ficha cat-${esc(j.categoria)}">
             <span class="gacha-ficha-avatar cat-${esc(j.categoria)}">${bustoJugador(b, { portero: usr.alineacion[0] === id })}<span class="gacha-cat cat-${esc(j.categoria)}">${esc(j.categoria)}</span></span>
             <div><h2>${esc(b.nombre)}</h2>
               <p class="nota">${estrellasHtml(j.estrellas, true)} · Nv ${j.nivel}/${max} · <i class="fa-solid ${est?.icono || 'fa-futbol'}"></i> ${esc(est?.nombre || '')}${b.vinculo ? ` · ${esc(b.vinculo)}` : ''}</p>
@@ -167,7 +181,7 @@ export function crearSecciones(c) {
               <p class="nota">${desbloqueado(nc, 'talento') ? `<i class="fa-solid fa-dna"></i> Talento: ${esc(TALENTOS[b.talento]?.nombre || '')} — ${esc(TALENTOS[b.talento]?.detalle || '')}` : `<i class="fa-solid fa-lock"></i> Talento innato: ${esc(textoCandado('talento'))}`}</p>
             </div>
           </div>
-          <div class="barras gacha-barras">${stats.map(s => `<div>${s.slice(0, 3).toUpperCase()}<b>${Math.round(enPartido[s])}</b><i style="--v:${Math.min(100, enPartido[s])}%;--c:#a855f7"></i></div>`).join('')}</div>
+          <div class="barras gacha-barras">${stats.map(s => `<div>${s.slice(0, 3).toUpperCase()}<b>${Math.round(enPartido[s])}</b><i style="--v:${Math.min(100, enPartido[s])}%;--c:var(--cc-morado-claro)"></i></div>`).join('')}</div>
           <p class="nota">Crítico ${Math.round((enPartido.combate?.critico || 0) * 100)} % · Precisión ${enPartido.combate?.precision} · Resistencia ${enPartido.combate?.resistencia} · Poder ${fmt(poderJugador(b.media, j))}</p>
           <p class="nota"><i class="fa-solid fa-shield-heart"></i> La resistencia aguanta los balonazos: con más resistencia, cada balonazo quita menos aguante (en 0 sale lesionado ${LESION.horas} h).</p>
           ${lesionActiva(j, Date.now()) ? `<div class="gacha-aviso-lesion"><i class="fa-solid fa-kit-medical"></i> Lesionado: sana en ${minutosLesion(j, Date.now())} min. Mientras, juega con la mitad de aguante.
@@ -356,12 +370,13 @@ export function crearSecciones(c) {
         const piso = (usr.progreso?.torrePiso || 0) + 1;
         const hoy = usr.progreso?.torreDia === diaDe(Date.now()) ? usr.progreso.torreHoy || 0 : 0;
         const t = pisoTorre(piso);
-        const premio = Object.entries(t.premio).map(([k, v]) => k === 'alma' ? 'un alma' : `${fmt(v)} ${NOMBRE_RECURSO[k][1]}`).join(' · ');
-        const html = `<div class="gacha-torre"><i class="fa-solid fa-chess-rook"></i><b>Piso ${piso}</b></div>
-          <p class="nota">Rival: jugadores en categoría <b>${t.categoria}</b> nivel ${t.nivel}, inteligencia ${t.inteligencia} de 5.</p>
-          <p class="nota">Premio al ganar: ${esc(premio)}.</p>
-          ${boton('torre', `<i class="fa-solid fa-futbol"></i> Jugar el piso ${piso}`, hoy >= PISOS_POR_DIA ? `Ya subiste ${PISOS_POR_DIA} pisos hoy: vuelve mañana` : '')}
-          <p class="nota">Pisos ganados: ${usr.progreso?.torrePiso || 0} · Hoy: ${hoy}/${PISOS_POR_DIA}.</p>`;
+        const html = `${hero({ icono: 'fa-chess-rook', titulo: `Piso ${piso}`, sub: `Pisos ganados: ${fmt(usr.progreso?.torrePiso || 0)}`, tono: 'premio', dato: `${hoy}/${PISOS_POR_DIA}`, datoSub: 'hoy' })}
+          <div class="cc-panel cc-modo-info">
+            <span class="cc-modo-fila"><i class="fa-solid fa-shield-halved"></i> Rival: categoría <span class="gacha-cat cat-${esc(t.categoria)}">${esc(t.categoria)}</span> nivel ${t.nivel} · inteligencia ${t.inteligencia} de 5</span>
+            <span class="cc-modo-fila"><i class="fa-solid fa-gift"></i> Premio al ganar: <span class="cc-premios-chips">${chipsPremio(t.premio)}</span></span>
+            <span class="cc-modo-fila"><i class="fa-solid fa-stairs"></i> Hoy <i class="cc-progreso premio" style="--v:${Math.round(hoy / PISOS_POR_DIA * 100)}%"></i></span>
+          </div>
+          ${boton('torre', `<i class="fa-solid fa-futbol"></i> Jugar el piso ${piso}`, hoy >= PISOS_POR_DIA ? `Ya subiste ${PISOS_POR_DIA} pisos hoy: vuelve mañana` : '')}`;
         return { titulo: 'Torre', html };
     }
 
@@ -372,7 +387,14 @@ export function crearSecciones(c) {
         if (!desbloqueado(usr.nivelCuenta, 'reto')) return { titulo: 'Reto diario', html: candado(textoCandado('reto')) };
         const r = c.retoDelDia();
         const jugado = usr.progreso?.retoDia === diaDe(Date.now());
-        const html = `<p class="nota">Un partido al día contra el equipo de <b>${esc(base(r.estrella).nombre)}</b>. Si ganas, te llevas <b>10 fragmentos</b> de él (3 si pierdes).</p>
+        const estrella = base(r.estrella);
+        const html = `${hero({ arte: bustoJugador(estrella), titulo: `El equipo de ${esc(estrella.nombre)}`, sub: 'Reto de hoy', tono: 'accion',
+            chips: `<span class="cc-etiqueta"><i class="fa-regular fa-clock"></i> Nuevo reto en ${hastaManana()}</span>${jugado ? '<span class="cc-etiqueta oferta"><i class="fa-solid fa-check"></i> Completado</span>' : ''}` })}
+          <div class="cc-panel cc-modo-info">
+            <span class="cc-modo-fila"><i class="fa-solid fa-trophy"></i> Si ganas: <span class="cc-etiqueta premio-chip"><i class="fa-solid fa-puzzle-piece"></i> 10 fragmentos de ${esc(estrella.nombre)}</span></span>
+            <span class="cc-modo-fila"><i class="fa-solid fa-handshake-angle"></i> Si pierdes: <span class="cc-etiqueta premio-chip"><i class="fa-solid fa-puzzle-piece"></i> 3 fragmentos</span></span>
+            <span class="cc-modo-fila"><i class="fa-solid fa-calendar-day"></i> Un partido al día <i class="cc-progreso ok" style="--v:${jugado ? 100 : 0}%"></i></span>
+          </div>
           ${boton('reto', '<i class="fa-solid fa-futbol"></i> Jugar el reto', jugado ? 'Ya jugaste el reto de hoy' : '')}`;
         return { titulo: 'Reto diario', html };
     }
@@ -385,14 +407,14 @@ export function crearSecciones(c) {
         const e = eventoDe(Date.now());
         const mvpEvento = mvpActivo(sesion.mvps, Date.now());
         const dias = Math.ceil((e.fin - Date.now()) / 86400000);
-        const html = `<div class="gacha-torre"><i class="fa-solid ${e.icono}"></i><b>${esc(e.nombre)}</b></div>
-          <p class="nota">${esc(e.detalle)} en cualquier partido del gacha. Termina en ${dias} ${dias === 1 ? 'día' : 'días'}; las fichas que no gastes se pierden.</p>
+        const html = `${hero({ icono: e.icono, titulo: esc(e.nombre), sub: 'Evento de la semana', tono: 'especial', dato: fmt(usr.recursos.fichasEvento || 0), datoSub: 'fichas',
+            chips: `<span class="cc-etiqueta"><i class="fa-regular fa-clock"></i> Termina en ${dias} ${dias === 1 ? 'día' : 'días'}</span>` })}
+          <p class="nota">${esc(e.detalle)} en cualquier partido del gacha. Las fichas que no gastes se pierden al terminar.</p>
           ${mvpEvento ? `<div class="gacha-mvp-evento" style="--c:${MVP[mvpEvento.mvp.categoria].color}"><span class="gacha-ficha-avatar cat-${esc(mvpEvento.mvp.categoria)}">${bustoJugador(mvpEvento)}</span>
             <div><small><i class="fa-solid fa-crown"></i> ${esc(mvpEvento.mvp.nombreEvento)} · termina en ${Math.max(1, Math.ceil((mvpEvento.mvp.fin - Date.now()) / 86400000))} día(s)</small><b>${esc(mvpEvento.nombre)} · ${esc(mvpEvento.mvp.categoria)}</b>
             <span>${mvpEvento.mvp.poderes.map(p => esc(PODERES_MVP[p]?.nombre || p)).join(' · ')}</span>
             <span class="nota">Junta ${MVP[mvpEvento.mvp.categoria].reclutar} fragmentos en la tienda del evento o en cartas leyenda de los sobres para reclutarlo.</span></div></div>`
             : `<p class="nota">Jugador del evento: <b>${esc(base(jugadorDelEvento(sesion.catalogo, Date.now(), sesion.mvps)).nombre)}</b></p>`}
-          ${recurso('fichasEvento', usr.recursos.fichasEvento || 0)}
           <button class="btn primario" data-accion="tienda" data-id="eventos"><i class="fa-solid fa-store"></i> Tienda del evento</button>`;
         return { titulo: 'Evento', html };
     }
@@ -506,7 +528,7 @@ export function crearSecciones(c) {
         if (fn) accionesExtra.push(fn);
     }
 
-    return { abrir, pintar, registrar, guardar, boton, candado, get actual() { return actual; }, textoRecibio, recurso, NOMBRE_RECURSO };
+    return { abrir, pintar, registrar, guardar, boton, candado, hero, filaJugador, get actual() { return actual; }, textoRecibio, recurso, NOMBRE_RECURSO };
 }
 
 export { NOMBRE_RECURSO };

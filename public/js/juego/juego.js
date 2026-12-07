@@ -807,13 +807,8 @@ function pausar(desdeRed = false) {
     if (estado.partida.pausado && !$('modal-pausa').hidden) return;
     if (estado.red?.enPartido && !desdeRed) estado.red.con.enviar({ tipo: 'pausa' });
     estado.partida.pausar();
-    $('btn-sonido').querySelector('span').textContent = estaSilenciado() ? 'Activar sonido' : 'Silenciar';
-    $('btn-voz').querySelector('span').textContent = vozActiva() ? 'Quitar voz del narrador' : 'Voz del narrador';
+    textosAjustes();
     $('btn-abandonar').querySelector('span').textContent = estado.practica ? 'Terminar práctica' : estado.reto ? 'Salir del reto' : estado.dos || estado.red?.enPartido ? 'Terminar partido' : 'Abandonar torneo';
-    $('btn-graficos').querySelector('span').textContent = `Gráficos: ${{ auto: 'automáticos', alta: 'altos', baja: 'ligeros' }[configGraficos()]}`;
-    $('btn-musica').querySelector('span').textContent = musicaActiva() ? 'Quitar música y público' : 'Música y público';
-    $('btn-camara').querySelector('span').textContent = `Cámara: ${NOMBRES_CAMARA[configCamara()]}`;
-    textoVista();
     $('modal-pausa').hidden = false;
 }
 
@@ -824,44 +819,57 @@ function reanudar(desdeRed = false) {
     estado.partida?.reanudar();
 }
 $('btn-reanudar').addEventListener('click', () => reanudar());
-$('btn-sonido').addEventListener('click', () => {
-    const silencio = alternarSilencio();
-    $('btn-sonido').querySelector('span').textContent = silencio ? 'Activar sonido' : 'Silenciar';
-});
-$('btn-voz').addEventListener('click', () => {
-    const v = alternarVoz();
-    $('btn-voz').querySelector('span').textContent = v ? 'Quitar voz del narrador' : 'Voz del narrador';
-});
-$('btn-graficos').addEventListener('click', () => {
-    const g = siguienteGraficos();
-    $('btn-graficos').querySelector('span').textContent = `Gráficos: ${{ auto: 'automáticos', alta: 'altos', baja: 'ligeros' }[g]}`;
-    estado.partida?.calidad(g);
-});
-$('btn-camara').addEventListener('click', () => {
-    const c = siguienteCamara();
-    $('btn-camara').querySelector('span').textContent = `Cámara: ${NOMBRES_CAMARA[c]}`;
-    estado.partida?.camara(c);
-});
+/**
+ * Ajustes: los mismos botones en el menú de pausa (btn-*) y en Perfil y ajustes del gacha (btn-ajuste-*).
+ * Un solo lugar pone los textos de los dos juegos de botones.
+ */
+const NOMBRES_GRAFICOS = { auto: 'automáticos', alta: 'altos', baja: 'ligeros' };
+function textosAjustes() {
+    const poner = (nombre, texto) => {
+        for (const id of [`btn-${nombre}`, `btn-ajuste-${nombre}`]) { const s = $(id)?.querySelector('span'); if (s) s.textContent = texto; }
+    };
+    poner('sonido', estaSilenciado() ? 'Activar sonido' : 'Silenciar');
+    poner('voz', vozActiva() ? 'Quitar voz del narrador' : 'Voz del narrador');
+    poner('graficos', `Gráficos: ${NOMBRES_GRAFICOS[configGraficos()]}`);
+    poner('musica', musicaActiva() ? 'Quitar música y público' : 'Música y público');
+    poner('camara', `Cámara: ${NOMBRES_CAMARA[configCamara()]}`);
+    $('btn-ajuste-sonido')?.classList.toggle('apagado', estaSilenciado());
+    $('btn-ajuste-voz')?.classList.toggle('apagado', !vozActiva());
+    $('btn-ajuste-musica')?.classList.toggle('apagado', !musicaActiva());
+    textoVista();
+}
+const AJUSTES = {
+    sonido: () => alternarSilencio(),
+    voz: () => alternarVoz(),
+    // Primero se cambia (fuera del partido estado.partida es null y ?. no evaluaría el argumento)
+    graficos: () => { const g = siguienteGraficos(); estado.partida?.calidad(g); },
+    camara: () => { const c = siguienteCamara(); estado.partida?.camara(c); },
+    vista: () => { siguienteVista(); estado.partida?.vista(); },
+    musica: () => {
+        const on = alternarMusica();
+        $('btn-musica-inicio').classList.toggle('apagado', !on);
+        if (on && !estado.partida) { activarSonido(); iniciarMusica(); }
+    },
+};
+for (const [nombre, fn] of Object.entries(AJUSTES)) {
+    for (const id of [`btn-${nombre}`, `btn-ajuste-${nombre}`]) $(id)?.addEventListener('click', () => { fn(); textosAjustes(); });
+}
 /** Texto del botón Vista: la elegida y, si no se puede ver en 3D, por qué. */
 function textoVista() {
-    const b = $('btn-vista');
-    if (!soportaWebGL()) { b.hidden = true; return; }
+    const visible = soportaWebGL();
     const elegida = configVista();
     const real = estado.partida?.vistaActual;
     const extra = elegida === 'tresd' && real === 'clasica' ? ' (cargando…)' : '';
-    b.querySelector('span').textContent = `Vista: ${NOMBRES_VISTA[elegida]}${extra}`;
+    for (const id of ['btn-vista', 'btn-ajuste-vista']) {
+        const b = $(id);
+        if (!b) continue;
+        b.hidden = !visible;
+        if (visible) b.querySelector('span').textContent = `Vista: ${NOMBRES_VISTA[elegida]}${extra}`;
+    }
 }
 // La librería 3D se baja desde que se abre el juego, para que esté lista al primer partido
 if (configVista() === 'tresd') cargarTres();
-$('btn-vista').addEventListener('click', () => {
-    siguienteVista();
-    estado.partida?.vista();
-    textoVista();
-});
-$('btn-musica').addEventListener('click', () => {
-    const on = alternarMusica();
-    $('btn-musica').querySelector('span').textContent = on ? 'Quitar música y público' : 'Música y público';
-});
+textosAjustes();
 $('btn-abandonar').addEventListener('click', () => {
     $('modal-pausa').hidden = true;
     if (estado.practica) return terminarPractica();

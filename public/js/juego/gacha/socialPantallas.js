@@ -23,7 +23,7 @@ export function crearSocial(c) {
     const u = () => sesion.usuario;
     const hoy = () => diaDe(Date.now());
     const base = (id) => sesion.porId().get(id) || c.refuerzo(id);
-    const { boton, candado } = secciones;
+    const { boton, candado, hero, filaJugador } = secciones;
     let rankingCampo = 'poder';
     let estadoClub = { cargando: false, error: '', guerra: null };
     let amigoVisto = null;
@@ -68,9 +68,9 @@ export function crearSocial(c) {
         let rivales = rivalesArena(sesion.perfiles, a.trofeos, `${usr.uid}-${hoy()}`);
         if (rivales.length < ARENA.opciones) rivales = [...rivales, ...bots(ARENA.opciones - rivales.length, `arena-${hoy()}`)];
         const quedan = ARENA.combatesDia - a.combates;
-        const html = `<div class="gacha-torre"><i class="fa-solid fa-ranking-star"></i><b>${fmt(a.trofeos)} trofeos</b></div>
+        const html = `${hero({ icono: 'fa-ranking-star', titulo: `${fmt(a.trofeos)} trofeos`, sub: `Arena · mejor marca ${fmt(a.mejor)}`, tono: 'azul', dato: `${quedan}/${ARENA.combatesDia}`, datoSub: 'combates hoy' })}
           <p class="nota">Partidos de <b>4 contra 4</b> (tu portero y tus 3 primeros titulares) contra equipos de otros usuarios. Ganar: +${ARENA.gana} trofeos y ${ARENA.puntosGana} puntos de arena; perder: −${ARENA.pierde} y ${ARENA.puntosPierde} puntos. Hoy te quedan <b>${quedan}</b> de ${ARENA.combatesDia}.</p>
-          <ul class="gacha-lista-simple">${rivales.map(p => `<li><span><b>${esc(p.nombre || 'Sin nombre')}</b><small>${p.bot ? 'Rival de práctica' : `Nivel ${p.nivelCuenta || 1}`} · ${fmt(p.arena ?? ARENA.trofeosInicio)} trofeos</small></span>
+          <ul class="cc-lista">${rivales.map(p => `<li class="cc-fila"><span class="cc-rank-avatar">${bustoPorDefecto(p.uid || 'x')}</span><span class="cc-fila-texto"><b>${esc(p.nombre || 'Sin nombre')}</b><small>${p.bot ? 'Rival de práctica' : `Nivel ${p.nivelCuenta || 1}`} · <i class="fa-solid fa-trophy"></i> ${fmt(p.arena ?? ARENA.trofeosInicio)}</small></span>
             ${boton('arena-jugar', '<i class="fa-solid fa-futbol"></i> Retar', quedan <= 0 ? 'Vuelve mañana' : '', `data-id="${esc(p.uid)}"`)}</li>`).join('')}</ul>
           <p class="nota">Los rivales salen del resumen diario (${fmt(Object.keys(sesion.perfiles).length)} usuarios bajados). Mejor marca: ${fmt(a.mejor)} trofeos.</p>
           <button class="btn" data-accion="tienda" data-id="arena"><i class="fa-solid fa-store"></i> Tienda de arena</button>`;
@@ -156,13 +156,13 @@ export function crearSocial(c) {
             const p = amigos.find(x => x.uid === amigoVisto);
             if (p) {
                 return { titulo: p.nombre || 'Amigo', html: `<p class="nota">Elige a quién te presta para tu siguiente partido (1 al día).</p>
-                  <ul class="gacha-lista-simple">${(p.alineacion || []).map((j, k) => `<li><span><b>${esc(base(j.id).nombre)}</b><small>${esc(j.categoria || 'C')} · Nv ${j.nivel || 1} · ${estrellasHtml(j.estrellas || 1)}</small></span>
-                    <button class="btn chico primario" data-accion="ayuda-pedir" data-id="${esc(p.uid)}" data-k="${k}">Pedir</button></li>`).join('')}</ul>
+                  <ul class="cc-lista cc-lista-2">${(p.alineacion || []).map((j, k) => filaJugador(j.id, j, `<button class="btn chico primario" data-accion="ayuda-pedir" data-id="${esc(p.uid)}" data-k="${k}">Pedir</button>`)).join('')}</ul>
                   <button class="btn" data-accion="ayuda-volver"><i class="fa-solid fa-arrow-left"></i> Otros amigos</button>` };
             }
         }
-        const html = `<p class="nota">Pide prestado un jugador de un compañero de club o de otro usuario: juega contigo en tu siguiente partido o Copa. Una vez al día.</p>
-          ${amigos.length ? `<ul class="gacha-lista-simple">${amigos.map(p => `<li><span><b>${esc(p.nombre || 'Sin nombre')}</b><small>${p.delClub ? 'De tu club · ' : ''}Nivel ${p.nivelCuenta || 1} · poder ${fmt(p.poderTotal || 0)}</small></span>
+        const html = `${hero({ icono: 'fa-handshake', titulo: 'Ayuda de amigos', sub: 'Un jugador prestado al día', tono: 'ok' })}
+          <p class="nota">Pide prestado un jugador de un compañero de club o de otro usuario: juega contigo en tu siguiente partido o Copa.</p>
+          ${amigos.length ? `<ul class="cc-lista">${amigos.map(p => `<li class="cc-fila"><span class="cc-rank-avatar">${bustoPorDefecto(p.uid || 'x')}</span><span class="cc-fila-texto"><b>${esc(p.nombre || 'Sin nombre')}</b><small>${p.delClub ? 'De tu club · ' : ''}Nivel ${p.nivelCuenta || 1} · poder ${fmt(p.poderTotal || 0)}</small></span>
             <button class="btn chico" data-accion="ayuda-ver" data-id="${esc(p.uid)}">Ver equipo</button></li>`).join('')}</ul>` : '<p class="nota">Todavía no bajas perfiles de otros usuarios: el resumen llega una vez al día.</p>'}`;
         return { titulo: 'Ayuda de amigos', html };
     }
@@ -188,7 +188,7 @@ export function crearSocial(c) {
         const cl = sesion.club;
         const aviso = estadoClub.error ? `<p class="gacha-motivo">${esc(estadoClub.error)}</p>` : '';
         if (!cl) {
-            return { titulo: 'Club', html: `${aviso}<p class="nota">Únete a un club con su código o crea el tuyo (hasta ${CLUB.maxMiembros} miembros). Con club tienes jefe de club (nivel 24), guerra de clubes (nivel 32) y su tienda.</p>
+            return { titulo: 'Club', html: `${aviso}${hero({ icono: 'fa-shield-heart', titulo: 'Clubes', sub: 'Juega en equipo', tono: 'azul' })}<p class="nota">Únete a un club con su código o crea el tuyo (hasta ${CLUB.maxMiembros} miembros). Con club tienes jefe de club (nivel 24), guerra de clubes (nivel 32) y su tienda.</p>
               <div class="gacha-form-linea"><input id="gacha-club-codigo" class="gacha-input" maxlength="6" placeholder="Código del club" autocapitalize="characters" autocomplete="off"><button class="btn primario" data-accion="club-unirse">Unirme</button></div>
               <div class="gacha-form-linea"><input id="gacha-club-nombre" class="gacha-input" maxlength="20" placeholder="Nombre de tu club" autocomplete="off"><button class="btn" data-accion="club-crear">Crear club</button></div>
               <p class="nota">Necesita internet. Si ya llegaste al nivel 20 pero el servidor no lo sabe, guarda en la nube desde tu perfil.</p>` };
@@ -207,10 +207,10 @@ export function crearSocial(c) {
           <p class="nota">Partido doble (tus dos equipos contra los de un miembro del club rival). Ganar: +${GUERRA.puntosGana} puntos para tu club y ${GUERRA.tokensGana} tokens de guerra; perder: +${GUERRA.puntosPierde} y ${GUERRA.tokensPierde}. ${GUERRA.combatesDia} al día.</p>
           ${boton('guerra-jugar', '<i class="fa-solid fa-flag"></i> Combate de guerra', (usr.alineacionB || []).length !== POR_EQUIPO ? 'Arma tu segundo equipo en Partido doble' : '')}
           <button class="btn" data-accion="tienda" data-id="guerra"><i class="fa-solid fa-store"></i> Tienda de guerra</button>`;
-        const html = `${aviso}<div class="gacha-torre"><i class="fa-solid fa-people-group"></i><b>${esc(cl.nombre)}</b></div>
-          <p class="nota">Código para invitar: <b class="gacha-codigo">${esc(cl.id)}</b> <button class="btn chico" data-accion="club-copiar">Copiar</button></p>
+        const html = `${aviso}${hero({ icono: 'fa-shield-heart', titulo: esc(cl.nombre), sub: 'Tu club', tono: 'azul', dato: `${cl.miembros.length}/${CLUB.maxMiembros}`, datoSub: 'miembros',
+            chips: `<span class="cc-etiqueta especial">Código ${esc(cl.id)}</span><button class="btn chico" data-accion="club-copiar"><i class="fa-solid fa-copy"></i> Copiar</button>` })}
           <h3 class="titulo-top">Miembros (${cl.miembros.length}/${CLUB.maxMiembros})</h3>
-          <ul class="gacha-lista-simple">${cl.miembros.map(m => `<li class="${m.uid === usr.uid ? 'mio' : ''}"><span><b>${m.uid === cl.lider ? '<i class="fa-solid fa-crown"></i> ' : ''}${esc(m.perfil?.nombre || (m.uid === usr.uid ? usr.nombre || 'Tú' : 'Sin subir todavía'))}</b><small>${m.perfil ? `Nivel ${m.perfil.nivelCuenta} · poder ${fmt(m.perfil.poderTotal || 0)}` : ''}</small></span></li>`).join('')}</ul>
+          <ul class="cc-lista cc-lista-2">${cl.miembros.map(m => `<li class="cc-fila ${m.uid === usr.uid ? 'mio' : ''}"><span class="cc-rank-avatar">${bustoPorDefecto(m.uid || 'x')}</span><span class="cc-fila-texto"><b>${m.uid === cl.lider ? '<i class="fa-solid fa-crown"></i> ' : ''}${esc(m.perfil?.nombre || (m.uid === usr.uid ? usr.nombre || 'Tú' : 'Sin subir todavía'))}</b><small>${m.perfil ? `Nivel ${m.perfil.nivelCuenta} · poder ${fmt(m.perfil.poderTotal || 0)}` : ''}</small></span></li>`).join('')}</ul>
           <h3 class="titulo-top">Jefe de club</h3>${jefeHtml}
           <h3 class="titulo-top">Guerra de clubes</h3>${guerraHtml}
           <h3 class="titulo-top">Tienda</h3><button class="btn" data-accion="tienda" data-id="club"><i class="fa-solid fa-store"></i> Tienda de club</button>
@@ -255,13 +255,13 @@ export function crearSocial(c) {
         const b = usr.alineacionB || [];
         if (dobleElegidos) {
             return { titulo: 'Equipo B', html: `<p class="nota">Elige 6 que no estén en tu equipo A (el primero es el portero). ${dobleElegidos.length}/6.</p>
-              <ul class="gacha-lista-simple">${banca.map(id => `<li class="${dobleElegidos.includes(id) ? 'mio' : ''}"><span><b>${dobleElegidos[0] === id ? '<i class="fa-solid fa-hand"></i> ' : ''}${esc(base(id).nombre)}</b><small>${esc(usr.jugadores[id].categoria)} · Nv ${usr.jugadores[id].nivel}</small></span>
-                <button class="btn chico ${dobleElegidos.includes(id) ? 'primario' : ''}" data-accion="doble-elegir" data-id="${esc(id)}">${dobleElegidos.includes(id) ? 'Quitar' : 'Elegir'}</button></li>`).join('')}</ul>
+              <ul class="cc-lista cc-lista-2">${banca.map(id => filaJugador(id, usr.jugadores[id], `${dobleElegidos[0] === id ? '<span class="cc-etiqueta"><i class="fa-solid fa-hand"></i> Portero</span>' : ''}<button class="btn chico ${dobleElegidos.includes(id) ? 'primario' : ''}" data-accion="doble-elegir" data-id="${esc(id)}">${dobleElegidos.includes(id) ? 'Quitar' : 'Elegir'}</button>`, dobleElegidos.includes(id) ? 'mio' : '')).join('')}</ul>
               ${boton('doble-guardar', 'Guardar equipo B', dobleElegidos.length === POR_EQUIPO ? '' : 'Faltan jugadores')}` };
         }
-        const html = `<p class="nota">Partido de 12: tu equipo A contra su A y tu equipo B contra su B, uno tras otro. Gana quien gane los dos o, si quedan 1 y 1, el de más goles sumados. Lo usa también la guerra de clubes.</p>
+        const html = `${hero({ icono: 'fa-people-arrows', titulo: 'Partido doble', sub: 'A contra A y B contra B', tono: 'especial', dato: b.length === POR_EQUIPO ? '12' : `${b.length}/6`, datoSub: b.length === POR_EQUIPO ? 'jugadores' : 'equipo B' })}
+          <p class="nota">Partido de 12: tu equipo A contra su A y tu equipo B contra su B, uno tras otro. Gana quien gane los dos o, si quedan 1 y 1, el de más goles sumados. Lo usa también la guerra de clubes.</p>
           <h3 class="titulo-top">Tu equipo B</h3>
-          ${b.length === POR_EQUIPO ? `<ol class="gacha-lista-simple">${b.map(id => `<li><span><b>${esc(base(id).nombre)}</b><small>${esc(usr.jugadores[id]?.categoria || 'C')} · Nv ${usr.jugadores[id]?.nivel || 1}</small></span></li>`).join('')}</ol>`
+          ${b.length === POR_EQUIPO ? `<ol class="cc-lista cc-lista-2">${b.map(id => filaJugador(id, usr.jugadores[id])).join('')}</ol>`
             : `<p class="nota">${banca.length >= POR_EQUIPO ? 'Todavía no lo armas.' : `Necesitas 12 jugadores (tienes ${Object.keys(usr.jugadores).length}): recluta con fragmentos.`}</p>`}
           ${boton('doble-armar', '<i class="fa-solid fa-people-arrows"></i> Armar equipo B', banca.length >= POR_EQUIPO ? '' : 'Te faltan jugadores en la banca')}
           ${boton('doble-jugar', '<i class="fa-solid fa-futbol"></i> Jugar partido doble', b.length === POR_EQUIPO ? '' : 'Arma tu equipo B primero')}`;
@@ -325,9 +325,9 @@ export function crearSocial(c) {
         if (!desbloqueado(usr.nivelCuenta, 'duelo')) return { titulo: 'Duelo 1 vs 1', html: candado(textoCandado('duelo')) };
         const n = duelosHoy(usr, hoy());
         const mios = Object.keys(usr.jugadores).sort((a, b) => base(b).media - base(a).media);
-        const html = `<p class="nota">Mano a mano en tanda de penales: tu jugador tira y también ataja contra el de un rival. ${DUELO.porDia} al día (hoy llevas ${n}). Ganar da XP y monedas como un partido.</p>
-          <ul class="gacha-lista-simple">${mios.map(id => `<li><span><b>${esc(base(id).nombre)}</b><small>${esc(usr.jugadores[id].categoria)} · Nv ${usr.jugadores[id].nivel}</small></span>
-            ${boton('duelo-jugar', 'Duelo', n >= DUELO.porDia ? 'Vuelve mañana' : '', `data-id="${esc(id)}"`)}</li>`).join('')}</ul>`;
+        const html = `${hero({ icono: 'fa-person-running', titulo: 'Duelo 1 vs 1', sub: 'Tanda de penales mano a mano', tono: 'accion', dato: `${n}/${DUELO.porDia}`, datoSub: 'hoy' })}
+          <p class="nota">Tu jugador tira y también ataja contra el de un rival. Ganar da XP y monedas como un partido. Elige a tu jugador:</p>
+          <ul class="cc-lista cc-lista-2">${mios.map(id => filaJugador(id, usr.jugadores[id], boton('duelo-jugar', '<i class="fa-solid fa-futbol"></i> Duelo', n >= DUELO.porDia ? 'Vuelve mañana' : '', `data-id="${esc(id)}"`))).join('')}</ul>`;
         return { titulo: 'Duelo 1 vs 1', html };
     }
 
