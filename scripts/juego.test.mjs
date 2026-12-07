@@ -1936,3 +1936,19 @@ test('penales 3D: portería ↔ mundo, vuelo del balón y lanzamiento del porter
     assert.ok(porteroPenal(-0.8, 1).z < 0 && Math.sign(porteroPenal(-0.8, 1).pose.ladeo) === -Math.sign(lanzado.pose.ladeo));
     assert.equal(porteroPenal(0, 1).pose.ladeo, 0, 'al centro se queda parado');
 });
+
+test('recargar la página: vuelve a la pantalla donde estaba', async () => {
+    const { destinoAlRecargar } = await import('../public/js/juego/recargar.js');
+    assert.equal(destinoAlRecargar(null), null);
+    assert.deepEqual(destinoAlRecargar({ p: 'gacha-menu', g: true }), { gacha: true, p: 'gacha-menu', s: null });
+    assert.deepEqual(destinoAlRecargar({ p: 'gacha-perfil', g: true }), { gacha: true, p: 'gacha-perfil', s: null });
+    assert.deepEqual(destinoAlRecargar({ p: 'gacha-seccion', g: true, s: { tipo: 'jugador', arg: 'abc' } }), { gacha: true, p: 'gacha-seccion', s: { tipo: 'jugador', arg: 'abc' } });
+    assert.deepEqual(destinoAlRecargar({ p: 'gacha-seccion', g: true, s: null }), { gacha: true, p: 'gacha-menu', s: null });
+    // Un partido del gacha a medias no se retoma: al menú del gacha
+    assert.deepEqual(destinoAlRecargar({ p: 'partido', g: true }), { gacha: true, p: 'gacha-menu', s: null });
+    assert.deepEqual(destinoAlRecargar({ p: 'gacha-fin', g: true }), { gacha: true, p: 'gacha-menu', s: null });
+    // Torneo de siempre: menús tal cual (esperando a los jugadores si hace falta); partido a medias, al inicio
+    assert.deepEqual(destinoAlRecargar({ p: 'inicio', g: false }), { gacha: false, p: 'inicio', esperar: false });
+    assert.deepEqual(destinoAlRecargar({ p: 'top', g: false }), { gacha: false, p: 'top', esperar: true });
+    assert.deepEqual(destinoAlRecargar({ p: 'partido', g: false }), { gacha: false, p: 'inicio', esperar: false });
+});

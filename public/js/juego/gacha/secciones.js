@@ -21,7 +21,7 @@ import { ESTILOS, TALENTOS } from './catalogo.js';
 import { SUPER } from '../superpoderes.js';
 import { iconoRecurso, contar, lluvia, revelarSobre, sobreArte } from './visual.js';
 import { bustoJugador } from './avatar.js';
-import { chipCuenta, pildoraEnergia, pintarEnergiaEn } from './barra.js';
+import { chipCuenta, pildoraEnergia, pintarEnergiaEn, verDiamantes } from './barra.js';
 import { MVP, PODERES_MVP, mvpActivo, fragmentosParaReclutar } from './mvp.js';
 
 const NOMBRE_RECURSO = {
@@ -55,7 +55,7 @@ export function crearSecciones(c) {
         const usr = u();
         $('gacha-seccion-cuenta').innerHTML = chipCuenta(usr, esc);
         const caja = $('gacha-seccion-recursos');
-        const monedas = ['monedas', ...(desbloqueado(usr.nivelCuenta, 'diamantes') ? ['diamantes'] : [])];
+        const monedas = ['monedas', ...(verDiamantes(usr) ? ['diamantes'] : [])];
         caja.innerHTML = pildoraEnergia('gacha-seccion-energia') + monedas.map(k => `<span class="ccg-pildora" title="${esc(NOMBRE_RECURSO[k][1])}">${iconoRecurso(k)}<b data-k="${k}" data-valor="${vistos[k] ?? (usr.recursos[k] || 0)}">${fmt(vistos[k] ?? (usr.recursos[k] || 0))}</b></span>`).join('');
         pintarEnergiaEn($('gacha-seccion-energia'), usr);
         $('gacha-seccion-energia').addEventListener('click', async () => { sonar('boton'); if (await c.ofrecerEnergia?.()) pintarBarra(); });

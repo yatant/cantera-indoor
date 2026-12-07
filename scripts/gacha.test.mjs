@@ -1730,3 +1730,10 @@ test('ranking: cuánto falta para pasar al de arriba', () => {
     r = ranking(perfiles, { uid: 'yo', nombre: 'Yo', poderTotal: 1000, nivelCuenta: 5 });
     assert.equal(faltaParaSubir(r), null);
 });
+
+test('barra: los diamantes se ven desde que se desbloquean o desde que tienes alguno', async () => {
+    const { verDiamantes } = await import('../public/js/juego/gacha/barra.js');
+    assert.equal(verDiamantes({ nivelCuenta: 1, recursos: { diamantes: 0 } }), false);
+    assert.equal(verDiamantes({ nivelCuenta: 1, recursos: { diamantes: 10000 } }), true);
+    assert.equal(verDiamantes({ nivelCuenta: 2, recursos: { diamantes: 0 } }), true);
+});

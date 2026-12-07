@@ -20,75 +20,108 @@ function hash(texto, n, sal = 0) {
 
 /** Rasgos del muñequito por defecto (siempre los mismos para el mismo id). */
 export function rasgos(id) {
-    return { piel: PIELES[hash(id, PIELES.length, 1)], pelo: PELOS[hash(id, PELOS.length, 2)], peinado: hash(id, 5, 3), barba: hash(id, 6, 4) === 0 };
-}
-
-function pelo(r) {
-    const c = r.pelo;
-    switch (r.peinado) {
-        case 0: return `<path d="M17 21c0-9 6-14 13-14s13 5 13 14c-3-4-7-6-13-6s-10 2-13 6z" fill="${c}"/>`;                       // corto
-        case 1: return `<path d="M16 23c-1-11 5-17 14-17s15 6 14 17l-3-6-4 3-3-5-4 4-4-4-3 5-4-3z" fill="${c}"/>`;                 // picos
-        case 2: return `<path d="M16 24c-2-12 5-18 14-18s16 6 14 18c-2-6-6-9-14-9s-12 3-14 9z" fill="${c}"/><path d="M15 22c-1 6 0 10 2 12l1-10z M45 22c1 6 0 10-2 12l-1-10z" fill="${c}"/>`; // largo
-        case 3: return `<path d="M22 12c2-5 14-5 16 0l-3 4h-10z" fill="${c}"/>`;                                                     // casi rapado
-        default: return `<circle cx="30" cy="15" r="11" fill="${c}"/><circle cx="21" cy="19" r="6" fill="${c}"/><circle cx="39" cy="19" r="6" fill="${c}"/>`; // rizos
-    }
+    return {
+        piel: PIELES[hash(id, PIELES.length, 1)], pelo: PELOS[hash(id, PELOS.length, 2)], peinado: hash(id, 6, 3),
+        barba: hash(id, 6, 4) === 0, botas: hash(id, 3, 6) === 0 ? '#111827' : '#f8fafc',
+    };
 }
 
 const LINEA = '#0b1324';   // contorno de caricatura, el mismo en figura y busto
+const T = `stroke="${LINEA}" stroke-linejoin="round" stroke-linecap="round"`;
 
+/** Mezcla un color #rrggbb con negro (f < 0) o blanco (f > 0) para sombras y brillos. */
+function tono(hex, f) {
+    const n = parseInt(hex.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255];
+    const m = c.map(v => Math.round(f < 0 ? v * (1 + f) : v + (255 - v) * f));
+    return `#${m.map(v => v.toString(16).padStart(2, '0')).join('')}`;
+}
+
+// Peinados en las coordenadas de la cabeza (cara de x 38 a 82, frente en y 14)
+function pelo(r) {
+    const c = r.pelo, sombra = tono(c, -.35), brillo = tono(c, .25);
+    const capa = (d) => `<path d="${d}" fill="${c}" ${T} stroke-width="1.6"/>`;
+    switch (r.peinado) {
+        case 0: return capa('M37 37C34 18 46 8 60 8s26 10 23 29c-3-8-9-12-17-11-6-3-14 1-20 0-4 2-7 5-9 11z')            // corto
+            + `<path d="M48 13c6-3 16-3 22 1" stroke="${brillo}" stroke-width="2" fill="none" stroke-linecap="round"/>`;
+        case 1: return capa('M37 37l-2-15 7 2 1-13 7 6 5-11 6 9 7-9 3 10 8-4-1 10 6 1-1 14c-5-8-13-11-23-10-10-1-18 2-23 10z'); // picos
+        case 2: return capa('M36 41C33 16 46 7 60 7s27 9 24 34v13c-2-6-3-13-4-19-8-8-32-8-40 0-1 6-2 13-4 19z')           // con cinta
+            + `<path d="M38 29c14-5 30-5 44 0l-1 5c-13-4-29-4-42 0z" fill="#f8fafc" ${T} stroke-width="1.2"/>`;
+        case 3: return `<path d="M39 33C40 19 49 12 60 12s20 7 21 21c-5-6-11-8-21-8s-16 2-21 8z" fill="${c}" opacity=".85"/>`; // rapado
+        case 4: return [[44, 22, 8], [52, 15, 8], [61, 12, 8.5], [70, 15, 8], [77, 22, 8], [39.5, 31, 5.5], [80.5, 31, 5.5]]  // rizos
+            .map(([x, y, rr]) => `<circle cx="${x}" cy="${y}" r="${rr}" fill="${c}" ${T} stroke-width="1.4"/>`).join('')
+            + `<path d="M41 27c10-6 28-6 38 0" stroke="${sombra}" stroke-width="3" fill="none"/>`;
+        default: return capa('M37 37C33 22 42 10 56 9c8-6 22-4 26 7 4 6 3 14 1 21-3-8-11-14-21-12-8-2-18 4-25 12z')       // copete
+            + `<path d="M58 12c7-3 15-2 20 4" stroke="${brillo}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
+    }
+}
+
+/** Cabeza con cuello (coordenadas 0..120). */
 function cabeza(r) {
+    const sombra = tono(r.piel, -.18);
     return `
-      <ellipse cx="17.6" cy="26" rx="2.2" ry="3.1" fill="${r.piel}" stroke="${LINEA}" stroke-width=".9"/><ellipse cx="42.4" cy="26" rx="2.2" ry="3.1" fill="${r.piel}" stroke="${LINEA}" stroke-width=".9"/>
-      <ellipse cx="30" cy="25" rx="12.5" ry="13" fill="${r.piel}" stroke="${LINEA}" stroke-width="1.1"/>
-      <path d="M36 14.5c4 2.5 6.5 6.5 6.5 10.5s-2.5 9-7 11.5c2.5-3 3.6-6.6 3.6-10.5S38 17 36 14.5z" fill="#000" opacity=".1"/>
+      <path d="M52 58h16v16c-3 3-13 3-16 0z" fill="${sombra}" ${T} stroke-width="1.6"/>
+      <ellipse cx="37.5" cy="43" rx="4.5" ry="6.5" fill="${r.piel}" ${T} stroke-width="1.6"/><ellipse cx="82.5" cy="43" rx="4.5" ry="6.5" fill="${r.piel}" ${T} stroke-width="1.6"/>
+      <path d="M38.5 37C38.5 21 48 13 60 13s21.5 8 21.5 24c0 17-9 30-21.5 30S38.5 54 38.5 37z" fill="${r.piel}" ${T} stroke-width="1.8"/>
+      <path d="M71 18c6 4 10.5 10 10.5 19 0 14-6.5 25-15 28.5 5-6 8-15 8-25 0-9-1.5-16-3.5-22.5z" fill="${sombra}" opacity=".55"/>
       ${pelo(r)}
-      <ellipse cx="25.3" cy="27" rx="2.3" ry="2.7" fill="#fff"/><ellipse cx="34.7" cy="27" rx="2.3" ry="2.7" fill="#fff"/>
-      <ellipse cx="25.7" cy="27.4" rx="1.5" ry="1.9" fill="#111"/><ellipse cx="34.3" cy="27.4" rx="1.5" ry="1.9" fill="#111"/>
-      <circle cx="26.2" cy="26.6" r=".6" fill="#fff"/><circle cx="34.8" cy="26.6" r=".6" fill="#fff"/>
-      <path d="M22.4 23.1l4.8-1M37.6 23.1l-4.8-1" stroke="${r.pelo}" stroke-width="1.6" stroke-linecap="round"/>
-      ${r.barba ? `<path d="M20 30c2 7 6 9 10 9s8-2 10-9c-3 3-6 4-10 4s-7-1-10-4z" fill="${r.pelo}" opacity=".85"/>` : ''}
-      <path d="M26.6 32.2c2.2 1.9 4.6 1.9 6.8 0" stroke="#7c2d12" stroke-width="1.3" fill="none" stroke-linecap="round"/>`;
+      ${r.barba ? `<path d="M39.5 42c1 15 9 25 20.5 25s19.5-10 20.5-25c-2 7-6 11-11 11-3-2-16-2-19 0-5 0-9-4-11-11z" fill="${r.pelo}" ${T} stroke-width="1.2"/>` : ''}
+      <path d="M44 33.5q6.5-4.5 13 0M63 33.5q6.5-4.5 13 0" stroke="${tono(r.pelo, -.2)}" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+      <ellipse cx="51" cy="41.5" rx="5" ry="5.6" fill="#fff" ${T} stroke-width="1.2"/><ellipse cx="69" cy="41.5" rx="5" ry="5.6" fill="#fff" ${T} stroke-width="1.2"/>
+      <circle cx="51.8" cy="42.2" r="3.3" fill="#4a2c17"/><circle cx="68.2" cy="42.2" r="3.3" fill="#4a2c17"/>
+      <circle cx="51.8" cy="42.4" r="1.8" fill="#0b0b0b"/><circle cx="68.2" cy="42.4" r="1.8" fill="#0b0b0b"/>
+      <circle cx="52.9" cy="41" r="1.1" fill="#fff"/><circle cx="69.3" cy="41" r="1.1" fill="#fff"/>
+      <path d="M60 45c-1.5 3.5-2.5 6 0 7 1.5.5 3 0 3.5-1" stroke="${tono(r.piel, -.4)}" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+      <ellipse cx="45" cy="51" rx="3.6" ry="2.2" fill="#f87171" opacity=".22"/><ellipse cx="75" cy="51" rx="3.6" ry="2.2" fill="#f87171" opacity=".22"/>
+      <path d="M51.5 55.5q8.5 8 17 0q-8.5 3.4-17 0z" fill="#7f1d1d" ${T} stroke-width="1.3"/>
+      <path d="M53.3 56.4q6.7 2 13.4 0l-.8 1.6q-5.9 1.4-11.8 0z" fill="#fff"/>`;
 }
 
 // Poses de pie (fija por jugador): manos en la cintura, brazos cruzados o puño arriba.
-// Cada brazo es [hombro, codo, mano]; se dibuja con trazos redondos (contorno, piel, manga y mano).
+// Cada brazo es [hombro, codo, mano]: manga, brazo y antebrazo con contorno, y el puño.
 const POSES = [
-    [[[18.5, 42], [12, 50.5], [17, 57.5]], [[41.5, 42], [48, 50.5], [43, 57.5]]],
-    [[[41.5, 42], [45, 50], [24, 51.5]], [[18.5, 42], [15, 50], [36, 49.5]]],
-    [[[18.5, 42], [12, 50.5], [17, 57.5]], [[41.5, 42], [47.5, 37], [46, 29]]],
+    [[[34, 80], [21, 101], [39, 117]], [[86, 80], [99, 101], [81, 117]]],
+    [[[86, 80], [92, 103], [45, 101]], [[34, 80], [28, 101], [76, 97]]],
+    [[[34, 80], [21, 101], [39, 117]], [[86, 80], [104, 66], [101, 42]]],
 ];
 
-function brazo([h, c, m], piel, manga, mano) {
+function brazo([h, c, m], r, u, puno) {
     const d = `M${h[0]} ${h[1]}L${c[0]} ${c[1]}L${m[0]} ${m[1]}`;
-    const medio = [h[0] + (c[0] - h[0]) * .5, h[1] + (c[1] - h[1]) * .5];
-    return `<path d="${d}" stroke="${LINEA}" stroke-width="6.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="${d}" stroke="${piel}" stroke-width="4.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M${h[0]} ${h[1]}L${medio[0]} ${medio[1]}" stroke="${manga}" stroke-width="5.6" stroke-linecap="round"/>
-      <circle cx="${m[0]}" cy="${m[1]}" r="3" fill="${mano}" stroke="${LINEA}" stroke-width="1"/>`;
+    const manga = [h[0] + (c[0] - h[0]) * .6, h[1] + (c[1] - h[1]) * .6];
+    return `<path d="${d}" stroke="${LINEA}" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="${d}" stroke="${r.piel}" stroke-width="10.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M${h[0]} ${h[1]}L${manga[0]} ${manga[1]}" stroke="${LINEA}" stroke-width="18" stroke-linecap="round"/>
+      <path d="M${h[0]} ${h[1]}L${manga[0]} ${manga[1]}" stroke="${u.camisa}" stroke-width="14.6" stroke-linecap="round"/>
+      <circle cx="${m[0]}" cy="${m[1]}" r="7" fill="${puno}" ${T} stroke-width="1.8"/>
+      <path d="M${m[0] - 3.5} ${m[1] - 1.5}h7M${m[0] - 3.5} ${m[1] + 1.5}h7" stroke="${tono(puno, -.3)}" stroke-width="1"/>`;
 }
 
-/** Muñequito de cuerpo completo (SVG), estilo caricatura con contorno. `portero` cambia el uniforme y le pone guantes. */
+/** Jugador de cuerpo completo (SVG 120×200), estilo caricatura con contorno. `portero` cambia el uniforme y le pone guantes. */
 export function figuraPorDefecto(id, { portero = false, dorsal = '' } = {}) {
     const r = rasgos(id), u = portero ? UNIFORME.portero : UNIFORME.campo;
-    const guante = portero ? '#f8fafc' : r.piel;
+    const puno = portero ? '#f8fafc' : r.piel;
     const pose = POSES[hash(id, POSES.length, 5)];
-    const pierna = (x) => `<rect x="${x}" y="66" width="6" height="9" fill="${r.piel}" stroke="${LINEA}" stroke-width="1"/>
-      <rect x="${x - .5}" y="73" width="7" height="15" rx="2.5" fill="${u.media}" stroke="${LINEA}" stroke-width="1"/>
-      <rect x="${x - .5}" y="76" width="7" height="1.6" fill="#fff" opacity=".9"/>`;
-    return `<svg class="gh-figura-svg" viewBox="0 0 60 100" aria-hidden="true">
-      <ellipse cx="30" cy="95.5" rx="16" ry="3.2" fill="#000" opacity=".35"/>
-      ${pierna(22)}${pierna(32)}
-      <path d="M18.5 86.5h10v4.6c0 1.2-.8 2-2 2h-9.6c-1.5 0-2.1-1.7-1-2.7z" fill="#f8fafc" stroke="${LINEA}" stroke-width="1" stroke-linejoin="round"/>
-      <path d="M31.5 86.5h10l2.6 3.9c1.1 1-.4 2.7-1.9 2.7h-8.7c-1.2 0-2-.8-2-2z" fill="#f8fafc" stroke="${LINEA}" stroke-width="1" stroke-linejoin="round"/>
-      <path d="M16.5 91.4h12M31.5 91.4h12" stroke="#94a3b8" stroke-width="1"/>
-      <path d="M18.5 58h23l1.8 12.5h-10.3l-3-4-3 4H16.7z" fill="${u.short}" stroke="${LINEA}" stroke-width="1.1" stroke-linejoin="round"/>
-      <text x="23" y="68.4" text-anchor="middle" font-size="5.6" font-weight="900" font-style="italic" fill="#fff" font-family="system-ui, sans-serif">${dorsal}</text>
-      <path d="M17 40.5c3.5-3 8-4 13-4s9.5 1 13 4l.8 19.5H16.2z" fill="${u.camisa}" stroke="${LINEA}" stroke-width="1.1" stroke-linejoin="round"/>
-      <path d="M33.5 37c4 .6 7.2 1.7 9.5 3.5l.8 19.5H37z" fill="#000" opacity=".14"/>
-      <path d="M26 37.2l4 4.6 4-4.6" fill="${r.piel}" stroke="${u.franja}" stroke-width="1.4" stroke-linejoin="round"/>
-      <path d="M35 44h4.4v3.2c0 1.7-1.1 2.8-2.2 3.2-1.1-.4-2.2-1.5-2.2-3.2z" fill="${u.franja}" stroke="${LINEA}" stroke-width=".6"/>
-      <text x="30" y="56" text-anchor="middle" font-size="7.5" font-weight="900" fill="${u.franja}" opacity=".9" font-family="system-ui, sans-serif">${dorsal}</text>
-      ${pose.map(b => brazo(b, r.piel, u.camisa, guante)).join('')}
+    const pierna = (x, lado) => `
+      <path d="M${x} 138h14l-1 14h-12z" fill="${r.piel}" ${T} stroke-width="1.6"/>
+      <path d="M${x + .5} 150h13l-.6 31h-11.8z" fill="${u.media}" ${T} stroke-width="1.6"/>
+      <path d="M${x + .8} 155h12.4v3.4h-12.4z" fill="#fff" opacity=".9"/>
+      <path d="M${x + 9.5} 151v29" stroke="#000" stroke-width="2.4" opacity=".14"/>
+      ${lado < 0
+        ? `<path d="M${x + 13} 179v7c0 3-1.5 5-4.5 5H${x - 6}c-3.5 0-4.5-4.5-1-6l5.5-2.5V179z" fill="${r.botas}" ${T} stroke-width="1.6"/>`
+        : `<path d="M${x + 1} 179v7c0 3 1.5 5 4.5 5H${x + 20}c3.5 0 4.5-4.5 1-6l-5.5-2.5V179z" fill="${r.botas}" ${T} stroke-width="1.6"/>`}`;
+    return `<svg class="gh-figura-svg" viewBox="0 0 120 200" aria-hidden="true">
+      <ellipse cx="60" cy="193" rx="34" ry="5.5" fill="#000" opacity=".35"/>
+      ${pierna(42, -1)}${pierna(64, 1)}
+      <path d="M37 114h46l3 26H64.5L60 134l-4.5 6H34z" fill="${u.short}" ${T} stroke-width="1.8"/>
+      <path d="M71 114h12l3 26h-7z" fill="#000" opacity=".22"/>
+      <text x="45" y="134" text-anchor="middle" font-size="10" font-weight="900" font-style="italic" fill="#fff" font-family="system-ui, sans-serif">${dorsal}</text>
+      <text x="76" y="134" text-anchor="middle" font-size="10" font-weight="900" font-style="italic" fill="#fff" font-family="system-ui, sans-serif">${dorsal}</text>
+      <path d="M33 79c8-6 17-8 27-8s19 2 27 8l-3 37H36z" fill="${u.camisa}" ${T} stroke-width="1.8"/>
+      <path d="M68 72c8 1 14 3 19 7l-3 37H73c2-14 0-30-5-44z" fill="#000" opacity=".16"/>
+      <path d="M38 82c4-3 8-4.5 12-5" stroke="#fff" stroke-width="2" opacity=".25" fill="none" stroke-linecap="round"/>
+      <path d="M51 71.5l9 10 9-10" fill="${tono(r.piel, -.18)}" stroke="${u.franja}" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M69 86h8v5.5c0 3-2 5-4 5.8-2-.8-4-2.8-4-5.8z" fill="${u.franja}" ${T} stroke-width="1"/>
+      <path d="M71.5 89h3v3h-3z" fill="${u.camisa}"/>
+      ${pose.map(b => brazo(b, r, u, puno)).join('')}
       ${cabeza(r)}
     </svg>`;
 }
@@ -96,8 +129,9 @@ export function figuraPorDefecto(id, { portero = false, dorsal = '' } = {}) {
 /** Busto (cabeza y hombros) para avatares redondos. */
 export function bustoPorDefecto(id, { portero = false } = {}) {
     const r = rasgos(id), u = portero ? UNIFORME.portero : UNIFORME.campo;
-    return `<svg class="gh-busto-svg" viewBox="6 4 48 48" aria-hidden="true">
-      <path d="M10 52c1-9 8-14 20-14s19 5 20 14z" fill="${u.camisa}"/><path d="M27 38h6l-3 5z" fill="${r.piel}"/>
+    return `<svg class="gh-busto-svg" viewBox="22 4 76 76" aria-hidden="true">
+      <path d="M24 82c2-8 14-12 36-12s34 4 36 12z" fill="${u.camisa}" ${T} stroke-width="1.8"/>
+      <path d="M51 71.5l9 9 9-9" fill="${tono(r.piel, -.18)}" stroke="${u.franja}" stroke-width="2.6" stroke-linejoin="round"/>
       ${cabeza(r)}
     </svg>`;
 }

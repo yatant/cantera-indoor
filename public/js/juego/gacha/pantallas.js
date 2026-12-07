@@ -20,7 +20,7 @@ import { crearSocial } from './socialPantallas.js';
 import { crearHistoria } from './historiaPantallas.js';
 import { ICONOS, contar, lluvia } from './visual.js';
 import { figuraJugador, bustoPorDefecto } from './avatar.js';
-import { pintarEnergiaEn } from './barra.js';
+import { pintarEnergiaEn, verDiamantes } from './barra.js';
 import { historiaGanada, HISTORIA } from './historia.js';
 import { ayudaPendiente, usarAyuda } from './social.js';
 import { ordenarConPortero, mediaEquipo } from '../estadisticas.js';
@@ -41,8 +41,11 @@ export function crearGacha(ctx) {
 
     // ------------------------------------------------------------ Abrir
 
-    /** «Juego gacha»: al menú si ya hay cuenta en el teléfono; si no, la pregunta de la llave. */
-    async function abrir() {
+    /**
+     * «Juego gacha»: al menú si ya hay cuenta en el teléfono; si no, la pregunta de la llave.
+     * `destino` (al recargar la página, recargar.js): después del menú vuelve al perfil o a la sección.
+     */
+    async function abrir(destino = null) {
         sonar('boton');
         const u = await sesion.cargar();
         if (!u) return irLlave();
@@ -51,6 +54,8 @@ export function crearGacha(ctx) {
         else if (!(await tenerCatalogo())) return irLlave('Espera a que carguen los jugadores y vuelve a intentar.');
         if (!u.jugadoresIniciales?.length) return ir('gacha-elegir');
         ir('gacha-menu');
+        if (destino?.p === 'gacha-perfil') ir('gacha-perfil');
+        if (destino?.p === 'gacha-seccion' && destino.s) secciones.abrir(destino.s.tipo, destino.s.arg);
         await revisarBuzon();
         await revisarRegaloDiario();
         sincronizar();
@@ -254,7 +259,7 @@ export function crearGacha(ctx) {
             if (el.dataset.valor !== undefined && ahora > antes) lluvia(k, { x: innerWidth / 2, y: innerHeight * 0.6 }, el.parentElement, Math.min(10, 4 + Math.floor(Math.log10(ahora - antes + 1) * 2)));
             if (el.dataset.valor === undefined) { el.dataset.valor = String(ahora); el.textContent = fmt(ahora); } else contar(el, ahora);
         }
-        $('gacha-diamantes-caja').hidden = !desbloqueado(u.nivelCuenta, 'diamantes');
+        $('gacha-diamantes-caja').hidden = !verDiamantes(u);
         $('gacha-nombre').textContent = u.nombre || 'Sin nombre';
         pintarOpciones(u);
         $('gacha-avatar').innerHTML = bustoPorDefecto(u.uid || 'yo');
@@ -669,8 +674,8 @@ export function crearGacha(ctx) {
     // ------------------------------------------------------------ Eventos
 
     function conectar() {
-        $('btn-entrar-gacha').addEventListener('click', abrir);
-        $('btn-gacha-desde-inicio').addEventListener('click', abrir);
+        $('btn-entrar-gacha').addEventListener('click', () => abrir());
+        $('btn-gacha-desde-inicio').addEventListener('click', () => abrir());
         $('btn-gacha-si').addEventListener('click', () => {
             sonar('boton');
             $('gacha-pregunta').hidden = true;
@@ -784,6 +789,10 @@ export function crearGacha(ctx) {
 
     return {
         disponible,
+        /** Abre el gacha (con `destino`, al recargar la página vuelve a donde estaba). */
+        abrir: (destino) => (disponible ? abrir(destino) : null),
+        /** Sección abierta `{ tipo, arg }` (para volver a ella al recargar). */
+        seccionActual: () => (secciones?.actual?.tipo ? secciones.actual : null),
         /** Pinta la pantalla del gacha al entrar (lo llama ir() de juego.js). */
         alEntrar(pantalla) {
             if (pantalla === 'gacha-elegir') pintarElegir();

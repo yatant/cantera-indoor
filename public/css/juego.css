@@ -685,9 +685,9 @@ li.gacha-lesion span, li.gacha-lesion b { color: var(--cc-peligro-claro); }
 .gh-escenario { grid-area: escena; display: flex; flex-direction: column; justify-content: space-evenly; gap: 2px; min-height: 0; padding-bottom: 4px; }
 .gh-fila { display: flex; justify-content: center; gap: clamp(4px, 2vw, 22px); min-height: 0; align-items: flex-end; }
 .gh-fila.adelante { transform: translateY(-6px); }
-.gh-fila.atras { transform: scale(.88); transform-origin: bottom center; }
-.gh-ficha { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; border: 0; background: none; color: var(--cc-texto-1); font: inherit; cursor: pointer; width: clamp(76px, 12vw, 132px); padding: 0; animation: cc-entrar var(--dur-l) var(--curva) both; animation-delay: calc(var(--i) * 60ms); }
-.gh-figura { position: relative; z-index: 1; height: clamp(64px, 21vh, 170px); aspect-ratio: 3 / 5; margin-bottom: -9px; animation: gh-respira 2.6s ease-in-out infinite; animation-delay: calc(var(--i) * -.4s); transition: transform var(--dur-m) var(--curva-rebote); }
+.gh-fila.atras { transform: scale(.94); transform-origin: bottom center; }
+.gh-ficha { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; border: 0; background: none; color: var(--cc-texto-1); font: inherit; cursor: pointer; width: clamp(84px, 14vw, 190px); padding: 0; animation: cc-entrar var(--dur-l) var(--curva) both; animation-delay: calc(var(--i) * 60ms); }
+.gh-figura { position: relative; z-index: 1; height: clamp(80px, calc(50vh - 150px), 300px); aspect-ratio: 3 / 5; margin-bottom: -9px; animation: gh-respira 2.6s ease-in-out infinite; animation-delay: calc(var(--i) * -.4s); transition: transform var(--dur-m) var(--curva-rebote); }
 .gh-ficha:hover .gh-figura, .gh-ficha:focus-visible .gh-figura { transform: translateY(-6px) scale(1.05); }
 .gh-ficha:focus-visible { outline: none; }
 .gh-ficha:focus-visible .gh-placa { outline: 2px solid var(--cc-oro); outline-offset: 2px; }
@@ -697,6 +697,7 @@ li.gacha-lesion span, li.gacha-lesion b { color: var(--cc-peligro-claro); }
 .gh-ficha.lesionado .gh-figura { filter: saturate(.55); }
 .gh-plataforma { width: 96%; height: 18px; border-radius: 50%; background: radial-gradient(ellipse, color-mix(in srgb, var(--c) 55%, transparent) 0%, color-mix(in srgb, var(--c) 25%, transparent) 45%, transparent 70%); box-shadow: 0 0 18px color-mix(in srgb, var(--c) 60%, transparent), inset 0 0 8px color-mix(in srgb, var(--c) 50%, transparent); border: 2px solid color-mix(in srgb, var(--c) 80%, #fff); }
 .gh-nombre { max-width: 100%; font-size: var(--fs-xs); font-weight: 800; letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 2px #000; margin-bottom: 2px; text-transform: uppercase; }
+.gh-escenario .gh-nombre { display: none; }   /* como en la referencia: solo la placa; el nombre va en el aria-label */
 /* Placa de cada titular: categoría, nivel y estrellas (como las del home de referencia) */
 .gh-placa { display: inline-flex; align-items: center; gap: 5px; margin-top: 4px; padding: 2px 9px 2px 3px; border-radius: var(--r-pill); background: linear-gradient(180deg, rgba(15,23,42,.95), rgba(2,6,23,.9)); border: 1px solid color-mix(in srgb, var(--c) 40%, rgba(255,255,255,.12)); box-shadow: var(--sombra-1); white-space: nowrap; max-width: 100%; }
 .gh-placa .gacha-cat { width: 20px; height: 20px; font-size: 11px; border-radius: 6px; box-shadow: none; animation: none; flex: none; }

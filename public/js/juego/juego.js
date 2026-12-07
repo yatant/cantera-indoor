@@ -8,6 +8,7 @@ import {
     RIVALES, dificultadDe, DIFICULTAD, mediaDe,
 } from './estadisticas.js';
 import { crearGacha } from './gacha/pantallas.js';
+import { destinoAlRecargar, leerPantalla, guardarPantalla } from './recargar.js';
 import { iniciarPartidoTurnos } from './gacha/vistaTurnos.js';
 import { crearPartido } from './motor.js';
 import { simularTiempoReal, simularPenales, simularTurnos, ESPERA_SIMULACION } from './simulacion.js';
@@ -181,6 +182,11 @@ const PANTALLAS_COMPARTIDAS = new Set(['previa', 'llaves', 'final', 'campeon', '
 /** ¿Es teléfono? (táctil y pantalla chica): ahí el gacha se juega siempre acostado. */
 const esTelefono = () => matchMedia('(pointer: coarse) and (max-width: 950px) and (max-height: 950px)').matches;
 
+/** Sección abierta del gacha (se conecta cuando existe el gacha, al final del archivo). */
+let seccionGacha = () => null;
+/** Pantalla a la que volver cuando terminen de cargar los jugadores (recarga de la página). */
+let pendienteRecargar = null;
+
 function ir(pantalla) {
     document.querySelectorAll('.pantalla').forEach(p => p.classList.toggle('activa', p.id === `p-${pantalla}`));
     document.body.classList.toggle('horizontal', pantalla === 'partido');
@@ -189,6 +195,8 @@ function ir(pantalla) {
     const yaEstaba = document.body.classList.contains('gacha-horizontal');
     document.body.classList.toggle('gacha-horizontal', enGacha);
     if (enGacha && !yaEstaba && esTelefono()) pantallaCompletaHorizontal();
+    // Para volver aquí si se recarga la página (recargar.js)
+    guardarPantalla(pantalla, enGacha, pantalla === 'gacha-seccion' ? seccionGacha() : null);
     if (!enGacha && yaEstaba) salirPantallaCompleta();
     if (pantalla === 'seleccion') { if (estado.torneo) estado.torneo = null; pintarSeleccion(); }
     if (pantalla === 'top') pintarTop();
@@ -257,6 +265,8 @@ async function cargar() {
         try { estado.guardado = restaurarTorneo(JSON.parse(leerLocal(CLAVE_TORNEO) || 'null'), estado.jugadores); } catch { estado.guardado = null; }
         if (!estado.guardado) borrarLocal(CLAVE_TORNEO);
         pintarInicio();
+        // Recargó en una pantalla que necesita los jugadores: ahora sí se vuelve a ella
+        if (pendienteRecargar) { const p = pendienteRecargar; pendienteRecargar = null; if (document.querySelector('#p-inicio.activa, #p-entrada.activa')) ir(p); }
         mandarGoles();       // goles de una sesión anterior que no se alcanzaron a mandar
     } catch (e) {
         console.error(e);
@@ -1794,11 +1804,16 @@ const gacha = crearGacha({
     empezarDuelo: empezarDueloGacha,
     irVestidor: () => ir('vestidor'),
 });
-// Con el Worker conectado se abre primero la pantalla de entrada (Torneo actual / Juego gacha)
-if (gacha.disponible) {
-    $('btn-gacha-desde-inicio').hidden = false;
-    ir('entrada');
-}
+seccionGacha = () => gacha.seccionActual();
+// Con el Worker conectado se abre primero la pantalla de entrada (Torneo actual / Juego gacha);
+// si se recargó la página, se vuelve a donde estaba (recargar.js)
+const recargo = destinoAlRecargar(leerPantalla());
+if (gacha.disponible) $('btn-gacha-desde-inicio').hidden = false;
+if (recargo?.gacha && gacha.disponible) gacha.abrir(recargo);
+else if (recargo && !recargo.gacha) {
+    ir(recargo.esperar ? (gacha.disponible ? 'entrada' : 'inicio') : recargo.p);
+    if (recargo.esperar) pendienteRecargar = recargo.p;
+} else if (gacha.disponible) ir('entrada');
 
 // Solo en localhost: acceso al estado desde la consola para probar (p. ej. llenar la barra del súper).
 if (['localhost', '127.0.0.1'].includes(location.hostname)) window.copaDepuracion = estado;

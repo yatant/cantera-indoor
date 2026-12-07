@@ -5,6 +5,7 @@ import { avanceCuenta } from './reglas.js';
 import { ENERGIA_JUEGO, energiaJuego, textoSiguiente } from './energia.js';
 import { bustoPorDefecto } from './avatar.js';
 import { ICONOS } from './visual.js';
+import { desbloqueado } from './progreso.js';
 
 /** Datos de la píldora de energía: texto «valor/máximo», reloj del siguiente punto y si alcanza para la Copa. */
 export function datosEnergia(usuario, ahora) {
@@ -34,3 +35,6 @@ export function chipCuenta(usuario, esc) {
       <span class="cc-cuenta-datos"><span class="cc-nivel">Nv. ${a.nivel}</span><i class="gacha-barra" style="--v:${Math.round(a.avance * 100)}%"></i></span>
     </button>`;
 }
+
+/** Los diamantes salen en la barra desde que se desbloquean o desde que tienes alguno (p. ej. el regalo de inicio en el nivel 1). */
+export const verDiamantes = (usuario) => desbloqueado(usuario.nivelCuenta, 'diamantes') || (usuario.recursos?.diamantes || 0) > 0;
