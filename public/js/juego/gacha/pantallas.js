@@ -17,6 +17,7 @@ import {
 import { crearSecciones } from './secciones.js';
 import { LESION } from './combate.js';
 import { crearSocial } from './socialPantallas.js';
+import { crearSubasta } from './subastaPantallas.js';
 import { crearHistoria } from './historiaPantallas.js';
 import { ICONOS, contar, lluvia } from './visual.js';
 import { figuraJugador, bustoPorDefecto } from './avatar.js';
@@ -60,6 +61,7 @@ export function crearGacha(ctx) {
         await revisarRegaloDiario();
         sincronizar();
         social.alAbrir();
+        subasta.alAbrir();
     }
 
     /** Regalos del administrador: se ofrecen uno por uno al abrir el gacha («Después» los deja en el buzón). */
@@ -262,6 +264,7 @@ export function crearGacha(ctx) {
         $('gacha-diamantes-caja').hidden = !verDiamantes(u);
         $('gacha-nombre').textContent = u.nombre || 'Sin nombre';
         pintarOpciones(u);
+        subasta.alMenu();   // recuadro del evento MVP (subasta)
         $('gacha-avatar').innerHTML = bustoPorDefecto(u.uid || 'yo');
         const m = sesion.porId();
         let poder = 0;
@@ -774,6 +777,8 @@ export function crearGacha(ctx) {
         $, esc, fmt, sonar, toast, sesion, secciones, mediaDe: ctx.mediaDe, refuerzo, equipoPartido, unPartido, finUnico, confirmar,
         duelo, resultadoUltimo: () => copa?.ultimo || null,
     }) : null;
+    // Subasta del evento MVP: recuadro en el home y sección «subasta» (subastaPantallas.js)
+    const subasta = disponible ? crearSubasta({ $, esc, fmt, sonar, toast, sesion, secciones, confirmar, refuerzo }) : null;
     // Iconos dibujados (diamante, moneda y energía) en la barra del menú
     if (disponible) document.querySelectorAll('.ccg-ico-lugar').forEach(e => { e.outerHTML = ICONOS[e.dataset.icono] || ''; });
     /** Partidos simulados seguidos (historia ×3 y ×15): `fn(alPartido)` da los premios de cada uno como si se jugara. */
@@ -785,7 +790,7 @@ export function crearGacha(ctx) {
 
     if (disponible) conectar();
     // En localhost: la sesión y las secciones del gacha para revisar pantallas desde la consola (no guarda nada por sí solo)
-    if (disponible && ['localhost', '127.0.0.1'].includes(location.hostname)) window.copaGacha = { sesion, secciones, social };
+    if (disponible && ['localhost', '127.0.0.1'].includes(location.hostname)) window.copaGacha = { sesion, secciones, social, subasta };
 
     return {
         disponible,

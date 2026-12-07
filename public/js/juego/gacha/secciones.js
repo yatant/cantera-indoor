@@ -222,13 +222,17 @@ export function crearSecciones(c) {
         const llevas = usr.gacha?.contadorGarantia || 0, falta = GARANTIA_LEYENDA - llevas;
         const d = usr.recursos.diamantes || 0;
         const p = probabilidadesSobre();
-        const precio = (n) => `Abrir · ${iconoRecurso('diamantes')} ${fmt(n)}`;
+        const precio = (n) => `Abrir ${iconoRecurso('diamantes')} ${fmt(n)}`;
         const sobre = (tipo, nombre, detalle, texto, motivo, etiqueta = '') => `<article class="cc-sobre ${tipo}">
             ${etiqueta ? `<span class="cc-etiqueta llena">${etiqueta}</span>` : ''}
             <div class="cc-sobre-arte">${sobreArte(tipo)}</div>
             <b>${nombre}</b><small>${detalle}</small>
             ${boton(`sobre-${tipo}`, texto, motivo, '', tipo === 'gratis' ? 'ok' : 'primario')}</article>`;
-        const html = `
+        // Mientras corre un evento MVP, aviso con acceso a los sobres MVP de la subasta
+        const mvpEv = mvpActivo(sesion.mvps || [], Date.now());
+        const avisoMvp = mvpEv ? `<button class="cc-panel cc-aviso-subasta" data-accion="subasta-abrir" style="--c:${MVP[mvpEv.mvp.categoria]?.color}">
+            <i class="fa-solid fa-gavel"></i><span><b>Subasta MVP: ${esc(mvpEv.nombre)}</b><small>Sobres MVP: cartas + fragmentos del MVP. Quien abra más, gana el MVP.</small></span><i class="fa-solid fa-chevron-right"></i></button>` : '';
+        const html = `${avisoMvp}
           <div class="cc-sobres">
             ${sobre('gratis', 'Sobre gratis', '1 carta · 1 al día', '<i class="fa-solid fa-gift"></i> Abrir gratis', gratis ? '' : 'Ya lo abriste hoy', gratis ? 'Hoy' : '')}
             ${sobre('uno', 'Sobre', '1 carta', precio(SOBRES.uno.diamantes), d < SOBRES.uno.diamantes ? 'Faltan diamantes' : '')}
@@ -416,7 +420,8 @@ export function crearSecciones(c) {
           ${mvpEvento ? `<div class="gacha-mvp-evento" style="--c:${MVP[mvpEvento.mvp.categoria].color}"><span class="gacha-ficha-avatar cat-${esc(mvpEvento.mvp.categoria)}">${bustoJugador(mvpEvento)}</span>
             <div><small><i class="fa-solid fa-crown"></i> ${esc(mvpEvento.mvp.nombreEvento)} · termina en ${Math.max(1, Math.ceil((mvpEvento.mvp.fin - Date.now()) / 86400000))} día(s)</small><b>${esc(mvpEvento.nombre)} · ${esc(mvpEvento.mvp.categoria)}</b>
             <span>${mvpEvento.mvp.poderes.map(p => esc(PODERES_MVP[p]?.nombre || p)).join(' · ')}</span>
-            <span class="nota">Junta ${MVP[mvpEvento.mvp.categoria].reclutar} fragmentos en la tienda del evento o en cartas leyenda de los sobres para reclutarlo.</span></div></div>`
+            <span class="nota">Junta ${MVP[mvpEvento.mvp.categoria].reclutar} fragmentos con los sobres MVP de la subasta, la tienda del evento o las cartas leyenda de los sobres para reclutarlo.</span></div></div>
+            <button class="btn primario" data-accion="subasta-abrir"><i class="fa-solid fa-gavel"></i> Subasta MVP</button>`
             : `<p class="nota">Jugador del evento: <b>${esc(base(jugadorDelEvento(sesion.catalogo, Date.now(), sesion.mvps)).nombre)}</b></p>`}
           <button class="btn primario" data-accion="tienda" data-id="eventos"><i class="fa-solid fa-store"></i> Tienda del evento</button>`;
         return { titulo: 'Evento', html };

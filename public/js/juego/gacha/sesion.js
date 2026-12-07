@@ -4,7 +4,7 @@
 import * as almacen from './almacen.js';
 import { crearServidor } from './servidor.js';
 import { decidirSync, poderJugador, normalizarUsuario, diaDe } from './reglas.js';
-import { aplicarSobre } from './economia.js';
+import { aplicarSobre, darFragmentos } from './economia.js';
 import { fechasParaBajar, mezclarPerfiles } from './social.js';
 import { aplicarRegalo } from './regalos.js';
 
@@ -16,7 +16,8 @@ const REINTENTO_RESUMEN_MS = 2 * 60 * 60 * 1000;
 export function crearSesion(urlBase) {
     const servidor = crearServidor(urlBase);
     let usuario = null, catalogo = [], subiendo = null, perfiles = {}, club = null;
-    let mvps = [], versionCatalogo = 0;   // MVP de los eventos (mvp.js) y versión del catálogo de Cloudflare
+    let mvps = [], versionCatalogo = 0;
+    let subasta = null;   // última respuesta de /subasta (subasta.js)   // MVP de los eventos (mvp.js) y versión del catálogo de Cloudflare
 
     const porId = () => new Map([...catalogo, ...mvps].map(j => [j.id, j]));
     /** Poder total del equipo titular (sale en el perfil público). */
@@ -234,6 +235,30 @@ export function crearSesion(urlBase) {
             await this.guardarLocal(a.usuario, { evento: (r.datos.costo || 0) > 0 });
             return { ok: true, recibio: a.recibio };
         },
+
+        /**
+         * Sobre del evento MVP (×1 o ×10): las cartas como un sobre normal más los fragmentos del MVP que le tocan
+         * (los cuenta el Worker). { ok, recibio, mvp: { id, fragmentos } } o el error del servidor.
+         */
+        async abrirSobreEvento(tipo) {
+            const r = await conToken((tk) => servidor.abrirSobreEvento(tk, tipo, usuario.recursos.diamantes || 0));
+            if (!r.ok) return r;
+            const a = aplicarSobre(usuario, catalogo, r.datos);
+            const mvp = r.datos.mvp || null;
+            const n = mvp?.fragmentos > 0 ? darFragmentos(a.usuario, mvp.id, mvp.fragmentos) : a.usuario;
+            await this.guardarLocal(n, { evento: true });
+            subasta = null;
+            return { ok: true, recibio: a.recibio, mvp };
+        },
+
+        /** Estado de la subasta del evento MVP (se guarda para el recuadro del home). */
+        async leerSubasta() {
+            const r = await conToken((tk) => servidor.subasta(tk));
+            if (r.ok) subasta = { ...r.datos, leido: Date.now() };
+            return r;
+        },
+        /** La última subasta leída (o null). */
+        get subasta() { return subasta; },
 
         /**
          * Baja los resúmenes diarios que falten (máximo 3 días) y los junta en el teléfono (reglas 18 y 19).

@@ -30,6 +30,9 @@ export function crearServidor(base) {
         cambiarLlave: (token) => pedir('POST', '/cuenta/cambiar-llave', {}, token),
         estadoSobres: (token) => pedir('GET', '/sobre/estado', null, token),
         abrirSobre: (token, tipo, diamantes) => pedir('POST', '/sobre/abrir', { tipo, diamantes }, token),
+        // Subasta del evento MVP (subasta.js)
+        abrirSobreEvento: (token, tipo, diamantes) => pedir('POST', '/sobre/evento', { tipo, diamantes }, token),
+        subasta: (token) => pedir('GET', '/subasta', null, token),
         // Catálogo de jugadores (lo sube el administrador; el gacha ya no lo saca de Firebase)
         versionCatalogo: () => pedir('GET', '/catalogo/version'),
         // Buzón: regalos del administrador

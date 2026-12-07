@@ -35,8 +35,11 @@ import {
     PREMIO_JEFE_DERROTADO, GUERRA, guerraDe, rivalGuerra, premioGuerra, semanaDe,
 } from '../../public/js/juego/gacha/social.js';
 import { desbloqueado, textoCandado } from '../../public/js/juego/gacha/progreso.js';
-import { jugadorMvp, mvpActivo, PREFIJO_MVP, probMvpLeyenda } from '../../public/js/juego/gacha/mvp.js';
-import { sumarRegalos } from '../../public/js/juego/gacha/regalos.js';
+import { jugadorMvp, mvpActivo, PREFIJO_MVP, probMvpLeyenda, MVP } from '../../public/js/juego/gacha/mvp.js';
+import { sumarRegalos, FRAGMENTOS_REGALO } from '../../public/js/juego/gacha/regalos.js';
+import {
+    SOBRE_EVENTO, sortearObjetivo, fragmentosMvpPorCartas, premioSubasta, ordenarSubasta, PREMIOS_SUBASTA, TOP_SUBASTA, textoLugares,
+} from '../../public/js/juego/gacha/subasta.js';
 
 /**
  * Cron diario (regla 18): junta en resumenes(fecha) los perfiles públicos que cambiaron desde la corrida
@@ -51,6 +54,34 @@ export async function armarResumen(repo, ahora) {
     await repo.guardarResumen(fecha, paginas);
     await repo.guardarMeta('resumen', { fecha, desde, hasta: ahora });
     return { fecha, perfiles: perfiles.length, paginas: paginas.length };
+}
+
+/** Días que se sigue mostrando la subasta de un evento que ya terminó (con sus resultados). */
+export const DIAS_RESULTADOS_SUBASTA = 7;
+
+/**
+ * Reparte los premios de las subastas de los eventos MVP que ya terminaron (subasta.js): un regalo al buzón por
+ * cuenta, una sola vez (marcarPremiado). Lo corre el cron diario y también /subasta al ver un evento terminado.
+ */
+export async function repartirSubastas(repo, ahora, eventos = null) {
+    const hechos = new Set((await repo.leerMeta('subastas'))?.hechos || []);
+    const lista = (eventos || await repo.listarEventosMvp()).filter(e => e.fin <= ahora && !hechos.has(e.id));
+    let mandados = 0;
+    for (const e of lista) {
+        const reclutar = MVP[e.categoria]?.reclutar || 0;
+        for (const f of ordenarSubasta(await repo.filasSubasta(e.id))) {
+            if (f.premiado !== null) continue;
+            const p = premioSubasta(f.lugar, f.cartas, reclutar);
+            if (!(await repo.marcarPremiado(e.id, f.uid, ahora)) || !p) continue;
+            const recursos = { ...(p.diamantes ? { diamantes: p.diamantes } : {}), [FRAGMENTOS_REGALO]: { [`${PREFIJO_MVP}${e.id}`]: p.fragmentos } };
+            const mensaje = `Subasta «${e.nombre}»: quedaste ${f.lugar}.º con ${f.cartas} cartas${p.bajo ? ` (premio de ${textoLugares(p.fila)} por el mínimo de cartas)` : ''}`;
+            await repo.crearRegalo({ uid: f.uid, recursos, mensaje: mensaje.slice(0, 140), creado: ahora });
+            mandados++;
+        }
+        hechos.add(e.id);
+    }
+    if (lista.length) await repo.guardarMeta('subastas', { hechos: [...hechos].slice(-200) });
+    return { eventos: lista.length, mandados };
 }
 
 /**
@@ -240,6 +271,52 @@ export function crearManejador({ repo, secreto, origenes, ahora = () => Date.now
                 await repo.guardarSobres(uid, nuevo);
                 await repo.sumarIntento(`sobre:${uid}`, ventana);
                 return json({ cartas: r.cartas, contador: nuevo.contador, gastado: nuevo.gastado, costo, gratisDia: nuevo.gratisDia });
+            }
+
+            // ---------------- Subasta del evento MVP (subasta.js)
+            const eventosMvp = async () => (await repo.listarEventosMvp()).map(e => ({ id: `${PREFIJO_MVP}${e.id}`, mvp: e }));
+            if (request.method === 'POST' && ruta === '/sobre/evento') {
+                const cuerpo = await leerCuerpo();
+                const tipo = cuerpo.tipo;
+                if (!SOBRE_EVENTO[tipo]) return error(400, 'Sobre inválido');
+                const activo = mvpActivo(await eventosMvp(), t);
+                if (!activo) return error(409, 'No hay ningún evento MVP corriendo');
+                if (await repo.contarIntentos(`sobre:${uid}`, ventana) >= LIMITES.sobresHora) return error(429, 'Demasiados sobres seguidos; espera un rato');
+                const costo = SOBRE_EVENTO[tipo].diamantes;
+                if (!(Number.isInteger(cuerpo.diamantes) && cuerpo.diamantes >= costo)) return error(400, 'No te alcanzan los diamantes');
+                const s = await estadoSobres();
+                // Mismas cartas que el sobre normal (y la misma garantía); sus leyendas no se vuelven el MVP
+                const r = sortearSobre(tipo, s.contador, () => aleatorio(1e9) / 1e9);
+                const ev = activo.mvp, reclutar = MVP[ev.categoria].reclutar;
+                const antes = await repo.filaSubasta(ev.id, uid);
+                const objetivo = antes?.objetivo || sortearObjetivo(() => aleatorio(1e9) / 1e9);
+                const cartas = (antes?.cartas || 0) + SOBRE_EVENTO[tipo].cartas;
+                const total = fragmentosMvpPorCartas(cartas, reclutar, objetivo);
+                const fragmentos = Math.max(0, total - (antes?.mvpFrag || 0));
+                const nuevo = { contador: r.contador, gastado: s.gastado + costo, gratisDia: s.gratisDia, abiertos: s.abiertos + SOBRE_EVENTO[tipo].cartas };
+                await repo.guardarSobres(uid, nuevo);
+                await repo.guardarSubasta({ evento: ev.id, uid, nombre: String(fila.datos.nombre || '').slice(0, 20), cartas, objetivo, mvpFrag: total, actualizado: t });
+                await repo.sumarIntento(`sobre:${uid}`, ventana);
+                return json({ cartas: r.cartas, contador: nuevo.contador, gastado: nuevo.gastado, costo, gratisDia: nuevo.gratisDia, mvp: { id: activo.id, fragmentos } });
+            }
+            if (request.method === 'GET' && ruta === '/subasta') {
+                const lista = await repo.listarEventosMvp();
+                const conId = lista.map(e => ({ id: `${PREFIJO_MVP}${e.id}`, mvp: e }));
+                // El que corre ahora o, si no hay, el último que terminó hace menos de 7 días (con sus resultados)
+                const elegido = mvpActivo(conId, t) || conId.filter(m => m.mvp.fin <= t && t - m.mvp.fin < DIAS_RESULTADOS_SUBASTA * 86400000).sort((a, b) => b.mvp.fin - a.mvp.fin)[0];
+                if (!elegido) return json({ evento: null });
+                const ev = elegido.mvp, terminado = ev.fin <= t;
+                if (terminado) await repartirSubastas(repo, t, lista);
+                const reclutar = MVP[ev.categoria]?.reclutar || 0;
+                const filas = ordenarSubasta(await repo.filasSubasta(ev.id));
+                const mia = filas.find(f => f.uid === uid) || null;
+                return json({
+                    evento: { id: ev.id, nombre: ev.nombre, categoria: ev.categoria, jugador: elegido.id, inicio: ev.inicio, fin: ev.fin, terminado },
+                    reclutar, total: filas.length,
+                    premios: PREMIOS_SUBASTA.map(p => ({ desde: p.desde, hasta: p.hasta === Infinity ? null : p.hasta, minimo: p.minimo, parte: p.parte, diamantes: p.diamantes })),
+                    mio: mia ? { lugar: mia.lugar, cartas: mia.cartas, objetivo: mia.objetivo, mvpFrag: mia.mvpFrag, premiado: mia.premiado } : null,
+                    top: filas.slice(0, TOP_SUBASTA).map(f => ({ lugar: f.lugar, nombre: f.nombre || 'Jugador', cartas: f.cartas, mio: f.uid === uid })),
+                });
             }
 
             // ---------------- Fase 5: clubes, jefe y guerra

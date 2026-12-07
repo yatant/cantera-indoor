@@ -3,6 +3,10 @@
 // deja pasar exactamente lo cobrado (no cuenta contra los topes por día). Lógica pura, la usan el juego,
 // el panel y el Worker (pruebas en scripts/gacha.test.mjs).
 import { RECURSOS, REGALO_DIARIO, diaDe } from './reglas.js';
+import { darFragmentos } from './economia.js';
+
+/** Clave de los fragmentos de un jugador en un regalo ({ id: cantidad }); solo la usa el premio de la subasta MVP. */
+export const FRAGMENTOS_REGALO = 'fragmentosJugador';
 
 /** Lo máximo de cada recurso en un solo regalo. */
 export const TOPE_REGALO = {
@@ -37,19 +41,25 @@ export function limpiarRegalo({ recursos, mensaje } = {}) {
 /** Suma los recursos de varios regalos. */
 export function sumarRegalos(lista = []) {
     const t = {};
-    for (const r of lista) for (const [k, v] of Object.entries(r.recursos || {})) t[k] = (t[k] || 0) + v;
+    // Solo recursos (números): los fragmentos de jugador del premio de la subasta no cuentan para los topes
+    for (const r of lista) for (const [k, v] of Object.entries(r.recursos || {})) if (typeof v === 'number') t[k] = (t[k] || 0) + v;
     return t;
 }
 
 /** Suma un regalo a la cuenta (sin topes por día: es del administrador). */
 export function aplicarRegalo(u, recursos) {
     const rec = { ...u.recursos };
-    for (const [k, v] of Object.entries(recursos || {})) if (RECURSOS.includes(k)) rec[k] = (rec[k] || 0) + v;
-    return { ...u, recursos: rec };
+    for (const [k, v] of Object.entries(recursos || {})) if (RECURSOS.includes(k) && typeof v === 'number') rec[k] = (rec[k] || 0) + v;
+    let n = { ...u, recursos: rec };
+    // Premio de la subasta MVP: fragmentos de un jugador (al jugador si ya es tuyo; si no, a los sueltos)
+    for (const [id, c] of Object.entries(recursos?.[FRAGMENTOS_REGALO] || {})) if (Number.isInteger(c) && c > 0) n = darFragmentos(n, id, c);
+    return n;
 }
 
 /** «5,000 monedas · 100 diamantes». */
-export const textoRegalo = (recursos) => Object.entries(recursos || {}).map(([k, v]) => `${v.toLocaleString('es-MX')} ${(NOMBRE_REGALO[k] || k).toLowerCase()}`).join(' · ');
+export const textoRegalo = (recursos) => Object.entries(recursos || {}).map(([k, v]) => (k === FRAGMENTOS_REGALO
+    ? Object.values(v || {}).map(c => `${Number(c).toLocaleString('es-MX')} fragmentos del MVP`).join(' · ')
+    : `${v.toLocaleString('es-MX')} ${(NOMBRE_REGALO[k] || k).toLowerCase()}`)).join(' · ');
 
 // ---------------------------------------------------------------- Regalo diario
 

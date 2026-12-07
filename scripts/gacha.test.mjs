@@ -1774,3 +1774,99 @@ test('sobre ×100: 100 cartas, 1 épico seguro en cada 10, leyenda a los 60 y ca
         { id: 'c', rareza: 'normal', cantidad: 10, veces: 2 },
     ]);
 });
+
+// ---------------- Subasta del evento MVP (subasta.js)
+import {
+    SOBRE_EVENTO, OBJETIVO_CARTAS, PREMIOS_SUBASTA, sortearObjetivo, fragmentosMvpPorCartas, premioSubasta, ordenarSubasta, siguienteMinimo, textoLugares,
+} from '../public/js/juego/gacha/subasta.js';
+import { aplicarRegalo as aplicarRegalo2, sumarRegalos as sumarRegalos2, textoRegalo as textoRegalo2, FRAGMENTOS_REGALO } from '../public/js/juego/gacha/regalos.js';
+import { repartirSubastas } from '../gacha-worker/src/manejador.js';
+
+test('subasta: sobres del evento a 100 y 1,000 diamantes; el MVP sale entre 150 y 180 cartas', () => {
+    assert.deepEqual(SOBRE_EVENTO, { uno: { cartas: 1, diamantes: 100 }, diez: { cartas: 10, diamantes: 1000 } });
+    assert.deepEqual([sortearObjetivo(() => 0), sortearObjetivo(() => 0.99999)], [OBJETIVO_CARTAS.min, OBJETIVO_CARTAS.max]);
+    for (const reclutar of [40, 80, 150]) {
+        for (const objetivo of [150, 165, 180]) {
+            // Abriendo sobres ×10, los fragmentos dados (diferencias) suman lo de reclutar justo al llegar al objetivo
+            let dados = 0, cartas = 0;
+            while (dados < reclutar) { cartas += 10; dados += fragmentosMvpPorCartas(cartas, reclutar, objetivo) - fragmentosMvpPorCartas(cartas - 10, reclutar, objetivo); }
+            assert.ok(cartas >= objetivo && cartas < objetivo + 10, `${reclutar}/${objetivo}: ${cartas}`);
+            assert.ok(fragmentosMvpPorCartas(objetivo - 1, reclutar, objetivo) < reclutar);
+        }
+    }
+});
+
+test('subasta: premio por lugar y, sin el mínimo de cartas, el del mejor lugar cuyo mínimo sí cumple', () => {
+    assert.deepEqual(PREMIOS_SUBASTA.map(p => [textoLugares(p), p.minimo, p.parte]), [['1.º', 180, 1], ['2.º–3.º', 150, 0.75], ['4.º–10.º', 100, 0.5], ['11.º–50.º', 50, 0.25], ['51.º en adelante', 10, 0.1]]);
+    const p = (lugar, cartas) => { const r = premioSubasta(lugar, cartas, 80); return r && [r.fragmentos, r.diamantes, r.bajo]; };
+    assert.deepEqual(p(1, 180), [80, 5000, false]);   // el MVP completo + 5,000 diamantes
+    assert.deepEqual(p(1, 170), [60, 0, true]);       // primero sin 180 cartas: premio de 2.º–3.º
+    assert.deepEqual(p(2, 400), [60, 0, false]);      // con muchas cartas no sube de su lugar
+    assert.deepEqual(p(5, 60), [20, 0, true]);        // 4.º–10.º pide 100: baja a 11.º–50.º (50)
+    assert.deepEqual(p(1, 12), [8, 0, true]);
+    assert.deepEqual(p(70, 10), [8, 0, false]);
+    assert.equal(p(70, 9), null);                     // menos de 10 cartas: sin premio
+    assert.deepEqual(siguienteMinimo(1, 170), { minimo: 180, faltan: 10 });
+    assert.equal(siguienteMinimo(4, 100), null);
+    // Orden: más cartas primero; empate, quien llegó antes
+    const o = ordenarSubasta([{ uid: 'a', cartas: 20, actualizado: 5 }, { uid: 'b', cartas: 30, actualizado: 9 }, { uid: 'c', cartas: 20, actualizado: 2 }]);
+    assert.deepEqual(o.map(x => `${x.lugar}${x.uid}`), ['1b', '2c', '3a']);
+});
+
+test('subasta: el premio llega al buzón con fragmentos del MVP (sin contar en los topes de recursos)', () => {
+    const u = { ...conEquipo(), recursos: { ...conEquipo().recursos, diamantes: 10 } };
+    const premio = { diamantes: 5000, [FRAGMENTOS_REGALO]: { 'mvp-navidad': 80 } };
+    const n = aplicarRegalo2(u, premio);
+    assert.equal(n.recursos.diamantes, 5010);
+    assert.equal(n.inventario.fragmentos['mvp-navidad'], 80);
+    assert.deepEqual(sumarRegalos2([{ recursos: premio }, { recursos: { diamantes: 5 } }]), { diamantes: 5005 });
+    assert.equal(textoRegalo2(premio), '5,000 diamantes · 80 fragmentos del MVP');
+});
+
+test('Worker: sobres MVP del evento, la subasta y el reparto de premios al terminar', async () => {
+    // Azar fijo en 0: objetivo de 150 cartas para todos
+    const { pedir, reloj, repo } = worker({ aleatorio: () => 0 });
+    const a = (await pedir('POST', '/cuenta/crear')).datos.token;
+    assert.equal((await pedir('POST', '/sobre/evento', { tipo: 'diez', diamantes: 5000 }, { token: a })).status, 409);   // sin evento
+    assert.deepEqual((await pedir('GET', '/subasta', null, { token: a })).datos, { evento: null });
+    await repo.guardarEventoMvp(EVENTO);   // MVP SS: pide 80 fragmentos
+    assert.equal((await pedir('POST', '/sobre/evento', { tipo: 'diez', diamantes: 999 }, { token: a })).status, 400);
+    assert.equal((await pedir('POST', '/sobre/evento', { tipo: 'cien', diamantes: 99999 }, { token: a })).status, 400);
+    let frag = 0;
+    for (let i = 0; i < 15; i++) {
+        reloj.t += 1000;
+        const r = await pedir('POST', '/sobre/evento', { tipo: 'diez', diamantes: 1000 }, { token: a });
+        assert.equal(r.status, 200);
+        assert.equal(r.datos.cartas.length, 10);
+        assert.ok(r.datos.cartas.every(k => !k.mvp));   // las leyendas del sobre MVP no se vuelven el MVP
+        assert.equal(r.datos.mvp.id, 'mvp-navidad');
+        frag += r.datos.mvp.fragmentos;
+        if (i === 0) assert.deepEqual([r.datos.costo, r.datos.gastado], [1000, 1000]);
+    }
+    assert.equal(frag, 80);   // 150 cartas = el MVP completo
+    assert.equal((await repo.obtenerSobres((await repo.filasSubasta('navidad'))[0].uid)).gastado, 15000);
+    // Otra cuenta con 10 cartas (con el azar fijo, una cuenta nueva saldría con el mismo uid)
+    reloj.t += 1000;
+    await repo.guardarSubasta({ evento: 'navidad', uid: 'otra', nombre: 'Otra', cartas: 10, objetivo: 170, mvpFrag: 4, actualizado: reloj.t });
+    const s = (await pedir('GET', '/subasta', null, { token: a })).datos;
+    assert.deepEqual([s.evento.jugador, s.evento.terminado, s.reclutar, s.total], ['mvp-navidad', false, 80, 2]);
+    assert.deepEqual([s.mio.lugar, s.mio.cartas, s.mio.objetivo, s.mio.mvpFrag], [1, 150, 150, 80]);
+    assert.deepEqual(s.top.map(x => [x.lugar, x.cartas, x.mio]), [[1, 150, true], [2, 10, false]]);
+    // Termina: al ver la subasta se reparten los premios (una sola vez)
+    reloj.t = EVENTO.fin + 1000;
+    assert.equal((await pedir('POST', '/sobre/evento', { tipo: 'uno', diamantes: 100 }, { token: a })).status, 409);
+    const fin = (await pedir('GET', '/subasta', null, { token: a })).datos;
+    assert.equal(fin.evento.terminado, true);
+    assert.ok(fin.mio.premiado);
+    const buzonA = (await pedir('GET', '/buzon', null, { token: a })).datos.regalos;
+    const buzonB = await repo.regalosPendientes('otra');
+    // 1.º sin 180 cartas: premio de 2.º–3.º (75 % = 60); 2.º con 10 cartas: premio de 51.º en adelante (10 % = 8)
+    assert.deepEqual(buzonA.map(r => r.recursos), [{ [FRAGMENTOS_REGALO]: { 'mvp-navidad': 60 } }]);
+    assert.match(buzonA[0].mensaje, /quedaste 1\.º con 150 cartas \(premio de 2\.º–3\.º/);
+    assert.deepEqual(buzonB.map(r => r.recursos), [{ [FRAGMENTOS_REGALO]: { 'mvp-navidad': 8 } }]);
+    assert.deepEqual(await repartirSubastas(repo, reloj.t), { eventos: 0, mandados: 0 });
+    assert.equal((await pedir('GET', '/buzon', null, { token: a })).datos.regalos.length, 1);
+    // A los 7 días ya no se muestra
+    reloj.t = EVENTO.fin + 8 * DIA_MS;
+    assert.deepEqual((await pedir('GET', '/subasta', null, { token: a })).datos, { evento: null });
+});

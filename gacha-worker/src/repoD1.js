@@ -1,6 +1,8 @@
 // Acceso a D1 del Worker del juego gacha (tablas en migrations/0001_inicial.sql). La misma interfaz que
 // repoMemoria.js, que usan las pruebas y el servidor local.
 
+const filaSubasta = (r) => ({ evento: r.evento, uid: r.uid, nombre: r.nombre, cartas: r.cartas, objetivo: r.objetivo, mvpFrag: r.mvp_frag, actualizado: r.actualizado, premiado: r.premiado ?? null });
+
 export function repoD1(db) {
     const filaUsuario = (r) => (r ? {
         uid: r.uid, version: r.version, ultimaSync: r.ultima_sync, bloqueado: !!r.bloqueado,
@@ -194,6 +196,26 @@ export function repoD1(db) {
         },
         async borrarEventoMvp(id) {
             await db.prepare('DELETE FROM eventos_mvp WHERE id = ?').bind(id).run();
+        },
+        // ---- Subasta del evento MVP (migración 0007)
+        async filaSubasta(evento, uid) {
+            const r = await db.prepare('SELECT evento, uid, nombre, cartas, objetivo, mvp_frag, actualizado, premiado FROM subasta WHERE evento = ? AND uid = ?').bind(evento, uid).first();
+            return r ? filaSubasta(r) : null;
+        },
+        async guardarSubasta(f) {
+            await db.prepare(`INSERT INTO subasta (evento, uid, nombre, cartas, objetivo, mvp_frag, actualizado) VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(evento, uid) DO UPDATE SET nombre = excluded.nombre, cartas = excluded.cartas, mvp_frag = excluded.mvp_frag, actualizado = excluded.actualizado`)
+                .bind(f.evento, f.uid, f.nombre, f.cartas, f.objetivo, f.mvpFrag, f.actualizado).run();
+        },
+        /** Todas las filas de un evento (para el lugar y el reparto): uid, cartas y actualizado. */
+        async filasSubasta(evento) {
+            const r = await db.prepare('SELECT evento, uid, nombre, cartas, objetivo, mvp_frag, actualizado, premiado FROM subasta WHERE evento = ?').bind(evento).all();
+            return (r.results || []).map(filaSubasta);
+        },
+        /** Marca el premio como mandado; false si ya estaba (para no mandarlo dos veces). */
+        async marcarPremiado(evento, uid, ahora) {
+            const r = await db.prepare('UPDATE subasta SET premiado = ? WHERE evento = ? AND uid = ? AND premiado IS NULL RETURNING uid').bind(ahora, evento, uid).first();
+            return !!r;
         },
         async registrarAdmin({ cuando, usuario, accion, detalle = '' }) {
             await db.prepare('INSERT INTO admin_registro (cuando, usuario, accion, detalle) VALUES (?, ?, ?, ?)').bind(cuando, usuario, accion, String(detalle).slice(0, 500)).run();

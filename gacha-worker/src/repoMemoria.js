@@ -17,6 +17,7 @@ export function repoMemoria() {
     const catalogo = new Map();   // id → jugador del catálogo
     const eventosMvp = new Map(); // id → evento MVP
     const regalos = [];           // { id, uid, recursos, mensaje, creado, cobrado, sincronizado }
+    const subasta = new Map();    // `${evento}|${uid}` → { evento, uid, nombre, cartas, objetivo, mvpFrag, actualizado, premiado }
     const copia = (o) => JSON.parse(JSON.stringify(o));
     const llaveDe = (uid) => [...claves].find(([, u]) => u === uid)?.[0] || null;
 
@@ -142,6 +143,18 @@ export function repoMemoria() {
         async listarEventosMvp() { return [...eventosMvp.values()].reverse().map(copia); },
         async guardarEventoMvp(e) { eventosMvp.set(e.id, copia(e)); },
         async borrarEventoMvp(id) { eventosMvp.delete(id); },
+        async filaSubasta(evento, uid) { const f = subasta.get(`${evento}|${uid}`); return f ? copia(f) : null; },
+        async guardarSubasta(f) {
+            const antes = subasta.get(`${f.evento}|${f.uid}`);
+            subasta.set(`${f.evento}|${f.uid}`, copia({ ...f, objetivo: antes?.objetivo ?? f.objetivo, premiado: antes?.premiado ?? null }));
+        },
+        async filasSubasta(evento) { return [...subasta.values()].filter(f => f.evento === evento).map(copia); },
+        async marcarPremiado(evento, uid, ahora) {
+            const f = subasta.get(`${evento}|${uid}`);
+            if (!f || f.premiado !== null) return false;
+            f.premiado = ahora;
+            return true;
+        },
         async registrarAdmin(e) { registro.unshift({ ...e, detalle: String(e.detalle || '').slice(0, 500) }); },
         async leerRegistro(n = 100) { return registro.slice(0, n); },
         async contarIntentos(clave, ventana) { return intentos.get(`${clave}|${ventana}`) || 0; },

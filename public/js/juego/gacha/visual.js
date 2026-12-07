@@ -37,7 +37,7 @@ export const ICONOS = {
 };
 
 /** Arte de los sobres (SVG): 'gratis' (verde), 'uno' (azul y morado) y 'diez' (dorado, tres sobres apilados). */
-const COLORES_SOBRE = { gratis: ['#16a34a', '#0e7490', '#bbf7d0'], uno: ['#1d4ed8', '#7c3aed', '#c4b5fd'], diez: ['#b45309', '#f59e0b', '#fde68a'], cien: ['#6d28d9', '#db2777', '#fbcfe8'] };
+const COLORES_SOBRE = { gratis: ['#16a34a', '#0e7490', '#bbf7d0'], uno: ['#1d4ed8', '#7c3aed', '#c4b5fd'], diez: ['#b45309', '#f59e0b', '#fde68a'], cien: ['#6d28d9', '#db2777', '#fbcfe8'], evento: ['#b91c1c', '#f59e0b', '#fde68a'] };
 export function sobreArte(tipo = 'uno') {
     const [a, b, luz] = COLORES_SOBRE[tipo] || COLORES_SOBRE.uno;
     const id = `ccg-sobre-${tipo}`;
@@ -102,8 +102,9 @@ export function lluvia(tipo, desde, hacia, cuantos = 8) {
     }
 }
 
-const NOMBRE_RAREZA = { normal: 'Normal', epico: 'Épico', leyenda: 'Leyenda' };
-const ORDEN_RAREZA = ['normal', 'epico', 'leyenda'];
+// «mvp»: la carta dorada con los fragmentos del MVP de un sobre del evento (subasta)
+const NOMBRE_RAREZA = { normal: 'Normal', epico: 'Épico', leyenda: 'Leyenda', mvp: 'MVP' };
+const ORDEN_RAREZA = ['normal', 'epico', 'leyenda', 'mvp'];
 
 /**
  * Apertura de sobre: el sobre tiembla, explota en luz del color de la mejor carta y las cartas

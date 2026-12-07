@@ -2,7 +2,7 @@
 // progreso en D1 (plan gratis). El torneo actual, el ranking y todo lo demás siguen en Firebase.
 // Variables: DB (D1), ORIGENES (dominios permitidos, separados por coma) los secretos SECRETO_TOKEN y ADMIN_HASH (huella
 // de la contraseña del administrador, ver huella-admin.mjs) y ADMIN_USUARIO.
-import { crearManejador, armarResumen } from './manejador.js';
+import { crearManejador, armarResumen, repartirSubastas } from './manejador.js';
 import { repoD1 } from './repoD1.js';
 
 export default {
@@ -17,8 +17,11 @@ export default {
         });
         return manejar(request);
     },
-    /** Cron Trigger (wrangler.toml): el resumen diario de perfiles públicos (fase 5, regla 18). */
+    /** Cron Trigger (wrangler.toml): el resumen diario de perfiles públicos (fase 5, regla 18) y los premios de las subastas MVP. */
     async scheduled(evento, env, ctx) {
-        ctx.waitUntil(armarResumen(repoD1(env.DB), evento.scheduledTime || Date.now()).then(r => console.log('resumen', JSON.stringify(r))));
+        const repo = repoD1(env.DB), ahora = evento.scheduledTime || Date.now();
+        ctx.waitUntil(armarResumen(repo, ahora).then(r => console.log('resumen', JSON.stringify(r))));
+        // Premios de las subastas de los eventos MVP que ya terminaron (al buzón)
+        ctx.waitUntil(repartirSubastas(repo, ahora).then(r => console.log('subastas', JSON.stringify(r))));
     },
 };
