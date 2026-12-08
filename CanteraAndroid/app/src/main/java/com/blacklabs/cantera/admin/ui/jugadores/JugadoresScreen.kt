@@ -175,14 +175,14 @@ fun JugadoresScreen(onLogout: () -> Unit, usuario: Usuario? = null, vm: Jugadore
                             )
                         }
                     }
-                    itemsIndexed(lista, key = { _, j -> j.id }) { i, j ->
+                    itemsIndexed(lista, key = { _, j -> j.id }) { i, j -> Box(Modifier.animateItem()) {
                         JugadorCard(
                             j,
                             // El lugar solo tiene sentido al ordenar por una estadística
                             lugar = if (orden.valor != null && orden.valor!!(j) > 0) i + 1 else null,
                             onEditar = { editandoId = j.id },
                         )
-                    }
+                    } }
                 }
             }
         }

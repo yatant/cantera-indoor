@@ -19,6 +19,9 @@ import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.SportsSoccer
 import androidx.compose.material3.Badge
+import androidx.compose.material.icons.filled.WifiOff
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.blacklabs.cantera.admin.data.Conexion
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -100,7 +103,7 @@ fun CanteraRoot(vm: SesionViewModel = viewModel()) {
         label = "sesion",
     ) { s ->
         when (s) {
-            Sesion.Cargando -> LoadingBox(message = "Cargando tu cuenta…")
+            Sesion.Cargando -> LoadingBox(message = "Cargando tu cuenta…", esqueleto = false)
             Sesion.SinSesion -> LoginScreen()
             is Sesion.SinAcceso -> SinAccesoScreen(s, onReintentar = vm::reintentar, onLogout = vm::cerrarSesion)
             // El perfil puede cambiar (rol, nombre) sin salir del panel
@@ -300,6 +303,7 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
                         }
                     }
                 }
+                AvisoSinConexion()
             }
         }
 
@@ -318,6 +322,25 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
                     }
                 }
             }
+        }
+    }
+}
+
+/** Franja fija abajo mientras no hay internet (igual que `.sin-conexion` del panel web). */
+@Composable
+internal fun AvisoSinConexion() {
+    val enLinea by Conexion.enLinea.collectAsStateWithLifecycle()
+    if (enLinea) return
+    androidx.compose.material3.Surface(
+        color = androidx.compose.material3.MaterialTheme.colorScheme.tertiaryContainer,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        androidx.compose.foundation.layout.Row(
+            Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        ) {
+            Icon(androidx.compose.material.icons.Icons.Default.WifiOff, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
+            Text(Conexion.TEXTO_SIN_CONEXION, style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
         }
     }
 }

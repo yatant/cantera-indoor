@@ -1,5 +1,11 @@
 package com.blacklabs.cantera.admin.ui.components
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,10 +14,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.AccountCircle
@@ -32,6 +40,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
@@ -130,8 +142,17 @@ fun EmptyState(icon: ImageVector, title: String, modifier: Modifier = Modifier, 
     }
 }
 
+/**
+ * Lo que se ve mientras llegan los datos. Por omisión es un esqueleto: tarjetas grises que laten con la forma
+ * de la lista, así la pantalla no salta al llegar los datos. [esqueleto] = false muestra la ruedita (para cargas
+ * que no son una lista, como la sesión). Espejo en la web: `.esqueleto` en public/css/admin.css.
+ */
 @Composable
-fun LoadingBox(modifier: Modifier = Modifier, message: String = "Sincronizando base de datos…") {
+fun LoadingBox(modifier: Modifier = Modifier, message: String = "Sincronizando base de datos…", esqueleto: Boolean = true) {
+    if (esqueleto) {
+        Esqueleto(modifier, message)
+        return
+    }
     Column(
         modifier.fillMaxSize(),
         verticalArrangement = Arrangement.Center,
@@ -144,6 +165,38 @@ fun LoadingBox(modifier: Modifier = Modifier, message: String = "Sincronizando b
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 16.dp),
         )
+    }
+}
+
+/** Tarjetas de relleno que laten mientras carga una lista. Lectores de pantalla oyen [message]. */
+@Composable
+fun Esqueleto(modifier: Modifier = Modifier, message: String = "Cargando…", filas: Int = 5) {
+    val latido by rememberInfiniteTransition(label = "esqueleto").animateFloat(
+        initialValue = 0.45f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(800), RepeatMode.Reverse),
+        label = "latido",
+    )
+    val color = MaterialTheme.colorScheme.surfaceContainerHighest
+    Box(modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = message }, contentAlignment = Alignment.TopCenter) {
+        Column(
+            Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(16.dp).graphicsLayer { alpha = latido },
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            repeat(filas) { i ->
+                Row(
+                    Modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(16.dp)).background(color.copy(alpha = 0.5f)).padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(color))
+                    Column(Modifier.padding(start = 12.dp).weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        // Anchos distintos por fila para que parezca texto
+                        Box(Modifier.fillMaxWidth(if (i % 2 == 0) 0.6f else 0.45f).height(12.dp).clip(CircleShape).background(color))
+                        Box(Modifier.fillMaxWidth(if (i % 2 == 0) 0.35f else 0.5f).height(10.dp).clip(CircleShape).background(color))
+                    }
+                }
+            }
+        }
     }
 }
 

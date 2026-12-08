@@ -1,5 +1,6 @@
-// Cobros: lo que comparten Equipos, Rentas e Historial: cobrar, recibo y cancelar un cobro.
+// Cobros: lo que comparten Equipos, Rentas, Pádel e Historial: cobrar, recibo y cancelar un cobro.
 import { CONCEPTOS, METODOS_PAGO, folio, deQuien, registrarCobro, cancelarCobro, escucharTurnoAbierto } from './datos.js';
+import { horaYCanchaPadel } from './padel-calc.js';
 import { dinero, parseCentavos, centavosATexto } from '../tienda/resumen.js';
 
 const { reactive } = Vue;
@@ -9,7 +10,10 @@ const fechaRecibo = (dia) => (dia ? new Date(dia + 'T12:00').toLocaleDateString(
 /** Datos del recibo de un cobro. [saldoCent]: lo que queda debiendo (solo equipos). */
 export const reciboDe = (c, saldoCent = null) => ({
     folio: folio(c), dia: fechaRecibo(c.dia), hora: (c.fechaLocal || '').slice(11, 16), deQuien: deQuien(c),
-    concepto: CONCEPTOS[c.concepto] || c.concepto, detalle: c.tipo === 'renta' ? `Renta del ${fechaRecibo(c.rentaFecha)}` : c.torneoNombre,
+    concepto: CONCEPTOS[c.concepto] || c.concepto,
+    detalle: c.tipo === 'renta' ? `Renta del ${fechaRecibo(c.rentaFecha)}`
+        : c.tipo === 'padel' ? `Pádel del ${fechaRecibo(c.rentaFecha)}` + (horaYCanchaPadel(c.padelId) ? ` · ${horaYCanchaPadel(c.padelId)}` : '')
+        : c.torneoNombre,
     monto: dinero(c.montoCent), metodo: METODOS_PAGO[c.metodo] || c.metodo, recibio: c.registradoNombre,
     saldo: saldoCent == null ? null : saldoCent > 0 ? `Saldo pendiente: ${dinero(saldoCent)}` : 'Cuenta al corriente',
 });
@@ -37,8 +41,9 @@ export function usarCobros({ msj, avisar, alEntrar, usuario }) {
         if (d.error) return;
         d.enviando = true;
         try {
-            const g = await registrarCobro({ pagador: d.pagador, concepto: d.concepto, montoCent, metodo: d.metodo, nota: d.nota, turnoId: c.turno?.id }, usuario());
-            avisar(`Cobro de ${dinero(montoCent)} registrado` + (c.turno && d.metodo === 'efectivo' ? '; se suma a tu corte de caja' : ''));
+            const g = await registrarCobro({ pagador: d.pagador, concepto: d.concepto, montoCent, metodo: d.metodo, nota: d.nota, turnoId: c.turno?.id }, usuario(),
+                (e) => avisar('Un cobro guardado sin conexión fue rechazado: ' + msj(e), true));
+            avisar(`Cobro de ${dinero(montoCent)} ${g.confirmada ? 'registrado' : 'guardado sin conexión; se subirá solo'}` + (c.turno && d.metodo === 'efectivo' ? '; se suma a tu corte de caja' : ''));
             c.cobrar = null;
             c.recibo = reciboDe(g, d.saldoTras ? d.saldoTras(montoCent) : null);
         } catch (e) { d.error = msj(e); d.enviando = false; }

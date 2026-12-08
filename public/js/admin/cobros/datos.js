@@ -1,7 +1,8 @@
-// Cobros: cuotas de equipos y rentas (`cobros`), rentas de cancha (`rentas`, `rentas_config`).
+// Cobros: cuotas de equipos, rentas y pádel (`cobros`), rentas de cancha (`rentas`, `rentas_config`).
 // Mismo formato que CobrosRepository.kt y Cobros.kt de la app. Ver COBROS.md.
 import { db, bitacora, conId } from '../comun/firebase.js';
 import { ahoraLocal } from '../comun/formato.js';
+import { conConfirmacion } from '../comun/conexion.js';
 import { dinero } from '../tienda/resumen.js';
 import { normalizarNombre } from '../comun/liga.js';
 import { obtenerIdSemana, DIAS, ESQUEMA } from '../comun/horarios.js';
@@ -15,10 +16,10 @@ const rentasRef = collection(db, 'rentas');
 const configRentasRef = doc(db, 'rentas_config', 'general');
 const turnosRef = collection(db, 'pos_turnos');
 
-export const CONCEPTOS = { inscripcion: 'Inscripción', arbitraje: 'Arbitraje', abono: 'Abono', renta: 'Renta de cancha' };
+export const CONCEPTOS = { inscripcion: 'Inscripción', arbitraje: 'Arbitraje', abono: 'Abono', renta: 'Renta de cancha', padel: 'Renta de pádel' };
 export const METODOS_PAGO = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 'Transferencia' };
 export const folio = (c) => (c.id || '').slice(0, 8).toUpperCase();
-export const deQuien = (c) => (c.tipo === 'renta' ? c.cliente : c.equipo);
+export const deQuien = (c) => (c.tipo === 'equipo' || !c.tipo ? c.equipo : c.cliente);
 const ordenar = (l) => l.sort((a, b) => (b.fechaLocal || '').localeCompare(a.fechaLocal || ''));
 
 // ---------- Turno de caja de quien cobra ----------
@@ -32,21 +33,24 @@ export function escucharTurnoAbierto(uid, cb, onError) {
 // ---------- Cobros ----------
 
 /**
- * Registra un cobro y regresa el documento guardado (con id, para el recibo).
- * [pagador]: { torneoId, torneoNombre, equipo } o { rentaId, rentaFecha, cliente }.
+ * Registra un cobro y regresa el documento guardado (con id, para el recibo, y `confirmada`: false si quedó
+ * guardado sin conexión).
+ * [pagador]: { torneoId, torneoNombre, equipo }, { rentaId, rentaFecha, cliente } o, del pádel,
+ * { padelId, padelClave?, rentaFecha, cliente }.
  */
-export async function registrarCobro({ pagador, concepto, montoCent, metodo, nota, turnoId }, usuario) {
+export async function registrarCobro({ pagador, concepto, montoCent, metodo, nota, turnoId }, usuario, alRechazar = () => {}) {
     const local = ahoraLocal(), dia = local.slice(0, 10);
     const datos = {
-        tipo: concepto === 'renta' ? 'renta' : 'equipo', concepto, montoCent, metodo, fechaLocal: local, dia, mes: dia.slice(0, 7),
+        tipo: concepto === 'renta' || concepto === 'padel' ? concepto : 'equipo', concepto, montoCent, metodo, fechaLocal: local, dia, mes: dia.slice(0, 7),
         registradoPor: usuario.uid, registradoNombre: usuario.nombre, estado: 'ok',
         ...((nota || '').trim() ? { nota: nota.trim().slice(0, 200) } : {}),
         ...(turnoId ? { turnoId, cajeroId: usuario.uid } : {}),
         ...pagador,
     };
     const ref = doc(cobrosRef);
-    await setDoc(ref, { ...datos, fecha: serverTimestamp() });
-    return { id: ref.id, ...datos };
+    // Sin conexión no se espera al servidor: queda en el navegador y se sube solo (igual que la app)
+    const confirmada = await conConfirmacion(setDoc(ref, { ...datos, fecha: serverTimestamp() }), { alRechazar });
+    return { id: ref.id, ...datos, confirmada };
 }
 
 export const escucharCobrosDelTorneo = (torneoId, cb, onError) =>
@@ -98,6 +102,12 @@ export function mensajeAdeudos(torneo, estados) {
 export const minutosDe = (h) => { const m = /^(\d{1,2}):(\d{2})$/.exec(h || ''); return m ? Number(m[1]) * 60 + Number(m[2]) : 0; };
 export const textoHora = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 export const finDe = (r) => textoHora(minutosDe(r.inicio) + (r.minutos || 60));
+
+/** Rentas de [desde] a [hasta] ("2026-11-01"), leídas una vez (para Cobros → Ocupación). */
+export const leerRentas = async (desde, hasta) => conId(await getDocs(query(rentasRef, where('fecha', '>=', desde), where('fecha', '<=', hasta))));
+
+/** Partidos de la jornada publicada de esa semana y cancha ({} si no hay), leídos una vez. */
+export const leerJornada = async (semana, canchaId) => (await getDoc(doc(db, 'jornadas_semanales', jornadaId(semana, canchaId)))).get('partidos') || {};
 
 export const escucharRentas = (desde, hasta, cb, onError) =>
     onSnapshot(query(rentasRef, where('fecha', '>=', desde), where('fecha', '<=', hasta)),

@@ -1,6 +1,7 @@
 package com.blacklabs.cantera.admin.ui.cobros
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -70,11 +71,11 @@ internal fun HistorialContenido(state: CobrosUiState, vm: CobrosViewModel, usuar
                         }
                     }
                 }
-                items(lista, key = { it.id }) { c ->
+                items(lista, key = { it.id }) { c -> Box(Modifier.animateItem()) {
                     androidx.compose.foundation.layout.Box(Modifier.widthIn(max = 720.dp)) {
                         CobroCard(c, usuario.esAdmin, onCancelar = { vm.limpiarError(); cancelar = c })
                     }
-                }
+                } }
             }
         }
     }

@@ -1,0 +1,26 @@
+# Perfil de arranque (Baseline Profile) de la app.
+# Android compila por adelantado estas clases y métodos al instalar la app (vía profileinstaller),
+# en vez de interpretarlos las primeras veces. Se nota al abrir la app y al desplazar listas largas.
+# Compose, Material 3 y Firebase traen sus propios perfiles; aquí va el código de la app.
+#
+# Sintaxis: H = método caliente, S = se usa al arrancar, P = se usa después del arranque.
+# ** abarca cualquier paquete o clase. Para un perfil medido en un teléfono real, ver CanteraAndroid/README.md.
+
+# Arranque: actividad, aplicación, sesión y marco de navegación
+HSPLcom/blacklabs/cantera/admin/MainActivity;->**(**)**
+HSPLcom/blacklabs/cantera/admin/CanteraApp;->**(**)**
+HSPLcom/blacklabs/cantera/admin/ui/AdminApp*;->**(**)**
+HSPLcom/blacklabs/cantera/admin/ui/SesionViewModel*;->**(**)**
+HSPLcom/blacklabs/cantera/admin/ui/theme/**;->**(**)**
+HSPLcom/blacklabs/cantera/admin/ui/components/**;->**(**)**
+HSPLcom/blacklabs/cantera/admin/data/**;->**(**)**
+
+# Pantallas: se usan después de arrancar (la caja es la que más se abre)
+HPLcom/blacklabs/cantera/admin/ui/**;->**(**)**
+HPLcom/blacklabs/cantera/admin/domain/**;->**(**)**
+
+# Clases que se cargan al arrancar
+Lcom/blacklabs/cantera/admin/MainActivity;
+Lcom/blacklabs/cantera/admin/CanteraApp;
+Lcom/blacklabs/cantera/admin/ui/**;
+Lcom/blacklabs/cantera/admin/data/**;

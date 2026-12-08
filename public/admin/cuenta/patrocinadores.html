@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Patrocinadores · Cantera Panel</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="/icons/icono.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/saira.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/saira-italica.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/fuentes.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
+  <link rel="stylesheet" href="/css/cantera.css">
+  <link rel="stylesheet" href="/css/admin.css">
+  <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
+  <script src="/js/tema.js"></script>
+</head>
+<body>
+<div id="app" v-cloak>
+<pos-marco>
+  <section>
+    <div class="page-head">
+      <div><h1>Patrocinadores</h1><p>Sus logos salen en la TV (en la barra durante el partido y abajo entre partidos) y al pie de la web pública, en el orden de esta lista.</p></div>
+      <button class="btn primary" style="align-self:flex-end" :disabled="s.lista == null" @click="abrir()"><i class="fa-solid fa-plus"></i> Agregar</button>
+    </div>
+    <div v-if="s.lista == null" class="esqueleto" role="status" aria-label="Cargando…"></div>
+    <div v-else-if="!s.lista.length" class="card empty"><i class="fa-solid fa-handshake"></i><h3>Sin patrocinadores</h3><p>Agrega el nombre y la dirección del logo de cada patrocinador.</p></div>
+    <div v-else class="card">
+      <div v-for="(p, i) in s.lista" :key="p.id" class="patro-fila" :class="{ apagado: !p.activo }">
+        <div class="patro-logo"><img :src="p.imagenUrl" :alt="p.nombre" referrerpolicy="no-referrer"></div>
+        <div class="grow" style="min-width:0">
+          <b>{{ p.nombre }}</b> <span v-if="!p.activo" class="chip">Oculto</span>
+          <div class="faint truncate" style="font-size:13px">{{ p.enlace || 'Sin enlace' }}</div>
+        </div>
+        <div class="patro-acciones">
+          <button class="icon-btn" title="Subir" :disabled="i === 0 || s.guardando" @click="mover(p, -1)"><i class="fa-solid fa-arrow-up"></i></button>
+          <button class="icon-btn" title="Bajar" :disabled="i === s.lista.length - 1 || s.guardando" @click="mover(p, 1)"><i class="fa-solid fa-arrow-down"></i></button>
+          <button class="icon-btn" :title="p.activo ? 'Ocultar' : 'Mostrar'" :disabled="s.guardando" @click="alternar(p)"><i class="fa-solid" :class="p.activo ? 'fa-eye' : 'fa-eye-slash'"></i></button>
+          <button class="icon-btn" title="Editar" @click="abrir(p)"><i class="fa-solid fa-pen"></i></button>
+          <button class="icon-btn" title="Quitar" @click="s.quitar = p"><i class="fa-solid fa-trash"></i></button>
+        </div>
+      </div>
+    </div>
+    <p class="faint" style="font-size:13px;margin-top:12px">Para el logo, pega la dirección (URL) de una imagen que empiece con https:// (por ejemplo, la del logo en su página o en Facebook: clic derecho sobre la imagen → «Copiar dirección de imagen»). Mejor si tiene fondo blanco o transparente. La web pública tarda hasta 6 horas en mostrar los cambios a quien ya la había abierto; la TV, al momento.</p>
+  </section>
+<div v-if="s.editar" class="modal-bg" @click.self="s.editar = null">
+  <form class="card modal" @submit.prevent="guardar">
+    <h3>{{ s.editar.id ? 'Editar patrocinador' : 'Nuevo patrocinador' }}</h3>
+    <label class="field">Nombre<input v-model="s.editar.nombre" maxlength="60" required placeholder="Ej. Refaccionaria Pérez"></label>
+    <label class="field">Dirección del logo<input v-model="s.editar.imagenUrl" maxlength="500" required placeholder="https://…/logo.png" inputmode="url"></label>
+    <div v-if="urlValida(s.editar.imagenUrl, true)" class="patro-logo grande"><img :src="s.editar.imagenUrl.trim()" alt="Vista previa" referrerpolicy="no-referrer"></div>
+    <label class="field">Enlace al tocar el logo (opcional)<input v-model="s.editar.enlace" maxlength="500" placeholder="https://facebook.com/…" inputmode="url"></label>
+    <label class="check"><input type="checkbox" v-model="s.editar.activo"> Mostrar en la TV y la web</label>
+    <div v-if="s.editar.error" class="error">{{ s.editar.error }}</div>
+    <div class="acciones">
+      <button type="button" class="btn" @click="s.editar = null">Cancelar</button>
+      <button class="btn primary" :disabled="s.guardando">{{ s.guardando ? 'Guardando…' : 'Guardar' }}</button>
+    </div>
+  </form>
+</div>
+<div v-if="s.quitar" class="modal-bg" @click.self="s.quitar = null">
+  <div class="card modal">
+    <h3>Quitar patrocinador</h3>
+    <p class="muted">¿Quitar a {{ s.quitar.nombre }}? Su logo deja de salir en la TV y la web. Si solo es por un tiempo, mejor ocúltalo.</p>
+    <div class="acciones">
+      <button type="button" class="btn" @click="s.quitar = null">Volver</button>
+      <button type="button" class="btn danger" :disabled="s.guardando" @click="quitar">Quitar</button>
+    </div>
+  </div>
+</div>
+</pos-marco>
+</div>
+<script type="module" src="/js/admin/cuenta/patrocinadores.js"></script>
+</body>
+</html>

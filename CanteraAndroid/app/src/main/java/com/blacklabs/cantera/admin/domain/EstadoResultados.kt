@@ -11,7 +11,7 @@ import com.blacklabs.cantera.admin.data.PagoMes
 import com.blacklabs.cantera.admin.data.ResumenGastos
 
 /**
- * Estado de resultados de un mes: todo lo que entró (tienda, cuotas de equipos, rentas, escuelita)
+ * Estado de resultados de un mes: todo lo que entró (tienda, cuotas de equipos, rentas, pádel, escuelita)
  * menos el costo de lo vendido y los gastos. Lecturas: 1 resumen mensual del POS + los cobros y los
  * gastos del mes + 1 documento de pagos de la escuelita.
  */
@@ -58,6 +58,7 @@ object EstadoResultados {
             Ingreso("Inscripciones", suma(ConceptoCobro.Inscripcion)),
             Ingreso("Arbitrajes y abonos", suma(ConceptoCobro.Arbitraje, ConceptoCobro.Abono)),
             Ingreso("Rentas de cancha", suma(ConceptoCobro.Renta)),
+            Ingreso("Rentas de pádel", suma(ConceptoCobro.Padel)),
             Ingreso("Escuelita", pagosEscuela.sumOf { it.montoCent }),
         )
         val entradas = mutableMapOf<String, Long>()
@@ -131,8 +132,11 @@ object EstadoResultados {
         }
         if (costoCent != 0L) filas += Fila(mes, "Costo", "Costo de lo vendido", "Tienda", "", 0, costoCent, "")
         cobros.filterNot { it.cancelado }.forEach { c ->
-            val detalle = if (c.tipo == com.blacklabs.cantera.admin.data.TipoCobro.Renta) "${c.cliente} · renta ${c.rentaFecha}".trim()
-            else "${c.equipo} · ${c.torneoNombre}"
+            val detalle = when (c.tipo) {
+                com.blacklabs.cantera.admin.data.TipoCobro.Renta -> "${c.cliente} · renta ${c.rentaFecha}".trim()
+                com.blacklabs.cantera.admin.data.TipoCobro.Padel -> "${c.cliente} · pádel ${c.rentaFecha} ${Padel.horaYCancha(c.padelId)}".trim()
+                com.blacklabs.cantera.admin.data.TipoCobro.Equipo -> "${c.equipo} · ${c.torneoNombre}"
+            }
             filas += Fila(c.dia, "Ingreso", c.concepto.label, detalle, MetodoPago.etiqueta(c.metodo), c.montoCent, 0, c.folio)
         }
         pagosEscuela.forEach { (alumnoId, p) ->

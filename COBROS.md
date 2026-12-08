@@ -4,9 +4,11 @@
 |---|---|---|
 | **Cobros → Equipos**: estado de cuenta y cobro de inscripción/arbitraje | App, sección **Cobros** (`ui/cobros/EquiposCobros.kt`) | Cajero y admin |
 | **Cobros → Rentas**: apartar, cambiar, cancelar y cobrar rentas de cancha | App, **Cobros → Rentas** (`ui/cobros/RentasCobros.kt`) | Cajero y admin |
-| **Cobros → Pádel**: apartar y liberar horas de las canchas de pádel Negra y Azul; horario y precio | App, **Cobros → Pádel** (`ui/cobros/PadelCobros.kt`) y web `/admin/cobros/padel` | Solo admin |
+| **Cobros → Pádel**: apartar, cobrar (anticipo y resto, con recibo) y liberar horas de las canchas de pádel Negra y Azul; horario y precio | App, **Cobros → Pádel** (`ui/cobros/PadelCobros.kt`) y web `/admin/cobros/padel` | Solo admin |
+| **Cobros → Ocupación**: horas usadas de cada cancha contra su horario, por día de la semana, e ingresos de rentas y pádel | App, **Cobros → Ocupación** (`ui/cobros/OcupacionCobros.kt`) y web `/admin/cobros/ocupacion` | Solo admin |
 | **Cobros → Historial**: cobros del mes, recibos y cancelación | App, **Cobros → Historial** | Cajero (solo ve) y admin (cancela) |
 | **Cuotas y fecha límite de refuerzos** de cada torneo | App, **Torneos → editar → Cobranza y refuerzos** (`ui/torneos/TorneoCobranza.kt`) | Admin |
+| **Tablero** del dueño: el mes de un vistazo | App y web, **Tienda → Tablero** (`ui/tienda/TableroScreen.kt`, `/admin/tienda/tablero`) | Admin |
 | **Estado de resultados** del mes | App y web, **Tienda → Resultados** (`ui/tienda/ResultadosScreen.kt`, `/admin/tienda/resultados`) | Admin |
 | **Bitácora** | App, **Cuenta → Bitácora** (`ui/cuenta/BitacoraScreen.kt`) | Admin |
 | **Recibos** (imagen para WhatsApp) | Al cobrar, en cada cobro y en la escuelita (`ui/components/Recibo.kt`) | Cajero y admin |
@@ -43,21 +45,37 @@ Dos canchas de pádel, **Negra** (`negra`) y **Azul** (`azul`), con rentas de **
 - `padel_apartados/{AAAA-MM}`: **un documento por mes** con `mes` y el mapa `apartados`. Cada entrada se llama `<fecha>_<HHMM>_<cancha>` (p. ej. `2026-11-14_1800_negra`) y guarda `cancha`, `fecha`, `inicio`, `minutos` (60), `nombre`, `telefono` (solo dígitos), `precioCent`, `creadoPor`, `creadoNombre`, `creado`. Como el id es la cancha y la hora, no puede haber dos apartados en el mismo hueco; apartar va en **transacción** y avisa si alguien la tomó antes. Un mes lleno (2 canchas × ~16 horas × 31 días) pesa unos 250 KB, lejos del límite de 1 MiB.
 - Pantalla: 2 lecturas (configuración + documento del mes del día elegido), en vivo.
 - **Cancelar** quita la entrada del mapa (la hora queda libre) y deja `padel_cancelado` en la bitácora con nombre, teléfono, cancha y hora.
-- Por ahora el pádel **no genera cobros** ni entra al corte de caja o a Resultados: el precio queda guardado en cada apartado como referencia.
-- Reglas: solo el admin lee y escribe; el id del documento debe ser un mes válido igual al campo `mes`, y nadie borra el documento del mes.
+- **Cobrar:** en el apartado, **Cobrar** abre el mismo diálogo que las rentas (anticipo y resto, forma de pago, nota y recibo). Va a `cobros` con `tipo`/`concepto` `padel`, `padelId` (el id del apartado), `rentaFecha` (fecha del apartado, para leer los cobros del mes con la misma consulta que las rentas), `cliente` y `padelClave`. Si quien cobra tiene turno abierto, el efectivo entra a su corte; cuenta en Historial, en Resultados («Rentas de pádel») y en el Tablero.
+- **Clave del apartado:** al apartar se guarda `clave` (8 caracteres al azar) y el cobro la copia en `padelClave`. Un cobro es de un apartado si tiene su mismo id y, si el apartado tiene clave, la misma clave (`Padel.esCobroDe` ↔ `esCobroDePadel`). Así, si se libera una hora ya pagada y otra persona la aparta, el apartado nuevo no hereda el pago del anterior. Los apartados de antes no tienen clave y toman cualquier cobro con su id.
+- Liberar una hora **no cancela** sus cobros: si se le regresa el dinero, el admin cancela el cobro en Historial (el diálogo lo avisa si ya había pagado).
+- La pantalla suma 1 consulta en vivo: los cobros con `rentaFecha` del mes (los filtra a `tipo == padel`).
+- Reglas: solo el admin lee y escribe; el id del documento debe ser un mes válido igual al campo `mes`, y nadie borra el documento del mes. Un cobro de pádel solo lo crea el admin, con `padelId` válido (`AAAA-MM-DD_HHMM_negra|azul`), `rentaFecha` igual a la fecha del id y el apartado presente en `padel_apartados/{mes}`.
+
+## Ocupación de canchas (solo admin)
+
+Cuántas horas se usó cada cancha en un mes contra las de su horario. Lógica pura espejo: `domain/OcupacionCanchas.kt` ↔ `public/js/admin/cobros/ocupacion-calc.js` (pruebas `OcupacionCanchasTest.kt` ↔ `scripts/ocupacion.test.mjs`).
+
+- **Horario de fútbol** (lunes a sábado): del primer horario de juego del día al último + 50 min (`Horarios.esquema`). El domingo no hay horario.
+- **Horario de pádel:** el de `padel_config/general`, en horas completas (de 08:00 a 22:30 cuenta hasta las 22:00).
+- **Ocupado:** la unión de los partidos de la jornada publicada que tienen rival (cada uno hasta el siguiente horario, igual que `AgendaRentas`), las rentas apartadas y los apartados de pádel. Lo que cae fuera del horario (rentas tempranas o en domingo) se muestra aparte como **fuera de horario** y no sube el porcentaje.
+- **Periodo:** el mes completo, o hasta hoy si es el mes en curso. Hay tabla por día de la semana (lunes a domingo).
+- **Ingresos:** el `precioCent` de cada renta y apartado de pádel, y lo que dejó cada hora rentada. La liga **no** se convierte a dinero aquí (se cobra por equipo): para eso está Resultados.
+- **Costo por mes consultado:** 1 lectura por semana y cancha de fútbol (~5 × 3), la consulta de rentas del mes y 2 del pádel. Se lee una vez al abrir o cambiar de mes; no se queda escuchando. No lee cobros ni torneos.
+- Las jornadas de hace más de 8 semanas se borran al archivar torneos (`limpiarJornadasViejas`), así que en meses viejos la liga puede salir en cero.
 
 ## Cobros (`cobros/{id}`)
 
 | Campo | Contenido |
 |---|---|
-| `tipo` | `equipo` o `renta` |
-| `concepto` | `inscripcion`, `arbitraje`, `abono` (equipos) o `renta` |
+| `tipo` | `equipo`, `renta` o `padel` |
+| `concepto` | `inscripcion`, `arbitraje`, `abono` (equipos), `renta` o `padel` |
 | `montoCent`, `metodo` | importe en centavos; `efectivo`, `tarjeta` o `transferencia` |
 | `fecha` (servidor), `fechaLocal`, `dia`, `mes` | cuándo se cobró |
 | `registradoPor`, `registradoNombre` | quién cobró |
 | `turnoId`, `cajeroId` | si quien cobró tenía turno de caja abierto (es suyo) |
 | equipos: `torneoId`, `torneoNombre`, `equipo` | a quién se le abona |
 | rentas: `rentaId`, `rentaFecha`, `cliente` | qué renta se paga |
+| pádel: `padelId`, `padelClave`, `rentaFecha`, `cliente` | qué apartado de pádel se paga (ver «Rentas de pádel») |
 | `estado`, `nota`, `motivoCancelacion` | `ok`/`cancelado` |
 
 **Dinero y corte de caja:** si quien cobra tiene un turno abierto, el cobro va a ese turno. En el corte, *debe haber = fondo + ventas en efectivo + cuotas/rentas en efectivo − salidas* (`CorteCaja` en `data/Pos.kt`). El **cajero solo puede cobrar con su turno abierto**; el admin sin turno cobra "fuera de caja" (p. ej. transferencias).
@@ -71,7 +89,7 @@ Folio del recibo: los primeros 8 caracteres del id del cobro.
 | Ingreso | De dónde sale |
 |---|---|
 | Tienda | `pos_resumen_mensual/{mes}.ventasCent` (ya sin canceladas) |
-| Inscripciones / Arbitrajes y abonos / Rentas | `cobros` con `mes` = ese mes, no cancelados |
+| Inscripciones / Arbitrajes y abonos / Rentas de cancha / Rentas de pádel | `cobros` con `mes` = ese mes, no cancelados |
 | Escuelita | `escuela_pagos/{mes}` (las cuotas **de ese mes**, aunque se hayan pagado en otro) |
 
 Menos el **costo de lo vendido** (`pos_resumen_mensual.costoCent`) y los **gastos** del mes (`pos_gastos`, sin cancelados). Cuesta 1 + cobros del mes + gastos del mes + 1 lecturas. Por ahora solo está en la app; la web `/pos` sigue mostrando la ganancia de la tienda.
@@ -89,6 +107,18 @@ Las compras son mercancía: su costo entra en «Costo de lo vendido» cuando se 
 
 La pantalla no cambia de costo. **Solo al exportar** se leen los resúmenes diarios del mes (1 consulta, hasta 31 lecturas), las compras del mes (1 consulta) y los alumnos de la escuelita (para poner sus nombres).
 
+## Tablero del dueño
+
+**Tienda → Tablero** (solo admin, app y web). Lógica pura espejo: `domain/Tablero.kt` ↔ `public/js/admin/tienda/tablero-calc.js` (pruebas `TableroTest.kt` ↔ `scripts/tablero.test.mjs`). Reusa el estado de resultados, así que las fuentes dicen lo mismo que Resultados.
+
+- **Ingresos del mes** contra el **mes anterior al mismo día** (si hoy es 19, compara del 1 al 19 de cada mes; si el anterior es más corto, hasta su último día). La tienda cuenta por día con `pos_resumen_mensual.dias`, los cobros por su `dia` y la escuelita por la fecha del pago (una cuota pagada antes del mes cuenta desde el día 1).
+- **Utilidad y margen** del mes (ingresos − costo de lo vendido − gastos), igual que Resultados.
+- **Proyección al cierre** (solo el mes en curso): lo que va del mes ÷ días transcurridos × días del mes. En un mes pasado se muestra el promedio por día.
+- **Hoy:** lo que entró hoy por fuente.
+- **De dónde entra el dinero:** una barra por fuente, este mes contra el anterior al mismo día.
+- **Productos que más ganancia dejan:** los 5 con más venta − costo del mes (`pos_resumen_mensual.productos`), con su margen.
+- **Costo:** lo mismo que Resultados (resumen mensual + cobros + gastos + escuelita del mes) más, del mes anterior, su resumen mensual, sus cobros y su documento de la escuelita. Se lee una vez; deslizar (app) o Actualizar (web) vuelve a leer.
+
 ## Elegibilidad de jugadores
 
 `domain/Elegibilidad.kt`. Un jugador no entra a la plantilla de un equipo si:
@@ -99,6 +129,16 @@ La pantalla no cambia de costo. **Solo al exportar** se leen los resúmenes diar
 Aplica en el editor de plantillas y en los refuerzos del marcador. El **árbitro** no puede saltarse la regla; el **admin** puede autorizarlo y queda en la bitácora (`elegibilidad_forzada`).
 
 > Las reglas de Firestore no validan la elegibilidad (las plantillas son listas dentro del torneo): es control de la app + registro en bitácora.
+
+### Suspensión por tarjeta roja
+
+`domain/Suspensiones.kt` / `public/js/admin/partidos/suspensiones.js` (pruebas en `SuspensionesTest` y `scripts/suspensiones.test.mjs`). El expulsado **no puede jugar el siguiente partido de su equipo en el torneo**:
+
+- Al finalizar, el marcador guarda `rojas: 1` en el jugador del partido (`games[].local/visitor.jugadores[]`).
+- Al abrir un partido se mira el **último partido del equipo** en el torneo: quien tenga roja ahí llega *suspendido*. En cuanto el equipo juega otro partido, ya cumplió.
+- Partidos guardados antes del campo `rojas`: cuenta como roja llegar a 6 faltas (la regla automática).
+- Solo rojas (las amarillas no se acumulan) y no pasan de un torneo a otro.
+- El marcador no deja marcarlo presente (ni sumarle gol o falta). El **admin** puede autorizarlo y queda en la bitácora (`elegibilidad_forzada`, "jugó suspendido").
 
 ## Bitácora (`bitacora/{id}`)
 
@@ -116,6 +156,8 @@ Campos exactos: `fecha` (servidor), `uid`, `nombre`, `accion`, `detalle`, `ref`.
 | `cuotas_cambiadas` | Cambiar inscripción o arbitraje de un torneo |
 | `elegibilidad_forzada` | El admin autoriza a un jugador fuera de regla |
 | `torneo_eliminado` | Eliminar un torneo |
+| `cortesia` | Un producto sale sin cobrarse con el PIN de un admin (caja, app y web): piezas, costo, quién autorizó y motivo |
+| `pin_cortesia` | Un admin crea, cambia o quita su PIN de cortesías, o quita el de otro |
 
 Los textos están en `AccionBitacora` (`data/Bitacora.kt`) y en `bitacora()` de `public/js/admin/comun/firebase.js` (y `ACCIONES` en `public/js/admin/cuenta/datos.js`): si agregas una acción, agrégala en los dos lados.
 

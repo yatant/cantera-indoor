@@ -1,4 +1,5 @@
 // Escuela (admin/escuela): alumnos de la escuelita y pagos de la inscripción mensual. Solo admin.
+import { confirmar } from '../comun/dialogo.js';
 import { crearPagina } from '../comun/marco.js';
 import { normalizarNombre } from '../comun/liga.js';
 import { dinero, parseCentavos, centavosATexto, isoDia } from '../tienda/resumen.js';
@@ -89,7 +90,7 @@ crearPagina({
             } catch (e) { d.error = msj(e); d.enviando = false; }
         }
         async function quitar(sit) {
-            if (!confirm(`¿Quitar el pago de ${sit.alumno.nombre} de ${nombreMes(s.mes)}? Queda en la bitácora.`)) return;
+            if (!await confirmar('Queda en la bitácora.', { titulo: `¿Quitar el pago de ${sit.alumno.nombre} de ${nombreMes(s.mes)}?`, boton: 'Quitar', peligro: true })) return;
             try { await quitarPago(s.mes, sit.alumno, sit.pago, usuario()); avisar(`Se quitó el pago de ${sit.alumno.nombre} (${nombreMes(s.mes)})`); }
             catch (e) { avisar(msj(e), true); }
         }

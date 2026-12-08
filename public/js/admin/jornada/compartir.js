@@ -59,7 +59,7 @@ export function textoJornada({ dias, torneos }, cancha) {
 
 const ANCHO = 1080, M = 64;
 const C = { fondo: '#0d0d0e', fila: '#17171a', filaAlt: '#121214', rojo: '#d22a2d', blanco: '#ffffff', gris: '#a3a09d', tenue: '#6f6c69', linea: '#26262a' };
-const DISPLAY = '"Barlow Condensed", "Inter", sans-serif', TEXTO = '"Inter", system-ui, sans-serif';
+const DISPLAY = '"Saira Condensed", "Saira", sans-serif', TEXTO = '"Saira", system-ui, sans-serif';
 
 const cargarImagen = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
 

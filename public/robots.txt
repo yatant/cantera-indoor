@@ -1,0 +1,10 @@
+# Cantera Indoor
+# El panel (/admin) y el administrador del juego (/juego/admin) son privados. /tv, /manual y /presentacion llevan <meta name="robots" content="noindex">:
+# no se bloquean aquí para que Google pueda leer esa etiqueta.
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /juego/admin
+Disallow: /pos
+
+Sitemap: https://cantera-indoor.web.app/sitemap.xml

@@ -3,13 +3,15 @@ package com.blacklabs.cantera.admin.data
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
-// Cobros que no son de la tienda: cuotas de los equipos de liga (inscripción y arbitraje) y rentas de
-// cancha (`cobros/{id}`). Importes en centavos. Si quien cobra tiene un turno de caja abierto, el cobro
+// Cobros que no son de la tienda: cuotas de los equipos de liga (inscripción y arbitraje), rentas de
+// cancha y rentas de pádel (`cobros/{id}`). Importes en centavos. Si quien cobra tiene un turno de caja abierto, el cobro
 // va ligado a ese turno y el efectivo se suma en su corte. Ver COBROS.md en la raíz del repo.
 
 enum class TipoCobro(val value: String) {
     Equipo("equipo"),
     Renta("renta"),
+    /** Renta de pádel (canchas Negra y Azul): solo el admin. */
+    Padel("padel"),
     ;
 
     companion object {
@@ -23,6 +25,7 @@ enum class ConceptoCobro(val value: String, val label: String, val tipo: TipoCob
     /** Pago a cuenta del equipo sin concepto específico. */
     Abono("abono", "Abono", TipoCobro.Equipo),
     Renta("renta", "Renta de cancha", TipoCobro.Renta),
+    Padel("padel", "Renta de pádel", TipoCobro.Padel),
     ;
 
     companion object {
@@ -42,10 +45,15 @@ fun cuotasFrom(m: Map<*, *>?) = CuotasTorneo(
     arbitrajeCent = (m?.get("arbitrajeCent") as? Number)?.toLong() ?: 0,
 )
 
-/** De quién es el cobro: un equipo de un torneo o una renta. */
+/** De quién es el cobro: un equipo de un torneo, una renta o un apartado de pádel. */
 sealed interface Pagador {
     data class DeEquipo(val torneoId: String, val torneoNombre: String, val equipo: String) : Pagador
     data class DeRenta(val rentaId: String, val rentaFecha: String, val cliente: String) : Pagador
+    /**
+     * Apartado de pádel: [padelId] es "<fecha>_<HHMM>_<cancha>" y [clave] la del apartado (distingue un
+     * apartado nuevo en la misma hora de uno ya liberado). La fecha va en `rentaFecha`, como las rentas.
+     */
+    data class DePadel(val padelId: String, val clave: String, val fecha: String, val cliente: String) : Pagador
 }
 
 /** Cobro por registrar. [turnoId] solo si quien cobra tiene un turno de caja abierto (es suyo). */
@@ -86,6 +94,10 @@ data class CobroNuevo(
             is Pagador.DeRenta -> {
                 put("rentaId", p.rentaId); put("rentaFecha", p.rentaFecha); put("cliente", p.cliente)
             }
+            is Pagador.DePadel -> {
+                put("padelId", p.padelId); put("rentaFecha", p.fecha); put("cliente", p.cliente)
+                if (p.clave.isNotEmpty()) put("padelClave", p.clave)
+            }
         }
     }
 }
@@ -110,12 +122,14 @@ data class Cobro(
     val cliente: String = "",
     val nota: String = "",
     val motivoCancelacion: String = "",
+    val padelId: String? = null,
+    val padelClave: String = "",
 ) {
     val cancelado get() = estado != "ok"
     val hora get() = fechaLocal.substringAfter('T', "").take(5)
 
     /** Quién pagó, para listas y recibos. */
-    val deQuien get() = if (tipo == TipoCobro.Renta) cliente else equipo
+    val deQuien get() = if (tipo == TipoCobro.Equipo) equipo else cliente
     val folio get() = id.take(8).uppercase()
 }
 
@@ -139,4 +153,6 @@ fun cobroFrom(id: String, d: Map<String, Any?>) = Cobro(
     cliente = d["cliente"] as? String ?: "",
     nota = d["nota"] as? String ?: "",
     motivoCancelacion = d["motivoCancelacion"] as? String ?: "",
+    padelId = d["padelId"] as? String,
+    padelClave = d["padelClave"] as? String ?: "",
 )

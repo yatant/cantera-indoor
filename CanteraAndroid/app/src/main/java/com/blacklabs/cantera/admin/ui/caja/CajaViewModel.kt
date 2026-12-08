@@ -2,7 +2,11 @@ package com.blacklabs.cantera.admin.ui.caja
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.blacklabs.cantera.admin.data.Autorizacion
+import com.blacklabs.cantera.admin.data.IntentosPin
 import com.blacklabs.cantera.admin.data.MasVendidos
+import com.blacklabs.cantera.admin.data.PinAdmin
+import com.blacklabs.cantera.admin.data.PinCortesia
 import com.blacklabs.cantera.admin.data.CategoriaGasto
 import com.blacklabs.cantera.admin.data.CorteCaja
 import com.blacklabs.cantera.admin.data.Gasto
@@ -13,7 +17,11 @@ import com.blacklabs.cantera.admin.data.Turno
 import com.blacklabs.cantera.admin.data.MetodoPago
 import com.blacklabs.cantera.admin.data.PosRepository
 import com.blacklabs.cantera.admin.data.Producto
+import com.blacklabs.cantera.admin.data.PuntoVenta
+import com.blacklabs.cantera.admin.data.PuntosVenta
+import com.blacklabs.cantera.admin.data.TicketVenta
 import com.blacklabs.cantera.admin.data.Usuario
+import com.blacklabs.cantera.admin.data.ticket
 import com.blacklabs.cantera.admin.data.VentaNueva
 import com.blacklabs.cantera.admin.data.dinero
 import com.blacklabs.cantera.admin.data.mensajeDeError
@@ -30,6 +38,8 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import java.time.LocalDateTime
 
 /** Renglón del carrito; el precio se toma del catálogo al cobrar. */
@@ -39,7 +49,6 @@ data class LineaCarrito(val producto: Producto, val cantidad: Long) {
 
 data class CajaUiState(
     val cargando: Boolean = true,
-    val sinConexion: Boolean = false,
     val productos: List<Producto> = emptyList(),
     val carrito: List<LineaCarrito> = emptyList(),
     val cobrando: Boolean = false,
@@ -59,7 +68,24 @@ data class CajaUiState(
     /** Gastos pagados con el efectivo de la caja en este turno (se restan en el corte). */
     val salidas: List<Gasto> = emptyList(),
     val registrandoSalida: Boolean = false,
+    /** Puntos de venta activos para abrir turno (al menos el principal). */
+    val puntos: List<PuntoVenta> = PuntosVenta.disponibles(emptyList()),
+    /** Todos los puntos guardados (también inactivos), para el nombre del punto del turno. */
+    val puntosGuardados: List<PuntoVenta> = emptyList(),
+    /** Admins con PIN de cortesías (pueden autorizar que algo salga sin cobrarse). */
+    val autorizadores: List<PinAdmin> = emptyList(),
+    val dandoCortesia: Boolean = false,
+    /** Error de la cortesía en curso (PIN incorrecto, bloqueo…), para mostrarlo dentro del diálogo. */
+    val errorCortesia: String? = null,
+    /** Último ticket cobrado en este dispositivo, para reimprimirlo. */
+    val ultimoTicket: TicketVenta? = null,
 ) {
+    val costoCarritoCent get() = carrito.sumOf { it.producto.costoCent * it.cantidad }
+
+    /** Nombre del punto donde vende el turno abierto. */
+    val nombrePunto get() = turno?.let { t -> t.puntoNombre.ifBlank { PuntosVenta.nombre(puntosGuardados, t.punto) } }.orEmpty()
+    val variosPuntos get() = PuntosVenta.disponibles(puntosGuardados, inactivos = true).size > 1
+
     val salidasCent get() = salidas.filterNot { it.cancelado }.sumOf { it.montoCent }
     val totalCent get() = carrito.sumOf { it.subtotalCent }
     val unidades get() = carrito.sumOf { it.cantidad }
@@ -101,6 +127,15 @@ class CajaViewModel(
     private val _mensajes = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val mensajes = _mensajes.asSharedFlow()
 
+    /** Ticket recién cobrado: la pantalla lo manda a la impresora si «Imprimir al cobrar» está activo. */
+    private val _imprimir = MutableSharedFlow<TicketVenta>(extraBufferCapacity = 2)
+    val imprimir = _imprimir.asSharedFlow()
+
+    // Antes del init: los colectores pueden correr de inmediato al arrancar
+    private var inicializandoVendidos = false
+    private var activosCatalogo: List<Producto> = emptyList()
+    private var intentosPin = IntentosPin()
+
     init {
         viewModelScope.launch {
             repo.turnoAbierto(usuario.uid)
@@ -118,6 +153,7 @@ class CajaViewModel(
                             turnoCent = if (mismo) s.turnoCent else 0, turnoTickets = if (mismo) s.turnoTickets else 0,
                         )
                     }
+                    aplicarCatalogo()
                 }
         }
         // Salidas del turno abierto, en vivo
@@ -128,16 +164,21 @@ class CajaViewModel(
                 .collect { lista -> _state.update { it.copy(salidas = lista) } }
         }
         viewModelScope.launch {
+            repo.puntos.collect { l -> _state.update { it.copy(puntos = PuntosVenta.disponibles(l), puntosGuardados = l) } }
+        }
+        viewModelScope.launch {
+            repo.pines().collect { l -> _state.update { it.copy(autorizadores = PinCortesia.autorizadores(l)) } }
+        }
+        viewModelScope.launch {
             repo.catalogo.collect { cat ->
                     cat.error?.let { e ->
                         _state.update { it.copy(cargando = false) }
                         _mensajes.emit("No se pudo cargar el catálogo: ${mensajeDeError(e)}")
                         return@collect
                     }
+                    activosCatalogo = cat.productos.filter { it.activo }
                     _state.update { s ->
-                        // Si cambia un precio en la web, el carrito usa el nuevo; si se desactiva un producto, sale del carrito
-                        val activos = cat.productos.filter { it.activo }
-                        val porId = activos.associateBy { it.id }
+                        val activos = activosCatalogo
                         // Primera vez con el contador: el admin lo llena con las ventas recientes (los resúmenes son suyos)
                         if (usuario.esAdmin && cat.delServidor && !inicializandoVendidos && activos.isNotEmpty() &&
                             activos.none { it.vendidos != null }
@@ -148,18 +189,23 @@ class CajaViewModel(
                                     .onFailure { e -> _mensajes.emit("No se pudieron ordenar los más vendidos: ${mensajeDeError(e)}") }
                             }
                         }
-                        s.copy(
-                            cargando = false,
-                            sinConexion = !cat.delServidor,
-                            productos = activos,
-                            carrito = s.carrito.mapNotNull { l -> porId[l.producto.id]?.let { l.copy(producto = it) } },
-                        )
+                        s.copy(cargando = false)
                     }
+                    aplicarCatalogo()
                 }
         }
     }
 
-    private var inicializandoVendidos = false
+    /**
+     * Productos de la caja con el stock del punto del turno. Si cambia un precio, el carrito usa el nuevo;
+     * si se desactiva un producto, sale del carrito.
+     */
+    private fun aplicarCatalogo() = _state.update { s ->
+        val punto = s.turno?.punto ?: PuntosVenta.PRINCIPAL
+        val productos = activosCatalogo.map { it.enPunto(punto) }
+        val porId = productos.associateBy { it.id }
+        s.copy(productos = productos, carrito = s.carrito.mapNotNull { l -> porId[l.producto.id]?.let { l.copy(producto = it) } })
+    }
 
     fun agregar(p: Producto) = _state.update { s ->
         val existe = s.carrito.any { it.producto.id == p.id }
@@ -199,12 +245,15 @@ class CajaViewModel(
 
     // ---------- Turno y corte de caja ----------
 
-    fun abrirTurno(fondoCent: Long) {
+    fun abrirTurno(fondoCent: Long, punto: PuntoVenta) {
         if (_state.value.abriendoTurno || _state.value.turno != null) return
         _state.update { it.copy(abriendoTurno = true) }
         viewModelScope.launch {
-            runCatching { repo.abrirTurno(usuario, fondoCent, LocalDateTime.now()) }
-                .onSuccess { _mensajes.emit("Turno abierto con ${dinero(fondoCent)} de fondo") }
+            runCatching { repo.abrirTurno(usuario, fondoCent, LocalDateTime.now(), punto) }
+                .onSuccess {
+                    val donde = if (_state.value.puntos.size > 1) " en ${punto.nombre}" else ""
+                    _mensajes.emit("Turno abierto$donde con ${dinero(fondoCent)} de fondo")
+                }
                 .onFailure { e ->
                     _state.update { it.copy(abriendoTurno = false) }
                     _mensajes.emit("No se pudo abrir el turno: ${mensajeDeError(e)}")
@@ -296,6 +345,61 @@ class CajaViewModel(
         }
     }
 
+    // ---------- Cortesía (sale sin cobrarse con el PIN de un admin; ver POS.md → «Cortesías») ----------
+
+    fun limpiarErrorCortesia() = _state.update { it.copy(errorCortesia = null) }
+
+    /** Revisa el PIN de [admin] y registra el carrito como cortesía: baja del stock, total $0, no cuenta en el efectivo. */
+    fun darCortesia(admin: PinAdmin?, pin: String, motivo: String, onDone: () -> Unit) {
+        val s = _state.value
+        if (s.dandoCortesia || s.carrito.isEmpty()) return
+        val turno = s.turno ?: return _state.update { it.copy(errorCortesia = "Abre tu turno antes de dar una cortesía.") }
+        val espera = intentosPin.segundosBloqueo(System.currentTimeMillis())
+        if (espera > 0) return _state.update { it.copy(errorCortesia = "Demasiados intentos. Espera $espera s.") }
+        if (admin == null) return _state.update { it.copy(errorCortesia = "Elige quién autoriza.") }
+        if (pin.isEmpty()) return _state.update { it.copy(errorCortesia = "Escribe el PIN.") }
+        _state.update { it.copy(dandoCortesia = true, errorCortesia = null) }
+        viewModelScope.launch {
+            // PBKDF2 tarda un poco a propósito: fuera del hilo principal
+            val correcto = withContext(Dispatchers.Default) { PinCortesia.verificar(pin, admin) }
+            if (!correcto) {
+                intentosPin = intentosPin.fallo(System.currentTimeMillis())
+                val bloqueo = intentosPin.segundosBloqueo(System.currentTimeMillis())
+                val msg = if (bloqueo > 0) "PIN incorrecto. Espera $bloqueo s para volver a intentar."
+                else "PIN incorrecto. Te quedan ${PinCortesia.INTENTOS_MAX - intentosPin.fallos} intentos."
+                _state.update { it.copy(dandoCortesia = false, errorCortesia = msg) }
+                return@launch
+            }
+            intentosPin = IntentosPin()
+            val venta = VentaNueva(
+                items = s.carrito.map {
+                    ItemVenta(it.producto.id, it.producto.nombre, it.producto.categoria, it.cantidad, it.producto.precioCent, it.producto.costoCent)
+                },
+                metodo = MetodoPago.Efectivo,
+                cajeroId = usuario.uid,
+                cajeroNombre = usuario.nombreVisible,
+                momento = LocalDateTime.now(),
+                turnoId = turno.id,
+                puntoId = turno.punto,
+                puntoNombre = s.nombrePunto,
+                cortesia = Autorizacion(admin.uid, admin.nombre, motivo.trim()),
+            )
+            runCatching {
+                repo.registrarVenta(venta, s.carrito.associate { it.producto.id to it.producto }, usuario) { e ->
+                    _mensajes.tryEmit("Una cortesía guardada sin conexión fue rechazada: ${mensajeDeError(e)}")
+                }
+            }.onSuccess { r ->
+                val confirmada = r.confirmada
+                _state.update { it.copy(dandoCortesia = false, carrito = emptyList()) }
+                onDone()
+                val txt = "Cortesía registrada: ${venta.unidades} piezas (costo ${dinero(venta.costoCent)}), autorizó ${admin.nombre}"
+                _mensajes.emit(if (confirmada) txt else "$txt · guardada sin conexión; se subirá sola")
+            }.onFailure { e ->
+                _state.update { it.copy(dandoCortesia = false, errorCortesia = "No se pudo registrar la cortesía: ${mensajeDeError(e)}") }
+            }
+        }
+    }
+
     fun cobrar(metodo: MetodoPago, pagoConCent: Long?, onDone: () -> Unit) {
         val s = _state.value
         if (s.cobrando || s.carrito.isEmpty()) return
@@ -317,24 +421,32 @@ class CajaViewModel(
             momento = LocalDateTime.now(),
             pagoConCent = pagoConCent.takeIf { metodo == MetodoPago.Efectivo },
             turnoId = turno.id,
+            puntoId = turno.punto,
+            puntoNombre = s.nombrePunto,
         )
+        val productos = s.carrito.associate { it.producto.id to it.producto }
         viewModelScope.launch {
             _state.update { it.copy(cobrando = true) }
             runCatching {
-                repo.registrarVenta(venta) { e ->
+                repo.registrarVenta(venta, productos, usuario) { e ->
                     _mensajes.tryEmit("Una venta guardada sin conexión fue rechazada: ${mensajeDeError(e)}")
                 }
-            }.onSuccess { confirmada ->
+            }.onSuccess { r ->
+                val confirmada = r.confirmada
+                val ticket = venta.ticket(r.id, punto = if (s.variosPuntos) s.nombrePunto else "")
                 _state.update {
-                    it.copy(cobrando = false, carrito = emptyList(), turnoCent = it.turnoCent + venta.totalCent, turnoTickets = it.turnoTickets + 1)
+                    it.copy(
+                        cobrando = false, carrito = emptyList(), turnoCent = it.turnoCent + venta.totalCent, turnoTickets = it.turnoTickets + 1,
+                        ultimoTicket = ticket,
+                    )
                 }
+                _imprimir.tryEmit(ticket)
                 onDone()
                 val cambio = venta.cambioCent?.takeIf { it > 0 }?.let { " · Cambio ${dinero(it)}" }.orEmpty()
                 _mensajes.emit(
                     if (confirmada) "Venta de ${dinero(venta.totalCent)} registrada$cambio"
                     else "Venta de ${dinero(venta.totalCent)} guardada sin conexión; se subirá sola$cambio"
                 )
-                // TODO(ticket): imprimir el ticket cuando se elija la impresora (ESC/POS por Bluetooth/USB o SDK del equipo).
             }.onFailure { e ->
                 _state.update { it.copy(cobrando = false) }
                 _mensajes.emit("No se pudo registrar la venta: ${mensajeDeError(e)}")

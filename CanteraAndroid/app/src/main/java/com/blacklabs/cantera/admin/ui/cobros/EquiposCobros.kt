@@ -4,6 +4,7 @@ import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -99,14 +100,14 @@ internal fun EquiposContenido(state: CobrosUiState, vm: CobrosViewModel, usuario
                         )
                     }
                 }
-                items(estados, key = { it.equipo }) { e ->
+                items(estados, key = { it.equipo }) { e -> Box(Modifier.animateItem()) {
                     EstadoCuentaCard(
                         e, abierto = abierto == e.equipo, esAdmin = usuario.esAdmin, puedeCobrar = vm.puedeCobrar,
                         onToggle = { abierto = if (abierto == e.equipo) null else e.equipo },
                         onCobrar = { vm.limpiarError(); cobrarA = e },
                         onCancelar = { vm.limpiarError(); cancelar = it },
                     )
-                }
+                } }
             }
         }
     }

@@ -25,6 +25,10 @@ class PadelRepository(private val db: FirebaseFirestore = Firebase.firestore) {
     private val configRef get() = db.collection("padel_config").document("general")
     private fun mesRef(mes: String) = db.collection("padel_apartados").document(mes)
 
+    /** Una sola lectura de la configuración y del mes (para Cobros → Ocupación). */
+    suspend fun leerConfig(): ConfigPadel = Padel.config(configRef.get().await().takeIf { it.exists() }?.data)
+    suspend fun leerApartados(mes: String): List<ApartadoPadel> = Padel.apartados(mesRef(mes).get().await().takeIf { it.exists() }?.data)
+
     fun config(): Flow<ConfigPadel> = callbackFlow {
         val reg = configRef.addSnapshotListener { snap, e ->
             if (e != null) { close(e); return@addSnapshotListener }
@@ -71,7 +75,7 @@ class PadelRepository(private val db: FirebaseFirestore = Firebase.firestore) {
                         id to mapOf(
                             "cancha" to cancha.id, "fecha" to fecha, "inicio" to inicio, "minutos" to Padel.DURACION_MIN,
                             "nombre" to nombre.trim().take(60), "telefono" to Padel.limpiarTelefono(telefono).take(15),
-                            "precioCent" to precioCent, "creadoPor" to usuario.uid, "creadoNombre" to usuario.nombreVisible.take(60),
+                            "precioCent" to precioCent, "clave" to Padel.nuevaClave(), "creadoPor" to usuario.uid, "creadoNombre" to usuario.nombreVisible.take(60),
                             "creado" to FieldValue.serverTimestamp(),
                         ),
                     ),

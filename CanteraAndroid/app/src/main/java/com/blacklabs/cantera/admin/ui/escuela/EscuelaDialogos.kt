@@ -107,7 +107,7 @@ internal fun AlumnoDialog(alumno: Alumno, guardando: Boolean, error: String?, on
                 Text("SE LE COBRA DESDE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val opciones = (listOf(alta) + (-2L..1L).map { actual.plusMonths(it).toString() }).distinct().sorted()
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(opciones) { m -> ChipFiltro(selected = alta == m, onClick = { alta = m }, label = { Text(mesCorto(m)) }) }
+                    items(opciones, key = { it }) { m -> ChipFiltro(selected = alta == m, onClick = { alta = m }, label = { Text(mesCorto(m)) }) }
                 }
                 if (!nuevo) {
                     Row(verticalAlignment = Alignment.CenterVertically) {

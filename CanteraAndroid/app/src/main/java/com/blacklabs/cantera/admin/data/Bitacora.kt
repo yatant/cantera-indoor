@@ -27,6 +27,8 @@ enum class AccionBitacora(val value: String, val label: String) {
     CuotasCambiadas("cuotas_cambiadas", "Cuotas del torneo cambiadas"),
     CompraCancelada("compra_cancelada", "Compra cancelada"),
     PagoProveedorCancelado("pago_proveedor_cancelado", "Pago a proveedor cancelado"),
+    Cortesia("cortesia", "Cortesía (sin cobrar)"),
+    PinCortesia("pin_cortesia", "PIN de cortesías"),
     ;
 
     companion object {

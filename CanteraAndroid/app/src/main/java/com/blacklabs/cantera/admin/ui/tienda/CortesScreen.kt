@@ -1,6 +1,7 @@
 package com.blacklabs.cantera.admin.ui.tienda
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -49,7 +50,7 @@ fun CortesContenido(modifier: Modifier = Modifier, repo: PosRepository = PosRepo
             verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            items(lista, key = { it.id }) { TurnoCard(it) }
+            items(lista, key = { it.id }) { Box(Modifier.animateItem()) { TurnoCard(it) } }
         }
     }
 }
@@ -63,7 +64,8 @@ private fun TurnoCard(t: Turno) {
                 Column(Modifier.weight(1f)) {
                     Text(t.cajeroNombre, style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "${t.diaApertura} · ${t.horaApertura}" + if (t.abierto) " · abierto" else " a ${t.horaCierre}",
+                        (t.puntoNombre.ifBlank { null }?.let { "$it · " } ?: "") +
+                            "${t.diaApertura} · ${t.horaApertura}" + if (t.abierto) " · abierto" else " a ${t.horaCierre}",
                         style = MaterialTheme.typography.bodySmall,
                         color = c.onSurfaceVariant,
                     )
@@ -99,6 +101,9 @@ private fun TurnoCard(t: Turno) {
                     }
                     if (v.salidas > 0) {
                         Text("${v.salidas} salidas de efectivo por ${dinero(v.salidasCent)} (ya restadas de lo que debía haber)", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                    }
+                    if (v.cortesias > 0) {
+                        Text("${v.cortesias} cortesías (${v.cortesiasUnidades} pzas, costo ${dinero(v.cortesiasCostoCent)}) salieron sin cobrar con PIN de admin; no cuentan en el efectivo", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
                     }
                     if (v.canceladas > 0) {
                         Text("${v.canceladas} canceladas (${dinero(v.canceladasCent)}) no cuentan", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)

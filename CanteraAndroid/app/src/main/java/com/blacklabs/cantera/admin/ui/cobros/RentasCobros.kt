@@ -112,7 +112,7 @@ internal fun RentasContenido(state: CobrosUiState, vm: CobrosViewModel, usuario:
                             modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(top = 6.dp),
                         )
                     }
-                    items(rentas, key = { it.id }) { r ->
+                    items(rentas, key = { it.id }) { r -> Box(Modifier.animateItem()) {
                         RentaCard(
                             r, pagado[r.id] ?: 0, puedeCobrar = vm.puedeCobrar,
                             onCobrar = { vm.limpiarError(); cobrarRenta = r },
@@ -120,7 +120,7 @@ internal fun RentasContenido(state: CobrosUiState, vm: CobrosViewModel, usuario:
                             onCancelar = { vm.limpiarError(); cancelarRenta = r },
                             onLlamar = { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${r.telefono}"))) },
                         )
-                    }
+                    } }
                 }
             }
         }

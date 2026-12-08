@@ -1,7 +1,4 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js";
-import {
-    initializeAppCheck, ReCaptchaEnterpriseProvider,
-} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app-check.js";
 import { getDatabase } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-database.js";
 import {
     initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache,
@@ -21,24 +18,13 @@ const firebaseConfig = {
 
 export const app = initializeApp(firebaseConfig);
 
-// App Check (solo web pública, TV y manual): cada petición a Firebase lleva un "pase" de reCAPTCHA
-// Enterprise (invisible para el público) que demuestra que viene de esta web y no de un programa
-// que copió la configuración. El panel (admin/) y la app Android no lo usan: ahí todo exige sesión
-// y las reglas bastan. Por eso App Check no puede pasar a modo obligatorio en la consola.
-// Clave del sitio: Google Cloud → Seguridad → reCAPTCHA ("Cantera web"). Vacía = App Check apagado.
-// Sus dominios: cantera-indoor.web.app, cantera-indoor.firebaseapp.com y localhost (pruebas locales).
-const RECAPTCHA_SITE_KEY = "6LfGxxMuAAAAAP8bb5B16bxkdGgmi9GErO_QsvXX";
+// Sin App Check (reCAPTCHA): retrasaba ~4 s los primeros datos de cada visita nueva y, en modo de
+// monitoreo, no bloqueaba nada. La protección son las reglas. Ver BEST_PRACTICES.md → App Check.
+
 // El panel (admin/) recuerda ?emulador en la pestaña al cambiar de página (js/admin/comun/firebase.js).
 const conEmulador = ['localhost', '127.0.0.1'].includes(location.hostname)
     && (new URLSearchParams(location.search).has('emulador')
         || (() => { try { return !!sessionStorage.getItem('pos-emulador'); } catch { return false; } })());
-const enPanel = /^\/admin(\/|$)/.test(location.pathname);
-if (RECAPTCHA_SITE_KEY && !conEmulador && !enPanel) {
-    initializeAppCheck(app, {
-        provider: new ReCaptchaEnterpriseProvider(RECAPTCHA_SITE_KEY),
-        isTokenAutoRefreshEnabled: true,
-    });
-}
 
 // Firestore: torneos, jornadas y jugadores (el marcador en vivo está en Realtime Database, abajo).
 // Guarda una copia de los datos en el navegador: la web abre al instante con lo último que vio

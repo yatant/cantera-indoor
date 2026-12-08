@@ -7,14 +7,14 @@
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#000000">
   <link rel="icon" href="/icons/icono.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="preload" href="/fonts/saira.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/saira-italica.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/fuentes.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
   <link rel="stylesheet" href="/css/cantera.css">
   <link rel="stylesheet" href="/css/admin.css">
   <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
-  <script>try { var t = localStorage.getItem('tema'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+  <script src="/js/tema.js"></script>
 </head>
 <body>
 <div id="app" v-cloak>
@@ -28,7 +28,7 @@
         <button class="btn primary" style="align-self:flex-end" @click="abrirGasto"><i class="fa-solid fa-plus"></i> Nuevo gasto</button>
       </div>
     </div>
-    <div v-if="s.gastos.lista === null" class="spinner"></div>
+    <div v-if="s.gastos.lista === null" class="esqueleto" role="status" aria-label="Cargando…"></div>
     <template v-else>
       <div v-if="!s.gastos.lista.length" class="card empty"><i class="fa-solid fa-money-bill-wave"></i><h3>Sin gastos este mes</h3><p>Registra renta, servicios, insumos o sueldos con «Nuevo gasto».</p></div>
       <div v-else class="grid2" style="margin-top:0">
@@ -93,7 +93,7 @@
       </div>
       <div v-if="s.gastos.nuevo.pago === 'caja'" class="field full">¿De qué caja? Se resta en el corte de ese turno.
         <div v-if="!s.gastos.abiertos.length" class="error" style="margin:0">No hay ningún turno de caja abierto.</div>
-        <div class="chips"><button type="button" v-for="t in s.gastos.abiertos" :key="t.id" :class="{ on: s.gastos.nuevo.turnoId === t.id }" @click="s.gastos.nuevo.turnoId = t.id">{{ t.cajeroNombre }} · desde {{ horaDe(t.aperturaLocal) }}</button></div>
+        <div class="chips"><button type="button" v-for="t in s.gastos.abiertos" :key="t.id" :class="{ on: s.gastos.nuevo.turnoId === t.id }" @click="s.gastos.nuevo.turnoId = t.id">{{ [t.cajeroNombre, t.puntoNombre, 'desde ' + horaDe(t.aperturaLocal)].filter(Boolean).join(' · ') }}</button></div>
       </div>
       <p class="faint full" style="margin:0;font-size:13px">Si hay factura, anota sus datos para el contador (opcional):</p>
       <label class="field">RFC de quien factura<input v-model="s.gastos.nuevo.rfc" maxlength="13" placeholder="Ej. CFE370814QI0" autocapitalize="characters"></label>

@@ -73,6 +73,17 @@ for (const [seccion, archivo, enumNombre] of [
     });
 }
 
+test('los grupos de pestañas de tienda son los mismos en la app y en la web, y cada pestaña va en el mismo grupo', () => {
+    const codigo = leer(UI + 'tienda/TiendaScreen.kt');
+    const tienda = seccionWeb('tienda');
+    const grupos = enumKotlin(codigo, 'GrupoTienda');
+    assert.deepEqual(tienda.grupos.map(g => g.nombre), grupos.map(g => g.etiqueta));
+    assert.deepEqual(tienda.grupos.map(g => !!g.soloIcono), grupos.map(g => /soloIcono = true/.test(g.resto)));
+    const idDe = Object.fromEntries(grupos.map((g, i) => [g.id, tienda.grupos[i].id]));
+    const app = enumKotlin(codigo, 'PestanaTienda').map(p => [p.etiqueta, idDe[/GrupoTienda\.(\w+)/.exec(p.resto)?.[1]]]);
+    assert.deepEqual(tienda.subs.map(s => [s.nombre, s.grupo]), app);
+});
+
 test('cada página de la navegación web existe y está publicada', () => {
     for (const sec of SECCIONES) {
         const paginas = sec.subs.length ? sec.subs.map(s => `${sec.id}/${s.id}`) : [sec.id];

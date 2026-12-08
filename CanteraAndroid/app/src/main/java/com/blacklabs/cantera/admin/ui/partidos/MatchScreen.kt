@@ -200,6 +200,26 @@ fun MatchScreen(
             }
         }
 
+        // Suspendido por roja: el admin puede dejarlo jugar; el árbitro no
+        state.suspendidoBloqueado?.let { b ->
+            if (usuario.esAdmin) {
+                ConfirmDialog(
+                    title = "¿Dejarlo jugar?",
+                    text = "${b.texto}. Si lo autorizas, quedará registrado en la bitácora con tu nombre.",
+                    confirmLabel = "Autorizar",
+                    onConfirm = vm::forzarSuspendido,
+                    onDismiss = vm::descartarSuspendido,
+                )
+            } else {
+                AlertDialog(
+                    onDismissRequest = vm::descartarSuspendido,
+                    title = { Text("Jugador suspendido") },
+                    text = { Text("${b.texto}. Solo un administrador puede autorizarlo.") },
+                    confirmButton = { TextButton(onClick = vm::descartarSuspendido) { Text("Entendido") } },
+                )
+            }
+        }
+
         if (confirmarSalir) {
             ConfirmDialog(
                 title = "¿Salir del marcador?",
@@ -269,6 +289,13 @@ fun MatchScreen(
 private fun BottomActions(state: MatchUiState, onTV: () -> Unit, onFinalizar: () -> Unit) {
     Surface(color = Neutral900) {
         Column {
+            if (state.pendienteSinConexion && !state.terminado) {
+                Text(
+                    "Sin conexión: el resultado se guardará solo en cuanto vuelva internet. No cierres el marcador.",
+                    color = Color.White, style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.fillMaxWidth().background(Color(0xFFB45309)).padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
             HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
             Row(
                 Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp),
@@ -288,11 +315,13 @@ private fun BottomActions(state: MatchUiState, onTV: () -> Unit, onFinalizar: ()
                 }
                 Button(
                     onClick = onFinalizar,
-                    enabled = !state.guardando,
+                    enabled = !state.guardando && !state.pendienteSinConexion,
                     modifier = Modifier.weight(1f).height(AltoBotonGrande),
                 ) {
                     if (state.guardando) {
                         CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                    } else if (state.pendienteSinConexion) {
+                        Text("Esperando conexión…")
                     } else {
                         Icon(Icons.Default.Flag, null)
                         Spacer(Modifier.width(8.dp))

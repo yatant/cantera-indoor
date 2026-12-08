@@ -1,6 +1,7 @@
 package com.blacklabs.cantera.admin.ui.caja
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -26,8 +27,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Remove
@@ -103,9 +104,13 @@ fun CajaContenido(
     var verCarrito by remember { mutableStateOf(false) }
     var corte by remember { mutableStateOf(false) }
     var salida by remember { mutableStateOf(false) }
+    var cortesia by remember { mutableStateOf(false) }
+    var impresora by remember { mutableStateOf(false) }
+    val control = rememberControlImpresora(snackbar)
     val buscador = remember { FocusRequester() }
 
     LaunchedEffect(Unit) { vm.mensajes.collect { snackbar.showSnackbar(it) } }
+    LaunchedEffect(Unit) { vm.imprimir.collect { control.alCobrar(it) } }
 
     BoxWithConstraints(modifier.fillMaxSize()) {
         val ancho = widthClassOf(maxWidth) != WidthClass.Compact
@@ -121,13 +126,14 @@ fun CajaContenido(
                 onAgregar = vm::agregar,
                 onCorte = { corte = true },
                 onSalida = { salida = true },
+                onImpresora = { impresora = true },
                 buscador = buscador,
                 modifier = mod,
             )
         }
         when {
             state.cargando || state.cargandoTurno -> LoadingBox(message = "Cargando caja…")
-            state.turno == null -> AbrirTurnoPanel(state.abriendoTurno, onAbrir = vm::abrirTurno)
+            state.turno == null -> AbrirTurnoPanel(state.abriendoTurno, state.puntos, onAbrir = vm::abrirTurno)
             ancho -> Row(Modifier.fillMaxSize()) {
                 catalogo(Modifier.weight(1f).fillMaxHeight())
                 VerticalDivider()
@@ -136,6 +142,7 @@ fun CajaContenido(
                     onCantidad = vm::cambiarCantidad,
                     onVaciar = vm::vaciar,
                     onCobrar = { cobrar = true },
+                    onCortesia = { vm.limpiarErrorCortesia(); cortesia = true },
                     modifier = Modifier.width(panelAncho).fillMaxHeight(),
                 )
             }
@@ -158,6 +165,7 @@ fun CajaContenido(
                 onCantidad = vm::cambiarCantidad,
                 onVaciar = { vm.vaciar(); verCarrito = false },
                 onCobrar = { verCarrito = false; cobrar = true },
+                onCortesia = { verCarrito = false; vm.limpiarErrorCortesia(); cortesia = true },
                 modifier = Modifier.fillMaxWidth().height(520.dp).navigationBarsPadding(),
             )
         }
@@ -180,6 +188,21 @@ fun CajaContenido(
         )
     }
 
+    if (cortesia && state.carrito.isNotEmpty()) {
+        CortesiaDialog(
+            unidades = state.unidades,
+            valorCent = state.totalCent,
+            costoCent = state.costoCarritoCent,
+            autorizadores = state.autorizadores,
+            enviando = state.dandoCortesia,
+            error = state.errorCortesia,
+            onRegistrar = { admin, pin, motivo -> vm.darCortesia(admin, pin, motivo) { cortesia = false } },
+            onDismiss = { cortesia = false },
+        )
+    }
+
+    if (impresora) ImpresoraDialog(control, state.ultimoTicket, onDismiss = { impresora = false })
+
     if (cobrar && state.carrito.isNotEmpty()) {
         CobrarDialog(
             totalCent = state.totalCent,
@@ -201,6 +224,7 @@ private fun Catalogo(
     onAgregar: (Producto) -> Unit,
     onCorte: () -> Unit,
     onSalida: () -> Unit,
+    onImpresora: () -> Unit,
     buscador: FocusRequester,
     modifier: Modifier = Modifier,
 ) {
@@ -209,7 +233,8 @@ private fun Catalogo(
         state.turno?.let { t ->
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "TURNO DESDE ${t.horaApertura}" +
+                    (if (state.variosPuntos) "${state.nombrePunto.uppercase()} · " else "") +
+                        "TURNO DESDE ${t.horaApertura}" +
                         (if (state.turnoTickets > 0) " · ${state.turnoTickets} VENTAS · ${dinero(state.turnoCent)}" else "") +
                         (if (state.salidasCent > 0) " · SALIDAS ${dinero(state.salidasCent)}" else ""),
                     style = MaterialTheme.typography.labelSmall,
@@ -217,23 +242,12 @@ private fun Catalogo(
                     maxLines = 2,
                     modifier = Modifier.weight(1f),
                 )
+                TextButton(onClick = onImpresora) { Text("Impresora") }
                 TextButton(onClick = onSalida) { Text("Salida") }
                 TextButton(onClick = onCorte) { Text("Corte") }
             }
         }
-        if (state.sinConexion) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (state.sinConexion) {
-                    Icon(Icons.Default.CloudOff, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error)
-                    Text(
-                        "SIN CONEXIÓN · LAS VENTAS SE SUBEN SOLAS",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(start = 6.dp).weight(1f),
-                    )
-                }
-            }
-        }
+        // Sin internet lo avisa la franja «Sin conexión» de toda la app (AvisoSinConexion), igual que el panel web
         OutlinedTextField(
             value = texto,
             onValueChange = onTexto,
@@ -271,7 +285,7 @@ private fun Catalogo(
                 } else {
                     item { ChipFiltro(selected = categoria == null, onClick = { onCategoria(null) }, label = { Text("Todos") }) }
                 }
-                items(state.categorias) { c ->
+                items(state.categorias, key = { it }) { c ->
                     ChipFiltro(selected = categoria == c, onClick = { onCategoria(if (categoria == c) null else c) }, label = { Text(c) })
                 }
             }
@@ -290,7 +304,7 @@ private fun Catalogo(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
-                items(lista, key = { it.id }) { p -> ProductoCard(p, onClick = { onAgregar(p) }) }
+                items(lista, key = { it.id }) { p -> Box(Modifier.animateItem()) { ProductoCard(p, onClick = { onAgregar(p) }) } }
             }
         }
     }
@@ -326,12 +340,19 @@ private fun PanelCarrito(
     onCantidad: (String, Long) -> Unit,
     onVaciar: () -> Unit,
     onCobrar: () -> Unit,
+    onCortesia: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("TICKET", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
             if (state.carrito.isNotEmpty()) {
+                // Sale sin cobrarse con el PIN de un admin
+                TextButton(onClick = onCortesia, enabled = !state.cobrando && !state.dandoCortesia) {
+                    Icon(Icons.Default.CardGiftcard, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Cortesía")
+                }
                 TextButton(onClick = onVaciar) {
                     Icon(Icons.Outlined.DeleteSweep, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
@@ -343,7 +364,7 @@ private fun PanelCarrito(
             EmptyState(Icons.Default.ShoppingCart, "Ticket vacío", Modifier.weight(1f), subtitle = "Toca un producto o escanea su código.")
         } else {
             LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(vertical = 4.dp)) {
-                items(state.carrito, key = { it.producto.id }) { l ->
+                items(state.carrito, key = { it.producto.id }) { l -> Box(Modifier.animateItem()) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(l.producto.nombre, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -363,7 +384,7 @@ private fun PanelCarrito(
                             modifier = Modifier.width(88.dp),
                         )
                     }
-                }
+                } }
             }
         }
         HorizontalDivider()
@@ -441,11 +462,6 @@ internal fun CobrarDialog(
                         )
                     }
                 }
-                Text(
-                    "Impresión de ticket: pendiente de configurar la impresora.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
         },
         confirmButton = {

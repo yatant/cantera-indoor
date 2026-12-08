@@ -7,14 +7,14 @@
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#000000">
   <link rel="icon" href="/icons/icono.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="preload" href="/fonts/saira.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/saira-italica.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/fuentes.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
   <link rel="stylesheet" href="/css/cantera.css">
   <link rel="stylesheet" href="/css/admin.css">
   <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
-  <script>try { var t = localStorage.getItem('tema'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+  <script src="/js/tema.js"></script>
 </head>
 <body>
 <div id="app" v-cloak>
@@ -36,7 +36,7 @@
     <div v-if="Object.keys(choquesLigados).length" class="card aviso-turno" style="margin-bottom:16px"><i class="fa-solid fa-triangle-exclamation"></i>
       {{ Object.keys(choquesLigados).length === 1 ? '1 partido se empalma' : Object.keys(choquesLigados).length + ' partidos se empalman' }} con otra cancha:
       <span v-for="(l, k) in choquesLigados" :key="k"><b>{{ k.replace('-', ' ') }}</b> {{ textoEmpalmes(l) }}. </span></div>
-    <div v-if="s.cargandoT || s.cargandoJ" class="spinner"></div>
+    <div v-if="s.cargandoT || s.cargandoJ" class="esqueleto" role="status" aria-label="Cargando…"></div>
     <div v-else class="tablero-grid">
       <div class="tablero">
         <div v-for="d in DIAS" :key="d" class="card dia-tablero">
@@ -131,7 +131,7 @@
     <div class="card modal compartir-jornada">
       <h3>Compartir jornada</h3>
       <p v-if="s.compartir.pendientes" class="card aviso-turno" style="margin-top:-6px">Se comparte lo publicado. Tienes {{ s.compartir.pendientes }} cambios sin publicar.</p>
-      <div class="vista-imagen"><template v-if="s.compartir.imagenes.length"><img v-for="x in s.compartir.imagenes" :key="x.nombre" :src="x.url" :alt="'Jornada del ' + x.dia"></template><div v-else class="spinner"></div></div>
+      <div class="vista-imagen"><template v-if="s.compartir.imagenes.length"><img v-for="x in s.compartir.imagenes" :key="x.nombre" :src="x.url" :alt="'Jornada del ' + x.dia"></template><div v-else class="esqueleto" role="status" aria-label="Cargando…"></div></div>
       <p v-if="s.compartir.imagenes.length > 1" class="faint" style="font-size:12px;margin:-6px 0 12px">{{ s.compartir.imagenes.length }} imágenes, una por día: súbelas juntas en la misma publicación.</p>
       <label class="field">Texto de la publicación<textarea readonly rows="7" :value="s.compartir.texto" @focus="$event.target.select()"></textarea></label>
       <p class="faint" style="font-size:12px;margin:8px 0 0">Facebook no deja poner el texto solo: se copia al compartir y lo pegas en la publicación, junto con las imágenes.</p>

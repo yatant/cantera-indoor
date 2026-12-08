@@ -34,6 +34,8 @@ import androidx.compose.ui.unit.dp
 /**
  * Pestañas de una sección (Tienda, Cobros) en el mismo estilo que el selector de cancha: píldoras
  * sin bordes, la elegida en color sólido. Se desliza de lado si no caben y lleva la elegida a la vista.
+ * [soloIcono]: esa opción sale solo con su icono (la etiqueta queda para lectores de pantalla).
+ * [compacta]: segunda fila (pestañas de un grupo, como en Tienda): más baja y con la elegida en tono suave.
  */
 @Composable
 fun <T> PestanasPildora(
@@ -43,6 +45,8 @@ fun <T> PestanasPildora(
     etiqueta: (T) -> String,
     modifier: Modifier = Modifier,
     icono: ((T) -> ImageVector)? = null,
+    soloIcono: (T) -> Boolean = { false },
+    compacta: Boolean = false,
 ) {
     val lista = rememberLazyListState()
     val indice = opciones.indexOf(seleccionada).coerceAtLeast(0)
@@ -60,24 +64,27 @@ fun <T> PestanasPildora(
         itemsIndexed(opciones) { _, op ->
             val elegida = op == seleccionada
             val colores = MaterialTheme.colorScheme
-            val fondo by animateColorAsState(if (elegida) colores.inverseSurface else Color.Transparent, label = "fondo")
-            val texto by animateColorAsState(if (elegida) colores.inverseOnSurface else colores.onSurfaceVariant, label = "texto")
+            val fondoElegida = if (compacta) colores.secondaryContainer else colores.inverseSurface
+            val textoElegida = if (compacta) colores.onSecondaryContainer else colores.inverseOnSurface
+            val fondo by animateColorAsState(if (elegida) fondoElegida else Color.Transparent, label = "fondo")
+            val texto by animateColorAsState(if (elegida) textoElegida else colores.onSurfaceVariant, label = "texto")
+            val sinTexto = icono != null && soloIcono(op)
             Surface(
                 onClick = { onSelect(op) },
                 shape = CircleShape,
                 color = fondo,
                 contentColor = texto,
-                modifier = Modifier.height(36.dp).semantics { selected = elegida; role = Role.Tab },
+                modifier = Modifier.height(if (compacta) 30.dp else 36.dp).semantics { selected = elegida; role = Role.Tab },
             ) {
                 Row(
-                    Modifier.padding(start = if (icono != null) 12.dp else 16.dp, end = 16.dp),
+                    Modifier.padding(start = if (icono != null) 12.dp else 16.dp, end = if (sinTexto) 12.dp else 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     icono?.let {
-                        Icon(it(op), null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
+                        Icon(it(op), if (sinTexto) etiqueta(op) else null, Modifier.size(if (compacta) 16.dp else 18.dp))
+                        if (!sinTexto) Spacer(Modifier.width(6.dp))
                     }
-                    Text(etiqueta(op), style = MaterialTheme.typography.labelLarge)
+                    if (!sinTexto) Text(etiqueta(op), style = if (compacta) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge)
                 }
             }
         }

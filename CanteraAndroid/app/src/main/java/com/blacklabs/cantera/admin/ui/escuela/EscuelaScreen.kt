@@ -3,6 +3,7 @@ package com.blacklabs.cantera.admin.ui.escuela
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -145,7 +146,7 @@ fun EscuelaScreen(
                 item { Resumen(state) }
                 item {
                     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(FiltroEscuela.entries) { f ->
+                        items(FiltroEscuela.entries, key = { it.name }) { f ->
                             val n = when (f) {
                                 FiltroEscuela.Faltan -> state.faltan.size
                                 FiltroEscuela.Pagados -> state.pagaron
@@ -179,9 +180,9 @@ fun EscuelaScreen(
                         )
                     }
                 } else {
-                    items(lista, key = { it.alumno.id }) { s ->
+                    items(lista, key = { it.alumno.id }) { s -> Box(Modifier.animateItem()) {
                         AlumnoFila(s, state.mes, onClick = { vm.limpiarError(); abiertoId = s.alumno.id })
-                    }
+                    } }
                 }
             }
         }

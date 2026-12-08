@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
     configPadelDe, errorHorarioPadel, diaPadelDe, horasDelDiaPadel, mesPadelDe, idApartadoPadel,
     errorApartadoPadel, apartadosPadelDe, tablaDelDiaPadel, horarioPorDefecto, minutosPadel,
+    horaYCanchaPadel, pagadoPorApartado, faltaPadel, nuevaClavePadel,
 } from '../public/js/admin/cobros/padel-calc.js';
 
 test('sin documento usa el horario por defecto (8 a 22 todos los días) y precio 0', () => {
@@ -75,4 +76,39 @@ test('apartados ordenados y tabla del día con las dos canchas', () => {
     assert.deepEqual(t[2].celdas.map(x => x.apartado?.nombre), ['Ana', 'Beto']);
     assert.deepEqual(t[1].celdas.map(x => x.apartado), [null, null]);
     assert.equal(apartadosPadelDe(null).length, 0);
+});
+
+test('hora y cancha a partir del id del apartado', () => {
+    assert.equal(horaYCanchaPadel('2026-11-14_1800_negra'), '18:00 cancha Negra');
+    assert.equal(horaYCanchaPadel('2026-11-14_0900_azul'), '09:00 cancha Azul');
+    assert.equal(horaYCanchaPadel('raro'), '');
+    assert.equal(horaYCanchaPadel(null), '');
+});
+
+test('pagado por apartado: sin cancelados y solo de la misma clave', () => {
+    const apartados = apartadosPadelDe({ apartados: {
+        '2026-11-14_1800_negra': { cancha: 'negra', fecha: '2026-11-14', inicio: '18:00', nombre: 'Ana', precioCent: 30000, clave: 'nueva' },
+        '2026-11-14_1900_azul': { cancha: 'azul', fecha: '2026-11-14', inicio: '19:00', nombre: 'Beto', precioCent: 30000 },
+    } });
+    const c = (padelId, montoCent, extra = {}) => ({ tipo: 'padel', estado: 'ok', padelId, montoCent, ...extra });
+    const cobros = [
+        c('2026-11-14_1800_negra', 10000, { padelClave: 'nueva' }),
+        c('2026-11-14_1800_negra', 5000, { padelClave: 'nueva', estado: 'cancelado' }),
+        c('2026-11-14_1800_negra', 30000, { padelClave: 'vieja' }), // de un apartado anterior ya liberado
+        c('2026-11-14_1900_azul', 30000),
+        { tipo: 'renta', estado: 'ok', padelId: '2026-11-14_1900_azul', montoCent: 999 },
+    ];
+    const p = pagadoPorApartado(apartados, cobros);
+    assert.deepEqual(p, { '2026-11-14_1800_negra': 10000, '2026-11-14_1900_azul': 30000 });
+    assert.equal(faltaPadel(apartados[0], p[apartados[0].id]), 20000);
+    assert.equal(faltaPadel(apartados[1], p[apartados[1].id]), 0);
+    assert.equal(faltaPadel({ precioCent: 0 }, 0), 0);
+    assert.equal(apartados[0].clave, 'nueva');
+    assert.equal(apartados[1].clave, '');
+});
+
+test('la clave nueva tiene 8 caracteres y cambia cada vez', () => {
+    const a = nuevaClavePadel(), b = nuevaClavePadel();
+    assert.equal(a.length, 8);
+    assert.notEqual(a, b);
 });

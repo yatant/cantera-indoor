@@ -73,8 +73,10 @@ domain/         Lógica pura sin Firebase ni Android → fácil de probar
 - **Archivos de menos de ~500 líneas.** Si una pantalla crece, pártela en sub-composables por sección en archivos aparte (hoy `TorneoEditor.kt`, `JornadaScreen.kt` y `MatchScreen.kt` son candidatos).
 - Soporta teléfono y tablet (Material 3 Adaptive): prueba ambos tamaños al cambiar una pantalla.
 - Reutiliza `ui/components/Common.kt` y el tema (`ui/theme/`); no pongas colores en duro.
+- Tipografía: **Saira** (variable, `res/font/`), igual que la web. Usa `MaterialTheme.typography`; para títulos y nombres de equipo, `TeamNameStyle` o `SairaCondensada` (`ui/theme/Type.kt`). No pongas otra `FontFamily`.
 - Controles comunes en `ui/components/Diseno.kt`: `BarraSuperior`, `PestanasPildora`, `ControlSegmentado` (1 de 2–4 opciones), `ChipFiltro`, `ChipAccion`, `NavegadorPeriodo`, `BotonFlotante` y `AltoBotonGrande`. No uses `TopAppBar`, `FilterChip`, `SegmentedButton` ni `ExtendedFloatingActionButton` directamente. Lo elegido va en `inverseSurface`; el rojo de marca es solo para acciones.
 - Avisa antes de salir con cambios sin guardar en editores.
+- **Fluidez:** `items(...)` siempre con `key`; si la lista cambia en pantalla, envuelve el elemento con `Modifier.animateItem()`. Para cargar usa `LoadingBox` (esqueleto) y en pantallas que leen una sola vez, `RefrescarAlDeslizar` con su espejo «Actualizar» en la web.
 
 ### Roles en la UI
 - Ocultar una sección **no** es seguridad, es comodidad. Toda restricción debe existir también en las reglas.
@@ -92,11 +94,14 @@ domain/         Lógica pura sin Firebase ni Android → fácil de probar
 - Las etiquetas `<script>` y `<link>` de CDN llevan **`integrity` (SRI) y `crossorigin="anonymous"`**: si el archivo del CDN cambia, el navegador no lo ejecuta. Al cambiar de versión, recalcula el hash: `curl -s URL | openssl dgst -sha384 -binary | openssl base64 -A`. Los módulos de Firebase (`import … from "https://www.gstatic.com/…"`) no admiten `integrity`; vienen de Google.
 - Al cambiar una librería, sube `VERSION` en `public/sw.js` para que el service worker borre las copias viejas.
 - Módulos ES compartidos en `public/js/public-index/` y `public/js/admin/`. Evita duplicar entre páginas dentro de la web.
+- En el panel, **no uses `confirm()` ni `alert()`**: usa `confirmar(texto, { titulo, boton, peligro })` de `admin/comun/dialogo.js` (espejo de `ConfirmDialog` de la app, con los mismos títulos y botones). Para cargar usa `<div class="esqueleto" role="status" aria-label="Cargando…">`, no la ruedita.
 - **Lógica espejo con Android** (`canchas.js` ↔ `Canchas.kt`, `admin/tienda/resumen.js` ↔ `Pos.kt`, `admin/torneos/dominio.js` ↔ `domain/*.kt`, `admin/jornada/generador.js` ↔ `JornadaGenerator.kt`, `stats-engine.js` ↔ `TablaPosiciones.kt` y estadísticas): cambia ambos lados en el mismo commit y deja un comentario que apunte al otro archivo.
-- **Lógica espejo con Android** también en `admin/tienda/compras-calc.js` ↔ `data/Compras.kt` y `admin/tienda/resultados-calc.js` ↔ `domain/EstadoResultados.kt`, con los mismos casos de prueba en `scripts/*.test.mjs`.
+- **Lógica espejo con Android** también en `admin/tienda/compras-calc.js` ↔ `data/Compras.kt`, `admin/tienda/resultados-calc.js` ↔ `domain/EstadoResultados.kt` y `admin/tienda/puntos-calc.js` ↔ `data/Puntos.kt` (puntos de venta, existencias y categorías) `admin/tienda/ticket-calc.js` ↔ `data/Ticket.kt` (ticket impreso), `admin/tienda/tablero-calc.js` ↔ `domain/Tablero.kt` (tablero del dueño), `admin/cobros/padel-calc.js` ↔ `domain/Padel.kt` (pádel y sus cobros) y `admin/comun/conexion.js` ↔ `data/Conexion.kt` (sin conexión), con los mismos casos de prueba en `scripts/*.test.mjs`.
+- Tipografía: **Saira**, alojada en `public/fonts/` y declarada en `css/fuentes.css` (sin Google Fonts). Texto: `var(--font)` (`'Saira'`); títulos, marcadores y equipos: `var(--display)` (`'Saira Condensed'`, la misma fuente al 75 % de ancho, que también sirve en `<canvas>`). Cada página nueva enlaza `fuentes.css` y precarga los dos `.woff2`.
 - Service worker: si cambias archivos esenciales, sube `VERSION` en `sw.js` para invalidar la caché.
-- La web pública es de **solo lectura**; cualquier escritura nueva desde la web debe pasar por roles y reglas.
+- La web pública es de **solo lectura**; cualquier escritura nueva desde la web debe pasar por roles y reglas. Única excepción: el juego Copa Cantera (`/juego`) escribe sin sesión en `juego/elecciones` (solo +1 a jugadores existentes) y crea puntuaciones en `juego_puntuaciones` (forma y topes fijos; no se cambian ni se borran salvo el admin). El juego no tiene espejo en la app: es para el público.
 - Prueba en teléfono: la mayoría del público entra desde el celular.
+- **Sistema de diseño del juego** (`css/juego-sistema.css`, se carga antes de `juego.css`): tokens `--cc-*` (fondos azul marino, superficies, identidad: rojo/naranja para competir, morado para modos especiales, oro para premios, verde para lo bueno, gris azulado para lo bloqueado), una sola tabla de rarezas `--rar-*` (`.cat-X` y `.rareza-X` ponen `--c`), radios `--r-*`, sombras `--sombra-*`, tipografía `--t-titulo`/`--t-cuerpo` y movimiento `--dur-*`/`--curva*`, más los componentes compartidos (`.btn` y sus variantes, `.cc-panel`, `.cc-tarjeta`, `.cc-progreso`/`.gacha-barra`, `.cc-etiqueta`, `.cc-candado`, `.chip`/`.cc-pestana`, `.cc-fila`, `.ccg-pildora`, la barra superior `.cc-barra`, `.modal`, `.toast` y las animaciones `cc-*`). En `juego.css` no escribas colores sueltos ni vuelvas a definir un componente: usa los tokens y, si falta algo, agrégalo al sistema. La barra superior del gacha sale de `gacha/barra.js` (chip de cuenta y píldora de energía) en el home y en las secciones. Iconos de interfaz: Font Awesome Solid; arte (recursos) en SVG de `gacha/visual.js`; sin emojis. Los efectos (sobres, cofre, VS, partículas, holográfico, carga) salen de `gacha/visual.js` y sus reglas puras de `gacha/efectos.js` (con pruebas): reúsalos en vez de animar a mano, y todo efecto nuevo se apaga con «reducir movimiento». Los tokens de marcos (`--marco-*`), partículas (`--part-*`) y posiciones (`--pos-*`) están en el sistema. Una sección nueva abre con `hero({ icono, titulo, sub, tono, dato, chips })` y sus filas de jugadores con `filaJugador()`; no inventes otra cabecera. Un ajuste nuevo va en el menú de pausa y en Perfil y ajustes a la vez (`AJUSTES` en `juego.js`).
 
 ---
 
@@ -142,7 +147,7 @@ La app Android y el panel web `/admin` hacen **lo mismo**: cualquier usuario deb
 
 - Agrega archivos por nombre (`git add archivo`), no `git add .` a ciegas: revisa `git status` antes.
 - **Nunca subas secretos:** `google-services.json`, `*.jks`, `*.keystore`, `.env`, cuentas de servicio, logs. Ya están en `.gitignore`; si algo se coló, quítalo del historial y rota la credencial.
-- La configuración web de Firebase (`apiKey`, etc.) **no es secreta**; la protección son las reglas (App Check solo en la web pública, en modo de monitoreo).
+- La configuración web de Firebase (`apiKey`, etc.) **no es secreta**; la protección son las reglas (App Check está apagado; ver «App Check» en la sección 9).
 
 ---
 
@@ -168,12 +173,11 @@ Después de desplegar, abre la web, la TV y la app y verifica el flujo tocado.
 - **Código:** todo cambio termina en GitHub (`git push`), no solo en la computadora.
 - **Alerta de presupuesto** en Google Cloud Billing para enterarte de cualquier pico.
 - **Monitoreo de uso:** Firebase Console → Firestore → Uso; Google Cloud → Monitoring para detalle por operación.
-- **App Check**: solo en la web pública, la TV y el manual. Cada petición lleva un "pase" que prueba que viene de la web oficial.
-  - Web: reCAPTCHA Enterprise, clave en `RECAPTCHA_SITE_KEY` (`public/js/firebase-config.js`). Vacía = apagado.
-  - El panel web (`/admin/`) y la app Android **no** lo usan: todo ahí exige sesión y lo protegen las reglas. Se quitó por los tokens de depuración por teléfono y la huella de Play Integrity.
-  - Por eso **nunca actives el modo obligatorio («Aplicar»)** en Firebase Console → App Check: dejaría sin acceso al panel y a la app.
-  - La clave incluye `localhost`, así que en local se prueba con reCAPTCHA real (sin token de depuración). **Antes de cambiar la clave, pruébala en localhost**: con reCAPTCHA real un pase fallido no bloquea Firestore, pero el modo depuración de Firebase JS sí lo dejaba sin conexión (visto en 10.7.1; vuelve a probarlo si lo necesitas).
-  - Requiere la API de reCAPTCHA Enterprise habilitada en el proyecto `cantera-indoor` (gratis hasta 10,000 verificaciones al mes sin cuenta de pago).
+- **App Check: apagado** en la web, el panel y la app. La protección son las reglas (`firestore.rules`, `database.rules.json`).
+  - Se quitó de la web pública (diciembre 2026) porque Firestore esperaba el pase de reCAPTCHA antes de pedir datos: en la primera visita (o tras más de una hora) los partidos tardaban ~5 s en verse; sin él, menos de 1 s. Además descargaba ~360 KB y, en modo de monitoreo, no bloqueaba nada.
+  - El panel web (`/admin/`) y la app Android ya no lo usaban: todo ahí exige sesión. Se quitó por los tokens de depuración por teléfono y la huella de Play Integrity.
+  - **Nunca actives el modo obligatorio («Aplicar»)** en Firebase Console → App Check: nadie manda pase, así que la web, el panel y la app se quedarían sin datos.
+  - Para volver a ponerlo en la web: `initializeAppCheck` con `ReCaptchaEnterpriseProvider` en `public/js/firebase-config.js` (excepto en `/admin/` y con emuladores). La clave de sitio sigue en Google Cloud → Seguridad → reCAPTCHA («Cantera web», dominios `cantera-indoor.web.app`, `cantera-indoor.firebaseapp.com` y `localhost`). Pruébalo antes en localhost y mide cuánto retrasa la carga.
 - Revisa periódicamente quién tiene cuenta activa en **Cuenta → Usuarios** y desactiva a quien ya no trabaja ahí.
 
 ---

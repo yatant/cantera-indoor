@@ -1,5 +1,7 @@
 package com.blacklabs.cantera.admin.domain
 
+import com.blacklabs.cantera.admin.data.Cobro
+import com.blacklabs.cantera.admin.data.TipoCobro
 import java.time.LocalDate
 
 // Rentas de pádel: lógica pura (sin Firebase). Espejo de public/js/admin/cobros/padel-calc.js en el panel web;
@@ -54,6 +56,11 @@ data class ApartadoPadel(
     val telefono: String,
     val precioCent: Long = 0,
     val creadoNombre: String = "",
+    /**
+     * Clave al azar que se pone al apartar: liga los cobros a este apartado y no a otro que antes ocupó
+     * la misma hora y se liberó. Vacía en apartados de antes de cobrar el pádel.
+     */
+    val clave: String = "",
 ) {
     val nombreCancha get() = CanchaPadel.de(cancha)?.nombre ?: cancha
     val fin: String get() = Padel.textoHora((Padel.minutos(inicio) ?: 0) + minutos)
@@ -151,11 +158,40 @@ object Padel {
                 telefono = a["telefono"] as? String ?: "",
                 precioCent = (a["precioCent"] as? Number)?.toLong() ?: 0,
                 creadoNombre = a["creadoNombre"] as? String ?: "",
+                clave = a["clave"] as? String ?: "",
             )
         }.sortedWith(
             compareBy<ApartadoPadel>({ it.fecha }, { it.inicio })
                 .thenBy { a -> CanchaPadel.entries.indexOfFirst { it.id == a.cancha } },
         )
+
+    /** "2026-11-14_1800_negra" → "18:00 cancha Negra" (para recibos y el libro del mes); "" si no se entiende. */
+    fun horaYCancha(padelId: String?): String {
+        val partes = padelId?.split("_") ?: return ""
+        if (partes.size != 3 || partes[1].length != 4) return ""
+        val cancha = CanchaPadel.de(partes[2])?.nombre ?: partes[2]
+        return "${partes[1].take(2)}:${partes[1].drop(2)} cancha $cancha"
+    }
+
+    /**
+     * ¿El cobro es de este apartado? Mismo id (fecha, hora y cancha) y, si el apartado tiene clave, la misma
+     * clave: así un apartado nuevo en una hora ya liberada no hereda los pagos del anterior.
+     */
+    fun esCobroDe(a: ApartadoPadel, padelId: String?, padelClave: String): Boolean =
+        padelId == a.id && (a.clave.isEmpty() || padelClave == a.clave)
+
+    /** Pagado de cada apartado (id → centavos), con los cobros de pádel no cancelados. */
+    fun pagadoPorApartado(apartados: List<ApartadoPadel>, cobros: List<Cobro>): Map<String, Long> {
+        val ok = cobros.filter { it.tipo == TipoCobro.Padel && !it.cancelado }
+        return apartados.associate { a -> a.id to ok.filter { esCobroDe(a, it.padelId, it.padelClave) }.sumOf { it.montoCent } }
+            .filterValues { it > 0 }
+    }
+
+    /** Lo que falta por pagar de un apartado (0 si ya pagó o no tiene precio). */
+    fun falta(a: ApartadoPadel, pagadoCent: Long) = (a.precioCent - pagadoCent).coerceAtLeast(0)
+
+    /** Clave nueva para un apartado: 8 letras y números al azar. */
+    fun nuevaClave(): String = java.util.UUID.randomUUID().toString().replace("-", "").take(8)
 
     /**
      * Tabla del día: un renglón por hora con una celda por cancha (el apartado o null).
