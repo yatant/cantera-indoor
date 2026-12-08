@@ -75,7 +75,7 @@ export function mejorPorPoder(lista = []) {
 // ------------------------------------------------------------------ Navegación
 
 /** Orden de las secciones (el del dock primero) para saber hacia qué lado desliza la transición. */
-export const ORDEN_SECCIONES = ['equipo', 'sobres', 'tiendas', 'misiones', 'taller', 'historia', 'torre', 'arena', 'duelo', 'doble', 'reto', 'evento', 'ranking', 'amigos', 'club', 'subasta'];
+export const ORDEN_SECCIONES = ['equipo', 'formacion', 'sobres', 'tiendas', 'misiones', 'taller', 'historia', 'torre', 'arena', 'duelo', 'doble', 'reto', 'evento', 'ranking', 'amigos', 'club', 'subasta'];
 const PROFUNDIDAD = { 'gacha-entrada': 0, 'gacha-menu': 1, 'gacha-perfil': 2, 'gacha-seccion': 2, 'gacha-fin': 2 };
 
 /** Entre pantallas del gacha: 'adelante' (entras), 'atras' (regresas) o null (sin transición). */

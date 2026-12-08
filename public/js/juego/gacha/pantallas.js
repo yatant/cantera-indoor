@@ -320,6 +320,7 @@ export function crearGacha(ctx) {
         { id: 'amigos', icono: 'fa-handshake', nombre: 'Amigos', clave: 'ayuda', zona: 'lado' },
         { id: 'club', icono: 'fa-shield-heart', nombre: 'Club', clave: 'club', zona: 'lado' },
         { id: 'equipo', icono: 'fa-people-group', nombre: 'Equipo', clave: null, zona: 'dock' },
+        { id: 'formacion', icono: 'fa-chess-board', nombre: 'Formación', clave: null, zona: 'dock' },
         { id: 'sobres', icono: 'fa-envelope-open-text', nombre: 'Sobres', clave: 'sobres', zona: 'dock' },
         { id: 'tiendas', icono: 'fa-store', nombre: 'Tiendas', clave: null, zona: 'dock' },
         { id: 'misiones', icono: 'fa-list-check', nombre: 'Misiones', clave: 'misiones', zona: 'dock' },

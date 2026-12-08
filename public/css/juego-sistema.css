@@ -99,6 +99,13 @@
   --pos-medio: #22c55e;
   --pos-delantero: #ef4444;
 
+  /* ---------- Formación (secciones.js → pintarFormacion) ---------- */
+  --form-pasto-1: #15803d;
+  --form-pasto-2: #16a34a;
+  --form-linea: rgba(255, 255, 255, .55);
+  --form-destino: #fde047;   /* a dónde cae el jugador que arrastras */
+  --cc-seleccion: #38bdf8;   /* opción elegida en menús y listas */
+
   /* ---------- Forma ---------- */
   --r-xs: 6px;
   --r-s: 10px;

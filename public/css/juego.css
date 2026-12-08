@@ -1522,3 +1522,106 @@ body.gacha-horizontal #p-gacha-fin .ccg-festejo:not(:empty) { height: clamp(56px
   .ccg-holo { transform: none; }
   .ccg-cara-ficha { transition: none; }
 }
+
+/* Equipo en 4 columnas (gacha/secciones.js → pintarEquipo): jugadores por poder 20 % · ficha 25 % ·
+   qué mejorar 25 % · botones 30 %. Cada columna se desplaza sola; la sección usa todo el ancho. */
+.contenido.gacha-seccion:has(.cc-equipo4, .cc-formacion) { max-width: none; overflow: hidden; }
+#gacha-seccion-cuerpo:has(> .cc-equipo4, > .cc-formacion) { flex: 1; min-height: 0; display: flex; }
+.cc-equipo4 { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 20fr) minmax(0, 25fr) minmax(0, 25fr) minmax(0, 30fr); gap: 10px; }
+.cc-eq-col { min-height: 0; overflow-y: auto; scrollbar-width: thin; padding: 10px; border-radius: var(--r-l); background: var(--cc-sup-1); border: 1px solid var(--cc-borde); box-shadow: var(--cc-luz-borde), var(--sombra-1); display: flex; flex-direction: column; gap: 6px; }
+.cc-eq-col > .nota { margin: 0; }
+.cc-eq-col > *, .cc-form-der > * { flex-shrink: 0; }
+.cc-eq-titulo { margin: 2px 0 4px; font-family: var(--t-titulo); font-style: italic; text-transform: uppercase; font-size: 14px; letter-spacing: .03em; color: var(--cc-texto-2); display: flex; align-items: center; gap: 6px; }
+.cc-eq-titulo i { color: var(--cc-azul-claro); }
+.cc-eq-pista { margin: auto 0; text-align: center; color: var(--cc-texto-3, var(--texto-3)); display: grid; justify-items: center; gap: 8px; padding: 12px; font-size: 14px; }
+.cc-eq-pista i { font-size: 30px; color: var(--cc-azul-claro); opacity: .7; }
+.cc-eq-lista, .cc-eq-reclutar, .cc-banca { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; }
+.cc-eq-lista > li, .cc-banca > li { min-width: 0; }
+.cc-eq-jugador, .cc-banca-carta { position: relative; width: 100%; display: flex; align-items: center; gap: 8px; padding: 5px 8px; text-align: left; color: inherit; font: inherit; border-radius: var(--r-m); background: var(--cc-grad-panel); border: 1px solid var(--cc-borde-fuerte); cursor: pointer; transition: border-color var(--dur-m), box-shadow var(--dur-m), transform var(--dur-r, .12s); }
+.cc-eq-jugador:hover, .cc-banca-carta:hover { border-color: var(--cc-azul-claro); }
+.cc-eq-jugador.on, .cc-banca-carta.on { border-color: var(--c, var(--cc-azul-claro)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--c, var(--cc-seleccion)) 45%, transparent), 0 0 14px color-mix(in srgb, var(--c, var(--cc-seleccion)) 40%, transparent); background: linear-gradient(90deg, color-mix(in srgb, var(--c, var(--cc-seleccion)) 24%, var(--cc-sup-1)), var(--cc-sup-1)); }
+.cc-eq-jugador.lesionado, .cc-banca-carta.lesionado { box-shadow: inset 3px 0 0 var(--cc-rojo-vivo); }
+.cc-eq-texto { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.cc-eq-texto b { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cc-eq-texto small { font-size: 11.5px; color: var(--texto-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cc-eq-texto small i { color: var(--oro); }
+.cc-eq-titular { color: var(--cc-azul-claro); font-size: 13px; }
+.cc-eq-reclutar li { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: var(--r-m); background: var(--cc-sup-velo); border: 1px dashed var(--cc-borde-fuerte); }
+.cc-eq-reclutar .cc-fila-busto { width: 34px; height: 34px; }
+.cc-eq-ficha .gacha-ficha { flex-direction: column; text-align: center; padding: 12px 10px; }
+.cc-eq-ficha .gacha-ficha-avatar { width: 96px; height: 96px; }
+.cc-eq-ficha .gacha-ficha h2 { font-size: var(--fs-l, 18px); }
+.cc-eq-ficha .gacha-barras { grid-template-columns: repeat(3, 1fr); margin: 4px 0; }
+.cc-eq-menu-lista { display: grid; gap: 6px; }
+.cc-eq-op { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; text-align: left; color: inherit; font: inherit; border-radius: var(--r-m); background: var(--cc-grad-panel); border: 1px solid var(--cc-borde-fuerte); cursor: pointer; transition: border-color var(--dur-m), background var(--dur-m); }
+.cc-eq-op > i:first-child { width: 30px; height: 30px; flex: none; display: grid; place-items: center; border-radius: var(--r-s); background: var(--cc-grad-claro); color: #1e3a8a; font-size: 15px; }
+.cc-eq-op span { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.cc-eq-op b { font-size: 14px; }
+.cc-eq-op small { font-size: 11.5px; color: var(--texto-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cc-eq-op .gh-punto { position: static; flex: none; }
+.cc-eq-flecha { color: var(--texto-3); font-size: 12px; }
+.cc-eq-op:hover { border-color: var(--cc-azul-claro); }
+.cc-eq-op.on { border-color: var(--cc-seleccion); background: linear-gradient(90deg, rgba(37,99,235,.5), rgba(30,58,138,.3)); box-shadow: 0 0 12px rgba(56,189,248,.4); }
+.cc-eq-op.cerrada { opacity: .6; }
+.cc-eq-op.cerrada > i:first-child { background: var(--cc-bloqueado); color: #fff; }
+.cc-eq-acciones .gacha-accion { align-self: stretch; }
+.cc-eq-acciones .gacha-lista-simple li { flex-direction: column; align-items: stretch; }
+.cc-eq-acciones .gacha-fila-botones { flex-wrap: wrap; }
+.cc-eq-acciones > *:not(.cc-eq-pista) { animation: cc-entra-der .22s var(--curva) both; }
+
+/* Formación (pintarFormacion): la cancha con los 6 titulares a la izquierda y la banca para arrastrar a la derecha */
+.cc-formacion { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 58fr) minmax(0, 42fr); gap: 12px; }
+.cc-form-izq { min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+.cc-form-der { min-height: 0; overflow-y: auto; scrollbar-width: thin; padding: 10px; border-radius: var(--r-l); background: var(--cc-sup-1); border: 1px solid var(--cc-borde); display: flex; flex-direction: column; gap: 6px; }
+.cc-form-der > .nota { margin: 0; }
+.cc-form-chips { flex: none; }
+.cc-form-chips .cc-pestana { height: 34px; padding: 0 12px; font-size: 13px; }
+.cc-form-chips small { font-weight: 600; opacity: .75; }
+.cc-form-cancha { position: relative; flex: 1; min-height: 260px; border-radius: var(--r-l); overflow: hidden; border: 2px solid rgba(255,255,255,.35);
+  background: repeating-linear-gradient(180deg, var(--form-pasto-1) 0 11.1%, var(--form-pasto-2) 11.1% 22.2%); box-shadow: inset 0 0 40px rgba(0,0,0,.45), var(--sombra-2); }
+.cc-form-cancha > i { position: absolute; pointer-events: none; border: 2px solid var(--form-linea); }
+.cc-form-raya { left: -2px; right: -2px; top: -2px; height: 0; border-width: 0 0 2px !important; }
+.cc-form-circulo { left: 50%; top: 0; width: 26%; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%); }
+.cc-form-area { left: 26%; right: 26%; bottom: -2px; height: 18%; }
+.cc-form-porteria { left: 40%; right: 40%; bottom: -2px; height: 5%; border-color: #fff !important; background: rgba(255,255,255,.15); }
+.cc-form-lugar { position: absolute; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 1px; padding: 2px; background: none; border: 0; color: #fff; font: inherit; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; z-index: 1; transition: transform var(--dur-m) var(--curva); }
+.cc-form-lugar .cc-fila-busto { width: clamp(36px, 8.5vh, 60px); height: clamp(36px, 8.5vh, 60px); box-shadow: 0 4px 10px rgba(0,0,0,.5); }
+.cc-form-papel { position: absolute; z-index: 1; left: -4px; top: -2px; padding: 0 4px; border-radius: 6px; font-size: 9.5px; font-weight: 900; background: var(--pos-medio); color: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.5); }
+.cc-form-lugar.pos-portero .cc-form-papel { background: var(--pos-portero); }
+.cc-form-lugar.pos-defensa .cc-form-papel { background: var(--pos-defensa); }
+.cc-form-lugar.pos-delantero .cc-form-papel { background: var(--pos-delantero); }
+.cc-form-placa { max-width: 92px; padding: 1px 7px; border-radius: var(--r-pill); font-size: 11.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: rgba(5, 9, 19, .78); border: 1px solid color-mix(in srgb, var(--c, #fff) 60%, transparent); text-shadow: 0 1px 2px #000; }
+.cc-form-lugar.on .cc-fila-busto, .cc-form-lugar.destino .cc-fila-busto { outline: 3px solid var(--form-destino); outline-offset: 2px; }
+.cc-form-lugar.destino { transform: translate(-50%, -50%) scale(1.14); }
+.cc-form-lugar.lesionado .cc-fila-busto { filter: grayscale(.5); }
+.cc-banca-carta { touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: grab; }
+.cc-banca-carta.destino { border-color: var(--form-destino); box-shadow: 0 0 0 2px color-mix(in srgb, var(--form-destino) 50%, transparent); }
+.arrastrando { opacity: .35; }
+.cc-fantasma { position: fixed; left: 0; top: 0; z-index: 9999; pointer-events: none; margin: -32px 0 0 -32px; filter: drop-shadow(0 8px 14px rgba(0,0,0,.6)); }
+.cc-fantasma .cc-fila-busto { width: 64px; height: 64px; transform: scale(1.08) rotate(-4deg); }
+.cc-form-poder { margin: 0; text-align: center; font-size: 13px; color: var(--cc-texto-2); }
+.cc-form-poder i { color: var(--oro); }
+.cc-form-poder b { font-family: var(--t-titulo); font-style: italic; font-size: 17px; color: var(--oro); }
+
+/* Con el teléfono acostado: menos relleno para que quepa todo en el alto */
+@media (orientation: landscape) and (max-height: 500px) {
+  body.gacha-horizontal .contenido.gacha-seccion:has(.cc-equipo4, .cc-formacion) { padding-top: 6px; padding-bottom: 6px; }
+  .cc-equipo4 { gap: 6px; }
+  .cc-eq-col { padding: 6px; gap: 4px; }
+  .cc-eq-ficha .gacha-ficha { padding: 8px 6px; gap: 6px; }
+  .cc-eq-ficha .gacha-ficha-avatar { width: 70px; height: 70px; }
+  .cc-eq-jugador .cc-fila-busto { width: 34px; height: 34px; }
+  .cc-eq-op { padding: 5px 8px; }
+  .cc-form-cancha { min-height: 0; }
+  body.gacha-horizontal .cc-banca, body.gacha-horizontal .cc-form-der .gacha-lista-simple { grid-template-columns: minmax(0, 1fr); }
+}
+/* Parado y angosto (tableta o computadora): 2 × 2 y la formación en columna, con desplazamiento normal */
+@media (orientation: portrait) and (max-width: 900px) {
+  .contenido.gacha-seccion:has(.cc-equipo4, .cc-formacion) { overflow-y: auto; }
+  #gacha-seccion-cuerpo:has(> .cc-equipo4, > .cc-formacion) { display: block; }
+  .cc-equipo4 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .cc-eq-col { max-height: 60vh; }
+  .cc-formacion { grid-template-columns: minmax(0, 1fr); }
+  .cc-form-cancha { min-height: 0; aspect-ratio: 3 / 3.4; flex: none; }
+}
+@media (prefers-reduced-motion: reduce) { .cc-eq-acciones > * { animation: none !important; } .cc-form-lugar { transition: none; } }
