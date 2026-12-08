@@ -1625,3 +1625,78 @@ body.gacha-horizontal #p-gacha-fin .ccg-festejo:not(:empty) { height: clamp(56px
   .cc-form-cancha { min-height: 0; aspect-ratio: 3 / 3.4; flex: none; }
 }
 @media (prefers-reduced-motion: reduce) { .cc-eq-acciones > * { animation: none !important; } .cc-form-lugar { transition: none; } }
+
+/* Almas de leyenda (pintarAlmas): color por estrellas (--alma-1 … --alma-7) */
+.e1 { --ca: var(--alma-1); } .e2 { --ca: var(--alma-2); } .e3 { --ca: var(--alma-3); } .e4 { --ca: var(--alma-4); }
+.e5 { --ca: var(--alma-5); } .e6 { --ca: var(--alma-6); } .e7 { --ca: var(--alma-7); }
+.cc-alma-ico { position: relative; flex: none; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; color: #fff;
+  background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--ca) 55%, #fff 15%), color-mix(in srgb, var(--ca) 30%, var(--cc-fondo-1)) 70%);
+  border: 2px solid var(--ca); box-shadow: 0 0 14px color-mix(in srgb, var(--ca) 60%, transparent), inset 0 0 12px color-mix(in srgb, var(--ca) 50%, transparent); }
+.cc-alma-cara { position: absolute; inset: 3px; border-radius: 50%; overflow: hidden; }
+.cc-alma-cara svg { width: 100%; height: 100%; display: block; filter: saturate(.25) brightness(1.25) drop-shadow(0 0 3px var(--ca)); opacity: .9; mix-blend-mode: screen; }
+.cc-alma-cara::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 45%, color-mix(in srgb, var(--ca) 55%, transparent)); }
+.cc-alma-insignia { position: absolute; right: -4px; bottom: -4px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; background: var(--ca); color: #fff; border: 2px solid var(--cc-fondo-1); }
+.cc-alma-ico.e7 { animation: ccg-prisma 4s linear infinite; }
+.cc-alma-estrellas { color: var(--oro); letter-spacing: 1px; font-size: 12px; white-space: nowrap; }
+.cc-alma-estrellas i { font-style: normal; color: var(--cc-bloqueado); }
+.cc-almas-lista { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 8px; }
+.cc-alma { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--r-m); background: linear-gradient(90deg, color-mix(in srgb, var(--ca) 18%, var(--cc-sup-1)), var(--cc-sup-1)); border: 1px solid color-mix(in srgb, var(--ca) 50%, transparent); flex-wrap: wrap; }
+.cc-alma-texto { flex: 1; min-width: 180px; display: flex; flex-direction: column; gap: 1px; }
+.cc-alma-texto > b { font-size: 14px; }
+.cc-alma-texto small { color: var(--texto-3); font-size: 11.5px; }
+.cc-alma-botones { display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
+.cc-alma-botones .btn { min-height: 34px; padding: 0 10px; font-size: 12.5px; }
+.cc-almas-tienda, .cc-almas-coleccion { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 6px; }
+.cc-alma-art, .cc-alma-carta { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; padding: 10px 8px; border-radius: var(--r-m); background: var(--cc-grad-panel); border: 1px solid var(--cc-borde-fuerte); }
+.cc-alma-art b, .cc-alma-carta b { font-size: 13px; }
+.cc-alma-art small, .cc-alma-carta small { font-size: 11px; color: var(--texto-3); }
+.cc-alma-art .btn, .cc-alma-carta .btn { min-height: 34px; padding: 0 10px; font-size: 12.5px; width: 100%; margin-top: auto; }
+.cc-alma-art.evento { border-color: var(--alma-5); box-shadow: 0 0 14px color-mix(in srgb, var(--alma-5) 35%, transparent); }
+.cc-alma-quedan { color: var(--oro) !important; font-weight: 700; }
+.cc-alma-carta:not(.tengo) .cc-alma-ico { filter: grayscale(.85) brightness(.7); }
+.cc-alma-carta.tengo { border-color: color-mix(in srgb, var(--ca) 60%, transparent); }
+.cc-alma-tengo { font-weight: 800; color: var(--ca) !important; }
+.cc-alma-evento { margin-top: 8px; padding: 10px; border-color: var(--alma-5); background: linear-gradient(120deg, color-mix(in srgb, var(--alma-5) 20%, var(--cc-sup-1)), var(--cc-sup-1)); }
+.cc-alma-evento-cabeza { display: flex; gap: 10px; align-items: center; }
+.cc-alma-evento-cabeza > i { font-size: 26px; color: var(--alma-5); }
+.cc-alma-evento-cabeza span { display: flex; flex-direction: column; }
+.cc-alma-evento-cabeza small { color: var(--cc-texto-2); font-size: 12px; }
+@media (prefers-reduced-motion: reduce) { .cc-alma-ico.e7 { animation: none; } }
+body.gacha-horizontal .cc-eq-acciones .gacha-lista-simple { grid-template-columns: minmax(0, 1fr); }
+
+/* Equipo → Almas: 4 medallones redondos (alma puesta o «+») y el cuadro de diálogo de cada espacio */
+.cc-alma-medallas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 6px; }
+.cc-alma-medalla { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; padding: 4px 2px; text-align: center; color: inherit; font: inherit; background: none; border: 0; cursor: pointer; border-radius: var(--r-m); }
+.cc-alma-medalla:focus-visible { outline: 2px solid var(--cc-seleccion); outline-offset: 2px; }
+.cc-alma-aro { position: relative; width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center; padding: 5px;
+  background: conic-gradient(from 200deg, color-mix(in srgb, var(--ca, var(--cc-borde-fuerte)) 90%, #fff 10%), color-mix(in srgb, var(--ca, var(--cc-borde-fuerte)) 40%, var(--cc-fondo-1)), color-mix(in srgb, var(--ca, var(--cc-borde-fuerte)) 90%, #fff 10%));
+  box-shadow: 0 0 16px color-mix(in srgb, var(--ca, transparent) 55%, transparent); transition: transform var(--dur-r, .15s); }
+.cc-alma-medalla:hover .cc-alma-aro { transform: scale(1.05); }
+.cc-alma-aro .cc-alma-ico { width: 100%; height: 100%; }
+.cc-alma-aro .cc-alma-insignia { display: none; }
+.cc-alma-nv { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); font-weight: 800; font-size: 15px; color: #fff; text-shadow: 0 1px 2px #000, 0 0 6px #000; }
+.cc-alma-aro .gh-punto { position: absolute; top: 2px; right: 2px; }
+.cc-alma-medalla.libre .cc-alma-aro { background: var(--cc-sup-velo); border: 2px dashed var(--cc-borde-fuerte); box-shadow: none; font-size: 24px; color: var(--cc-azul-claro); }
+.cc-alma-medalla.libre:hover .cc-alma-aro { border-color: var(--cc-azul-claro); }
+.cc-alma-medalla b { font-size: 12.5px; line-height: 1.15; }
+.cc-alma-medalla small { font-size: 10.5px; color: var(--texto-3); line-height: 1.25; }
+.cc-alma-medalla .cc-alma-estrellas { font-size: 10px; letter-spacing: 0; }
+.cc-alma-dlg-fondo { position: fixed; inset: 0; z-index: 50; background: rgba(2, 6, 23, .72); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); display: grid; place-items: center; padding: 12px; }
+.cc-alma-dlg { width: min(460px, 100%); max-height: calc(100dvh - 24px); overflow-y: auto; display: grid; gap: 10px; padding: 14px; background: var(--cc-grad-panel); border: 1px solid var(--cc-borde-fuerte); border-radius: var(--r-l); box-shadow: var(--cc-luz-borde), var(--sombra-3); animation: cc-abrir var(--dur-m) var(--curva-rebote); }
+.cc-alma-dlg header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cc-alma-dlg h3 { margin: 0; font-family: var(--t-titulo); font-style: italic; text-transform: uppercase; font-size: var(--fs-l, 16px); }
+.cc-alma-dlg h4 { margin: 2px 0 0; font-size: 12px; text-transform: uppercase; color: var(--cc-texto-2); }
+.cc-alma-dlg-cerrar { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--cc-borde-fuerte); background: var(--cc-sup-velo); color: inherit; cursor: pointer; }
+.cc-alma-dlg-cabeza { display: flex; gap: 12px; align-items: center; padding: 10px; border-radius: var(--r-m); background: linear-gradient(120deg, color-mix(in srgb, var(--ca) 22%, var(--cc-sup-1)), var(--cc-sup-1)); border: 1px solid color-mix(in srgb, var(--ca) 55%, transparent); }
+.cc-alma-dlg-cabeza .cc-alma-ico { width: 72px; height: 72px; }
+.cc-alma-dlg-cabeza span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cc-alma-dlg-cabeza small { font-size: 11.5px; color: var(--cc-texto-2); }
+.cc-alma-dlg-botones { display: grid; gap: 6px; }
+.cc-alma-opcion { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; padding: 8px 6px; border-radius: var(--r-m); color: inherit; font: inherit; min-width: 0;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ca, var(--cc-bloqueado)) 20%, var(--cc-sup-1)), var(--cc-sup-1)); border: 1px solid color-mix(in srgb, var(--ca, var(--cc-borde-fuerte)) 55%, transparent); }
+.cc-alma-opcion b { font-size: 12.5px; line-height: 1.15; }
+.cc-alma-opcion small { font-size: 10.5px; color: var(--texto-3); line-height: 1.25; }
+.cc-alma-opcion:hover { border-color: var(--cc-azul-claro); }
+@media (prefers-reduced-motion: reduce) { .cc-alma-dlg { animation: none; } .cc-alma-aro { transition: none; } }
+.cc-alma-elegir { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; }
+.cc-alma-opcion { cursor: pointer; }

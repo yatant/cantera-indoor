@@ -17,7 +17,7 @@ export const TOPE_REGALO = {
 
 /** Nombre en español de cada recurso (para el panel y el aviso del regalo). */
 export const NOMBRE_REGALO = {
-    monedas: 'Monedas', diamantes: 'Diamantes', materialAscenso: 'Material de ascenso', materialPotencial: 'Material de potencial',
+    monedas: 'Monedas', diamantes: 'Diamantes', materialAscenso: 'Material de ascenso', materialPotencial: 'Esencia de potencial',
     libroHabilidad: 'Libros de habilidad', medallasTorre: 'Medallas de torre', fichasEvento: 'Fichas de evento',
     puntosArena: 'Puntos de arena', monedasClub: 'Monedas de club', tokensGuerra: 'Tokens de guerra',
     fragmentosGlobales: 'Fragmentos globales', diamantesArtefacto: 'Diamantes de artefacto',

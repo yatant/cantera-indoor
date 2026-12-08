@@ -1,6 +1,7 @@
 // Juego gacha de la Copa Cantera: reglas (public/js/juego/gacha/reglas.js), catálogo y el Worker de
 // Cloudflare (gacha-worker/src/manejador.js) con el repositorio en memoria.
 import { test } from 'node:test';
+import { agregarAlma, equiparAlmaLeyenda } from '../public/js/juego/gacha/almas.js';
 import assert from 'node:assert/strict';
 import {
     CATEGORIAS, nivelMaximoDe, XP_CUENTA, nivelCuentaDeXp, avanceCuenta, xpParaSubir, sumarXpJugador, factorStats,
@@ -514,11 +515,11 @@ test('partido normal (torneo): sin gacha no hay energía, estados ni furia', () 
 
 import {
     desbloqueado, textoCandado, nivelMaximoJugador, motivoEstrella, subirEstrella, motivoAscenso, ascender, costoEntrenar,
-    motivoHabilidad, mejorarHabilidad, motivoPuerta, abrirPuerta, kitJugador, quimica, COSTO_ESTRELLA,
+    motivoHabilidad, mejorarHabilidad, motivoPotencial, usarPotencial, puntosPuerta, puntosPotencialTotal, bonoPuntosPotencial, esenciaPiso, factorRango, costoHabilidad, kitJugador, quimica, COSTO_ESTRELLA,
 } from '../public/js/juego/gacha/progreso.js';
 import {
     sortearSobre, agruparCartas, SOBRES, jugadorDeCarta, aplicarSobre, GARANTIA_LEYENDA, TIENDAS, articulosDe, motivoCompra, comprar, tiendaAbierta,
-    estadoMision, probabilidadesSobre, candadoTienda, motivoArma, mejorarArma, equiparAlma, espaciosAlma, bonosEquipamiento, pisoTorre, MISIONES, avanzarMisiones,
+    estadoMision, probabilidadesSobre, candadoTienda, motivoArma, mejorarArma, bonosEquipamiento, pisoTorre, MISIONES, avanzarMisiones,
     cobrarMision, ganar, TOPE_MONEDAS_DIA, eventoDe, fichasPartido, articulosMercado,
 } from '../public/js/juego/gacha/economia.js';
 import { normalizarUsuario, REGALO_INICIO } from '../public/js/juego/gacha/reglas.js';
@@ -569,13 +570,34 @@ test('habilidades y potencial: candado, costo y efecto en el kit', () => {
     assert.equal(u.jugadores.a.habilidades[0], 2);
     assert.equal(u.recursos.libroHabilidad, 4);
     assert.match(motivoHabilidad(enNivel(4), 'a', 0), /nivel 5/);
-    assert.match(motivoPuerta(u, 'a'), /nivel 15/);
-    let v = enNivel(15, { recursos: { ...conEquipo().recursos, monedas: 10000, materialPotencial: 10 } });
-    v = con(v, 'a', { categoria: 'A' });
-    assert.equal(motivoPuerta(v, 'a'), '');
-    v = abrirPuerta(v, 'a');
+    assert.match(motivoPotencial(u, 'a'), /nivel 15/);
+    // Potencial: 7 puertas con esencia de la torre; la 1.ª pide 100 en C y cada una 20 % más
+    let v = enNivel(15, { recursos: { ...conEquipo().recursos, monedas: 0, materialPotencial: 150 } });
+    assert.equal(puntosPuerta(1, 'C'), 100);
+    assert.equal(puntosPuerta(2, 'C'), 120);
+    assert.equal(motivoPotencial(v, 'a'), '', 'no pide monedas');
+    v = usarPotencial(v, 'a', 150);
     assert.equal(v.jugadores.a.potencial, 1);
+    assert.equal(v.jugadores.a.potencialPuntos, 50);
+    assert.equal(v.recursos.materialPotencial, 0);
+    assert.match(motivoPotencial(v, 'a'), /torre/);
     assert.ok(kitJugador(v.jugadores.a, 15).jugadas[0] > kitJugador(u.jugadores.b, 15).jugadas[0]);
+    assert.ok(bonoPuntosPotencial(v.jugadores.a) > 0, 'cada esencia sube estadísticas');
+    // la 6.ª y 7.ª piden nivel 40; un SSS llena las 7 con ~10,000 y un C con ~1,300
+    let w = usarPotencial(enNivel(15, { recursos: { ...conEquipo().recursos, materialPotencial: 999999 } }), 'a', 999999);
+    assert.equal(w.jugadores.a.potencial, 5);
+    w = usarPotencial(enNivel(40, { recursos: { ...conEquipo().recursos, materialPotencial: 999999 } }), 'a', 999999);
+    assert.equal(w.jugadores.a.potencial, 7);
+    assert.equal(w.recursos.materialPotencial, 999999 - puntosPotencialTotal('C'));
+    assert.ok(Math.abs(bonoPuntosPotencial(w.jugadores.a) - 0.2) < 1e-9);
+    assert.ok(puntosPotencialTotal('SSS') >= 9500 && puntosPotencialTotal('SSS') <= 10500);
+    assert.ok(puntosPotencialTotal('C') < 1400);
+    // la torre da unos 33 por piso: 10 pisos al día ≈ 10,000 al mes
+    assert.ok(esenciaPiso(1) * 10 * 30 >= 9000);
+    // un rango alto pide más para todo
+    assert.ok(factorRango('SSS') > factorRango('SR') && factorRango('SR') > factorRango('C'));
+    assert.ok(costoHabilidad(3, 'SSS').monedas > costoHabilidad(3, 'C').monedas);
+    assert.ok(costoEntrenar(10, null, 'SS') > costoEntrenar(10));
 });
 
 test('química: formación, estilos y vínculos se abren por nivel', () => {
@@ -633,15 +655,13 @@ test('botín, almas y equipamiento: candados y bonos al partido', () => {
     u = mejorarArma(u, 'a');
     assert.equal(u.jugadores.a.arma.nivel, 1);
     assert.ok(bonosEquipamiento(u, 'a').mult.tiro > 0);
-    assert.equal(espaciosAlma('C'), 0);
-    assert.equal(espaciosAlma('SP'), 3);
-    let v = enNivel(18, { inventario: { almas: { alma_critico: 1 }, equipo: {}, fragmentos: {} } });
-    v = con(v, 'a', { categoria: 'S' });
-    v = equiparAlma(v, 'a', 0, 'alma_critico');
-    assert.equal(v.jugadores.a.almas[0], 'alma_critico');
-    assert.equal(v.inventario.almas.alma_critico, 0);
+    // Almas de leyenda (almas.js): 4 espacios por jugador y suman al partido
+    let v = agregarAlma(enNivel(18), 'pele', 1, 1);
+    v = equiparAlmaLeyenda(v, 'a', 0, 'pele:1');
+    assert.equal(v.jugadores.a.almas[0], 'pele:1');
     assert.ok(bonosEquipamiento(v, 'a').combate.critico > 0);
-    assert.equal(equiparAlma(v, 'b', 0, 'alma_critico'), v);   // ya no quedan
+    assert.ok(bonosEquipamiento(v, 'a').mult.tiro > 0);
+    assert.equal(equiparAlmaLeyenda(v, 'b', 0, 'pele:1'), v);   // ya la lleva otro
 });
 
 test('torre, misiones, eventos y tope de monedas', () => {

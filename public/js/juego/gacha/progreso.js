@@ -2,7 +2,7 @@
 // Química y Tablero del Excel).
 // - Candados por nivel de cuenta: qué mecánicas, modos y tiendas se pueden usar (no se guarda: sale del nivel).
 // - Estrellas con fragmentos (1★ a 7★), nivel máximo por estrellas y categoría, ascensos C → SP, entrenar
-//   con monedas, mejorar habilidades (1 a 10), potencial de 6 puertas y química (formación, estilos, vínculos).
+//   con monedas, mejorar habilidades (1 a 10), potencial de 7 puertas (esencia de la torre) y química (formación, estilos, vínculos).
 // - Lo que todo eso suma a las estadísticas del partido (multiplicadores y kit).
 // Lógica pura, compartida con el Worker (validación). Pruebas en scripts/gacha.test.mjs.
 
@@ -116,6 +116,38 @@ export function nivelMaximoJugador(j) {
     return Math.min(NIVEL_CATEGORIA[j?.categoria] || 20, e === 7 ? 110 : NIVEL_POR_ESTRELLAS[e]);
 }
 
+// ---------------------------------------------------------------- Niveles 100 → 200 con diamantes
+
+/**
+ * Del nivel 100 al 200 ya no se sube con XP ni monedas: cada nivel se compra con diamantes. Se abre cuando el
+ * jugador llega a su tope normal y ese tope es 100 o más (SS, SSS y MVP SS/SSS con sus estrellas).
+ */
+export const NIVEL_DIAMANTE = { desde: 100, hasta: 200 };
+/** Tope absoluto del jugador: el normal, o 200 si su tope normal llega a 100. */
+export const nivelTopeTotal = (j) => (nivelMaximoJugador(j) >= NIVEL_DIAMANTE.desde ? NIVEL_DIAMANTE.hasta : nivelMaximoJugador(j));
+/** Diamantes para pasar del nivel `n` al siguiente: 500 en el 100 y cada nivel 3.5 % más (unos 15,000 en el 199). */
+export const costoNivelDiamante = (n) => Math.round((500 * 1.035 ** Math.max(0, n - NIVEL_DIAMANTE.desde)) / 10) * 10;
+/**
+ * Lo que suman al factor de estadísticas los niveles arriba del 100, además del 1 % de siempre: el nivel 101 da
+ * +0.02 %, el 150 +1 % y el 200 +2 % extra (cada nivel rinde más que el anterior; en el 200 el extra total es +101 %).
+ */
+export const bonoNivelAlto = (nivel) => { const k = Math.max(0, Math.min(NIVEL_DIAMANTE.hasta - NIVEL_DIAMANTE.desde, nivel - NIVEL_DIAMANTE.desde)); return 0.0002 * k * (k + 1) / 2; };
+export function motivoNivelDiamante(u, id) {
+    const j = u.jugadores?.[id];
+    if (!j) return 'Jugador inválido';
+    const normal = nivelMaximoJugador(j);
+    if (normal < NIVEL_DIAMANTE.desde) return `Con diamantes se sube desde el nivel ${NIVEL_DIAMANTE.desde} (SS o SSS)`;
+    if (j.nivel < normal) return `Primero llega a su nivel ${normal} entrenando`;
+    if (j.nivel >= NIVEL_DIAMANTE.hasta) return `Llegó al nivel ${NIVEL_DIAMANTE.hasta}: el máximo`;
+    if ((u.recursos?.diamantes || 0) < costoNivelDiamante(j.nivel)) return 'Faltan diamantes';
+    return '';
+}
+export function subirNivelDiamante(u, id) {
+    if (motivoNivelDiamante(u, id)) return u;
+    const j = u.jugadores[id];
+    return { ...u, recursos: { ...u.recursos, diamantes: u.recursos.diamantes - costoNivelDiamante(j.nivel) }, jugadores: { ...u.jugadores, [id]: { ...j, nivel: j.nivel + 1, xp: 0 } } };
+}
+
 /** ¿Puede subir de estrella? Regresa '' si sí o el motivo. */
 export function motivoEstrella(j, nivelCuenta) {
     if (!desbloqueado(nivelCuenta, 'estrellas')) return textoCandado('estrellas');
@@ -199,23 +231,24 @@ export function usarGlobales(u, id, n) {
 
 // ---------------------------------------------------------------- Entrenar (monedas → un nivel)
 
-export const costoEntrenar = (nivel, mvp = null) => (100 + 40 * nivel) * (MVP[mvp]?.costoEntrenar || 1);
+/** Monedas para entrenar +1 nivel; un rango más alto pide más (FACTOR_RANGO) y un MVP, su multiplicador. */
+export const costoEntrenar = (nivel, mvp = null, categoria = 'C') => Math.round((100 + 40 * nivel) * (MVP[mvp]?.costoEntrenar || 1) * (mvp ? 1 : factorRango(categoria)));
 
 // ---------------------------------------------------------------- Habilidades (1 a 10)
 
-/** Mejorar la habilidad k (0..2 jugadas, 3 súper) de nivel n a n+1: libros = n, monedas = 500 × n. */
-export const costoHabilidad = (n) => ({ libros: n, monedas: 500 * n });
+/** Mejorar la habilidad k (0..2 jugadas, 3 súper) de nivel n a n+1: libros = n y monedas = 500 × n, por el rango. */
+export const costoHabilidad = (n, categoria = 'C') => ({ libros: Math.ceil(n * Math.sqrt(factorRango(categoria))), monedas: Math.round(500 * n * factorRango(categoria)) });
 export function motivoHabilidad(u, id, k) {
     if (!desbloqueado(u.nivelCuenta, 'habilidades')) return textoCandado('habilidades');
     const n = u.jugadores[id].habilidades[k];
     if (n >= 10) return 'Nivel máximo';
-    const c = costoHabilidad(n);
+    const c = costoHabilidad(n, u.jugadores[id].categoria);
     if ((u.recursos.libroHabilidad || 0) < c.libros) return 'Faltan libros de habilidad';
     if ((u.recursos.monedas || 0) < c.monedas) return 'Faltan monedas';
     return '';
 }
 export function mejorarHabilidad(u, id, k) {
-    const j = u.jugadores[id], n = j.habilidades[k], c = costoHabilidad(n);
+    const j = u.jugadores[id], n = j.habilidades[k], c = costoHabilidad(n, j.categoria);
     const habilidades = j.habilidades.slice(); habilidades[k] = n + 1;
     return {
         ...u,
@@ -224,37 +257,65 @@ export function mejorarHabilidad(u, id, k) {
     };
 }
 
-// ---------------------------------------------------------------- Potencial (6 puertas)
+// ---------------------------------------------------------------- Potencial (7 puertas con esencia de la torre)
 
-/** Puertas que permite cada categoría (A abre la 1ª, SSR la 4ª y 5ª, SP la 6ª). */
-export const PUERTAS_CATEGORIA = { C: 0, B: 0, A: 1, S: 2, SR: 3, SSR: 5, UR: 5, SP: 6, SS: 6, SSS: 6 };
-/** Costo de abrir la puerta n (1..6). */
-export const COSTO_PUERTA = [null,
-    { material: 5, monedas: 3000 }, { material: 10, monedas: 6000 }, { material: 15, monedas: 10000 },
-    { material: 25, monedas: 15000 }, { material: 40, monedas: 25000 }, { material: 60, monedas: 50000 }];
-/** Qué da cada puerta. */
+/**
+ * El potencial ya no se abre con monedas: se llena con **esencia de potencial** (recurso `materialPotencial`), que
+ * sale de la torre. Cada esencia es un punto: la puerta 1 pide 100 puntos en C, cada puerta un 20 % más que la
+ * anterior y todo se multiplica por el rango del jugador (FACTOR_RANGO): un C llena las 7 con ~1,290 y un SSS con
+ * ~10,000. Cada punto sube un poco sus estadísticas (hasta +20 % con todo lleno) y cada puerta da su premio.
+ */
+export const PUERTAS_MAX = 7;
+/** Cuánto más pide un jugador según su rango (también encarece entrenar y habilidades). */
+export const FACTOR_RANGO = { C: 1, B: 1.25, A: 1.5, S: 1.9, SR: 2.4, SSR: 3, UR: 3.8, SP: 4.8, SS: 6.1, SSS: 7.75 };
+export const factorRango = (categoria) => FACTOR_RANGO[categoria] || 1;
+/** Puntos que pide la puerta n (1..7) para un jugador de esa categoría. */
+export const puntosPuerta = (n, categoria) => Math.round(100 * 1.2 ** (n - 1) * factorRango(categoria));
+/** Puntos de las 7 puertas juntas. */
+export const puntosPotencialTotal = (categoria) => Array.from({ length: PUERTAS_MAX }, (_, k) => puntosPuerta(k + 1, categoria)).reduce((a, b) => a + b, 0);
+/** Puntos metidos hasta ahora (puertas abiertas + lo que lleva en la siguiente). */
+export function puntosPotencial(j) {
+    let t = j.potencialPuntos || 0;
+    for (let n = 1; n <= Math.min(PUERTAS_MAX, j.potencial || 0); n++) t += puntosPuerta(n, j.categoria);
+    return t;
+}
+/** Lo que suben sus estadísticas los puntos de potencial: proporcional, hasta +20 % con las 7 llenas. */
+export const BONO_POTENCIAL_MAX = 0.2;
+export const bonoPuntosPotencial = (j) => BONO_POTENCIAL_MAX * Math.min(1, puntosPotencial(j) / puntosPotencialTotal(j.categoria));
+/** Qué da cada puerta al abrirse. */
 export const PUERTAS = [null,
-    'Jugada 1 +10 %', 'Jugada 2 +10 %', 'Jugada 3 +10 %', 'Estadísticas +5 %', 'Estadísticas +5 %', 'Sexta puerta: el súper cambia por completo (+50 %)'];
+    'Jugada 1 +10 %', 'Jugada 2 +10 %', 'Jugada 3 +10 %', 'Estadísticas +5 %', 'Estadísticas +5 %', 'Sexta puerta: el súper cambia por completo (+50 %)', 'Séptima puerta: estadísticas +10 %'];
 
-export function motivoPuerta(u, id) {
+export function motivoPotencial(u, id, cuanto = 1) {
     const j = u.jugadores[id], n = (j.potencial || 0) + 1;
     if (!desbloqueado(u.nivelCuenta, 'potencial')) return textoCandado('potencial');
-    if (n > 6) return 'Todas las puertas abiertas';
-    if (n > PUERTAS_CATEGORIA[j.categoria]) return `Su categoría no permite la puerta ${n}`;
-    if (n === 6 && !desbloqueado(u.nivelCuenta, 'seisPuertas')) return textoCandado('seisPuertas');
-    const c = COSTO_PUERTA[n];
-    if ((u.recursos.materialPotencial || 0) < c.material) return 'Falta material de potencial';
-    if ((u.recursos.monedas || 0) < c.monedas) return 'Faltan monedas';
+    if (n > PUERTAS_MAX) return 'Las 7 puertas están abiertas';
+    if (n >= 6 && !desbloqueado(u.nivelCuenta, 'seisPuertas')) return textoCandado('seisPuertas');
+    if ((u.recursos.materialPotencial || 0) < Math.max(1, cuanto)) return 'Falta esencia de potencial (sale en la torre)';
     return '';
 }
-export function abrirPuerta(u, id) {
-    const j = u.jugadores[id], n = (j.potencial || 0) + 1, c = COSTO_PUERTA[n];
+/**
+ * Mete `cuanto` esencias de potencial (o las que alcancen, sin pasar de la última puerta que se puede abrir):
+ * cada una es un punto y al llenar una puerta se abre y lo que sobra pasa a la siguiente.
+ */
+export function usarPotencial(u, id, cuanto = 1) {
+    if (motivoPotencial(u, id, 1)) return u;
+    const j = u.jugadores[id];
+    const tope = desbloqueado(u.nivelCuenta, 'seisPuertas') ? PUERTAS_MAX : 5;
+    let puertas = j.potencial || 0, puntos = (j.potencialPuntos || 0), quedan = Math.min(Math.max(1, Math.floor(cuanto)), u.recursos.materialPotencial || 0), usadas = 0;
+    while (quedan > 0 && puertas < tope) {
+        const falta = puntosPuerta(puertas + 1, j.categoria) - puntos, mete = Math.min(falta, quedan);
+        puntos += mete; quedan -= mete; usadas += mete;
+        if (puntos >= puntosPuerta(puertas + 1, j.categoria)) { puertas++; puntos = 0; }
+    }
     return {
         ...u,
-        recursos: { ...u.recursos, materialPotencial: u.recursos.materialPotencial - c.material, monedas: u.recursos.monedas - c.monedas },
-        jugadores: { ...u.jugadores, [id]: { ...j, potencial: n } },
+        recursos: { ...u.recursos, materialPotencial: u.recursos.materialPotencial - usadas },
+        jugadores: { ...u.jugadores, [id]: { ...j, potencial: puertas, potencialPuntos: puntos } },
     };
 }
+/** Esencia de potencial que da ganar el piso p de la torre: unos 33 por piso (10 pisos al día ≈ 10,000 al mes). */
+export const esenciaPiso = (piso) => 30 + Math.floor(Math.max(1, piso) / 20);
 
 /**
  * Kit del jugador en el partido: factor de efecto de cada jugada y del súper (+5 % por nivel de habilidad,

@@ -12,7 +12,7 @@ import { armarCatalogo, mejorPortero, ESTILOS, TALENTOS } from './catalogo.js';
 import { desbloqueado, textoCandado, quimica, nivelMaximoJugador, estrellasHtml } from './progreso.js';
 import {
     bonosEquipamiento, avanzarMisiones, eventoDe, fichasPartido, pisoTorre, ganar, darFragmentos, jugadorDelEvento,
-    azarDe, ALMAS, MISIONES, misionCumplida, misionCobrada, lesionar, lesionActiva,
+    azarDe, MISIONES, misionCumplida, misionCobrada, lesionar, lesionActiva,
 } from './economia.js';
 import { crearSecciones } from './secciones.js';
 import { LESION } from './combate.js';
@@ -26,6 +26,7 @@ import { pintarEnergiaEn, verDiamantes } from './barra.js';
 import { historiaGanada, HISTORIA, estrellasDe } from './historia.js';
 import { ayudaPendiente, usarAyuda } from './social.js';
 import { ordenarConPortero, mediaEquipo } from '../estadisticas.js';
+import { ALMAS_LEYENDA } from './almas.js';
 import { textoRegalo, regaloDiarioPendiente, cobrarRegaloDiario, REGALO_DIARIO } from './regalos.js';
 import { ENERGIA_JUEGO, energiaJuego, motivoEnergia, gastarEnergia, motivoCompraEnergia, comprarEnergia } from './energia.js';
 
@@ -321,6 +322,7 @@ export function crearGacha(ctx) {
         { id: 'club', icono: 'fa-shield-heart', nombre: 'Club', clave: 'club', zona: 'lado' },
         { id: 'equipo', icono: 'fa-people-group', nombre: 'Equipo', clave: null, zona: 'dock' },
         { id: 'formacion', icono: 'fa-chess-board', nombre: 'Formación', clave: null, zona: 'dock' },
+        { id: 'almas', icono: 'fa-ghost', nombre: 'Almas', clave: 'almas', zona: 'dock' },
         { id: 'sobres', icono: 'fa-envelope-open-text', nombre: 'Sobres', clave: 'sobres', zona: 'dock' },
         { id: 'tiendas', icono: 'fa-store', nombre: 'Tiendas', clave: null, zona: 'dock' },
         { id: 'misiones', icono: 'fa-list-check', nombre: 'Misiones', clave: 'misiones', zona: 'dock' },
@@ -498,7 +500,7 @@ export function crearGacha(ctx) {
     }
 
     function textoPremio(dado) {
-        return Object.entries(dado).map(([k, v]) => k === 'alma' ? v.map(a => ALMAS[a]?.nombre).join(', ') : `+${fmt(v)} ${secciones.NOMBRE_RECURSO[k]?.[1] || k}`).join(' · ');
+        return Object.entries(dado).map(([k, v]) => k === 'alma' ? v.map(a => `${ALMAS_LEYENDA[a]?.nombre || 'Alma'} ★1`).join(', ') : `+${fmt(v)} ${secciones.NOMBRE_RECURSO[k]?.[1] || k}`).join(' · ');
     }
 
     async function pintarNube() {
