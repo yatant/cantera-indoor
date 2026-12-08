@@ -20,16 +20,23 @@ export function papelesFormacion(formacion) {
 
 /**
  * Dónde se pinta cada titular en la cancha vertical (tu portería abajo), en % del ancho y del alto.
- * El portero va fijo abajo; los de campo (y de 0.17 a 0.6 en cancha.js) se estiran del 68 % al 14 %
- * para que no se encimen los avatares.
+ * Por filas, para que no se amontonen: el portero abajo y cada fila de la formación a la misma altura,
+ * repartida a lo ancho (1 al centro, 2 al 25 y 75 %, 3 al 16, 50 y 84 %). Dentro de la fila se respeta
+ * el orden izquierda-derecha de cancha.js, así cada lugar sigue siendo el mismo del motor.
  */
+export const ALTURAS_FILAS = { 2: [62, 24], 3: [64, 39, 14] };
+const PASO_FILA = { 1: 0, 2: 50, 3: 34 };
 export function lugaresFormacion(formacion) {
-    const lugares = FORMACIONES[formacion] || FORMACIONES['2-1-2'];
-    const redondo = (v) => Math.round(v * 10) / 10;
-    return lugares.map(({ x, y }, i) => ({
-        left: redondo(x * 100),
-        top: i === 0 ? 89 : redondo(Math.min(70, Math.max(14, 68 - (y - 0.17) / 0.43 * 54))),
-    }));
+    const f = LISTA_FORMACIONES.includes(formacion) ? formacion : '2-1-2';
+    const lugares = FORMACIONES[f], filas = f.split('-').map(Number), alturas = ALTURAS_FILAS[filas.length];
+    const res = [{ left: 50, top: 89 }];
+    let i = 1;
+    filas.forEach((n, r) => {
+        const fila = Array.from({ length: n }, (_, k) => i + k).sort((a, b) => lugares[a].x - lugares[b].x);
+        fila.forEach((lugar, k) => { res[lugar] = { left: Math.round(50 + (k - (n - 1) / 2) * (PASO_FILA[n] ?? 30)), top: alturas[r] }; });
+        i += n;
+    });
+    return res;
 }
 
 /**

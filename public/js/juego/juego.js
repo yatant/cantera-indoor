@@ -10,6 +10,7 @@ import {
 import { crearGacha } from './gacha/pantallas.js';
 import { destinoAlRecargar, leerPantalla, guardarPantalla } from './recargar.js';
 import { iniciarPartidoTurnos } from './gacha/vistaTurnos.js';
+import { morfar } from './reactivo.js';
 import { crearPartido } from './motor.js';
 import { simularTiempoReal, simularPenales, simularTurnos, ESPERA_SIMULACION } from './simulacion.js';
 import {
@@ -466,9 +467,9 @@ function nivelCarta(j) {
 
 function pintarSeleccion() {
     const lista = ordenados();
-    $('lista-jugadores').innerHTML = lista.length
+    morfar($('lista-jugadores'), lista.length
         ? lista.map(carta).join('')
-        : '<p class="vacio">Ningún jugador con ese nombre.</p>';
+        : '<p class="vacio">Ningún jugador con ese nombre.</p>');
     pintarElegidos();
 }
 
@@ -478,10 +479,10 @@ function pintarElegidos() {
     if (!estado.seleccion.includes(estado.porteroId)) estado.porteroId = null;
     const elegidos = estado.seleccion.map(id => estado.jugadores.find(j => j.id === id));
     if (!estado.porteroId && elegidos.length) estado.porteroId = ordenarConPortero(elegidos)[0].id;
-    $('elegidos').innerHTML = elegidos.length
+    morfar($('elegidos'), elegidos.length
         ? elegidos.map(j => `<span class="elegido ${j.id === estado.porteroId ? 'es-portero' : ''}">${esc(corto(j.nombre))}
             <button class="portero" data-portero="${esc(j.id)}" aria-label="Poner de portero a ${esc(j.nombre)}" title="Portero"><i class="fa-solid fa-hand"></i></button></span>`).join('')
-        : '<p class="nota">Toca las cartas para armar tu equipo.</p>';
+        : '<p class="nota">Toca las cartas para armar tu equipo.</p>');
     $('btn-empezar').disabled = n !== POR_EQUIPO;
 }
 
@@ -668,8 +669,8 @@ function pintarCanchas() {
     const c = canchaPartido();
     $('canchas-gacha').hidden = !c;
     if (!c) return;
-    $('canchas').innerHTML = Object.values(CANCHAS).map(k =>
-        `<button class="chip cancha-${k.id} ${k.id === c.id ? 'on' : ''}" data-cancha="${k.id}" title="${k.detalle}"><i class="fa-solid fa-square"></i> ${k.nombre} <small>${k.detalle}</small></button>`).join('');
+    morfar($('canchas'), Object.values(CANCHAS).map(k =>
+        `<button class="chip cancha-${k.id} ${k.id === c.id ? 'on' : ''}" data-cancha="${k.id}" title="${k.detalle}"><i class="fa-solid fa-square"></i> ${k.nombre} <small>${k.detalle}</small></button>`).join(''));
     const t = estado.torneo;
     $('cancha-nota').textContent = c.jugadores === 7
         ? `Juegan 7: ${t.gacha.septimo ? `${t.gacha.septimo.nombre} (de tu banca)` : 'un refuerzo (no tienes banca)'} entra con tu equipo; formación 2-2-2.`
@@ -687,8 +688,8 @@ $('canchas').addEventListener('click', (e) => {
 /** Chips para elegir la formación de tu equipo (se recuerda en el teléfono). */
 function pintarFormaciones(deRival) {
     estado.formacion = estado.formacion || leerLocal('copaCanteraFormacion') || '2-1-2';
-    $('formaciones').innerHTML = Object.keys(FORMACIONES).map(f =>
-        `<button class="chip ${f === estado.formacion ? 'on' : ''}" data-formacion="${f}">${f} <small>${NOMBRES_FORMACION[f]}</small></button>`).join('');
+    morfar($('formaciones'), Object.keys(FORMACIONES).map(f =>
+        `<button class="chip ${f === estado.formacion ? 'on' : ''}" data-formacion="${f}">${f} <small>${NOMBRES_FORMACION[f]}</small></button>`).join(''));
     $('formacion-rival').textContent = deRival ? `El rival juega ${deRival} (${NOMBRES_FORMACION[deRival]})` : '';
 }
 $('formaciones').addEventListener('click', (e) => {

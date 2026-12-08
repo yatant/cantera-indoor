@@ -24,6 +24,18 @@ test('las formaciones de la sección son las válidas del gacha y cada una da 6 
     assert.deepEqual(lugaresFormacion('9-9-9'), lugaresFormacion('2-1-2'), 'una desconocida usa la 2-1-2');
 });
 
+test('los titulares no se amontonan: cada fila a su altura y separados a lo ancho', () => {
+    for (const f of LISTA_FORMACIONES) {
+        const l = lugaresFormacion(f), papeles = papelesFormacion(f);
+        for (let a = 0; a < l.length; a++) for (let b = a + 1; b < l.length; b++) {
+            const misma = l[a].top === l[b].top;
+            assert.ok(misma ? Math.abs(l[a].left - l[b].left) >= 30 : Math.abs(l[a].top - l[b].top) >= 20, `${f}: lugares ${a} y ${b} muy juntos`);
+            if (papeles[a] === papeles[b]) assert.equal(l[a].top, l[b].top, `${f}: la misma fila va a la misma altura`);
+        }
+    }
+    assert.deepEqual(lugaresFormacion('3-1-1').slice(1, 4).map(p => p.left), [16, 84, 50], 'en la fila se respeta izquierda-derecha del motor');
+});
+
 test('el papel de cada lugar sale de las filas de la formación', () => {
     assert.deepEqual(papelesFormacion('2-1-2'), ['portero', 'defensa', 'defensa', 'medio', 'delantero', 'delantero']);
     assert.deepEqual(papelesFormacion('1-2-2'), ['portero', 'defensa', 'medio', 'medio', 'delantero', 'delantero']);

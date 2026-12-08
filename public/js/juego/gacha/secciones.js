@@ -22,7 +22,7 @@ import { SUPER } from '../superpoderes.js';
 import { iconoRecurso, contar, lluvia, revelarSobre, sobreArte, particulasHtml, estallido, cofre } from './visual.js';
 import { marcoDe, tieneHolo, posicionDe, NOMBRE_POSICION, etiquetasTienda, segmentosProbabilidad, medidorGarantia, direccionSeccion } from './efectos.js';
 import { bustoJugador, bustoPorDefecto } from './avatar.js';
-import { morfar } from './morfar.js';
+import { morfar } from '../reactivo.js';
 import { chipCuenta, pildoraEnergia, pintarEnergiaEn, verDiamantes } from './barra.js';
 import { MVP, PODERES_MVP, mvpActivo, fragmentosParaReclutar } from './mvp.js';
 import {

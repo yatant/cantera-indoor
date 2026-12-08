@@ -9,6 +9,7 @@ import {
 } from './subasta.js';
 import { bustoJugador } from './avatar.js';
 import { iconoRecurso, revelarSobre, sobreArte, esqueletoFilas } from './visual.js';
+import { morfar } from '../reactivo.js';
 import { cuentaAtras } from './efectos.js';
 import { mensajeError } from './servidor.js';
 
@@ -77,13 +78,13 @@ export function crearSubasta(c) {
             : (mio ? `Vas <b>${mio.lugar}.º</b> de ${fmt(s.total)} · ${fmt(mio.cartas)} cartas` : '¡Abre sobres del evento y gánalo en la subasta!');
         caja.hidden = false;
         caja.style.setProperty('--c', MVP[cat]?.color || '#f59e0b');
-        caja.innerHTML = `<span class="gh-evento-busto cat-${esc(cat)}">${bustoJugador(jugador)}</span>
+        morfar(caja, `<span class="gh-evento-busto cat-${esc(cat)}">${bustoJugador(jugador)}</span>
           <span class="gh-evento-texto">
             <small><i class="fa-solid fa-crown"></i> Subasta MVP ${esc(cat)} · ${esc(jugador.mvp?.nombreEvento || terminado?.nombre || '')}</small>
             <b>${esc(jugador.nombre)}</b>
             <span class="gh-evento-estado">${estado}</span>
           </span>
-          <span class="gh-evento-reloj">${terminado ? '<i class="fa-solid fa-flag-checkered"></i><b>Final</b>' : `<span class="gh-anillo" data-inicio="${inicio || ''}" data-anillo="${fin}"><i class="fa-regular fa-clock"></i></span><b data-fin="${fin}">${textoRestante(fin - Date.now())}</b>`}</span>`;
+          <span class="gh-evento-reloj">${terminado ? '<i class="fa-solid fa-flag-checkered"></i><b>Final</b>' : `<span class="gh-anillo" data-inicio="${inicio || ''}" data-anillo="${fin}"><i class="fa-regular fa-clock"></i></span><b data-fin="${fin}">${textoRestante(fin - Date.now())}</b>`}</span>`);
         ponerAnillos(caja);
         caja.title = terminado ? 'Resultados de la subasta MVP' : 'Abrir la subasta MVP';
     }
