@@ -11,6 +11,7 @@ import {
 import { mensajeError } from './servidor.js';
 import { ordenarConPortero, mediaEquipo } from '../estadisticas.js';
 import { bustoPorDefecto, bustoJugador } from './avatar.js';
+import { esqueletoFilas } from './visual.js';
 
 const ORDEN_CAT = ['C', 'B', 'A', 'S', 'SR', 'SSR', 'UR', 'SP'];
 
@@ -231,7 +232,7 @@ export function crearSocial(c) {
           ${jefe.vida > 0 ? boton('jefe-jugar', '<i class="fa-solid fa-dragon"></i> Pegarle al jefe', yaPego ? 'Ya le pegaste hoy' : '')
             : boton('jefe-cobrar', '<i class="fa-solid fa-gift"></i> Cobrar el bono del jefe', jefe.cobrados?.[usr.uid] ? 'Ya lo cobraste' : !jefe.danos?.[usr.uid] ? 'Solo cobran los que le pegaron' : '')}`;
         const g = estadoClub.guerra;
-        const guerraHtml = !desbloqueado(usr.nivelCuenta, 'guerra') ? candado(textoCandado('guerra')) : !g ? '<p class="nota">Cargando la guerra…</p>' : !g.rival
+        const guerraHtml = !desbloqueado(usr.nivelCuenta, 'guerra') ? candado(textoCandado('guerra')) : !g ? esqueletoFilas(3, 'Cargando la guerra…') : !g.rival
             ? '<p class="nota">Esta semana tu club no tiene rival (hacen falta al menos 2 clubes).</p>' : `
           <p class="nota"><b>${esc(cl.nombre)}</b> ${fmt(g.puntos)} – ${fmt(g.rival.puntos)} <b>${esc(g.rival.nombre)}</b></p>
           <p class="nota">Partido doble (tus dos equipos contra los de un miembro del club rival). Ganar: +${GUERRA.puntosGana} puntos para tu club y ${GUERRA.tokensGana} tokens de guerra; perder: +${GUERRA.puntosPierde} y ${GUERRA.tokensPierde}. ${GUERRA.combatesDia} al día.</p>

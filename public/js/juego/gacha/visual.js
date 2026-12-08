@@ -1,6 +1,13 @@
 // Juego gacha: lo visual propio del gacha (iconos de recursos dibujados en SVG, números que suben,
-// monedas y diamantes que vuelan a la barra y la apertura de sobres con cartas que se voltean).
+// monedas y diamantes que vuelan a la barra, la apertura de sobres, el cofre de premios, la pantalla «VS»,
+// partículas, brillo holográfico, pantalla de carga y vibración al tocar). Las reglas puras están en efectos.js.
 // Arte original de Copa Cantera. Respeta «reducir movimiento» del sistema.
+
+import {
+    NOMBRE_RAREZA, ORDEN_RAREZA, mejorRareza, esEspecial, temblorDe, ordenarResumen, conteoRarezas, totalFragmentos,
+    particulasDe, tipDe,
+} from './efectos.js';
+import { figuraPorDefecto } from './avatar.js';
 
 const GRAD = {
     diamante: `<defs><linearGradient id="ccg-diam" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#cffafe"/><stop offset=".45" stop-color="#22d3ee"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs>`,
@@ -102,64 +109,404 @@ export function lluvia(tipo, desde, hacia, cuantos = 8) {
     }
 }
 
-// «mvp»: la carta dorada con los fragmentos del MVP de un sobre del evento (subasta)
-const NOMBRE_RAREZA = { normal: 'Normal', epico: 'Épico', leyenda: 'Leyenda', mvp: 'MVP' };
-const ORDEN_RAREZA = ['normal', 'epico', 'leyenda', 'mvp'];
+// ------------------------------------------------------------------ Vibración (la de sonido.js, que respeta el silencio)
+
+let vibrarFn = (ms) => { try { navigator.vibrate?.(ms); } catch { /* sin vibración */ } };
+/** juego.js conecta aquí el `vibrar` de sonido.js (no vibra con el sonido apagado). */
+export function ponerVibrar(fn) { if (typeof fn === 'function') vibrarFn = fn; }
+export const vibrar = (ms) => vibrarFn(ms);
+
+/** Un icono que vuela de (x0, y0) a (x1, y1). */
+function volarUno(x0, y0, x1, y1, html, { dur = 700, retraso = 0, clase = '', alLlegar = null, padre = document.body } = {}) {
+    const el = document.createElement('div');
+    el.className = `ccg-vuela ${clase}`;
+    el.innerHTML = html;
+    padre.appendChild(el);
+    const ax = (Math.random() - 0.5) * 120, ay = -30 - Math.random() * 70;
+    const anim = el.animate([
+        { transform: `translate(${x0}px, ${y0}px) scale(.5)`, opacity: 0 },
+        { transform: `translate(${x0 + ax}px, ${y0 + ay}px) scale(1.1)`, opacity: 1, offset: 0.35 },
+        { transform: `translate(${x1}px, ${y1}px) scale(.6)`, opacity: 0.9 },
+    ], { duration: dur, delay: retraso, easing: 'cubic-bezier(.3,.7,.4,1)', fill: 'forwards' });
+    anim.onfinish = () => { el.remove(); alLlegar?.(); };
+}
+const centro = (el) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+
+/** Temblor de la capa y destello blanco: más fuerte cuanto más rara la carta (1 épico, 2 leyenda, 3 MVP). */
+function sacudir(capa, n) {
+    if (!n || sinMovimiento()) return;
+    capa.classList.remove('temblor-1', 'temblor-2', 'temblor-3');
+    void capa.offsetWidth;
+    capa.classList.add(`temblor-${Math.min(3, n)}`);
+    const d = document.createElement('i');
+    d.className = `ccg-destello d-${Math.min(3, n)}`;
+    capa.appendChild(d);
+    setTimeout(() => d.remove(), 700);
+    vibrar(20 + n * 25);
+}
 
 /**
- * Apertura de sobre: el sobre tiembla, explota en luz del color de la mejor carta y las cartas
- * salen boca abajo y se voltean una por una. Tocar volta todas; «Continuar» cierra. Regresa una promesa.
- * `cartas` = [{ id, rareza, cantidad }], `nombreDe(id)`, `sonar(nombre)`.
+ * Apertura de sobre. El sobre (con el arte de su tipo) brilla del color de la mejor carta que trae; se abre
+ * deslizando el dedo para rasgarlo (o tocándolo / Enter). Explota en luz y las cartas se voltean una por una:
+ * las épicas o mejores hacen temblar la pantalla con un destello, y las leyendas y MVP tienen su revelación a
+ * pantalla completa (silueta negra y luego el jugador). «Saltar» (o tocar) voltea de golpe las comunes pero se
+ * detiene en cada leyenda o MVP. Con varias cartas termina en un resumen ordenado por rareza; los fragmentos
+ * vuelan al contador de arriba. «Continuar» cierra. Regresa una promesa.
+ * `cartas` = [{ id, rareza, cantidad, veces? }], `nombreDe(id)`, `arteDe(id)` (busto SVG, opcional),
+ * `tipo` del sobre (gratis, uno, diez, cien, evento), `sonar(nombre)`.
  */
-export function revelarSobre(cartas, { nombreDe = (id) => id, sonar = () => {} } = {}) {
+export function revelarSobre(cartas, { nombreDe = (id) => id, sonar = () => {}, arteDe = null, tipo = 'uno' } = {}) {
     return new Promise((listo) => {
-        const mejor = cartas.reduce((m, c) => (ORDEN_RAREZA.indexOf(c.rareza) > ORDEN_RAREZA.indexOf(m) ? c.rareza : m), 'normal');
+        const mejor = mejorRareza(cartas);
+        const rapido = sinMovimiento();
+        const conArte = !!arteDe && cartas.length <= 12;
+        const arte = (id) => { try { return arteDe ? arteDe(id) : ''; } catch { return ''; } };
+        const nombreR = (r) => NOMBRE_RAREZA[r] || escapar(r);
+        const frente = (c) => `<div class="ccg-cara frente">${conArte ? `<span class="ccg-carta-arte">${arte(c.id)}</span>` : ''}<small>${nombreR(c.rareza)}</small><b>${escapar(nombreDe(c.id))}</b><span>+${c.cantidad} frag.</span>${c.veces > 1 ? `<em class="ccg-veces">×${c.veces}</em>` : ''}</div>`;
         const capa = document.createElement('div');
         capa.className = `ccg-revelar mejor-${mejor}`;
         capa.setAttribute('role', 'dialog');
+        capa.setAttribute('aria-modal', 'true');
         capa.setAttribute('aria-label', 'Abriendo sobre');
         capa.innerHTML = `
           <div class="ccg-rayos"></div>
-          <div class="ccg-sobre-cerrado"><i class="fa-solid fa-futbol"></i><b>COPA CANTERA</b></div>
+          <div class="ccg-frag-total" hidden><i class="fa-solid fa-puzzle-piece"></i><b data-valor="0">0</b><small>fragmentos</small></div>
+          <button class="ccg-sobre-cerrado brillo-${mejor}" aria-label="Abrir el sobre (desliza o toca)">
+            <span class="ccg-sobre-cuerpo">${sobreArte(tipo)}</span>
+            <span class="ccg-tira" aria-hidden="true"></span>
+            <span class="ccg-chispas" aria-hidden="true">${Array.from({ length: 8 }, (_, k) => `<i style="--k:${k}"></i>`).join('')}</span>
+          </button>
+          <p class="ccg-pista" aria-hidden="true"><i class="fa-solid fa-hand-pointer"></i> Desliza para rasgar</p>
           <div class="ccg-cartas ${cartas.length > 1 ? 'muchas' : ''} ${cartas.length > 12 ? 'montones' : ''}">${cartas.map((c, i) => `
             <div class="ccg-carta rareza-${c.rareza}" style="--i:${i}">
-              <div class="ccg-cara atras"><i class="fa-solid fa-futbol"></i></div>
-              <div class="ccg-cara frente"><small>${NOMBRE_RAREZA[c.rareza] || c.rareza}</small><b>${escapar(nombreDe(c.id))}</b><span>+${c.cantidad} frag.</span>${c.veces > 1 ? `<em class="ccg-veces">×${c.veces}</em>` : ''}</div>
+              <div class="ccg-cara atras"><i class="fa-solid fa-futbol"></i></div>${frente(c)}
             </div>`).join('')}</div>
-          <button class="btn primario ccg-continuar" hidden>Continuar</button>`;
+          <div class="ccg-resumen" hidden></div>
+          <div class="ccg-botones">
+            <button class="btn ccg-saltar" hidden><i class="fa-solid fa-forward"></i> Saltar</button>
+            <button class="btn primario ccg-continuar" hidden>Continuar</button>
+          </div>`;
         document.body.appendChild(capa);
+        const sobre = capa.querySelector('.ccg-sobre-cerrado');
         const cartasEl = [...capa.querySelectorAll('.ccg-carta')];
-        const boton = capa.querySelector('.ccg-continuar');
+        const btnSaltar = capa.querySelector('.ccg-saltar'), btnSeguir = capa.querySelector('.ccg-continuar');
         const tiempos = [];
-        let volteadas = 0;
-        const voltear = (el) => {
+        const esperar = (ms) => new Promise(r => { tiempos.push(setTimeout(r, rapido ? 0 : ms)); });
+        let saltando = false, abierto = false, despertar = null;
+        // Espera entre cartas que «Saltar» corta de inmediato
+        const pausa = (ms) => new Promise(r => { despertar = r; tiempos.push(setTimeout(r, rapido ? 0 : ms)); });
+
+        const voltear = (el, c) => {
             if (el.classList.contains('volteada')) return;
             el.classList.add('volteada');
-            volteadas++;
-            if (el.classList.contains('rareza-leyenda')) sonar('victoria');
-            else if (el.classList.contains('rareza-epico')) sonar('superListo');
-            if (volteadas === cartasEl.length) boton.hidden = false;
+            if (esEspecial(c.rareza)) sonar('victoria');
+            else if (c.rareza === 'epico') sonar('superListo');
+            if (!saltando || esEspecial(c.rareza)) sacudir(capa, temblorDe(c.rareza));
         };
-        const rapido = sinMovimiento();
-        capa.classList.add('fase-sobre');
-        tiempos.push(setTimeout(() => { capa.classList.remove('fase-sobre'); capa.classList.add('fase-luz'); sonar('superListo'); }, rapido ? 0 : 900));
-        tiempos.push(setTimeout(() => {
-            capa.classList.remove('fase-luz'); capa.classList.add('fase-cartas');
+
+        // Leyenda o MVP: pantalla completa con la silueta negra que luego se revela
+        const revelacion = (c) => new Promise((r) => {
+            const capaE = document.createElement('div');
+            capaE.className = `ccg-especial rareza-${c.rareza}`;
+            capaE.innerHTML = `<div class="ccg-rayos"></div>
+              <div class="ccg-especial-silueta">${arte(c.id) || '<i class="fa-solid fa-crown"></i>'}</div>
+              <div class="ccg-especial-texto"><small>¡${nombreR(c.rareza)}!</small><b>${escapar(nombreDe(c.id))}</b><span>+${c.cantidad} fragmentos</span></div>
+              <small class="ccg-especial-toca">Toca para seguir</small>`;
+            capa.appendChild(capaE);
+            let puede = false, hecho = false;
+            const cerrar = () => {
+                if (!puede || hecho) return;
+                hecho = true;
+                capaE.classList.add('saliendo');
+                setTimeout(() => { capaE.remove(); r(); }, 250);
+            };
+            tiempos.push(setTimeout(() => { capaE.classList.add('revelada'); sacudir(capa, temblorDe(c.rareza)); sonar('victoria'); puede = true; }, 900));
+            tiempos.push(setTimeout(cerrar, 3400));
+            capaE.addEventListener('click', (e) => { e.stopPropagation(); cerrar(); });
+        });
+
+        // Los fragmentos vuelan de las cartas al contador de arriba
+        const volarFragmentos = (origenes) => {
+            const caja = capa.querySelector('.ccg-frag-total');
+            caja.hidden = false;
+            const destino = centro(caja.querySelector('i'));
+            const vuelan = rapido ? [] : origenes.slice(0, 24);
+            vuelan.forEach((o, k) => {
+                const p = centro(o);
+                volarUno(p.x, p.y, destino.x, destino.y, '<i class="fa-solid fa-puzzle-piece"></i>', {
+                    dur: 650, retraso: k * 45, clase: 'ccg-vuela-frag', padre: capa,
+                    alLlegar: () => { caja.classList.remove('ccg-golpe'); void caja.offsetWidth; caja.classList.add('ccg-golpe'); },
+                });
+            });
+            contar(caja.querySelector('b'), totalFragmentos(cartas), 650 + vuelan.length * 45);
+        };
+
+        const resumen = async () => {
+            const orden = ordenarResumen(cartas);
+            const n = conteoRarezas(cartas);
+            const caja = capa.querySelector('.ccg-resumen');
+            caja.innerHTML = `<div class="ccg-resumen-cabeza">${ORDEN_RAREZA.filter(r => n[r]).reverse().map(r => `<span class="cc-etiqueta rareza-${r}">${nombreR(r)} ×${n[r]}</span>`).join('')}</div>
+              <div class="ccg-resumen-grid">${orden.map((c, k) => `<div class="ccg-mini rareza-${c.rareza}" style="--i:${Math.min(k, 30)}">${conArte ? `<span class="ccg-carta-arte">${arte(c.id)}</span>` : ''}<small>${nombreR(c.rareza)}</small><b>${escapar(nombreDe(c.id))}</b><span>+${c.cantidad}</span>${c.veces > 1 ? `<em class="ccg-veces">×${c.veces}</em>` : ''}</div>`).join('')}</div>`;
+            capa.classList.remove('fase-cartas');
+            capa.classList.add('fase-resumen');
+            caja.hidden = false;
+            await esperar(380);
+            volarFragmentos([...caja.querySelectorAll('.ccg-mini')]);
+        };
+
+        async function abrir() {
+            if (abierto) return;
+            abierto = true;
+            sobre.disabled = true;
+            sobre.style.setProperty('--corte', 1);
+            capa.classList.remove('fase-sobre', 'con-pista');
+            capa.classList.add('fase-luz');
+            sonar('superListo');
+            sacudir(capa, Math.max(1, temblorDe(mejor)));
+            await esperar(650);
+            capa.classList.remove('fase-luz');
+            capa.classList.add('fase-cartas');
+            btnSaltar.hidden = cartasEl.length < 2;
+            await esperar(350);
             // Con muchas cartas (sobre de 100) se voltean más rápido para no esperar tanto
             const paso = cartasEl.length > 12 ? 70 : 180;
-            cartasEl.forEach((el, i) => tiempos.push(setTimeout(() => voltear(el), rapido ? 0 : 450 + i * paso)));
-        }, rapido ? 0 : 1500));
-        capa.addEventListener('click', (e) => {
-            if (e.target === boton) {
-                tiempos.forEach(clearTimeout);
-                capa.classList.add('saliendo');
-                setTimeout(() => { capa.remove(); listo(); }, rapido ? 0 : 250);
-                return;
+            for (let i = 0; i < cartasEl.length; i++) {
+                if (!saltando) await pausa(paso);
+                voltear(cartasEl[i], cartas[i]);
+                if (esEspecial(cartas[i].rareza) && !rapido) { await esperar(350); await revelacion(cartas[i]); }
             }
-            // Tocar adelanta: se voltean todas
-            if (capa.classList.contains('fase-cartas')) cartasEl.forEach(voltear);
+            btnSaltar.hidden = true;
+            await esperar(cartasEl.length > 1 ? 550 : 300);
+            if (cartas.length > 1) await resumen();
+            else volarFragmentos(cartasEl);
+            btnSeguir.hidden = false;
+            btnSeguir.focus({ preventScroll: true });
+        }
+
+        const cerrarTodo = () => {
+            tiempos.forEach(clearTimeout);
+            capa.classList.add('saliendo');
+            setTimeout(() => { capa.remove(); listo(); }, rapido ? 0 : 250);
+        };
+
+        capa.classList.add('fase-sobre');
+        if (rapido) abrir();
+        else {
+            // Rasgar: deslizar sobre el sobre corta la tira de arriba; al 65 % se abre
+            let x0 = null, ancho = 1, movio = false;
+            sobre.addEventListener('pointerdown', (e) => {
+                x0 = e.clientX; ancho = sobre.getBoundingClientRect().width || 1; movio = false;
+                try { sobre.setPointerCapture(e.pointerId); } catch { /* sin captura */ }
+            });
+            sobre.addEventListener('pointermove', (e) => {
+                if (x0 === null || abierto) return;
+                const k = Math.max(0, Math.min(1, Math.abs(e.clientX - x0) / ancho));
+                if (k > 0.06) movio = true;
+                sobre.style.setProperty('--corte', k.toFixed(3));
+                if (k >= 0.65) { x0 = null; vibrar(30); abrir(); }
+            });
+            const soltar = () => { if (x0 === null) return; x0 = null; if (!abierto) sobre.style.setProperty('--corte', 0); };
+            sobre.addEventListener('pointerup', soltar);
+            sobre.addEventListener('pointercancel', soltar);
+            // Tocar (o Enter con el teclado) también lo abre
+            sobre.addEventListener('click', () => { if (!movio) abrir(); });
+            tiempos.push(setTimeout(() => { if (!abierto) capa.classList.add('con-pista'); }, 900));
+            sobre.focus({ preventScroll: true });
+        }
+
+        capa.addEventListener('click', (e) => {
+            if (e.target.closest('.ccg-continuar')) { cerrarTodo(); return; }
+            if (e.target.closest('.ccg-especial')) return;
+            // «Saltar» o tocar mientras se voltean: las comunes de golpe, pero se detiene en leyendas y MVP
+            if (e.target.closest('.ccg-saltar') || capa.classList.contains('fase-cartas')) {
+                saltando = true;
+                btnSaltar.hidden = true;
+                despertar?.();
+            }
         });
     });
+}
+
+// ------------------------------------------------------------------ Holográfico y paralaje
+
+let movimientoActivo = false;
+/**
+ * Pone --px y --py (de -1 a 1) en la raíz según el puntero (computadora) o la inclinación del teléfono.
+ * Los usan el brillo holográfico de las cartas altas y el paralaje del estadio del home.
+ */
+export function activarMovimiento() {
+    if (movimientoActivo || typeof document === 'undefined' || sinMovimiento()) return;
+    movimientoActivo = true;
+    const raiz = document.documentElement;
+    let pend = null;
+    const poner = (x, y) => {
+        const v = [Math.max(-1, Math.min(1, x)), Math.max(-1, Math.min(1, y))];
+        if (pend) { pend = v; return; }
+        pend = v;
+        requestAnimationFrame(() => { raiz.style.setProperty('--px', pend[0].toFixed(3)); raiz.style.setProperty('--py', pend[1].toFixed(3)); pend = null; });
+    };
+    addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') poner(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1); }, { passive: true });
+    // Inclinación: relativa a como se tenía el teléfono al empezar (acostado, los ejes se cruzan)
+    let base = null;
+    addEventListener('deviceorientation', (e) => {
+        if (e.beta == null || e.gamma == null) return;
+        const acostado = Math.abs(screen.orientation?.angle || 0) === 90;
+        const a = acostado ? e.beta : e.gamma, b = acostado ? e.gamma : e.beta;
+        if (!base) base = [a, b];
+        poner((a - base[0]) / 25, (b - base[1]) / 25);
+    }, { passive: true });
+}
+
+/** Partículas que suben del jugador según su categoría (chispas, pétalos, llamas o estrellas). */
+export function particulasHtml(cat) {
+    const t = particulasDe(cat);
+    if (!t) return '';
+    return `<span class="ccg-particulas p-${t}" aria-hidden="true">${Array.from({ length: 7 }, (_, k) => `<i style="--k:${k}"></i>`).join('')}</span>`;
+}
+
+/** Explosión de luz alrededor de `el` (subir de nivel, estrella nueva). */
+export function estallido(el, color = 'var(--cc-oro)') {
+    if (!el || sinMovimiento()) return;
+    const { x, y } = centro(el);
+    for (let k = 0; k < 14; k++) {
+        const p = document.createElement('i');
+        p.className = 'ccg-estallido';
+        p.style.background = color;
+        document.body.appendChild(p);
+        const a = k / 14 * Math.PI * 2, d = 36 + Math.random() * 46;
+        p.animate([
+            { transform: `translate(${x}px, ${y}px) scale(1)`, opacity: 1 },
+            { transform: `translate(${x + Math.cos(a) * d}px, ${y + Math.sin(a) * d}px) scale(.2)`, opacity: 0 },
+        ], { duration: 720, easing: 'cubic-bezier(.2,.8,.3,1)' }).onfinish = () => p.remove();
+    }
+}
+
+// ------------------------------------------------------------------ Cofre de premios
+
+const COFRE_SVG = `<svg viewBox="0 0 96 80" aria-hidden="true">
+  <path class="ccg-cofre-tapa" d="M10 30 Q48 2 86 30 V38 H10z" fill="#b45309" stroke="#fde68a" stroke-width="3" stroke-linejoin="round"/>
+  <rect x="10" y="36" width="76" height="38" rx="5" fill="#92400e" stroke="#fde68a" stroke-width="3"/>
+  <path d="M10 48h76M30 36v38M66 36v38" stroke="#fbbf24" stroke-width="3"/>
+  <rect x="41" y="42" width="14" height="16" rx="3" fill="#facc15" stroke="#78350f" stroke-width="2"/>
+  <path d="M14 40h18" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".5"/></svg>`;
+
+/** Monedas, diamantes (o lo que sea `icono`) caen a un cofre con un contador que sube. No bloquea. */
+export function cofre(icono, cantidad, { sonar = () => {} } = {}) {
+    if (typeof document === 'undefined' || sinMovimiento() || !(cantidad > 0)) return Promise.resolve();
+    return new Promise((listo) => {
+        const capa = document.createElement('div');
+        capa.className = 'ccg-cofre';
+        capa.setAttribute('aria-hidden', 'true');
+        capa.innerHTML = `<div class="ccg-cofre-caja">${COFRE_SVG}</div><b class="ccg-cofre-cuenta">+0</b>`;
+        document.body.appendChild(capa);
+        const caja = capa.querySelector('.ccg-cofre-caja'), cuenta = capa.querySelector('b');
+        const { x: x1, y: yc } = centro(caja), y1 = yc - 6;
+        const n = Math.min(10, 3 + Math.floor(Math.log10(cantidad + 1) * 2));
+        let llegaron = 0;
+        for (let k = 0; k < n; k++) {
+            const el = document.createElement('div');
+            el.className = 'ccg-vuela';
+            el.innerHTML = icono;
+            capa.appendChild(el);
+            const x0 = x1 + (Math.random() - 0.5) * 180;
+            el.animate([
+                { transform: `translate(${x0}px, -40px) rotate(0deg)`, opacity: 0 },
+                { transform: `translate(${x0}px, ${y1 * 0.45}px) rotate(120deg)`, opacity: 1, offset: 0.4 },
+                { transform: `translate(${x1}px, ${y1}px) scale(.5) rotate(240deg)`, opacity: 0.8 },
+            ], { duration: 620, delay: 180 + k * 75, easing: 'cubic-bezier(.5,0,.7,1)', fill: 'forwards' }).onfinish = () => {
+                el.remove();
+                llegaron++;
+                caja.classList.remove('golpe'); void caja.offsetWidth; caja.classList.add('golpe');
+                cuenta.textContent = `+${fmt(cantidad * llegaron / n)}`;
+                if (llegaron === n) {
+                    capa.classList.add('lleno');
+                    sonar('superListo');
+                    setTimeout(() => { capa.classList.add('saliendo'); setTimeout(() => { capa.remove(); listo(); }, 300); }, 750);
+                }
+            };
+        }
+    });
+}
+
+// ------------------------------------------------------------------ Partido: VS, estrellas y confeti
+
+/** Pantalla «VS» antes del partido: los dos equipos entran por los lados y chocan al centro. */
+export function introVs({ mio, suyo, titulo = '' }) {
+    if (typeof document === 'undefined' || sinMovimiento()) return Promise.resolve();
+    return new Promise((listo) => {
+        const capa = document.createElement('div');
+        capa.className = 'ccg-vs';
+        capa.setAttribute('role', 'dialog');
+        capa.setAttribute('aria-label', `${mio.nombre} contra ${suyo.nombre}`);
+        const lado = (x, cls) => `<div class="ccg-vs-lado ${cls}"><span class="ccg-vs-figura">${x.figura || ''}</span><b>${escapar(x.nombre)}</b>${x.dato ? `<small>${escapar(x.dato)}</small>` : ''}</div>`;
+        capa.innerHTML = `${lado(mio, 'mio')}${lado(suyo, 'suyo')}<div class="ccg-vs-centro"><i>VS</i>${titulo ? `<small>${escapar(titulo)}</small>` : ''}</div>`;
+        document.body.appendChild(capa);
+        let fuera = false;
+        const cerrar = () => { if (fuera) return; fuera = true; capa.classList.add('saliendo'); setTimeout(() => { capa.remove(); listo(); }, 300); };
+        setTimeout(() => vibrar(40), 600);
+        setTimeout(cerrar, 2100);
+        capa.addEventListener('click', cerrar);
+    });
+}
+
+/** 3 estrellas del resultado: las ganadas caen una por una con sonido. */
+export function estrellasCaen(el, n, { sonar = () => {} } = {}) {
+    if (!el) return;
+    el.innerHTML = [0, 1, 2].map(k => `<i class="fa-solid fa-star ${k < n ? 'si' : ''}" style="--k:${k}"></i>`).join('');
+    el.setAttribute('aria-label', `${n} de 3 estrellas`);
+    el.hidden = false;
+    if (sinMovimiento()) return;
+    for (let k = 0; k < n; k++) setTimeout(() => { sonar(k === 2 ? 'victoria' : 'boton'); vibrar(20); }, 450 + k * 380);
+}
+
+/** Confeti de colores (los del uniforme) dentro de `el` (un .confeti). Vacío si no hay ganador. */
+export function confeti(el, colores = []) {
+    if (!el) return;
+    if (sinMovimiento() || !colores.length) { el.innerHTML = ''; return; }
+    el.innerHTML = Array.from({ length: 60 }, (_, i) =>
+        `<i style="left:${(Math.random() * 100).toFixed(1)}%;background:${colores[i % colores.length]};animation-duration:${(2.2 + Math.random() * 2.5).toFixed(2)}s;animation-delay:${(Math.random() * 1.5).toFixed(2)}s"></i>`).join('');
+}
+
+// ------------------------------------------------------------------ Carga y toques
+
+/** Pantalla de carga con un jugador corriendo y tips (sale solo si tarda más de `tras` ms). */
+export function pantallaCarga({ tras = 250, texto = 'Entrando al vestidor…' } = {}) {
+    let capa = null, giro = null;
+    const t = setTimeout(() => {
+        capa = document.createElement('div');
+        capa.className = 'ccg-carga';
+        capa.setAttribute('role', 'status');
+        capa.setAttribute('aria-live', 'polite');
+        let n = Math.floor(Math.random() * 1000);
+        capa.innerHTML = `<div class="ccg-carga-cancha" aria-hidden="true"><span class="ccg-carga-jugador">${figuraPorDefecto('carga', { dorsal: 10 })}</span><i class="ccg-carga-balon fa-solid fa-futbol"></i></div>
+          <b>${escapar(texto)}</b><p class="ccg-carga-tip"><i class="fa-solid fa-lightbulb"></i> <span>${escapar(tipDe(n))}</span></p>`;
+        document.body.appendChild(capa);
+        giro = setInterval(() => { const s = capa?.querySelector('.ccg-carga-tip span'); if (s) s.textContent = tipDe(++n); }, 3500);
+    }, tras);
+    return {
+        cerrar() {
+            clearTimeout(t); clearInterval(giro);
+            if (!capa) return;
+            const c = capa; capa = null;
+            c.classList.add('saliendo');
+            setTimeout(() => c.remove(), 250);
+        },
+    };
+}
+
+/** Filas esqueleto con brillo mientras carga una lista. */
+export const esqueletoFilas = (n = 4, texto = 'Cargando…') => `<ul class="cc-lista ccg-esqueletos" role="status" aria-label="${escapar(texto)}">${'<li class="cc-fila ccg-esqueleto"><i></i><span><i></i><i></i></span></li>'.repeat(n)}</ul>`;
+
+/** Vibración ligera al tocar botones del gacha (en teléfonos; respeta el sonido apagado). */
+export function activarToques() {
+    if (typeof document === 'undefined' || document.documentElement.dataset.ccgToques) return;
+    document.documentElement.dataset.ccgToques = '1';
+    document.addEventListener('pointerdown', (e) => {
+        if (e.pointerType !== 'touch') return;
+        const b = e.target.closest?.('.btn, .gh-op, .gh-ficha, .gh-tarjeta, .gh-evento-mvp, .cc-tarjeta, .chip, .cc-pestana, .icono, button.ccg-pildora, .gacha-cap, .gacha-nivel-historia, .ccg-volteable');
+        if (!b || b.disabled || !b.closest('[id^="p-gacha"], .ccg-revelar')) return;
+        vibrar(8);
+    }, { passive: true });
 }
 
 function escapar(t) {

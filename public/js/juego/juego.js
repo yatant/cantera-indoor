@@ -38,8 +38,10 @@ import { usarCancha, CANCHA_NORMAL, CANCHAS, canchaDe, FORMACION_7, FORMACIONES,
 import { PASOS, CLAVE_PRACTICA, DURACION_PRACTICA, crearPractica, avanzarPractica } from './practica.js';
 import { compartirResultado, resumenTorneo, hastaDonde } from './compartir.js';
 import {
-    activar as activarSonido, sonar, alternarSilencio, estaSilenciado, iniciarMusica, detenerMusica, alternarMusica, musicaActiva,
+    activar as activarSonido, sonar, alternarSilencio, estaSilenciado, iniciarMusica, detenerMusica, alternarMusica, musicaActiva, vibrar,
 } from './sonido.js';
+import { ponerVibrar } from './gacha/visual.js';
+import { direccionPantalla } from './gacha/efectos.js';
 import { corto, UNIFORMES } from './dibujo.js';
 import { PODERES, PODERES_DEFENSA, ENFRIAMIENTO_DEFENSA } from './poderes.js';
 import { SUPER, CARGA_SUPER } from './superpoderes.js';
@@ -187,8 +189,20 @@ let seccionGacha = () => null;
 /** Pantalla a la que volver cuando terminen de cargar los jugadores (recarga de la página). */
 let pendienteRecargar = null;
 
+// La vibración del gacha es la del juego (no vibra con el sonido apagado)
+ponerVibrar(vibrar);
+let pantallaActual = null;
+
 function ir(pantalla) {
-    document.querySelectorAll('.pantalla').forEach(p => p.classList.toggle('activa', p.id === `p-${pantalla}`));
+    // Juego gacha: al entrar a una pantalla desliza desde la derecha y al regresar desde la izquierda
+    const dir = direccionPantalla(pantallaActual, pantalla);
+    pantallaActual = pantalla;
+    document.querySelectorAll('.pantalla').forEach(p => {
+        const activa = p.id === `p-${pantalla}`;
+        p.classList.toggle('activa', activa);
+        p.classList.remove('entra-adelante', 'entra-atras');
+        if (activa && dir) { void p.offsetWidth; p.classList.add(`entra-${dir}`); }
+    });
     document.body.classList.toggle('horizontal', pantalla === 'partido');
     // Juego gacha: en teléfonos todo (home, secciones y partidos) va en horizontal; en vertical sale «Gira tu teléfono»
     const enGacha = pantalla.startsWith('gacha') || (PANTALLAS_COMPARTIDAS.has(pantalla) && !!estado.torneo?.gacha);
@@ -1803,6 +1817,7 @@ const gacha = crearGacha({
     empezarPartido: empezarPartidoGacha,
     empezarDuelo: empezarDueloGacha,
     irVestidor: () => ir('vestidor'),
+    uniforme: () => uniformeMio(),
 });
 seccionGacha = () => gacha.seccionActual();
 // Con el Worker conectado se abre primero la pantalla de entrada (Torneo actual / Juego gacha);

@@ -153,7 +153,8 @@
 
 <!-- =========================== GACHA: MENÚ =========================== -->
 <section id="p-gacha-menu" class="pantalla gacha-home">
-  <div class="gh-fondo" aria-hidden="true"><i class="gh-luz"></i><i class="gh-piso"></i></div>
+  <!-- Estadio de noche en capas (paralaje con el puntero o la inclinación): público, reflectores que barren, luz y pasto -->
+  <div class="gh-fondo" aria-hidden="true"><i class="gh-publico"></i><i class="gh-reflector izq"></i><i class="gh-reflector der"></i><i class="gh-luz"></i><i class="gh-piso"></i></div>
   <header class="gh-top">
     <button class="icono gh-volver" data-ir="entrada" aria-label="Volver"><i class="fa-solid fa-arrow-left"></i></button>
     <button class="gh-perfil" data-ir="gacha-perfil" aria-label="Perfil">
@@ -253,8 +254,11 @@
 </section>
 
 <section id="p-gacha-fin" class="pantalla">
+  <div class="confeti" id="gacha-fin-confeti" aria-hidden="true"></div>
   <div class="fin">
+    <div class="ccg-festejo" id="gacha-fin-festejo" aria-hidden="true"></div>
     <div class="trofeo" id="gacha-fin-icono"><i class="fa-solid fa-trophy"></i></div>
+    <div class="ccg-estrellas-resultado" id="gacha-fin-estrellas" role="img" hidden></div>
     <h2 id="gacha-fin-titulo"></h2>
     <p id="gacha-fin-detalle" class="sub"></p>
     <ul class="desglose" id="gacha-fin-premios"></ul>

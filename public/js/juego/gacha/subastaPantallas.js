@@ -8,7 +8,8 @@ import {
     SOBRE_EVENTO, OBJETIVO_CARTAS, PREMIOS_SUBASTA, premioSubasta, siguienteMinimo, textoLugares, fragmentosPremio,
 } from './subasta.js';
 import { bustoJugador } from './avatar.js';
-import { iconoRecurso, revelarSobre, sobreArte } from './visual.js';
+import { iconoRecurso, revelarSobre, sobreArte, esqueletoFilas } from './visual.js';
+import { cuentaAtras } from './efectos.js';
 import { mensajeError } from './servidor.js';
 
 /** Cada cuánto se vuelve a pedir la subasta al pintar el home o la sección. */
@@ -69,6 +70,7 @@ export function crearSubasta(c) {
         if (!usr || !desbloqueado(usr.nivelCuenta, 'sobres') || !jugador) { caja.hidden = true; caja.innerHTML = ''; return; }
         const cat = jugador.mvp?.categoria || terminado?.categoria;
         const fin = mvp ? mvp.mvp.fin : terminado.fin;
+        const inicio = mvp ? mvp.mvp.inicio : terminado.inicio;
         const mio = s?.evento && s.evento.jugador === jugador.id ? s.mio : null;
         const estado = terminado
             ? (mio ? `Terminó · quedaste <b>${mio.lugar}.º</b> · premio en tu buzón` : 'Terminó · mira los resultados')
@@ -81,7 +83,8 @@ export function crearSubasta(c) {
             <b>${esc(jugador.nombre)}</b>
             <span class="gh-evento-estado">${estado}</span>
           </span>
-          <span class="gh-evento-reloj">${terminado ? '<i class="fa-solid fa-flag-checkered"></i><b>Final</b>' : `<i class="fa-regular fa-clock"></i><b data-fin="${fin}">${textoRestante(fin - Date.now())}</b>`}</span>`;
+          <span class="gh-evento-reloj">${terminado ? '<i class="fa-solid fa-flag-checkered"></i><b>Final</b>' : `<span class="gh-anillo" data-inicio="${inicio || ''}" data-anillo="${fin}"><i class="fa-regular fa-clock"></i></span><b data-fin="${fin}">${textoRestante(fin - Date.now())}</b>`}</span>`;
+        ponerAnillos(caja);
         caja.title = terminado ? 'Resultados de la subasta MVP' : 'Abrir la subasta MVP';
     }
 
@@ -94,7 +97,7 @@ export function crearSubasta(c) {
         const s = sesion.subasta;
         const mvp = mvpAhora();
         if (!s?.evento && !mvp) {
-            const texto = cargando || (!s && !error) ? '<p class="nota"><i class="fa-solid fa-spinner fa-spin"></i> Buscando el evento…</p>'
+            const texto = cargando || (!s && !error) ? esqueletoFilas(3, 'Buscando el evento…')
                 : error ? `<p class="nota">${esc(error)}</p>` : '<p class="nota">No hay ningún evento MVP corriendo. Cuando el administrador abra uno, aparece un recuadro en el inicio del gacha.</p>';
             return { titulo: 'Subasta MVP', html: texto };
         }
@@ -164,7 +167,7 @@ export function crearSubasta(c) {
         const ranking = `<h3 class="titulo-top">Subasta · quién abre más (${fmt(total)})</h3>
           ${top.length ? `<ol class="cc-lista cc-subasta-ranking">${top.map(fila).join('')}</ol>
             ${mio && !top.some(x => x.mio) ? `<ul class="cc-lista cc-subasta-ranking">${fila({ lugar: mio.lugar, nombre: usr.nombre || 'Tú', cartas: mio.cartas, mio: true })}</ul>` : ''}`
-            : `<p class="nota">${cargando ? '<i class="fa-solid fa-spinner fa-spin"></i> Cargando…' : error ? esc(error) : 'Nadie ha abierto sobres del evento todavía: ¡sé el primero!'}</p>`}`;
+            : cargando ? esqueletoFilas(4) : `<p class="nota">${error ? esc(error) : 'Nadie ha abierto sobres del evento todavía: ¡sé el primero!'}</p>`}`;
 
         const html = `<div class="cc-subasta" style="--c:${color}">${cabeza}
           <div class="cc-subasta-cols"><div>${progreso}${sobres}</div><div>${tuPremio}${tabla}</div></div>
@@ -184,7 +187,7 @@ export function crearSubasta(c) {
         // La carta dorada del MVP va al final, con los fragmentos que le tocaron
         const lista = r.mvp?.fragmentos > 0 ? [...cartas, { id: r.mvp.id, rareza: 'mvp', cantidad: r.mvp.fragmentos }] : cartas;
         ultimo = { cartas: SOBRE_EVENTO[tipo].cartas, mvp: r.mvp?.fragmentos || 0 };
-        await revelarSobre(lista, { nombreDe: (id) => base(id).nombre, sonar });
+        await revelarSobre(lista, { nombreDe: (id) => base(id).nombre, arteDe: (id) => bustoJugador(base(id)), tipo: 'evento', sonar });
         await cargar(true);
         secciones.pintar();
     }
@@ -196,9 +199,21 @@ export function crearSubasta(c) {
         return false;
     }
 
+    /** Anillo de la cuenta regresiva: se vacía con el tiempo y en la última hora se pone rojo y late. */
+    function ponerAnillos(raiz = document) {
+        for (const el of raiz.querySelectorAll('[data-anillo]')) {
+            const fin = Number(el.dataset.anillo), inicio = Number(el.dataset.inicio) || fin - 7 * 86400000;
+            const c = cuentaAtras(inicio, fin, Date.now());
+            el.style.setProperty('--queda', String(c.queda));
+            el.classList.toggle('urgente', c.urgente);
+            el.closest('.gh-evento-mvp')?.classList.toggle('urgente', c.urgente);
+        }
+    }
+
     // El reloj del recuadro y de la sección baja solo (cada 30 s)
     setInterval(() => {
         for (const el of document.querySelectorAll('[data-fin]')) el.textContent = textoRestante(Number(el.dataset.fin) - Date.now());
+        ponerAnillos();
     }, 30000);
 
     secciones.registrar({ pintores: { subasta: pintarSubasta }, accion });

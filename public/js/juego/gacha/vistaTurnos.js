@@ -13,6 +13,10 @@ import { nuevoDibujo, configGraficos, configVista, VELOCIDADES, siguienteVelocid
 import { cargarTres } from '../tres.js';
 import { SUPER } from '../superpoderes.js';
 import { sonar, vibrar, iniciarPublico, intensidadPublico, festejoPublico, detenerPublico } from '../sonido.js';
+import { tonoPotencia } from './efectos.js';
+
+/** Color del número de potencia de cada tiro (efectos.js → tonoPotencia). */
+const COLOR_POTENCIA = { oro: '#fde047', naranja: '#fb923c', blanco: '#f8fafc', gris: '#cbd5e1' };
 
 const $ = (id) => document.getElementById(id);
 const leerLocal = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
@@ -323,6 +327,8 @@ export function iniciarPartidoTurnos({ esc, mios, rival, formacion, semilla, ene
             else if (e.resultado === 'bloqueado') { const fb = fig(otro[e.por]); fin = { x: fb.x, y: fb.y }; fb.barrida = 0.5; }
             else fin = { x: dest.x + (dest.x > ANCHO / 2 ? 6 : -6), y: linea };
             dibujo.polvo(fj.x, fj.y);
+            // La potencia del tiro flota sobre el que tira (dorada en críticos, súper y cañonazos)
+            if (e.potencia > 0) dibujo.flotante(fj.x, fj.y, `Potencia ${e.potencia}`, e.eq === 0 ? 1 : -1, COLOR_POTENCIA[tonoPotencia(e.potencia, { critico: e.critico, superTiro: !!e.superNombre })]);
             const d = Math.hypot(fin.x - vista.balon.x, fin.y - vista.balon.y);
             await lanzar(fin, 0.25 + d * 0.018, e.resultado === 'fuera' ? 1.6 : 0.5, 'tiro');
             if (e.critico) dibujo.flotante(fin.x, fin.y, '¡Crítico!', e.eq === 0 ? 1 : -1, '#fde047');

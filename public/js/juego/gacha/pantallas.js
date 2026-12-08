@@ -19,10 +19,11 @@ import { LESION } from './combate.js';
 import { crearSocial } from './socialPantallas.js';
 import { crearSubasta } from './subastaPantallas.js';
 import { crearHistoria } from './historiaPantallas.js';
-import { ICONOS, contar, lluvia } from './visual.js';
+import { ICONOS, contar, lluvia, particulasHtml, estallido, introVs, estrellasCaen, confeti, pantallaCarga, activarMovimiento, activarToques } from './visual.js';
+import { mejorPorPoder, coloresConfeti, tieneHolo } from './efectos.js';
 import { figuraJugador, bustoPorDefecto } from './avatar.js';
 import { pintarEnergiaEn, verDiamantes } from './barra.js';
-import { historiaGanada, HISTORIA } from './historia.js';
+import { historiaGanada, HISTORIA, estrellasDe } from './historia.js';
 import { ayudaPendiente, usarAyuda } from './social.js';
 import { ordenarConPortero, mediaEquipo } from '../estadisticas.js';
 import { textoRegalo, regaloDiarioPendiente, cobrarRegaloDiario, REGALO_DIARIO } from './regalos.js';
@@ -48,11 +49,16 @@ export function crearGacha(ctx) {
      */
     async function abrir(destino = null) {
         sonar('boton');
-        const u = await sesion.cargar();
-        if (!u) return irLlave();
-        // El catálogo sale de Cloudflare; si el teléfono ya tiene uno, se revisa sin esperar
-        if (sesion.catalogo.length) sesion.actualizarCatalogo().then(r => { if (r.cambio && $('p-gacha-menu').classList.contains('activa')) pintarMenu(); });
-        else if (!(await tenerCatalogo())) return irLlave('Espera a que carguen los jugadores y vuelve a intentar.');
+        // Pantalla de carga con tips (solo si tarda): cuenta y catálogo
+        const carga = pantallaCarga();
+        let u;
+        try {
+            u = await sesion.cargar();
+            if (!u) return irLlave();
+            // El catálogo sale de Cloudflare; si el teléfono ya tiene uno, se revisa sin esperar
+            if (sesion.catalogo.length) sesion.actualizarCatalogo().then(r => { if (r.cambio && $('p-gacha-menu').classList.contains('activa')) pintarMenu(); });
+            else if (!(await tenerCatalogo())) return irLlave('Espera a que carguen los jugadores y vuelve a intentar.');
+        } finally { carga.cerrar(); }
         if (!u.jugadoresIniciales?.length) return ir('gacha-elegir');
         ir('gacha-menu');
         if (destino?.p === 'gacha-perfil') ir('gacha-perfil');
@@ -248,11 +254,18 @@ export function crearGacha(ctx) {
         return { id, nombre: 'Jugador', ...s, media: ctx.mediaDe(s), poder: 'fuego', poderDef: 'guante', super: 'turbo', registros: {} };
     }
 
+    let nivelVisto = null;      // para la explosión de luz al subir de nivel de cuenta
     function pintarMenu() {
         const u = sesion.usuario;
         if (!u) return;
         const a = avanceCuenta(u.xpCuenta);
         $('gacha-nivel').textContent = `Nivel ${a.nivel}`;
+        if (nivelVisto !== null && a.nivel > nivelVisto) {
+            const perfil = document.querySelector('.gh-perfil');
+            perfil?.classList.remove('ccg-subio'); void perfil?.offsetWidth; perfil?.classList.add('ccg-subio');
+            requestAnimationFrame(() => estallido($('gacha-nivel')));
+        }
+        nivelVisto = a.nivel;
         $('gacha-xp').style.setProperty('--v', `${Math.round(a.avance * 100)}%`);
         $('gacha-xp-texto').textContent = a.siguiente ? `${fmt(a.faltan)} XP para el nivel ${a.siguiente}` : 'Nivel máximo';
         // Monedas y diamantes: el número sube y, si ganaste, vuelan a su píldora
@@ -268,15 +281,20 @@ export function crearGacha(ctx) {
         $('gacha-avatar').innerHTML = bustoPorDefecto(u.uid || 'yo');
         const m = sesion.porId();
         let poder = 0;
-        // Escenario: los 6 titulares de pie sobre plataformas (atrás 3, adelante 3; el portero al centro de atrás)
+        // Escenario: los 6 titulares de pie sobre plataformas (atrás 3, adelante 3; el portero al centro de atrás).
+        // El de más poder sale un poco más grande, con aura y corona; las categorías altas sueltan partículas.
+        const poderes = u.alineacion.map((id) => ({ id, poder: poderJugador((m.get(id) || refuerzo(id)).media, u.jugadores[id]) }));
+        const estrella = mejorPorPoder(poderes)?.id;
         const fichas = u.alineacion.map((id, i) => {
             const j = u.jugadores[id], b = m.get(id) || refuerzo(id);
-            const p = poderJugador(b.media, j);
+            const p = poderes[i].poder;
             poder += p;
             const herido = lesionActiva(j, Date.now());
-            return `<button class="gh-ficha cat-${esc(j.categoria)} ${herido ? 'lesionado' : ''}" data-gacha-ver="${esc(id)}" style="--i:${i}" aria-label="Ver a ${esc(b.nombre)}">
+            const esEstrella = id === estrella;
+            return `<button class="gh-ficha cat-${esc(j.categoria)} ${herido ? 'lesionado' : ''} ${esEstrella ? 'gh-estrella' : ''} ${tieneHolo(j.categoria) ? 'alta' : ''}" data-gacha-ver="${esc(id)}" style="--i:${i}" aria-label="Ver a ${esc(b.nombre)}${esEstrella ? ' (tu jugador más poderoso)' : ''}">
               <span class="gh-nombre">${esc(b.nombre.split(' ')[0])}</span>
-              <span class="gh-figura">${figuraJugador(b, { portero: i === 0, dorsal: i === 0 ? 1 : i + 1 })}${herido ? '<i class="fa-solid fa-kit-medical gh-herido"></i>' : ''}</span>
+              ${esEstrella ? '<i class="fa-solid fa-crown gh-corona" aria-hidden="true"></i><i class="gh-aura" aria-hidden="true"></i>' : ''}
+              <span class="gh-figura">${figuraJugador(b, { portero: i === 0, dorsal: i === 0 ? 1 : i + 1 })}${particulasHtml(j.categoria)}${herido ? '<i class="fa-solid fa-kit-medical gh-herido"></i>' : ''}</span>
               <span class="gh-plataforma"></span>
               <span class="gh-placa"><span class="gacha-cat cat-${esc(j.categoria)}">${esc(j.categoria)}</span><b>Nv.${j.nivel}</b><span class="gh-estrellas">${estrellasHtml(j.estrellas)}</span></span>
             </button>`;
@@ -412,10 +430,24 @@ export function crearGacha(ctx) {
         });
     }
 
+    /** Pantalla «VS»: tu equipo contra el rival, con la media de cada uno y su mejor jugador. */
+    function presentarVs(mios, rival, titulo) {
+        const m = sesion.porId();
+        const mejor = (lista) => [...lista].sort((x, y) => (y.media || 0) - (x.media || 0))[0];
+        const fig = (j) => { try { return j ? figuraJugador(m.get(j.id) || j) : ''; } catch { return ''; } };
+        const media = (lista) => { try { return lista?.length > 1 ? mediaEquipo(lista) : Math.round(lista?.[0]?.media || 0); } catch { return 0; } };
+        introVs({
+            mio: { nombre: sesion.usuario?.nombre || 'Tu equipo', dato: `Media ${media(mios)}`, figura: fig(mejor(mios)) },
+            suyo: { nombre: rival?.nombre || 'Rival', dato: `Media ${media(rival?.jugadores || [])}`, figura: fig(mejor(rival?.jugadores || [])) },
+            titulo,
+        });
+    }
+
     function unPartido({ rival, nivel, titulo, alTerminar, equipo = null }) {
         const u = sesion.usuario;
         const mia = copa = nuevaCopa();
         const listo = equipo || equipoConAyuda();
+        presentarVs(listo, rival, titulo);
         ctx.empezarPartido({
             equipo: listo, septimo: septimoJugador(listo), formacion: u.formacion, energiaInicial: u.energiaInicial || 3, nivelCuenta: u.nivelCuenta,
             rival, nivel, titulo,
@@ -429,6 +461,7 @@ export function crearGacha(ctx) {
     /** Duelo 1 vs 1 (fase 5): penales mano a mano, con premios de partido. */
     function duelo({ jugador, rival, titulo, alTerminar }) {
         const mia = copa = nuevaCopa();
+        presentarVs([jugador], { nombre: rival.nombre, jugadores: [rival.jugador] }, titulo);
         ctx.empezarDuelo({
             jugador, rival, titulo, alPartido,
             alTerminar: async (r) => { await alTerminar(r); if (copa === mia) { copa = null; sincronizar(); } },
@@ -446,6 +479,21 @@ export function crearGacha(ctx) {
         $('btn-gacha-fin-volver').dataset.seccion = volverA;
         ir('gacha-fin');
         sonar(gano ? 'victoria' : 'boton');
+        festejoFin(gano, gano ? estrellasDe({ gano, ...(c.ultimo || {}) }) : 0);
+    }
+
+    /** Fin del partido o de la Copa: estrellas que caen (partido único), confeti del uniforme y titulares festejando. */
+    function festejoFin(gano, estrellas = null) {
+        const el = $('gacha-fin-estrellas');
+        if (el) { if (estrellas === null) { el.hidden = true; el.innerHTML = ''; } else estrellasCaen(el, estrellas, { sonar }); }
+        confeti($('gacha-fin-confeti'), gano ? coloresConfeti(ctx.uniforme?.()) : []);
+        const caja = $('gacha-fin-festejo');
+        if (!caja) return;
+        const u = sesion.usuario, m = sesion.porId();
+        if (!gano || !u?.alineacion?.length) { caja.innerHTML = ''; return; }
+        const tres = [...u.alineacion].map(id => ({ id, poder: poderJugador((m.get(id) || refuerzo(id)).media, u.jugadores[id]) }))
+            .sort((a, b) => b.poder - a.poder).slice(0, 3);
+        caja.innerHTML = tres.map((x, k) => `<span class="ccg-festeja" style="--k:${k}">${figuraJugador(m.get(x.id) || refuerzo(x.id), { dorsal: k + 7 })}</span>`).join('');
     }
 
     function textoPremio(dado) {
@@ -671,12 +719,16 @@ export function crearGacha(ctx) {
         $('btn-gacha-fin-volver').hidden = true;
         ir('gacha-fin');
         sonar(campeon ? 'victoria' : 'boton');
+        festejoFin(!!campeon, null);
         sincronizar();
     }
 
     // ------------------------------------------------------------ Eventos
 
     function conectar() {
+        // Paralaje y brillo holográfico (puntero o inclinación) y vibración ligera al tocar
+        activarMovimiento();
+        activarToques();
         $('btn-entrar-gacha').addEventListener('click', () => abrir());
         $('btn-gacha-desde-inicio').addEventListener('click', () => abrir());
         $('btn-gacha-si').addEventListener('click', () => {
