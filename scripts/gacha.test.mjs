@@ -571,29 +571,31 @@ test('habilidades y potencial: candado, costo y efecto en el kit', () => {
     assert.equal(u.recursos.libroHabilidad, 4);
     assert.match(motivoHabilidad(enNivel(4), 'a', 0), /nivel 5/);
     assert.match(motivoPotencial(u, 'a'), /nivel 15/);
-    // Potencial: 7 puertas con esencia de la torre; la 1.ª pide 100 en C y cada una 20 % más
-    let v = enNivel(15, { recursos: { ...conEquipo().recursos, monedas: 0, materialPotencial: 150 } });
-    assert.equal(puntosPuerta(1, 'C'), 100);
-    assert.equal(puntosPuerta(2, 'C'), 120);
+    // Potencial: 7 puertas con esencia de la torre; la 1.ª pide 980 en C y cada una 20 % más
+    let v = enNivel(15, { recursos: { ...conEquipo().recursos, monedas: 0, materialPotencial: 1400 } });
+    assert.equal(puntosPuerta(1, 'C'), 980);
+    assert.equal(puntosPuerta(2, 'C'), 1176);
     assert.equal(motivoPotencial(v, 'a'), '', 'no pide monedas');
-    v = usarPotencial(v, 'a', 150);
+    v = usarPotencial(v, 'a', 1400);
     assert.equal(v.jugadores.a.potencial, 1);
-    assert.equal(v.jugadores.a.potencialPuntos, 50);
+    assert.equal(v.jugadores.a.potencialPuntos, 420);
     assert.equal(v.recursos.materialPotencial, 0);
     assert.match(motivoPotencial(v, 'a'), /torre/);
     assert.ok(kitJugador(v.jugadores.a, 15).jugadas[0] > kitJugador(u.jugadores.b, 15).jugadas[0]);
     assert.ok(bonoPuntosPotencial(v.jugadores.a) > 0, 'cada esencia sube estadísticas');
-    // la 6.ª y 7.ª piden nivel 40; un SSS llena las 7 con ~10,000 y un C con ~1,300
+    // la 6.ª y 7.ª piden nivel 40; un C llena las 7 con ~12,700 y un SSS con ~98,000
     let w = usarPotencial(enNivel(15, { recursos: { ...conEquipo().recursos, materialPotencial: 999999 } }), 'a', 999999);
     assert.equal(w.jugadores.a.potencial, 5);
     w = usarPotencial(enNivel(40, { recursos: { ...conEquipo().recursos, materialPotencial: 999999 } }), 'a', 999999);
     assert.equal(w.jugadores.a.potencial, 7);
     assert.equal(w.recursos.materialPotencial, 999999 - puntosPotencialTotal('C'));
     assert.ok(Math.abs(bonoPuntosPotencial(w.jugadores.a) - 0.2) < 1e-9);
-    assert.ok(puntosPotencialTotal('SSS') >= 9500 && puntosPotencialTotal('SSS') <= 10500);
-    assert.ok(puntosPotencialTotal('C') < 1400);
-    // la torre da unos 33 por piso: 10 pisos al día ≈ 10,000 al mes
-    assert.ok(esenciaPiso(1) * 10 * 30 >= 9000);
+    assert.ok(puntosPotencialTotal('SSS') >= 94000 && puntosPotencialTotal('SSS') <= 102000);
+    assert.ok(puntosPotencialTotal('C') > 12000 && puntosPotencialTotal('C') < 13500);
+    // mínimo un mes por jugador: ni con el tope diario se llenan las 7 de un C en menos de 30 días
+    assert.ok(puntosPotencialTotal('C') / TOPES_RECURSOS_DIA.materialPotencial >= 30);
+    // y el tope alcanza lo que da jugar al máximo: 10 pisos de torre al día más la tienda de la torre
+    assert.ok(esenciaPiso(200) * 10 + 90 / 7 <= TOPES_RECURSOS_DIA.materialPotencial);
     // un rango alto pide más para todo
     assert.ok(factorRango('SSS') > factorRango('SR') && factorRango('SR') > factorRango('C'));
     assert.ok(costoHabilidad(3, 'SSS').monedas > costoHabilidad(3, 'C').monedas);

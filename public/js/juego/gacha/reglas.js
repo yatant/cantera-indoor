@@ -172,7 +172,7 @@ export const FORMACIONES_VALIDAS = ['2-1-2', '3-1-1', '1-3-1', '1-2-2'];
 export const POR_EQUIPO = 6;
 export const RECURSOS = ['monedas', 'diamantes', 'tokensGuerra', 'materialAscenso', 'materialPotencial', 'libroHabilidad', 'medallasTorre', 'puntosArena', 'monedasClub', 'fichasEvento', 'fragmentosGlobales', 'diamantesArtefacto', 'fragmentosAlma'];
 /** Lo más que puede subir por día cada recurso nuevo (sin contar regalos del administrador). */
-export const TOPES_RECURSOS_DIA = { fragmentosGlobales: 60, diamantesArtefacto: 400, materialPotencial: 1000 };
+export const TOPES_RECURSOS_DIA = { fragmentosGlobales: 60, diamantesArtefacto: 400, materialPotencial: 420 };
 
 /** Día local AAAA-MM-DD (para las misiones y los topes por día del teléfono). */
 export function diaDe(ms) {

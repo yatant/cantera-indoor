@@ -254,7 +254,7 @@ export function crearSecciones(c) {
                       ${p < PUERTAS_MAX ? `<p class="nota">Puerta ${p + 1}: ${esc(PUERTAS[p + 1])}</p>
                         <span class="cc-potencial-avance"><i class="cc-progreso" style="--v:${Math.round(pts / pide * 100)}%"></i><small>${fmt(pts)} / ${fmt(pide)}</small></span>` : '<p class="nota">Las 7 puertas abiertas.</p>'}
                       <p class="nota"><i class="fa-solid fa-dharmachakra"></i> Tienes <b>${fmt(tengo)}</b> esencias de potencial (salen en la torre). Cada una es un punto y sube sus estadísticas: ahora <b>+${bono} %</b> de +${BONO_POTENCIAL_MAX * 100} %. Las 7 puertas de un ${esc(j.categoria)} piden ${fmt(total)}; un rango más alto pide más.</p>
-                      ${p < PUERTAS_MAX ? `<div class="gacha-fila-botones">${[1, 10, 100].map(n => boton(`potencial-${n}`, `+${n}`, motivoPotencial(usr, id, n))).join('')}${boton('potencial-todo', `Usar ${fmt(Math.min(tengo, pide - pts))}`, motivoPotencial(usr, id, 1), '', 'premio')}</div>` : ''}`,
+                      ${p < PUERTAS_MAX ? `<div class="gacha-fila-botones">${[1, 10, 100].map(n => boton(`potencial-${n}`, `+${fmt(n)}`, motivoPotencial(usr, id, n))).join('')}${boton('potencial-todo', `Usar ${fmt(Math.min(tengo, pide - pts))}`, motivoPotencial(usr, id, 1), '', 'premio')}</div>` : ''}`,
                 };
             })(),
             botin: {

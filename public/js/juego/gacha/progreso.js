@@ -270,7 +270,13 @@ export const PUERTAS_MAX = 7;
 export const FACTOR_RANGO = { C: 1, B: 1.25, A: 1.5, S: 1.9, SR: 2.4, SSR: 3, UR: 3.8, SP: 4.8, SS: 6.1, SSS: 7.75 };
 export const factorRango = (categoria) => FACTOR_RANGO[categoria] || 1;
 /** Puntos que pide la puerta n (1..7) para un jugador de esa categoría. */
-export const puntosPuerta = (n, categoria) => Math.round(100 * 1.2 ** (n - 1) * factorRango(categoria));
+/**
+ * Lo que pide la primera puerta de un C (cada una 20 % más y ×factorRango). Las 7 de un C suman ~12,700:
+ * con el tope de 420 esencias al día (TOPES_RECURSOS_DIA en reglas.js) tardan al menos 30 días (unos 38 jugando
+ * la torre al máximo) y un SSS unos 10 meses.
+ */
+export const BASE_PUERTA = 980;
+export const puntosPuerta = (n, categoria) => Math.round(BASE_PUERTA * 1.2 ** (n - 1) * factorRango(categoria));
 /** Puntos de las 7 puertas juntas. */
 export const puntosPotencialTotal = (categoria) => Array.from({ length: PUERTAS_MAX }, (_, k) => puntosPuerta(k + 1, categoria)).reduce((a, b) => a + b, 0);
 /** Puntos metidos hasta ahora (puertas abiertas + lo que lleva en la siguiente). */
