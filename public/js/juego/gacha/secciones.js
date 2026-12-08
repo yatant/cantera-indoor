@@ -22,6 +22,7 @@ import { SUPER } from '../superpoderes.js';
 import { iconoRecurso, contar, lluvia, revelarSobre, sobreArte, particulasHtml, estallido, cofre } from './visual.js';
 import { marcoDe, tieneHolo, posicionDe, NOMBRE_POSICION, etiquetasTienda, segmentosProbabilidad, medidorGarantia, direccionSeccion } from './efectos.js';
 import { bustoJugador, bustoPorDefecto } from './avatar.js';
+import { morfar } from './morfar.js';
 import { chipCuenta, pildoraEnergia, pintarEnergiaEn, verDiamantes } from './barra.js';
 import { MVP, PODERES_MVP, mvpActivo, fragmentosParaReclutar } from './mvp.js';
 import {
@@ -50,6 +51,7 @@ export function crearSecciones(c) {
     let sel = null;             // Equipo: jugador elegido en la lista (su ficha sale en la 2.ª columna)
     let menu = 'nivel';         // Equipo: qué mejorar (MENU_MEJORAS) → sus botones en la 4.ª columna
     let tocado = null;          // Formación: jugador tocado; al tocar otro se cambian
+    let volteada = false; // Equipo: la carta del jugador elegido está volteada (se conserva al repintar)
     let eligiendoEspacio = null; // Equipo → Almas: espacio (0–3) para el que se está eligiendo alma
     let ultimoSobre = null;     // lo que salió en el último sobre
     let festejar = null;        // { id, que: 'estrella' | 'nivel' | 'categoria' } para el estallido después de pintar
@@ -64,7 +66,7 @@ export function crearSecciones(c) {
     const vistos = {};
     function pintarBarra() {
         const usr = u();
-        $('gacha-seccion-cuenta').innerHTML = chipCuenta(usr, esc);
+        morfar($('gacha-seccion-cuenta'), chipCuenta(usr, esc));
         const caja = $('gacha-seccion-recursos');
         const monedas = ['monedas', ...(verDiamantes(usr) ? ['diamantes'] : [])];
         caja.innerHTML = pildoraEnergia('gacha-seccion-energia') + monedas.map(k => `<span class="ccg-pildora" title="${esc(NOMBRE_RECURSO[k][1])}">${iconoRecurso(k)}<b data-k="${k}" data-valor="${vistos[k] ?? (usr.recursos[k] || 0)}">${fmt(vistos[k] ?? (usr.recursos[k] || 0))}</b></span>`).join('');
@@ -123,12 +125,13 @@ export function crearSecciones(c) {
         const { titulo, html } = p(actual.arg);
         $('gacha-seccion-titulo').textContent = titulo;
         pintarBarra();
-        // Las columnas que se desplazan solas (data-scroll) conservan su lugar al repintar la misma sección
-        const cuerpo = $('gacha-seccion-cuerpo');
-        const scroll = cuerpo.dataset.tipo === actual.tipo ? Object.fromEntries([...cuerpo.querySelectorAll('[data-scroll]')].map(el => [el.dataset.scroll, el.scrollTop])) : {};
-        cuerpo.innerHTML = html;
+        // Repintar la misma sección (p. ej. después de subir algo) solo cambia lo distinto: sin parpadeos ni
+        // animaciones que vuelven a empezar. Las columnas que se desplazan solas (data-scroll) conservan su lugar.
+        const cuerpo = $('gacha-seccion-cuerpo'), misma = cuerpo.dataset.tipo === actual.tipo;
+        const scroll = misma ? Object.fromEntries([...cuerpo.querySelectorAll('[data-scroll]')].map(el => [el.dataset.scroll, el.scrollTop])) : {};
+        if (misma) morfar(cuerpo, html); else cuerpo.innerHTML = html;
         cuerpo.dataset.tipo = actual.tipo;
-        for (const el of cuerpo.querySelectorAll('[data-scroll]')) if (scroll[el.dataset.scroll]) el.scrollTop = scroll[el.dataset.scroll];
+        for (const el of cuerpo.querySelectorAll('[data-scroll]')) if (scroll[el.dataset.scroll] && el.scrollTop !== scroll[el.dataset.scroll]) el.scrollTop = scroll[el.dataset.scroll];
         if (festejar) {
             const f = festejar; festejar = null;
             const el = $('gacha-seccion-cuerpo').querySelector(f.que === 'estrella' ? '.ccg-estrellas-ficha' : '.gacha-ficha-avatar');
@@ -180,7 +183,7 @@ export function crearSecciones(c) {
         const reverso = `<span class="ccg-reverso cat-${cat} marco-${marcoDe(j.categoria)}"><b>${fmt(poderJugador(b.media, j))}</b><small>Poder</small>
             <span class="ccg-reverso-stats">${stats.map(s => `<span><small>${s.slice(0, 3).toUpperCase()}</small><b>${Math.round(enPartido[s])}</b></span>`).join('')}</span></span>`;
         return `<div class="gacha-ficha cat-${cat}">
-            <button class="ccg-volteable" data-accion="voltear-ficha" aria-pressed="false" aria-label="Voltear la carta de ${esc(b.nombre)}" title="Toca para voltear"><span class="ccg-cara-ficha frente">${frente}</span><span class="ccg-cara-ficha reverso">${reverso}</span></button>
+            <button class="ccg-volteable ${volteada ? 'volteada' : ''}" data-accion="voltear-ficha" aria-pressed="${volteada}" aria-label="Voltear la carta de ${esc(b.nombre)}" title="Toca para voltear"><span class="ccg-cara-ficha frente">${frente}</span><span class="ccg-cara-ficha reverso">${reverso}</span></button>
             <div><h2>${esc(b.nombre)}</h2>
               <p class="nota"><span class="cc-etiqueta pos-${pos}"><i class="fa-solid fa-location-crosshairs"></i> ${NOMBRE_POSICION[pos]}</span></p>
               <p class="nota"><span class="ccg-estrellas-ficha">${estrellasHtml(j.estrellas, true)}</span> · Nv ${j.nivel}/${nivelTopeTotal(j)}</p>
@@ -327,9 +330,9 @@ export function crearSecciones(c) {
             : `<h3 class="cc-eq-titulo"><i class="fa-solid ${opcion.icono}"></i> ${opcion.nombre} · ${esc(base(sel).nombre)}</h3>${abierta(opcion) ? mejoras[opcion.id].html : candado(textoCandado(opcion.clave))}`;
         const html = `<div class="cc-equipo4">
             <section class="cc-eq-col cc-eq-jugadores" data-scroll="jugadores" aria-label="Tus jugadores">${columnaJugadores(usr)}</section>
-            <section class="cc-eq-col cc-eq-ficha" data-scroll="ficha" aria-label="Ficha del jugador">${sel ? columnaFicha(usr, sel) : pista('fa-id-card', 'Toca un jugador de la lista para ver su información.')}</section>
+            <section class="cc-eq-col cc-eq-ficha" data-clave="${esc(sel || '')}" data-scroll="ficha" aria-label="Ficha del jugador">${sel ? columnaFicha(usr, sel) : pista('fa-id-card', 'Toca un jugador de la lista para ver su información.')}</section>
             <section class="cc-eq-col cc-eq-menu" data-scroll="menu" aria-label="Qué mejorar">${menuHtml}</section>
-            <section class="cc-eq-col cc-eq-acciones" data-scroll="acciones" aria-label="Botones para subir">${accionesHtml}</section>
+            <section class="cc-eq-col cc-eq-acciones" data-clave="${esc(`${sel || ''}-${menu}`)}" data-scroll="acciones" aria-label="Botones para subir">${accionesHtml}</section>
           </div>${sel && menu === 'almas' && eligiendoEspacio !== null ? dialogoAlma(usr, sel, eligiendoEspacio) : ''}`;
         return { titulo: 'Equipo', html };
     }
@@ -728,8 +731,8 @@ export function crearSecciones(c) {
         const a = b.dataset.accion, id = b.dataset.id;
         for (const fn of accionesExtra) if (await fn(a, b, actual)) return;
         const usr = u();
-        if (a === 'voltear-ficha') { const v = b.classList.toggle('volteada'); b.setAttribute('aria-pressed', String(v)); sonar('boton'); return; }
-        if (a === 'ver') { if (actual.tipo !== 'equipo') return abrir('equipo', id); sel = id; eligiendoEspacio = null; sonar('boton'); return pintar(); }
+        if (a === 'voltear-ficha') { const v = volteada = b.classList.toggle('volteada'); b.setAttribute('aria-pressed', String(v)); sonar('boton'); return; }
+        if (a === 'ver') { if (actual.tipo !== 'equipo') return abrir('equipo', id); sel = id; eligiendoEspacio = null; volteada = false; sonar('boton'); return pintar(); }
         if (a === 'menu-mejora') { menu = id; eligiendoEspacio = null; sonar('boton'); return pintar(); }
         if (a === 'alma-dlg') return; // clic dentro del cuadro (no en un botón): no lo cierra
         if (a === 'ir-almas') { eligiendoEspacio = null; return abrir('almas'); }
