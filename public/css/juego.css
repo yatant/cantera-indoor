@@ -1061,6 +1061,16 @@ li.gacha-lesion span, li.gacha-lesion b { color: var(--cc-peligro-claro); }
 .cc-rank-valor i { font-size: .8em; }
 .cc-rank-lista + .cc-rank-lista { margin-top: var(--e-2); }
 @media (max-width: 640px) { .cc-rank-cabeza { grid-template-columns: minmax(0, 1fr); } }
+/* Arena semanal: los 100 puestos (y el 101) en cuadrícula; el tuyo morado y los que puedes retar en verde */
+.cc-arena-tabla { list-style: none; margin: 0 0 var(--e-3); padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px; }
+.cc-arena-espacio { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 4px 8px; border-radius: var(--r-s); background: var(--cc-sup-1); border: 1px solid var(--cc-borde); font-size: 12px; color: var(--cc-texto-2); }
+.cc-arena-espacio b { width: 28px; flex: none; font-family: var(--t-titulo); font-style: italic; font-weight: 900; color: var(--cc-texto-3); font-variant-numeric: tabular-nums; }
+.cc-arena-espacio span:not(.cc-etiqueta) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cc-arena-espacio.alcance { border-color: color-mix(in srgb, var(--cc-verde) 55%, transparent); }
+.cc-arena-espacio.alcance b { color: var(--cc-verde-claro); }
+.cc-arena-espacio.mio { background: color-mix(in srgb, var(--cc-morado) 30%, var(--cc-sup-1)); border-color: var(--cc-morado-claro); color: var(--cc-texto-1); }
+.cc-arena-espacio.mio b { color: var(--cc-morado-texto); }
+.cc-arena-espacio.fuera { opacity: .7; border-style: dashed; }
 @media (orientation: landscape) and (max-height: 500px) { body.gacha-horizontal .cc-rank-lista { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cc-podio-lugar.l1 .cc-podio-base { height: 46px; } .cc-podio-base { height: 32px; } .cc-podio-lugar.l3 .cc-podio-base { height: 24px; } }
 
 /* =================== Fase 4 del sistema de diseño: modos (reto, evento, torre, historia, arena, duelo, doble, amigos, club) =================== */

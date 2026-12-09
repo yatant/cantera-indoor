@@ -4,7 +4,7 @@
 // «SNK All-Star a futbol de 6 - mecanicas» (pestañas Categorias, Desbloqueos, Esquema usuario y
 // Guardado y sync). Solo existe en la web pública (sin espejo en la app Android).
 import { curvaMotor, statsCombate } from './combate.js';
-import { TOPES_SOCIALES } from './social.js';
+import { TOPES_SOCIALES, ARENA, escaleraValida } from './social.js';
 import { HISTORIA } from './historia.js';
 import { MVP, esIdMvp } from './mvp.js';
 import { migrarAlmasViejas, motivoAlmasSync, ESPACIOS_ALMA } from './almas.js';
@@ -407,14 +407,12 @@ export function validarSync(previo, nuevo, { ahora, referencia, sobres = null, c
     for (const [r, tope] of Object.entries(TOPES_RECURSOS_DIA)) {
         if (rec[r] - entero(previo.recursos?.[r]) - deAdmin(r) > tope * dias) return mal(`Demasiados ${r} ganados`);
     }
-    // Fase 5: monedas de arena, club y guerra, y trofeos de la arena (con tope por día)
+    // Fase 5: monedas de arena, club y guerra (con tope por día) y el puesto de la arena semanal
     for (const r of ['puntosArena', 'monedasClub', 'tokensGuerra']) {
         if (rec[r] - entero(previo.recursos?.[r]) - deAdmin(r) > TOPES_SOCIALES[r] * dias) return mal(`Demasiados ${r} ganados`);
     }
-    const trofeos = nuevo.progreso?.arena?.trofeos ?? 1000, trofeosAntes = previo.progreso?.arena?.trofeos ?? 1000;
-    if (!esEntero(trofeos) || trofeos < 0) return mal('Trofeos inválidos');
-    if (trofeos !== trofeosAntes && !desbloqueado(nuevo.nivelCuenta, 'arena')) return mal('Arena antes de tiempo');
-    if (Math.abs(trofeos - trofeosAntes) > TOPES_SOCIALES.trofeos * dias) return mal('Demasiados trofeos en la arena');
+    const malArena = motivoArenaSync(previo, nuevo, dias);
+    if (malArena) return mal(malArena);
     if (!esEntero(nuevo.energiaInicial) || nuevo.energiaInicial < 3 || nuevo.energiaInicial > 5) return mal('Energía inicial inválida');
 
     // Equipo inicial: solo una vez y no se cambia
@@ -538,13 +536,32 @@ export function perfilPublico(datos, ultimaSync) {
         const j = datos.jugadores?.[id] || {};
         return { id, categoria: j.categoria, nivel: j.nivel, estrellas: j.estrellas, habilidades: j.habilidades };
     });
-    // Fase 5: segunda alineación (partido doble), trofeos de arena y club
+    // Fase 5: segunda alineación (partido doble), puesto de la arena semanal y club
     return {
         nombre: String(datos.nombre || '').slice(0, 20), nivelCuenta: datos.nivelCuenta, alineacion: resumen(datos.alineacion),
         alineacionB: resumen(datos.alineacionB), formacion: datos.formacion,
-        poderTotal: Math.max(0, Math.min(1e9, entero(datos.poderTotal))), arena: Math.max(0, Math.min(1e6, entero(datos.progreso?.arena?.trofeos ?? 1000))),
+        poderTotal: Math.max(0, Math.min(1e9, entero(datos.poderTotal))),
+        arena: Math.max(1, Math.min(ARENA.inicio, entero(datos.progreso?.arena?.puesto) || ARENA.inicio)), arenaSemana: typeof datos.progreso?.arena?.semana === 'string' ? datos.progreso.arena.semana.slice(0, 10) : null,
         club: datos.club?.id || null, ultimaSync,
     };
+}
+
+/**
+ * Arena semanal (social.js): escalera de 101 uids con el tuyo y su puesto. En la misma semana no subes
+ * más de 10 lugares por combate (5 al día); en una semana nueva empiezas desde el 101.
+ */
+function motivoArenaSync(previo, nuevo, dias) {
+    const a = nuevo.progreso?.arena, antes = previo.progreso?.arena;
+    if (!a || JSON.stringify(a) === JSON.stringify(antes)) return null;
+    // Versión vieja del juego (trofeos, sin escalera): ya no cuenta para nada, se deja pasar
+    if (!('orden' in a) && !('semana' in a) && !('puesto' in a)) return null;
+    if (!desbloqueado(nuevo.nivelCuenta, 'arena')) return 'Arena antes de tiempo';
+    if (typeof a.semana !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(a.semana) || !escaleraValida(a.orden, previo.uid)) return 'Arena inválida';
+    if (!esEntero(a.puesto) || a.orden[a.puesto - 1] !== previo.uid) return 'Puesto de arena inválido';
+    if (!esEntero(a.combates || 0) || (a.combates || 0) < 0 || a.combates > ARENA.combatesDia) return 'Demasiados combates en la arena';
+    const desde = antes?.semana === a.semana && esEntero(antes?.puesto) ? antes.puesto : ARENA.inicio;
+    if (desde - a.puesto > ARENA.alcance * ARENA.combatesDia * dias) return 'Subiste demasiado en la arena';
+    return null;
 }
 
 function esEntero(v) { return Number.isInteger(v); }

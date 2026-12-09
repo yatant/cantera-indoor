@@ -25,7 +25,7 @@ import { mejorPorPoder, coloresConfeti, tieneHolo } from './efectos.js';
 import { figuraJugador, bustoPorDefecto } from './avatar.js';
 import { pintarEnergiaEn, verDiamantes } from './barra.js';
 import { historiaGanada, HISTORIA, estrellasDe } from './historia.js';
-import { ayudaPendiente, usarAyuda } from './social.js';
+import { ayudaPendiente, usarAyuda, arenaDe } from './social.js';
 import { ordenarConPortero, mediaEquipo } from '../estadisticas.js';
 import { ALMAS_LEYENDA } from './almas.js';
 import { textoRegalo, regaloDiarioPendiente, cobrarRegaloDiario, REGALO_DIARIO } from './regalos.js';
@@ -352,7 +352,7 @@ export function crearGacha(ctx) {
             amigos: ayudaPendiente(u, diaDe(Date.now())) ? 'Prestado listo' : u.progreso?.ayuda?.dia !== diaDe(Date.now()) ? 'Disponible' : '',
             club: sesion.club?.nombre || '',
             historia: historiaGanada(u) >= HISTORIA.niveles ? '¡Completa!' : `Nivel ${historiaGanada(u) + 1} de ${HISTORIA.niveles}`,
-            arena: desbloqueado(u.nivelCuenta, 'arena') ? `${fmt(u.progreso?.arena?.trofeos ?? 1000)} trofeos` : '',
+            arena: desbloqueado(u.nivelCuenta, 'arena') ? `Puesto ${arenaDe(u, diaDe(Date.now()), sesion.perfiles).puesto}` : '',
         };
         const boton = (o) => {
             const abierta = !o.clave || desbloqueado(u.nivelCuenta, o.clave);
@@ -837,7 +837,7 @@ export function crearGacha(ctx) {
     }) : null;
     const social = disponible ? crearSocial({
         $, esc, fmt, sonar, toast, sesion, secciones, mediaDe: ctx.mediaDe, refuerzo, equipoPartido, unPartido, finUnico, confirmar,
-        duelo, resultadoUltimo: () => copa?.ultimo || null,
+        duelo, resultadoUltimo: () => copa?.ultimo || null, simulados,
     }) : null;
     // Subasta del evento MVP: recuadro en el home y sección «subasta» (subastaPantallas.js)
     const subasta = disponible ? crearSubasta({ $, esc, fmt, sonar, toast, sesion, secciones, confirmar, refuerzo }) : null;
