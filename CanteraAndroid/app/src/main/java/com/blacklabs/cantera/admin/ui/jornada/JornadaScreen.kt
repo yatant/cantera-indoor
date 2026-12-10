@@ -281,7 +281,7 @@ fun JornadaScreen(
             equipos = state.equipos,
             ocupados = state.locales.keys,
             rentasPorSlot = rentas,
-            ocupadosLigados = state.ocupadosLigados,
+            ocupadosLigados = state.ocupadosTodos,
             torneoInicial = torneoFiltro,
             // Solo se puede abrir el marcador de un partido ya publicado tal cual, con rival y sin jugar
             puedeAbrirMarcador = actual != null && actual.visitor != null && !actual.finalizado && key !in cambiados,
@@ -332,7 +332,7 @@ fun JornadaScreen(
             val lista = empalmes.entries
                 .sortedBy { (k, _) -> Horarios.dias.indexOf(Horarios.diaDe(k)) * 10_000 + AgendaRentas.intervaloSlot(Horarios.diaDe(k), Horarios.horaDe(k), esquema).first }
                 .joinToString("\n") { (k, e) -> "• ${Horarios.diaDe(k)} ${Horarios.horaDe(k)}: ${e.joinToString("; ") { it.texto }}" }
-            "\n\n⚠ ${if (empalmes.size == 1) "1 partido se empalma" else "${empalmes.size} partidos se empalman"} con equipos ligados de otra cancha:\n$lista"
+            "\n\n⚠ ${if (empalmes.size == 1) "1 partido se empalma" else "${empalmes.size} partidos se empalman"} con otra cancha (equipos ligados o jugadores en común):\n$lista"
         }
         val hayAvisos = choques.isNotEmpty() || empalmes.isNotEmpty()
         ConfirmDialog(

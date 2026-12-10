@@ -15,14 +15,81 @@ import com.blacklabs.cantera.admin.data.normalizarNombre
  */
 object EquiposLigados {
 
-    /** [equipo] (de esta cancha) no puede jugar a esa hora porque [ligado] juega en [canchaId]. */
-    data class Empalme(val equipo: String, val ligado: String, val canchaId: String) {
+    /**
+     * [equipo] (de esta cancha) no puede jugar a esa hora porque [ligado] juega en [canchaId]: por estar
+     * ligados o, si trae [jugadores], porque esos jugadores están en los dos equipos.
+     */
+    data class Empalme(val equipo: String, val ligado: String, val canchaId: String, val jugadores: List<String> = emptyList()) {
         val texto: String
             get() {
                 val cancha = Canchas.de(canchaId).corto
+                if (jugadores.isNotEmpty()) {
+                    val verbo = if (jugadores.size == 1) "ya juega" else "ya juegan"
+                    return "${listaNombres(jugadores)} ($equipo) $verbo en $cancha a esta hora con $ligado"
+                }
                 return if (clave(equipo) == clave(ligado)) "$equipo ya juega en $cancha a esta hora"
                 else "$equipo ya juega en $cancha a esta hora (como $ligado)"
             }
+    }
+
+    /** «Ana», «Ana y Beto», «Ana, Beto y Caro», «Ana, Beto, Caro y 2 más». */
+    fun listaNombres(nombres: List<String>): String = when {
+        nombres.size <= 1 -> nombres.joinToString("")
+        nombres.size <= 3 -> nombres.dropLast(1).joinToString(", ") + " y " + nombres.last()
+        else -> nombres.take(3).joinToString(", ") + " y ${nombres.size - 3} más"
+    }
+
+    /**
+     * Como [ocupados], pero por jugadores en común (sin necesidad de ligar los equipos): por horario, los
+     * equipos de [canchaId] que comparten jugadores con un equipo que ya juega a esa hora en otra cancha.
+     * [torneos]: los activos de todas las canchas.
+     */
+    fun ocupadosPorJugadores(
+        canchaId: String,
+        torneos: List<Torneo>,
+        otrasJornadas: Map<String, Map<String, PartidoSemana>>,
+    ): Map<String, List<Empalme>> {
+        class Eq(val equipo: String, val jugadores: LinkedHashMap<String, String> = linkedMapOf())
+        val porCancha = mutableMapOf<String, MutableList<Eq>>()
+        for (t in torneos.filter { it.status != TorneoStatus.Inactivo }) {
+            val lista = porCancha.getOrPut(t.canchaId) { mutableListOf() }
+            for (e in t.equipos) {
+                val eq = lista.firstOrNull { clave(it.equipo) == clave(e.nombre) } ?: Eq(e.nombre).also { lista += it }
+                e.jugadores.forEach { j -> eq.jugadores[j.jugadorId ?: "n:${normalizarNombre(j.nombre)}"] = j.nombre }
+            }
+        }
+        val aqui = porCancha[canchaId].orEmpty()
+        val r = mutableMapOf<String, MutableList<Empalme>>()
+        for ((c, jornada) in otrasJornadas) {
+            if (c == canchaId) continue
+            for ((slot, p) in jornada) {
+                for (nombre in listOfNotNull(p.local, p.visitor)) {
+                    val otro = porCancha[c].orEmpty().firstOrNull { clave(it.equipo) == clave(nombre) } ?: continue
+                    for (a in aqui) {
+                        val jugadores = a.jugadores.filterKeys { it in otro.jugadores }.values.toList()
+                        if (jugadores.isNotEmpty()) r.getOrPut(slot) { mutableListOf() } += Empalme(a.equipo, otro.equipo, c, jugadores)
+                    }
+                }
+            }
+        }
+        return r
+    }
+
+    /** Junta los empalmes por equipos ligados y por jugadores; si el mismo par ya está ligado, queda el aviso de ligados. */
+    fun juntarOcupados(porLigados: Map<String, List<Empalme>>, porJugadores: Map<String, List<Empalme>>): Map<String, List<Empalme>> {
+        val r = porLigados.mapValues { it.value.toMutableList() }.toMutableMap()
+        for ((slot, l) in porJugadores) for (e in l) {
+            val lista = r.getOrPut(slot) { mutableListOf() }
+            if (lista.none { it.canchaId == e.canchaId && clave(it.equipo) == clave(e.equipo) && clave(it.ligado) == clave(e.ligado) }) lista += e
+        }
+        return r
+    }
+
+    /** Aviso al autogenerar si quedaron partidos con jugadores que también juegan en otra cancha a esa hora ("" si no). */
+    fun avisoJugadores(n: Int): String = when (n) {
+        0 -> ""
+        1 -> " Ojo: 1 partido tiene jugadores que también juegan en otra cancha a esa hora."
+        else -> " Ojo: $n partidos tienen jugadores que también juegan en otra cancha a esa hora."
     }
 
     fun clave(nombre: String) = normalizarNombre(nombre)

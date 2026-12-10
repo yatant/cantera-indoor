@@ -2,7 +2,7 @@
 // (generador.js). Mismos casos que EquiposLigadosTest.kt y JornadaGeneratorTest.kt de la app.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ocupados, bloqueos, empalmesDe, choques, validar, renombrar, sugerencias, motivoSugerencia, textoEmpalme } from '../public/js/admin/jornada/ligados.js';
+import { ocupados, bloqueos, empalmesDe, choques, validar, renombrar, sugerencias, motivoSugerencia, textoEmpalme, ocupadosPorJugadores, juntarOcupados, avisoJugadores, listaNombres } from '../public/js/admin/jornada/ligados.js';
 import { generarJornada, horarioPermitido } from '../public/js/admin/jornada/generador.js';
 
 const tigres = { id: 'g1', nombre: 'Tigres', miembros: [{ cancha: 'rapido', equipo: 'Tigres' }, { cancha: 'f7', equipo: 'Tigres FC' }, { cancha: 'mini6', equipo: 'Felinos' }] };
@@ -78,6 +78,41 @@ test('basta 1 jugador en común para sugerir ligar', () => {
     assert.equal(s.length, 1);
     assert.deepEqual(s[0].miembros.map(m => m.equipo), ['Tigres', 'Leones']);
     assert.equal(motivoSugerencia(s[0]), 'Comparten 1 jugador');
+});
+
+// ---- Jugadores en común que jugarían en dos canchas a la misma hora (espejo de EquiposLigadosTest.kt) ----
+
+test('avisa si un equipo comparte jugadores con uno que juega a esa hora en otra cancha, sin ligarlos', () => {
+    const torneos = [
+        torneoCon('r', 'rapido', { Tigres: ['ana', 'beto', 'caro'], Pumas: ['dani'] }),
+        torneoCon('m', 'mini6', { Leones: ['ana', 'beto', 'gil'], Osos: ['eva'] }),
+    ];
+    const otras = { mini6: { 'Lunes-18:20': { local: 'Leones', visitor: 'Osos' }, 'Martes-19:40': { local: 'Osos', visitor: null } } };
+    const o = ocupadosPorJugadores('rapido', torneos, otras);
+    assert.deepEqual(Object.keys(o), ['Lunes-18:20']);
+    assert.deepEqual(o['Lunes-18:20'], [{ equipo: 'Tigres', ligado: 'Leones', cancha: 'mini6', jugadores: ['ana', 'beto'] }]);
+    assert.equal(textoEmpalme(o['Lunes-18:20'][0]), 'ana y beto (Tigres) ya juegan en 6vs6 (SOCCA) a esta hora con Leones');
+    // Solo se avisa en el partido de Tigres a esa hora
+    const ch = choques({ 'Lunes-18:20': { local: 'Tigres', visitor: 'Pumas' }, 'Lunes-19:10': { local: 'Tigres', visitor: 'Pumas' } }, o);
+    assert.deepEqual(Object.keys(ch), ['Lunes-18:20']);
+});
+
+test('si el par ya está ligado queda un solo aviso, el de ligados', () => {
+    const porLigados = { 'Lunes-18:20': [{ equipo: 'Tigres', ligado: 'Leones', cancha: 'mini6' }] };
+    const porJugadores = { 'Lunes-18:20': [{ equipo: 'TIGRES', ligado: 'Leones', cancha: 'mini6', jugadores: ['ana'] }], 'Lunes-19:10': [{ equipo: 'Pumas', ligado: 'Osos', cancha: 'mini6', jugadores: ['eva'] }] };
+    const j = juntarOcupados(porLigados, porJugadores);
+    assert.deepEqual(j['Lunes-18:20'], porLigados['Lunes-18:20']);
+    assert.equal(j['Lunes-19:10'].length, 1);
+    assert.equal(textoEmpalme(j['Lunes-19:10'][0]), 'eva (Pumas) ya juega en 6vs6 (SOCCA) a esta hora con Osos');
+});
+
+test('textos del aviso de jugadores en común', () => {
+    assert.equal(listaNombres(['ana']), 'ana');
+    assert.equal(listaNombres(['ana', 'beto', 'caro']), 'ana, beto y caro');
+    assert.equal(listaNombres(['a', 'b', 'c', 'd', 'e']), 'a, b, c y 2 más');
+    assert.equal(avisoJugadores(0), '');
+    assert.equal(avisoJugadores(1), ' Ojo: 1 partido tiene jugadores que también juegan en otra cancha a esa hora.');
+    assert.equal(avisoJugadores(3), ' Ojo: 3 partidos tienen jugadores que también juegan en otra cancha a esa hora.');
 });
 
 // ---- Autogenerador: regla 8 y horarios permitidos ----

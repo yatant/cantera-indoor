@@ -93,10 +93,12 @@ crearPagina({
         });
         // ----- Equipos ligados entre canchas -----
         const ocupadosLigados = computed(() => ligados.ocupados(s.cancha, s.grupos, s.otras));
-        const choquesLigados = computed(() => ligados.choques(Object.fromEntries(Object.entries(s.locales).filter(([, p]) => p.status !== 'finalizado')), ocupadosLigados.value));
+        // Empalmes con otras canchas: equipos ligados y, sin ligarlos, equipos que comparten jugadores. El autogenerador los evita y a mano se avisa
+        const ocupadosTodos = computed(() => ligados.juntarOcupados(ocupadosLigados.value, ligados.ocupadosPorJugadores(s.cancha, s.todos, s.otras)));
+        const choquesLigados = computed(() => ligados.choques(Object.fromEntries(Object.entries(s.locales).filter(([, p]) => p.status !== 'finalizado')), ocupadosTodos.value));
         const textoEmpalmes = (l) => (l || []).map(ligados.textoEmpalme).join('; ');
-        const empalmeEquipo = (k, nombre) => (ocupadosLigados.value[k] || []).find(e => ligados.clave(e.equipo) === ligados.clave(nombre));
-        const empalmesEditar = computed(() => s.editar ? ligados.empalmesDe(s.editar.destino, s.editar.local, s.editar.visitor, ocupadosLigados.value) : []);
+        const empalmeEquipo = (k, nombre) => (ocupadosTodos.value[k] || []).find(e => ligados.clave(e.equipo) === ligados.clave(nombre));
+        const empalmesEditar = computed(() => s.editar ? ligados.empalmesDe(s.editar.destino, s.editar.local, s.editar.visitor, ocupadosTodos.value) : []);
         const sugerencias = computed(() => ligados.sugerencias(s.todos.filter(t => t.status !== 'inactivo'), s.grupos));
         const equiposPorCancha = computed(() => Object.fromEntries(CANCHAS.map(c => [c.id,
             [...new Map(s.todos.filter(t => t.status !== 'inactivo' && canchaDe(t.cancha).id === c.id).flatMap(t => (t.equipos || []).map(e => e.nombre)).map(n => [ligados.clave(n), n])).values()]
@@ -149,7 +151,7 @@ crearPagina({
             const mismo = ant && ant.local === e.local && ant.visitor === (e.visitor || null) && ant.torneoId === t.id;
             const p = { local: e.local, visitor: e.visitor || null, torneoId: t.id, nombreTorneo: mismo ? ant.nombreTorneo : (t.status === 'liguilla' && t.configLiguilla ? `${t.nombre} - ${t.configLiguilla.rondaActual}` : t.nombre), ...(mismo && ant.status ? { status: ant.status } : {}) };
             const n = { ...s.locales }; delete n[e.k]; n[e.destino] = p;
-            const emp = ligados.empalmesDe(e.destino, p.local, p.visitor, ocupadosLigados.value);
+            const emp = ligados.empalmesDe(e.destino, p.local, p.visitor, ocupadosTodos.value);
             s.locales = n; s.editar = null;
             if (emp.length) avisar(`Ojo: ${textoEmpalmes(emp)}.`, true);
         }
@@ -163,15 +165,18 @@ crearPagina({
         function autogenerar() {
             if (!torneos.value.length) { avisar('No hay torneos cargados.', true); return; }
             const rentados = new Set(Object.keys(rentasPorSlot.value));
-            const bloqueos = ligados.bloqueos(ocupadosLigados.value);
+            const bloqueos = ligados.bloqueos(ocupadosTodos.value);
             const r = generarJornada(torneos.value, s.locales, rentados, bloqueos);
             const conRenta = [...rentados].filter(k => !s.locales[k]).length;
             s.locales = r.partidos;
+            // Los que ya estaban en el tablero (a mano) pueden seguir empalmados: se avisa
+            const porJugadores = Object.values(choquesLigados.value).filter(l => l.some(e => e.jugadores?.length)).length;
             const sp = r.sinPartido;
             avisar((r.agregados > 0 ? `Se agregaron ${r.agregados} partidos.` : 'No hay más cruces posibles.')
                 + (sp.length === 1 ? ` Sin partido: ${sp[0]}.` : sp.length <= 4 && sp.length ? ` Sin partido: ${sp.join(', ')}.` : sp.length ? ` ${sp.length} equipos sin partido (faltan horarios o rival).` : '')
                 + (conRenta ? ` Se saltaron ${conRenta} horarios con renta.` : '')
-                + (Object.keys(bloqueos).length && r.agregados > 0 ? ' Sin empalmes con otras canchas.' : '') + (r.agregados > 0 ? ' Revisa y publica.' : ''));
+                + (Object.keys(bloqueos).length && r.agregados > 0 && !porJugadores ? ' Sin empalmes con otras canchas.' : '')
+                + ligados.avisoJugadores(porJugadores) + (r.agregados > 0 ? ' Revisa y publica.' : ''), porJugadores > 0);
         }
         const limpiar = async () => {
             if (await confirmar('Se quitan todos los partidos del tablero. No se publica hasta que pulses Publicar.', { titulo: '¿Limpiar tablero?', boton: 'Limpiar', peligro: true })) s.locales = {};
@@ -179,7 +184,7 @@ crearPagina({
         const descartar = () => (s.locales = JSON.parse(JSON.stringify(s.remotos)));
         async function publicar() {
             const emp = Object.entries(choquesLigados.value);
-            if (emp.length && !await confirmar(`${emp.length === 1 ? '1 partido se empalma' : emp.length + ' partidos se empalman'} con equipos ligados de otra cancha:\n`
+            if (emp.length && !await confirmar(`${emp.length === 1 ? '1 partido se empalma' : emp.length + ' partidos se empalman'} con otra cancha (equipos ligados o jugadores en común):\n`
                 + emp.map(([k, l]) => `• ${k.replace('-', ' ')}: ${textoEmpalmes(l)}`).join('\n'), { titulo: '¿Publicar con choques?', boton: 'Publicar de todos modos' })) return;
             s.publicando = true;
             try {

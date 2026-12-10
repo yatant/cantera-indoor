@@ -87,6 +87,51 @@ class EquiposLigadosTest {
     )
 
     @Test
+    fun `avisa si un equipo comparte jugadores con uno que juega a esa hora en otra cancha, sin ligarlos`() {
+        val torneos = listOf(
+            torneo("r", "rapido", "Tigres" to listOf("ana", "beto", "caro"), "Pumas" to listOf("dani")),
+            torneo("m", "mini6", "Leones" to listOf("ana", "beto", "gil"), "Osos" to listOf("eva")),
+        )
+        val otras = mapOf("mini6" to mapOf(
+            "Lunes-18:20" to partido("Lunes-18:20", "Leones", "Osos"),
+            "Martes-19:40" to partido("Martes-19:40", "Osos", null),
+        ))
+        val o = EquiposLigados.ocupadosPorJugadores("rapido", torneos, otras)
+        assertEquals(setOf("Lunes-18:20"), o.keys)
+        assertEquals(listOf(EquiposLigados.Empalme("Tigres", "Leones", "mini6", listOf("ana", "beto"))), o["Lunes-18:20"])
+        assertEquals("ana y beto (Tigres) ya juegan en 6vs6 (SOCCA) a esta hora con Leones", o.getValue("Lunes-18:20").single().texto)
+        // Solo se avisa en el partido de Tigres a esa hora, y el autogenerador lo evita
+        val ch = EquiposLigados.choques(mapOf(
+            "Lunes-18:20" to partido("Lunes-18:20", "Tigres", "Pumas"),
+            "Lunes-19:10" to partido("Lunes-19:10", "Tigres", "Pumas"),
+        ), o)
+        assertEquals(setOf("Lunes-18:20"), ch.keys)
+        assertEquals(mapOf("Lunes-18:20" to setOf("TIGRES")), EquiposLigados.bloqueos(o).mapValues { it.value.map(String::uppercase).toSet() })
+    }
+
+    @Test
+    fun `si el par ya esta ligado queda un solo aviso, el de ligados`() {
+        val porLigados = mapOf("Lunes-18:20" to listOf(EquiposLigados.Empalme("Tigres", "Leones", "mini6")))
+        val porJugadores = mapOf(
+            "Lunes-18:20" to listOf(EquiposLigados.Empalme("TIGRES", "Leones", "mini6", listOf("ana"))),
+            "Lunes-19:10" to listOf(EquiposLigados.Empalme("Pumas", "Osos", "mini6", listOf("eva"))),
+        )
+        val j = EquiposLigados.juntarOcupados(porLigados, porJugadores)
+        assertEquals(porLigados["Lunes-18:20"], j["Lunes-18:20"])
+        assertEquals("eva (Pumas) ya juega en 6vs6 (SOCCA) a esta hora con Osos", j.getValue("Lunes-19:10").single().texto)
+    }
+
+    @Test
+    fun `textos del aviso de jugadores en comun`() {
+        assertEquals("ana", EquiposLigados.listaNombres(listOf("ana")))
+        assertEquals("ana, beto y caro", EquiposLigados.listaNombres(listOf("ana", "beto", "caro")))
+        assertEquals("a, b, c y 2 más", EquiposLigados.listaNombres(listOf("a", "b", "c", "d", "e")))
+        assertEquals("", EquiposLigados.avisoJugadores(0))
+        assertEquals(" Ojo: 1 partido tiene jugadores que también juegan en otra cancha a esa hora.", EquiposLigados.avisoJugadores(1))
+        assertEquals(" Ojo: 3 partidos tienen jugadores que también juegan en otra cancha a esa hora.", EquiposLigados.avisoJugadores(3))
+    }
+
+    @Test
     fun `sugiere equipos que comparten jugadores aunque se llamen distinto, sin ligarlos solos`() {
         val torneos = listOf(
             torneo("r", "rapido", "Tigres" to listOf("ana", "beto", "caro"), "Pumas" to listOf("dani")),

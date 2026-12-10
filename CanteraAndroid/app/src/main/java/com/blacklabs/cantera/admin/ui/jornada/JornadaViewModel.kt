@@ -77,9 +77,16 @@ data class JornadaUiState(
     val ocupadosLigados: Map<String, List<EquiposLigados.Empalme>>
         get() = EquiposLigados.ocupados(cancha.id, grupos, otrasJornadas)
 
+    /**
+     * Empalmes con otras canchas: equipos ligados y, sin ligarlos, equipos que comparten jugadores.
+     * El autogenerador los evita y a mano se avisa.
+     */
+    val ocupadosTodos: Map<String, List<EquiposLigados.Empalme>>
+        get() = EquiposLigados.juntarOcupados(ocupadosLigados, EquiposLigados.ocupadosPorJugadores(cancha.id, torneosTodas, otrasJornadas))
+
     /** Partidos del tablero que se empalman con otra cancha (sin contar los ya jugados). */
     val choquesLigados: Map<String, List<EquiposLigados.Empalme>>
-        get() = EquiposLigados.choques(locales.filterValues { !it.finalizado }, ocupadosLigados)
+        get() = EquiposLigados.choques(locales.filterValues { !it.finalizado }, ocupadosTodos)
 
     /** Ocupados / total por día, con aviso si algún partido no tiene rival. */
     val resumenDias: Map<String, DiaResumen>
@@ -182,7 +189,7 @@ class JornadaViewModel(
             _mensajes.tryEmit("${Horarios.diaDe(slotKey)} ${Horarios.horaDe(slotKey)} no está entre los horarios de ${torneo.nombre}.")
             return
         }
-        val empalmes = EquiposLigados.empalmesDe(slotKey, local, visitor, antes.ocupadosLigados)
+        val empalmes = EquiposLigados.empalmesDe(slotKey, local, visitor, antes.ocupadosTodos)
         if (empalmes.isNotEmpty()) _mensajes.tryEmit("Ojo: ${empalmes.joinToString("; ") { it.texto }}.")
         _state.update { s ->
             val anterior = s.locales[origen]
@@ -208,9 +215,11 @@ class JornadaViewModel(
             return
         }
         val rentados = s.rentasPorSlot.keys
-        val ligados = EquiposLigados.bloqueos(s.ocupadosLigados)
+        val ligados = EquiposLigados.bloqueos(s.ocupadosTodos)
         val r = JornadaGenerator.generar(s.torneos, s.locales, s.cancha, bloqueados = rentados, ocupadosEquipo = ligados)
         _state.update { it.copy(locales = r.partidos) }
+        // Los que ya estaban en el tablero (a mano) pueden seguir empalmados: se avisa
+        val porJugadores = _state.value.choquesLigados.values.count { l -> l.any { it.jugadores.isNotEmpty() } }
         val base = if (r.agregados > 0) "Se agregaron ${r.agregados} partidos." else "No hay más cruces posibles."
         val faltan = when (r.sinPartido.size) {
             0 -> ""
@@ -220,8 +229,8 @@ class JornadaViewModel(
         }
         val conRenta = rentados.count { it !in s.locales }
         val avisoRentas = if (conRenta > 0) " Se saltaron $conRenta horarios con renta." else ""
-        val avisoLigados = if (ligados.isNotEmpty() && r.agregados > 0) " Sin empalmes con otras canchas." else ""
-        _mensajes.tryEmit(base + faltan + avisoRentas + avisoLigados + if (r.agregados > 0) " Revisa y publica." else "")
+        val avisoLigados = if (ligados.isNotEmpty() && r.agregados > 0 && porJugadores == 0) " Sin empalmes con otras canchas." else ""
+        _mensajes.tryEmit(base + faltan + avisoRentas + avisoLigados + EquiposLigados.avisoJugadores(porJugadores) + if (r.agregados > 0) " Revisa y publica." else "")
     }
 
     // ---------- Equipos ligados ----------
