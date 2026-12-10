@@ -379,16 +379,19 @@ export function crearSocial(c) {
               <ul class="cc-lista cc-lista-2">${banca.map(id => filaJugador(id, usr.jugadores[id], `${dobleElegidos[0] === id ? '<span class="cc-etiqueta"><i class="fa-solid fa-hand"></i> Portero</span>' : ''}<button class="btn chico ${dobleElegidos.includes(id) ? 'primario' : ''}" data-accion="doble-elegir" data-id="${esc(id)}">${dobleElegidos.includes(id) ? 'Quitar' : 'Elegir'}</button>`, dobleElegidos.includes(id) ? 'mio' : '')).join('')}</ul>
               ${boton('doble-guardar', 'Guardar equipo B', dobleElegidos.length === POR_EQUIPO ? '' : 'Faltan jugadores')}` };
         }
-        // Pantalla dividida: reglas y botones a la izquierda (siempre a la vista); tu equipo B a la derecha
+        // Pantalla dividida: tu equipo B a la izquierda; jugar (con los botones juntos) y reglas en pestañas
         const html = secciones.dividido({
-            izquierda: `${hero({ icono: 'fa-people-arrows', titulo: 'Partido doble', sub: 'A contra A y B contra B', tono: 'especial', dato: b.length === POR_EQUIPO ? '12' : `${b.length}/6`, datoSub: b.length === POR_EQUIPO ? 'jugadores' : 'equipo B' })}
-          <p class="nota">Partido de 12: tu equipo A contra su A y tu equipo B contra su B, uno tras otro. Gana quien gane los dos o, si quedan 1 y 1, el de más goles sumados. Lo usa también la guerra de clubes.</p>
-          ${boton('doble-armar', '<i class="fa-solid fa-people-arrows"></i> Armar equipo B', banca.length >= POR_EQUIPO ? '' : 'Te faltan jugadores en la banca')}
-          ${boton('doble-auto', '<i class="fa-solid fa-wand-magic-sparkles"></i> Armar automático con los mejores de la banca', banca.length >= POR_EQUIPO ? '' : 'Te faltan jugadores en la banca', '', 'ok')}
-          ${boton('doble-jugar', '<i class="fa-solid fa-futbol"></i> Jugar partido doble', b.length === POR_EQUIPO ? '' : 'Arma tu equipo B primero')}`,
-            pestanas: [{ id: 'equipoB', icono: 'fa-people-group', texto: 'Tu equipo B', html: `<h3 class="titulo-top">Tu equipo B</h3>
+            izquierda: `<h3 class="titulo-top">Tu equipo B</h3>
           ${b.length === POR_EQUIPO ? `<ol class="cc-lista cc-lista-2">${b.map(id => filaJugador(id, usr.jugadores[id])).join('')}</ol>`
-            : `<p class="nota">${banca.length >= POR_EQUIPO ? 'Todavía no lo armas.' : `Necesitas 12 jugadores (tienes ${Object.keys(usr.jugadores).length}): recluta con fragmentos.`}</p>`}` }],
+            : `<ol class="cc-doble-vacios" aria-label="Equipo B vacío">${Array.from({ length: POR_EQUIPO }, (_, i) => `<li><i class="fa-solid ${i === 0 ? 'fa-hand' : 'fa-user-plus'}"></i><small>${i === 0 ? 'Portero' : `Jugador ${i + 1}`}</small></li>`).join('')}</ol>
+              <p class="nota">${banca.length >= POR_EQUIPO ? 'Todavía no lo armas: usa «Armar equipo B» o «Armar automático».' : `Necesitas 12 jugadores (tienes ${Object.keys(usr.jugadores).length}): recluta con fragmentos.`}</p>`}`,
+            pestanas: [
+                { id: 'jugar', icono: 'fa-futbol', texto: 'Jugar', inicio: true, html: `${hero({ icono: 'fa-people-arrows', titulo: 'Partido doble', sub: 'A contra A y B contra B', tono: 'especial', dato: b.length === POR_EQUIPO ? '12' : `${b.length}/6`, datoSub: b.length === POR_EQUIPO ? 'jugadores' : 'equipo B' })}
+          <div class="cc-doble-botones">${boton('doble-armar', '<i class="fa-solid fa-people-arrows"></i> Armar equipo B', banca.length >= POR_EQUIPO ? '' : 'Te faltan jugadores en la banca')}
+          ${boton('doble-auto', '<i class="fa-solid fa-wand-magic-sparkles"></i> Armar automático', banca.length >= POR_EQUIPO ? '' : 'Te faltan jugadores en la banca', '', 'ok')}
+          ${boton('doble-jugar', '<i class="fa-solid fa-futbol"></i> Jugar partido doble', b.length === POR_EQUIPO ? '' : 'Arma tu equipo B primero')}</div>` },
+                { id: 'info', icono: 'fa-circle-info', texto: 'Cómo funciona', html: `<p class="nota">Partido de 12: tu equipo A contra su A y tu equipo B contra su B, uno tras otro. Gana quien gane los dos o, si quedan 1 y 1, el de más goles sumados. Lo usa también la guerra de clubes.</p>` },
+            ],
         });
         return { titulo: 'Partido doble', html };
     }

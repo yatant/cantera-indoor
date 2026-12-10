@@ -2125,3 +2125,15 @@ body.gacha-horizontal .cc-eq-acciones .gacha-lista-simple { grid-template-column
   .cc-dividido .cc-fila > .gacha-motivo { flex-basis: 100%; margin: 0; font-size: 10.5px; }
   .cc-div-izq > .btn, .cc-div-izq > .gacha-accion { min-height: 36px; padding: 4px 10px; font-size: 13px; }
 }
+/* Pantalla dividida: nada se aplasta dentro de las columnas (cada lado se desplaza en vez de encoger) */
+.cc-div-izq > *, .cc-div-panel > * { flex-shrink: 0; }
+/* Partido doble: botones del mismo ancho, uno debajo de otro, con su aviso chico */
+.cc-doble-botones { display: flex; flex-direction: column; gap: 4px; }
+.cc-doble-botones > .btn, .cc-doble-botones > .gacha-accion { width: 100%; }
+.cc-doble-botones > .gacha-motivo { margin: 0 0 4px; font-size: 11px; text-align: center; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .cc-doble-botones > .btn, .cc-doble-botones > .gacha-accion { min-height: 34px; padding: 3px 10px; font-size: 12.5px; }
+}
+.cc-doble-vacios { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.cc-doble-vacios li { display: grid; place-items: center; gap: 4px; aspect-ratio: 1.3; border-radius: var(--r-m); border: 2px dashed var(--cc-borde); color: var(--cc-texto-3); background: var(--cc-sup-velo); }
+.cc-doble-vacios i { font-size: 20px; } .cc-doble-vacios small { font-size: 11px; }
