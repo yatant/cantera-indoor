@@ -129,6 +129,16 @@ service cloud.firestore {
         && request.resource.data.lista.size() <= 20;
     }
 
+    // WhatsApp del negocio para la web pública (Cuenta → WhatsApp del negocio). Lo lee cualquiera y
+    // solo el admin lo cambia: 10 dígitos o vacío (quita el WhatsApp de la web).
+    match /publico/contacto {
+      allow read: if true;
+      allow write: if esAdmin()
+        && request.resource.data.keys().hasOnly(['whatsapp', 'actualizado', 'actualizadoPor'])
+        && request.resource.data.whatsapp is string
+        && request.resource.data.whatsapp.matches('^([0-9]{10})?$');
+    }
+
     // Usuarios y sus roles.
     match /usuarios/{uid} {
       // Cada quien ve su perfil; el admin ve todos.

@@ -12,8 +12,27 @@ import { RUTA_PATROCINADORES, patrocinadoresDe, activos as patrocinadoresActivos
 import { partidosDelEquipo, icsPartidos, nombreArchivoIcs } from './public-index/calendario.js';
 import { metaDeVista, aplicarMeta } from './public-index/seo.js';
 import { procesarEstadisticas, buscarResultadoPartido, cuadroLiguilla, golesDe, ganadorDe, historialJugador, mvpPorJugador } from './public-index/stats-engine.js';
+import { colorEquipo, proximoPartido, partesCuenta, movimientoTabla, lugaresLiguilla, puntosRadar, podio } from './public-index/portada.js';
+import { horariosRenta, mensajeRenta, horarioSemanal } from './public-index/renta.js';
+import { RUTA_CONTACTO, contactoDe, contactoVencido, enlaceWhatsApp, telefonoBonito } from './public-index/contacto.js';
+import { ESQUEMA } from './admin/comun/horarios.js';
 
-const { createApp, reactive, computed, watch, watchEffect, onMounted, toRefs } = Vue;
+const { createApp, reactive, computed, watch, watchEffect, onMounted, onUnmounted, nextTick, ref: refVue, toRefs } = Vue;
+
+/** Secciones de la web (la URL las lleva en ?s=…). */
+const SECCIONES = ['partidos', 'torneos', 'jugadores', 'renta'];
+
+/** Con «reducir movimiento» no hay animaciones de entrada, conteos ni transiciones entre vistas. */
+const sinMovimiento = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * Cambia la vista con una transición suave (View Transitions API) donde el navegador la tiene;
+ * en los demás, o con «reducir movimiento», cambia directo.
+ */
+function conTransicion(cambiar) {
+    if (!document.startViewTransition || sinMovimiento()) { cambiar(); return; }
+    document.startViewTransition(async () => { cambiar(); await nextTick(); });
+}
 
 /** Jugadores que se muestran en la sección Jugadores (al azar sin búsqueda, los más cercanos con búsqueda). */
 const MAX_JUGADORES = 5;
@@ -62,6 +81,11 @@ createApp({
             semanaOffset: 0,              // 0 = esta semana, -1 = la anterior…
             generandoImagen: false,
             patrocinadores: [],
+            contacto: { whatsapp: '' },
+            ahora: Date.now(),            // reloj de la portada y de Renta (se mueve cada 30 s)
+            golFlash: false,              // «¡GOL!» en el banner en vivo
+            subActiva: 'tabla',           // sección visible del torneo (pestañas fijas)
+            copa: null,                   // estadísticas de Copa Cantera por jugador (se cargan al abrir una ficha)
         });
 
         // ---------- Semana que se está viendo ----------
@@ -155,7 +179,9 @@ createApp({
             }, e => { console.error(e); state.cargandoJugadores = false; });
 
             cargarPatrocinadores();
+            cargarContacto();
             aplicarTema();
+            setInterval(() => { state.ahora = Date.now(); }, 30_000);
         });
 
         // ---------- Patrocinadores (pie de la página) ----------
@@ -173,21 +199,53 @@ createApp({
                 try { localStorage.setItem(CLAVE_PATROCINADORES, JSON.stringify({ t: Date.now(), lista })); } catch { /* sin almacenamiento */ }
             } catch (e) { console.error('Patrocinadores:', e); }
         }
+        // ---------- WhatsApp del negocio (botón flotante, pie y Renta) ----------
+        // Lo escribe el admin en Cuenta; a lo más 1 lectura cada 6 horas por visitante.
+
+        const CLAVE_CONTACTO = 'contacto';
+        async function cargarContacto() {
+            let guardado = null;
+            try { guardado = JSON.parse(localStorage.getItem(CLAVE_CONTACTO) || 'null'); } catch { /* sin almacenamiento */ }
+            if (guardado) state.contacto = contactoDe(guardado);
+            if (guardado && !contactoVencido(guardado.t, Date.now())) return;
+            try {
+                state.contacto = contactoDe((await getDoc(doc(db, ...RUTA_CONTACTO))).data());
+                try { localStorage.setItem(CLAVE_CONTACTO, JSON.stringify({ t: Date.now(), ...state.contacto })); } catch { /* sin almacenamiento */ }
+            } catch (e) { console.error('Contacto:', e); }
+        }
+        const whatsapp = (texto) => enlaceWhatsApp(state.contacto.whatsapp, texto);
+        const MENSAJE_WHATSAPP = 'Hola, quiero información de La Cantera Indoor.';
+
         /** Un logo que no carga (enlace roto) no deja un hueco. */
         const ocultarPatrocinador = (id) => { state.patrocinadores = state.patrocinadores.filter(p => p.id !== id); };
 
-        // ---------- Tema claro / oscuro ----------
+        // ---------- Tema: automático (el del teléfono), oscuro o claro ----------
 
         const aplicarTema = () => {
             if (state.tema) document.documentElement.dataset.theme = state.tema;
             else delete document.documentElement.dataset.theme;
         };
         const oscuroActivo = () => state.tema ? state.tema === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+        /** Automático → oscuro → claro → automático. */
         const cambiarTema = () => {
-            state.tema = oscuroActivo() ? 'light' : 'dark';
-            try { localStorage.setItem('tema', state.tema); } catch { /* sin almacenamiento */ }
-            aplicarTema();
+            state.tema = state.tema === null ? 'dark' : state.tema === 'dark' ? 'light' : null;
+            try { state.tema ? localStorage.setItem('tema', state.tema) : localStorage.removeItem('tema'); } catch { /* sin almacenamiento */ }
+            conTransicion(aplicarTema);
+            avisar(state.tema === 'dark' ? 'Tema oscuro' : state.tema === 'light' ? 'Tema claro' : 'Tema automático (el de tu teléfono)');
         };
+        const iconoTema = computed(() => state.tema === 'dark' ? 'fa-moon' : state.tema === 'light' ? 'fa-sun' : 'fa-circle-half-stroke');
+        const nombreTema = computed(() => state.tema === 'dark' ? 'Tema oscuro' : state.tema === 'light' ? 'Tema claro' : 'Tema automático');
+
+        // ---------- Navegación con transición ----------
+
+        const irA = (seccion) => conTransicion(() => {
+            state.seccion = seccion;
+            if (seccion === 'renta') irAEstaSemana();
+            window.scrollTo({ top: 0 });
+        });
+        const elegirCancha = (id) => { if (id !== state.cancha) conTransicion(() => { state.cancha = id; }); };
+        const elegirDia = (d) => { if (d !== state.dia) conTransicion(() => { state.dia = d; }); };
+        const elegirTorneo = (id) => { if (id !== state.torneoSel) conTransicion(() => { state.torneoSel = id; }); };
 
         // ---------- Colores y estadísticas por torneo ----------
 
@@ -218,6 +276,16 @@ createApp({
             if (v.actualizado && Date.now() - new Date(v.actualizado) > VIVO_CADUCA_MS) return null;
             return v;
         });
+
+        // «¡GOL!» en el banner cuando sube el marcador del mismo partido
+        let temporizadorGol = null;
+        watch(() => vivoActivo.value ? [vivoActivo.value.partidoKey || vivoActivo.value.local?.nombre, (vivoActivo.value.local?.goles || 0) + (vivoActivo.value.visitor?.goles || 0)] : null,
+            (nuevo, viejo) => {
+                if (!nuevo || !viejo || nuevo[0] !== viejo[0] || nuevo[1] <= viejo[1]) return;
+                state.golFlash = true;
+                clearTimeout(temporizadorGol);
+                temporizadorGol = setTimeout(() => { state.golFlash = false; }, 2600);
+            });
 
         const esEnVivo = (p) => {
             const v = vivoActivo.value;
@@ -259,6 +327,24 @@ createApp({
         });
 
         const estadoPartido = (p) => esEnVivo(p) ? 'vivo' : (p.finalizado ? 'final' : 'programado');
+
+        // ---------- Portada: siguiente partido de la cancha que se ve ----------
+
+        const proximo = computed(() => esEstaSemana.value ? proximoPartido(partidos.value, fechas.value, state.ahora) : null);
+        /** "Hoy 18:00", "Mañana 18:00" o "Jueves 11 · 18:00". */
+        const cuandoEs = (p) => {
+            if (!p?.fecha) return '';
+            const hoy = new Date(state.ahora), f = p.fecha;
+            const dias = Math.round((new Date(f.getFullYear(), f.getMonth(), f.getDate()) - new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate())) / 86400000);
+            return dias === 0 ? `Hoy · ${p.hora}` : dias === 1 ? `Mañana · ${p.hora}` : `${p.dia} ${f.getDate()} · ${p.hora}`;
+        };
+        const verJornada = () => document.getElementById('jornada')?.scrollIntoView({ behavior: sinMovimiento() ? 'auto' : 'smooth', block: 'start' });
+        const abrirProximo = () => {
+            const p = proximo.value;
+            if (!p) return;
+            state.dia = p.dia;
+            abrirPartido(p);
+        };
 
         /** [goles local, goles visitante] según la orientación del partido programado. */
         const marcador = (p) => {
@@ -358,6 +444,31 @@ createApp({
 
         const torneoActual = computed(() => state.torneos[state.torneoSel] || null);
         const statsActual = computed(() => statsPorTorneo.value[state.torneoSel] || { tabla: [], topGoleadores: [], juegoLimpio: [] });
+        /** Lugares que subió o bajó cada equipo con la última fecha: { [nombre normalizado]: cambio }. */
+        const movimientoActual = computed(() => torneoActual.value ? movimientoTabla(torneoActual.value.games, torneoActual.value.equipos) : {});
+        const movimiento = (nombre) => movimientoActual.value[normalizar(nombre)] || 0;
+        const hayMovimiento = computed(() => Object.keys(movimientoActual.value).length > 0);
+        const zonaLiguilla = computed(() => lugaresLiguilla(torneoActual.value));
+        const podioActual = computed(() => podio(statsActual.value.topGoleadores.slice(0, 10)));
+
+        // Pestañas fijas del torneo: la que se ve en pantalla queda marcada
+        const SUBSECCIONES = [['liguilla', 'Liguilla'], ['tabla', 'Tabla'], ['goleadores', 'Goleadores'], ['resultados', 'Resultados']];
+        const subsecciones = computed(() => SUBSECCIONES.filter(([id]) => id !== 'liguilla' || cuadroLiguilla(torneoActual.value).length));
+        const irASub = (id) => {
+            state.subActiva = id;
+            document.getElementById('t-' + id)?.scrollIntoView({ behavior: sinMovimiento() ? 'auto' : 'smooth', block: 'start' });
+        };
+        let observador = null;
+        watch(() => [state.seccion, state.torneoSel, subsecciones.value.length, state.cargandoTorneos], async () => {
+            observador?.disconnect();
+            if (state.seccion !== 'torneos' || !('IntersectionObserver' in window)) return;
+            await nextTick();
+            observador = new IntersectionObserver((entradas) => {
+                const visible = entradas.filter(e => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+                if (visible) state.subActiva = visible.target.id.slice(2);
+            }, { rootMargin: '-130px 0px -55% 0px' });
+            subsecciones.value.forEach(([id]) => { const el = document.getElementById('t-' + id); if (el) observador.observe(el); });
+        });
         const cuadroActual = computed(() => cuadroLiguilla(torneoActual.value));
         const resultadosRecientes = computed(() =>
             [...(torneoActual.value?.games || [])].sort((a, b) => new Date(b.timestamp || 0) - new Date(a.timestamp || 0)).slice(0, 12));
@@ -404,6 +515,35 @@ createApp({
         });
 
         const jugadorAbierto = computed(() => state.detalle?.tipo === 'jugador' ? listaJugadores.value.find(j => j.id === state.detalle.id) || null : null);
+
+        // Carta del jugador con las mismas estadísticas de Copa Cantera (js/juego/estadisticas.js).
+        // El módulo del juego se descarga solo la primera vez que alguien abre una ficha.
+        let modCopa = null;
+        watch(() => [jugadorAbierto.value?.id, listaJugadores.value], async ([id]) => {
+            if (!id) return;
+            try {
+                modCopa ??= await import('./juego/estadisticas.js');
+                const porId = {};
+                modCopa.calcularEstadisticas(listaJugadores.value).forEach(e => { porId[e.id] = e; });
+                state.copa = porId;
+            } catch (e) { console.error('Copa:', e); }
+        });
+        const ATRIBUTOS = [['tiro', 'TIR'], ['velocidad', 'VEL'], ['pase', 'PAS'], ['defensa', 'DEF'], ['control', 'CON'], ['porteria', 'POR']];
+        const cartaAbierta = computed(() => {
+            const e = jugadorAbierto.value && state.copa?.[jugadorAbierto.value.id];
+            if (!e) return null;
+            return {
+                media: e.media,
+                atributos: ATRIBUTOS.map(([k, corto]) => ({ k, corto, valor: e[k] })),
+                radar: puntosRadar(ATRIBUTOS.map(([k]) => e[k]), 74, 100, 100),
+                nivel: e.media >= 80 ? 'oro' : e.media >= 65 ? 'plata' : 'bronce',
+            };
+        });
+        const ejesRadar = ATRIBUTOS.map((_, i) => {
+            const a = -Math.PI / 2 + (2 * Math.PI * i) / ATRIBUTOS.length;
+            return { x: +(100 + 74 * Math.cos(a)).toFixed(1), y: +(100 + 74 * Math.sin(a)).toFixed(1), tx: +(100 + 90 * Math.cos(a)).toFixed(1), ty: +(100 + 90 * Math.sin(a)).toFixed(1) };
+        });
+        const anillosRadar = [25, 50, 75, 100].map(v => puntosRadar(ATRIBUTOS.map(() => v), 74, 100, 100));
 
         // El historial de la ficha incluye torneos de temporadas pasadas: se descargan una sola vez,
         // la primera vez que alguien abre una ficha (no en cada visita a la web).
@@ -464,6 +604,14 @@ createApp({
 
         const esMiEquipo = (torneoId, equipo) =>
             !!state.miEquipo && state.miEquipo.torneoId === torneoId && normalizar(state.miEquipo.equipo) === normalizar(equipo);
+
+        /** Color de Mi equipo: la portada lo toma (barra, tarjeta y día elegido). */
+        const colorMiEquipo = computed(() => state.miEquipo ? colorEquipo(state.miEquipo.equipo) : null);
+        watchEffect(() => {
+            const raiz = document.documentElement;
+            if (colorMiEquipo.value) { raiz.style.setProperty('--mi', colorMiEquipo.value); raiz.classList.add('con-equipo'); }
+            else { raiz.style.removeProperty('--mi'); raiz.classList.remove('con-equipo'); }
+        });
 
         const elegirMiEquipo = (torneoId, equipo) => {
             state.miEquipo = esMiEquipo(torneoId, equipo) ? null : { torneoId, equipo };
@@ -566,6 +714,13 @@ createApp({
             } catch (e) { console.error(e); avisar('No se pudo armar el calendario. Revisa tu conexión.'); }
         }
 
+        // ---------- Renta tu cancha y pie de página ----------
+
+        const rentaSemana = computed(() => horariosRenta({ jornada: state.jornada, esquema: ESQUEMA, fechas: fechas.value, ahora: state.ahora }));
+        const linkRenta = (d, h) => whatsapp(mensajeRenta({ cancha: canchaActual.value.nombre, dia: d.dia, fecha: d.fecha, hora: h.hora }));
+        const horario = horarioSemanal(ESQUEMA);
+        const diaHoyNombre = computed(() => ['Domingo', ...DIAS][new Date(state.ahora).getDay()]);
+
         const irATorneo = (id) => {
             if (state.torneos[id]) state.cancha = canchaDeTorneo(state.torneos[id]);
             state.torneoSel = id; state.seccion = 'torneos'; state.detalle = null; window.scrollTo({ top: 0 }); };
@@ -584,7 +739,7 @@ createApp({
             const q = new URLSearchParams(location.search);
             aplicandoURL = true;
             const rutaJugador = RUTA_JUGADOR.exec(location.pathname);
-            state.seccion = ['partidos', 'torneos', 'jugadores'].includes(q.get('s')) ? q.get('s') : (rutaJugador ? 'jugadores' : 'partidos');
+            state.seccion = SECCIONES.includes(q.get('s')) ? q.get('s') : (rutaJugador ? 'jugadores' : 'partidos');
             if (q.get('t')) state.torneoSel = q.get('t');
             if (q.get('c') || q.get('p') || q.has('vivo')) state.cancha = canchaDe(q.get('c')).id;
             state.semanaOffset = offsetDe(q.get('sem'));
@@ -757,7 +912,10 @@ createApp({
             ...toRefs(state),
             CANCHAS, canchaActual, desempate,
             DIAS, semana, iniciales, esEstaSemana, rangoSemana, cambiarSemana, irAEstaSemana, edad, golesDe, ganadorDe, normalizar,
-            cambiarTema, oscuroActivo,
+            cambiarTema, oscuroActivo, iconoTema, nombreTema, irA, elegirCancha, elegirDia, elegirTorneo,
+            colorEquipo, proximo, cuandoEs, verJornada, abrirProximo, movimiento, hayMovimiento, zonaLiguilla, podioActual, subsecciones, irASub,
+            cartaAbierta, ejesRadar, anillosRadar, colorMiEquipo, rentaSemana, linkRenta, horario, diaHoyNombre,
+            whatsapp, MENSAJE_WHATSAPP, telefonoBonito,
             colorTorneo, torneosVisibles, statsPorTorneo,
             vivoActivo, esEnVivo,
             partidosDelDia, cuentaPorDia, estadoPartido, marcador, ganadorPartido, esHoy, fechaCorta, mesDe,
@@ -770,7 +928,55 @@ createApp({
             detalleVisible, compartirPartido, compartirJugador, compartirTorneo, compartirImagen,
         };
     }
-}).mount('#app');
+})
+    // Cuenta regresiva al siguiente partido: lleva su propio reloj de 1 s para no repintar toda la página
+    .component('cuenta-regresiva', {
+        props: { destino: { type: [Date, Number, String], required: true } },
+        setup(props) {
+            const ahora = refVue(Date.now());
+            let t = null;
+            onMounted(() => { t = setInterval(() => { ahora.value = Date.now(); }, 1000); });
+            onUnmounted(() => clearInterval(t));
+            const p = computed(() => partesCuenta(props.destino, ahora.value));
+            const dos = (n) => String(n).padStart(2, '0');
+            return { p, dos };
+        },
+        template: `<div class="cuenta" role="timer" aria-live="off">
+            <div v-if="p.dias"><b>{{ p.dias }}</b><span>{{ p.dias === 1 ? 'día' : 'días' }}</span></div>
+            <div><b>{{ dos(p.horas) }}</b><span>horas</span></div>
+            <div><b>{{ dos(p.min) }}</b><span>min</span></div>
+            <div v-if="!p.dias"><b>{{ dos(p.seg) }}</b><span>seg</span></div>
+        </div>`,
+    })
+    // v-contar: el número sube desde 0 (o desde el valor anterior) al aparecer o cambiar
+    .directive('contar', {
+        mounted(el, { value }) { contar(el, 0, value); },
+        updated(el, { value, oldValue }) { if (value !== oldValue) contar(el, Number(oldValue) || 0, value); },
+    })
+    // v-rebote: pequeño brinco al tocar (botones de compartir)
+    .directive('rebote', {
+        mounted(el) {
+            el.addEventListener('click', () => { el.classList.remove('rebote'); void el.offsetWidth; el.classList.add('rebote'); });
+            el.addEventListener('animationend', () => el.classList.remove('rebote'));
+        },
+    })
+    .mount('#app');
+
+/** Anima el texto de [el] de [desde] a [hasta]; respeta decimales ("1.25") y «reducir movimiento». */
+function contar(el, desde, hasta) {
+    const texto = String(hasta ?? '');
+    const fin = Number(hasta);
+    if (!Number.isFinite(fin) || sinMovimiento() || desde === fin) { el.textContent = texto; return; }
+    const decimales = (texto.split('.')[1] || '').length;
+    const inicio = performance.now(), DUR = 700;
+    cancelAnimationFrame(el._contar);
+    const paso = (t) => {
+        const k = Math.min(1, (t - inicio) / DUR), suave = 1 - Math.pow(1 - k, 3);
+        el.textContent = k >= 1 ? texto : (desde + (fin - desde) * suave).toFixed(decimales);
+        if (k < 1) el._contar = requestAnimationFrame(paso);
+    };
+    el._contar = requestAnimationFrame(paso);
+}
 
 // Permite instalar la web como app y abrirla sin conexión (ver sw.js)
 if ('serviceWorker' in navigator) {

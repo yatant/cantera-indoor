@@ -33,6 +33,13 @@ test('jugadores y ficha de jugador', () => {
     assert.doesNotMatch(metaDeVista({ jugador: { id: 'x', nombre: 'X' } }).descripcion, /: /, 'sin estadísticas no pone lista');
 });
 
+test('renta tu cancha', () => {
+    const m = metaDeVista({ seccion: 'renta' });
+    assert.equal(m.canonica, `${SITIO}/?s=renta`);
+    assert.match(m.titulo, /^Renta tu cancha/);
+    assert.ok(m.descripcion.length > 70 && m.descripcion.length <= 160);
+});
+
 test('partido abierto: título con los equipos y canónica en la portada', () => {
     const m = metaDeVista({ seccion: 'partidos', partido: { local: 'Tigres', visitor: 'Pumas' } });
     assert.equal(m.titulo, 'Tigres vs Pumas · Cantera Indoor');

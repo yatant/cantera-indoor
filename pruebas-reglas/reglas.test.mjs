@@ -497,7 +497,16 @@ await caso('la lista de patrocinadores tiene máximo 20', () =>
   assertFails(setDoc(doc(db('ana'), 'publico/patrocinadores'), { lista: Array.from({ length: 21 }, (_, i) => ({ id: 'p' + i })) })));
 await caso('el documento de patrocinadores no acepta otros campos', () =>
   assertFails(setDoc(doc(db('ana'), 'publico/patrocinadores'), { ...patro, extra: 1 })));
-await caso('no hay otros documentos públicos escribibles', () => assertFails(setDoc(doc(db('ana'), 'publico/otro'), { lista: [] })));
+console.log('WhatsApp del negocio (web pública)');
+const contacto = { whatsapp: '6271234567', actualizado: serverTimestamp(), actualizadoPor: 'ana' };
+await caso('el admin guarda el WhatsApp', () => assertSucceeds(setDoc(doc(db('ana'), 'publico/contacto'), contacto)));
+await caso('el admin puede dejarlo vacío', () => assertSucceeds(setDoc(doc(db('ana'), 'publico/contacto'), { ...contacto, whatsapp: '' })));
+await caso('cualquiera lee el WhatsApp, sin sesión', () => assertSucceeds(getDoc(doc(db(null), 'publico/contacto'))));
+await caso('el cajero no cambia el WhatsApp', () => assertFails(setDoc(doc(db('caja'), 'publico/contacto'), contacto)));
+await caso('sin sesión no se cambia el WhatsApp', () => assertFails(setDoc(doc(db(null), 'publico/contacto'), contacto)));
+await caso('el WhatsApp debe ser de 10 dígitos', () => assertFails(setDoc(doc(db('ana'), 'publico/contacto'), { ...contacto, whatsapp: '627 123 4567' })));
+await caso('el contacto no acepta otros campos', () => assertFails(setDoc(doc(db('ana'), 'publico/contacto'), { ...contacto, extra: 1 })));
+await caso('no hay otros documentos públicos escribibles',() => assertFails(setDoc(doc(db('ana'), 'publico/otro'), { lista: [] })));
 
 console.log('Pádel (solo admin)');
 const horarioPadel = Object.fromEntries(['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo'].map(d => [d, { abierto: true, abre: '08:00', cierra: '22:00' }]));

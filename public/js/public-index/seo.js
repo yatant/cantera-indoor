@@ -11,7 +11,7 @@ const DESCRIPCION = 'Partidos de la semana, resultados, tablas, goleadores y est
 /**
  * Título, descripción y URL canónica de la vista actual.
  * @param {object} v
- * @param {'partidos'|'torneos'|'jugadores'} v.seccion
+ * @param {'partidos'|'torneos'|'jugadores'|'renta'} v.seccion
  * @param {{ nombre?: string } | null} [v.torneo]  torneo elegido en Torneos
  * @param {{ id: string, nombre?: string, goles?: number, partidos?: number } | null} [v.jugador]  ficha abierta
  * @param {{ local?: string, visitor?: string } | null} [v.partido]  partido abierto
@@ -42,6 +42,13 @@ export function metaDeVista({ seccion = 'partidos', torneo = null, jugador = nul
                 ? `Tabla de posiciones, goleadores, liguilla y resultados del torneo ${torneo.nombre} en Cantera Indoor.`
                 : 'Tablas de posiciones, goleadores, liguillas y últimos resultados de los torneos de fútbol de Cantera Indoor.',
             canonica: `${SITIO}/?s=torneos`,
+        };
+    }
+    if (seccion === 'renta') {
+        return {
+            titulo: `Renta tu cancha · ${NOMBRE}`,
+            descripcion: 'Horarios de la semana para rentar cancha de fútbol rápido, minifútbol 6 vs 6 o fútbol 7 en Cantera Indoor, Hidalgo del Parral.',
+            canonica: `${SITIO}/?s=renta`,
         };
     }
     if (seccion === 'jugadores') {
