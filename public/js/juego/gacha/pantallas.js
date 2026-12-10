@@ -33,6 +33,7 @@ import { ALMAS_LEYENDA } from './almas.js';
 import { textoRegalo, regaloDiarioPendiente, cobrarRegaloDiario, REGALO_DIARIO, RACHA_INGRESO, rachaIngreso } from './regalos.js';
 import { simularTurnos, ESPERA_SIMULACION } from '../simulacion.js';
 import { actualizarRecords, RECORDS } from './ayudas.js';
+import { precargarAvatares3d } from './avatar3d.js';
 import { ENERGIA_JUEGO, energiaJuego, motivoEnergia, gastarEnergia, motivoCompraEnergia, comprarEnergia } from './energia.js';
 
 /**
@@ -40,6 +41,17 @@ import { ENERGIA_JUEGO, energiaJuego, motivoEnergia, gastarEnergia, motivoCompra
  * ya leyó), empezarCopa({ equipo, formacion, catalogo, alPartido, alTerminar, alFormacion }) }.
  */
 export function crearGacha(ctx) {
+    // Avatares con el modelo 3D del partido: al llegar imágenes nuevas se repinta lo que esté a la vista
+    let repintarAvatares = 0;
+    document.addEventListener('avatares3d', () => {
+        cancelAnimationFrame(repintarAvatares);
+        repintarAvatares = requestAnimationFrame(() => {
+            if (!sesion?.usuario) return;
+            if ($('p-gacha-menu')?.classList.contains('activa')) pintarMenu();
+            else if ($('p-gacha-seccion')?.classList.contains('activa')) secciones.pintar();
+            else if ($('p-gacha-perfil')?.classList.contains('activa')) pintarPerfil();
+        });
+    });
     const { $, esc, fmt, ir, sonar, toast, corto } = ctx;
     const url = urlApi();
     const disponible = !!url;
@@ -68,6 +80,8 @@ export function crearGacha(ctx) {
             else if (!(await tenerCatalogo())) return irLlave('Espera a que carguen los jugadores y vuelve a intentar.');
         } finally { carga.cerrar(); }
         if (!u.jugadoresIniciales?.length) return ir('gacha-elegir');
+        // Avatares con el modelo 3D del partido: primero los titulares, luego el resto de tus jugadores
+        precargarAvatares3d([...u.alineacion.map((id, i) => ({ id, portero: i === 0 })), ...Object.keys(u.jugadores).map(id => ({ id }))]);
         ir('gacha-menu');
         if (destino?.p === 'gacha-perfil') ir('gacha-perfil');
         if (destino?.p === 'gacha-seccion' && destino.s) secciones.abrir(destino.s.tipo, destino.s.arg);

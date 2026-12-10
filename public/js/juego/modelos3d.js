@@ -6,6 +6,22 @@ import { PENTAGONOS } from './dibujo.js';
 
 const ALTO_CADERA = 0.8;
 
+/** Colores de piel y pelo de los jugadores 3D (los mismos en el partido y en los avatares del gacha). */
+export const PIEL = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#ffdbac'];
+export const PELO = ['#1f1308', '#3b2414', '#5a3a1e', '#111111', '#7a5230'];
+
+/** Número estable 0..n-1 a partir de un texto. */
+function hashTexto(texto, n, sal = 0) {
+    let h = 2166136261 ^ sal;
+    for (const c of String(texto)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); }
+    return Math.abs(h) % n;
+}
+
+/** Piel, pelo y peinado de un jugador sacados de su id: siempre los mismos en el partido y en su avatar. */
+export function rasgos3d(id) {
+    return { piel: PIEL[hashTexto(id, PIEL.length, 11)], pelo: PELO[hashTexto(id, PELO.length, 12)], peinado: hashTexto(id, 5, 13) };
+}
+
 /** Fábrica de modelos para una escena: comparte geometrías y materiales (uno por color). */
 export function crearModelos(T) {
     const materiales = new Map();

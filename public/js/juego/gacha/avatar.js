@@ -1,8 +1,11 @@
-// Juego gacha: avatar de cada jugador. Mientras no tenga arte propio se dibuja uno por defecto en SVG
+// Juego gacha: avatar de cada jugador. Sin arte propio se usa la imagen del modelo 3D del partido
+// (avatar3d.js); mientras carga, o sin WebGL, se dibuja uno por defecto en SVG
 // (muñequito con piel, peinado y color de pelo sacados de su id; el portero con otro uniforme).
 // Para poner el arte de un jugador: agrega su id y la ruta de la imagen en AVATARES
 // (p. ej. '/img/jugadores/abc123.webp'); idealmente PNG/WebP con fondo transparente, de cuerpo
 // completo, vertical (3:5).
+
+import { imagenAvatar3d } from './avatar3d.js';
 
 /** Arte propio por id de jugador (vacío por ahora). */
 export const AVATARES = {};
@@ -151,8 +154,17 @@ function pierna(cx, lado, r, u) {
       <path d="M${x(-2)} 184.5q${-3 * lado * -1} -1.6 ${-6 * lado * -1} -.4" stroke="#fff" stroke-width="1.4" fill="none" stroke-linecap="round" opacity=".45"/>`;
 }
 
+/**
+ * Jugador de cuerpo completo: la imagen del mismo modelo 3D del partido (avatar3d.js) y, mientras
+ * no está lista o sin WebGL, el dibujo SVG.
+ */
+export function figuraPorDefecto(id, opciones = {}) {
+    const img = imagenAvatar3d(id, 'figura', !!opciones.portero);
+    return img ? `<img class="gh-figura-img gh-3d" src="${img}" alt="" decoding="async">` : figuraSvg(id, opciones);
+}
+
 /** Jugador de cuerpo completo (SVG 120×200), estilo caricatura con contorno. `portero` cambia el uniforme y le pone guantes. */
-export function figuraPorDefecto(id, { portero = false, dorsal = '' } = {}) {
+export function figuraSvg(id, { portero = false, dorsal = '' } = {}) {
     const r = rasgos(id), u = portero ? UNIFORME.portero : UNIFORME.campo;
     const puno = portero ? '#f8fafc' : r.piel;
     const pose = POSES[hash(id, POSES.length, 5)];
@@ -177,8 +189,14 @@ export function figuraPorDefecto(id, { portero = false, dorsal = '' } = {}) {
     </svg>`;
 }
 
-/** Busto (cabeza y hombros) para avatares redondos. */
-export function bustoPorDefecto(id, { portero = false } = {}) {
+/** Busto para avatares redondos: el del modelo 3D del partido y, mientras no está, el SVG. */
+export function bustoPorDefecto(id, opciones = {}) {
+    const img = imagenAvatar3d(id, 'busto', !!opciones.portero);
+    return img ? `<img class="gh-busto-img gh-3d" src="${img}" alt="" decoding="async">` : bustoSvg(id, opciones);
+}
+
+/** Busto SVG (cabeza y hombros). */
+export function bustoSvg(id, { portero = false } = {}) {
     const r = rasgos(id), u = portero ? UNIFORME.portero : UNIFORME.campo;
     return `<svg class="gh-busto-svg" viewBox="22 4 76 76" aria-hidden="true">
       <path d="M24 82c2-8 14-12 36-12s34 4 36 12z" fill="${u.camisa}" ${T} stroke-width="1.8"/>

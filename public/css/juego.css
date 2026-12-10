@@ -1941,3 +1941,6 @@ body.gacha-horizontal .cc-eq-acciones .gacha-lista-simple { grid-template-column
 }
 /* Botones de mejora con vista previa del poder: texto corrido y el «+poder» abajo */
 .btn.gacha-accion:has(.cc-mas-poder) { display: block; text-align: center; line-height: 1.25; }
+/* Avatares hechos con el modelo 3D del partido (avatar3d.js): llenan su caja como el SVG */
+.gh-busto-img.gh-3d { width: 100%; height: 100%; display: block; object-fit: cover; }
+.gh-figura-img.gh-3d { object-fit: contain; object-position: center bottom; }

@@ -5,15 +5,13 @@
 // proyectados con la cámara 3D. Solo lee el estado del partido; no lo cambia.
 import { crearDibujo, UNIFORMES } from './dibujo.js';
 import { aMundo, poseJugador, metaCamara, camaraCompleta, pixelesPorMetro } from './vista3d.js';
-import { crearModelos } from './modelos3d.js';
+import { crearModelos, rasgos3d, PIEL, PELO } from './modelos3d.js';
 import { crearEstadio } from './estadio3d.js';
 import { nuevoArbitro, moverArbitro } from './arbitro.js';
 import { SUPER } from './superpoderes.js';
 import { PODERES, ESCALA_GIGANTE } from './poderes.js';
 import { LARGO } from './cancha.js';
 
-const PIEL = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#ffdbac'];
-const PELO = ['#1f1308', '#3b2414', '#5a3a1e', '#111111', '#7a5230'];
 const FOV = 30;
 const ELEVACION = 0.5;            // ángulo de la cámara sobre la cancha (rad): vista desde la tribuna
 const ELEVACION_REPETICION = 0.32;
@@ -26,13 +24,16 @@ function oscurecer(hex, f) {
     return `#${c(n >> 16)}${c((n >> 8) & 255)}${c(n & 255)}`;
 }
 
-/** Colores de un jugador (mismos que la vista clásica: piel, pelo y peinado salen de su lugar). */
+/**
+ * Colores de un jugador. Piel, pelo y peinado salen de su id (`rasgos3d`), así se ve igual que su
+ * avatar del gacha; si no tiene id, de su lugar en el equipo.
+ */
 export function coloresJugador(j, u) {
     const portero = j.rol === 'portero';
     const camisa = portero ? u.portero : u.camisa;
+    const r = j.s?.id ? rasgos3d(j.s.id) : { piel: PIEL[(j.slot + j.eq * 2) % PIEL.length], pelo: PELO[(j.slot * 3 + j.eq) % PELO.length], peinado: (j.slot * 2 + j.eq) % 5 };
     return {
-        piel: PIEL[(j.slot + j.eq * 2) % PIEL.length], pelo: PELO[(j.slot * 3 + j.eq) % PELO.length],
-        peinado: (j.slot * 2 + j.eq) % 5, camisa, short: portero ? oscurecer(camisa, 0.55) : u.short,
+        piel: r.piel, pelo: r.pelo, peinado: r.peinado, camisa, short: portero ? oscurecer(camisa, 0.55) : u.short,
         medias: portero ? camisa : u.medias, franja: portero ? null : (u.franja || null), guantes: portero,
     };
 }
