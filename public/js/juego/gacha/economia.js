@@ -376,49 +376,68 @@ export function despertarArma(u, id) {
     };
 }
 
-// ---------------------------------------------------------------- Artefactos (nivel 25, a todo el equipo)
+// ---------------------------------------------------------------- Artefactos (nivel 25): cada jugador los suyos, hasta 100
 
 export const ARTEFACTOS = {
-    copa: { nombre: 'Copa', icono: 'fa-trophy', bono: { tiro: 0.01, control: 0.01 } },
-    silbato: { nombre: 'Silbato', icono: 'fa-bullhorn', bono: { pase: 0.01, velocidad: 0.01 } },
-    guante: { nombre: 'Guante de Oro', icono: 'fa-mitten', bono: { porteria: 0.01, defensa: 0.01 } },
+    copa: { nombre: 'Copa', icono: 'fa-trophy', bono: { tiro: 0.002, control: 0.002 } },
+    silbato: { nombre: 'Silbato', icono: 'fa-bullhorn', bono: { pase: 0.002, velocidad: 0.002 } },
+    guante: { nombre: 'Guante de Oro', icono: 'fa-mitten', bono: { porteria: 0.002, defensa: 0.002 } },
 };
-/** Nivel máximo de un artefacto (SSS pide nivel 20). */
-export const NIVEL_MAX_ARTEFACTO = 20;
-/** Subir del nivel n a n+1: monedas y diamantes de artefacto, cada vez más (×1.3 por nivel). */
-export const costoArtefacto = (n) => ({ monedas: 5000 * (n + 1), diamantes: Math.round(30 * 1.3 ** n / 5) * 5 });
-export function motivoArtefacto(u, id) {
-    const n = u.artefactos?.[id] || 0;
+/** Nivel máximo de un artefacto (los ascensos SSR, UR, SP, SS y SSS piden 5, 25, 50, 75 y 100). */
+export const NIVEL_MAX_ARTEFACTO = 100;
+/** Subir del nivel n a n+1: monedas y diamantes de artefacto, cada vez más. */
+export const costoArtefacto = (n) => ({ monedas: 50 * (n + 1), diamantes: Math.max(1, Math.round(0.8 * 1.045 ** n)) });
+export const nivelArtefacto = (j, id) => j?.artefactos?.[id] || 0;
+export function motivoArtefacto(u, jid, id) {
+    const j = u.jugadores?.[jid];
+    if (!j || !ARTEFACTOS[id]) return 'Elige un jugador';
     if (!tiendaAbierta(u.nivelCuenta, 'artefactos')) return candadoTienda('artefactos');
+    const n = nivelArtefacto(j, id);
     if (n >= NIVEL_MAX_ARTEFACTO) return 'Nivel máximo';
     const c = costoArtefacto(n);
     if ((u.recursos.monedas || 0) < c.monedas) return 'Faltan monedas';
     if ((u.recursos.diamantesArtefacto || 0) < c.diamantes) return 'Faltan diamantes de artefacto';
     return '';
 }
-export function mejorarArtefacto(u, id) {
-    const n = u.artefactos?.[id] || 0, c = costoArtefacto(n);
-    return { ...u, recursos: { ...u.recursos, monedas: u.recursos.monedas - c.monedas, diamantesArtefacto: u.recursos.diamantesArtefacto - c.diamantes }, artefactos: { ...u.artefactos, [id]: n + 1 } };
+export function mejorarArtefacto(u, jid, id) {
+    const j = u.jugadores[jid], n = nivelArtefacto(j, id), c = costoArtefacto(n);
+    return {
+        ...u, recursos: { ...u.recursos, monedas: u.recursos.monedas - c.monedas, diamantesArtefacto: u.recursos.diamantesArtefacto - c.diamantes },
+        jugadores: { ...u.jugadores, [jid]: { ...j, artefactos: { ...(j.artefactos || {}), [id]: n + 1 } } },
+    };
 }
 
-// ---------------------------------------------------------------- Equipo (nivel 8, a todo el equipo)
+// ---------------------------------------------------------------- Equipamiento (nivel 8): cada jugador el suyo, hasta 100
 
 export const EQUIPO = {
-    uniforme: { nombre: 'Uniforme', icono: 'fa-shirt', bono: { velocidad: 0.01 }, estamina: 2 },
-    espinilleras: { nombre: 'Espinilleras', icono: 'fa-shield-halved', bono: { defensa: 0.01, control: 0.005 } },
-    guantes: { nombre: 'Guantes', icono: 'fa-hands', bono: { porteria: 0.015 } },
+    uniforme: { nombre: 'Uniforme', icono: 'fa-shirt', bono: { velocidad: 0.001 }, estamina: 0.2 },
+    espinilleras: { nombre: 'Espinilleras', icono: 'fa-shield-halved', bono: { defensa: 0.001, porteria: 0.001 } },
+    tacos: { nombre: 'Tacos', icono: 'fa-shoe-prints', bono: { tiro: 0.001, control: 0.0005 } },
 };
-export const costoEquipo = (n) => 1000 * (n + 1);
-export function motivoEquipo(u, id) {
-    const n = u.inventario?.equipo?.[id]?.nivel || 0;
+export const NIVEL_MAX_EQUIPO = 100;
+export const costoEquipo = (n) => Math.round((100 + 15 * n) / 10) * 10;
+export const nivelEquipo = (j, id) => j?.equipamiento?.[id] || 0;
+export function motivoEquipo(u, jid, id) {
+    const j = u.jugadores?.[jid];
+    if (!j || !EQUIPO[id]) return 'Elige un jugador';
     if (!desbloqueado(u.nivelCuenta, 'equipo')) return textoCandado('equipo');
-    if (n >= 10) return 'Nivel máximo';
+    const n = nivelEquipo(j, id);
+    if (n >= NIVEL_MAX_EQUIPO) return 'Nivel máximo';
     if ((u.recursos.monedas || 0) < costoEquipo(n)) return 'Faltan monedas';
     return '';
 }
-export function mejorarEquipo(u, id) {
-    const n = u.inventario?.equipo?.[id]?.nivel || 0;
-    return { ...u, recursos: { ...u.recursos, monedas: u.recursos.monedas - costoEquipo(n) }, inventario: { ...u.inventario, equipo: { ...u.inventario.equipo, [id]: { nivel: n + 1 } } } };
+export function mejorarEquipo(u, jid, id) {
+    const j = u.jugadores[jid], n = nivelEquipo(j, id);
+    return {
+        ...u, recursos: { ...u.recursos, monedas: u.recursos.monedas - costoEquipo(n) },
+        jugadores: { ...u.jugadores, [jid]: { ...j, equipamiento: { ...(j.equipamiento || {}), [id]: n + 1 } } },
+    };
+}
+/** Sube hasta `veces` niveles seguidos mientras alcance (botón «+10»). Regresa { u, subidos }. */
+export function mejorarVarias(u, motivo, mejorar, veces) {
+    let subidos = 0;
+    while (subidos < veces && !motivo(u)) { u = mejorar(u); subidos++; }
+    return { u, subidos };
 }
 
 // ---------------------------------------------------------------- Almas: ver almas.js (leyendas, 4 espacios por jugador)
@@ -426,19 +445,20 @@ export function mejorarEquipo(u, id) {
 // ---------------------------------------------------------------- Bonos al partido (fases 3 y 4)
 
 /**
- * Lo que arma, artefactos, equipo y almas suman a un jugador: { mult: { stat: suma }, combate: { … }, estamina }.
+ * Lo que arma, artefactos, equipamiento y almas (todo de ese jugador) le suman: { mult: { stat: suma }, combate: { … }, estamina }.
  */
 export function bonosEquipamiento(u, id) {
     const j = u.jugadores[id] || {};
     const mult = {}, combate = {};
     const sumar = (bono, f = 1) => { for (const [s, v] of Object.entries(bono || {})) mult[s] = (mult[s] || 0) + v * f; };
     if (desbloqueado(u.nivelCuenta, 'arma') && j.arma?.nivel) for (const s of ['tiro', 'velocidad', 'pase', 'defensa', 'control', 'porteria']) mult[s] = (mult[s] || 0) + 0.02 * j.arma.nivel;
-    if (tiendaAbierta(u.nivelCuenta, 'artefactos')) for (const [a, n] of Object.entries(u.artefactos || {})) sumar(ARTEFACTOS[a]?.bono, n || 0);
+    // Artefactos y equipamiento son de cada jugador: solo le suman a él
+    if (tiendaAbierta(u.nivelCuenta, 'artefactos')) for (const [a, n] of Object.entries(j.artefactos || {})) sumar(ARTEFACTOS[a]?.bono, n || 0);
     let estamina = 0;
     if (desbloqueado(u.nivelCuenta, 'equipo')) {
-        for (const [e, v] of Object.entries(u.inventario?.equipo || {})) {
-            sumar(EQUIPO[e]?.bono, v?.nivel || 0);
-            estamina += (EQUIPO[e]?.estamina || 0) * (v?.nivel || 0);
+        for (const [e, n] of Object.entries(j.equipamiento || {})) {
+            sumar(EQUIPO[e]?.bono, n || 0);
+            estamina += (EQUIPO[e]?.estamina || 0) * (n || 0);
         }
     }
     if (desbloqueado(u.nivelCuenta, 'almas')) {

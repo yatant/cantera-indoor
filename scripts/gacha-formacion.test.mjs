@@ -77,7 +77,7 @@ test('la lista va del más poderoso al más débil y los empates no brincan', ()
     assert.deepEqual(ordenarPorPoder(['d', 'c', 'b', 'a'], id => poder[id]), ['b', 'd', 'c', 'a']);
 });
 
-test('el menú de mejoras trae nivel, estrellas, categoría, habilidades, potencial, botín y almas', () => {
-    assert.deepEqual(MENU_MEJORAS.map(o => o.id), ['nivel', 'estrellas', 'categoria', 'habilidades', 'potencial', 'botin', 'almas']);
+test('el menú de mejoras trae nivel, estrellas, categoría, habilidades, potencial, botín, equipamiento, artefactos y almas', () => {
+    assert.deepEqual(MENU_MEJORAS.map(o => o.id), ['nivel', 'estrellas', 'categoria', 'habilidades', 'potencial', 'botin', 'equipamiento', 'artefactos', 'almas']);
     assert.ok(MENU_MEJORAS.every(o => o.icono.startsWith('fa-') && o.nombre));
 });

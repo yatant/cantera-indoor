@@ -159,7 +159,7 @@ function pierna(cx, lado, r, u) {
  * no está lista o sin WebGL, el dibujo SVG.
  */
 export function figuraPorDefecto(id, opciones = {}) {
-    const img = imagenAvatar3d(id, 'figura', !!opciones.portero);
+    const img = imagenAvatar3d(id, 'figura', !!opciones.portero, opciones.dorsal || '');
     return img ? `<img class="gh-figura-img gh-3d" src="${img}" alt="" decoding="async">` : figuraSvg(id, opciones);
 }
 

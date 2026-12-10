@@ -11,7 +11,7 @@ import {
 import {
     TIENDAS, tiendaAbierta, candadoTienda, articulosDe, motivoCompra, comprar, articuloVigente, NIVEL_MAX_ARTEFACTO, comprasVigentes, proximoReinicio, dar,
     SOBRES, GARANTIA_LEYENDA, costoArma, motivoArma, mejorarArma, REQ_DESPERTAR, costoDespertar, motivoDespertar, despertarArma,
-    ARTEFACTOS, costoArtefacto, motivoArtefacto, mejorarArtefacto, EQUIPO, costoEquipo, motivoEquipo, mejorarEquipo,
+    ARTEFACTOS, costoArtefacto, motivoArtefacto, mejorarArtefacto, EQUIPO, costoEquipo, motivoEquipo, mejorarEquipo, NIVEL_MAX_EQUIPO, nivelEquipo, nivelArtefacto, mejorarVarias,
     pisoTorre, PISOS_POR_DIA, MISIONES, PREMIO_TODAS, misionCumplida, misionCobrada,
     cobrarMision, avanzarMisiones, estadoMision, probabilidadesSobre, agruparCartas, eventoDe, jugadorDelEvento, lesionActiva, minutosLesion, motivoCurar, curarLesion,
 } from './economia.js';
@@ -110,6 +110,26 @@ export function crearSecciones(c) {
     /** Premios como chips con icono. */
     const chipsPremio = (premio) => Object.entries(premio).map(([k, v]) => `<span class="cc-etiqueta premio-chip">${k === 'alma' ? '<i class="fa-solid fa-wand-sparkles"></i> Alma' : `${iconoRecurso(k, NOMBRE_RECURSO[k]?.[0] || 'fa-circle')} ${fmt(v)}`}</span>`).join('');
     /** Interruptor del modo compacto (listas largas con filas más bajas); se recuerda en el teléfono. */
+    /**
+     * Pantalla dividida (como la guerra de recursos): `izquierda` es lo principal y siempre está a la vista;
+     * a la derecha, pestañas solo con ícono y el contenido de la elegida (cada lado se desplaza solo, no la pantalla).
+     * `pestanas`: [{ id, icono, texto, html, inicio?, aviso? }]; las que no traen html no salen. La pestaña elegida
+     * se recuerda por sección; `inicio` marca la que se abre primero (si no, la primera).
+     */
+    const pestanaDividida = {};
+    function dividido({ izquierda, pestanas = [], clase = '' }) {
+        const lista = pestanas.filter(p => p && p.html);
+        const tipo = actual?.tipo || '';
+        let act = pestanaDividida[tipo];
+        if (!lista.some(p => p.id === act)) act = (lista.find(p => p.inicio) || lista[0])?.id;
+        const barra = lista.length > 1 ? `<div class="cc-pestanas cc-div-pestanas" role="tablist">${lista.map(p => `<button class="cc-pestana ${p.id === act ? 'on' : ''} ${p.aviso ? 'aviso' : ''}" role="tab" data-accion="div-pestana" data-id="${p.id}" title="${esc(p.texto)}" aria-label="${esc(p.texto)}${p.aviso ? ' (tiene algo pendiente)' : ''}" aria-selected="${p.id === act}"><i class="fa-solid ${p.icono}"></i></button>`).join('')}</div>` : '';
+        const panel = lista.find(p => p.id === act)?.html || '';
+        return `<div class="cc-dividido ${clase}"><div class="cc-div-izq" data-scroll="div-izq">${izquierda}</div>
+          <div class="cc-div-lado">${barra}<div class="cc-div-panel" data-scroll="div-panel-${act || ''}">${panel}</div></div></div>`;
+    }
+    /** Abre una pestaña de la pantalla dividida desde código (por ejemplo, al tocar algo de la izquierda). */
+    const elegirPestana = (id) => { pestanaDividida[actual?.tipo || ''] = id; };
+
     const botonCompacto = () => { const on = !!local.leer('compacto', false); return `<button class="cc-pestana cc-compacto-btn ${on ? 'on' : ''}" data-accion="compacto" aria-pressed="${on}" title="Modo compacto: ver más filas"><i class="fa-solid fa-compress"></i> Compacto</button>`; };
     const boton = (accion, texto, motivo = '', extra = '', clase = 'primario') => `<button class="btn ${motivo ? '' : clase} gacha-accion" data-accion="${accion}" ${extra} ${motivo ? 'disabled' : ''}>${texto}</button>${motivo ? `<small class="nota gacha-motivo">${esc(motivo)}</small>` : ''}`;
 
@@ -316,6 +336,30 @@ export function crearSecciones(c) {
                   ${(j.arma?.nivel || 0) < 10 ? boton('arma', `Mejorar botín (${fmt(costoArma(j.arma?.nivel || 0).monedas)} <i class="fa-solid fa-coins"></i> · ${costoArma(j.arma?.nivel || 0).fragmentos} frag.)`, motivoArma(usr, id)) : ''}
                   ${(j.arma?.despertar || 0) < 3 ? boton('despertar', `Despertar (botín nivel ${REQ_DESPERTAR[(j.arma?.despertar || 0) + 1]} · ${costoDespertar((j.arma?.despertar || 0) + 1).material} material · ${fmt(costoDespertar((j.arma?.despertar || 0) + 1).monedas)} <i class="fa-solid fa-coins"></i>)`, motivoDespertar(usr, id)) : ''}`,
             },
+            equipamiento: (() => {
+                // Uniforme, espinilleras y tacos de este jugador: hasta nivel 100, solo le suman a él
+                const total = Object.keys(EQUIPO).reduce((t, k) => t + nivelEquipo(j, k), 0);
+                return {
+                    dato: `${total}/${Object.keys(EQUIPO).length * NIVEL_MAX_EQUIPO}`, listo: Object.keys(EQUIPO).some(k => !motivoEquipo(usr, id, k)),
+                    html: `<ul class="gacha-lista-simple cc-eq-piezas">${Object.entries(EQUIPO).map(([k, e]) => {
+                        const n = nivelEquipo(j, k);
+                        return `<li><span><i class="fa-solid ${e.icono}"></i> <b>${esc(e.nombre)}</b> Nv ${n}/${NIVEL_MAX_EQUIPO}<small>${Object.entries(e.bono).map(([s, v]) => `${s} +${Math.round(v * 1000 * n) / 10} %`).join(', ')}${e.estamina ? `, estamina +${Math.round(e.estamina * n)}` : ''}</small></span>
+                          ${n < NIVEL_MAX_EQUIPO ? `<span class="cc-eq-pieza-botones">${boton('equipo', `+1 · ${fmt(costoEquipo(n))} <i class="fa-solid fa-coins"></i>`, motivoEquipo(usr, id, k), `data-id="${k}"`)}${boton('equipo-10', '+10', motivoEquipo(usr, id, k), `data-id="${k}"`, 'ok')}</span>` : '<span class="cc-hecho"><i class="fa-solid fa-check"></i> Máximo</span>'}</li>`;
+                    }).join('')}</ul><p class="nota">Solo mejora a ${esc(b.nombre)}.</p>`,
+                };
+            })(),
+            artefactos: (() => {
+                const total = Object.keys(ARTEFACTOS).reduce((t, k) => t + nivelArtefacto(j, k), 0);
+                return {
+                    dato: `${total}/${Object.keys(ARTEFACTOS).length * NIVEL_MAX_ARTEFACTO}`, listo: Object.keys(ARTEFACTOS).some(k => !motivoArtefacto(usr, id, k)),
+                    html: `<ul class="gacha-lista-simple cc-eq-piezas">${Object.entries(ARTEFACTOS).map(([k, a]) => {
+                        const n = nivelArtefacto(j, k), costo = costoArtefacto(n);
+                        return `<li><span><i class="fa-solid ${a.icono}"></i> <b>${esc(a.nombre)}</b> Nv ${n}/${NIVEL_MAX_ARTEFACTO}<small>${Object.entries(a.bono).map(([s, v]) => `${s} +${Math.round(v * 1000 * n) / 10} %`).join(', ')}</small></span>
+                          ${n < NIVEL_MAX_ARTEFACTO ? `<span class="cc-eq-pieza-botones">${boton('artefacto', `+1 · ${fmt(costo.monedas)} <i class="fa-solid fa-coins"></i> · ${fmt(costo.diamantes)} <i class="fa-solid fa-diamond"></i>`, motivoArtefacto(usr, id, k), `data-id="${k}"`)}${boton('artefacto-10', '+10', motivoArtefacto(usr, id, k), `data-id="${k}"`, 'ok')}</span>` : '<span class="cc-hecho"><i class="fa-solid fa-check"></i> Máximo</span>'}</li>`;
+                    }).join('')}</ul>${recurso('diamantesArtefacto', usr.recursos.diamantesArtefacto || 0)}
+                    <p class="nota">Solo mejoran a ${esc(b.nombre)}. Su mejor artefacto abre los ascensos: SSR 5, UR 25, SP 50, SS 75 y SSS 100.</p>`,
+                };
+            })(),
             almas: (() => {
                 // 4 medallones: el alma puesta (nivel, estrellas y nombre) o «+» con punto rojo si hay alguna libre
                 const libresPara = (k) => mias.filter(x => x.clave !== (j.almas || [])[k] && !motivoEquipar(usr, id, k, x.clave));
@@ -569,14 +613,19 @@ export function crearSecciones(c) {
         const mvpEv = mvpActivo(sesion.mvps || [], Date.now());
         const avisoMvp = mvpEv ? `<button class="cc-panel cc-aviso-subasta" data-accion="subasta-abrir" style="--c:${MVP[mvpEv.mvp.categoria]?.color}">
             <i class="fa-solid fa-gavel"></i><span><b>Subasta MVP: ${esc(mvpEv.nombre)}</b><small>Sobres MVP: cartas + fragmentos del MVP. Quien abra más, gana el MVP.</small></span><i class="fa-solid fa-chevron-right"></i></button>` : '';
-        const html = `${avisoMvp}
+        // Pantalla dividida: los 4 sobres siempre a la vista; lo que salió, probabilidades e historial en pestañas
+        const html = dividido({
+            izquierda: `${avisoMvp}
           <div class="cc-sobres">
             ${sobre('gratis', 'Sobre gratis', '1 carta · 1 al día', '<i class="fa-solid fa-gift"></i> Abrir gratis', gratis ? '' : 'Ya lo abriste hoy', gratis ? 'Hoy' : '')}
             ${sobre('uno', 'Sobre', `1 carta · <b class="cc-gar-chip"><i class="fa-solid fa-crown"></i> leyenda segura en ${falta}</b>`, precio(SOBRES.uno.diamantes), d < SOBRES.uno.diamantes ? 'Faltan diamantes' : '')}
             ${sobre('diez', 'Sobre ×10', '10 cartas · 1 épico seguro', precio(SOBRES.diez.diamantes), d < SOBRES.diez.diamantes ? 'Faltan diamantes' : '', 'Mejor precio')}
             ${sobre('cien', 'Sobre ×100', '100 cartas · 10 épicos seguros', precio(SOBRES.cien.diamantes), d < SOBRES.cien.diamantes ? 'Faltan diamantes' : '', 'Más cartas')}
-          </div>
-          <div class="cc-panel cc-sobres-info">
+          </div>`,
+            pestanas: [
+                { id: 'salio', icono: 'fa-star', texto: 'Te salió', inicio: true, html: ultimoSobre ? `${ultimoSobre ? `<h3 class="titulo-top">Te salió</h3><div class="cc-cartas-mini">${ultimoSobre.map((r, i) => `<div class="cc-mini-carta rareza-${r.rareza}" style="--i:${i}">
+              <span class="cc-mini-busto">${bustoJugador(base(r.id))}</span><small>${RAREZA[r.rareza]}</small><b>${esc(base(r.id).nombre)}</b><span>+${r.cantidad} frag.</span>${r.veces > 1 ? `<em class="ccg-veces">×${r.veces}</em>` : ''}</div>`).join('')}</div>` : ''}` : '' },
+                { id: 'info', icono: 'fa-percent', texto: 'Probabilidades y leyenda segura', html: `<div class="cc-panel cc-sobres-info">
             <div class="cc-probabilidad" role="img" aria-label="Probabilidades: normal ${p.normal} %, épico ${p.epico} %, leyenda ${p.leyenda} %">${segmentosProbabilidad(p).map(x => `<span class="rareza-${x.rareza}" style="flex-basis:${x.ancho}%"></span>`).join('')}</div>
             <div class="cc-rarezas">
               <span class="cc-etiqueta rareza-normal">Normal ${p.normal} % · 5 frag.</span>
@@ -586,11 +635,10 @@ export function crearSecciones(c) {
             <div class="cc-garantia ${gar.cerca ? 'cerca' : ''}"><span><i class="fa-solid fa-crown"></i> Leyenda segura en <b>${falta}</b> ${falta === 1 ? 'carta' : 'cartas'}</span>
               <span class="cc-medidor" role="progressbar" aria-valuemin="0" aria-valuemax="${GARANTIA_LEYENDA}" aria-valuenow="${llevas}" aria-label="Avance a la leyenda segura">${Array.from({ length: 10 }, (_, k) => `<i class="${k < gar.llenas ? 'llena' : ''}"></i>`).join('')}</span></div>
             <p class="nota">Cada carta da fragmentos de un jugador; con ${FRAGMENTOS_RECLUTAR} de uno que no tienes, lo reclutas. Los sobres se abren en el servidor (necesitas internet) y los diamantes salen de las misiones diarias.</p>
-          </div>
-          <div class="gacha-fila-botones"><button class="btn chico ${verHistorial ? 'premio' : ''}" data-accion="sobres-historial" aria-pressed="${verHistorial}"><i class="fa-solid fa-clock-rotate-left"></i> Historial de sobres · ${historial.length}</button></div>
-          ${verHistorial ? pintarHistorial(historial) : ''}
-          ${ultimoSobre ? `<h3 class="titulo-top">Te salió</h3><div class="cc-cartas-mini">${ultimoSobre.map((r, i) => `<div class="cc-mini-carta rareza-${r.rareza}" style="--i:${i}">
-              <span class="cc-mini-busto">${bustoJugador(base(r.id))}</span><small>${RAREZA[r.rareza]}</small><b>${esc(base(r.id).nombre)}</b><span>+${r.cantidad} frag.</span>${r.veces > 1 ? `<em class="ccg-veces">×${r.veces}</em>` : ''}</div>`).join('')}</div>` : ''}`;
+          </div>` },
+                { id: 'historial', icono: 'fa-clock-rotate-left', texto: `Historial de sobres · ${historial.length}`, html: pintarHistorial(historial) },
+            ],
+        });
         return { titulo: 'Sobres', html };
     }
 
@@ -647,7 +695,7 @@ export function crearSecciones(c) {
     function pintarTienda(id) {
         const usr = u(), t = TIENDAS[id], ahora = Date.now();
         if (t.sobres) { setTimeout(() => abrir('sobres'), 0); return { titulo: t.nombre, html: '' }; }
-        if (t.artefactos) { setTimeout(() => abrir('taller'), 0); return { titulo: t.nombre, html: '' }; }
+        if (t.artefactos) { menu = 'artefactos'; setTimeout(() => abrir('equipo'), 0); return { titulo: t.nombre, html: '' }; }
         if (!t.articulos && !t.misterioso) return { titulo: t.nombre, html: `<div class="cc-panel cc-aviso"><i class="fa-solid ${t.icono}"></i><p>${esc(t.nota || '')}</p>${id === 'guardarropa' ? '<button class="btn" data-accion="vestidor"><i class="fa-solid fa-shirt"></i> Ir al vestidor</button>' : ''}</div>` };
         const { compras, reinicio } = comprasVigentes(usr.tiendas?.[id], t.reinicio, ahora);
         const falta = reinicio ? Math.max(0, reinicio - ahora) : 0;
@@ -655,9 +703,9 @@ export function crearSecciones(c) {
         const extra = id === 'eventos' ? `<p class="nota"><i class="fa-solid fa-star"></i> Jugador del evento: <b>${esc(base(jugadorDelEvento(sesion.catalogo, ahora, sesion.mvps)).nombre)}</b></p>` : '';
         const saldo = ['monedas', 'diamantes'].includes(t.moneda) ? '' : `<span class="ccg-pildora" title="${esc(NOMBRE_RECURSO[t.moneda][1])}">${iconoRecurso(t.moneda, NOMBRE_RECURSO[t.moneda][0])}<b>${fmt(usr.recursos[t.moneda] || 0)}</b></span>`;
         const lote = t.moneda !== 'diamantes' ? comprarLoQueAlcanza(usr, id, ahora, { mvpCategoria: mvpCategoria(ahora), elegir: c.elegirFragmento }) : null;
-        const html = `<div class="cc-tienda-cabeza">${saldo}<span class="cc-etiqueta especial"><i class="fa-regular fa-clock"></i> Se reinicia en ${cuando}</span>
-            ${lote ? boton('comprar-lote', `<i class="fa-solid fa-cart-shopping"></i> Comprar todo lo que alcanza${lote.compras ? ` (${lote.compras} · ${fmt(lote.gasto)})` : ''}`, lote.compras ? '' : 'Nada que alcance', '', 'ok') : ''}</div>${extra}
-          <div class="cc-productos">${(() => {
+        // Pantalla dividida: los artículos siempre a la vista; saldo, reinicio y «Comprar todo» a la derecha
+        const html = dividido({
+            izquierda: `<div class="cc-productos">${(() => {
             const lista = articulosDe(id, usr.uid, ahora);
             const cinta = etiquetasTienda(lista.map(a0 => articuloVigente(usr, id, a0, ahora, mvpCategoria(ahora))), compras);
             return lista.map((a0, i) => {
@@ -672,7 +720,11 @@ export function crearSecciones(c) {
               <small>${agotado ? '<i class="fa-solid fa-check"></i> Agotado' : `Quedan ${a.limite - n} de ${a.limite}`}</small>
               ${boton('comprar', `${iconoRecurso(t.moneda, NOMBRE_RECURSO[t.moneda][0])} ${fmt(a.precio)}`, motivo, `data-id="${esc(a.id)}"`)}</article>`;
             }).join('');
-          })()}</div>`;
+          })()}</div>`,
+            pestanas: [{ id: 'resumen', icono: 'fa-cart-shopping', texto: 'Saldo y compras', html: `<div class="cc-tienda-cabeza">${saldo}<span class="cc-etiqueta especial"><i class="fa-regular fa-clock"></i> Se reinicia en ${cuando}</span>
+            ${lote ? boton('comprar-lote', `<i class="fa-solid fa-cart-shopping"></i> Comprar todo lo que alcanza${lote.compras ? ` (${lote.compras} · ${fmt(lote.gasto)})` : ''}`, lote.compras ? '' : 'Nada que alcance', '', 'ok') : ''}</div>${extra}` }],
+            clase: 'cc-div-tienda',
+        });
         return { titulo: t.nombre, html };
     }
 
@@ -705,9 +757,13 @@ export function crearSecciones(c) {
               <span class="cc-mision-accion ${e.estado === 'lista' ? 'cc-listo' : ''}">${accion}</span></li>`;
         };
         const listas = [...MISIONES, 'todas'].filter(m => estadoMision(usr, m).estado === 'lista').length;
-        const html = `${listas > 1 ? `<div class="gacha-fila-botones">${boton('cobrar-todas', `<i class="fa-solid fa-gifts"></i> Cobrar las ${listas}`, '', '', 'premio')}</div>` : ''}<ul class="cc-misiones">${MISIONES.map((m, i) => tarjeta(m, m.nombre, m.premio, i)).join('')}
-            ${tarjeta('todas', 'Todas las misiones', PREMIO_TODAS, MISIONES.length)}</ul>
-          <p class="nota"><i class="fa-regular fa-clock"></i> Se reinician cada día.</p>`;
+        // Pantalla dividida: las misiones a la izquierda; cobrar todas y la de «Todas» siempre a la vista a la derecha
+        const html = dividido({
+            izquierda: `<ul class="cc-misiones">${MISIONES.map((m, i) => tarjeta(m, m.nombre, m.premio, i)).join('')}</ul>`,
+            pestanas: [{ id: 'cobrar', icono: 'fa-gifts', texto: 'Cobrar', html: `${listas > 1 ? `<div class="gacha-fila-botones">${boton('cobrar-todas', `<i class="fa-solid fa-gifts"></i> Cobrar las ${listas}`, '', '', 'premio')}</div>` : ''}
+          <ul class="cc-misiones">${tarjeta('todas', 'Todas las misiones', PREMIO_TODAS, MISIONES.length)}</ul>
+          <p class="nota"><i class="fa-regular fa-clock"></i> Se reinician cada día.</p>` }],
+        });
         return { titulo: 'Misiones del día', html };
     }
 
@@ -715,25 +771,15 @@ export function crearSecciones(c) {
 
     function pintarTaller() {
         const usr = u();
-        const equipo = desbloqueado(usr.nivelCuenta, 'equipo')
-            ? `<ul class="gacha-lista-simple">${Object.entries(EQUIPO).map(([id, e]) => {
-                const n = usr.inventario?.equipo?.[id]?.nivel || 0;
-                return `<li><span><i class="fa-solid ${e.icono}"></i> <b>${esc(e.nombre)}</b> Nv ${n}/10<small>${Object.entries(e.bono).map(([s, v]) => `${s} +${Math.round(v * 1000 * n) / 10} %`).join(', ')}${e.estamina ? `, estamina +${e.estamina * n}` : ''} a todo el equipo</small></span>
-                  ${n < 10 ? boton('equipo', `${fmt(costoEquipo(n))} <i class="fa-solid fa-coins"></i>`, motivoEquipo(usr, id), `data-id="${id}"`) : ''}</li>`;
-            }).join('')}</ul>` : candado(textoCandado('equipo'));
-        const artef = tiendaAbierta(usr.nivelCuenta, 'artefactos')
-            ? `<ul class="gacha-lista-simple">${Object.entries(ARTEFACTOS).map(([id, a]) => {
-                const n = usr.artefactos?.[id] || 0, costo = costoArtefacto(n);
-                return `<li><span><i class="fa-solid ${a.icono}"></i> <b>${esc(a.nombre)}</b> Nv ${n}/${NIVEL_MAX_ARTEFACTO}<small>${Object.keys(a.bono).join(' y ')} +${n} % a todo el equipo</small></span>
-                  ${n < NIVEL_MAX_ARTEFACTO ? boton('artefacto', `${fmt(costo.monedas)} <i class="fa-solid fa-coins"></i> · ${fmt(costo.diamantes)} <i class="fa-solid fa-diamond"></i>`, motivoArtefacto(usr, id), `data-id="${id}"`) : ''}</li>`;
-            }).join('')}</ul>${recurso('diamantesArtefacto', usr.recursos.diamantesArtefacto || 0)}
-            <p class="nota">Cada nivel pide más diamantes de artefacto. Los ascensos a SSR, UR, SP, SS y SSS piden un artefacto nivel 1, 5, 10, 15 y 20. Base C a SSR llega hasta UR; solo base UR llega a SSS.</p>` : candado(candadoTienda('artefactos'));
-        const html = `<h3 class="titulo-top">Equipo</h3>${equipo}
-          <h3 class="titulo-top">Artefactos</h3>${artef}
+        // Pantalla dividida: equipo y almas a la izquierda; tus materiales a la derecha
+        const html = dividido({
+            izquierda: `<p class="nota"><i class="fa-solid fa-shirt"></i> El equipamiento (uniforme, espinilleras y tacos) y los artefactos ahora son de cada jugador: se mejoran en <b>Equipo</b>, en su ficha, hasta nivel 100.</p>
+          <button class="btn gacha-accion" data-accion="ir-equipo"><i class="fa-solid fa-users"></i> Ir a Equipo</button>
           <h3 class="titulo-top">Almas</h3>
-          ${desbloqueado(usr.nivelCuenta, 'almas') ? `<p class="nota">Tienes ${misAlmas(usr).length} almas de leyenda. Se equipan en Equipo → Almas (4 espacios por jugador).</p><button class="btn gacha-accion" data-accion="ir-almas"><i class="fa-solid fa-ghost"></i> Ver almas y tienda</button>` : candado(textoCandado('almas'))}
-          <h3 class="titulo-top">Materiales</h3>
-          <div class="gacha-recursos-lista">${['materialAscenso', 'materialPotencial', 'libroHabilidad', 'fragmentosGlobales', 'fragmentosAlma', 'diamantesArtefacto', 'medallasTorre', 'fichasEvento'].map(k => recurso(k, usr.recursos[k] || 0)).join('')}</div>`;
+          ${desbloqueado(usr.nivelCuenta, 'almas') ? `<p class="nota">Tienes ${misAlmas(usr).length} almas de leyenda. Se equipan en Equipo → Almas (4 espacios por jugador).</p><button class="btn gacha-accion" data-accion="ir-almas"><i class="fa-solid fa-ghost"></i> Ver almas y tienda</button>` : candado(textoCandado('almas'))}`,
+            pestanas: [{ id: 'materiales', icono: 'fa-boxes-stacked', texto: 'Materiales', html: `<h3 class="titulo-top">Materiales</h3>
+          <div class="gacha-recursos-lista">${['materialAscenso', 'materialPotencial', 'libroHabilidad', 'fragmentosGlobales', 'fragmentosAlma', 'diamantesArtefacto', 'medallasTorre', 'fichasEvento'].map(k => recurso(k, usr.recursos[k] || 0)).join('')}</div>` }],
+        });
         return { titulo: 'Taller', html };
     }
 
@@ -812,6 +858,7 @@ export function crearSecciones(c) {
         for (const fn of accionesExtra) if (await fn(a, b, actual)) return;
         const usr = u();
         if (a === 'voltear-ficha') { const v = volteada = b.classList.toggle('volteada'); b.setAttribute('aria-pressed', String(v)); sonar('boton'); return; }
+        if (a === 'div-pestana') { pestanaDividida[actual.tipo] = id; sonar('boton'); return pintar(); }
         if (a === 'compacto') { local.guardar('compacto', !local.leer('compacto', false)); sonar('boton'); return pintar(); }
         if (a === 'orden-equipo') { orden = id; sonar('boton'); return pintar(); }
         if (a === 'favorito') { local.guardar(`favoritos.${usr.uid}`, alternarFavorito(favoritos(), id)); sonar('boton'); return pintar(); }
@@ -875,6 +922,7 @@ export function crearSecciones(c) {
         if (a === 'menu-mejora') { menu = id; eligiendoEspacio = null; sonar('boton'); return pintar(); }
         if (a === 'alma-dlg') return; // clic dentro del cuadro (no en un botón): no lo cierra
         if (a === 'ir-almas') { eligiendoEspacio = null; return abrir('almas'); }
+        if (a === 'ir-equipo') { menu = 'equipamiento'; return abrir('equipo'); }
         if (a === 'alma-espacio') { const k = b.dataset.k === '' ? null : Number(b.dataset.k); eligiendoEspacio = eligiendoEspacio === k ? null : k; sonar('boton'); return pintar(); }
         if (a === 'alma-poner' || a === 'alma-quitar') {
             const k = Number(b.dataset.k), clave = a === 'alma-poner' ? id : null;
@@ -983,8 +1031,14 @@ export function crearSecciones(c) {
             if (n) return guardar(n, { texto: '<i class="fa-solid fa-gem"></i> Premio cobrado' });
             return;
         }
-        if (a === 'equipo') return guardar(mejorarEquipo(usr, id), { mejora: true, texto: 'Equipo mejorado' });
-        if (a === 'artefacto') return guardar(mejorarArtefacto(usr, id), { mejora: true, texto: 'Artefacto mejorado' });
+        if (a === 'equipo' || a === 'equipo-10') {
+            const r = mejorarVarias(usr, x => motivoEquipo(x, jid, id), x => mejorarEquipo(x, jid, id), a === 'equipo' ? 1 : 10);
+            return guardar(r.u, { mejora: true, texto: `${EQUIPO[id].nombre} +${r.subidos}` });
+        }
+        if (a === 'artefacto' || a === 'artefacto-10') {
+            const r = mejorarVarias(usr, x => motivoArtefacto(x, jid, id), x => mejorarArtefacto(x, jid, id), a === 'artefacto' ? 1 : 10);
+            return guardar(r.u, { mejora: true, texto: `${ARTEFACTOS[id].nombre} +${r.subidos}` });
+        }
         if (a === 'torre') return c.jugarTorre((usr.progreso?.torrePiso || 0) + 1);
         if (a === 'reto') return c.jugarReto();
     }
@@ -1025,7 +1079,7 @@ export function crearSecciones(c) {
         if (fn) accionesExtra.push(fn);
     }
 
-    return { abrir, pintar, registrar, guardar, boton, candado, hero, filaJugador, get actual() { return actual; }, textoRecibio, recurso, NOMBRE_RECURSO, abrirSobre, botonCompacto };
+    return { abrir, pintar, registrar, guardar, boton, candado, hero, filaJugador, get actual() { return actual; }, textoRecibio, recurso, NOMBRE_RECURSO, abrirSobre, botonCompacto, dividido, elegirPestana };
 }
 
 export { NOMBRE_RECURSO };

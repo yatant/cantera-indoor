@@ -37,7 +37,7 @@ export function crearGuerraRecursos(c) {
     const { boton, candado, hero } = secciones;
     const u = () => sesion.usuario;
     let datos = null, leido = 0, cargando = false, error = '';
-    let pestana = 'mapa', elegida = null, atacando = null, resultado = null, cobrando = false, soloGano = false, comprando = false;
+    let pestana = 'posicion', elegida = null, atacando = null, resultado = null, cobrando = false, soloGano = false, comprando = false;
     let horaVista = null;
     let reloj = null;
 
@@ -58,7 +58,7 @@ export function crearGuerraRecursos(c) {
         const nueva = antes && horaVista !== null && hora !== horaVista;
         horaVista = hora;
         if (!nueva || !datos?.club) return;
-        const meta = document.querySelector('.cc-gr-club [data-gr-pendiente]');
+        const meta = document.querySelector('[data-gr-pendiente]') || document.querySelector('.cc-gr-pestanas [data-id="cobro"]');
         const mias = [...document.querySelectorAll('.cc-gr-celda.club, .cc-gr-celda.mia')].slice(0, 6);
         mias.forEach((el, i) => { el.classList.add('produce'); setTimeout(() => el.classList.remove('produce'), 1200); lluvia(i % 2 ? 'diamantes' : 'monedas', el, meta, 2); });
     }
@@ -146,21 +146,27 @@ export function crearGuerraRecursos(c) {
           ${q.slice(0, 3).map(x => `<button class="btn chico" data-accion="gr-elegir" data-id="${x.k}"><i class="fa-solid fa-rotate-left"></i> Recuperar ${x.k}</button>`).join('')}</div>`;
     }
 
-    function pintarMapa() {
+    // El mapa siempre a la vista (mitad izquierda); no es una pestaña
+    function mapa() {
+        return `<div class="cc-gr-mapa ${soloGano ? 'filtrar' : ''}" role="grid" aria-label="Mapa de la guerra de recursos">${datos.posiciones.map(celda).join('')}</div>`;
+    }
+
+    function pintarPosicion() {
         const lista = datos.posiciones;
         const p = elegida ? lista[elegida - 1] : null;
         const leyenda = ZONAS.map(z => `<span class="cc-gr-zona zona-${z.id}"><i class="fa-solid ${z.icono}"></i> ${esc(z.nombre)} <small>${z.desde}–${z.hasta}</small></span>`).join('');
         const mias = lista.filter(x => x.miClub).length;
         const ganables = lista.filter(alcanzable).length;
-        return `${avisoQuitadas()}<div class="cc-gr-leyenda">${leyenda}</div>
-          <p class="nota">Tu club tiene <b>${mias}</b> de ${GUERRA_RECURSOS.posiciones} posiciones. Toca una para verla. El más fuerte se queda con la posición; en empate se queda el que defiende. Las que tu mejor equipo gana hoy brillan en verde (<b>${ganables}</b>).</p>
-          <div class="cc-gr-herramientas">
-            ${boton('gr-objetivo', '<i class="fa-solid fa-crosshairs"></i> Mejor objetivo', ganables ? '' : 'Ninguna que ganes ahora', '', 'ok')}
-            <button class="cc-pestana ${soloGano ? 'on' : ''}" data-accion="gr-filtro"><i class="fa-solid fa-filter"></i> Solo las que gano</button></div>
-          <div class="cc-gr-cuerpo">
-            <div class="cc-gr-mapa ${soloGano ? 'filtrar' : ''}" role="grid" aria-label="Mapa de la guerra de recursos">${lista.map(celda).join('')}</div>
-            ${p ? ficha(p) : '<section class="cc-panel cc-gr-ficha vacia"><p class="nota"><i class="fa-solid fa-hand-pointer"></i> Elige una posición del mapa para ver qué produce, quién la tiene y si tu equipo le gana.</p></section>'}
-          </div>`;
+        // La ficha de la posición elegida (con los botones de atacar) y sus herramientas: va a la derecha del mapa
+        return `${avisoQuitadas()}<div class="cc-gr-herramientas">
+            ${boton('gr-objetivo', `<i class="fa-solid fa-crosshairs"></i> Mejor objetivo${ganables ? ` (${ganables})` : ''}`, ganables ? '' : 'Ninguna que ganes ahora', '', 'ok')}
+            <button class="cc-pestana ${soloGano ? 'on' : ''}" data-accion="gr-filtro" aria-pressed="${soloGano}"><i class="fa-solid fa-filter"></i> Solo las que gano</button></div>
+          ${p ? ficha(p) : '<section class="cc-panel cc-gr-ficha vacia"><p class="nota"><i class="fa-solid fa-hand-pointer"></i> Elige una posición del mapa para ver qué produce, quién la tiene y si tu equipo le gana. Las verdes las ganas hoy.</p></section>'}
+          <details class="cc-gr-info"><summary><i class="fa-solid fa-circle-info"></i> ¿Cómo funciona?</summary>
+            <div class="cc-gr-leyenda">${leyenda}</div>
+            <p class="nota">Tu club tiene <b>${mias}</b> de ${GUERRA_RECURSOS.posiciones} posiciones. Toca una para verla. El más fuerte se queda con la posición; en empate se queda el que defiende. Las que tu mejor equipo gana hoy brillan en verde (<b>${ganables}</b>).</p>
+            <p class="nota">Tope de cobro por día: ${Object.entries(TOPE_COBRO_DIA).map(([k, v]) => `${fmt(v)} ${esc(secciones.NOMBRE_RECURSO[k]?.[1] || k)}`).join(' · ')}. Lo que no cabe se queda para mañana.</p>
+          </details>`;
     }
 
     function pintarStats() {
@@ -219,21 +225,29 @@ export function crearGuerraRecursos(c) {
         encenderReloj();
         const yo = datos.yo, club = datos.club;
         const pendiente = Object.keys(yo.pendiente).length > 0;
-        const pestanaBtn = (id, ico, texto) => `<button class="cc-pestana ${pestana === id ? 'on' : ''}" data-accion="gr-pestana" data-id="${id}"><i class="fa-solid ${ico}"></i> ${texto}</button>`;
-        const cuerpo = { mapa: pintarMapa, stats: pintarStats, clubes: pintarClubes, registro: pintarRegistro }[pestana]();
-        const html = `${error ? `<p class="gacha-motivo">${esc(error)}</p>` : ''}
-          ${hero({ icono: 'fa-chess-board', titulo: 'Guerra de recursos', sub: club ? `Todos los clubes contra todos · ${esc(club.nombre)}` : 'Todos los clubes contra todos', tono: 'accion', dato: `${yo.ataques}/${yo.ataquesMax}`, datoSub: 'ataques hoy' })}
-          ${club ? `<div class="cc-panel cc-gr-club">
-              <div><small>Tu club produce por hora</small><p>${chips(club.produccion, '<small>/h</small>')}</p></div>
-              <div data-gr-pendiente><small>Para ti, sin cobrar${yo.botin > 1 ? ` (+${Math.round((yo.botin - 1) * 100)} % de botín)` : ''}</small><p>${chips(yo.pendiente)}</p></div>
-              <div class="cc-gr-cobrar"><small>Siguiente producción en <b data-gr-reloj="hora">${textoTiempo(datos.msHora)}</b></small>
-                ${boton('gr-cobrar', '<i class="fa-solid fa-hand-holding-dollar"></i> Cobrar', cobrando ? 'Cobrando…' : pendiente ? '' : 'Nada por cobrar')}</div></div>`
-            : `<p class="nota"><i class="fa-solid fa-circle-info"></i> Necesitas un club para atacar y cobrar. Mientras, puedes ver el mapa.</p>${boton('gr-ir-club', '<i class="fa-solid fa-shield-heart"></i> Ir a Club')}`}
-          ${club && !yo.equipos.A.poder ? '<p class="nota gacha-motivo">El servidor todavía no conoce tu equipo: guarda en la nube desde tu perfil. Tu poder en la guerra es el de tu última subida.</p>' : ''}
-          <div class="cc-pestanas">${pestanaBtn('mapa', 'fa-map', 'Mapa')}${pestanaBtn('stats', 'fa-medal', 'Estadísticas de guerra')}${pestanaBtn('clubes', 'fa-trophy', 'Clubes')}${pestanaBtn('registro', 'fa-scroll', 'Registro')}</div>
-          ${cuerpo}
-          <p class="nota">Tope de cobro por día: ${Object.entries(TOPE_COBRO_DIA).map(([k, v]) => `${fmt(v)} ${esc(secciones.NOMBRE_RECURSO[k]?.[1] || k)}`).join(' · ')}. Lo que no cabe se queda para mañana.</p>
-          <button class="btn chico" data-accion="gr-recargar"><i class="fa-solid fa-rotate"></i> Actualizar mapa</button>`;
+        // Pestañas solo con ícono (el nombre va en title/aria-label) para que quepan junto al mapa
+        const pestanaBtn = (id, ico, texto, aviso = false) => `<button class="cc-pestana ${pestana === id ? 'on' : ''} ${aviso ? 'aviso' : ''}" data-accion="gr-pestana" data-id="${id}" title="${texto}" aria-label="${texto}${aviso ? ' (hay algo por cobrar)' : ''}" aria-pressed="${pestana === id}"><i class="fa-solid ${ico}"></i></button>`;
+        // Barra del club, avisos, pestañas y su contenido van todos a la derecha; el mapa ocupa la izquierda completa
+        const mias = datos.posiciones.filter(x => x.miClub).length;
+        // Pestaña «Producción y cobro»: lo que produce tu club, lo que tienes sin cobrar y el botón Cobrar
+        const pintarCobro = () => club ? `<div class="cc-panel cc-gr-club">
+              <span class="cc-gr-ataques" title="Ataques de hoy"><i class="fa-solid fa-chess-board"></i><b>${yo.ataques}/${yo.ataquesMax}</b><small>ataques hoy</small></span>
+              <span class="cc-gr-ataques" title="Posiciones de tu club"><i class="fa-solid fa-flag"></i><b>${mias}/${GUERRA_RECURSOS.posiciones}</b><small>posiciones</small></span>
+              <div class="cc-gr-cobrar">${boton('gr-cobrar', '<i class="fa-solid fa-hand-holding-dollar"></i> Cobrar', cobrando ? 'Cobrando…' : pendiente ? '' : 'Nada por cobrar')}</div></div>
+            <div><small class="cc-gr-etq">${esc(club.nombre)} produce por hora</small><p class="cc-gr-chips">${chips(club.produccion, '<small>/h</small>')}</p></div>
+            <div data-gr-pendiente><small class="cc-gr-etq">Para ti, sin cobrar${yo.botin > 1 ? ` (+${Math.round((yo.botin - 1) * 100)} % de botín)` : ''}</small><p class="cc-gr-chips">${chips(yo.pendiente)}</p></div>
+            <p class="nota">Siguiente producción en <b data-gr-reloj="hora">${textoTiempo(datos.msHora)}</b>. Tope de cobro por día: ${Object.entries(TOPE_COBRO_DIA).map(([k, v]) => `${fmt(v)} ${esc(secciones.NOMBRE_RECURSO[k]?.[1] || k)}`).join(' · ')}.</p>`
+            : `<p class="nota"><i class="fa-solid fa-circle-info"></i> Necesitas un club para atacar y cobrar. Mientras, puedes ver el mapa.</p>${boton('gr-ir-club', '<i class="fa-solid fa-shield-heart"></i> Ir a Club')}`;
+        const arriba = `${error ? `<p class="gacha-motivo">${esc(error)}</p>` : ''}
+          ${club && !yo.equipos.A.poder ? '<p class="nota gacha-motivo">El servidor todavía no conoce tu equipo: guarda en la nube desde tu perfil. Tu poder en la guerra es el de tu última subida.</p>' : ''}`;
+        const cuerpo = { posicion: pintarPosicion, cobro: pintarCobro, stats: pintarStats, clubes: pintarClubes, registro: pintarRegistro }[pestana]();
+        const html = `<div class="cc-gr-cuerpo">${mapa()}
+            <div class="cc-gr-lado">
+              ${arriba}
+              <div class="cc-pestanas cc-gr-pestanas">${pestanaBtn('posicion', 'fa-location-dot', 'Posición')}${pestanaBtn('cobro', 'fa-hand-holding-dollar', 'Producción y cobro', club && pendiente)}${pestanaBtn('stats', 'fa-medal', 'Estadísticas')}${pestanaBtn('clubes', 'fa-trophy', 'Clubes')}${pestanaBtn('registro', 'fa-scroll', 'Registro')}<button class="cc-pestana" data-accion="gr-recargar" aria-label="Actualizar mapa" title="Actualizar mapa"><i class="fa-solid fa-rotate"></i></button></div>
+              <div class="cc-gr-panel">${cuerpo}</div>
+            </div>
+          </div>`;
         return { titulo: 'Guerra de recursos', html: club ? `<div class="cc-tema-club" style="--club:${colorClub(club.id)}">${html}</div>` : html };
     }
 
@@ -241,12 +255,12 @@ export function crearGuerraRecursos(c) {
         if (!a.startsWith('gr-')) return false;
         const id = b.dataset.id;
         if (a === 'gr-pestana') { pestana = id; sonar('boton'); secciones.pintar(); return true; }
-        if (a === 'gr-elegir') { elegida = Number(id); if (resultado?.k !== elegida) resultado = null; sonar('boton'); secciones.pintar(); return true; }
+        if (a === 'gr-elegir') { pestana = 'posicion'; elegida = Number(id); if (resultado?.k !== elegida) resultado = null; sonar('boton'); secciones.pintar(); return true; }
         if (a === 'gr-recargar') { sonar('boton'); await cargar(true); return true; }
         if (a === 'gr-filtro') { soloGano = !soloGano; sonar('boton'); secciones.pintar(); return true; }
         if (a === 'gr-objetivo') {
             const p = mejorObjetivo();
-            if (p) { elegida = p.k; resultado = null; sonar('boton'); secciones.pintar(); document.querySelector('.cc-gr-ficha')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+            if (p) { pestana = 'posicion'; elegida = p.k; resultado = null; sonar('boton'); secciones.pintar(); document.querySelector('.cc-gr-ficha')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
             return true;
         }
         if (a === 'gr-ir-club') { sonar('boton'); secciones.abrir('club'); return true; }

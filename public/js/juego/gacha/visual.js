@@ -162,7 +162,7 @@ function sacudir(capa, n) {
 
 /**
  * Apertura de sobre. El sobre (con el arte de su tipo) brilla del color de la mejor carta que trae; se abre
- * deslizando el dedo para rasgarlo (o tocándolo / Enter). Explota en luz y las cartas se voltean una por una:
+ * solo, sin otro toque (brilla un momento). Explota en luz y las cartas se voltean una por una:
  * las épicas o mejores hacen temblar la pantalla con un destello, y las leyendas y MVP tienen su revelación a
  * pantalla completa (silueta negra y luego el jugador). «Saltar» (o tocar) voltea de golpe las comunes pero se
  * detiene en cada leyenda o MVP. Con varias cartas termina en un resumen ordenado por rareza; los fragmentos
@@ -186,12 +186,11 @@ export function revelarSobre(cartas, { nombreDe = (id) => id, sonar = () => {}, 
         capa.innerHTML = `
           <div class="ccg-rayos"></div>
           <div class="ccg-frag-total" hidden><i class="fa-solid fa-puzzle-piece"></i><b data-valor="0">0</b><small>fragmentos</small></div>
-          <button class="ccg-sobre-cerrado brillo-${mejor}" aria-label="Abrir el sobre (desliza o toca)">
+          <button class="ccg-sobre-cerrado brillo-${mejor}" aria-hidden="true" tabindex="-1">
             <span class="ccg-sobre-cuerpo">${sobreArte(tipo)}</span>
             <span class="ccg-tira" aria-hidden="true"></span>
             <span class="ccg-chispas" aria-hidden="true">${Array.from({ length: 8 }, (_, k) => `<i style="--k:${k}"></i>`).join('')}</span>
           </button>
-          <p class="ccg-pista" aria-hidden="true"><i class="fa-solid fa-hand-pointer"></i> Desliza para rasgar</p>
           <div class="ccg-cartas ${cartas.length > 1 ? 'muchas' : ''} ${cartas.length > 12 ? 'montones' : ''}">${cartas.map((c, i) => `
             <div class="ccg-carta rareza-${c.rareza}" style="--i:${i}">
               <div class="ccg-cara atras"><i class="fa-solid fa-futbol"></i></div>${frente(c)}
@@ -305,29 +304,9 @@ export function revelarSobre(cartas, { nombreDe = (id) => id, sonar = () => {}, 
         };
 
         capa.classList.add('fase-sobre');
+        // Se abre solo: el sobre brilla un momento y explota (sin rasgar ni otro toque)
         if (rapido) abrir();
-        else {
-            // Rasgar: deslizar sobre el sobre corta la tira de arriba; al 65 % se abre
-            let x0 = null, ancho = 1, movio = false;
-            sobre.addEventListener('pointerdown', (e) => {
-                x0 = e.clientX; ancho = sobre.getBoundingClientRect().width || 1; movio = false;
-                try { sobre.setPointerCapture(e.pointerId); } catch { /* sin captura */ }
-            });
-            sobre.addEventListener('pointermove', (e) => {
-                if (x0 === null || abierto) return;
-                const k = Math.max(0, Math.min(1, Math.abs(e.clientX - x0) / ancho));
-                if (k > 0.06) movio = true;
-                sobre.style.setProperty('--corte', k.toFixed(3));
-                if (k >= 0.65) { x0 = null; vibrar(30); abrir(); }
-            });
-            const soltar = () => { if (x0 === null) return; x0 = null; if (!abierto) sobre.style.setProperty('--corte', 0); };
-            sobre.addEventListener('pointerup', soltar);
-            sobre.addEventListener('pointercancel', soltar);
-            // Tocar (o Enter con el teclado) también lo abre
-            sobre.addEventListener('click', () => { if (!movio) abrir(); });
-            tiempos.push(setTimeout(() => { if (!abierto) capa.classList.add('con-pista'); }, 900));
-            sobre.focus({ preventScroll: true });
-        }
+        else tiempos.push(setTimeout(() => { if (!abierto) { vibrar(30); abrir(); } }, 450));
 
         capa.addEventListener('click', (e) => {
             if (e.target.closest('.ccg-continuar')) { cerrarTodo(); return; }

@@ -1,32 +1,35 @@
-// Juego gacha: avatares dibujados con el MISMO modelo 3D del partido (modelos3d.js), para que el
-// jugador se vea igual en el home, las listas y la cancha. Un dibujador WebGL fuera de pantalla
+// Juego gacha: avatares dibujados con el futbolista 3D personalizable (personaje3d.js: un solo modelo
+// base para todos, cada uno con su cara, pelo, cuerpo y uniforme). Un dibujador WebGL fuera de pantalla
 // saca una imagen por jugador (cuerpo completo o busto) y la guarda en memoria. Mientras Three.js
 // carga (o si el teléfono no tiene WebGL) avatar.js sigue usando el dibujo SVG de siempre; cuando
 // hay imágenes nuevas avisa con el evento `avatares3d` en `document` para repintar.
 
 import { cargarTres } from '../tres.js';
 
-const MEDIDAS = { figura: [240, 400], busto: [160, 160] };   // pixeles de la imagen (3:5 y 1:1)
+const MEDIDAS = { figura: [300, 500], busto: [192, 192] };   // pixeles de la imagen (3:5 y 1:1)
 const cache = new Map();       // clave → URL de la imagen
 const pendientes = new Map();  // clave → { id, tipo, portero }
 let dibujador = null, programado = false, sinWebGL = false;
 
-const clave = (id, tipo, portero) => `${tipo}|${portero ? 1 : 0}|${id}`;
+const clave = (id, tipo, portero, dorsal) => `${tipo}|${portero ? 1 : 0}|${dorsal || ''}|${id}`;
 
 /** Imagen 3D del jugador si ya está lista; si no, la pide y regresa null (se avisa con `avatares3d`). */
-export function imagenAvatar3d(id, tipo = 'figura', portero = false) {
+export function imagenAvatar3d(id, tipo = 'figura', portero = false, dorsal = '') {
     if (sinWebGL || typeof document === 'undefined') return null;
-    const k = clave(id, tipo, portero);
+    const k = clave(id, tipo, portero, tipo === 'figura' ? dorsal : '');
     const lista = cache.get(k);
     if (lista) return lista;
-    if (!pendientes.has(k)) { pendientes.set(k, { id, tipo, portero }); programar(); }
+    if (!pendientes.has(k)) { pendientes.set(k, { id, tipo, portero, dorsal: tipo === 'figura' ? dorsal : '' }); programar(); }
     return null;
 }
 
 /** Pide de antemano las imágenes de varios jugadores (p. ej. los tuyos al abrir el gacha). */
 export function precargarAvatares3d(lista) {
-    for (const { id, portero } of lista) { imagenAvatar3d(id, 'figura', portero); imagenAvatar3d(id, 'busto', portero); }
+    for (const { id, portero, dorsal } of lista) { imagenAvatar3d(id, 'figura', portero, dorsal); imagenAvatar3d(id, 'busto', portero); }
 }
+
+/** Uso de memoria del estudio (geometrías, texturas, materiales en caché) para revisar. */
+export const infoAvatares3d = () => ({ imagenes: cache.size, ...(dibujador?.info() || {}) });
 
 function programar() {
     if (programado) return;
@@ -57,55 +60,75 @@ function programar() {
     }, 30);
 }
 
-/** Escena de estudio con las mismas luces del estadio y un renderizador chico que se reutiliza. */
+/**
+ * Estudio fuera de pantalla: un renderizador chico que se reutiliza, luces de estudio (principal
+ * cálida, relleno frío, dos de contorno) y un piso que solo recibe la sombra. Cada jugador sale del
+ * modelo base compartido (personaje3d.js) con su configuración; tras la foto se libera su clon.
+ */
 async function crearDibujador(T) {
-    const [{ crearModelos }, { coloresJugador }, { UNIFORMES }] = await Promise.all([
-        import('../modelos3d.js'), import('../dibujo3d.js'), import('../dibujo.js'),
-    ]);
+    const [p3d, { UNIFORMES }] = await Promise.all([import('../personaje3d.js'), import('../dibujo.js')]);
+    const b = await p3d.cargarBase();
     const lienzo = document.createElement('canvas');
     const render = new T.WebGLRenderer({ canvas: lienzo, antialias: true, alpha: true, preserveDrawingBuffer: true });
     render.outputColorSpace = T.SRGBColorSpace;
+    render.toneMapping = T.ACESFilmicToneMapping;
+    render.toneMappingExposure = 1.05;
     render.setPixelRatio(1);
     render.setClearColor(0x000000, 0);
     render.shadowMap.enabled = true;
     render.shadowMap.type = T.PCFSoftShadowMap;
 
     const escena = new T.Scene();
-    escena.add(new T.HemisphereLight('#dbe7ff', '#1d3b22', 1.1));
-    const luz = new T.DirectionalLight('#fff8e7', 2.2);
-    luz.position.set(3, 8, 5);
-    luz.castShadow = true;
-    luz.shadow.mapSize.set(512, 512);
-    Object.assign(luz.shadow.camera, { left: -2, right: 2, top: 3, bottom: -1, near: 1, far: 20 });
-    escena.add(luz, luz.target);
-    // Piso invisible que solo recibe la sombra del jugador
-    const piso = new T.Mesh(new T.PlaneGeometry(4, 4), new T.ShadowMaterial({ opacity: 0.35 }));
+    escena.add(new T.HemisphereLight('#eef3ff', '#4a3426', 0.9));
+    const principal = new T.DirectionalLight('#fff1dc', 2.6);
+    principal.position.set(2.2, 4.2, 4);
+    principal.castShadow = true;
+    principal.shadow.mapSize.set(1024, 1024);
+    principal.shadow.radius = 4;
+    principal.shadow.bias = -0.0004;
+    principal.shadow.normalBias = 0.02;
+    Object.assign(principal.shadow.camera, { left: -1.2, right: 1.2, top: 2.2, bottom: -0.3, near: 0.5, far: 12 });
+    const relleno = new T.DirectionalLight('#bcd2ff', 0.7);
+    relleno.position.set(-3, 2, 3);
+    const contornoA = new T.DirectionalLight('#ffffff', 1.6);
+    contornoA.position.set(-2, 3, -4);
+    const contornoB = new T.DirectionalLight('#ffe7c4', 1.1);
+    contornoB.position.set(2.5, 2, -3);
+    escena.add(principal, principal.target, relleno, contornoA, contornoB);
+    const piso = new T.Mesh(new T.PlaneGeometry(4, 4), new T.ShadowMaterial({ opacity: 0.32 }));
     piso.rotation.x = -Math.PI / 2;
     piso.receiveShadow = true;
     escena.add(piso);
-
-    const camara = new T.PerspectiveCamera(24, 1, 0.1, 50);
-    const modelos = crearModelos(T);
-    const POSE = { yaw: 0.35, inclina: 0, ladeo: 0, alzado: 0, escala: 1, escalaY: 1, piernas: 'parado', brazos: 'normal', fase: 0, corre: 0, cara: 'normal' };
+    const camara = new T.PerspectiveCamera(20, 1, 0.1, 50);
+    const cabeza = new T.Vector3();
 
     return {
-        dibujar({ id, tipo, portero }) {
+        dibujar({ id, tipo, portero, dorsal }) {
             const [w, h] = MEDIDAS[tipo] || MEDIDAS.figura;
             render.setSize(w, h, false);
             camara.aspect = w / h;
-            // Cuerpo completo: de los botines al pelo; busto: cabeza y hombros
-            if (tipo === 'busto') { camara.position.set(0.25, 1.76, 2.6); camara.lookAt(0, 1.7, 0); camara.fov = 19; }
-            else { camara.position.set(0, 1.1, 6.1); camara.lookAt(0, 0.99, 0); camara.fov = 19; }
+            const j = p3d.crearFutbolista(b, p3d.configDesdeId(id, { uniforme: UNIFORMES[0], portero, numero: dorsal || '' }));
+            j.raiz.rotation.y = 0.32;              // tres cuartos, como la referencia
+            escena.add(j.raiz);
+            j.raiz.updateMatrixWorld(true);
+            if (tipo === 'busto') {
+                j.huesos.cabeza.getWorldPosition(cabeza);
+                cabeza.y += 0.22 * j.cfg.estatura;
+                camara.fov = 22;
+                camara.position.set(cabeza.x + 0.18, cabeza.y + 0.05, cabeza.z + 2.0);
+                camara.lookAt(cabeza.x, cabeza.y - 0.04, cabeza.z);
+            } else {
+                camara.fov = 21;
+                camara.position.set(0, 1.18, 6.6);
+                camara.lookAt(0, 1.1, 0);
+            }
             camara.updateProjectionMatrix();
             piso.visible = tipo !== 'busto';
-            const m = modelos.jugador(coloresJugador({ rol: portero ? 'portero' : 'campo', s: { id }, slot: 0, eq: 0 }, UNIFORMES[0]));
-            m.raiz.traverse(o => { if (o.isMesh) o.castShadow = true; });
-            modelos.posar(m, POSE);
-            escena.add(m.raiz);
             render.render(escena, camara);
-            escena.remove(m.raiz);
+            j.liberar();
             const formato = lienzo.toDataURL('image/webp', 0.9);
             return formato.startsWith('data:image/webp') ? formato : lienzo.toDataURL('image/png');
         },
+        info: () => ({ ...render.info.memory, programas: render.info.programs?.length || 0, materiales: b.materiales.size, texturas: b.texturas.size }),
     };
 }

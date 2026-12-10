@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="es-MX">
 <head>
+  <!-- Three.js y sus complementos (GLTFLoader, SkeletonUtils, meshopt) desde el mismo CDN y versión que tres.js -->
+  <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/" } }</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
   <title>Copa Cantera · Juego de fútbol de Cantera Indoor</title>
@@ -181,11 +183,15 @@
       <span class="gh-tarjeta-arte"><i class="fa-solid fa-trophy"></i></span>
       <span class="gh-tarjeta-texto"><b>Jugar la Copa</b><small><i class="fa-solid fa-bolt"></i> 3 · premios ×3 · 5 partidos</small></span>
     </button>
-    <div class="gh-resumen" id="gacha-resumen" aria-label="Resumen del día"></div>
     <div class="gh-tarjetas-grid" id="gacha-opciones"></div>
   </div>
   <nav class="gh-dock" id="gacha-dock" aria-label="Menú"></nav>
   <p class="gh-nube" id="gacha-nube"></p>
+  <!-- «Hoy te falta»: botón flotante con campana y número de pendientes; se despliega al tocarlo -->
+  <div class="gh-hoy" id="gacha-hoy" hidden>
+    <div class="gh-resumen" id="gacha-resumen" role="dialog" aria-label="Hoy te falta" hidden></div>
+    <button class="gh-hoy-btn" id="gacha-hoy-btn" aria-expanded="false" aria-controls="gacha-resumen" aria-label="Hoy te falta"><i class="fa-solid fa-bell"></i><b class="gh-hoy-num" id="gacha-hoy-num">0</b></button>
+  </div>
 </section>
 
 <!-- =========================== GACHA: PERFIL =========================== -->

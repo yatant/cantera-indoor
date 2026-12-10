@@ -124,13 +124,18 @@ export function crearSocial(c) {
             const k = i + 1, yo = uid === usr.uid;
             return `<li class="cc-arena-espacio ${yo ? 'mio' : retables.includes(k) ? 'alcance' : ''} ${k > ARENA.puestos ? 'fuera' : ''}"><b>${k}</b><span>${esc(nombreDe(uid, k))}</span>${yo ? '<span class="cc-etiqueta especial">Tú</span>' : ''}</li>`;
         }).join('');
-        const html = `${hero({ icono: 'fa-ranking-star', titulo: `Puesto ${a.puesto}`, sub: `Arena semanal · mejor puesto ${a.mejor > ARENA.puestos ? '—' : a.mejor} · se reinicia en ${reinicio} ${reinicio === 1 ? 'día' : 'días'}`, tono: 'azul', dato: `${quedan}/${ARENA.combatesDia}`, datoSub: 'combates hoy' })}
+        // Pantalla dividida: a quién puedes retar siempre a la vista; tabla e info en pestañas
+        const html = secciones.dividido({
+            izquierda: `${debil && quedan > 0 ? boton('arena-jugar', `<i class="fa-solid fa-feather"></i> Retar al más débil a tu alcance (puesto ${debil})`, arenaSimulando ? 'Simulando…' : '', `data-id="${debil}"`, 'ok') : ''}
+          ${retables.length ? `<h3 class="cc-subtitulo">Puedes retar</h3><ul class="cc-lista">${[...retables].reverse().map(filaReto).join('')}</ul>` : '<p class="nota"><i class="fa-solid fa-crown"></i> ¡Eres el número 1! Defiende tu lugar hasta el lunes.</p>'}`,
+            pestanas: [
+                { id: 'info', icono: 'fa-circle-info', texto: 'Tu puesto y reglas', inicio: true, html: `${hero({ icono: 'fa-ranking-star', titulo: `Puesto ${a.puesto}`, sub: `Arena semanal · mejor puesto ${a.mejor > ARENA.puestos ? '—' : a.mejor} · se reinicia en ${reinicio} ${reinicio === 1 ? 'día' : 'días'}`, tono: 'azul', dato: `${quedan}/${ARENA.combatesDia}`, datoSub: 'combates hoy' })}
           <p class="nota">Tabla de <b>${ARENA.puestos} puestos</b>: empiezas cada semana en el ${ARENA.inicio} y solo puedes retar hasta <b>${ARENA.alcance} lugares arriba</b> de ti. Los partidos son de 4 contra 4 y <b>se simulan solos</b>. Si ganas, cambias de puesto con tu rival. Ganar: ${ARENA.puntosGana} puntos de arena; perder: ${ARENA.puntosPierde}. Hoy te quedan <b>${quedan}</b> de ${ARENA.combatesDia}.</p>
-          ${debil && quedan > 0 ? boton('arena-jugar', `<i class="fa-solid fa-feather"></i> Retar al más débil a tu alcance (puesto ${debil})`, arenaSimulando ? 'Simulando…' : '', `data-id="${debil}"`, 'ok') : ''}
-          ${retables.length ? `<h3 class="cc-subtitulo">Puedes retar</h3><ul class="cc-lista">${[...retables].reverse().map(filaReto).join('')}</ul>` : '<p class="nota"><i class="fa-solid fa-crown"></i> ¡Eres el número 1! Defiende tu lugar hasta el lunes.</p>'}
-          <h3 class="cc-subtitulo">Los ${ARENA.puestos} puestos ${secciones.botonCompacto()}</h3>
-          <ol class="cc-arena-tabla">${espacios}</ol>
-          <button class="btn" data-accion="tienda" data-id="arena"><i class="fa-solid fa-store"></i> Tienda de arena</button>`;
+          <button class="btn" data-accion="tienda" data-id="arena"><i class="fa-solid fa-store"></i> Tienda de arena</button>` },
+                { id: 'tabla', icono: 'fa-list-ol', texto: `Los ${ARENA.puestos} puestos`, html: `<h3 class="cc-subtitulo">Los ${ARENA.puestos} puestos ${secciones.botonCompacto()}</h3>
+          <ol class="cc-arena-tabla">${espacios}</ol>` },
+            ],
+        });
         return { titulo: 'Arena', html };
     }
 
@@ -219,23 +224,26 @@ export function crearSocial(c) {
         if (sube && jug) sube.dueno = r.lista[sube.lugar - 1]?.uid === usr.uid ? 'ti' : r.lista[sube.lugar - 1]?.dueno;
         const quien = jug && r.mio ? `Tu mejor jugador, ${esc(r.mio.nombre)}` : 'Tu lugar';
         const pestana = (campo, ico, texto) => `<button class="cc-pestana ${rankingCampo === campo ? 'on' : ''}" data-accion="ranking-campo" data-id="${campo}"><i class="fa-solid ${ico}"></i> ${texto}</button>`;
-        const html = `<div class="cc-pestanas">
-            ${pestana('poder', 'fa-bolt', 'Poder del equipo')}
-            ${pestana('jugadores', 'fa-fire', 'Jugadores más poderosos')}
-            ${desbloqueado(usr.nivelCuenta, 'arena') ? pestana('arena', 'fa-ranking-star', 'Puesto en la arena') : ''}${secciones.botonCompacto()}</div>
-          <div class="cc-rank-cabeza">
+        // Pantalla dividida: el podio y tu lugar a la izquierda; qué ranking ver y la lista a la derecha
+        const html = secciones.dividido({
+            izquierda: `<div class="cc-rank-cabeza">
             <div class="cc-podio">${podio}</div>
             <div class="cc-panel cc-rank-tu">
               <small>${quien}</small>${r.mio ? `<b class="cc-rank-tu-lugar">${r.mio.lugar}<small> de ${fmt(r.total)}</small></b>
               ${sube ? `<span class="cc-rank-sube"><i class="fa-solid fa-arrow-trend-up"></i> ${jug ? 'Le' : 'Te'} faltan <b>${fmt(sube.falta)}</b>${rankingCampo === 'arena' ? (sube.falta === 1 ? ' puesto' : ' puestos') : ''} para pasar a ${esc(sube.nombre)}${jug ? ` de ${esc(sube.dueno)}` : ''} (${sube.lugar}.º)</span>` : `<span class="cc-rank-sube"><i class="fa-solid fa-crown"></i> ¡${jug ? 'Va' : 'Vas'} primero!</span>`}` : '<b class="cc-rank-tu-lugar">—</b>'}
               <button class="btn chico" data-accion="resumen-bajar"><i class="fa-solid fa-cloud-arrow-down"></i> Buscar resumen nuevo</button>
             </div>
-          </div>
+          </div>`,
+            pestanas: [{ id: 'lista', icono: 'fa-list-ol', texto: 'Lista', html: `<div class="cc-pestanas">
+            ${pestana('poder', 'fa-bolt', 'Poder del equipo')}
+            ${pestana('jugadores', 'fa-fire', 'Jugadores más poderosos')}
+            ${desbloqueado(usr.nivelCuenta, 'arena') ? pestana('arena', 'fa-ranking-star', 'Puesto en la arena') : ''}${secciones.botonCompacto()}</div>
           <ol class="cc-lista cc-rank-lista">${r.lista.slice(3).map(fila).join('')}</ol>
           ${r.mio && r.mio.lugar > r.lista.length ? `<ul class="cc-lista cc-rank-lista">${fila(r.mio)}</ul>` : ''}
           <p class="nota">${rankingCampo === 'jugadores'
             ? 'Cada jugador titular de cada usuario cuenta aparte: el mismo jugador puede salir varias veces, una por cada usuario que lo tiene, con su propio nivel y estrellas. '
-            : ''}Se arma con el resumen diario de los demás (se baja 1 vez al día).</p>`;
+            : ''}Se arma con el resumen diario de los demás (se baja 1 vez al día).</p>` }],
+        });
         return { titulo: 'Ranking del gacha', html };
     }
 
@@ -311,17 +319,22 @@ export function crearSocial(c) {
           <p class="nota">Partido doble (tus dos equipos contra los de un miembro del club rival). Ganar: +${GUERRA.puntosGana} puntos para tu club y ${GUERRA.tokensGana} tokens de guerra; perder: +${GUERRA.puntosPierde} y ${GUERRA.tokensPierde}. ${GUERRA.combatesDia} al día.</p>
           ${boton('guerra-jugar', '<i class="fa-solid fa-flag"></i> Combate de guerra', (usr.alineacionB || []).length !== POR_EQUIPO ? 'Arma tu segundo equipo en Partido doble' : '')}
           <button class="btn" data-accion="tienda" data-id="guerra"><i class="fa-solid fa-store"></i> Tienda de guerra</button>`;
-        const html = `${aviso}${hero({ icono: 'fa-shield-heart', titulo: esc(cl.nombre), sub: 'Tu club', tono: 'azul', dato: `${cl.miembros.length}/${CLUB.maxMiembros}`, datoSub: 'miembros',
+        // Pantalla dividida: tu club y sus miembros a la izquierda; jefe, guerras y tienda en pestañas
+        const html = secciones.dividido({
+            izquierda: `${aviso}${hero({ icono: 'fa-shield-heart', titulo: esc(cl.nombre), sub: 'Tu club', tono: 'azul', dato: `${cl.miembros.length}/${CLUB.maxMiembros}`, datoSub: 'miembros',
             chips: `<span class="cc-etiqueta especial">Código ${esc(cl.id)}</span><button class="btn chico" data-accion="club-copiar"><i class="fa-solid fa-copy"></i> Copiar</button>` })}
           <h3 class="titulo-top">Miembros (${cl.miembros.length}/${CLUB.maxMiembros})</h3>
-          <ul class="cc-lista cc-lista-2">${cl.miembros.map(m => `<li class="cc-fila ${m.uid === usr.uid ? 'mio' : ''}"><span class="cc-rank-avatar">${bustoPorDefecto(m.uid || 'x')}</span><span class="cc-fila-texto"><b>${m.uid === cl.lider ? '<i class="fa-solid fa-crown"></i> ' : ''}${esc(m.perfil?.nombre || (m.uid === usr.uid ? usr.nombre || 'Tú' : 'Sin subir todavía'))}</b><small>${m.perfil ? `Nivel ${m.perfil.nivelCuenta} · poder ${fmt(m.perfil.poderTotal || 0)}` : ''}</small></span></li>`).join('')}</ul>
-          <h3 class="titulo-top">Jefe de club</h3>${jefeHtml}
-          <h3 class="titulo-top">Guerra de recursos</h3>
+          <ul class="cc-lista cc-lista-2">${cl.miembros.map(m => `<li class="cc-fila ${m.uid === usr.uid ? 'mio' : ''}"><span class="cc-rank-avatar">${bustoPorDefecto(m.uid || 'x')}</span><span class="cc-fila-texto"><b>${m.uid === cl.lider ? '<i class="fa-solid fa-crown"></i> ' : ''}${esc(m.perfil?.nombre || (m.uid === usr.uid ? usr.nombre || 'Tú' : 'Sin subir todavía'))}</b><small>${m.perfil ? `Nivel ${m.perfil.nivelCuenta} · poder ${fmt(m.perfil.poderTotal || 0)}` : ''}</small></span></li>`).join('')}</ul>`,
+            pestanas: [
+                { id: 'jefe', icono: 'fa-dragon', texto: 'Jefe de club', inicio: true, html: `<h3 class="titulo-top">Jefe de club</h3>${jefeHtml}` },
+                { id: 'recursos', icono: 'fa-chess-board', texto: 'Guerra de recursos', html: `<h3 class="titulo-top">Guerra de recursos</h3>
           <p class="nota">Todos los clubes contra todos por 100 posiciones que producen diamantes, monedas y más cada hora para todo el club.</p>
-          ${desbloqueado(usr.nivelCuenta, 'guerraRecursos') ? '<button class="btn primario" data-accion="abrir-guerra-recursos"><i class="fa-solid fa-chess-board"></i> Ir a la guerra de recursos</button>' : candado(textoCandado('guerraRecursos'))}
-          <h3 class="titulo-top">Guerra de clubes</h3>${guerraHtml}
-          <h3 class="titulo-top">Tienda</h3><button class="btn" data-accion="tienda" data-id="club"><i class="fa-solid fa-store"></i> Tienda de club</button>
-          <button class="btn fantasma" data-accion="club-salir"><i class="fa-solid fa-right-from-bracket"></i> Salir del club</button>`;
+          ${desbloqueado(usr.nivelCuenta, 'guerraRecursos') ? '<button class="btn primario" data-accion="abrir-guerra-recursos"><i class="fa-solid fa-chess-board"></i> Ir a la guerra de recursos</button>' : candado(textoCandado('guerraRecursos'))}` },
+                { id: 'guerra', icono: 'fa-shield-halved', texto: 'Guerra de clubes', html: `<h3 class="titulo-top">Guerra de clubes</h3>${guerraHtml}` },
+                { id: 'tienda', icono: 'fa-store', texto: 'Tienda y salir', html: `<h3 class="titulo-top">Tienda</h3><button class="btn" data-accion="tienda" data-id="club"><i class="fa-solid fa-store"></i> Tienda de club</button>
+          <button class="btn fantasma" data-accion="club-salir"><i class="fa-solid fa-right-from-bracket"></i> Salir del club</button>` },
+            ],
+        });
         // Tema del club: su color (el mismo del mapa de la guerra) tiñe la sección
         return { titulo: 'Club', html: `<div class="cc-tema-club" style="--club:${colorClub(cl.id)}">${html}</div>` };
     }
@@ -366,14 +379,17 @@ export function crearSocial(c) {
               <ul class="cc-lista cc-lista-2">${banca.map(id => filaJugador(id, usr.jugadores[id], `${dobleElegidos[0] === id ? '<span class="cc-etiqueta"><i class="fa-solid fa-hand"></i> Portero</span>' : ''}<button class="btn chico ${dobleElegidos.includes(id) ? 'primario' : ''}" data-accion="doble-elegir" data-id="${esc(id)}">${dobleElegidos.includes(id) ? 'Quitar' : 'Elegir'}</button>`, dobleElegidos.includes(id) ? 'mio' : '')).join('')}</ul>
               ${boton('doble-guardar', 'Guardar equipo B', dobleElegidos.length === POR_EQUIPO ? '' : 'Faltan jugadores')}` };
         }
-        const html = `${hero({ icono: 'fa-people-arrows', titulo: 'Partido doble', sub: 'A contra A y B contra B', tono: 'especial', dato: b.length === POR_EQUIPO ? '12' : `${b.length}/6`, datoSub: b.length === POR_EQUIPO ? 'jugadores' : 'equipo B' })}
+        // Pantalla dividida: reglas y botones a la izquierda (siempre a la vista); tu equipo B a la derecha
+        const html = secciones.dividido({
+            izquierda: `${hero({ icono: 'fa-people-arrows', titulo: 'Partido doble', sub: 'A contra A y B contra B', tono: 'especial', dato: b.length === POR_EQUIPO ? '12' : `${b.length}/6`, datoSub: b.length === POR_EQUIPO ? 'jugadores' : 'equipo B' })}
           <p class="nota">Partido de 12: tu equipo A contra su A y tu equipo B contra su B, uno tras otro. Gana quien gane los dos o, si quedan 1 y 1, el de más goles sumados. Lo usa también la guerra de clubes.</p>
-          <h3 class="titulo-top">Tu equipo B</h3>
-          ${b.length === POR_EQUIPO ? `<ol class="cc-lista cc-lista-2">${b.map(id => filaJugador(id, usr.jugadores[id])).join('')}</ol>`
-            : `<p class="nota">${banca.length >= POR_EQUIPO ? 'Todavía no lo armas.' : `Necesitas 12 jugadores (tienes ${Object.keys(usr.jugadores).length}): recluta con fragmentos.`}</p>`}
           ${boton('doble-armar', '<i class="fa-solid fa-people-arrows"></i> Armar equipo B', banca.length >= POR_EQUIPO ? '' : 'Te faltan jugadores en la banca')}
           ${boton('doble-auto', '<i class="fa-solid fa-wand-magic-sparkles"></i> Armar automático con los mejores de la banca', banca.length >= POR_EQUIPO ? '' : 'Te faltan jugadores en la banca', '', 'ok')}
-          ${boton('doble-jugar', '<i class="fa-solid fa-futbol"></i> Jugar partido doble', b.length === POR_EQUIPO ? '' : 'Arma tu equipo B primero')}`;
+          ${boton('doble-jugar', '<i class="fa-solid fa-futbol"></i> Jugar partido doble', b.length === POR_EQUIPO ? '' : 'Arma tu equipo B primero')}`,
+            pestanas: [{ id: 'equipoB', icono: 'fa-people-group', texto: 'Tu equipo B', html: `<h3 class="titulo-top">Tu equipo B</h3>
+          ${b.length === POR_EQUIPO ? `<ol class="cc-lista cc-lista-2">${b.map(id => filaJugador(id, usr.jugadores[id])).join('')}</ol>`
+            : `<p class="nota">${banca.length >= POR_EQUIPO ? 'Todavía no lo armas.' : `Necesitas 12 jugadores (tienes ${Object.keys(usr.jugadores).length}): recluta con fragmentos.`}</p>`}` }],
+        });
         return { titulo: 'Partido doble', html };
     }
 

@@ -816,7 +816,7 @@ li.gacha-lesion span, li.gacha-lesion b { color: var(--cc-peligro-claro); }
   .gh-tarjeta-texto small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11px; }
   .gh-avatar { width: 42px; height: 42px; }
   .gh-xp-texto { display: none; }
-  .gh-tarjeta.gh-copa { min-height: 52px; padding: 6px 12px; }
+  .gh-tarjeta.gh-copa { min-height: 46px; padding: 4px 12px; }
   .gh-dock .gh-op-ico { width: 36px; height: 36px; font-size: 16px; }
   .gh-tarjeta-arte { font-size: 28px; }
   .gh-tarjeta-texto b { font-size: 18px; }
@@ -827,19 +827,30 @@ li.gacha-lesion span, li.gacha-lesion b { color: var(--cc-peligro-claro); }
   .gh-lado .gh-op-ico { width: 34px; height: 34px; font-size: 14px; }
   .gh-lado .gh-op-texto { display: none; }
   .gh-lado { gap: 8px; justify-content: center; }
-  .gh-escenario { flex-direction: row; align-items: flex-end; justify-content: center; gap: clamp(2px, 1vw, 10px); padding-bottom: 10px; }
-  .gh-fila { gap: clamp(2px, 1vw, 10px); }
-  .gh-fila.atras { transform: translateY(-16px) scale(.92); }
-  .gh-fila.adelante { transform: none; }
-  .gh-ficha { width: clamp(64px, 9.5vw, 104px); }
-  .gh-figura { height: clamp(80px, 30vh, 150px); }
+  /* Siempre 3 atrás y 3 adelante (como foto de equipo): la fila de adelante se encima un poco */
+  .gh-escenario { flex-direction: column; align-items: center; justify-content: flex-end; gap: 0; padding-bottom: 4px; }
+  /* En zigzag: la fila de adelante se recorre media ficha para que se vean las placas de atrás */
+  .gh-escenario { --paso: calc((clamp(58px, 9vw, 96px) + clamp(10px, 4vw, 40px)) / 2); }
+  .gh-fila { gap: clamp(10px, 4vw, 40px); }
+  .gh-fila.atras { transform: translateX(calc(-.5 * var(--paso))) scale(.84); transform-origin: bottom center; margin-bottom: calc(-1 * clamp(30px, 10vh, 56px)); }
+  .gh-fila.adelante { transform: translateX(calc(.5 * var(--paso))); position: relative; z-index: 2; }
+  .gh-ficha { width: clamp(58px, 9vw, 96px); }
+  .gh-figura { height: clamp(66px, calc(50vh - 76px), 160px); margin-bottom: -6px; }
+  .gh-corona { font-size: 14px; }
+  .gh-plataforma { height: 12px; }
+  .gh-placa { margin-top: 2px; padding: 1px 7px 1px 2px; }
+  .gh-tarjetas { padding-bottom: 0; }
   .gh-nombre { font-size: 9.5px; } .gh-placa b { font-size: 11px; } .gh-placa .gacha-cat { width: 17px; height: 17px; font-size: 10px; }
-  .gh-tarjetas, .gh-tarjetas-grid { gap: 6px; }
-  .gh-tarjetas-grid .gh-tarjeta.grande { min-height: 46px; }
+  .gh-tarjetas, .gh-tarjetas-grid { gap: 5px; }
+  .gh-tarjetas-grid .gh-tarjeta.grande { min-height: 40px; padding: 4px 8px; }
   .gh-tarjeta.grande .gh-op-ico { width: 36px; height: 36px; font-size: 17px; }
   .gh-tarjeta.grande .gh-op-texto b { font-size: 17px; }
-  .gh-tarjetas-grid .gh-tarjeta { min-height: 40px; }
-  .gh-tarjeta .gh-op-ico { width: 28px; height: 28px; font-size: 13px; }
+  /* Modos en cuadritos de 3 por fila (icono y nombre) para que quepan sin scroll; el aviso va en el punto rojo y en el título */
+  .gh-tarjetas-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .gh-tarjetas-grid .gh-tarjeta:not(.grande) { flex-direction: column; justify-content: center; gap: 2px; min-height: 0; padding: 5px 3px 4px; text-align: center; }
+  .gh-tarjetas-grid .gh-tarjeta:not(.grande) .gh-op-texto b { font-size: 9.5px; line-height: 1.05; }
+  .gh-tarjetas-grid .gh-tarjeta:not(.grande) .gh-op-texto small { display: none; }
+  .gh-tarjeta .gh-op-ico { width: 26px; height: 26px; font-size: 12px; }
   .gh-nube { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .gh-figura, .gh-ficha, .gh-tarjeta.gh-tarjeta.gh-copa::after { animation: none; } }
@@ -1712,7 +1723,14 @@ body.gacha-horizontal .cc-eq-acciones .gacha-lista-simple { grid-template-column
 .cc-alma-opcion { cursor: pointer; }
 
 /* =================== Guerra de recursos entre clubes (gacha/guerraRecursosPantallas.js) =================== */
-.cc-gr-club { display: grid; grid-template-columns: 1fr 1fr auto; gap: var(--e-3); align-items: center; margin-bottom: var(--e-3); }
+.cc-gr-club { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto; gap: var(--e-2) var(--e-3); align-items: center; margin-bottom: var(--e-2); padding: 8px 12px; }
+.cc-gr-ataques { display: grid; justify-items: center; line-height: 1.05; } .cc-gr-ataques i { color: var(--cc-oro); } .cc-gr-ataques b { font-family: var(--t-titulo); font-style: italic; font-size: 20px; } .cc-gr-ataques small { font-size: 10px; color: var(--cc-texto-3); text-transform: uppercase; }
+.cc-gr-lado { display: flex; flex-direction: column; gap: var(--e-2); min-width: 0; }
+.cc-gr-herramientas { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.cc-gr-herramientas .btn { width: auto; }
+.cc-gr-mias { margin-left: auto; font-size: 12px; color: var(--cc-texto-2); }
+.cc-gr-info { margin: var(--e-2) 0; } .cc-gr-info summary { cursor: pointer; color: var(--cc-texto-2); font-size: 13px; }
+.cc-gr-pestanas { margin-bottom: var(--e-2); }
 .cc-gr-club small { color: var(--cc-texto-3); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .04em; }
 .cc-gr-club p { margin: 4px 0 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .cc-gr-cobrar { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; text-align: right; }
@@ -1894,7 +1912,17 @@ body.gacha-horizontal .cc-eq-acciones .gacha-lista-simple { grid-template-column
 .gacha-barrido { border: 0; border-radius: 6px; padding: 1px 6px; font-size: .65rem; font-weight: 700; color: #a7f3d0; background: rgba(16, 185, 129, .18); cursor: pointer; }
 .gacha-barrido:hover { background: rgba(16, 185, 129, .35); }
 /* Home: resumen del día */
-.gh-resumen { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin: 0 0 .6rem; padding: .45rem .55rem; border-radius: 12px; background: rgba(15, 23, 42, .55); border: 1px solid rgba(148, 163, 184, .2); }
+/* «Hoy te falta»: botón flotante (campana con número) en la esquina de abajo; el panel sale arriba de él */
+.gh-hoy { position: fixed; right: calc(10px + env(safe-area-inset-right)); bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 8; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
+.gh-hoy[hidden] { display: none; }
+.gh-hoy > * { pointer-events: auto; }
+.gh-hoy-btn { position: relative; width: 48px; height: 48px; border-radius: 50%; border: 2px solid var(--cc-oro-claro); background: var(--cc-grad-accion); color: #fff; font-size: 20px; cursor: pointer; box-shadow: 0 6px 16px rgba(0,0,0,.5), 0 0 14px rgba(250,204,21,.35); animation: gh-campana 2.8s ease-in-out infinite; }
+.gh-hoy.abierto .gh-hoy-btn { animation: none; }
+.gh-hoy-num { position: absolute; top: -5px; right: -5px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: var(--cc-peligro, #ef4444); color: #fff; font-size: 11px; line-height: 20px; border: 2px solid #0b1324; }
+@keyframes gh-campana { 0%, 80%, 100% { transform: rotate(0); } 84% { transform: rotate(-14deg); } 88% { transform: rotate(12deg); } 92% { transform: rotate(-8deg); } 96% { transform: rotate(4deg); } }
+@media (prefers-reduced-motion: reduce) { .gh-hoy-btn { animation: none; } }
+.gh-resumen { display: flex; flex-direction: column; align-items: stretch; gap: .35rem; width: min(280px, calc(100vw - 24px)); max-height: calc(100dvh - 90px); overflow-y: auto; padding: .6rem; border-radius: 14px; background: rgba(11, 19, 36, .97); border: 1px solid rgba(250, 204, 21, .35); box-shadow: 0 12px 30px rgba(0,0,0,.6); animation: cc-entrar var(--dur-m, .2s) var(--curva, ease) both; }
+.gh-resumen .gh-resumen-chip { justify-content: flex-start; }
 .gh-resumen[hidden] { display: none; }
 .gh-resumen-titulo { font-size: .72rem; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; color: var(--cc-oro); margin-right: .2rem; }
 .gh-resumen-chip { display: inline-flex; align-items: center; gap: .3rem; padding: .25rem .6rem; border-radius: 999px; border: 1px solid rgba(148, 163, 184, .3); background: rgba(30, 41, 59, .8); color: inherit; font: inherit; font-size: .76rem; cursor: pointer; }
@@ -1944,3 +1972,156 @@ body.gacha-horizontal .cc-eq-acciones .gacha-lista-simple { grid-template-column
 /* Avatares hechos con el modelo 3D del partido (avatar3d.js): llenan su caja como el SVG */
 .gh-busto-img.gh-3d { width: 100%; height: 100%; display: block; object-fit: cover; }
 .gh-figura-img.gh-3d { object-fit: contain; object-position: center bottom; }
+
+/* Fin de partido del gacha: los botones (Continuar / Menú del gacha) siempre a la vista; lo que no quepa
+   del desglose de premios se desplaza dentro de su caja, no la pantalla entera */
+#p-gacha-fin .fin { display: flex; flex-direction: column; max-height: calc(100dvh - 16px); overflow: hidden; }
+#p-gacha-fin .fin > .desglose { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+#p-gacha-fin .fin > .botones { flex: none; }
+@media (orientation: landscape) and (max-height: 500px) {
+  /* Teléfono acostado: a la izquierda el resultado, a la derecha los premios y abajo los botones */
+  body #p-gacha-fin .fin { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); grid-template-rows: auto auto auto auto minmax(0, 1fr) auto; column-gap: 14px; width: min(760px, calc(100vw - 16px)); padding: 8px 12px; align-content: start; }
+  body #p-gacha-fin .fin > * { grid-column: 1; min-width: 0; }
+  body #p-gacha-fin .fin > .desglose { grid-column: 2; grid-row: 1 / span 5; margin: 0; align-self: stretch; display: grid; grid-template-columns: 1fr; align-content: start; }
+  body #p-gacha-fin .fin > .botones { grid-column: 1 / -1; grid-row: 6; margin-top: 6px; }
+  body #p-gacha-fin .trofeo { font-size: 30px; }
+  body #p-gacha-fin h2 { font-size: 26px; margin: 2px 0; }
+  body #p-gacha-fin .sub { margin: 0; font-size: 13px; }
+  body #p-gacha-fin .ccg-festejo:not(:empty) { height: clamp(40px, 12vh, 64px); }
+  body #p-gacha-fin .botones .btn { min-height: 40px; padding-block: 6px; }
+}
+
+/* Guerra de recursos en teléfono acostado: todo en una pantalla (barra del club, pestañas y mapa + ficha) */
+@media (orientation: landscape) and (max-height: 500px) {
+  .cc-gr-club { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto; padding: 3px 10px; gap: 2px 10px; margin-bottom: 4px; }
+  .cc-gr-club small { font-size: 9.5px; white-space: nowrap; }
+  .cc-gr-club p { margin-top: 1px; gap: 2px 8px; flex-wrap: nowrap; overflow: hidden; font-size: 12px; white-space: nowrap; }
+  .cc-gr-club p > * { font-size: 12px; }
+  .cc-gr-ataques b { font-size: 16px; } .cc-gr-ataques i, .cc-gr-ataques small { display: none; }
+  .cc-gr-cobrar .btn { min-height: 34px; padding: 4px 12px; font-size: 14px; }
+  .cc-gr-pestanas { margin-bottom: 4px; gap: 4px; }
+  .cc-gr-pestanas .cc-pestana { min-height: 30px; padding: 3px 10px; font-size: 12.5px; }
+  .cc-gr-equipo { padding: 6px; gap: 4px 8px; }
+  .cc-gr-equipo .btn { min-height: 34px; padding: 4px 10px; }
+  .cc-gr-club .gacha-motivo { display: none; }
+  .cc-gr-cuerpo { grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 10px; margin-bottom: 4px; }
+  /* El mapa cabe por alto: 10 × 10 cuadros del tamaño que deje la pantalla */
+  /* El mapa ocupa la mitad del ancho y todo el alto que queda: cuadros más anchos que altos, sin scroll */
+  .cc-gr-cuerpo { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .cc-gr-mapa { width: auto; height: calc(100dvh - 174px); grid-template-rows: repeat(10, minmax(0, 1fr)); gap: 2px; padding: 3px; }
+  .cc-gr-mapa .cc-gr-celda { aspect-ratio: auto; height: 100%; }
+  .cc-gr-celda b { font-size: 8px; top: 1px; left: 2px; }
+  .cc-gr-ficha { gap: 6px; padding: 8px 10px; }
+  .cc-gr-ficha header b { font-size: 16px; }
+  .cc-gr-ficha-ico { width: 34px; height: 34px; font-size: 16px; }
+  .cc-gr-ficha.vacia { min-height: 0; }
+  .cc-gr-lado { max-height: calc(100dvh - 174px); overflow-y: auto; scrollbar-width: thin; }
+  .cc-gr-herramientas .btn, .cc-gr-herramientas .cc-pestana { min-height: 32px; padding: 4px 10px; font-size: 12px; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  /* Ficha de la posición en pocas líneas: cada equipo en una fila (nombre · choque · Atacar) */
+  .cc-gr-herramientas .btn.gacha-accion, .cc-gr-herramientas .cc-pestana { min-height: 28px; padding: 2px 9px; font-size: 11.5px; }
+  .cc-gr-ficha header { gap: 6px; } .cc-gr-ficha-ico { display: none; }
+  .cc-gr-ficha header b { font-size: 14px; } .cc-gr-ficha header small { font-size: 10px; }
+  .cc-gr-ficha > .nota { margin: 0; font-size: 11.5px; }
+  .cc-gr-equipo { grid-template-columns: auto minmax(0, 1fr) auto; padding: 4px 6px; }
+  .cc-gr-equipo .cc-etiqueta { display: none; }
+  .cc-gr-equipo .gacha-accion { grid-column: auto; width: auto; min-height: 30px; padding: 3px 10px; font-size: 13px; }
+  .cc-gr-equipo .gacha-motivo { font-size: 10.5px; margin: 0; }
+  .cc-gr-eq-nombre b { font-size: 13px; } .cc-gr-eq-nombre small { font-size: 9.5px; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .cc-gr-herramientas { flex-wrap: nowrap; } .cc-gr-herramientas > * { flex: none; }
+  .cc-gr-mias { font-size: 11px; }
+}
+
+/* Guerra: mapa fijo a la izquierda; a la derecha pestañas (Posición, Estadísticas, Clubes, Registro) con su contenido */
+.cc-gr-cuerpo { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.cc-gr-lado { position: sticky; top: 0; }
+.cc-gr-panel { display: flex; flex-direction: column; gap: var(--e-2); min-width: 0; }
+.cc-gr-pestanas { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.cc-gr-pestanas .cc-pestana { flex: none; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .cc-gr-mapa { height: calc(100dvh - 128px); }
+  .cc-gr-lado { max-height: calc(100dvh - 128px); overflow: hidden; display: flex; flex-direction: column; gap: 4px; }
+  .cc-gr-lado > .cc-gr-pestanas { flex: none; margin: 0; }
+  .cc-gr-panel { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; gap: 6px; }
+  .cc-gr-pestanas .cc-pestana { padding: 3px 8px; font-size: 11.5px; }
+  .cc-gr-panel .cc-lista .cc-fila { padding: 6px 8px; }
+  .cc-gr-panel .nota { font-size: 11.5px; margin: 0; }
+}
+
+/* La barra del club vive en la columna derecha: compacta en dos filas */
+.cc-gr-lado > .cc-gr-club { grid-template-columns: auto minmax(0, 1fr) auto; margin: 0; }
+.cc-gr-lado > .cc-gr-club > [data-gr-pendiente] { grid-column: 2; }
+.cc-gr-lado > .cc-gr-club > .cc-gr-ataques { grid-row: 1 / span 2; }
+.cc-gr-lado > .cc-gr-club > .cc-gr-cobrar { grid-column: 3; grid-row: 1 / span 2; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .cc-gr-mapa { height: calc(100dvh - 78px); }
+  .cc-gr-lado { max-height: calc(100dvh - 78px); }
+  .cc-gr-lado > .cc-gr-club { flex: none; padding: 3px 8px; }
+  .cc-gr-lado > .nota, .cc-gr-lado > .gacha-motivo { flex: none; margin: 0; font-size: 11px; }
+}
+.cc-gr-pestanas { gap: 6px; }
+.cc-gr-pestanas .cc-pestana { flex: 1 1 0; justify-content: center; min-width: 40px; font-size: 16px; }
+@media (orientation: landscape) and (max-height: 500px) { .cc-gr-pestanas .cc-pestana { font-size: 15px; min-height: 32px; } }
+
+/* Pestaña «Producción y cobro» de la guerra */
+.cc-gr-panel > .cc-gr-club { grid-template-columns: auto auto 1fr; margin: 0; }
+.cc-gr-panel > .cc-gr-club .cc-gr-ataques i, .cc-gr-panel > .cc-gr-club .cc-gr-ataques small { display: initial; }
+.cc-gr-panel > .cc-gr-club .cc-gr-ataques { display: grid; }
+.cc-gr-etq { color: var(--cc-texto-3); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .04em; }
+.cc-gr-chips { margin: 3px 0 0; display: flex; flex-wrap: wrap; gap: 4px 8px; }
+.cc-gr-pestanas .cc-pestana { position: relative; }
+.cc-gr-pestanas .cc-pestana.aviso::after { content: ''; position: absolute; top: 4px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--cc-rojo); box-shadow: 0 0 6px var(--cc-rojo); }
+/* Guerra: «Mejor objetivo» y «Solo las que gano» del mismo alto y ancho, lado a lado */
+.cc-gr-herramientas { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; flex: none; }
+.cc-gr-herramientas > .btn, .cc-gr-herramientas > .cc-pestana { width: 100%; height: 36px; min-height: 0; margin: 0; padding: 0 8px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: 999px; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .cc-gr-herramientas > .btn, .cc-gr-herramientas > .cc-pestana { height: 32px; font-size: 11.5px; padding: 0 6px; }
+}
+
+/* =================== Pantalla dividida del gacha (secciones.dividido): principal a la izquierda, pestañas de ícono a la derecha =================== */
+.cc-dividido { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--e-3); align-items: start; }
+.cc-div-izq, .cc-div-lado, .cc-div-panel { min-width: 0; display: flex; flex-direction: column; gap: var(--e-2); }
+.cc-div-lado { position: sticky; top: 0; }
+.cc-div-pestanas { flex-wrap: nowrap; gap: 6px; margin: 0; }
+.cc-div-pestanas .cc-pestana { position: relative; flex: 1 1 0; justify-content: center; min-width: 40px; font-size: 16px; }
+.cc-div-pestanas .cc-pestana.aviso::after { content: ''; position: absolute; top: 4px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--cc-rojo); box-shadow: 0 0 6px var(--cc-rojo); }
+.cc-div-panel > .cc-hero, .cc-div-izq > .cc-hero { margin: 0; }
+@media (orientation: portrait) and (max-width: 640px) { .cc-dividido { grid-template-columns: 1fr; } .cc-div-lado { position: static; } }
+@media (orientation: landscape) and (max-height: 500px) {
+  /* Todo en una pantalla: cada lado se desplaza por dentro */
+  .contenido.gacha-seccion:has(.cc-dividido) { overflow: hidden; }
+  .cc-dividido { height: calc(100dvh - 78px); gap: 10px; }
+  .cc-div-izq { height: 100%; overflow-y: auto; scrollbar-width: thin; gap: 6px; }
+  .cc-div-lado { height: 100%; overflow: hidden; gap: 4px; }
+  .cc-div-pestanas { flex: none; }
+  .cc-div-pestanas .cc-pestana { font-size: 15px; min-height: 32px; padding: 3px 8px; }
+  .cc-div-panel { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; gap: 6px; }
+  .cc-dividido .nota { font-size: 11.5px; margin: 0; }
+  .cc-dividido .cc-hero { padding: 6px 10px; min-height: 0; }
+  .cc-dividido .cc-subtitulo, .cc-dividido .titulo-top { margin: 2px 0; font-size: 14px; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  /* Tiendas: las 12 en cuadrícula de 4, tarjetas bajas (sin scroll) */
+  .cc-tiendas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .cc-tiendas .cc-tienda { min-height: 0; padding: 6px 8px; gap: 6px; flex-direction: row; align-items: center; }
+  .cc-tiendas .cc-tienda-ico { width: 30px; height: 30px; font-size: 14px; flex: none; }
+  .cc-tiendas .cc-tienda-texto b { font-size: 12px; } .cc-tiendas .cc-tienda-texto small, .cc-tiendas .cc-tienda .cc-etiqueta { display: none; }
+  /* Sobres en media pantalla: 2 × 2 */
+  .cc-div-izq .cc-sobres { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .cc-div-izq .cc-sobre { padding: 6px; } .cc-div-izq .cc-sobre-arte { height: 44px; } .cc-div-izq .cc-sobre small { font-size: 10px; }
+  .cc-div-izq .cc-sobre .btn { min-height: 30px; padding: 3px 8px; font-size: 12px; }
+  /* Artículos de una tienda en la mitad izquierda */
+  .cc-div-tienda .cc-productos { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .cc-dividido .cc-misiones { gap: 6px; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  /* Filas en media pantalla: el texto arriba y los botones abajo, sin apretar */
+  .cc-dividido .cc-fila { flex-wrap: wrap; row-gap: 4px; padding: 6px 8px; }
+  .cc-dividido .cc-fila > .cc-fila-texto { flex: 1 1 150px; min-width: 0; }
+  .cc-dividido .cc-fila > .btn, .cc-dividido .cc-fila > .gacha-accion { width: auto; flex: 1 1 auto; min-height: 30px; padding: 3px 10px; font-size: 12px; }
+  .cc-dividido .cc-fila > .gacha-motivo { flex-basis: 100%; margin: 0; font-size: 10.5px; }
+  .cc-div-izq > .btn, .cc-div-izq > .gacha-accion { min-height: 36px; padding: 4px 10px; font-size: 13px; }
+}

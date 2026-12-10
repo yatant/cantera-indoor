@@ -164,21 +164,22 @@ export function subirEstrella(j) {
 
 /**
  * Lo que pide subir A esa categoría: nivel actual, fragmentos, monedas, material de ascenso y nivel del
- * mejor artefacto de la cuenta (SSR 1, UR 5, SP 10, SS 15, SSS 20). SP, SS y SSS solo con base UR.
+ * mejor artefacto de ese jugador (SSR 5, UR 25, SP 50, SS 75, SSS 100). SP, SS y SSS solo con base UR.
  */
 export const ASCENSOS = {
     B: { nivel: 20, fragmentos: 20, monedas: 2000, material: 0, artefacto: 0 },
     A: { nivel: 30, fragmentos: 40, monedas: 5000, material: 0, artefacto: 0 },
     S: { nivel: 40, fragmentos: 60, monedas: 10000, material: 5, artefacto: 0 },
     SR: { nivel: 50, fragmentos: 80, monedas: 20000, material: 10, artefacto: 0 },
-    SSR: { nivel: 60, fragmentos: 100, monedas: 40000, material: 15, artefacto: 1 },
-    UR: { nivel: 70, fragmentos: 120, monedas: 70000, material: 20, artefacto: 5 },
-    SP: { nivel: 80, fragmentos: 150, monedas: 120000, material: 30, artefacto: 10 },
-    SS: { nivel: 90, fragmentos: 220, monedas: 250000, material: 45, artefacto: 15 },
-    SSS: { nivel: 100, fragmentos: 320, monedas: 450000, material: 70, artefacto: 20 },
+    SSR: { nivel: 60, fragmentos: 100, monedas: 40000, material: 15, artefacto: 5 },
+    UR: { nivel: 70, fragmentos: 120, monedas: 70000, material: 20, artefacto: 25 },
+    SP: { nivel: 80, fragmentos: 150, monedas: 120000, material: 30, artefacto: 50 },
+    SS: { nivel: 90, fragmentos: 220, monedas: 250000, material: 45, artefacto: 75 },
+    SSS: { nivel: 100, fragmentos: 320, monedas: 450000, material: 70, artefacto: 100 },
 };
 export const siguienteCategoria = (c) => ORDEN_CATEGORIAS[ordenCat(c) + 1] || null;
-export const mejorArtefacto = (u) => Math.max(0, ...Object.values(u.artefactos || {}).map(n => n || 0));
+/** Mejor artefacto de ese jugador (cada jugador sube los suyos). */
+export const mejorArtefacto = (j) => Math.max(0, ...Object.values(j?.artefactos || {}).map(n => n || 0));
 
 /** ¿Puede ascender? `base` = su categoría base del catálogo (máx. 1 ascenso por día). Regresa '' o el motivo. */
 export function motivoAscenso(u, id, base = 'C') {
@@ -193,7 +194,7 @@ export function motivoAscenso(u, id, base = 'C') {
     if ((j.fragmentos || 0) < r.fragmentos) return `Faltan ${r.fragmentos - (j.fragmentos || 0)} fragmentos`;
     if ((u.recursos.monedas || 0) < r.monedas) return 'Faltan monedas';
     if ((u.recursos.materialAscenso || 0) < r.material) return 'Falta material de ascenso';
-    if (mejorArtefacto(u) < r.artefacto) return `Necesitas un artefacto nivel ${r.artefacto}`;
+    if (mejorArtefacto(j) < r.artefacto) return `Necesita un artefacto nivel ${r.artefacto} (en su Equipo)`;
     if (j.ascensoDia && j.ascensoDia === u.diario?.fecha) return 'Solo 1 ascenso por día';
     return '';
 }

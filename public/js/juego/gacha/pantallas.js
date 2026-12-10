@@ -81,7 +81,7 @@ export function crearGacha(ctx) {
         } finally { carga.cerrar(); }
         if (!u.jugadoresIniciales?.length) return ir('gacha-elegir');
         // Avatares con el modelo 3D del partido: primero los titulares, luego el resto de tus jugadores
-        precargarAvatares3d([...u.alineacion.map((id, i) => ({ id, portero: i === 0 })), ...Object.keys(u.jugadores).map(id => ({ id }))]);
+        precargarAvatares3d([...u.alineacion.map((id, i) => ({ id, portero: i === 0, dorsal: i === 0 ? 1 : i + 1 })), ...Object.keys(u.jugadores).map(id => ({ id }))]);
         ir('gacha-menu');
         if (destino?.p === 'gacha-perfil') ir('gacha-perfil');
         if (destino?.p === 'gacha-seccion' && destino.s) secciones.abrir(destino.s.tipo, destino.s.arg);
@@ -405,8 +405,20 @@ export function crearGacha(ctx) {
         }
         const caja = $('gacha-resumen');
         if (!caja) return;
-        caja.hidden = !cosas.length;
+        // Botón flotante con el número de pendientes; el panel se abre al tocarlo
+        $('gacha-hoy').hidden = !cosas.length;
+        $('gacha-hoy-num').textContent = String(cosas.length);
+        if (!cosas.length) abrirHoy(false);
         morfar(caja, cosas.length ? `<span class="gh-resumen-titulo"><i class="fa-solid fa-calendar-check"></i> Hoy te falta</span>${cosas.join('')}` : '');
+    }
+
+    /** Abre o cierra el panel «Hoy te falta» (botón flotante de la campana). */
+    function abrirHoy(abrir) {
+        const panel = $('gacha-resumen'), btn = $('gacha-hoy-btn');
+        if (!panel) return;
+        panel.hidden = !abrir;
+        btn.setAttribute('aria-expanded', String(!!abrir));
+        $('gacha-hoy').classList.toggle('abierto', !!abrir);
     }
 
     /** Opciones del menú (fases 3 y 4) con candado y «Se desbloquea en nivel X». */
@@ -961,6 +973,9 @@ export function crearGacha(ctx) {
         $('gacha-energia-caja').addEventListener('click', () => { sonar('boton'); ofrecerEnergia(); });
         // Un solo escucha para todo el home: opciones (tarjetas, lado y dock) y fichas del escenario
         $('p-gacha-menu').addEventListener('click', (e) => {
+            if (e.target.closest('#gacha-hoy-btn')) { sonar('boton'); return abrirHoy($('gacha-resumen').hidden); }
+            // Tocar fuera del panel o una de sus opciones lo cierra
+            if (!e.target.closest('#gacha-resumen') || e.target.closest('button')) abrirHoy(false);
             const acc = e.target.closest('[data-gacha-accion]');
             if (acc?.dataset.gachaAccion === 'copa') return jugarCopa();
             if (acc?.dataset.gachaAccion === 'sobre-gratis') { sonar('boton'); secciones.abrir('sobres'); return secciones.abrirSobre('gratis'); }

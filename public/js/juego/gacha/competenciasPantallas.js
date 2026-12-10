@@ -119,15 +119,20 @@ export function crearCompetencias(c) {
         const ultima = liga.resultados[j - 1];
         const partidoTxt = (p) => `<li class="${p.a === 0 || p.b === 0 ? 'mio' : ''}"><span>${esc(liga.equipos[p.a].nombre)}</span><b>${p.ga} – ${p.gb}</b><span>${esc(liga.equipos[p.b].nombre)}</span></li>`;
         const motivo = simulando ? 'Simulando…' : terminada ? 'La liga terminó' : j >= abiertas ? 'La siguiente jornada abre mañana' : '';
-        const html = `${hero({ icono: 'fa-table-list', titulo: 'Liga de gamers', sub: `Semana del ${liga.semana} · jornada ${Math.min(j + 1, LIGA.jornadas)} de ${LIGA.jornadas}`, tono: 'azul', dato: `${lugar}.º`, datoSub: 'en la tabla' })}
-          <p class="nota">Liga de <b>${LIGA.equipos} gamers</b> con poder parecido al tuyo, todos contra todos. Una jornada por día (si faltas, te pones al corriente). En cada jornada se simulan <b>todos</b> los partidos: el tuyo con tu equipo y los de los demás entre sí. Puntos de arena por tu partido: ${LIGA.premioJornada.gana} si ganas, ${LIGA.premioJornada.empata} si empatas, ${LIGA.premioJornada.pierde} si pierdes; al final, monedas según tu lugar.</p>
-          ${rival ? `<div class="cc-panel cc-comp-siguiente ${rivalJornada(j) === rivalSemana ? 'rivalidad' : ''}">${avatar(rival)}<span class="cc-fila-texto"><small>Jornada ${j + 1}${rivalJornada(j) === rivalSemana ? ' · <b><i class="fa-solid fa-fire"></i> rival de la semana: puntos dobles si ganas</b>' : ''}</small><b>Contra ${esc(rival.nombre)}</b><small>Poder ${fmt(rival.poder)} · tú ${fmt(miPoder())}</small>${pronosticoHtml(rival.poder)}</span>
+        // Pantalla dividida: la tabla siempre a la vista; jugar, resultados e info en pestañas
+        const html = secciones.dividido({
+            izquierda: `<table class="cc-liga-tabla"><thead><tr><th>#</th><th>Gamer</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>Goles</th><th>Pts</th></tr></thead><tbody>${tabla.map(fila).join('')}</tbody></table>`,
+            pestanas: [
+                { id: 'jugar', icono: 'fa-forward-fast', texto: 'Jornada', inicio: true, html: `${rival ? `<div class="cc-panel cc-comp-siguiente ${rivalJornada(j) === rivalSemana ? 'rivalidad' : ''}">${avatar(rival)}<span class="cc-fila-texto"><small>Jornada ${j + 1}${rivalJornada(j) === rivalSemana ? ' · <b><i class="fa-solid fa-fire"></i> rival de la semana: puntos dobles si ganas</b>' : ''}</small><b>Contra ${esc(rival.nombre)}</b><small>Poder ${fmt(rival.poder)} · tú ${fmt(miPoder())}</small>${pronosticoHtml(rival.poder)}</span>
             ${boton('liga-jugar', '<i class="fa-solid fa-forward-fast"></i> Simular jornada', motivo)}
             ${abiertas - j > 1 && !simulando ? boton('liga-todas', `<i class="fa-solid fa-angles-right"></i> Simular las ${abiertas - j} pendientes`, '', '', 'ok') : ''}</div>` : ''}
-          ${premioLigaListo(liga) ? `<div class="cc-panel cc-comp-premio"><i class="fa-solid fa-trophy"></i><span class="cc-fila-texto"><b>¡Liga terminada! Quedaste ${lugar}.º</b><small>Premio: ${fmt(LIGA.premioFinal[lugar - 1])} monedas</small></span>${boton('liga-cobrar', 'Cobrar')}</div>` : ''}
-          <table class="cc-liga-tabla"><thead><tr><th>#</th><th>Gamer</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>Goles</th><th>Pts</th></tr></thead><tbody>${tabla.map(fila).join('')}</tbody></table>
-          ${ultima ? `<h3 class="cc-subtitulo">Resultados de la jornada ${j}</h3><ul class="cc-comp-partidos">${ultima.map(partidoTxt).join('')}</ul>` : ''}
-          <p class="nota">Premios finales: ${LIGA.premioFinal.map((m, i) => `${i + 1}.º ${fmt(m)}`).join(' · ')} monedas.</p>`;
+          ${premioLigaListo(liga) ? `<div class="cc-panel cc-comp-premio"><i class="fa-solid fa-trophy"></i><span class="cc-fila-texto"><b>¡Liga terminada! Quedaste ${lugar}.º</b><small>Premio: ${fmt(LIGA.premioFinal[lugar - 1])} monedas</small></span>${boton('liga-cobrar', 'Cobrar')}</div>` : ''}` || '<p class="nota">No hay jornada por jugar.</p>' },
+                { id: 'resultados', icono: 'fa-list-ol', texto: 'Resultados de la jornada', html: ultima ? `${ultima ? `<h3 class="cc-subtitulo">Resultados de la jornada ${j}</h3><ul class="cc-comp-partidos">${ultima.map(partidoTxt).join('')}</ul>` : ''}` : '' },
+                { id: 'info', icono: 'fa-circle-info', texto: 'Cómo funciona', html: `${hero({ icono: 'fa-table-list', titulo: 'Liga de gamers', sub: `Semana del ${liga.semana} · jornada ${Math.min(j + 1, LIGA.jornadas)} de ${LIGA.jornadas}`, tono: 'azul', dato: `${lugar}.º`, datoSub: 'en la tabla' })}
+          <p class="nota">Liga de <b>${LIGA.equipos} gamers</b> con poder parecido al tuyo, todos contra todos. Una jornada por día (si faltas, te pones al corriente). En cada jornada se simulan <b>todos</b> los partidos: el tuyo con tu equipo y los de los demás entre sí. Puntos de arena por tu partido: ${LIGA.premioJornada.gana} si ganas, ${LIGA.premioJornada.empata} si empatas, ${LIGA.premioJornada.pierde} si pierdes; al final, monedas según tu lugar.</p>
+          <p class="nota">Premios finales: ${LIGA.premioFinal.map((m, i) => `${i + 1}.º ${fmt(m)}`).join(' · ')} monedas.</p>` },
+            ],
+        });
         return { titulo: 'Liga de gamers', html };
     }
 
@@ -190,16 +195,21 @@ export function crearCompetencias(c) {
             return `<div class="cc-llave-ronda"><h4>${COPA_GAMERS.rondas[k]}</h4><ul>${pares.join('')}</ul></div>`;
         };
         const motivo = simulando ? 'Simulando…' : '';
-        const html = `${hero({ icono: 'fa-sitemap', titulo: 'Copa de gamers', sub: `Eliminatoria del día · ${COPA_GAMERS.equipos} gamers`, tono: 'premio', dato: fin ? (alcanzada >= 4 ? '¡Campeón!' : COPA_GAMERS.rondas[Math.min(3, alcanzada)]) : COPA_GAMERS.rondas[r], datoSub: fin ? 'llegaste a' : 'siguiente' })}
-          <p class="nota">Llave de <b>${COPA_GAMERS.equipos}</b> gamers: octavos, cuartos, semifinal y final, todo simulado; si empatan, penales. Puntos de arena por partido ganado: ${COPA_GAMERS.premioGana.join(' / ')}; al terminar, monedas según la ronda a la que llegaste. Una copa nueva cada día.</p>
-          ${rival ? `<div class="cc-pestanas" role="group" aria-label="Equipo para la copa">${['A', 'B'].map(x => `<button class="cc-pestana ${equipoCopa === x ? 'on' : ''}" data-accion="copa-g-equipo" data-id="${x}" ${x === 'B' && !tieneB() ? 'disabled title="Arma tu equipo B en Formación"' : ''}><i class="fa-solid fa-people-group"></i> Equipo ${x}</button>`).join('')}</div>
+        // Pantalla dividida: la llave siempre a la vista; el partido y la info en pestañas
+        const html = secciones.dividido({
+            izquierda: `<div class="cc-llave" data-scroll="llave">${COPA_GAMERS.rondas.map((_, k) => columna(k)).join('')}
+            <div class="cc-llave-ronda campeon"><h4>Campeón</h4><ul><li><span class="${campeon === yo ? 'mio' : ''}">${campeon >= 0 ? `<i class="fa-solid fa-crown"></i> ${esc(copa.equipos[campeon].nombre)}` : '—'}</span></li></ul></div></div>`,
+            pestanas: [
+                { id: 'jugar', icono: 'fa-forward-fast', texto: 'Partido', inicio: true, html: `${rival ? `<div class="cc-pestanas" role="group" aria-label="Equipo para la copa">${['A', 'B'].map(x => `<button class="cc-pestana ${equipoCopa === x ? 'on' : ''}" data-accion="copa-g-equipo" data-id="${x}" ${x === 'B' && !tieneB() ? 'disabled title="Arma tu equipo B en Formación"' : ''}><i class="fa-solid fa-people-group"></i> Equipo ${x}</button>`).join('')}</div>
           <div class="cc-panel cc-comp-siguiente">${avatar(rival)}<span class="cc-fila-texto"><small>${COPA_GAMERS.rondas[r]} · juegas con tu equipo ${equipoCopa}</small><b>Contra ${esc(rival.nombre)}</b><small>Poder ${fmt(rival.poder)} · tú ${fmt(miPoder())}</small>${pronosticoHtml(rival.poder, true)}</span>
             ${boton('copa-g-jugar', '<i class="fa-solid fa-forward-fast"></i> Simular partido', motivo)}
             ${!simulando ? boton('copa-g-todo', '<i class="fa-solid fa-angles-right"></i> Simular hasta el final', '', '', 'ok') : ''}</div>` : ''}
           ${fin ? `<div class="cc-panel cc-comp-premio">${alcanzada >= 4 ? '<span class="cc-trofeo-3d" aria-hidden="true"><i class="fa-solid fa-trophy"></i><i class="fa-solid fa-trophy"></i></span>' : '<i class="fa-solid fa-medal"></i>'}<span class="cc-fila-texto"><b>${alcanzada >= 4 ? '¡Eres el campeón de la copa!' : `Campeón: ${esc(copa.equipos[campeon]?.nombre || '—')}`}</b><small>Premio: ${fmt(COPA_GAMERS.monedasRonda[alcanzada])} monedas · vuelve mañana por otra copa</small></span>
-            ${boton('copa-g-cobrar', 'Cobrar', copa.cobrado ? 'Ya cobraste' : '')}</div>` : ''}
-          <div class="cc-llave" data-scroll="llave">${COPA_GAMERS.rondas.map((_, k) => columna(k)).join('')}
-            <div class="cc-llave-ronda campeon"><h4>Campeón</h4><ul><li><span class="${campeon === yo ? 'mio' : ''}">${campeon >= 0 ? `<i class="fa-solid fa-crown"></i> ${esc(copa.equipos[campeon].nombre)}` : '—'}</span></li></ul></div></div>`;
+            ${boton('copa-g-cobrar', 'Cobrar', copa.cobrado ? 'Ya cobraste' : '')}</div>` : ''}` },
+                { id: 'info', icono: 'fa-circle-info', texto: 'Cómo funciona', html: `${hero({ icono: 'fa-sitemap', titulo: 'Copa de gamers', sub: `Eliminatoria del día · ${COPA_GAMERS.equipos} gamers`, tono: 'premio', dato: fin ? (alcanzada >= 4 ? '¡Campeón!' : COPA_GAMERS.rondas[Math.min(3, alcanzada)]) : COPA_GAMERS.rondas[r], datoSub: fin ? 'llegaste a' : 'siguiente' })}
+          <p class="nota">Llave de <b>${COPA_GAMERS.equipos}</b> gamers: octavos, cuartos, semifinal y final, todo simulado; si empatan, penales. Puntos de arena por partido ganado: ${COPA_GAMERS.premioGana.join(' / ')}; al terminar, monedas según la ronda a la que llegaste. Una copa nueva cada día.</p>` },
+            ],
+        });
         return { titulo: 'Copa de gamers', html };
     }
 
@@ -259,12 +269,17 @@ export function crearCompetencias(c) {
         const rival = puede ? rivalRey(r) : null;
         const motivo = simulando ? 'Simulando…' : !puede ? 'Sin intentos hoy: vuelve mañana' : '';
         const corona = r.racha >= 10 ? 'oro' : r.racha >= 6 ? 'plata' : r.racha >= 3 ? 'bronce' : '';
-        const html = `${corona ? `<div class="cc-corona ${corona}" aria-label="Corona de ${corona}"><i class="fa-solid fa-crown"></i></div>` : ''}${hero({ icono: 'fa-crown', titulo: r.enCurso ? `Racha de ${r.racha}` : 'Rey de la cancha', sub: `Mejor racha de la semana: ${r.mejor}`, tono: 'especial', dato: `${REY.intentosDia - r.intentos}/${REY.intentosDia}`, datoSub: 'intentos hoy' })}
-          <p class="nota">Gana seguido contra gamers cada vez más fuertes (el primero tiene el ${Math.round(REY.fuerza(0) * 100)} % de tu fuerza y cada victoria sube ${Math.round((REY.fuerza(1) - REY.fuerza(0)) * 100)} %). <b>Una derrota y se acaba el intento</b>, salvo la primera: tu <b>comodín</b> la perdona una vez por intento (la racha sigue, sin premio). Cada victoria da ${REY.puntosVictoria} puntos de arena (las primeras ${REY.victoriasConPremio}) y ${fmt(REY.monedasVictoria)} monedas × tu racha.</p>
-          ${rival ? `<div class="cc-panel cc-comp-siguiente">${avatar(rival)}<span class="cc-fila-texto"><small>${r.enCurso ? `Rival ${r.racha + 1} de la racha` : 'Empieza un intento'}</small><b>${esc(rival.nombre)}</b><small>Poder ${fmt(rival.poder)} · tú ${fmt(miPoder())} · ${r.enCurso && r.comodin ? '<i class="fa-solid fa-heart-crack"></i> comodín usado' : '<i class="fa-solid fa-heart"></i> comodín disponible'}</small>${pronosticoHtml(rival.poder)}</span>
-            ${boton('rey-jugar', `<i class="fa-solid fa-forward-fast"></i> ${r.enCurso ? 'Siguiente rival' : 'Empezar'}`, motivo)}</div>` : `<p class="nota">${motivo}</p>`}
+        // Pantalla dividida: tu racha y el rival a la izquierda; reglas e intentos en pestañas
+        const html = secciones.dividido({
+            izquierda: `${corona ? `<div class="cc-corona ${corona}" aria-label="Corona de ${corona}"><i class="fa-solid fa-crown"></i></div>` : ''}${hero({ icono: 'fa-crown', titulo: r.enCurso ? `Racha de ${r.racha}` : 'Rey de la cancha', sub: `Mejor racha de la semana: ${r.mejor}`, tono: 'especial', dato: `${REY.intentosDia - r.intentos}/${REY.intentosDia}`, datoSub: 'intentos hoy' })}
           <div class="cc-rey-escalera">${Array.from({ length: 10 }, (_, i) => `<span class="${i < r.racha ? 'hecho' : i === r.racha && r.enCurso ? 'actual' : ''}"><b>${i + 1}</b></span>`).join('')}</div>
-          ${r.historial.length ? `<h3 class="cc-subtitulo">Tus intentos de la semana</h3><ul class="cc-lista">${r.historial.map(h => `<li class="cc-fila"><i class="fa-solid fa-crown"></i><span class="cc-fila-texto"><b>Racha de ${h.racha}</b><small>Te ganó ${esc(h.rival)}</small></span></li>`).join('')}</ul>` : ''}`;
+          ${rival ? `<div class="cc-panel cc-comp-siguiente">${avatar(rival)}<span class="cc-fila-texto"><small>${r.enCurso ? `Rival ${r.racha + 1} de la racha` : 'Empieza un intento'}</small><b>${esc(rival.nombre)}</b><small>Poder ${fmt(rival.poder)} · tú ${fmt(miPoder())} · ${r.enCurso && r.comodin ? '<i class="fa-solid fa-heart-crack"></i> comodín usado' : '<i class="fa-solid fa-heart"></i> comodín disponible'}</small>${pronosticoHtml(rival.poder)}</span>
+            ${boton('rey-jugar', `<i class="fa-solid fa-forward-fast"></i> ${r.enCurso ? 'Siguiente rival' : 'Empezar'}`, motivo)}</div>` : `<p class="nota">${motivo}</p>`}`,
+            pestanas: [
+                { id: 'info', icono: 'fa-circle-info', texto: 'Cómo funciona', inicio: true, html: `<p class="nota">Gana seguido contra gamers cada vez más fuertes (el primero tiene el ${Math.round(REY.fuerza(0) * 100)} % de tu fuerza y cada victoria sube ${Math.round((REY.fuerza(1) - REY.fuerza(0)) * 100)} %). <b>Una derrota y se acaba el intento</b>, salvo la primera: tu <b>comodín</b> la perdona una vez por intento (la racha sigue, sin premio). Cada victoria da ${REY.puntosVictoria} puntos de arena (las primeras ${REY.victoriasConPremio}) y ${fmt(REY.monedasVictoria)} monedas × tu racha.</p>` },
+                { id: 'intentos', icono: 'fa-clock-rotate-left', texto: 'Tus intentos de la semana', html: r.historial.length ? `${r.historial.length ? `<h3 class="cc-subtitulo">Tus intentos de la semana</h3><ul class="cc-lista">${r.historial.map(h => `<li class="cc-fila"><i class="fa-solid fa-crown"></i><span class="cc-fila-texto"><b>Racha de ${h.racha}</b><small>Te ganó ${esc(h.rival)}</small></span></li>`).join('')}</ul>` : ''}` : '' },
+            ],
+        });
         return { titulo: 'Rey de la cancha', html };
     }
 
