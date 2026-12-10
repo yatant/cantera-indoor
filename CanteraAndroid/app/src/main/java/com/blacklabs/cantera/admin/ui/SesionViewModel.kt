@@ -3,14 +3,18 @@ package com.blacklabs.cantera.admin.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.blacklabs.cantera.admin.data.CuentasRepository
+import com.blacklabs.cantera.admin.data.ReintentoPerfil
 import com.blacklabs.cantera.admin.data.Usuario
 import com.blacklabs.cantera.admin.data.mensajeDeError
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 
@@ -25,6 +29,7 @@ sealed interface Sesion {
 /**
  * Sigue la sesión de Firebase y el perfil del usuario (`usuarios/{uid}`).
  * Si el usuario no tiene perfil y todavía no hay administrador, lo registra como el primero.
+ * Si Firestore rechaza la escucha del perfil, renueva el token y la vuelve a abrir antes de mostrar «Sin acceso».
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SesionViewModel(private val repo: CuentasRepository = CuentasRepository.instance) : ViewModel() {
@@ -36,7 +41,17 @@ class SesionViewModel(private val repo: CuentasRepository = CuentasRepository.in
         .flatMapLatest { user ->
             if (user == null) return@flatMapLatest flowOf<Sesion>(Sesion.SinSesion)
             val email = user.email.orEmpty()
+            // Un rechazo pasajero corta la escucha: se renueva el token y se vuelve a escuchar (ReintentoPerfil)
+            var fallos = 0
             repo.perfil(user.uid)
+                .retryWhen { e, _ ->
+                    if (!ReintentoPerfil.debeReintentar(ReintentoPerfil.codigo(e), fallos)) return@retryWhen false
+                    val ms = ReintentoPerfil.espera(fallos++)
+                    repo.renovarToken()
+                    delay(ms)
+                    true
+                }
+                .onEach { fallos = 0 }
                 .transformLatest<Usuario?, Sesion> { perfil ->
                     when {
                         perfil == null -> {

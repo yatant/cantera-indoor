@@ -9,6 +9,8 @@ import {
     getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail, connectAuthEmulator,
 } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js';
 
+import { debeReintentarPerfil, esperaReintentoPerfil } from './sesion.js';
+
 export { app, db, rtdb };
 export const auth = getAuth(app);
 
@@ -58,19 +60,33 @@ const ESPERA_PERFIL_MS = 15000;
  * (si no, una caché vieja o vacía mostraba «sin rol» a un admin). Igual que SesionViewModel.kt en la app.
  */
 export function escucharSesion(cb) {
-    let quitarPerfil = null, espera = null;
-    const limpiar = () => { quitarPerfil?.(); quitarPerfil = null; clearTimeout(espera); };
+    let quitarPerfil = null, espera = null, reintento = null, vuelta = 0;
+    const limpiar = () => { vuelta++; quitarPerfil?.(); quitarPerfil = null; clearTimeout(espera); clearTimeout(reintento); };
     const quitarAuth = onAuthStateChanged(auth, (user) => {
         limpiar();
         if (!user) return cb(null);
-        espera = setTimeout(() => cb({ user, perfil: null, error: { code: 'deadline-exceeded', message: 'El servidor no respondió.' } }), ESPERA_PERFIL_MS);
-        quitarPerfil = onSnapshot(doc(db, 'usuarios', user.uid), { includeMetadataChanges: true },
-            (s) => {
-                if (!s.exists() && s.metadata.fromCache) return; // falta la confirmación del servidor
-                clearTimeout(espera);
-                cb({ user, perfil: s.exists() ? s.data() : null });
-            },
-            (e) => { clearTimeout(espera); cb({ user, perfil: null, error: e }); });
+        // Un rechazo pasajero corta la escucha: se renueva el token y se vuelve a escuchar (comun/sesion.js)
+        let fallos = 0;
+        const mia = vuelta;
+        const escuchar = () => {
+            espera = setTimeout(() => cb({ user, perfil: null, error: { code: 'deadline-exceeded', message: 'El servidor no respondió.' } }), ESPERA_PERFIL_MS);
+            quitarPerfil = onSnapshot(doc(db, 'usuarios', user.uid), { includeMetadataChanges: true },
+                (s) => {
+                    if (!s.exists() && s.metadata.fromCache) return; // falta la confirmación del servidor
+                    clearTimeout(espera);
+                    fallos = 0;
+                    cb({ user, perfil: s.exists() ? s.data() : null });
+                },
+                (e) => {
+                    clearTimeout(espera);
+                    quitarPerfil = null;
+                    if (!debeReintentarPerfil(e?.code, fallos)) return cb({ user, perfil: null, error: e });
+                    const ms = esperaReintentoPerfil(fallos++);
+                    user.getIdToken(true).catch(() => { /* se intenta igual */ })
+                        .finally(() => { if (mia === vuelta) reintento = setTimeout(escuchar, ms); });
+                });
+        };
+        escuchar();
     });
     return () => { limpiar(); quitarAuth(); };
 }
