@@ -28,10 +28,12 @@ crearPagina({
             .sort((a, b) => ESQUEMA[s.dia].indexOf(a.hora) - ESQUEMA[s.dia].indexOf(b.hora)));
         const pendientes = computed(() => delDia.value.filter(p => !p.finalizado));
         const jugados = computed(() => delDia.value.filter(p => p.finalizado));
+        // Igual que la app: el primer partido por jugar que ya tiene rival va destacado
+        const siguiente = computed(() => pendientes.value.find(p => p.visitor)?.key);
         const cuantos = (d) => Object.keys(s.partidos).filter(k => diaDeSlot(k) === d).length;
         const url = (p) => `/admin/partidos/marcador?c=${encodeURIComponent(s.cancha)}&k=${encodeURIComponent(p.key)}`;
         const fechaDia = (d) => fechas[d].getDate();
 
-        return { s, semana, DIAS, CANCHAS, delDia, pendientes, jugados, cuantos, url, fechaDia };
+        return { s, semana, DIAS, CANCHAS, delDia, pendientes, jugados, siguiente, cuantos, url, fechaDia };
     },
 });

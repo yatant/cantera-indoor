@@ -1,6 +1,7 @@
 // Cuenta · Mi cuenta (admin/cuenta): nombre, contraseña y cerrar sesión. La ven todos los roles.
 // Los admins además crean su PIN de cortesías (igual que CuentaScreen/PinCortesiaDialog en la app)
 // y escriben el WhatsApp del negocio que sale en la web pública (igual que ContactoSeccion.kt).
+import { saludo as saludoDe } from '../comun/visual.js';
 import { confirmar } from '../comun/dialogo.js';
 import { crearPagina } from '../comun/marco.js';
 import { salir } from '../comun/firebase.js';
@@ -91,9 +92,10 @@ crearPagina({
             catch (e) { avisar(msj(e), true); }
         }
 
-        const inicial = (n) => (n || '?').trim().charAt(0).toUpperCase();
+        // Saludo según la hora (comun/visual.js; en la app, Visual.saludo)
+        const saludo = saludoDe(new Date().getHours());
         return {
-            s, ses, ROLES, editarNombre, guardarNombre, abrirPassword, guardarPassword, restablecerme, salir, inicial,
+            s, ses, ROLES, editarNombre, guardarNombre, abrirPassword, guardarPassword, restablecerme, salir, saludo,
             esAdmin, miPin, otrosPines, abrirPin, guardarMiPin, quitar, guardarContacto, telefonoBonito,
         };
     },

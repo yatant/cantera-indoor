@@ -9,6 +9,7 @@ import { cuantasCaben, cabenSecciones } from './barra-secciones.js';
 import { confirmar } from './dialogo.js';
 import { agrupar } from './grupos.js';
 import { conexion, TEXTO_SIN_CONEXION } from './conexion.js';
+import { registrarVisuales, siguienteTema, nombreTema, iconoTema } from './visual.js';
 
 const { createApp, reactive, computed, watch, ref, nextTick, onMounted, onBeforeUnmount } = Vue;
 
@@ -167,10 +168,24 @@ const PLANTILLA = /* html */ `
           </nav>
         </div>
         <a class="icon-btn" :href="urlPresentacion" target="_blank" rel="noopener" title="Presentación de la app" aria-label="Presentación de la app"><i class="fa-solid fa-person-chalkboard"></i></a>
-        <button class="icon-btn theme" @click="cambiarTema" :title="oscuro ? 'Modo claro' : 'Modo oscuro'" aria-label="Cambiar tema">
-          <i class="fa-solid" :class="oscuro ? 'fa-sun' : 'fa-moon'"></i>
-        </button>
-        <button class="icon-btn" :title="'Cerrar sesión (' + ses.usuario.email + ')'" aria-label="Cerrar sesión" @click="salir"><i class="fa-solid fa-right-from-bracket"></i></button>
+        <!-- Menú de cuenta: avatar, nombre, correo, rol, tema y salir (espejo de AccountMenu en Common.kt) -->
+        <div class="menu-cuenta theme" ref="menuCuentaEl">
+          <button type="button" class="btn-cuenta" :aria-expanded="menuCuenta" aria-haspopup="true" aria-label="Cuenta" @click="menuCuenta = !menuCuenta">
+            <avatar-ini :nombre="nombreUsuario" tam="chico"></avatar-ini>
+          </button>
+          <div v-if="menuCuenta" class="card menu-cuenta-caja" role="menu">
+            <div class="menu-cuenta-yo">
+              <avatar-ini :nombre="nombreUsuario"></avatar-ini>
+              <div style="min-width:0">
+                <b class="truncate" style="display:block">{{ nombreUsuario }}</b>
+                <span class="faint truncate" style="display:block;font-size:12px">{{ ses.usuario.email }}</span>
+                <chip-rol :rol="ses.usuario.rol" style="margin-top:6px"></chip-rol>
+              </div>
+            </div>
+            <button type="button" role="menuitem" @click="cambiarTema"><i class="fa-solid" :class="iconoTema(tema.v)"></i>{{ nombreTema(tema.v) }}</button>
+            <button type="button" role="menuitem" @click="salir"><i class="fa-solid fa-right-from-bracket"></i>Cerrar sesión</button>
+          </div>
+        </div>
       </div>
       <div v-if="actual && actual.subs.length > 1" class="subnav">
         <div v-if="agrupadas" class="wrap agrupadas">
@@ -428,11 +443,20 @@ export function crearPagina({ seccion, sub = 'index', setup = () => ({}), rediri
             // Tema claro / oscuro (misma preferencia que la web pública: localStorage 'tema')
             const tema = reactive({ v: guardado('tema', null) });
             const oscuro = computed(() => tema.v ? tema.v === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches);
+            // Automático → oscuro → claro (comun/visual.js · siguienteTema; en la app, PreferenciaTema)
             const cambiarTema = () => {
-                tema.v = oscuro.value ? 'light' : 'dark';
-                guardar('tema', tema.v);
-                document.documentElement.dataset.theme = tema.v;
+                tema.v = siguienteTema(tema.v);
+                try { tema.v ? localStorage.setItem('tema', tema.v) : localStorage.removeItem('tema'); } catch { /* sin almacenamiento */ }
+                if (tema.v) document.documentElement.dataset.theme = tema.v;
+                else delete document.documentElement.dataset.theme;
+                avisar(nombreTema(tema.v));
             };
+            const menuCuenta = ref(false);
+            const menuCuentaEl = ref(null);
+            const nombreUsuario = computed(() => ses.usuario?.nombre || ses.usuario?.email?.split('@')[0] || '');
+            const cerrarMenuCuenta = (e) => { if (menuCuenta.value && !menuCuentaEl.value?.contains(e.target)) menuCuenta.value = false; };
+            onMounted(() => document.addEventListener('click', cerrarMenuCuenta));
+            onBeforeUnmount(() => document.removeEventListener('click', cerrarMenuCuenta));
 
             const mas = ref(false);
 
@@ -465,7 +489,7 @@ export function crearPagina({ seccion, sub = 'index', setup = () => ({}), rediri
             const urlPresentacion = '/presentacion' + (enEmulador ? '?emulador=' + (sessionStorage.getItem('pos-emulador') || '') : '');
             return {
                 ses, login, secciones, actual, agrupadas, secVista, subVista, enBarra, enMas, inicio, etiqueta, seccion, sub, enEmulador,
-                hacerLogin, olvide, salir, tip, mostrarTip, ocultarTip: () => (tip.visible = false), oscuro, cambiarTema,
+                hacerLogin, olvide, salir, tip, mostrarTip, ocultarTip: () => (tip.visible = false), oscuro, cambiarTema, tema, menuCuenta, menuCuentaEl, nombreUsuario, nombreTema, iconoTema,
                 mas, urlPresentacion, hueco, medir, masSecciones, menuMas, visibles, ocultas, reintentar: () => location.reload(),
                 conexion, TEXTO_SIN_CONEXION,
             };
@@ -514,6 +538,7 @@ export function crearPagina({ seccion, sub = 'index', setup = () => ({}), rediri
 
     const app = createApp({ setup: () => setup(ctx) || {} });
     app.component('pos-marco', Marco);
+    registrarVisuales(app);
     // v-foco: pone el cursor en el campo al abrir un diálogo (autofocus no sirve en elementos que Vue agrega después)
     app.directive('foco', { mounted: (el) => setTimeout(() => { el.focus(); el.select?.(); }, 0) });
     app.mount(montarEn || '#app');

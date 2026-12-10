@@ -1,5 +1,6 @@
 package com.blacklabs.cantera.admin.ui.jugadores
 
+import com.blacklabs.cantera.admin.ui.components.Avatar
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -269,7 +270,7 @@ private fun JugadorCard(j: Jugador, lugar: Int?, onEditar: () -> Unit) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box {
-                    Avatar(j.nombre, Modifier.size(48.dp))
+                    Avatar(j.nombre, tamano = 48.dp)
                     if (lugar != null) Lugar(lugar, Modifier.align(Alignment.TopStart).offset(x = (-6).dp, y = (-6).dp))
                 }
                 Column(Modifier.weight(1f)) {
@@ -305,20 +306,6 @@ private fun JugadorCard(j: Jugador, lugar: Int?, onEditar: () -> Unit) {
                     Stat("${j.faltas}", "Faltas")
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun Avatar(nombre: String, modifier: Modifier = Modifier) {
-    val iniciales = nombre.split(' ').filter { it.isNotBlank() }.take(2).joinToString("") { it.first().uppercase() }
-    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, modifier = modifier) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(
-                iniciales.ifBlank { "?" },
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black),
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-            )
         }
     }
 }

@@ -76,6 +76,10 @@ Definidas en `public/js/public-index/canchas.js` y `CanteraAndroid/…/data/Canc
 - **Modo nocturno** (`esHorarioNocturno`): sin partido y fuera del horario del día (`ESQUEMA` de `admin/comun/horarios.js` más la jornada; 1 h antes del primero a 2 h después del último; domingo sin horarios) solo reloj, logo y siguiente apertura, moviéndose cada minuto. `?nocturno=no` lo desactiva.
 - **Actualización automática**: cada 5 min firma los archivos de la TV (`ARCHIVOS_VERSION` en `tv.js`); si cambian o cambia el día, recarga en cuanto el estado es de espera.
 
+### Aspecto común de la app y el panel
+
+La app y el panel comparten las mismas piezas visuales: escudo de color por equipo (Partidos, Jornada, Cobros y Torneos), avatar con iniciales (Usuarios, Jugadores y la barra), chip de rol con su color, menú de cuenta con el tema (automático, oscuro o claro), estados vacíos con el icono en un círculo, esqueletos con brillo que barre, diálogos con icono (rojo sólido si borran algo), selección en color sólido inverso y la misma tarjeta de partido (bloque de hora, escudos, acción y el siguiente destacado). Detalles en `BEST_PRACTICES.md` → Identidad.
+
 ### Web pública
 - Torneos activos: tabla, resultados, goleadores, plantillas, liguilla e historial.
 - Jornada de la semana y semanas anteriores; líderes de jugadores.

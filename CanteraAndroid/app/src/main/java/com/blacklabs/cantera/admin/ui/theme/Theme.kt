@@ -6,7 +6,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.blacklabs.cantera.admin.ui.components.Visual
 import androidx.compose.ui.unit.dp
 
 private val LightColors = lightColorScheme(
@@ -78,9 +83,36 @@ private val CanteraShapes = Shapes(
     extraLarge = RoundedCornerShape(36.dp),
 )
 
+/**
+ * Tema elegido en el menú de cuenta: null (el del teléfono), "dark" o "light". Se guarda en el teléfono.
+ * Mismos valores y mismo orden que el panel web (localStorage 'tema', comun/visual.js · siguienteTema).
+ */
+object PreferenciaTema {
+    private const val ARCHIVO = "preferencias"
+    private const val CLAVE = "tema"
+    var tema by mutableStateOf<String?>(null)
+        private set
+
+    fun cargar(contexto: Context) {
+        tema = contexto.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE).getString(CLAVE, null)
+    }
+
+    fun cambiar(contexto: Context) {
+        tema = Visual.siguienteTema(tema)
+        contexto.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE).edit().putString(CLAVE, tema).apply()
+    }
+
+    @Composable
+    fun oscuro(): Boolean = when (tema) {
+        "dark" -> true
+        "light" -> false
+        else -> isSystemInDarkTheme()
+    }
+}
+
 @Composable
 fun CanteraTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = PreferenciaTema.oscuro(),
     content: @Composable () -> Unit,
 ) {
     MaterialTheme(

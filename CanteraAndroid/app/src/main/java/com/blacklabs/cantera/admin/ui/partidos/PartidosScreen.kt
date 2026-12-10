@@ -215,12 +215,16 @@ private fun AvisoSinPublicar(cambios: Int, onIrAJornada: () -> Unit) {
 
 @Composable
 private fun Encabezado(titulo: String, cantidad: Int) {
-    Text(
-        "${titulo.uppercase()} · $cantidad",
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 8.dp, start = 4.dp),
-    )
+    // Título con el número en una pastilla, igual que h2.sec .cuenta-n en la web
+    Row(Modifier.padding(top = 8.dp, start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(titulo.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Pill(
+            "$cantidad",
+            background = MaterialTheme.colorScheme.surfaceContainerHighest,
+            content = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(start = 8.dp),
+        )
+    }
 }
 
 @Composable

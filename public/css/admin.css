@@ -514,3 +514,101 @@ dialog.dialogo h3 { font-size: 22px; margin-bottom: 8px; }
 @keyframes aparecer { to { opacity: 1; } }
 @keyframes recorrer { from { background-position: -40% 0; } to { background-position: 140% 0; } }
 @media (prefers-reduced-motion: reduce) { .cargando-pagina { animation: aparecer .2s .15s forwards; background: var(--primary); } }
+
+/* ======================================================================================
+   Mejoras visuales del panel, espejo de la app (ui/components/Identidad.kt, Common.kt, Diseno.kt)
+   ====================================================================================== */
+
+/* Escudo de color por equipo (Escudo en Identidad.kt). El color sale del nombre: comun/visual.js · colorEquipo */
+.escudo {
+  --eq: #737373;
+  width: 34px; height: 38px; flex: none; display: inline-grid; place-items: center;
+  font-family: var(--display); font-weight: 900; font-style: italic; font-size: 13px; line-height: 1; color: #fff;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--eq) 82%, #fff) 0%, var(--eq) 45%, color-mix(in srgb, var(--eq) 70%, #000) 100%);
+  clip-path: polygon(50% 0, 100% 12%, 100% 58%, 50% 100%, 0 58%, 0 12%);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .35); padding-bottom: 3px;
+}
+.escudo.chico { width: 22px; height: 25px; font-size: 9px; padding-bottom: 2px; }
+.escudo.grande { width: 46px; height: 52px; font-size: 18px; }
+
+/* Avatar con iniciales en el color de su nombre (Avatar en Identidad.kt) */
+.avatar-ini {
+  --c: #737373;
+  width: 40px; height: 40px; flex: none; border-radius: 50%; display: inline-grid; place-items: center;
+  background: color-mix(in srgb, var(--c) 16%, transparent); color: var(--c); font-weight: 800; font-size: 15px;
+}
+.avatar-ini.chico { width: 32px; height: 32px; font-size: 12px; }
+.avatar-ini.grande { width: 64px; height: 64px; font-size: 24px; }
+.con-avatar { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+
+/* Rol con su color (ChipRol en Identidad.kt) */
+.chip-rol {
+  --c: #737373;
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
+  background: color-mix(in srgb, var(--c) 14%, transparent); color: var(--c);
+  font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap;
+}
+.chip-rol::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.saludo { color: var(--primary); font-weight: 700; font-size: 13px; }
+
+/* Menú de cuenta de la barra (AccountMenu en Common.kt) */
+.menu-cuenta { position: relative; flex: none; }
+.btn-cuenta { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; }
+.btn-cuenta:hover { background: var(--surface-2); }
+.menu-cuenta-caja { position: absolute; right: 0; top: calc(100% + 6px); z-index: 50; width: 280px; padding: 6px; display: grid; gap: 2px; box-shadow: var(--shadow-lg); animation: fundido .12s ease-out; }
+.menu-cuenta-yo { display: flex; gap: 12px; align-items: center; padding: 10px; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
+.menu-cuenta-caja > button { display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-radius: 10px; font-weight: 600; font-size: 14px; color: var(--text); text-align: left; }
+.menu-cuenta-caja > button i { width: 18px; text-align: center; color: var(--text-2); }
+.menu-cuenta-caja > button:hover { background: var(--surface-2); }
+
+/* Lo elegido va en color sólido inverso, como en la app (regla de Diseno.kt); el rojo queda para acciones */
+.pestanas a.on, .chips button.on { background: var(--text); border-color: var(--text); color: var(--bg); }
+.seg button.on { background: var(--text); color: var(--bg); box-shadow: none; }
+.pestanas.sub a.on { background: var(--surface-2); color: var(--text); }
+
+/* Estado vacío: icono en un círculo de color suave (EmptyState en Common.kt) */
+.empty i { width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; margin: 0 auto 14px; font-size: 34px; opacity: 1;
+  background: color-mix(in srgb, var(--primary-soft) 80%, transparent); color: var(--primary); }
+.empty h3 { text-transform: uppercase; letter-spacing: .06em; font-size: 14px; }
+
+/* Esqueleto: además del latido, un brillo que barre (Esqueleto en Common.kt) */
+.esqueleto { position: relative; overflow: hidden; animation-name: latido-suave; }
+.esqueleto::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--surface) 55%, transparent), transparent) -40% 0 / 40% 100% no-repeat; animation: barrido 1.3s linear infinite; }
+@keyframes barrido { to { background-position: 140% 0; } }
+@keyframes latido-suave { 0%, 100% { opacity: 1; } 50% { opacity: .7; } }
+
+/* Diálogo: icono en círculo y botón destructivo en rojo sólido de error (ConfirmDialog) */
+.dialogo-icono { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; margin: 0 auto 12px; font-size: 22px;
+  background: color-mix(in srgb, var(--primary) 14%, transparent); color: var(--primary); }
+.dialogo-icono.peligro { background: color-mix(in srgb, var(--live) 14%, transparent); color: var(--live); }
+dialog.dialogo:has(.dialogo-icono) h3 { text-align: center; }
+dialog.dialogo:has(.dialogo-icono) .dialogo-texto { text-align: center; }
+.btn.peligro { background: var(--live); }
+
+/* Títulos de sección con el número en pastilla (Encabezado en PartidosScreen.kt) */
+.cuenta-n { display: inline-grid; place-items: center; min-width: 22px; height: 20px; padding: 0 7px; border-radius: 999px; background: var(--surface-2); color: var(--text); font-size: 11px; letter-spacing: 0; }
+
+/* Tarjeta de partido igual a la de la app (PartidoCard): bloque de hora, escudos, acción y el siguiente destacado */
+.partido-card { grid-template-columns: 80px minmax(0, 1fr); gap: 0; padding: 0; overflow: hidden; align-items: stretch; }
+.hora-bloque { display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--surface-2); padding: 16px 0; }
+.hora-bloque b { font-family: var(--display); font-weight: 800; font-size: 22px; font-variant-numeric: tabular-nums; }
+.hora-bloque small { font-size: 10px; font-weight: 800; letter-spacing: .1em; color: var(--text-3); }
+.partido-info { display: grid; gap: 8px; padding: 14px 16px; min-width: 0; }
+.partido-torneo { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; min-width: 0; }
+.partido-torneo .truncate { flex: 1; }
+.enfrentamiento { display: grid; gap: 4px; min-width: 0; }
+.enfrentamiento > span { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.enfrentamiento b { font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: 16px; }
+.falta-rival { color: var(--gold); }
+.partido-accion { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--primary); }
+.partido-card.sin-rival { border-color: var(--gold); }
+.partido-card.sin-rival .partido-accion { color: var(--gold); }
+.partido-card.destacado { border: 2px solid var(--primary); background: var(--primary-soft); }
+.partido-card.destacado .hora-bloque { background: var(--primary); color: var(--on-primary); }
+.partido-card.destacado .hora-bloque small { color: color-mix(in srgb, var(--on-primary) 70%, transparent); }
+.pill-siguiente { background: var(--primary); color: var(--on-primary); font-size: 10px; font-weight: 800; letter-spacing: .08em; padding: 3px 9px; border-radius: 999px; flex: none; }
+.cuenta-top .escudo { margin-right: 2px; }
+
+/* Entrada escalonada de tarjetas (en la app, animateItem) */
+.entrada { animation: subir .3s calc(min(var(--n, 0), 10) * 35ms) both cubic-bezier(.2, .8, .2, 1); }
+@media (prefers-reduced-motion: reduce) { .entrada, .esqueleto::after { animation: none; } }

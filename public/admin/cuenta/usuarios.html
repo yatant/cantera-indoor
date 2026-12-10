@@ -30,9 +30,9 @@
         <thead><tr><th>Nombre</th><th class="opc">Correo</th><th>Rol</th><th>Estado</th></tr></thead>
         <tbody>
           <tr v-for="u in s.lista" :key="u.id" class="click" @click="editar(u)">
-            <td><b>{{ nombreVisible(u) }}</b><span v-if="u.id === yo()" class="faint"> (tú)</span></td>
+            <td><span class="con-avatar"><avatar-ini :nombre="nombreVisible(u)" tam="chico"></avatar-ini><span><b>{{ nombreVisible(u) }}</b><span v-if="u.id === yo()" class="faint"> (tú)</span></span></span></td>
             <td class="opc muted">{{ u.email }}</td>
-            <td>{{ ROLES[u.rol]?.label }}</td>
+            <td><chip-rol :rol="u.rol"></chip-rol></td>
             <td><span :class="u.activo !== false ? 'ok-txt' : 'bajo'">{{ u.activo !== false ? 'Activo' : 'Desactivado' }}</span></td>
           </tr>
         </tbody>

@@ -64,6 +64,7 @@
           <div class="equipos">
             <div v-for="(e, i) in s.draft.equipos" :key="e.nombre + i" class="equipo-fila">
               <span class="pos">{{ i + 1 }}</span>
+              <escudo-equipo :nombre="e.nombre" style="width:28px;height:31px;font-size:11px"></escudo-equipo>
               <div style="flex:1;min-width:0"><b class="truncate" style="display:block">{{ e.nombre }}</b>
                 <span class="faint" style="font-size:12px">{{ e.jugadores.length }} jugadores<template v-if="e.jugadores.some(j => !j.jugadorId)"> · {{ e.jugadores.filter(j => !j.jugadorId).length }} sin vincular</template></span></div>
               <button class="btn sm" @click="abrirPlantilla(i)"><i class="fa-solid fa-users"></i><span class="opc-txt">Plantilla</span></button>

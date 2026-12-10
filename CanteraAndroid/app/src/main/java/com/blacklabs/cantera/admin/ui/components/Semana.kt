@@ -197,13 +197,20 @@ fun TorneoEtiqueta(torneoId: String, nombre: String, modifier: Modifier = Modifi
 @Composable
 fun Enfrentamiento(local: String, visitor: String?, modifier: Modifier = Modifier, grande: Boolean = false) {
     val estilo = (if (grande) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall).merge(TeamNameStyle)
-    Column(modifier) {
-        Text(local, style = estilo, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val escudo = if (grande) 22.dp else 18.dp
+    // Cada equipo con su escudo de color (Escudo en Identidad.kt; en la web, .escudo.chico)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            Escudo(local, ancho = escudo)
+            Text(local, style = estilo, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp))
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Escudo(visitor, ancho = escudo)
             Text(
                 "vs ",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.outline,
+                modifier = Modifier.padding(start = 8.dp),
             )
             Text(
                 visitor ?: "Falta rival",

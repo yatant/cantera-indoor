@@ -39,7 +39,8 @@
         <div class="cuentas">
           <div v-for="e in estados" :key="e.equipo" class="card cuenta">
             <div class="cuenta-top" @click="s.abierto = s.abierto === e.equipo ? null : e.equipo">
-              <div style="min-width:0"><b class="truncate" style="display:block">{{ e.equipo }}</b><span class="faint" style="font-size:12px">{{ e.partidosJugados }} partidos · pagó {{ dinero(e.pagadoCent) }}</span></div>
+              <escudo-equipo :nombre="e.equipo"></escudo-equipo>
+              <div style="min-width:0;flex:1"><b class="truncate" style="display:block">{{ e.equipo }}</b><span class="faint" style="font-size:12px">{{ e.partidosJugados }} partidos · pagó {{ dinero(e.pagadoCent) }}</span></div>
               <div class="r"><b :class="e.saldoCent > 0 ? 'bajo' : 'ok-txt'">{{ e.saldoCent > 0 ? 'Debe ' + dinero(e.saldoCent) : e.saldoCent < 0 ? 'A favor ' + dinero(-e.saldoCent) : 'Al corriente' }}</b></div>
             </div>
             <div v-if="s.abierto === e.equipo" class="cuenta-detalle">

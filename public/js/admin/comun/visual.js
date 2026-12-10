@@ -1,0 +1,61 @@
+// Panel web: piezas visuales con lógica (escudos, avatares, saludo, rol y tema).
+// Espejo de la app: object Visual en ui/components/Visual.kt (mismos casos en VisualTest.kt y scripts/visual.test.mjs).
+import { colorEquipo } from '../../public-index/portada.js';
+
+export { colorEquipo };
+
+/** Hasta 2 letras para un escudo o avatar: la primera de las 2 primeras palabras, o las 2 primeras de una sola. */
+export function iniciales(nombre) {
+    const palabras = String(nombre || '').trim().split(/\s+/).filter(Boolean);
+    if (!palabras.length) return '?';
+    const letras = palabras.length > 1 ? palabras[0][0] + palabras[1][0] : palabras[0].slice(0, 2);
+    return letras.toUpperCase();
+}
+
+/** Saludo según la hora del día (0–23): mañana de 5 a 11, tarde de 12 a 18 y noche el resto. */
+export function saludo(hora) {
+    if (hora >= 5 && hora < 12) return 'Buenos días';
+    if (hora >= 12 && hora < 19) return 'Buenas tardes';
+    return 'Buenas noches';
+}
+
+/** Nombre y color de cada rol (mismos colores en la app). */
+export const ROLES = {
+    admin: { nombre: 'Administrador', color: '#dc2626', icono: 'fa-user-shield' },
+    arbitro: { nombre: 'Árbitro', color: '#d97706', icono: 'fa-flag' },
+    cajero: { nombre: 'Cajero', color: '#16a34a', icono: 'fa-cash-register' },
+};
+export const rolDe = (rol) => ROLES[rol] || { nombre: 'Sin rol', color: '#737373', icono: 'fa-user' };
+
+/** Tema en 3 pasos: automático (el del dispositivo, null) → oscuro → claro → automático. */
+export function siguienteTema(tema) {
+    if (tema === 'dark') return 'light';
+    if (tema === 'light') return null;
+    return 'dark';
+}
+export const nombreTema = (tema) => tema === 'dark' ? 'Tema oscuro' : tema === 'light' ? 'Tema claro' : 'Tema automático';
+export const iconoTema = (tema) => tema === 'dark' ? 'fa-moon' : tema === 'light' ? 'fa-sun' : 'fa-circle-half-stroke';
+
+/**
+ * Componentes de todas las páginas del panel (los registra el marco):
+ *  <escudo-equipo nombre="Tigres" tam="chico|grande"></escudo-equipo>  → Escudo() en Identidad.kt
+ *  <avatar-ini nombre="Juan Pérez" tam="chico|grande"></avatar-ini>     → Avatar()
+ *  <chip-rol rol="admin"></chip-rol>                                    → ChipRol()
+ */
+export function registrarVisuales(app) {
+    app.component('escudo-equipo', {
+        props: { nombre: String, tam: String },
+        template: `<span class="escudo" :class="tam" :style="{ '--eq': colorEquipo(nombre) }" aria-hidden="true">{{ nombre ? iniciales(nombre) : '?' }}</span>`,
+        methods: { colorEquipo, iniciales },
+    });
+    app.component('avatar-ini', {
+        props: { nombre: String, tam: String },
+        template: `<span class="avatar-ini" :class="tam" :style="{ '--c': colorEquipo(nombre) }" aria-hidden="true">{{ iniciales(nombre) }}</span>`,
+        methods: { colorEquipo, iniciales },
+    });
+    app.component('chip-rol', {
+        props: { rol: String },
+        template: `<span class="chip-rol" :style="{ '--c': rolDe(rol).color }">{{ rolDe(rol).nombre }}</span>`,
+        methods: { rolDe },
+    });
+}

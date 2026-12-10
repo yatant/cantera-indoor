@@ -87,6 +87,7 @@ import androidx.compose.ui.unit.dp
 import com.blacklabs.cantera.admin.data.Rol
 import com.blacklabs.cantera.admin.data.TorneoStatus
 import com.blacklabs.cantera.admin.data.Usuario
+import com.blacklabs.cantera.admin.ui.components.LocalUsuario
 import com.blacklabs.cantera.admin.ui.components.LoadingBox
 import com.blacklabs.cantera.admin.ui.cuenta.CuentaScreen
 import com.blacklabs.cantera.admin.ui.cuenta.SinAccesoScreen
@@ -206,7 +207,7 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
         jornada?.locales.orEmpty().values.groupingBy { it.torneoId }.eachCount()
     }
 
-    CompositionLocalProvider(LocalTorneoColores provides colores, LocalCancha provides cancha) {
+    CompositionLocalProvider(LocalTorneoColores provides colores, LocalCancha provides cancha, LocalUsuario provides usuario) {
         val partidoKey = partidoAbierto
         if (partidoKey != null) {
             MatchScreen(partidoKey = partidoKey, cancha = cancha, usuario = usuario, onClose = { partidoAbierto = null })

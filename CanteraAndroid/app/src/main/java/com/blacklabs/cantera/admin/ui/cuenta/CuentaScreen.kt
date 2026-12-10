@@ -1,5 +1,8 @@
 package com.blacklabs.cantera.admin.ui.cuenta
 
+import com.blacklabs.cantera.admin.ui.components.Visual
+import com.blacklabs.cantera.admin.ui.components.ChipRol
+import com.blacklabs.cantera.admin.ui.components.Avatar
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -110,8 +113,14 @@ fun CuentaScreen(usuario: Usuario, onLogout: () -> Unit, vm: CuentaViewModel = v
                 item {
                     SectionCard(title = "Mi perfil") {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Avatar(usuario.nombreVisible, Modifier.size(56.dp))
+                            Avatar(usuario.nombreVisible, tamano = 64.dp)
                             Column(Modifier.padding(start = 16.dp).weight(1f)) {
+                                // Saludo según la hora (Visual.saludo; en la web, saludo() de comun/visual.js)
+                                Text(
+                                    Visual.saludo(java.time.LocalTime.now().hour),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
                                 Text(usuario.nombreVisible, style = MaterialTheme.typography.titleLarge)
                                 Text(
                                     usuario.email,
@@ -246,22 +255,12 @@ fun CuentaScreen(usuario: Usuario, onLogout: () -> Unit, vm: CuentaViewModel = v
 // ---------- Piezas ----------
 
 @Composable
-private fun Avatar(nombre: String, modifier: Modifier = Modifier) {
-    val iniciales = nombre.split(' ', '.', '_').filter { it.isNotBlank() }.take(2).joinToString("") { it.first().uppercase() }
-    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, modifier = modifier) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(iniciales.ifBlank { "?" }, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
-        }
-    }
-}
-
-@Composable
 private fun RolPill(rol: Rol, activo: Boolean = true) {
     val c = MaterialTheme.colorScheme
     when {
         !activo -> Pill("Desactivado", background = c.errorContainer, content = c.onErrorContainer)
-        rol == Rol.Admin -> Pill(rol.label, background = c.primaryContainer, content = c.onPrimaryContainer)
-        else -> Pill(rol.label, background = c.secondaryContainer, content = c.onSecondaryContainer)
+        // Cada rol con su color, igual que .chip-rol en la web
+        else -> ChipRol(rol.value)
     }
 }
 
@@ -275,7 +274,7 @@ private fun UsuarioFila(u: Usuario, esYo: Boolean, onClick: () -> Unit) {
     ) {
         ListItem(
             colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-            leadingContent = { Avatar(u.nombreVisible, Modifier.size(40.dp)) },
+            leadingContent = { Avatar(u.nombreVisible, tamano = 40.dp) },
             headlineContent = { Text(if (esYo) "${u.nombreVisible} (tú)" else u.nombreVisible) },
             supportingContent = { Text(u.email) },
             trailingContent = { RolPill(u.rol, u.activo) },

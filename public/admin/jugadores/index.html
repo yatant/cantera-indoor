@@ -48,7 +48,7 @@
         <thead><tr><th>Jugador</th><th class="r opc">Edad</th><th class="r">PJ</th><th class="r">Goles</th><th class="r opc">Faltas</th><th class="r">MVP</th><th class="r opc">Títulos</th></tr></thead>
         <tbody>
           <tr v-for="j in visibles" :key="j.id" class="click" @click="abrir(j)">
-            <td><b>{{ j.nombre }}</b></td>
+            <td><span class="con-avatar"><avatar-ini :nombre="j.nombre" tam="chico"></avatar-ini><b>{{ j.nombre }}</b></span></td>
             <td class="r opc">{{ edad(j) ?? '—' }}</td>
             <td class="r">{{ j.partidos }}</td>
             <td class="r"><b>{{ j.goles }}</b></td>

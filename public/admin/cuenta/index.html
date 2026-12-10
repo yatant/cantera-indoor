@@ -24,11 +24,12 @@
     <div class="card panel">
       <h2 class="sec">Mi perfil</h2>
       <div style="display:flex;gap:16px;align-items:center">
-        <div class="avatar">{{ inicial(ses.usuario.nombre) }}</div>
+        <avatar-ini :nombre="ses.usuario.nombre || ses.usuario.email" tam="grande"></avatar-ini>
         <div style="flex:1;min-width:0">
+          <div class="saludo">{{ saludo }}</div>
           <div style="font-size:20px;font-weight:800">{{ ses.usuario.nombre }}</div>
           <div class="muted truncate">{{ ses.usuario.email }}</div>
-          <span class="chip" style="margin-top:6px">{{ ROLES[ses.usuario.rol]?.label }}</span>
+          <chip-rol :rol="ses.usuario.rol" style="margin-top:6px"></chip-rol>
         </div>
         <button class="btn sm" @click="editarNombre"><i class="fa-solid fa-pen"></i> Nombre</button>
       </div>
