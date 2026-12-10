@@ -969,6 +969,8 @@ function cerrarPartido(partido, ganoPenales) {
             campeon: !t.gacha.unico && p.gano && t.nivel === NIVELES, jugadas: partido.gacha?.usadas?.[0] || 0, copa: !t.gacha.unico,
             lesionados: (partido.gacha?.lesiones || []).filter(l => l.eq === 0).map(l => l.id),
         });
+        // Copa del gacha: guarda por dónde va para poder reanudarla si se cierra a la mitad
+        if (!t.gacha.unico) t.gacha.alAvance?.({ semilla: t.semilla, siguiente: p.gano && t.nivel < NIVELES ? t.nivel + 1 : null, partidos: t.partidos.map(({ premiosGacha, ...x }) => x) });
     } else {
         // Los goles se juntan y se mandan a Firestore al terminar el torneo; el torneo se guarda para seguir
         juntarGoles(partido.golesPor);
@@ -1766,15 +1768,16 @@ function terminarRed(partido, aviso = '') {
 // `torneo.gacha`: tu equipo sale de tu cuenta, los rivales del catálogo guardado en el teléfono, y no se
 // escribe nada en Firestore (ni elecciones, ni goles, ni top 10) ni se toca el torneo guardado.
 
-function empezarCopaGacha({ equipo, septimo = null, formacion, energiaInicial = 3, nivelCuenta = 1, catalogo, alPartido, alTerminar, alFormacion }) {
+function empezarCopaGacha({ equipo, septimo = null, formacion, energiaInicial = 3, nivelCuenta = 1, catalogo, alPartido, alTerminar, alFormacion, alAvance, reanudar = null }) {
     activarSonido();
-    const semilla = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
+    // `reanudar` = { semilla, siguiente, partidos }: la misma llave (los rivales salen de la semilla) desde el partido que seguía
+    const semilla = reanudar?.semilla ?? ((Date.now() ^ (Math.random() * 1e9)) >>> 0);
     const ids = equipo.map(j => j.id);
     estado.formacion = formacion;
     estado.torneo = {
-        equipo, semilla, nivel: 1, partidos: [],
+        equipo, semilla, nivel: reanudar?.siguiente || 1, partidos: reanudar?.partidos || [],
         rivales: armarRivales(catalogo, ids, semilla),
-        gacha: { alPartido, alTerminar, alFormacion, energiaInicial, nivelCuenta, septimo },
+        gacha: { alPartido, alTerminar, alFormacion, alAvance, energiaInicial, nivelCuenta, septimo },
     };
     antesDelPartido();
 }

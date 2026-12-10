@@ -1710,3 +1710,234 @@ body.gacha-horizontal .cc-eq-acciones .gacha-lista-simple { grid-template-column
 @media (prefers-reduced-motion: reduce) { .cc-alma-dlg { animation: none; } .cc-alma-aro { transition: none; } }
 .cc-alma-elegir { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; }
 .cc-alma-opcion { cursor: pointer; }
+
+/* =================== Guerra de recursos entre clubes (gacha/guerraRecursosPantallas.js) =================== */
+.cc-gr-club { display: grid; grid-template-columns: 1fr 1fr auto; gap: var(--e-3); align-items: center; margin-bottom: var(--e-3); }
+.cc-gr-club small { color: var(--cc-texto-3); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .04em; }
+.cc-gr-club p { margin: 4px 0 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.cc-gr-cobrar { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; text-align: right; }
+.cc-gr-cobrar b[data-gr-reloj] { color: var(--cc-oro); font-variant-numeric: tabular-nums; }
+.cc-gr-leyenda { display: flex; flex-wrap: wrap; gap: 6px; margin: var(--e-2) 0; }
+.cc-gr-zona { --z: var(--cc-azul-claro); display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: var(--r-pill, 999px); font-size: 12px; color: var(--cc-texto-1); background: color-mix(in srgb, var(--z) 18%, transparent); border: 1px solid color-mix(in srgb, var(--z) 50%, transparent); }
+.cc-gr-zona small { color: var(--cc-texto-3); }
+.zona-fortaleza { --z: #facc15; } .zona-mina { --z: #38bdf8; } .zona-banco { --z: #fbbf24; } .zona-forja { --z: #f97316; }
+.zona-santuario { --z: #c084fc; } .zona-biblioteca { --z: #34d399; } .zona-campamento { --z: #94a3b8; }
+.cc-gr-cuerpo { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: var(--e-3); align-items: start; margin-bottom: var(--e-3); }
+.cc-gr-mapa { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; padding: 6px; border-radius: var(--r-m); background: radial-gradient(ellipse at 50% 0%, rgba(250, 204, 21, .12), transparent 60%), var(--cc-sup-velo); border: 1px solid var(--cc-borde); }
+.cc-gr-celda { --c: transparent; position: relative; aspect-ratio: 1; min-width: 0; display: grid; place-items: center; padding: 0; border-radius: 6px; cursor: pointer; color: var(--cc-texto-2);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--z) 22%, var(--cc-sup-1)), var(--cc-sup-1)); border: 1px solid color-mix(in srgb, var(--z) 35%, transparent); box-shadow: inset 0 0 0 2px var(--c); transition: transform .15s, box-shadow .15s; }
+.cc-gr-celda b { position: absolute; top: 2px; left: 4px; font-family: var(--t-titulo); font-style: italic; font-size: 10px; line-height: 1; color: var(--cc-texto-3); }
+.cc-gr-celda > i.fa-solid:not(.cc-gr-escudo) { font-size: clamp(9px, 1.6vw, 14px); color: color-mix(in srgb, var(--z) 80%, #fff); opacity: .85; }
+.cc-gr-celda.otro, .cc-gr-celda.club, .cc-gr-celda.mia { background: linear-gradient(160deg, color-mix(in srgb, var(--c) 55%, var(--cc-sup-1)), color-mix(in srgb, var(--c) 20%, var(--cc-sup-1))); }
+.cc-gr-celda.otro b, .cc-gr-celda.club b, .cc-gr-celda.mia b { color: #fff; }
+.cc-gr-celda.mia { box-shadow: inset 0 0 0 2px #fff, 0 0 10px var(--c); }
+.cc-gr-celda:hover { transform: scale(1.08); z-index: 2; }
+.cc-gr-celda.on { transform: scale(1.12); z-index: 3; box-shadow: inset 0 0 0 2px var(--cc-oro), 0 0 14px rgba(250, 204, 21, .7); }
+.cc-gr-celda.gano { animation: cc-gr-conquista .9s ease-out; }
+.cc-gr-celda.perdio { animation: cc-gr-tiembla .45s ease-in-out; }
+.cc-gr-escudo { position: absolute; right: 2px; bottom: 2px; font-size: 8px; color: var(--cc-azul-claro); }
+.cc-gr-yo { position: absolute; right: 3px; top: 3px; width: 6px; height: 6px; border-radius: 50%; background: var(--cc-oro); box-shadow: 0 0 6px var(--cc-oro); }
+@keyframes cc-gr-conquista { 0% { transform: scale(1); } 30% { transform: scale(1.35); box-shadow: 0 0 0 4px var(--cc-oro), 0 0 30px var(--cc-oro); } 100% { transform: scale(1.12); } }
+@keyframes cc-gr-tiembla { 0%, 100% { translate: 0; } 25% { translate: -3px 0; } 75% { translate: 3px 0; } }
+.cc-gr-ficha { display: flex; flex-direction: column; gap: var(--e-2); animation: cc-entrar .25s ease-out both; }
+.cc-gr-ficha.vacia { justify-content: center; min-height: 160px; text-align: center; }
+.cc-gr-ficha header { display: flex; align-items: center; gap: var(--e-2); flex-wrap: wrap; }
+.cc-gr-ficha header > span:nth-child(2) { display: flex; flex-direction: column; flex: 1; min-width: 120px; }
+.cc-gr-ficha header small { color: var(--cc-texto-3); font-size: var(--fs-xs); }
+.cc-gr-ficha header b { font-family: var(--t-titulo); font-style: italic; font-weight: 900; font-size: 20px; text-transform: uppercase; }
+.cc-gr-ficha-ico { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 12px; font-size: 20px; color: #fff; background: linear-gradient(160deg, var(--z), color-mix(in srgb, var(--z) 40%, #000)); box-shadow: 0 0 14px color-mix(in srgb, var(--z) 50%, transparent); }
+.cc-gr-produce { display: flex; flex-wrap: wrap; gap: 4px; }
+.cc-gr-equipo { display: grid; grid-template-columns: auto 1fr auto; gap: 6px var(--e-2); align-items: center; padding: var(--e-2); border-radius: var(--r-s); background: var(--cc-sup-velo); border: 1px solid var(--cc-borde); }
+.cc-gr-equipo .gacha-accion, .cc-gr-equipo .gacha-motivo { grid-column: 1 / -1; }
+.cc-gr-eq-nombre { display: flex; flex-direction: column; } .cc-gr-eq-nombre small { color: var(--cc-texto-3); font-size: var(--fs-xs); }
+.cc-gr-choque { --p: 50%; position: relative; display: block; height: 18px; border-radius: 9px; overflow: hidden; background: color-mix(in srgb, var(--cc-rojo) 55%, #000); }
+.cc-gr-choque i { position: absolute; inset: 0 auto 0 0; width: var(--p); background: linear-gradient(90deg, var(--cc-verde-osc), var(--cc-verde)); transition: width .5s ease; }
+.cc-gr-choque i::after { content: ''; position: absolute; right: -2px; top: 0; bottom: 0; width: 4px; background: #fff; box-shadow: 0 0 8px #fff; }
+.cc-gr-choque small { position: relative; display: block; text-align: center; font-size: 10.5px; line-height: 18px; font-weight: 700; color: #fff; text-shadow: 0 1px 2px #000; }
+.cc-gr-resultado { margin: 0; padding: 6px 10px; border-radius: var(--r-s); font-weight: 700; animation: cc-entrar .3s ease-out both; }
+.cc-gr-resultado.gano { background: color-mix(in srgb, var(--cc-verde) 22%, transparent); color: var(--cc-verde-claro); }
+.cc-gr-resultado.perdio { background: color-mix(in srgb, var(--cc-rojo) 22%, transparent); color: #fca5a5; }
+.cc-gr-insignias { display: flex; align-items: baseline; gap: 8px; margin-bottom: var(--e-2); }
+.cc-gr-insignias i { color: var(--cc-oro); font-size: 22px; } .cc-gr-insignias b { font-family: var(--t-titulo); font-size: 30px; font-style: italic; }
+.cc-gr-stat .cc-fila-texto { gap: 2px; } .cc-gr-stat .gacha-barra { margin-top: 4px; }
+.cc-gr-stat-ico { width: 38px; height: 38px; flex: none; display: grid; place-items: center; border-radius: 10px; background: var(--cc-grad-especial); color: var(--cc-oro-claro); }
+.cc-gr-numeros { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 6px; margin-bottom: var(--e-3); }
+.cc-gr-numero { display: flex; flex-direction: column; align-items: center; padding: var(--e-2); border-radius: var(--r-s); background: var(--cc-sup-1); border: 1px solid var(--cc-borde); }
+.cc-gr-numero i { color: var(--cc-azul-claro); } .cc-gr-numero b { font-family: var(--t-titulo); font-size: 22px; font-style: italic; } .cc-gr-numero small { color: var(--cc-texto-3); font-size: var(--fs-xs); text-align: center; }
+.cc-gr-bandera { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 50%; color: #fff; background: var(--c); box-shadow: 0 0 10px var(--c); }
+.cc-gr-evento i.fa-solid { width: 22px; text-align: center; } .cc-gr-evento.gano > i { color: var(--cc-verde-claro); } .cc-gr-evento.perdio > i { color: var(--cc-azul-claro); }
+@media (max-width: 760px) { .cc-gr-cuerpo, .cc-gr-club { grid-template-columns: 1fr; } .cc-gr-cobrar { align-items: stretch; text-align: left; } }
+@media (prefers-reduced-motion: reduce) { .cc-gr-celda, .cc-gr-celda.gano, .cc-gr-celda.perdio, .cc-gr-ficha, .cc-gr-choque i { animation: none; transition: none; } }
+
+/* =================== Competencias simuladas entre gamers (gacha/competenciasPantallas.js) =================== */
+.cc-comp-siguiente, .cc-comp-premio { display: flex; align-items: center; gap: var(--e-3); margin-bottom: var(--e-3); flex-wrap: wrap; }
+.cc-comp-siguiente .cc-fila-texto, .cc-comp-premio .cc-fila-texto { flex: 1; min-width: 160px; }
+.cc-comp-premio { border-color: var(--cc-oro); box-shadow: 0 0 18px rgba(250, 204, 21, .25); }
+.cc-comp-premio > i { font-size: 28px; color: var(--cc-oro); animation: cc-latir 1.6s ease-in-out infinite; }
+.cc-liga-tabla { width: 100%; border-collapse: collapse; margin-bottom: var(--e-3); font-size: 13px; font-variant-numeric: tabular-nums; }
+.cc-liga-tabla th { text-align: center; font-size: var(--fs-xs); color: var(--cc-texto-3); text-transform: uppercase; padding: 4px; border-bottom: 1px solid var(--cc-borde); }
+.cc-liga-tabla td { text-align: center; padding: 6px 4px; border-bottom: 1px solid rgba(147, 197, 253, .07); }
+.cc-liga-tabla td.cc-liga-nombre, .cc-liga-tabla th:nth-child(2) { text-align: left; }
+.cc-liga-tabla tr:nth-child(-n+3) td:first-child b { color: var(--cc-oro); }
+.cc-liga-tabla tr.mio td { background: rgba(168, 85, 247, .18); color: var(--cc-texto-1); }
+.cc-comp-partidos { list-style: none; padding: 0; margin: 0 0 var(--e-3); display: grid; gap: 4px; }
+.cc-comp-partidos li { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; padding: 6px 10px; border-radius: var(--r-s); background: var(--cc-sup-1); font-size: 13px; }
+.cc-comp-partidos li span:last-child { text-align: right; } .cc-comp-partidos li b { font-family: var(--t-titulo); font-size: 17px; font-style: italic; }
+.cc-comp-partidos li.mio { border: 1px solid var(--cc-morado-claro); }
+.cc-llave { display: flex; gap: var(--e-2); overflow-x: auto; padding-bottom: var(--e-2); margin-bottom: var(--e-3); }
+.cc-llave-ronda { flex: 1 0 150px; display: flex; flex-direction: column; }
+.cc-llave-ronda h4 { margin: 0 0 6px; font-family: var(--t-titulo); font-style: italic; text-transform: uppercase; font-size: 13px; color: var(--cc-texto-3); text-align: center; }
+.cc-llave-ronda ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; justify-content: space-around; gap: 6px; flex: 1; }
+.cc-llave-ronda li { display: flex; flex-direction: column; border-radius: var(--r-s); overflow: hidden; border: 1px solid var(--cc-borde); background: var(--cc-sup-1); font-size: 12px; }
+.cc-llave-ronda li span { display: flex; justify-content: space-between; gap: 6px; padding: 4px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cc-llave-ronda li span + span { border-top: 1px solid var(--cc-borde); }
+.cc-llave-ronda li span.gana { color: var(--cc-texto-1); font-weight: 700; } .cc-llave-ronda li span.pierde { color: var(--cc-texto-3); text-decoration: line-through; text-decoration-color: rgba(255, 255, 255, .25); }
+.cc-llave-ronda li span.mio { background: rgba(168, 85, 247, .25); }
+.cc-llave-ronda li small { padding: 0 8px 3px; color: var(--cc-oro); font-size: 10px; }
+.cc-llave-ronda.campeon li span { justify-content: center; color: var(--cc-oro); font-weight: 800; }
+.cc-rey-escalera { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; margin-bottom: var(--e-3); }
+.cc-rey-escalera span { display: grid; place-items: center; height: 34px; border-radius: 8px; background: var(--cc-sup-1); border: 1px solid var(--cc-borde); color: var(--cc-texto-3); font-family: var(--t-titulo); font-style: italic; }
+.cc-rey-escalera span.hecho { background: var(--cc-grad-premio, linear-gradient(180deg, #fde68a, #b45309)); color: #1f1300; border-color: var(--cc-oro-claro); }
+.cc-rey-escalera span.actual { border-color: var(--cc-oro); color: var(--cc-oro); animation: cc-latir 1.4s ease-in-out infinite; }
+@keyframes cc-latir { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+@media (prefers-reduced-motion: reduce) { .cc-comp-premio > i, .cc-rey-escalera span.actual { animation: none; } }
+.cc-gr-herramientas { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-2); margin-bottom: var(--e-2); }
+.cc-gr-herramientas .gacha-accion { width: auto; }
+.cc-gr-celda.alcanzable::after { content: ''; position: absolute; inset: -1px; border-radius: 6px; border: 2px solid var(--cc-verde); box-shadow: 0 0 8px rgba(34, 197, 94, .7); animation: cc-gr-brilla 1.8s ease-in-out infinite; pointer-events: none; }
+@keyframes cc-gr-brilla { 50% { opacity: .35; } }
+.cc-gr-mapa.filtrar .cc-gr-celda:not(.alcanzable):not(.club):not(.mia):not(.on) { opacity: .25; filter: grayscale(.7); }
+@media (prefers-reduced-motion: reduce) { .cc-gr-celda.alcanzable::after { animation: none; } }
+
+/* ---------------------------------------------------- Guerra de recursos: tanda 1 de mejoras */
+/* Aviso de posiciones perdidas */
+.cc-gr-aviso { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .8rem; border-color: rgba(239, 68, 68, .55); background: linear-gradient(90deg, rgba(239, 68, 68, .18), transparent); }
+.cc-gr-aviso > i { color: #f87171; font-size: 1.3rem; animation: cc-latir 1.6s ease-in-out infinite; }
+.cc-gr-aviso > span { display: grid; flex: 1 1 14rem; }
+/* Bandera que ondea sobre tus posiciones */
+.cc-gr-celda.mia::after { content: ''; position: absolute; left: 4px; top: 3px; width: 9px; height: 7px; background: var(--c); border-left: 1.5px solid #fff; transform-origin: left center; animation: cc-gr-ondea 1.4s ease-in-out infinite; }
+@keyframes cc-gr-ondea { 0%, 100% { transform: skewY(0) scaleX(1); } 50% { transform: skewY(-12deg) scaleX(.82); } }
+/* Destello al llegar la producción de la hora */
+.cc-gr-celda.produce { animation: cc-gr-produce 1.1s ease-out; }
+@keyframes cc-gr-produce { 0% { filter: brightness(1); } 30% { filter: brightness(1.9); box-shadow: 0 0 18px var(--cc-oro); } 100% { filter: brightness(1); } }
+/* Choque de poder al atacar: las dos barras chocan y gana una */
+.cc-gr-duelo { position: relative; display: flex; height: 26px; border-radius: 13px; overflow: hidden; margin: .5rem 0 .2rem; background: rgba(255, 255, 255, .06); }
+.cc-gr-duelo i { display: block; height: 100%; }
+.cc-gr-duelo .atk { width: var(--w); background: linear-gradient(90deg, #16a34a, #4ade80); animation: cc-gr-atk .7s cubic-bezier(.2, .9, .3, 1.2) both; }
+.cc-gr-duelo .def { flex: 1; background: linear-gradient(90deg, #f87171, #b91c1c); animation: cc-gr-def .7s cubic-bezier(.2, .9, .3, 1.2) both; }
+.cc-gr-duelo.perdio .atk { background: linear-gradient(90deg, #475569, #94a3b8); }
+.cc-gr-duelo b { position: absolute; top: 50%; transform: translateY(-50%); font-size: .78rem; text-shadow: 0 1px 2px #000; }
+.cc-gr-duelo b:first-of-type { left: .6rem; } .cc-gr-duelo b:last-of-type { right: .6rem; }
+@keyframes cc-gr-atk { from { width: 0; } 70% { width: 52%; } }
+@keyframes cc-gr-def { from { transform: translateX(100%); } }
+/* Esqueleto del mapa con brillo */
+.cc-esqueleto-mapa .cc-esqueleto { display: block; aspect-ratio: 1; border-radius: 8px; background: linear-gradient(100deg, rgba(255, 255, 255, .05) 30%, rgba(255, 255, 255, .14) 50%, rgba(255, 255, 255, .05) 70%) 0 0 / 300% 100%; animation: cc-brillo 1.3s linear infinite; }
+@keyframes cc-brillo { to { background-position: -150% 0; } }
+@media (prefers-reduced-motion: reduce) {
+    .cc-gr-celda.mia::after, .cc-gr-celda.produce, .cc-gr-duelo i, .cc-esqueleto-mapa .cc-esqueleto, .cc-gr-aviso > i { animation: none; }
+}
+
+/* ---------------------------------------------------- Competencias: tanda 1 de mejoras */
+/* Pronóstico */
+.cc-pronostico { display: flex; flex-wrap: wrap; height: auto; margin-top: .35rem; max-width: 22rem; }
+.cc-pronostico i { display: block; height: 6px; width: var(--w); transition: width .4s; }
+.cc-pronostico i.g { background: #22c55e; border-radius: 3px 0 0 3px; }
+.cc-pronostico i.e { background: #94a3b8; }
+.cc-pronostico i.p { background: #ef4444; border-radius: 0 3px 3px 0; }
+.cc-pronostico small { flex-basis: 100%; margin-top: .2rem; }
+/* Tabla de la liga: sube y baja */
+.cc-sube { color: #22c55e; } .cc-baja { color: #ef4444; } .cc-igual { color: rgba(148, 163, 184, .6); font-size: .6rem; }
+.cc-comp-siguiente.rivalidad { border-color: rgba(249, 115, 22, .7); box-shadow: 0 0 0 1px rgba(249, 115, 22, .35), 0 0 22px rgba(249, 115, 22, .2); }
+/* Llave: tu camino en dorado */
+.cc-llave-ronda li:has(.mio) { box-shadow: inset 3px 0 0 var(--cc-oro), 0 0 12px rgba(250, 204, 21, .25); border-color: rgba(250, 204, 21, .6); }
+.cc-llave-ronda li:has(.mio.gana)::after { content: ''; position: absolute; right: -10px; top: 50%; width: 10px; height: 2px; background: var(--cc-oro); }
+.cc-llave-ronda li { position: relative; }
+/* Trofeo girando (campeón de la copa de gamers) */
+.cc-trofeo-3d { position: relative; display: inline-grid; place-items: center; width: 3rem; height: 3rem; perspective: 300px; font-size: 2.2rem; color: var(--cc-oro); }
+.cc-trofeo-3d i { grid-area: 1 / 1; animation: cc-gira 3s linear infinite; filter: drop-shadow(0 0 8px rgba(250, 204, 21, .6)); backface-visibility: hidden; }
+.cc-trofeo-3d i + i { animation-delay: -1.5s; color: #eab308; }
+@keyframes cc-gira { from { transform: rotateY(0); } to { transform: rotateY(360deg); } }
+/* Corona del rey según la racha */
+.cc-corona { display: grid; place-items: center; font-size: 2.4rem; margin: -.2rem auto .3rem; animation: cc-corona 2.4s ease-in-out infinite; }
+.cc-corona.bronce { color: #d97706; } .cc-corona.plata { color: #e2e8f0; } .cc-corona.oro { color: #facc15; filter: drop-shadow(0 0 10px rgba(250, 204, 21, .7)); }
+@keyframes cc-corona { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-4px) rotate(4deg); } }
+@media (prefers-reduced-motion: reduce) { .cc-trofeo-3d i, .cc-corona { animation: none; } .cc-trofeo-3d i + i { display: none; } }
+
+/* ---------------------------------------------------- Gacha: tanda 1 de mejoras (ayudas y visuales) */
+/* Equipo: filtros, favoritos, comparar y vista previa del poder */
+.cc-filtros { display: flex; flex-wrap: wrap; gap: .35rem; margin: .2rem 0 .5rem; }
+.cc-filtro { min-width: 0; flex: 1 1 6.5rem; padding: .3rem .4rem; border-radius: 8px; border: 1px solid rgba(148, 163, 184, .35); background: rgba(15, 23, 42, .6); color: inherit; font: inherit; font-size: .78rem; }
+.cc-orden { flex: 0 0 auto; margin: 0; }
+.cc-orden .cc-pestana { padding: .25rem .5rem; }
+.cc-eq-jugador { position: relative; }
+.cc-eq-jugador .gh-punto { position: absolute; left: 4px; right: auto; top: 3px; width: 9px; height: 9px; border-width: 1.5px; }
+.cc-eq-favorito { color: var(--cc-oro); font-size: .7rem; }
+.cc-mas-poder { display: block; margin-top: 2px; color: #bbf7d0; font-weight: 700; white-space: nowrap; }
+.cc-comparar { width: 100%; border-collapse: collapse; margin: .5rem 0; font-size: .82rem; }
+.cc-comparar th, .cc-comparar td { padding: .25rem .4rem; text-align: center; border-bottom: 1px solid rgba(148, 163, 184, .15); }
+.cc-comparar thead th { font-size: .75rem; color: var(--cc-oro); }
+.cc-comparar td.gana { color: #4ade80; font-weight: 800; }
+/* Bordes animados por rareza en la lista de Equipo (oro, rubí y prisma) */
+.cc-eq-jugador.borde-oro, .cc-eq-jugador.borde-rubi, .cc-eq-jugador.borde-prisma { border: 1.5px solid transparent; background-origin: border-box; background-clip: padding-box, border-box; }
+.cc-eq-jugador.borde-oro { background-image: linear-gradient(rgba(15, 23, 42, .92), rgba(15, 23, 42, .92)), linear-gradient(var(--a, 0deg), #facc15, #78350f, #facc15); animation: cc-borde 4s linear infinite; }
+.cc-eq-jugador.borde-rubi { background-image: linear-gradient(rgba(15, 23, 42, .92), rgba(15, 23, 42, .92)), linear-gradient(var(--a, 0deg), #f43f5e, #7f1d1d, #fb7185); animation: cc-borde 3.5s linear infinite; }
+.cc-eq-jugador.borde-prisma { background-image: linear-gradient(rgba(15, 23, 42, .92), rgba(15, 23, 42, .92)), linear-gradient(var(--a, 0deg), #22d3ee, #a855f7, #f472b6, #facc15, #22d3ee); animation: cc-borde 3s linear infinite; }
+@property --a { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
+@keyframes cc-borde { to { --a: 360deg; } }
+/* Sobres: garantía en el botón e historial */
+.cc-gar-chip { display: inline-flex; gap: .25rem; align-items: center; color: var(--cc-oro); font-weight: 700; }
+.cc-historial-sobres { max-height: 22rem; overflow: auto; }
+.cc-historial-sobres .cc-mini-busto { width: 30px; height: 30px; flex: none; }
+.cc-historial-sobres li.rareza-leyenda { box-shadow: inset 3px 0 0 #facc15; }
+.cc-historial-sobres li.rareza-epico { box-shadow: inset 3px 0 0 #a855f7; }
+/* Historia: barrido desde la lista */
+.gacha-mapa-historia li { display: grid; gap: 2px; justify-items: center; }
+.gacha-barrido { border: 0; border-radius: 6px; padding: 1px 6px; font-size: .65rem; font-weight: 700; color: #a7f3d0; background: rgba(16, 185, 129, .18); cursor: pointer; }
+.gacha-barrido:hover { background: rgba(16, 185, 129, .35); }
+/* Home: resumen del día */
+.gh-resumen { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin: 0 0 .6rem; padding: .45rem .55rem; border-radius: 12px; background: rgba(15, 23, 42, .55); border: 1px solid rgba(148, 163, 184, .2); }
+.gh-resumen[hidden] { display: none; }
+.gh-resumen-titulo { font-size: .72rem; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; color: var(--cc-oro); margin-right: .2rem; }
+.gh-resumen-chip { display: inline-flex; align-items: center; gap: .3rem; padding: .25rem .6rem; border-radius: 999px; border: 1px solid rgba(148, 163, 184, .3); background: rgba(30, 41, 59, .8); color: inherit; font: inherit; font-size: .76rem; cursor: pointer; }
+.gh-resumen-chip.urgente { border-color: rgba(250, 204, 21, .55); box-shadow: 0 0 10px rgba(250, 204, 21, .18); }
+.gh-resumen-chip:hover { filter: brightness(1.2); }
+/* Barra de XP: marca dorada si el siguiente nivel desbloquea algo */
+#gacha-xp { position: relative; }
+#gacha-xp::after { content: ''; position: absolute; right: -2px; top: 50%; width: 8px; height: 8px; border-radius: 50%; transform: translateY(-50%) scale(var(--marca, 0)); background: var(--cc-oro); box-shadow: 0 0 8px var(--cc-oro); transition: transform .3s; }
+/* «¡Nuevo modo desbloqueado!» */
+.ccg-desbloqueo { position: fixed; inset: 0; z-index: 9000; display: grid; place-items: center; background: rgba(2, 6, 23, .7); animation: cc-aparece .3s ease-out; cursor: pointer; }
+.ccg-desbloqueo-caja { max-height: 88vh; overflow: auto; display: grid; gap: .5rem; justify-items: center; padding: 1.4rem 2rem; border-radius: 18px; text-align: center; background: linear-gradient(160deg, #1e1b4b, #312e81); border: 2px solid var(--cc-oro); box-shadow: 0 0 40px rgba(250, 204, 21, .35); animation: cc-desbloqueo .6s cubic-bezier(.2, 1.4, .4, 1) both; }
+.ccg-desbloqueo-caja small { font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; color: var(--cc-oro); }
+.ccg-desbloqueo-caja b { font-size: 1.35rem; }
+@keyframes cc-desbloqueo { from { transform: scale(.4) rotate(-6deg); opacity: 0; } }
+@keyframes cc-aparece { from { opacity: 0; } }
+/* Energía llena */
+#gacha-energia-caja.llena { box-shadow: 0 0 0 1.5px rgba(192, 132, 252, .8), 0 0 14px rgba(192, 132, 252, .45); }
+/* Números flotantes en el resultado */
+.ccg-flota { position: absolute; left: 50%; top: 40%; z-index: 5; pointer-events: none; font-weight: 900; font-size: 1.15rem; color: var(--cc-oro); text-shadow: 0 2px 6px rgba(0, 0, 0, .7); transform: translateX(-50%); animation: cc-flota 2.4s ease-out both; animation-delay: calc(var(--i) * .25s); }
+@keyframes cc-flota { 0% { opacity: 0; transform: translate(-50%, 20px) scale(.6); } 15% { opacity: 1; transform: translate(-50%, 0) scale(1.1); } 100% { opacity: 0; transform: translate(-50%, -90px) scale(1); } }
+#p-gacha-fin .contenido, #p-gacha-fin { position: relative; }
+/* Récords del perfil */
+.cc-records { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: .5rem; }
+.cc-record { display: grid; gap: .1rem; justify-items: center; text-align: center; padding: .6rem .4rem; border-radius: 12px; background: rgba(30, 41, 59, .7); border: 1px solid rgba(250, 204, 21, .3); }
+.cc-record i { color: var(--cc-oro); font-size: 1.2rem; }
+.cc-record b { font-size: 1.25rem; }
+.cc-record small { font-size: .7rem; opacity: .8; }
+.cc-record.vacio { opacity: .5; border-color: rgba(148, 163, 184, .2); }
+/* Arena: el más débil y el equipo del rival */
+.cc-arena-reto.debil { box-shadow: inset 3px 0 0 #22c55e; }
+.cc-arena-equipo { list-style: none; padding: .2rem 0 .5rem 2.5rem; }
+/* Modo compacto */
+.cc-compacto-btn { margin-left: auto; font-size: .72rem; padding: .2rem .55rem; }
+.compacto .cc-fila, .compacto .cc-arena-espacio, .compacto .cc-gr-evento { padding-top: .15rem !important; padding-bottom: .15rem !important; min-height: 0 !important; }
+.compacto .cc-fila small, .compacto .cc-rank-avatar { font-size: .68rem; }
+.compacto .cc-rank-avatar { width: 24px !important; height: 24px !important; }
+.compacto .cc-pronostico { display: none; }
+/* Tema de color del club */
+.cc-tema-club .cc-hero { border-color: color-mix(in srgb, var(--club) 60%, transparent); background-image: linear-gradient(135deg, color-mix(in srgb, var(--club) 28%, transparent), transparent 70%); }
+.cc-tema-club .titulo-top, .cc-tema-club .cc-subtitulo { color: color-mix(in srgb, var(--club) 75%, #fff); }
+.cc-tema-club .btn.primario { background: color-mix(in srgb, var(--club) 70%, #0f172a); }
+@media (prefers-reduced-motion: reduce) {
+    .cc-eq-jugador.borde-oro, .cc-eq-jugador.borde-rubi, .cc-eq-jugador.borde-prisma, .ccg-desbloqueo-caja, .ccg-desbloqueo, .ccg-flota { animation: none; }
+}
+/* Botones de mejora con vista previa del poder: texto corrido y el «+poder» abajo */
+.btn.gacha-accion:has(.cc-mas-poder) { display: block; text-align: center; line-height: 1.25; }

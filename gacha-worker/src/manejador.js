@@ -21,6 +21,13 @@
 //   POST /club/jefe/cobrar      (token) → bono si el club derrotó al jefe de la semana
 //   GET  /club/guerra           (token) → { rival, puntos, puntosRival, semana }
 //   POST /club/guerra           (token) { gano } → máx. 3 al día: { puntos, premio }
+//   Guerra de recursos (guerraRecursos.js; todos los clubes contra todos en un mapa de 100 posiciones):
+//   GET  /guerra-recursos               (token) → vistaGuerra: mapa, tu club, tus estadísticas, pendiente y ranking
+//   POST /guerra-recursos/atacar        (token) { posicion, cual: 'A'|'B' } → { gano, ataque, defensa, vista }
+//   POST /guerra-recursos/cobrar        (token) → { regalo: { id, recursos } | null, vista } (se cobra con /buzon/cobrar)
+//   POST /guerra-recursos/mejorar       (token) { stat } → { vista } (estadísticas que solo cuentan en esta guerra)
+//   POST /guerra-recursos/reforzar      (token) { posicion, cual } → { dejo, vista } (tu equipo entra a una posición de tu club)
+//   POST /guerra-recursos/comprar       (token) { articulo: 'ataque'|'escudo', posicion? } → { vista } (tienda de insignias)
 //   GET  /buzon                 (token) → { regalos: [{ id, recursos, mensaje, creado }] } regalos del administrador sin cobrar
 //   POST /buzon/cobrar          (token) { id } → { id, recursos } (una sola vez; el /sync deja pasar lo cobrado)
 //   El Cron Trigger (index.js → armarResumen) junta 1 vez al día los perfiles públicos que cambiaron.
@@ -35,6 +42,9 @@ import {
     PREMIO_JEFE_DERROTADO, GUERRA, guerraDe, rivalGuerra, premioGuerra, semanaDe,
 } from '../../public/js/juego/gacha/social.js';
 import { desbloqueado, textoCandado } from '../../public/js/juego/gacha/progreso.js';
+import {
+    guerraVigente, conJugador, quitarJugador, atacar, reforzar, comprarGuerra, cobrar, mejorarStatGuerra, vistaGuerra, poderEquipo, liquidar, PREMIO_TEMPORADA, GUERRA_RECURSOS,
+} from '../../public/js/juego/gacha/guerraRecursos.js';
 import { jugadorMvp, mvpActivo, PREFIJO_MVP, probMvpLeyenda, MVP } from '../../public/js/juego/gacha/mvp.js';
 import { sumarRegalos, FRAGMENTOS_REGALO } from '../../public/js/juego/gacha/regalos.js';
 import {
@@ -101,8 +111,52 @@ export const mapaBases = (meta) => new Map(Object.entries(meta?.mapa || {}));
 /** id del MVP → su categoría, para validar el /sync. */
 export const mapaMvps = (eventos) => new Map(eventos.map(e => [`${PREFIJO_MVP}${e.id}`, e.categoria]));
 
+/** Clave de meta donde vive el mapa de la guerra de recursos (guerraRecursos.js). */
+export const CLAVE_GUERRA_RECURSOS = 'guerraRecursos';
+
+/**
+ * Cierre de una temporada de la guerra de recursos: cada miembro de los 3 clubes con más puntos recibe su
+ * premio en el buzón (PREMIO_TEMPORADA). Una sola vez por temporada (meta guerraRecursosCierres).
+ */
+export async function premiarTemporada(repo, cierre, ahora) {
+    const hechos = (await repo.leerMeta('guerraRecursosCierres'))?.temporadas || [];
+    if (hechos.includes(cierre.temporada)) return 0;
+    await repo.guardarMeta('guerraRecursosCierres', { temporadas: [...hechos, cierre.temporada].slice(-60) });
+    let mandados = 0;
+    for (const [i, c] of cierre.clubes.slice(0, PREMIO_TEMPORADA.length).entries()) {
+        if (!(c.puntos > 0)) continue;
+        for (const uid of await repo.miembrosDe(c.id)) {
+            await repo.crearRegalo({ uid, recursos: PREMIO_TEMPORADA[i], mensaje: `Guerra de recursos: ${c.nombre} quedó ${i + 1}.º de la temporada`, creado: ahora });
+            mandados++;
+        }
+    }
+    return mandados;
+}
+
+/**
+ * Lee el mapa de la guerra de recursos, aplica `fn(estado)` y, si pide `guardar`, lo escribe solo si nadie
+ * más lo cambió mientras tanto (versión); si alguien lo cambió, lo vuelve a leer y reintenta. Si la temporada
+ * cambió, guarda la nueva y reparte los premios de la anterior. Regresa lo de `fn` con el estado final.
+ */
+export async function operarGuerra(repo, ahora, fn) {
+    for (let intento = 0; intento < 5; intento++) {
+        const guardado = await repo.leerMeta(CLAVE_GUERRA_RECURSOS);
+        const version = Number.isInteger(guardado?.version) ? guardado.version : null;
+        const { estado, cierre } = guerraVigente(guardado, ahora);
+        const r = fn(estado);
+        if (r.ok === false) return r;
+        if (!r.guardar && !cierre) return { ok: true, ...r };
+        const nuevo = { ...r.estado, version: (version || 0) + 1 };
+        if (await repo.guardarMetaSi(CLAVE_GUERRA_RECURSOS, nuevo, version)) {
+            if (cierre) await premiarTemporada(repo, cierre, ahora);
+            return { ok: true, ...r, estado: nuevo };
+        }
+    }
+    return { ok: false, conflicto: true, motivo: 'Mucha gente atacando a la vez; inténtalo otra vez' };
+}
+
 /** Topes de intentos por hora (tabla intentos). */
-export const LIMITES = { entrarDispositivo: 5, entrarIp: 50, crearIp: 10, sobresHora: 60, clubHora: 120, resumenIp: 300, catalogoIp: 120 };
+export const LIMITES = { entrarDispositivo: 5, entrarIp: 50, crearIp: 10, sobresHora: 60, clubHora: 120, guerraHora: 240, resumenIp: 300, catalogoIp: 120 };
 
 /** Día UTC del servidor (para el sobre gratis). */
 export const diaUtc = (ms) => new Date(ms).toISOString().slice(0, 10);
@@ -366,6 +420,8 @@ export function crearManejador({ repo, secreto, origenes, ahora = () => Date.now
 
                 if (request.method === 'POST' && ruta === '/club/salir') {
                     await repo.salirClub(uid);
+                    // Sus equipos dejan el mapa de la guerra de recursos
+                    await operarGuerra(repo, t, (estado) => ({ ok: true, estado: quitarJugador(estado, uid), guardar: !!estado.jugadores?.[uid] }));
                     const quedan = await repo.miembrosDe(club.id);
                     if (!quedan.length) await repo.borrarClub(club.id);
                     else if (club.lider === uid) await repo.guardarClub({ ...club, lider: quedan[0] });
@@ -418,6 +474,81 @@ export function crearManejador({ repo, secreto, origenes, ahora = () => Date.now
                         await repo.guardarClub({ ...club, datos: { ...club.datos, guerra: nuevo } });
                         return json({ puntos: nuevo.puntos, premio: premioGuerra(gano), quedan: GUERRA.combatesDia - mios - 1 });
                     }
+                }
+                return error(404, 'Ruta no encontrada');
+            }
+
+            // ---------------- Guerra de recursos: el mapa vive en meta('guerraRecursos') con versión (sin pisarse)
+            if (ruta === '/guerra-recursos' || ruta.startsWith('/guerra-recursos/')) {
+                if (await repo.contarIntentos(`guerra:${uid}`, ventana) >= LIMITES.guerraHora) return error(429, 'Demasiadas acciones en la guerra; espera un rato');
+                await repo.sumarIntento(`guerra:${uid}`, ventana);
+                const nivel = fila.datos.nivelCuenta || 1;
+                if (!desbloqueado(nivel, 'guerraRecursos')) return error(403, `${textoCandado('guerraRecursos')} (sube tu progreso a la nube si ya llegaste)`);
+                const idClub = await repo.clubDe(uid);
+                const club = idClub ? await repo.obtenerClub(idClub) : null;
+                // Poder de tus dos equipos: lo calcula el servidor con tu perfil público y el catálogo
+                const perfil = (await repo.perfilesDe([uid]))[0]?.perfil || null;
+                const cat = await catalogoPublico(repo);
+                const medias = new Map([...cat.jugadores, ...cat.mvps].map(j => [j.id, j.media]));
+                const mediaDe = (id) => (medias.has(id) ? medias.get(id) : null);
+                const poderes = Object.fromEntries(GUERRA_RECURSOS.equipos.map(c => [c, perfil ? poderEquipo(perfil, c, mediaDe) : 0]));
+                // Sin catálogo en el Worker (solo pasa en local) se usa el poder que subió el teléfono para el equipo A
+                if (!cat.jugadores.length && perfil) poderes.A = Math.max(0, Math.min(1e9, Number(perfil.poderTotal) || 0));
+                const preparar = (estado) => (club ? conJugador(liquidar(estado, t), uid, club.id, club.nombre) : estado);
+
+                if (request.method === 'GET' && ruta === '/guerra-recursos') {
+                    const r = await operarGuerra(repo, t, (estado) => ({ estado: preparar(estado), guardar: false }));
+                    return json(vistaGuerra(r.estado, uid, t, poderes));
+                }
+                if (request.method !== 'POST') return error(404, 'Ruta no encontrada');
+                if (!club) return error(409, 'Necesitas estar en un club para la guerra de recursos');
+                const cuerpo = await leerCuerpo();
+                if (ruta === '/guerra-recursos/atacar') {
+                    const cual = cuerpo.cual === 'B' ? 'B' : 'A';
+                    const r = await operarGuerra(repo, t, (estado) => {
+                        const a = atacar(preparar(estado), { uid, nombre: perfil?.nombre || fila.datos.nombre, club: club.id, nombreClub: club.nombre, cual, poder: poderes[cual], posicion: Number(cuerpo.posicion), ahora: t });
+                        return a.ok ? { ...a, guardar: true } : a;
+                    });
+                    if (!r.ok) return error(r.conflicto ? 503 : 409, r.motivo);
+                    return json({ gano: r.gano, ataque: r.ataque, defensa: r.defensa, antes: r.antes, primeraZona: r.primeraZona, vista: vistaGuerra(r.estado, uid, t, poderes) });
+                }
+                if (ruta === '/guerra-recursos/reforzar') {
+                    const cual = cuerpo.cual === 'B' ? 'B' : 'A';
+                    const r = await operarGuerra(repo, t, (estado) => {
+                        const a = reforzar(preparar(estado), { uid, nombre: perfil?.nombre || fila.datos.nombre, club: club.id, nombreClub: club.nombre, cual, poder: poderes[cual], posicion: Number(cuerpo.posicion), ahora: t });
+                        return a.ok ? { ...a, guardar: true } : a;
+                    });
+                    if (!r.ok) return error(r.conflicto ? 503 : 409, r.motivo);
+                    return json({ dejo: r.dejo, vista: vistaGuerra(r.estado, uid, t, poderes) });
+                }
+                if (ruta === '/guerra-recursos/comprar') {
+                    const r = await operarGuerra(repo, t, (estado) => {
+                        const a = comprarGuerra(preparar(estado), uid, String(cuerpo.articulo || ''), { posicion: Number(cuerpo.posicion) || 0, ahora: t });
+                        return a.ok ? { ...a, guardar: true } : a;
+                    });
+                    if (!r.ok) return error(r.conflicto ? 503 : 409, r.motivo);
+                    return json({ vista: vistaGuerra(r.estado, uid, t, poderes) });
+                }
+                if (ruta === '/guerra-recursos/cobrar') {
+                    const r = await operarGuerra(repo, t, (estado) => {
+                        const c = cobrar(preparar(estado), uid, t);
+                        return { ok: true, ...c, guardar: Object.keys(c.recursos).length > 0 };
+                    });
+                    if (!r.ok) return error(503, r.motivo);
+                    let regalo = null;
+                    if (Object.keys(r.recursos).length) {
+                        const id = await repo.crearRegalo({ uid, recursos: r.recursos, mensaje: `Guerra de recursos: producción de ${club.nombre}`.slice(0, 140), creado: t });
+                        regalo = { id, recursos: r.recursos };
+                    }
+                    return json({ regalo, vista: vistaGuerra(r.estado, uid, t, poderes) });
+                }
+                if (ruta === '/guerra-recursos/mejorar') {
+                    const r = await operarGuerra(repo, t, (estado) => {
+                        const m = mejorarStatGuerra(preparar(estado), uid, String(cuerpo.stat || ''));
+                        return m.ok ? { ...m, guardar: true } : m;
+                    });
+                    if (!r.ok) return error(r.conflicto ? 503 : 409, r.motivo);
+                    return json({ vista: vistaGuerra(r.estado, uid, t, poderes) });
                 }
                 return error(404, 'Ruta no encontrada');
             }

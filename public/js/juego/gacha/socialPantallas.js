@@ -13,6 +13,9 @@ import { mensajeError } from './servidor.js';
 import { ordenarConPortero, mediaEquipo } from '../estadisticas.js';
 import { bustoPorDefecto, bustoJugador } from './avatar.js';
 import { esqueletoFilas } from './visual.js';
+import { pronostico } from './competencias.js';
+import { autoAcomodar, actualizarRecords } from './ayudas.js';
+import { colorClub } from './guerraRecursosPantallas.js';
 
 const ORDEN_CAT = ['C', 'B', 'A', 'S', 'SR', 'SSR', 'UR', 'SP'];
 
@@ -30,6 +33,17 @@ export function crearSocial(c) {
     let estadoClub = { cargando: false, error: '', guerra: null };
     let amigoVisto = null;
     let dobleElegidos = null;
+    let arenaVer = null;        // Arena: puesto cuyo equipo se está viendo
+    let dueloJugador = null;    // Duelo: tu jugador elegido (luego se elige rival entre 3)
+
+    /** Poder aproximado de un equipo ya listo (la media al cuadrado, como poderJugador) para el pronóstico. */
+    const poderAprox = (jugadores) => Math.max(1, mediaEquipo(jugadores) ** 2 * jugadores.length);
+    const barraPronostico = (mios, suyos) => {
+        const p = pronostico(poderAprox(mios), poderAprox(suyos));
+        return `<span class="cc-pronostico" aria-label="Pronóstico: ganas ${p.gana} %"><i class="g" style="--w:${p.gana}%"></i><i class="e" style="--w:${p.empata}%"></i><i class="p" style="--w:${p.pierde}%"></i><small><b>${p.gana} %</b> ganas · ${p.pierde} % pierdes</small></span>`;
+    };
+    /** «12' Fulano · 40' (rival) Zutano». */
+    const resumenGoles = (r) => (r.goleadores?.length ? ` Goles: ${r.goleadores.map(g => `${g.minuto}' ${g.eq === 0 ? '' : '(rival) '}${g.nombre}`).join(' · ')}.` : '');
 
     // ------------------------------------------------------------ Equipos de otros usuarios
 
@@ -95,10 +109,16 @@ export function crearSocial(c) {
         const retables = retablesArena(a.puesto);
         const reinicio = diasParaReinicio(dia);
         const nombreDe = (uid, k) => (uid === usr.uid ? (usr.nombre || 'Tú') : esBotArena(uid) ? nombreBotArena(Number(uid.slice(4))) : sesion.perfiles[uid]?.nombre || nombreBotArena(k));
+        const mios = c.equipoPartido().slice(0, ARENA.formato);
+        const rivalArena = (k) => rivalDe(ocupanteArena(a.orden[k - 1], k, a.semana), 'alineacion', ARENA.formato);
+        // El más débil a tu alcance (menor media de equipo)
+        const debil = retables.length ? [...retables].sort((x, y) => rivalArena(x).media - rivalArena(y).media)[0] : null;
         const filaReto = (k) => {
-            const p = ocupanteArena(a.orden[k - 1], k, a.semana);
-            return `<li class="cc-fila cc-rank-fila"><b class="cc-rank-lugar">${k}</b><span class="cc-rank-avatar">${bustoPorDefecto(p.uid || 'x')}</span><span class="cc-fila-texto"><b>${esc(p.nombre || 'Sin nombre')}</b><small>${p.bot ? 'Rival de práctica' : `Nivel ${p.nivelCuenta || 1}`} · sube ${a.puesto - k} ${a.puesto - k === 1 ? 'lugar' : 'lugares'}</small></span>
-            ${boton('arena-jugar', '<i class="fa-solid fa-forward-fast"></i> Simular', quedan <= 0 ? 'Vuelve mañana' : arenaSimulando ? 'Simulando…' : '', `data-id="${k}"`)}</li>`;
+            const p = ocupanteArena(a.orden[k - 1], k, a.semana), rv = rivalArena(k);
+            return `<li class="cc-fila cc-rank-fila cc-arena-reto ${k === debil ? 'debil' : ''}"><b class="cc-rank-lugar">${k}</b><span class="cc-rank-avatar">${bustoPorDefecto(p.uid || 'x')}</span><span class="cc-fila-texto"><b>${esc(p.nombre || 'Sin nombre')}${k === debil ? ' <span class="cc-etiqueta oferta">El más débil</span>' : ''}</b><small>${p.bot ? 'Rival de práctica' : `Nivel ${p.nivelCuenta || 1}`} · sube ${a.puesto - k} ${a.puesto - k === 1 ? 'lugar' : 'lugares'} · media ${Math.round(rv.media)}</small>${barraPronostico(mios, rv.jugadores)}</span>
+            <button class="btn chico" data-accion="arena-ver" data-id="${k}" aria-pressed="${arenaVer === k}"><i class="fa-solid fa-eye"></i> Equipo</button>
+            ${boton('arena-jugar', '<i class="fa-solid fa-forward-fast"></i> Simular', quedan <= 0 ? 'Vuelve mañana' : arenaSimulando ? 'Simulando…' : '', `data-id="${k}"`)}</li>
+            ${arenaVer === k ? `<li class="cc-arena-equipo"><ul class="cc-lista cc-lista-2">${rv.jugadores.map((j, i) => `<li class="cc-fila"><span class="cc-fila-texto"><b>${i === 0 ? '<i class="fa-solid fa-hand"></i> ' : ''}${esc(j.nombre)}</b><small>Media ${Math.round(j.media || 0)} · TIR ${Math.round(j.tiro || 0)} · DEF ${Math.round(j.defensa || 0)} · POR ${Math.round(j.porteria || 0)}</small></span></li>`).join('')}</ul></li>` : ''}`;
         };
         const espacios = a.orden.map((uid, i) => {
             const k = i + 1, yo = uid === usr.uid;
@@ -106,8 +126,9 @@ export function crearSocial(c) {
         }).join('');
         const html = `${hero({ icono: 'fa-ranking-star', titulo: `Puesto ${a.puesto}`, sub: `Arena semanal · mejor puesto ${a.mejor > ARENA.puestos ? '—' : a.mejor} · se reinicia en ${reinicio} ${reinicio === 1 ? 'día' : 'días'}`, tono: 'azul', dato: `${quedan}/${ARENA.combatesDia}`, datoSub: 'combates hoy' })}
           <p class="nota">Tabla de <b>${ARENA.puestos} puestos</b>: empiezas cada semana en el ${ARENA.inicio} y solo puedes retar hasta <b>${ARENA.alcance} lugares arriba</b> de ti. Los partidos son de 4 contra 4 y <b>se simulan solos</b>. Si ganas, cambias de puesto con tu rival. Ganar: ${ARENA.puntosGana} puntos de arena; perder: ${ARENA.puntosPierde}. Hoy te quedan <b>${quedan}</b> de ${ARENA.combatesDia}.</p>
+          ${debil && quedan > 0 ? boton('arena-jugar', `<i class="fa-solid fa-feather"></i> Retar al más débil a tu alcance (puesto ${debil})`, arenaSimulando ? 'Simulando…' : '', `data-id="${debil}"`, 'ok') : ''}
           ${retables.length ? `<h3 class="cc-subtitulo">Puedes retar</h3><ul class="cc-lista">${[...retables].reverse().map(filaReto).join('')}</ul>` : '<p class="nota"><i class="fa-solid fa-crown"></i> ¡Eres el número 1! Defiende tu lugar hasta el lunes.</p>'}
-          <h3 class="cc-subtitulo">Los ${ARENA.puestos} puestos</h3>
+          <h3 class="cc-subtitulo">Los ${ARENA.puestos} puestos ${secciones.botonCompacto()}</h3>
           <ol class="cc-arena-tabla">${espacios}</ol>
           <button class="btn" data-accion="tienda" data-id="arena"><i class="fa-solid fa-store"></i> Tienda de arena</button>`;
         return { titulo: 'Arena', html };
@@ -139,9 +160,9 @@ export function crearSocial(c) {
                 const res = resultadoArena(estado, objetivo, gano, dia);
                 if (!res) return;
                 const g = ganar(actual, { puntosArena: res.puntosArena });
-                await sesion.guardarLocal({ ...g.usuario, progreso: { ...g.usuario.progreso, arena: res.arena } }, { evento: true });
+                await sesion.guardarLocal({ ...g.usuario, progreso: { ...g.usuario.progreso, arena: res.arena, records: actualizarRecords(g.usuario.progreso.records, { arenaPuesto: res.puesto }).records } }, { evento: true });
                 c.finUnico(gano ? '¡Victoria en la arena!' : 'Derrota en la arena',
-                    `${gf}–${gc} contra ${rival.nombre}. ${gano ? `Subes del puesto ${res.antes} al ${res.puesto}; ${rival.nombre} baja al ${res.antes}.` : `Sigues en el puesto ${res.puesto}.`} +${res.puntosArena} puntos de arena.`, gano, 'arena');
+                    `${gf}–${gc} contra ${rival.nombre}.${resumenGoles(r)} ${gano ? `Subes del puesto ${res.antes} al ${res.puesto}; ${rival.nombre} baja al ${res.antes}.` : `Sigues en el puesto ${res.puesto}.`} +${res.puntosArena} puntos de arena.`, gano, 'arena');
             });
         } finally {
             arenaSimulando = false;
@@ -201,7 +222,7 @@ export function crearSocial(c) {
         const html = `<div class="cc-pestanas">
             ${pestana('poder', 'fa-bolt', 'Poder del equipo')}
             ${pestana('jugadores', 'fa-fire', 'Jugadores más poderosos')}
-            ${desbloqueado(usr.nivelCuenta, 'arena') ? pestana('arena', 'fa-ranking-star', 'Puesto en la arena') : ''}</div>
+            ${desbloqueado(usr.nivelCuenta, 'arena') ? pestana('arena', 'fa-ranking-star', 'Puesto en la arena') : ''}${secciones.botonCompacto()}</div>
           <div class="cc-rank-cabeza">
             <div class="cc-podio">${podio}</div>
             <div class="cc-panel cc-rank-tu">
@@ -295,10 +316,14 @@ export function crearSocial(c) {
           <h3 class="titulo-top">Miembros (${cl.miembros.length}/${CLUB.maxMiembros})</h3>
           <ul class="cc-lista cc-lista-2">${cl.miembros.map(m => `<li class="cc-fila ${m.uid === usr.uid ? 'mio' : ''}"><span class="cc-rank-avatar">${bustoPorDefecto(m.uid || 'x')}</span><span class="cc-fila-texto"><b>${m.uid === cl.lider ? '<i class="fa-solid fa-crown"></i> ' : ''}${esc(m.perfil?.nombre || (m.uid === usr.uid ? usr.nombre || 'Tú' : 'Sin subir todavía'))}</b><small>${m.perfil ? `Nivel ${m.perfil.nivelCuenta} · poder ${fmt(m.perfil.poderTotal || 0)}` : ''}</small></span></li>`).join('')}</ul>
           <h3 class="titulo-top">Jefe de club</h3>${jefeHtml}
+          <h3 class="titulo-top">Guerra de recursos</h3>
+          <p class="nota">Todos los clubes contra todos por 100 posiciones que producen diamantes, monedas y más cada hora para todo el club.</p>
+          ${desbloqueado(usr.nivelCuenta, 'guerraRecursos') ? '<button class="btn primario" data-accion="abrir-guerra-recursos"><i class="fa-solid fa-chess-board"></i> Ir a la guerra de recursos</button>' : candado(textoCandado('guerraRecursos'))}
           <h3 class="titulo-top">Guerra de clubes</h3>${guerraHtml}
           <h3 class="titulo-top">Tienda</h3><button class="btn" data-accion="tienda" data-id="club"><i class="fa-solid fa-store"></i> Tienda de club</button>
           <button class="btn fantasma" data-accion="club-salir"><i class="fa-solid fa-right-from-bracket"></i> Salir del club</button>`;
-        return { titulo: 'Club', html };
+        // Tema del club: su color (el mismo del mapa de la guerra) tiñe la sección
+        return { titulo: 'Club', html: `<div class="cc-tema-club" style="--club:${colorClub(cl.id)}">${html}</div>` };
     }
 
     /** Equipo del jefe de la semana: los mejores del catálogo, en una categoría arriba de la tuya. */
@@ -347,6 +372,7 @@ export function crearSocial(c) {
           ${b.length === POR_EQUIPO ? `<ol class="cc-lista cc-lista-2">${b.map(id => filaJugador(id, usr.jugadores[id])).join('')}</ol>`
             : `<p class="nota">${banca.length >= POR_EQUIPO ? 'Todavía no lo armas.' : `Necesitas 12 jugadores (tienes ${Object.keys(usr.jugadores).length}): recluta con fragmentos.`}</p>`}
           ${boton('doble-armar', '<i class="fa-solid fa-people-arrows"></i> Armar equipo B', banca.length >= POR_EQUIPO ? '' : 'Te faltan jugadores en la banca')}
+          ${boton('doble-auto', '<i class="fa-solid fa-wand-magic-sparkles"></i> Armar automático con los mejores de la banca', banca.length >= POR_EQUIPO ? '' : 'Te faltan jugadores en la banca', '', 'ok')}
           ${boton('doble-jugar', '<i class="fa-solid fa-futbol"></i> Jugar partido doble', b.length === POR_EQUIPO ? '' : 'Arma tu equipo B primero')}`;
         return { titulo: 'Partido doble', html };
     }
@@ -408,20 +434,40 @@ export function crearSocial(c) {
         if (!desbloqueado(usr.nivelCuenta, 'duelo')) return { titulo: 'Duelo 1 vs 1', html: candado(textoCandado('duelo')) };
         const n = duelosHoy(usr, hoy());
         const mios = Object.keys(usr.jugadores).sort((a, b) => base(b).media - base(a).media);
-        const html = `${hero({ icono: 'fa-person-running', titulo: 'Duelo 1 vs 1', sub: 'Tanda de penales mano a mano', tono: 'accion', dato: `${n}/${DUELO.porDia}`, datoSub: 'hoy' })}
-          <p class="nota">Tu jugador tira y también ataja contra el de un rival. Ganar da XP y monedas como un partido. Elige a tu jugador:</p>
-          <ul class="cc-lista cc-lista-2">${mios.map(id => filaJugador(id, usr.jugadores[id], boton('duelo-jugar', '<i class="fa-solid fa-futbol"></i> Duelo', n >= DUELO.porDia ? 'Vuelve mañana' : '', `data-id="${esc(id)}"`))).join('')}</ul>`;
+        const hero0 = hero({ icono: 'fa-person-running', titulo: 'Duelo 1 vs 1', sub: 'Tanda de penales mano a mano', tono: 'accion', dato: `${n}/${DUELO.porDia}`, datoSub: 'hoy' });
+        if (dueloJugador && usr.jugadores[dueloJugador]) {
+            // Paso 2: elige rival entre 3 propuestos (uno más débil, uno parejo y uno más fuerte)
+            const rivales = rivalesDuelo(dueloJugador), yo = c.equipoPartido([dueloJugador])[0];
+            const nivel = ['Más débil', 'Parejo', 'Más fuerte'];
+            return { titulo: 'Duelo 1 vs 1', html: `${hero0}
+              <p class="nota">Tu jugador: <b>${esc(base(dueloJugador).nombre)}</b> (tiro ${Math.round(yo.tiro)}, portería ${Math.round(yo.porteria)}). Elige a tu rival:</p>
+              <ul class="cc-lista">${rivales.map((x, i) => `<li class="cc-fila"><span class="cc-fila-busto">${bustoJugador(x.base)}</span><span class="cc-fila-texto"><b>${esc(x.base.nombre)} <span class="cc-etiqueta ${i === 0 ? 'oferta' : i === 2 ? 'especial' : ''}">${nivel[i]}</span></b><small>Tiro ${Math.round(x.jugador.tiro)} · portería ${Math.round(x.jugador.porteria)} · media ${Math.round(x.base.media)}</small></span>
+                ${boton('duelo-rival', '<i class="fa-solid fa-futbol"></i> Retar', n >= DUELO.porDia ? 'Vuelve mañana' : '', `data-id="${esc(x.base.id)}"`)}</li>`).join('')}</ul>
+              <button class="btn" data-accion="duelo-cambiar"><i class="fa-solid fa-arrow-left"></i> Elegir otro jugador</button>` };
+        }
+        const html = `${hero0}
+          <p class="nota">Tu jugador tira y también ataja contra el de un rival. Ganar da XP y monedas como un partido. Elige a tu jugador y luego a tu rival entre 3:</p>
+          <ul class="cc-lista cc-lista-2">${mios.map(id => filaJugador(id, usr.jugadores[id], boton('duelo-elegir', '<i class="fa-solid fa-futbol"></i> Elegir', n >= DUELO.porDia ? 'Vuelve mañana' : '', `data-id="${esc(id)}"`))).join('')}</ul>`;
         return { titulo: 'Duelo 1 vs 1', html };
     }
 
-    function jugarDuelo(id) {
+    /** 3 rivales para el duelo (los mismos durante el día): uno de media más baja, uno parecido y uno más alto. */
+    function rivalesDuelo(id) {
+        const usr = u(), j = usr.jugadores[id], m = base(id).media;
+        const r = azarTexto(`duelo-${hoy()}-${usr.uid}-${id}-${duelosHoy(usr, hoy())}`);
+        const cat = [...sesion.catalogo].filter(x => x.id !== id);
+        const franja = (desde, hasta) => { const l = cat.filter(x => x.media - m >= desde && x.media - m < hasta); return l.length ? l[Math.floor(r() * l.length)] : null; };
+        const cerca = [...cat].sort((a, b) => Math.abs(a.media - m) - Math.abs(b.media - m));
+        const elegidos = [franja(-12, -3) || cerca[2] || base(id), franja(-3, 3) || cerca[0] || base(id), franja(3, 12) || cerca[1] || base(id)];
+        return elegidos.map(b => ({ base: b, jugador: jugadorParaPartido(b, { ...nuevoJugador(), categoria: j.categoria, nivel: j.nivel }, c.mediaDe, { nivelCuenta: usr.nivelCuenta }) }));
+    }
+
+    function jugarDuelo(id, rivalId) {
         sonar('boton');
-        const usr = u(), j = usr.jugadores[id];
         const yo = c.equipoPartido([id])[0];
-        // Rival: un jugador de media parecida, con tu categoría y nivel
-        const cat = [...sesion.catalogo].filter(x => x.id !== id).sort((a, b) => Math.abs(a.media - base(id).media) - Math.abs(b.media - base(id).media)).slice(0, 15);
-        const otro = cat[Math.floor(Math.random() * cat.length)] || base(id);
-        const rivalJugador = jugadorParaPartido(otro, { ...nuevoJugador(), categoria: j.categoria, nivel: j.nivel }, c.mediaDe, { nivelCuenta: usr.nivelCuenta });
+        const elegido = rivalesDuelo(id).find(x => x.base.id === rivalId) || rivalesDuelo(id)[1];
+        const otro = elegido.base, rivalJugador = elegido.jugador;
+        dueloJugador = null;
         c.duelo({
             jugador: yo, rival: { nombre: otro.nombre, jugador: rivalJugador }, titulo: 'Duelo 1 vs 1',
             alTerminar: async ({ campeon: gano, abandono }) => {
@@ -489,6 +535,7 @@ export function crearSocial(c) {
             return true;
         }
         if (a === 'guerra-jugar') { await jugarGuerra(); return true; }
+        if (a === 'abrir-guerra-recursos') { sonar('boton'); secciones.abrir('guerraRecursos'); return true; }
         if (a === 'doble-armar') { dobleElegidos = [...(u().alineacionB || [])].filter(x => u().jugadores[x] && !u().alineacion.includes(x)); sonar('boton'); secciones.pintar(); return true; }
         if (a === 'doble-elegir') {
             const i = dobleElegidos.indexOf(id);
@@ -503,7 +550,19 @@ export function crearSocial(c) {
             return true;
         }
         if (a === 'doble-jugar') { jugarDoble(); return true; }
-        if (a === 'duelo-jugar') { jugarDuelo(id); return true; }
+        if (a === 'duelo-elegir') { dueloJugador = id; sonar('boton'); secciones.pintar(); return true; }
+        if (a === 'duelo-cambiar') { dueloJugador = null; sonar('boton'); secciones.pintar(); return true; }
+        if (a === 'duelo-rival') { if (dueloJugador) jugarDuelo(dueloJugador, id); return true; }
+        if (a === 'arena-ver') { arenaVer = arenaVer === Number(id) ? null : Number(id); sonar('boton'); secciones.pintar(); return true; }
+        if (a === 'doble-auto') {
+            const usr = u();
+            const banca = Object.keys(usr.jugadores).filter(x => !usr.alineacion.includes(x)).sort((x, y) => poderJugador(base(y).media, usr.jugadores[y]) - poderJugador(base(x).media, usr.jugadores[x])).slice(0, POR_EQUIPO);
+            if (banca.length < POR_EQUIPO) return true;
+            const al = autoAcomodar(banca, (x) => ({ porteria: base(x).porteria || 0, poder: poderJugador(base(x).media, usr.jugadores[x]) }));
+            dobleElegidos = null;
+            await secciones.guardar({ ...usr, alineacionB: al }, { texto: `<i class="fa-solid fa-wand-magic-sparkles"></i> Equipo B armado · portero ${esc(base(al[0]).nombre)}` });
+            return true;
+        }
         return false;
     }
 

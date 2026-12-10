@@ -77,7 +77,8 @@ export function crearHistoria(c) {
             const n = (cap - 1) * HISTORIA.porCapitulo + k + 1, h = nivelHistoria(n);
             const abierto = nivelAbierto(usr, n), ganado = n <= ganados;
             return `<li><button class="gacha-nivel-historia ${h.jefe ? 'jefe' : ''} ${ganado ? 'ganado' : abierto ? 'siguiente' : 'cerrado'}" data-accion="historia-ver" data-id="${n}" ${abierto ? '' : 'disabled'}>
-              <b>${abierto ? n : '<i class="fa-solid fa-lock"></i>'}</b>${h.jefe ? '<i class="fa-solid fa-skull corona"></i>' : ''}${ganado ? estrellas(estrellasNivel(usr, n)) : ''}</button></li>`;
+              <b>${abierto ? n : '<i class="fa-solid fa-lock"></i>'}</b>${h.jefe ? '<i class="fa-solid fa-skull corona"></i>' : ''}${ganado ? estrellas(estrellasNivel(usr, n)) : ''}</button>
+              ${ganado ? `<button class="gacha-barrido" data-accion="historia-simular" data-id="${n}" data-veces="${SIMULAR_VECES[0]}" title="Simular el nivel ${n} ×${SIMULAR_VECES[0]} (${SIMULAR_VECES[0] * ENERGIA_JUEGO.costo.historia} de energía)" aria-label="Simular el nivel ${n} ${SIMULAR_VECES[0]} veces"><i class="fa-solid fa-forward-fast"></i>×${SIMULAR_VECES[0]}</button>` : ''}</li>`;
         }).join('');
         const h = nivelHistoria(sel);
         const mio = poderMio();
@@ -89,6 +90,7 @@ export function crearHistoria(c) {
             chips: `<span class="cc-hero-avance"><i class="cc-progreso premio" style="--v:${Math.round(Math.min(HISTORIA.porCapitulo, Math.max(0, ganados - (cap - 1) * HISTORIA.porCapitulo)) / HISTORIA.porCapitulo * 100)}%"></i><small>${Math.min(HISTORIA.porCapitulo, Math.max(0, ganados - (cap - 1) * HISTORIA.porCapitulo))}/${HISTORIA.porCapitulo} niveles</small></span>` })}
           <div class="gacha-caps">${capitulos}</div>
           <ol class="gacha-mapa-historia">${niveles}</ol>
+          ${ganados ? `<p class="nota gacha-barrido-nota"><i class="fa-solid fa-forward-fast"></i> Toca ×${SIMULAR_VECES[0]} debajo de un nivel ganado para simularlo sin abrirlo. ${boton('historia-simular', `Barrer el nivel ${ganados} ×${SIMULAR_VECES[1]} · <i class="fa-solid fa-bolt"></i> ${SIMULAR_VECES[1] * ENERGIA_JUEGO.costo.historia}`, '', `data-id="${ganados}" data-veces="${SIMULAR_VECES[1]}"`, 'ok')}</p>` : ''}
           <div class="gacha-historia-rival ${h.jefe ? 'jefe' : ''}">
             <p><b>Nivel ${h.n}${h.jefe ? ' · ¡Jefe!' : ''}</b> — ${esc(h.rival)}</p>
             <p class="gacha-historia-poder ${claseVentaja(mio, h.poder)}"><i class="fa-solid fa-bolt"></i> Poder del rival <b>${fmt(h.poder)}</b> · el tuyo <b>${fmt(mio)}</b><small>${textoVentaja(mio, h.poder)}</small></p>

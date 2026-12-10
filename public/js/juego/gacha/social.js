@@ -6,6 +6,7 @@
 //   - Clubes (20), jefe de club (24) y guerra de clubes (32), con datos en el Worker.
 //   - Partido doble de 12 (28) y duelo 1 vs 1 (3).
 import { desbloqueado } from './progreso.js';
+import { TOPE_PUNTOS_COMPETENCIAS } from './competencias.js';
 
 const DIA = 24 * 60 * 60 * 1000;
 /** Día UTC AAAA-MM-DD (el resumen se arma en hora UTC). */
@@ -278,7 +279,8 @@ export const duelosHoy = (u, dia) => (u.progreso?.duelo?.dia === dia ? u.progres
 
 /** Lo más que se puede ganar por día de cada moneda de fase 5. */
 export const TOPES_SOCIALES = {
-    puntosArena: ARENA.combatesDia * ARENA.puntosGana,
+    // Arena más las competencias simuladas (liga, copa de gamers y rey de la cancha: competencias.js)
+    puntosArena: ARENA.combatesDia * ARENA.puntosGana + TOPE_PUNTOS_COMPETENCIAS,
     monedasClub: 40 + 10 * 15 + PREMIO_JEFE_DERROTADO.monedasClub,
     tokensGuerra: GUERRA.combatesDia * GUERRA.tokensGana,
 };

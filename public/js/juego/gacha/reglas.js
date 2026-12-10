@@ -202,6 +202,8 @@ export function nuevoUsuario(uid, llave, ahora) {
 
 /** Regalo de cada día: el primer ingreso después de las 12:00 a. m. (regalos.js → cobrarRegaloDiario). */
 export const REGALO_DIARIO = { monedas: 10000, diamantes: 3000 };
+/** Racha de ingreso: al 7.º día seguido con regalo diario llega un premio mayor (y la racha vuelve a empezar). */
+export const RACHA_INGRESO = { dias: 7, premio: { monedas: 20000, diamantes: 2000 } };
 
 /** Lo del día: misiones y lo ganado hoy (para no pasar los topes que revisa el Worker). */
 export const nuevoDiario = (ahora, nivelCuenta) => ({ fecha: diaDe(ahora), misiones: {}, cobradas: {}, monedas: 0, diamantes: 0, nivelInicio: nivelCuenta });
@@ -391,7 +393,11 @@ export function validarSync(previo, nuevo, { ahora, referencia, sobres = null, c
     const diariosAntes = entero(previo.progreso?.regalosDiarios), diarios = nuevo.progreso?.regalosDiarios ?? 0;
     if (!esEntero(diarios) || diarios < diariosAntes) return mal('Los regalos diarios no pueden bajar');
     if (diarios - diariosAntes > dias) return mal('Demasiados regalos diarios');
-    const deDiario = (k) => (diarios - diariosAntes) * (REGALO_DIARIO[k] || 0);
+    // Racha de ingreso: cada premio de racha pide 7 regalos diarios, así que nunca hay más rachas que regalos ÷ 7
+    const rachasAntes = entero(previo.progreso?.rachasIngreso), rachas = nuevo.progreso?.rachasIngreso ?? 0;
+    if (!esEntero(rachas) || rachas < rachasAntes) return mal('Las rachas de ingreso no pueden bajar');
+    if (rachas * RACHA_INGRESO.dias > diarios) return mal('Demasiadas rachas de ingreso');
+    const deDiario = (k) => (diarios - diariosAntes) * (REGALO_DIARIO[k] || 0) + (rachas - rachasAntes) * (RACHA_INGRESO.premio[k] || 0);
     if (rec.monedas - entero(previo.recursos?.monedas) - regalo.monedas - deAdmin('monedas') - deDiario('monedas') > LIMITES_DIA.monedas * dias) return mal('Demasiadas monedas ganadas');
     // Diamantes: lo ganado (lo que subió + lo que se gastó en sobres del Worker) no pasa del tope por día
     const gastado = entero(nuevo.gacha?.gastado), gastadoAntes = entero(previo.gacha?.gastado);

@@ -21,7 +21,7 @@ export const DESBLOQUEOS = {
     // Fase 4 (economía)
     diamantes: 2, sobres: 2, misiones: 2, equipo: 8, torre: 12, eventos: 14, almas: 18, arma: 20, artefactos: 25, despertarArma: 30,
     // Fase 5 (con otros usuarios)
-    duelo: 3, ranking: 5, ayuda: 9, arena: 15, club: 20, jefeClub: 24, partidoDoble: 28, guerra: 32,
+    duelo: 3, ranking: 5, ayuda: 9, arena: 15, liga: 16, copaGamers: 17, rey: 19, club: 20, guerraRecursos: 21, jefeClub: 24, partidoDoble: 28, guerra: 32,
 };
 export const nivelPara = (clave) => DESBLOQUEOS[clave] || 1;
 export const desbloqueado = (nivelCuenta, clave) => (nivelCuenta || 1) >= nivelPara(clave);

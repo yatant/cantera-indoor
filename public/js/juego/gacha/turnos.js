@@ -78,7 +78,7 @@ export function crearPartidoTurnos({ mios, rivales, formacion = '2-1-2', semilla
     const p = {
         turnos: true, rnd, nivelCuenta, nivelIa: limitar(nivel, 1, 5), posesionesPorEquipo: posesiones, ventaja: [...ventaja],
         equipos: [armar(mios, 0), armar(rivales, 1)],
-        goles: [0, 0], golesPor: {}, posesiones: [0, 0], extra: 0, tirosPuerta: [0, 0],
+        goles: [0, 0], golesPor: {}, goleadores: [], posesiones: [0, 0], extra: 0, tirosPuerta: [0, 0],
         energia: [limitar(energiaInicial, 0, ENERGIA.maxima), ENERGIA.inicial],
         usadas: [0, 0], lesiones: [], puntos: nuevoMarcadorPuntos(), eventos: [],
         eq: 0, portador: 0, pases: 0, combo: 0, ultimoPase: null, bono: null,
@@ -256,6 +256,9 @@ function tiro(p, j, bono) {
     }
     p.goles[eq]++;
     if (eq === 0 && j.id) p.golesPor[j.id] = (p.golesPor[j.id] || 0) + 1;
+    // Para el resumen del partido simulado: minuto aproximado según las posesiones ya jugadas
+    const jugadas = p.posesiones[0] + p.posesiones[1], total = Math.max(1, p.posesionesPorEquipo * 2);
+    p.goleadores.push({ eq, nombre: j.nombre, minuto: Math.max(1, Math.min(90 + p.extra, Math.round(1 + (89 * jugadas) / total))) });
     puntos(p, eq, 'gol');
     if (p.ultimoPase !== null && p.ultimoPase !== j.i) puntos(p, eq, 'asistencia');
     puntos(p, otro, 'golRecibido');
@@ -351,7 +354,7 @@ export function simular(p, maxPasos = 2000) {
 /** Lo que necesita el resultado del torneo (juego.js → cerrarPartido) para dar premios y puntos. */
 export function resultadoTurnos(p) {
     return {
-        turnos: true, goles: [...p.goles], golesPor: { ...p.golesPor }, puntos: p.puntos,
+        turnos: true, goles: [...p.goles], golesPor: { ...p.golesPor }, goleadores: [...(p.goleadores || [])], puntos: p.puntos,
         resultado: { empate: false, ganador: p.ganador },
         gacha: { usadas: [...p.usadas], lesiones: [...p.lesiones] },
     };

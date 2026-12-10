@@ -49,6 +49,13 @@ export function crearServidor(base) {
         cobrarJefe: (token) => pedir('POST', '/club/jefe/cobrar', {}, token),
         guerra: (token) => pedir('GET', '/club/guerra', null, token),
         combateGuerra: (token, gano) => pedir('POST', '/club/guerra', { gano }, token),
+        // Guerra de recursos (guerraRecursos.js): todos los clubes contra todos en un mapa de 100 posiciones
+        guerraRecursos: (token) => pedir('GET', '/guerra-recursos', null, token),
+        atacarPosicion: (token, posicion, cual) => pedir('POST', '/guerra-recursos/atacar', { posicion, cual }, token),
+        cobrarGuerraRecursos: (token) => pedir('POST', '/guerra-recursos/cobrar', {}, token),
+        mejorarStatGuerra: (token, stat) => pedir('POST', '/guerra-recursos/mejorar', { stat }, token),
+        reforzarPosicion: (token, posicion, cual) => pedir('POST', '/guerra-recursos/reforzar', { posicion, cual }, token),
+        comprarGuerra: (token, articulo, posicion) => pedir('POST', '/guerra-recursos/comprar', { articulo, posicion }, token),
     };
 }
 

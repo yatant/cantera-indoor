@@ -5,7 +5,8 @@
 // Opcional: ADELANTO_HORAS=3 adelanta el reloj del servidor para probar la espera de 2 h entre subidas.
 // Administrador local: http://localhost:5080/juego/admin/?gacha=http://localhost:8787 con usuario «yatant»
 // y la contraseña de prueba ADMIN_CLAVE_LOCAL (por defecto «admin-local»; nunca la real).
-// Atajos solo locales: /_adelantar?horas=3, /_resumen (como el Cron) y /_nivel?nivel=32.
+// Atajos solo locales: /_adelantar?horas=3, /_resumen (como el Cron), /_nivel?nivel=32 y /_guerra (clubes rivales
+// de ejemplo en el mapa de la guerra de recursos).
 import { createServer } from 'node:http';
 import { crearManejador, armarResumen } from './src/manejador.js';
 import { repoMemoria } from './src/repoMemoria.js';
@@ -36,6 +37,23 @@ createServer(async (req, res) => {
         const nivel = Number(new URL(req.url, 'http://x').searchParams.get('nivel') || 20);
         for (const u of repo.usuarios.values()) u.datos = { ...u.datos, nivelCuenta: nivel, xpCuenta: XP_CUENTA[nivel] };
         res.end(`nivel ${nivel} en ${repo.usuarios.size} cuentas`);
+        return;
+    }
+    // /_guerra pone 3 clubes rivales de ejemplo en el mapa de la guerra de recursos (solo aquí, para probar)
+    if (req.url.startsWith('/_guerra')) {
+        const { guerraVigente, atacar } = await import('../public/js/juego/gacha/guerraRecursos.js');
+        const ahora = Date.now() + adelanto;
+        let { estado } = guerraVigente(await repo.leerMeta('guerraRecursos'), ahora);
+        const clubes = [['DEMO01', 'Los Halcones'], ['DEMO02', 'Real Trueno'], ['DEMO03', 'Unión Volcán']];
+        let n = 0;
+        for (let k = 1; k <= 100; k++) {
+            if (estado.posiciones[k - 1] || (k * 7) % 3 === 0) continue;
+            const [club, nombreClub] = clubes[k % 3];
+            const r = atacar(estado, { uid: `demo-${k}`, nombre: `Gamer ${k}`, club, nombreClub, cual: 'A', poder: 40000 + (100 - k) * 3000, posicion: k, ahora: ahora - 3 * 3600e3 });
+            if (r.ok && r.gano) { estado = r.estado; n++; }
+        }
+        await repo.guardarMeta('guerraRecursos', { ...estado, version: (estado.version || 0) + 1 });
+        res.end(`${n} posiciones de ejemplo`);
         return;
     }
     // /_resumen arma el resumen diario como lo haría el Cron Trigger
