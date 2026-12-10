@@ -59,8 +59,27 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
+      # Robolectric baja su jar de Android (android-all, ~100 MB) a ~/.m2 al correr las pruebas,
+      # fuera de la caché de Gradle. Se guarda aquí para no depender de Maven Central en cada corrida.
+      - name: Caché de Robolectric
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('CanteraAndroid/gradle/libs.versions.toml', 'CanteraAndroid/app/build.gradle.kts') }}
+          restore-keys: robolectric-
+      # Si falla solo la descarga de Robolectric (red de Maven Central), se reintenta una vez.
+      # Una prueba que falla de verdad no se reintenta.
       - name: Pruebas (dominio, datos y UI)
-        run: ./gradlew testDebugUnitTest --stacktrace
+        run: |
+          set +e
+          ./gradlew testDebugUnitTest --stacktrace 2>&1 | tee salida-pruebas.log
+          estado=${PIPESTATUS[0]}
+          if [ "$estado" -ne 0 ] && grep -q "MavenArtifactFetcher" salida-pruebas.log; then
+            echo "::warning::Falló la descarga del jar de Robolectric; se reintenta una vez."
+            ./gradlew testDebugUnitTest --stacktrace
+            estado=$?
+          fi
+          exit "$estado"
       - name: Subir reporte si fallan
         if: failure()
         uses: actions/upload-artifact@v4
