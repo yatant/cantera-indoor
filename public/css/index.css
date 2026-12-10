@@ -958,3 +958,294 @@ button.podio-lugar:hover .podio-avatar { transform: translateY(-4px); }
 .aviso { border-left: 4px solid var(--primary); display: flex; align-items: center; gap: 8px; animation: aviso-sube .3s cubic-bezier(.2, .8, .2, 1); }
 .aviso::before { content: "\f058"; font-family: "Font Awesome 6 Free"; font-weight: 900; color: #4ade80; }
 @keyframes aviso-sube { from { transform: translate(-50%, 16px); opacity: 0; } }
+
+/* =========================================================
+   Segunda tanda: otras cien mejoras visuales (diciembre 2026).
+   Ilustraciones, pestañas, colores, botones, animaciones y fluidez.
+   ========================================================= */
+
+/* Colores de cada sección y curvas de movimiento (las usa todo el bloque) */
+:root { --acento: var(--primary); --acento-2: #f97316; --resorte: cubic-bezier(.34, 1.4, .64, 1); --suave: cubic-bezier(.2, .8, .2, 1); }
+:root[data-seccion="torneos"] { --acento: #d97706; --acento-2: #dc2626; }
+:root[data-seccion="jugadores"] { --acento: #7c3aed; --acento-2: #2563eb; }
+
+/* ---------- Ilustraciones en vez de iconos sólidos (1–15) ---------- */
+/* 1. Ilustraciones a dos tonos: toman el color del texto y un tercer color de acento */
+.ilu { width: 1.25em; height: 1.25em; flex: none; display: inline-block; vertical-align: -.25em; overflow: visible; --ilu-acento: var(--acento-2); }
+/* 2. Pestañas superiores con calendario, trofeo y jugadores ilustrados */
+.tabs .ilu { width: 19px; height: 19px; transition: transform .35s var(--resorte); }
+/* 3. Navegación inferior ilustrada */
+.bottom-nav .ilu { width: 23px; height: 23px; transition: transform .35s var(--resorte); }
+/* 4. Botón del juego con un mando ilustrado */
+.icon-btn.juego .ilu { width: 22px; height: 22px; --ilu-acento: #fde68a; }
+/* 5. Pin de ubicación ilustrado en la portada */
+.hero-eyebrow .ilu { width: 16px; height: 16px; color: color-mix(in srgb, var(--hero) 50%, #fff); animation: pin 2.8s ease-in-out infinite; }
+/* 6. Reloj ilustrado en el siguiente partido */
+.hero-lbl .ilu { width: 17px; height: 17px; }
+/* 7. Botones de la portada con ilustraciones */
+.btn-hero .ilu { width: 18px; height: 18px; transition: transform .25s var(--resorte); --ilu-acento: var(--primary); }
+.btn-hero.sec .ilu { --ilu-acento: #fde68a; }
+.btn-hero:hover .ilu { transform: rotate(-8deg) scale(1.12); }
+/* 8. Estrella ilustrada que titila en «Elige tu equipo» */
+.me-cta > .ilu { width: 24px; height: 24px; color: var(--gold); animation: titilar 3s ease-in-out infinite; }
+.me-cta:hover > .ilu { animation: girar-estrella .6s ease; }
+@keyframes titilar { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12) rotate(8deg); } }
+/* 9. Día sin partidos: escena de cancha ilustrada que flota */
+.vacio-ilu { display: block; width: 168px; height: 126px; margin: 0 auto 14px; color: var(--acento); --ilu-acento: var(--acento-2); animation: flotar 4s ease-in-out infinite; }
+@keyframes flotar { 50% { transform: translateY(-6px); } }
+/* 10. Sin torneos: trofeo ilustrado grande */
+.ilu-vacia { display: block; width: 72px; height: 72px; margin: 0 auto 14px; color: var(--acento); animation: flotar 4s ease-in-out infinite; }
+/* 11. Sin jugadores: jugadores ilustrados (misma pieza, toma el violeta de la sección) */
+.empty .ilu-vacia { filter: drop-shadow(0 8px 14px color-mix(in srgb, var(--acento) 30%, transparent)); }
+/* 12. Anuncio del juego con mando ilustrado grande */
+.promo-ilu { width: 34px; height: 34px; color: var(--primary); --ilu-acento: #fde68a; filter: drop-shadow(0 4px 10px rgba(210, 42, 45, .45)); }
+.promo-juego:hover .promo-ilu { animation: menear .5s ease-in-out; }
+/* 13. Cada tabla de líderes con su ilustración en una ficha de color */
+.lider-ilu { width: 30px; height: 30px; flex: none; border-radius: 10px; display: grid; place-items: center; color: var(--primary); background: var(--primary-soft); }
+.lider-ilu .ilu { width: 19px; height: 19px; }
+.leaders .card:nth-child(2) .lider-ilu { color: var(--win); background: var(--win-soft); }
+.leaders .card:nth-child(3) .lider-ilu { color: var(--gold); background: var(--gold-soft); }
+.leaders .card:nth-child(4) .lider-ilu { color: #7c3aed; background: color-mix(in srgb, #7c3aed 14%, var(--surface)); }
+.leaders .card:nth-child(5) .lider-ilu { color: var(--local); background: color-mix(in srgb, var(--local) 14%, var(--surface)); }
+/* 14. Campeón con trofeo ilustrado que brilla */
+.champ-ilu { width: 46px; height: 46px; color: var(--gold); --ilu-acento: #fff; filter: drop-shadow(0 6px 14px color-mix(in srgb, var(--gold) 55%, transparent)); animation: trofeo 2.4s ease-in-out infinite; }
+.campeon-ilu { width: 52px; height: 52px; color: var(--gold); --ilu-acento: #fff; animation: trofeo 2.4s ease-in-out infinite; }
+/* 15. Jugador del partido con estrella ilustrada y reloj ilustrado en partidos por jugar */
+.mvp-ilu { width: 32px; height: 32px; color: var(--gold); animation: titilar 3s ease-in-out infinite; }
+.nota-ilu { display: block; width: 40px; height: 40px; margin: 0 auto 10px; color: var(--acento); }
+
+/* ---------- Pestañas (16–30) ---------- */
+/* 16. Pestañas superiores con píldora que se desliza a la elegida */
+/* (la navegación inferior ya es position: fixed, que también sirve de referencia a la píldora) */
+.tabs, .canchas { position: relative; }
+.tabs, .canchas, .bottom-nav { isolation: isolate; --pad: 4px; --gap: 4px; }
+.tabs { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); }
+.tabs button, .canchas button, .bottom-nav button { position: relative; z-index: 1; justify-content: center; }
+.pildora { position: absolute; z-index: 0; top: var(--pad); bottom: var(--pad); left: var(--pad); width: calc((100% - 2 * var(--pad) - (var(--n, 3) - 1) * var(--gap)) / var(--n, 3)); border-radius: 10px; transform: translateX(calc(var(--i, 0) * (100% + var(--gap)))); transition: transform .5s var(--resorte), background .4s, box-shadow .4s; pointer-events: none; }
+/* 17. La píldora lleva el degradado de la sección */
+.tabs .pildora, .bottom-nav .pildora { background: linear-gradient(135deg, var(--acento), var(--acento-2)); box-shadow: 0 6px 16px color-mix(in srgb, var(--acento) 38%, transparent), inset 0 1px 0 rgba(255, 255, 255, .25); }
+/* 18. Texto blanco sobre la píldora (ya no hace falta el fondo ni la rayita de antes) */
+.tabs button.on, .bottom-nav button.on, .con-equipo .bottom-nav button.on { background: transparent; box-shadow: none; color: #fff; }
+.tabs button::after, .bottom-nav button::before { display: none; }
+.tabs button.on .ilu { color: #fff; --ilu-acento: #fde68a; }
+/* 19. Canchas con píldora blanca que se desliza */
+.canchas { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); }
+.canchas .pildora { background: var(--surface); box-shadow: var(--shadow); border-bottom: 3px solid var(--acento); }
+.canchas button.on { background: transparent; box-shadow: none; color: var(--acento); }
+/* 20. Navegación inferior con píldora deslizante */
+.bottom-nav { --pad: 6px; --gap: 0px; }
+.bottom-nav .pildora { border-radius: 14px; }
+.bottom-nav button.on .ilu { color: #fff; --ilu-acento: #fde68a; animation: none; }
+/* 21. La ilustración de la pestaña elegida brinca y crece */
+.tabs button.on .ilu, .bottom-nav button.on .ilu { transform: scale(1.12) rotate(-6deg); }
+/* 22. Al pasar, la ilustración se inclina */
+.tabs button:not(.on):hover .ilu, .bottom-nav button:not(.on):hover .ilu { transform: rotate(8deg); }
+/* 23. Pestañas del torneo: la activa en cápsula con el color de la sección */
+.subnav button.on { color: var(--acento); background: color-mix(in srgb, var(--acento) 12%, transparent); }
+.subnav button::after { background: linear-gradient(90deg, var(--acento), var(--acento-2)); }
+/* 24. Pestañas de la hoja con rayita en degradado */
+.sheet-tabs button::after { background: linear-gradient(90deg, var(--tc), var(--acento-2)); height: 3px; }
+/* 25. Pestañas de la hoja con fondo al pasar */
+.sheet-tabs button { border-radius: 10px 10px 0 0; transition: color .2s, background .2s; }
+.sheet-tabs button:not(.on):hover { background: var(--surface-2); }
+/* 26. Chip de torneo elegido con degradado de su color */
+.t-chip.on { background: linear-gradient(135deg, color-mix(in srgb, var(--tc) 80%, #fff), var(--tc) 55%, color-mix(in srgb, var(--tc) 75%, #000)); }
+/* 27. Día elegido con un brillo arriba, como pestaña */
+.day.on::after { content: ""; position: absolute; inset: 0 0 auto; height: 45%; border-radius: inherit; background: linear-gradient(180deg, rgba(255, 255, 255, .22), transparent); pointer-events: none; }
+/* 28. Navegación inferior de vidrio */
+@media (max-width: 720px) { .bottom-nav { background: color-mix(in srgb, var(--surface) 78%, transparent); backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4); } }
+/* 29. Contenedores de pestañas con sombra interior suave */
+.tabs, .canchas { box-shadow: inset 0 1px 2px rgba(0, 0, 0, .06); }
+/* 30. Anillo de foco con el color de la sección */
+:is(.tabs, .canchas, .bottom-nav, .subnav, .sheet-tabs) button:focus-visible { outline: 3px solid color-mix(in srgb, var(--acento) 55%, transparent); outline-offset: 2px; }
+
+/* ---------- Combinaciones de colores (31–45) ---------- */
+/* 31. Partidos en rojo y naranja, Torneos en ámbar y rojo, Jugadores en violeta y azul (arriba, :root) */
+:root[data-theme="dark"][data-seccion="torneos"] { --acento: #f59e0b; --acento-2: #ef4444; }
+:root[data-theme="dark"][data-seccion="jugadores"] { --acento: #8b5cf6; --acento-2: #3b82f6; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"])[data-seccion="torneos"] { --acento: #f59e0b; --acento-2: #ef4444; }
+  :root:not([data-theme="light"])[data-seccion="jugadores"] { --acento: #8b5cf6; --acento-2: #3b82f6; }
+}
+/* 32. El halo del fondo toma los dos colores de la sección */
+body { background-image: radial-gradient(900px 480px at 15% -200px, color-mix(in srgb, var(--acento) 9%, transparent), transparent 70%), radial-gradient(800px 420px at 90% -180px, color-mix(in srgb, var(--acento-2) 7%, transparent), transparent 70%); }
+/* 33. Franja del título en degradado de la sección */
+.page-head h1::after { background: linear-gradient(90deg, var(--acento) 0 70%, transparent 70% 76%, var(--acento-2) 76%); }
+/* 34. Rayita de los títulos de sección en degradado */
+h2.sec::before { background: linear-gradient(180deg, var(--acento), var(--acento-2)); }
+/* 35. Línea bajo la barra superior con los colores de la sección */
+.topbar::after { background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--acento) 70%, transparent), color-mix(in srgb, var(--acento-2) 70%, transparent), transparent); }
+/* 36. Portada con tres capas de color: noche, cancha y rojo */
+.hero { background: radial-gradient(120% 120% at 100% 0%, color-mix(in srgb, var(--hero) 70%, transparent) 0%, transparent 55%), radial-gradient(80% 90% at 0% 100%, rgba(22, 163, 74, .28), transparent 60%), linear-gradient(135deg, #0f2414 0%, #0a170d 55%, #050806 100%); }
+/* 37. Cabecera del torneo con un segundo tono en diagonal */
+.t-hero { background: radial-gradient(90% 140% at 100% 0%, color-mix(in srgb, var(--tc) 60%, #fde68a) 0%, transparent 50%), linear-gradient(135deg, var(--tc), color-mix(in srgb, var(--tc) 55%, #0a0a0a)); }
+/* 38. Tarjetas de jugador con tinte de su equipo */
+.player { background: linear-gradient(160deg, color-mix(in srgb, var(--eq) 8%, var(--surface)) 0%, var(--surface) 50%); }
+/* 39. Cifras de cada jugador con color por tipo */
+.p-stats .p-stat:nth-child(1) b { color: var(--local); }
+.p-stats .p-stat:nth-child(3) b { color: var(--gold); }
+.p-stats .p-stat:nth-child(4) b { color: var(--win); }
+/* 40. Trofeos de colores distintos: campeón dorado, goleador rojo, MVP violeta */
+.trophies .trophy:has(.fa-medal) { background: var(--primary-soft); color: var(--primary); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 30%, transparent); }
+.trophies .trophy:has(.fa-star) { background: color-mix(in srgb, #7c3aed 14%, var(--surface)); color: #7c3aed; box-shadow: inset 0 0 0 1px color-mix(in srgb, #7c3aed 30%, transparent); }
+.sheet-head .trophy { background: rgba(255, 255, 255, .18); color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); }
+/* 41. Racha con casillas en degradado */
+.form .G, .res-chip.G { background: linear-gradient(160deg, color-mix(in srgb, var(--win) 75%, #fff), var(--win)); }
+.form .P, .res-chip.P { background: linear-gradient(160deg, color-mix(in srgb, var(--red-card) 75%, #fff), var(--red-card)); }
+/* 42. Resultados del jugador con brillo arriba */
+.res-chip { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 2px 6px rgba(0, 0, 0, .12); }
+/* 43. Medallas de líderes con brillo */
+.rank.r1, .rank.r2, .rank.r3 { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 2px 6px rgba(0, 0, 0, .12); }
+/* 44. Aviso en degradado oscuro */
+.aviso { background: linear-gradient(135deg, #1f1f1f, #0a0a0a); border-left-color: var(--acento); }
+/* 45. Selección de texto con el color de la sección */
+::selection { background: color-mix(in srgb, var(--acento) 30%, transparent); }
+
+/* ---------- Botones (46–60) ---------- */
+/* 46. Onda que crece desde el dedo al tocar (js/public-app.js la agrega) */
+:is(.btn-hero, .share-btn, .tabs button, .bottom-nav button, .canchas button, .day, .t-chip, .me-cta, .match, .player, .subnav button, .sheet-tabs button, .week-nav button, .promo-juego) { position: relative; overflow: hidden; }
+.onda { position: absolute; z-index: 0; border-radius: 50%; background: currentColor; opacity: .18; transform: scale(0); animation: onda .6s var(--suave) forwards; pointer-events: none; }
+@keyframes onda { to { transform: scale(1); opacity: 0; } }
+/* 47. Botón principal de la portada con degradado y borde brillante */
+.btn-hero:not(.sec) { background: linear-gradient(180deg, #fff, #f1f1f1); box-shadow: 0 6px 18px rgba(0, 0, 0, .25), inset 0 -2px 0 rgba(0, 0, 0, .08), inset 0 0 0 1px rgba(255, 255, 255, .9); }
+/* 48. Botón secundario de vidrio con borde en degradado */
+.btn-hero.sec { backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid transparent; background: linear-gradient(rgba(255, 255, 255, .1), rgba(255, 255, 255, .1)) padding-box, linear-gradient(135deg, rgba(255, 255, 255, .5), rgba(255, 255, 255, .08)) border-box; }
+/* 49. Botón de compartir que se pinta del color de la sección */
+.share-btn { transition: border-color .2s, color .2s, box-shadow .2s, transform .15s; }
+.share-btn:not(:disabled):hover { border-color: color-mix(in srgb, var(--acento) 50%, var(--border)); color: var(--acento); box-shadow: 0 6px 16px color-mix(in srgb, var(--acento) 18%, transparent); }
+/* 50. El icono de compartir gira al pasar */
+.share-btn i { transition: transform .35s var(--resorte); }
+.share-btn:hover i { transform: rotate(-15deg) scale(1.15); }
+/* 51. «Compartir imagen del resultado» en degradado */
+.img-btn:not([style]) { background: linear-gradient(135deg, var(--tc, var(--primary)), color-mix(in srgb, var(--tc, var(--primary)) 55%, var(--acento-2))); color: #fff; border-color: transparent; }
+.img-btn:not([style]):hover { color: #fff; }
+/* 52. Botones de icono con aro al pasar */
+.icon-btn:hover { box-shadow: inset 0 0 0 1px var(--border); }
+/* 53. Botón del tema con fondo suave */
+.icon-btn.theme { background: var(--surface-2); }
+/* 54. WhatsApp flotante en degradado con brillo */
+.wa-flotante { background: linear-gradient(145deg, #4ade80, #25d366 50%, #128c7e); box-shadow: 0 10px 26px rgba(37, 211, 102, .45), inset 0 1px 0 rgba(255, 255, 255, .35); }
+/* 55. El lápiz de «cambiar mi equipo» se inclina */
+.me-edit i { transition: transform .3s var(--resorte); }
+.me-edit:hover i { transform: rotate(-20deg); }
+/* 56. Flechas de semana con sombra */
+.week-nav button { box-shadow: var(--shadow); }
+/* 57. «Esta semana» en degradado de la sección */
+.week-nav .week-today { background: linear-gradient(135deg, var(--acento), var(--acento-2)); color: #fff; }
+/* 58. Buscador que se ensancha al enfocarlo */
+.search { transition: max-width .4s var(--suave); }
+.search:focus-within { max-width: 440px; }
+.search input:focus { border-color: var(--acento); box-shadow: 0 0 0 4px color-mix(in srgb, var(--acento) 16%, transparent), var(--shadow); }
+.search:focus-within > i { color: var(--acento); }
+/* 59. Cerrar y compartir de la hoja en vidrio con aro */
+.sheet-head .close, .sheet-head .share { backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22); transition: background .2s, transform .15s; }
+/* 60. Botones desactivados en gris claro */
+button:disabled { cursor: not-allowed; filter: grayscale(.6); }
+
+/* ---------- Animaciones (61–80) ---------- */
+/* 61. Cada sección entra con un fundido hacia arriba */
+main > section:not(.patrocinadores) { animation: seccion-entra .45s var(--suave) both; }
+@keyframes seccion-entra { from { opacity: 0; transform: translateY(14px); } }
+/* 62. El título de la página entra deslizándose */
+.page-head h1 { animation: titulo-entra .55s var(--suave) both; }
+@keyframes titulo-entra { from { opacity: 0; transform: translateX(-16px); } }
+/* 63. La franja del título se dibuja */
+.page-head h1::after { animation: franja .6s .2s var(--suave) both; }
+@keyframes franja { from { transform: skewX(-18deg) scaleX(0); } }
+/* 64. Tarjetas de jugador escalonadas */
+.players .player { animation: entra .4s var(--suave) both; }
+.players .player:nth-child(2) { animation-delay: 60ms; } .players .player:nth-child(3) { animation-delay: 120ms; } .players .player:nth-child(4) { animation-delay: 180ms; } .players .player:nth-child(5) { animation-delay: 240ms; }
+/* 65. Tablas de líderes escalonadas */
+.leaders > .card { animation: entra .4s var(--suave) both; }
+.leaders > .card:nth-child(2) { animation-delay: 70ms; } .leaders > .card:nth-child(3) { animation-delay: 140ms; } .leaders > .card:nth-child(4) { animation-delay: 210ms; } .leaders > .card:nth-child(5) { animation-delay: 280ms; }
+/* 66. Filas de la tabla de posiciones escalonadas */
+.standings tbody tr { animation: fila-entra .35s var(--suave) both; }
+.standings tbody tr:nth-child(2) { animation-delay: 40ms; } .standings tbody tr:nth-child(3) { animation-delay: 80ms; } .standings tbody tr:nth-child(4) { animation-delay: 120ms; } .standings tbody tr:nth-child(5) { animation-delay: 160ms; } .standings tbody tr:nth-child(n+6) { animation-delay: 200ms; }
+@keyframes fila-entra { from { opacity: 0; transform: translateX(-8px); } }
+/* 67. Últimos resultados escalonados */
+.res-row { animation: entra .35s var(--suave) both; }
+.res-row:nth-child(2) { animation-delay: 50ms; } .res-row:nth-child(3) { animation-delay: 100ms; } .res-row:nth-child(n+4) { animation-delay: 150ms; }
+/* 68. Chips de torneo que aparecen de izquierda a derecha */
+.t-chip { animation: entra .35s var(--suave) both; }
+.t-chip:nth-child(2) { animation-delay: 50ms; } .t-chip:nth-child(3) { animation-delay: 100ms; } .t-chip:nth-child(n+4) { animation-delay: 150ms; }
+/* 69. Cabecera del torneo entra con un acercamiento suave */
+.t-hero { animation: acercar .5s var(--suave) both; }
+@keyframes acercar { from { opacity: 0; transform: scale(.97); } }
+/* 70. El título de la portada pasa de borroso a nítido */
+.hero-titulo { animation: enfocar .7s var(--suave) both; }
+@keyframes enfocar { from { opacity: 0; filter: blur(8px); letter-spacing: .06em; } }
+/* 71. Los números de la cuenta regresiva laten al cambiar el segundo */
+.cuenta div:last-child b { animation: latido 1s ease-in-out infinite; }
+@keyframes latido { 0%, 100% { transform: scale(1); } 10% { transform: scale(1.08); } }
+/* 72. Portada: el siguiente partido aparece después del título */
+.hero-prox, .hero-acciones, .hero-nada { animation: entra .5s .15s var(--suave) both; }
+/* 73. Tarjeta del campeón con resplandor que respira */
+.campeon-card { animation: respirar-oro 3s ease-in-out infinite; }
+@keyframes respirar-oro { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--gold) 18%, transparent), var(--shadow); } }
+/* 74. La tarjeta de mi equipo entra deslizándose */
+.mi-equipo, .me-cta { animation: entra .45s .1s var(--suave) both; }
+/* 75. La hoja de detalle entra con resorte */
+.fade-enter-active .sheet, .fade-leave-active .sheet { transition: transform .45s var(--resorte), opacity .3s; }
+.fade-enter-from .sheet { transform: translateY(40px) scale(.98); }
+.fade-leave-to .sheet { transform: translateY(30px); transition-timing-function: var(--suave); }
+/* 76. El contenido de la hoja aparece escalonado (también al cambiar de pestaña) */
+.sheet-body > * { animation: entra .35s var(--suave) both; }
+.sheet-body > *:nth-child(2) { animation-delay: 50ms; } .sheet-body > *:nth-child(3) { animation-delay: 100ms; } .sheet-body > *:nth-child(n+4) { animation-delay: 150ms; }
+/* 77. Esqueletos de carga con brillo del color de la sección */
+.esq { background-image: linear-gradient(90deg, var(--surface-2) 0%, color-mix(in srgb, var(--acento) 10%, var(--surface)) 50%, var(--surface-2) 100%); }
+/* 78. El logo entra girando al cargar */
+.brand-mark { animation: logo-entra .7s .2s var(--resorte) both; }
+@keyframes logo-entra { from { opacity: 0; transform: rotate(-90deg) scale(.6); } }
+/* 79. Patrocinadores que aparecen al llegar a ellos */
+@supports (animation-timeline: view()) { .patrocinadores, .footer { animation: entra linear both; animation-timeline: view(); animation-range: entry 0% entry 40%; } }
+/* 80. Etiqueta «En vivo» con brillo que la recorre */
+.badge-live { position: relative; overflow: hidden; }
+.badge-live::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, .45) 50%, transparent 70%); transform: translateX(-100%); animation: carta-brillo 2.6s ease-in-out infinite; pointer-events: none; }
+
+/* ---------- Fluidez (81–100) ---------- */
+/* 81. El cambio de tema claro/oscuro se desvanece en vez de saltar */
+body, .card, .topbar, .tabs, .canchas, .day, .t-chip, .search input, .bottom-nav, .sheet, .sheet-tabs, .subnav { transition-property: background-color, border-color, color, box-shadow, transform; transition-duration: .35s; transition-timing-function: var(--suave); }
+/* 82. Las tarjetas suben con curva de resorte */
+.match, .player, .tie, .hero-prox, .t-chip { transition-timing-function: var(--resorte); transition-duration: .3s; }
+/* 83. Alturas que crecen suave donde el navegador lo permite */
+:root { interpolate-size: allow-keywords; }
+/* 84. Chips de torneo que se acomodan como imán al deslizar */
+.chips-scroll { scroll-snap-type: x proximity; scroll-padding-inline: 4px; }
+.t-chip { scroll-snap-align: start; }
+/* 85. La hoja no arrastra la página de atrás al llegar al final */
+.sheet-body, .bracket, .chips-scroll, .subnav { overscroll-behavior: contain; }
+/* 86. La hoja se desplaza suave por dentro */
+.sheet-body { scroll-behavior: smooth; -webkit-overflow-scrolling: touch; }
+/* 87. El pie y los patrocinadores se dibujan solo al acercarse (página más ágil) */
+.footer { content-visibility: auto; contain-intrinsic-size: auto 380px; }
+/* 88. En pantallas táctiles no se quedan «pegados» los efectos de pasar el ratón */
+@media (hover: none) {
+  .match:hover, .player:hover, .tie:hover, .t-chip:hover, .day:hover, .hero-prox:hover, .t-hero .stats div:hover { transform: none; }
+  .match:hover .row-team .escudo, .player:hover .p-avatar { transform: none; }
+}
+/* 89. Sin espera de doble toque en botones y enlaces */
+button, a, .day, .t-chip { touch-action: manipulation; }
+/* 90. Los logos de patrocinadores se aclaran suave al cargar */
+.patrocinadores .logo img { transition: filter .4s var(--suave), opacity .5s var(--suave); }
+/* 91. Tocar rápido no selecciona el texto de botones y pestañas */
+:is(.tabs, .canchas, .bottom-nav, .days, .chips-scroll, .subnav, .sheet-tabs) button { user-select: none; -webkit-user-select: none; }
+/* 92. Chips de torneo con orillas que se desvanecen */
+.chips-scroll { mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent); -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent); padding-right: 24px; }
+/* 93. Liguilla con orilla derecha que se desvanece */
+.bracket { mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); padding-right: 28px; }
+/* 94. Títulos con mejor interletrado y trazos más finos */
+.team, .page-head h1, .hero-titulo, .t-hero h2 { text-rendering: optimizeLegibility; font-kerning: normal; }
+/* 95. La hoja muestra una sombra arriba cuando hay contenido desplazado */
+.sheet-body { background: linear-gradient(var(--bg) 30%, transparent) top / 100% 24px no-repeat local, radial-gradient(farthest-side at 50% 0, rgba(0, 0, 0, .16), transparent) top / 100% 10px no-repeat scroll, var(--bg); }
+/* 96. El anillo de foco aparece con transición */
+:is(button, a, input) { transition-property: outline-offset, outline-color; }
+:is(button, a, input):focus-visible { transition: outline-offset .15s; }
+/* 97. Todo lo que se toca muestra la manita */
+:is(.match, .player, .day, .t-chip, .podio-lugar, .list-row, .hist-row, .pl-row)[class]:is(button, a) { cursor: pointer; }
+/* 98. Nada de animaciones al imprimir */
+@media print { *, *::before, *::after { animation: none !important; transition: none !important; } .bottom-nav, .wa-flotante, .topbar { display: none; } }
+/* 99. Con «reducir movimiento»: sin onda, sin flotar y la píldora se mueve sin rebote */
+@media (prefers-reduced-motion: reduce) { .onda { display: none; } .pildora { transition: none; } .vacio-ilu, .ilu-vacia { animation: none; } }
+/* 100. Modo oscuro: ilustraciones y píldoras con más brillo */
+:root[data-theme="dark"] :is(.tabs, .bottom-nav, .lider-ilu, .hero-acciones) .ilu, :root[data-theme="dark"] .vacio-ilu { filter: brightness(1.15); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) :is(.tabs, .bottom-nav, .lider-ilu, .hero-acciones) .ilu, :root:not([data-theme="light"]) .vacio-ilu { filter: brightness(1.15); } }

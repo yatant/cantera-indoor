@@ -507,11 +507,11 @@ createApp({
             const top = (campo) => listaJugadores.value.filter(j => (j[campo] || 0) > 0)
                 .sort((a, b) => (b[campo] || 0) - (a[campo] || 0) || a.nombre.localeCompare(b.nombre)).slice(0, 5);
             return [
-                { campo: 'goles', titulo: 'Goleadores', icono: 'fa-futbol', unidad: 'goles', lista: top('goles') },
-                { campo: 'partidos', titulo: 'Más partidos', icono: 'fa-person-running', unidad: 'PJ', lista: top('partidos') },
-                { campo: 'campeonatos', titulo: 'Campeonatos', icono: 'fa-trophy', unidad: 'títulos', lista: top('campeonatos') },
-                { campo: 'campeonGoleador', titulo: 'Campeón goleador', icono: 'fa-medal', unidad: 'veces', lista: top('campeonGoleador') },
-                { campo: 'mvp', titulo: 'Jugador del partido', icono: 'fa-star', unidad: 'MVP', lista: top('mvp') },
+                { campo: 'goles', titulo: 'Goleadores', icono: 'fa-futbol', ilu: 'balon', unidad: 'goles', lista: top('goles') },
+                { campo: 'partidos', titulo: 'Más partidos', icono: 'fa-person-running', ilu: 'cronometro', unidad: 'PJ', lista: top('partidos') },
+                { campo: 'campeonatos', titulo: 'Campeonatos', icono: 'fa-trophy', ilu: 'trofeo', unidad: 'títulos', lista: top('campeonatos') },
+                { campo: 'campeonGoleador', titulo: 'Campeón goleador', icono: 'fa-medal', ilu: 'medalla', unidad: 'veces', lista: top('campeonGoleador') },
+                { campo: 'mvp', titulo: 'Jugador del partido', icono: 'fa-star', ilu: 'estrella', unidad: 'MVP', lista: top('mvp') },
             ].filter(l => l.lista.length > 0);
         });
 
@@ -909,9 +909,12 @@ createApp({
 
         const fechaPartido = (ts) => ts ? new Date(ts).toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric', month: 'short' }) : '';
 
+        // Cada sección tiene su par de colores (css/index.css → «Segunda tanda»)
+        watchEffect(() => { document.documentElement.dataset.seccion = state.seccion; });
+
         return {
             ...toRefs(state),
-            CANCHAS, canchaActual, desempate,
+            SECCIONES, CANCHAS, canchaActual, desempate,
             DIAS, semana, iniciales, esEstaSemana, rangoSemana, cambiarSemana, irAEstaSemana, edad, golesDe, ganadorDe, normalizar,
             cambiarTema, oscuroActivo, iconoTema, nombreTema, irA, elegirCancha, elegirDia, elegirTorneo,
             colorEquipo, proximo, cuandoEs, verJornada, abrirProximo, movimiento, hayMovimiento, zonaLiguilla, podioActual, subsecciones, irASub,
@@ -962,6 +965,21 @@ createApp({
         },
     })
     .mount('#app');
+
+// Onda al tocar: un círculo que crece desde el dedo en botones, pestañas y tarjetas
+const SELECTOR_ONDA = '.btn-hero, .share-btn, .tabs button, .bottom-nav button, .canchas button, .day, .t-chip, .me-cta, .match, .player, .subnav button, .sheet-tabs button, .week-nav button, .promo-juego';
+document.addEventListener('pointerdown', (e) => {
+    const el = e.target.closest?.(SELECTOR_ONDA);
+    if (!el || el.disabled || sinMovimiento()) return;
+    const r = el.getBoundingClientRect();
+    const d = Math.max(r.width, r.height) * 2;
+    const onda = document.createElement('span');
+    onda.className = 'onda';
+    onda.setAttribute('aria-hidden', 'true');
+    onda.style.cssText = `width:${d}px;height:${d}px;left:${e.clientX - r.left - d / 2}px;top:${e.clientY - r.top - d / 2}px`;
+    el.appendChild(onda);
+    setTimeout(() => onda.remove(), 650);
+});
 
 /** Anima el texto de [el] de [desde] a [hasta]; respeta decimales ("1.25") y «reducir movimiento». */
 function contar(el, desde, hasta) {
