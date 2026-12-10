@@ -547,14 +547,23 @@
             </div>
           </div>
 
-          <h2 class="sec ancla" id="t-resultados">Últimos resultados</h2>
+          <h2 class="sec ancla" id="t-resultados">Resultados<span v-if="resultadosTorneo.length" class="faint sec-cuenta">{{ resultadosTorneo.length }} {{ resultadosTorneo.length === 1 ? 'partido' : 'partidos' }}</span></h2>
           <div class="card">
-            <div v-if="resultadosRecientes.length === 0" class="note">Aún no se han jugado partidos.</div>
-            <div v-for="(g, i) in resultadosRecientes" :key="i" class="res-row">
+            <div v-if="resultadosTorneo.length === 0" class="note">Aún no se han jugado partidos.</div>
+            <button v-for="g in paginaResultados.items" :key="g.timestamp + g.local.nombre" class="res-row res-btn" @click="abrirResultado(g)"
+                    :aria-label="`Ver ${g.local.nombre} ${golesDe(g.local)} – ${golesDe(g.visitor)} ${g.visitor.nombre}`">
               <span class="res-eq r" :class="{ dim: ganadorDe(g) && ganadorDe(g) !== g.local.nombre }"><span class="team truncate">{{ g.local.nombre }}</span><span class="escudo chico" :style="{ '--eq': colorEquipo(g.local.nombre) }">{{ iniciales(g.local.nombre) }}</span></span>
-              <span class="sc">{{ golesDe(g.local) }} – {{ golesDe(g.visitor) }}</span>
+              <span style="text-align: center">
+                <span class="sc">{{ golesDe(g.local) }} – {{ golesDe(g.visitor) }}</span>
+                <div class="faint" style="font-size: 11px; margin-top: 4px">{{ fechaPartido(g.timestamp) }}</div>
+              </span>
               <span class="res-eq" :class="{ dim: ganadorDe(g) && ganadorDe(g) !== g.visitor.nombre }"><span class="escudo chico" :style="{ '--eq': colorEquipo(g.visitor.nombre) }">{{ iniciales(g.visitor.nombre) }}</span><span class="team truncate">{{ g.visitor.nombre }}</span></span>
-            </div>
+            </button>
+            <nav v-if="paginaResultados.total > 1" class="paginador" aria-label="Páginas de resultados">
+              <button :disabled="paginaResultados.pagina === 1" @click="irAPaginaResultados(paginaResultados.pagina - 1)" aria-label="Página anterior"><i class="fa-solid fa-chevron-left"></i></button>
+              <span>{{ paginaResultados.desde }}–{{ paginaResultados.hasta }} de {{ resultadosTorneo.length }}</span>
+              <button :disabled="paginaResultados.pagina === paginaResultados.total" @click="irAPaginaResultados(paginaResultados.pagina + 1)" aria-label="Página siguiente"><i class="fa-solid fa-chevron-right"></i></button>
+            </nav>
           </div>
         </template>
       </template>
@@ -758,7 +767,7 @@
           <button class="close" @click="cerrarDetalle" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button>
           <div class="meta">
             <span v-if="esEnVivo(partidoAbierto)" class="badge-live" style="background: rgba(255,255,255,.18); color: #fff"><span class="live-dot" style="background: #fff"></span> En vivo</span>
-            <span>{{ partidoAbierto.torneo }}</span><span>·</span><span>{{ partidoAbierto.dia }} {{ partidoAbierto.hora }}</span>
+            <span>{{ partidoAbierto.torneo }}</span><span>·</span><span>{{ partidoAbierto.fechaTexto || partidoAbierto.dia + ' ' + partidoAbierto.hora }}</span>
           </div>
           <div class="score-line">
             <div class="r">
@@ -845,7 +854,7 @@
                 </tbody>
               </table>
             </div>
-            <button class="list-row" style="justify-content: center; color: var(--primary); font-weight: 700; border-top: 1px solid var(--border)" @click="irATorneo(partidoAbierto.torneoId)">
+            <button v-if="torneos[partidoAbierto.torneoId]" class="list-row" style="justify-content: center; color: var(--primary); font-weight: 700; border-top: 1px solid var(--border)" @click="irATorneo(partidoAbierto.torneoId)">
               Ver torneo completo <i class="fa-solid fa-arrow-right"></i>
             </button>
           </div>
@@ -952,7 +961,7 @@
             <template v-if="historialAbierto.partidos.length">
               <h2 class="sec" style="margin: 6px 0 0">Últimos partidos</h2>
               <div class="card">
-                <button v-for="(m, i) in historialAbierto.partidos.slice(0, 5)" :key="i" class="hist-row" @click="irATorneo(m.torneoId)">
+                <button v-for="(m, i) in historialAbierto.partidos.slice(0, 5)" :key="i" class="hist-row" @click="abrirResultado(m, m.torneoId)">
                   <span class="res-chip" :class="m.resultado">{{ m.resultado }}</span>
                   <div class="grow">
                     <div class="truncate"><b>{{ m.pro }}–{{ m.contra }}</b> vs <span class="team">{{ m.rival }}</span></div>
@@ -988,7 +997,7 @@
 
           <div v-if="pestanaJugador === 'partidos'" class="card">
             <div v-if="historialAbierto.partidos.length === 0" class="note">Todavía no tiene partidos registrados.</div>
-            <button v-for="(m, i) in historialAbierto.partidos" :key="i" class="hist-row" @click="irATorneo(m.torneoId)">
+            <button v-for="(m, i) in historialAbierto.partidos" :key="i" class="hist-row" @click="abrirResultado(m, m.torneoId)">
               <span class="res-chip" :class="m.resultado">{{ m.resultado }}</span>
               <div class="grow">
                 <div class="truncate"><b>{{ m.pro }}–{{ m.contra }}</b> vs <span class="team">{{ m.rival }}</span></div>

@@ -1279,3 +1279,11 @@ button, a, .day, .t-chip { touch-action: manipulation; }
 /* La píldora de la cancha elegida lleva su color de fondo suave */
 :root[data-cancha] .canchas .pildora { background: color-mix(in srgb, var(--acento) 10%, var(--surface)); }
 .promo-ilu { filter: drop-shadow(0 4px 10px color-mix(in srgb, var(--primary) 45%, transparent)); }
+
+/* Resultados del torneo: cada partido se abre y se pasan de 5 en 5 */
+.res-btn { width: 100%; text-align: inherit; cursor: pointer; }
+.sec-cuenta { font-size: 13px; font-weight: 600; margin-left: 8px; letter-spacing: 0; text-transform: none; }
+.paginador { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 10px 16px; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.paginador button { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; }
+.paginador button:hover:not(:disabled) { background: var(--surface-2); }
+.paginador button:disabled { opacity: .35; cursor: default; }
