@@ -664,3 +664,297 @@ a.slot.libre i { font-size: 13px; }
 .t-hero-cancha * { fill: none; stroke: #fff; stroke-width: 2; }
 .t-hero .stats { gap: 8px; }
 .t-hero .stats div { min-width: 74px; padding: 10px 12px; border-radius: 14px; background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 255, 255, .2); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+
+/* =========================================================
+   Cien mejoras visuales (diciembre 2026). Cada número es una mejora.
+   ========================================================= */
+
+/* ---------- Base (1–12) ---------- */
+/* 1. Fondo con un halo rojo muy suave arriba */
+body { background-image: radial-gradient(1200px 520px at 50% -220px, color-mix(in srgb, var(--primary) 8%, transparent), transparent 70%); background-repeat: no-repeat; }
+/* 2. Barra de desplazamiento delgada con los colores de la web */
+html { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--text-3) 60%, transparent) transparent; }
+/* 3. Desplazamiento suave (solo si la persona no pidió reducir movimiento) */
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+/* 4. Sin el recuadro gris al tocar en teléfonos */
+button, a { -webkit-tap-highlight-color: transparent; }
+/* 5. Botones que se hunden un poco al tocarlos */
+:is(.share-btn, .btn-hero, .icon-btn, .t-chip, .canchas button, .week-nav button, .me-cta, .btn-wa):active { transform: scale(.96); }
+/* 6. Enlaces del pie con subrayado que crece */
+.pie-enlaces a, .pie-legal a { background: linear-gradient(currentColor, currentColor) 0 100% / 0 2px no-repeat; transition: background-size .25s, color .2s; text-decoration: none; }
+.pie-enlaces a:hover, .pie-legal a:hover { background-size: 100% 2px; }
+/* 7. Título de patrocinadores con líneas a los lados */
+.patrocinadores h2 { display: flex; align-items: center; gap: 12px; }
+.patrocinadores h2::before, .patrocinadores h2::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--border)); }
+.patrocinadores h2::after { background: linear-gradient(90deg, var(--border), transparent); }
+/* 8. Navegación inferior: rayita roja arriba de la sección activa */
+.bottom-nav button { position: relative; }
+.bottom-nav button::before { content: ""; position: absolute; top: -6px; left: 50%; width: 22px; height: 3px; border-radius: 0 0 3px 3px; background: currentColor; transform: translateX(-50%) scaleX(0); transition: transform .25s cubic-bezier(.2, .8, .2, 1); }
+.bottom-nav button.on::before { transform: translateX(-50%) scaleX(1); }
+/* 9. Controles y cursor de texto en el rojo de la marca */
+:root { accent-color: var(--primary); }
+input { caret-color: var(--primary); }
+/* 10. Texto de ayuda del buscador más suave */
+.search input::placeholder { color: var(--text-3); opacity: 1; }
+/* 11. El día de hoy en el horario del pie va en cápsula */
+.pie-horario li.hoy { margin: 0 -8px; padding: 3px 8px; border-radius: 8px; background: var(--primary-soft); }
+/* 12. Tarjetas con borde que reacciona y brillo interior en modo oscuro */
+.card { transition: border-color .2s, box-shadow .2s, transform .15s; }
+:root[data-theme="dark"] .card { box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, .04); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .card { box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, .04); } }
+
+/* ---------- Barra superior (13–20) ---------- */
+/* 13. Línea de acento roja que se desvanece bajo la barra */
+.topbar::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--primary) 60%, transparent), transparent); pointer-events: none; }
+/* 14. El logo se inclina al pasar el ratón */
+.brand-mark { transition: transform .3s cubic-bezier(.3, 1.6, .5, 1); }
+.brand:hover .brand-mark { transform: rotate(-8deg) scale(1.06); }
+/* 15. «Indoor» con degradado rojo */
+.brand-name span { background: linear-gradient(100deg, var(--primary), color-mix(in srgb, var(--primary) 60%, #ff9a5a)); -webkit-background-clip: text; background-clip: text; color: transparent; padding-right: .08em; margin-right: -.08em; }
+/* 16. Botón del juego con fondo rojo suave y control que se mueve */
+.icon-btn.juego { background: var(--primary-soft); }
+.icon-btn.juego:hover i { animation: menear .5s ease-in-out; }
+@keyframes menear { 25% { transform: rotate(-12deg); } 75% { transform: rotate(12deg); } }
+/* 17. El icono del tema gira al cambiarlo */
+.icon-btn.theme i { transition: transform .4s cubic-bezier(.3, 1.6, .5, 1); }
+.icon-btn.theme:hover i { transform: rotate(-25deg); }
+.icon-btn.theme:active i { transform: rotate(180deg) scale(.8); }
+/* 18. Icono de la pestaña activa en rojo */
+.tabs button i { transition: color .2s, transform .2s; }
+.tabs button.on i { color: var(--primary); }
+/* 19. El icono sube un poco al pasar sobre una pestaña */
+.tabs button:hover i { transform: translateY(-1px); }
+/* 20. Botones de icono con transición de fondo */
+.icon-btn { transition: background .2s, color .2s, transform .15s; }
+.icon-btn:hover { color: var(--text); }
+
+/* ---------- Selector de cancha (21–24) ---------- */
+/* 21. Cancha al pasar: el texto se aclara */
+.canchas button:not(.on):hover { color: var(--text); background: color-mix(in srgb, var(--surface) 55%, transparent); }
+/* 22. Cancha elegida en rojo */
+.canchas button.on { color: var(--primary); }
+/* 23. Contenedor de canchas con borde que lo define */
+.canchas { border: 1px solid var(--border); }
+/* 24. El mapa del pie se acerca al pasar */
+.pie-mapa iframe { transition: transform .5s ease; }
+.pie-mapa:hover iframe { transform: scale(1.06); }
+
+/* ---------- Portada (25–34) ---------- */
+/* 25. El pin de ubicación da un brinquito */
+.hero-eyebrow i { animation: pin 2.8s ease-in-out infinite; }
+@keyframes pin { 0%, 70%, 100% { transform: translateY(0); } 80% { transform: translateY(-4px); } 90% { transform: translateY(0); } }
+/* 26. «Indoor» del título con degradado del color de la portada */
+.hero-titulo span { background: linear-gradient(100deg, color-mix(in srgb, var(--hero) 80%, #fff), color-mix(in srgb, var(--hero) 35%, #fff)); -webkit-background-clip: text; background-clip: text; color: transparent; padding-right: .1em; margin-right: -.1em; text-shadow: none; filter: drop-shadow(0 4px 18px rgba(0, 0, 0, .35)); }
+/* 27. Borde de vidrio alrededor de la portada */
+.hero { border: 1px solid rgba(255, 255, 255, .07); }
+/* 28. Siguiente partido con franja del color de la portada */
+.hero-prox { border-left: 3px solid color-mix(in srgb, var(--hero) 80%, #fff); }
+/* 29. Casillas de la cuenta regresiva con borde de vidrio */
+.cuenta div { border: 1px solid rgba(255, 255, 255, .12); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08); }
+/* 30. La última casilla (la que cambia más rápido) resaltada */
+.cuenta div:last-child b { color: color-mix(in srgb, var(--hero) 45%, #fff); }
+/* 31. Los iconos de los botones de la portada se recorren al pasar */
+.btn-hero i { transition: transform .2s; }
+.btn-hero:hover i { transform: translateX(-2px) scale(1.1); }
+/* 32. Mensaje «ya no quedan partidos» con icono de balón */
+.hero-nada::before { content: "\f1e3"; font-family: "Font Awesome 6 Free"; font-weight: 900; margin-right: 8px; opacity: .7; }
+/* 33. Las líneas de la cancha respiran despacio */
+.hero-cancha { animation: respirar 12s ease-in-out infinite alternate; transform-origin: center; }
+@keyframes respirar { to { transform: scale(1.05); } }
+/* 34. Portada más compacta en teléfonos */
+@media (max-width: 520px) { .hero { padding: 20px 16px 18px; border-radius: 20px; } .cuenta div { min-width: 52px; } }
+
+/* ---------- Mi equipo (35–40) ---------- */
+/* 35. Invitación a elegir equipo: estrella que gira y borde dorado al pasar */
+.me-cta { transition: border-color .2s, background .2s, transform .15s; }
+.me-cta:hover { border-color: color-mix(in srgb, var(--gold) 55%, var(--border)); }
+.me-cta:hover > i:first-child { animation: girar-estrella .6s ease; }
+@keyframes girar-estrella { to { transform: rotate(144deg) scale(1.15); } }
+/* 36. Fondo dorado muy suave en la invitación */
+.me-cta { background: linear-gradient(100deg, color-mix(in srgb, var(--gold) 7%, transparent), transparent 60%); }
+/* 37. Escudo de mi equipo con aro de luz */
+.me-head .escudo.grande { filter: drop-shadow(0 4px 10px color-mix(in srgb, var(--tc) 45%, transparent)); }
+/* 38. Iconos de las filas de mi equipo dentro de un círculo */
+.me-row > i.faint:first-child { width: 32px; height: 32px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); font-size: 14px; }
+/* 39. La flecha de cada fila avanza al pasar */
+:is(.me-row, .list-row, .hist-row) > .fa-chevron-right, .me-row > .fa-download { transition: transform .2s; }
+:is(button.me-row, button.list-row, button.hist-row):hover > .fa-chevron-right { transform: translateX(3px); }
+/* 40. Lugar y puntos con el color del equipo */
+.mi-equipo .me-pos b { color: var(--tc); }
+
+/* ---------- Encabezado, semana y buscador (41–48) ---------- */
+/* 41. Texto del encabezado con ancho cómodo de lectura */
+.page-head p { max-width: 60ch; }
+/* 42. Flechas de semana que se pintan de rojo al pasar */
+.week-nav button { transition: border-color .2s, color .2s, transform .15s; }
+.week-nav button:not(:disabled):hover { border-color: var(--primary); color: var(--primary); }
+/* 43. Rango de la semana en cápsula */
+.week-nav span { padding: 6px 12px; border-radius: 10px; background: var(--surface-2); color: var(--text); }
+/* 44. «Esta semana» con fondo rojo suave */
+.week-nav .week-today { background: var(--primary-soft); border-color: transparent; }
+/* 45. La lupa se pinta de rojo al escribir */
+.search > i { transition: color .2s; }
+.search:focus-within > i { color: var(--primary); }
+/* 46. Buscador que marca su borde al pasar */
+.search input:hover:not(:focus) { border-color: color-mix(in srgb, var(--text-3) 50%, var(--border)); }
+/* 47. Botón de borrar búsqueda con fondo al pasar */
+.search button:hover { background: var(--surface-2); color: var(--text); }
+/* 48. Títulos de sección con rayita roja al inicio */
+h2.sec::before { content: ""; width: 4px; height: 14px; border-radius: 2px; background: var(--primary); transform: skewX(-14deg); }
+
+/* ---------- Selector de días (49–54) ---------- */
+/* 49. El día marca su borde al pasar */
+.day:not(.on):hover { border-color: color-mix(in srgb, var(--primary) 40%, var(--border)); }
+/* 50. Día elegido con degradado y número más grande */
+.day.on { background: linear-gradient(160deg, color-mix(in srgb, var(--primary) 85%, #fff) 0%, var(--primary) 60%); }
+.con-equipo .day.on { background: linear-gradient(160deg, color-mix(in srgb, var(--mi) 85%, #fff) 0%, var(--mi) 60%); }
+.day .d-num { transition: transform .2s; }
+.day.on .d-num { transform: scale(1.08); }
+/* 51. Los días se hunden al tocarlos */
+.day:active { transform: scale(.96); }
+/* 52. Días más compactos en teléfonos */
+@media (max-width: 520px) { .days { gap: 5px; } .day { border-radius: 13px; padding: 8px 2px 7px; } .day .d-num { font-size: 22px; } }
+/* 53. Hoy lleva un borde rojo tenue aunque no esté elegido */
+.day.today:not(.on) { border-color: color-mix(in srgb, var(--primary) 35%, var(--border)); }
+/* 54. Los puntos de cada día aparecen uno por uno */
+.d-puntos i { animation: punto .3s cubic-bezier(.3, 1.6, .5, 1) both; }
+.d-puntos i:nth-child(2) { animation-delay: 50ms; } .d-puntos i:nth-child(3) { animation-delay: 100ms; } .d-puntos i:nth-child(4) { animation-delay: 150ms; } .d-puntos i:nth-child(5) { animation-delay: 200ms; }
+@keyframes punto { from { transform: scale(0); } }
+
+/* ---------- Tarjetas de partido (55–64) ---------- */
+/* 55. Hora del partido en cápsula */
+.match-time { padding: 4px 10px; border-radius: 10px; background: var(--surface-2); font-size: 14px; }
+/* 56. Chip del torneo con borde de su color */
+.match .chip { background: color-mix(in srgb, var(--tc) 10%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tc) 25%, transparent); }
+/* 57. Línea punteada entre local y visitante */
+.match-teams .row-team + .row-team { border-top: 1px dashed var(--border); padding-top: 10px; }
+/* 58. La flecha de la tarjeta avanza al pasar */
+.match .match-top:last-child > .fa-chevron-right { transition: transform .2s, color .2s; }
+.match:hover .match-top:last-child > .fa-chevron-right { transform: translateX(4px); color: var(--tc); }
+/* 59. «Programado» en cápsula roja suave */
+.status-prog { padding: 3px 10px; border-radius: 999px; background: var(--primary-soft); }
+/* 60. «Final» en cápsula gris */
+.status-final { padding: 3px 10px; border-radius: 999px; background: var(--surface-2); }
+/* 61. El partido en vivo late con un brillo rojo */
+.match.is-live { animation: vivo-brillo 2.4s ease-in-out infinite; }
+/* 62. Los escudos crecen un poco al pasar sobre la tarjeta */
+.match .escudo { transition: transform .25s cubic-bezier(.3, 1.6, .5, 1); }
+.match:hover .row-team:not(.lost) .escudo { transform: scale(1.08) rotate(-4deg); }
+/* 63. Pie de la tarjeta separado con una línea */
+.match .match-top:last-child { padding-top: 12px; border-top: 1px solid var(--border); }
+/* 64. La marca del ganador se mueve hacia él */
+.row-team .win-mark { display: inline-block; animation: ganador 1.6s ease-in-out infinite; }
+@keyframes ganador { 50% { transform: translateX(-3px); } }
+
+/* ---------- Torneos (65–76) ---------- */
+/* 65. Chips de torneo que suben al pasar con borde de su color */
+.t-chip { transition: transform .15s, border-color .2s, box-shadow .2s, background .2s; }
+.t-chip:not(.on):hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--tc) 55%, var(--border)); color: var(--text); }
+/* 66. Chip elegido con sombra de su color */
+.t-chip.on { box-shadow: 0 6px 16px color-mix(in srgb, var(--tc) 35%, transparent); }
+/* 67. Punto del chip con aro */
+.t-chip .dot { box-shadow: 0 0 0 3px color-mix(in srgb, var(--tc) 20%, transparent); }
+/* 68. Nombre del torneo con sombra para leerse mejor */
+.t-hero h2 { text-shadow: 0 3px 16px rgba(0, 0, 0, .3); }
+/* 69. Etiqueta de estado del torneo en vidrio */
+.pill-white { border: 1px solid rgba(255, 255, 255, .25); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+/* 70. Cifras del torneo que suben al pasar */
+.t-hero .stats div { transition: transform .2s, background .2s; }
+.t-hero .stats div:hover { transform: translateY(-2px); background: rgba(255, 255, 255, .22); }
+/* 71. Campeón: brillo que cruza y trofeo con resplandor */
+.champ::after { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, .45) 50%, transparent 65%); transform: translateX(-100%); animation: carta-brillo 4s 1s ease-in-out infinite; pointer-events: none; }
+.champ > i { filter: drop-shadow(0 4px 10px color-mix(in srgb, var(--gold) 50%, transparent)); }
+/* 72. Pestañas del torneo con fondo al pasar */
+.subnav button { transition: background .2s, color .2s; }
+.subnav button:not(.on):hover { background: var(--surface-2); color: var(--text-2); }
+/* 73. Ronda actual de la liguilla en cápsula */
+.round.now h3 { align-self: flex-start; padding: 4px 10px; border-radius: 999px; background: var(--primary-soft); }
+/* 74. Cruces que suben al pasar; el ganador lleva franja verde */
+.tie:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
+.tie-row.w { box-shadow: inset 3px 0 0 var(--win); }
+/* 75. Tarjeta del campeón con aro dorado */
+.campeon-card { box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 20%, transparent), var(--shadow); }
+/* 76. Liguilla con barra de desplazamiento delgada */
+.bracket { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+
+/* ---------- Tabla de posiciones (77–84) ---------- */
+/* 77. Segundo y tercer lugar en plata y bronce */
+.standings tbody tr:nth-child(2) td.pos { color: #8d97a5; }
+.standings tbody tr:nth-child(3) td.pos { color: #b8692e; }
+/* 78. Mi equipo en la tabla con franja roja y nombre en rojo */
+.standings tr.hl td:first-child { box-shadow: inset 4px 0 0 var(--primary); }
+.standings tr.hl td.name .team { color: var(--primary); }
+/* 79. Columna de puntos con fondo tenue */
+.standings td.pts { background: color-mix(in srgb, var(--primary) 5%, transparent); }
+/* 80. El partido más reciente de la racha lleva aro */
+.form span:last-child { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px color-mix(in srgb, var(--text) 30%, transparent); }
+/* 81. Leyenda de la tabla en cápsulas */
+.legend span { padding: 2px 8px; border-radius: 8px; background: var(--surface-2); }
+/* 82. Sombras a los lados cuando la tabla se puede desplazar */
+.table-wrap { background: linear-gradient(90deg, var(--surface) 30%, transparent) left / 24px 100% no-repeat local, linear-gradient(270deg, var(--surface) 30%, transparent) right / 24px 100% no-repeat local, radial-gradient(farthest-side at 0 50%, rgba(0, 0, 0, .14), transparent) left / 10px 100% no-repeat scroll, radial-gradient(farthest-side at 100% 50%, rgba(0, 0, 0, .14), transparent) right / 10px 100% no-repeat scroll; border-radius: inherit; }
+/* 83. Nombre del equipo en rojo al pasar sobre su fila; la celda vuelve a ser de tabla para que su línea
+   quede alineada con las demás (con display: flex medía 4 px menos) */
+.standings td.name { display: table-cell; white-space: nowrap; }
+.standings td.name > * { vertical-align: middle; }
+.standings td.name .escudo { display: inline-grid; margin-right: 8px; }
+.standings td.name .team { transition: color .15s; }
+.standings tbody tr:hover td.name .team { color: var(--primary); }
+/* 84. Resultados con fondo al pasar y marcador con borde */
+.res-row { transition: background .15s; }
+.res-row:hover { background: var(--surface-2); }
+.res-row .sc { border: 1px solid var(--border); }
+
+/* ---------- Goleadores (85–88) ---------- */
+/* 85. El líder de goleo con aro dorado que late */
+.l1 .podio-avatar { animation: aro-oro 2.6s ease-in-out infinite; }
+@keyframes aro-oro { 50% { box-shadow: 0 0 0 3px var(--surface), 0 0 0 7px color-mix(in srgb, var(--gold) 55%, transparent); } }
+/* 86. Bases del podio en plata y bronce */
+.l2 .podio-base { background: linear-gradient(180deg, color-mix(in srgb, #9ca3af 18%, var(--surface)), var(--surface)); }
+.l3 .podio-base { background: linear-gradient(180deg, color-mix(in srgb, #b8692e 16%, var(--surface)), var(--surface)); }
+/* 87. El avatar del podio brinca al pasar */
+.podio-avatar { transition: transform .25s cubic-bezier(.3, 1.6, .5, 1); }
+button.podio-lugar:hover .podio-avatar { transform: translateY(-4px); }
+/* 88. El podio sube al aparecer: tercero, segundo y primero */
+.podio-base { animation: podio-sube .6s cubic-bezier(.2, .8, .2, 1) both; transform-origin: bottom; }
+.l2 .podio-base { animation-delay: .1s; } .l1 .podio-base { animation-delay: .2s; }
+@keyframes podio-sube { from { transform: scaleY(.2); opacity: 0; } }
+
+/* ---------- Jugadores (89–94) ---------- */
+/* 89. Anuncio del juego con brillo que cruza y flecha que avanza */
+.promo-juego { position: relative; overflow: hidden; }
+.promo-juego::after { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, .12) 50%, transparent 65%); transform: translateX(-100%); animation: carta-brillo 5s 1s ease-in-out infinite; pointer-events: none; }
+.promo-juego > i:last-child { transition: transform .2s; }
+.promo-juego:hover > i:last-child { transform: translateX(4px); }
+.promo-juego:hover > i:first-child { animation: menear .5s ease-in-out; }
+/* 90. Los goles de cada jugador en rojo */
+.p-stats .p-stat:nth-child(2) b { color: var(--primary); }
+/* 91. Trofeos con borde dorado */
+.trophy { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 30%, transparent); }
+/* 92. Filas de líderes que se recorren al pasar */
+.leaders button.list-row { transition: background .15s, padding-left .2s; }
+.leaders button.list-row:hover { padding-left: 20px !important; }
+/* 93. El avatar del jugador gira un poco al pasar */
+.p-avatar { transition: transform .25s cubic-bezier(.3, 1.6, .5, 1); }
+.player:hover .p-avatar { transform: rotate(-6deg) scale(1.06); }
+/* 94. Cada tabla de líderes con su propio color de icono */
+.leaders .card:nth-child(2) h3 i { color: var(--win); background: var(--win-soft); }
+.leaders .card:nth-child(3) h3 i { color: var(--gold); background: var(--gold-soft); }
+.leaders .card:nth-child(4) h3 i { color: var(--local); background: color-mix(in srgb, var(--local) 14%, var(--surface)); }
+
+/* ---------- Hoja de detalle y avisos (95–100) ---------- */
+/* 95. Agarradera en la hoja de detalle en teléfonos */
+@media (max-width: 720px) { .sheet-head::before { content: ""; position: absolute; top: 6px; left: 50%; width: 40px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .45); transform: translateX(-50%); } }
+/* 96. Fondo detrás de la hoja más desenfocado */
+.scrim { backdrop-filter: blur(6px) saturate(.9); -webkit-backdrop-filter: blur(6px) saturate(.9); }
+/* 97. Pestañas de la hoja que se aclaran al pasar */
+.sheet-tabs button { transition: color .2s; }
+.sheet-tabs button:not(.on):hover { color: var(--text); }
+/* 98. Marcador de la hoja con resplandor */
+.score-line .sc { text-shadow: 0 4px 24px rgba(0, 0, 0, .35); }
+/* 99. El balón de los goles gira al pasar sobre la fila */
+.goal-icons i { transition: transform .5s; }
+:is(.pl-row, .hist-row):hover .goal-icons i { transform: rotate(360deg); }
+/* 100. Aviso con icono, franja roja y entrada desde abajo */
+.aviso { border-left: 4px solid var(--primary); display: flex; align-items: center; gap: 8px; animation: aviso-sube .3s cubic-bezier(.2, .8, .2, 1); }
+.aviso::before { content: "\f058"; font-family: "Font Awesome 6 Free"; font-weight: 900; color: #4ade80; }
+@keyframes aviso-sube { from { transform: translate(-50%, 16px); opacity: 0; } }
