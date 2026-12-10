@@ -120,7 +120,9 @@
         <button :class="{ on: seccion === 'partidos' }" :aria-current="seccion === 'partidos' ? 'page' : null" @click="irA('partidos')"><i class="fa-regular fa-calendar"></i> Partidos</button>
         <button :class="{ on: seccion === 'torneos' }" :aria-current="seccion === 'torneos' ? 'page' : null" @click="irA('torneos')"><i class="fa-solid fa-trophy"></i> Torneos</button>
         <button :class="{ on: seccion === 'jugadores' }" :aria-current="seccion === 'jugadores' ? 'page' : null" @click="irA('jugadores')"><i class="fa-solid fa-users"></i> Jugadores</button>
+        <!-- Renta oculta por ahora (aún no se decide si se implementa)
         <button :class="{ on: seccion === 'renta' }" :aria-current="seccion === 'renta' ? 'page' : null" @click="irA('renta')"><i class="fa-solid fa-key"></i> Renta</button>
+        -->
       </nav>
       <a class="icon-btn juego" href="/juego" title="Copa Cantera: juego de fútbol" aria-label="Jugar Copa Cantera"><i class="fa-solid fa-gamepad"></i></a>
       <button class="icon-btn theme" @click="cambiarTema" :title="nombreTema + ' · toca para cambiar'" :aria-label="nombreTema + '. Cambiar tema'">
@@ -182,7 +184,8 @@
           <p v-else-if="!cargandoJornada" class="hero-nada">{{ vivoActivo ? 'Hay un partido en vivo ahora mismo.' : 'Ya no quedan partidos esta semana en ' + canchaActual.nombre + '.' }}</p>
           <div class="hero-acciones">
             <button class="btn-hero" @click="verJornada"><i class="fa-regular fa-calendar"></i> Ver jornada</button>
-            <button class="btn-hero sec" @click="irA('renta')"><i class="fa-solid fa-key"></i> Renta tu cancha</button>
+            <button class="btn-hero sec" @click="irA('torneos')"><i class="fa-solid fa-trophy"></i> Ver torneos</button>
+            <!-- Renta oculta por ahora: <button class="btn-hero sec" @click="irA('renta')"><i class="fa-solid fa-key"></i> Renta tu cancha</button> -->
           </div>
         </div>
       </div>
@@ -272,10 +275,11 @@
       </div>
 
       <div v-if="!busqueda" class="days" role="tablist">
-        <button v-for="d in DIAS" :key="d" class="day" :class="{ on: dia === d, today: esHoy(d) }" @click="elegirDia(d)" role="tab" :aria-selected="dia === d">
+        <button v-for="d in DIAS" :key="d" class="day" :class="{ on: dia === d, today: esHoy(d), vacio: !cuentaPorDia[d] }" @click="elegirDia(d)" role="tab" :aria-selected="dia === d">
           <span class="d-name">{{ esHoy(d) ? 'Hoy' : d.slice(0, 3) }}</span>
           <span class="d-num">{{ fechaCorta(d) }}</span>
-          <span class="d-count">{{ cuentaPorDia[d] ? cuentaPorDia[d] + (cuentaPorDia[d] === 1 ? ' partido' : ' partidos') : '—' }}</span>
+          <span class="d-count">{{ cuentaPorDia[d] ? cuentaPorDia[d] + (cuentaPorDia[d] === 1 ? ' partido' : ' partidos') : 'Sin partidos' }}</span>
+          <span class="d-puntos" aria-hidden="true"><i v-for="k in Math.min(cuentaPorDia[d] || 0, 5)" :key="k"></i></span>
         </button>
       </div>
       <p v-else class="muted" style="margin: 0">Resultados de {{ esEstaSemana ? 'toda la semana' : 'la semana del ' + rangoSemana }} para “{{ busqueda }}”</p>
@@ -283,8 +287,8 @@
       <div v-if="cargandoJornada" class="matches" role="status" aria-label="Cargando partidos…">
         <div v-for="n in 3" :key="n" class="card match esq-card"><div class="esq esq-linea corta"></div><div class="esq esq-fila"></div><div class="esq esq-fila"></div><div class="esq esq-linea"></div></div>
       </div>
-      <div v-else-if="partidosDelDia.length === 0" class="empty">
-        <div><i class="fa-regular fa-calendar-xmark"></i></div>
+      <div v-else-if="partidosDelDia.length === 0" class="empty vacio-ilustrado">
+        <div class="vacio-icono"><i class="fa-regular fa-calendar-xmark"></i></div>
         <h3>{{ busqueda ? 'Sin coincidencias' : 'No hay partidos este día' }}</h3>
         <p>{{ busqueda ? 'Prueba con otro nombre de equipo o torneo.' : 'Elige otro día de la semana.' }}</p>
       </div>
@@ -346,6 +350,9 @@
 
         <template v-if="torneoActual">
           <div class="t-hero" :style="{ '--tc': colorTorneo(torneoActual.id) }">
+            <svg class="t-hero-cancha" viewBox="0 0 600 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <rect x="10" y="10" width="580" height="180" rx="12"/><line x1="300" y1="10" x2="300" y2="190"/><circle cx="300" cy="100" r="40"/><rect x="10" y="55" width="54" height="90"/><rect x="536" y="55" width="54" height="90"/>
+            </svg>
             <div>
               <span class="pill-white">{{ torneoActual.status === 'liguilla' ? (torneoActual.configLiguilla?.campeon ? 'Finalizado' : 'Liguilla') : 'Temporada regular' }}</span>
               <h2 style="margin-top: 10px">{{ torneoActual.nombre }}</h2>
@@ -513,7 +520,7 @@
               <h3><i class="fa-solid" :class="l.icono"></i> {{ l.titulo }}</h3>
               <div class="list">
                 <button v-for="(j, i) in l.lista" :key="j.id" class="list-row" style="padding: 9px 16px" @click="abrirJugador(j.id)">
-                  <span class="rank" :class="{ r1: i === 0 }">{{ i + 1 }}</span>
+                  <span class="rank" :class="'r' + (i + 1)">{{ i + 1 }}</span>
                   <span class="grow truncate" style="font-weight: 600">{{ j.nombre }}</span>
                   <b class="num" style="font-size: 20px">{{ j[l.campo] }}</b>
                 </button>
@@ -527,7 +534,7 @@
           <div><i class="fa-solid fa-user-slash"></i></div><h3>Sin coincidencias</h3><p>{{ busquedaJugador ? 'Revisa cómo está escrito el nombre.' : 'Todavía no hay jugadores registrados.' }}</p>
         </div>
         <div class="players">
-          <button v-for="j in jugadoresFiltrados" :key="j.id" class="card player" @click="abrirJugador(j.id)">
+          <button v-for="j in jugadoresFiltrados" :key="j.id" class="card player" :style="{ '--eq': colorEquipo(equiposDeJugador(j.id)[0]?.equipo) }" @click="abrirJugador(j.id)">
             <div class="player-head">
               <div class="p-avatar">{{ iniciales(j.nombre) }}</div>
               <div style="min-width: 0">
@@ -552,7 +559,10 @@
       </template>
     </section>
 
-    <!-- =========================== RENTA TU CANCHA =========================== -->
+    <!-- =========================== RENTA TU CANCHA (oculta) ===========================
+    Oculta por ahora: aún no se decide si se implementa. Para volver a mostrarla quita este
+    comentario, cambia «<!~~ ~~>» por comentarios normales y agrega 'renta' a SECCIONES en js/public-app.js.
+    <!~~ =========================== RENTA TU CANCHA =========================== ~~>
     <section v-if="seccion === 'renta'">
       <div class="page-head">
         <div>
@@ -590,6 +600,7 @@
         <p>Cada horario es de unos 50 minutos. Las rentas ya apartadas no salen aquí: confirma siempre antes de venir.<template v-if="contacto.whatsapp"> Toca una hora para preguntarnos por WhatsApp al {{ telefonoBonito(contacto.whatsapp) }}.</template><template v-else> Escríbenos por <a href="https://www.facebook.com/profile.php?id=100057419080349" target="_blank" rel="noopener">Facebook</a> o visítanos.</template></p>
       </div>
     </section>
+    -->
 
     <section v-if="patrocinadores.length" class="patrocinadores" aria-label="Patrocinadores">
       <h2>Nuestros patrocinadores</h2>
@@ -614,7 +625,7 @@
           <img src="/icons/logo.svg" alt="" width="56" height="56" loading="lazy" decoding="async">
           <div>
             <b class="brand-name">Cantera <span>Indoor</span></b>
-            <p>Fútbol rápido, minifútbol 6 vs 6 y fútbol 7. Torneos, escuelita y renta de cancha.</p>
+            <p>Fútbol rápido, minifútbol 6 vs 6 y fútbol 7. Torneos y escuelita.</p>
             <p class="faint">Abedul no. 1, Hidalgo del Parral, Chih.</p>
           </div>
         </div>
@@ -630,7 +641,7 @@
             <li v-if="contacto.whatsapp"><a :href="whatsapp(MENSAJE_WHATSAPP)" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> {{ telefonoBonito(contacto.whatsapp) }}</a></li>
             <li><a href="https://www.facebook.com/profile.php?id=100057419080349" target="_blank" rel="noopener"><i class="fa-brands fa-facebook"></i> Facebook</a></li>
             <li><a href="https://www.google.com/maps/search/?api=1&amp;query=26.919299,-105.679007" target="_blank" rel="noopener"><i class="fa-solid fa-diamond-turn-right"></i> Cómo llegar</a></li>
-            <li><a href="/?s=renta" @click.prevent="irA('renta')"><i class="fa-solid fa-key"></i> Renta tu cancha</a></li>
+            <!-- Renta oculta por ahora: <li><a href="/?s=renta" @click.prevent="irA('renta')"><i class="fa-solid fa-key"></i> Renta tu cancha</a></li> -->
             <li><a href="/juego"><i class="fa-solid fa-gamepad"></i> Copa Cantera</a></li>
           </ul>
         </div>
@@ -655,7 +666,7 @@
     <button :class="{ on: seccion === 'partidos' }" :aria-current="seccion === 'partidos' ? 'page' : null" @click="irA('partidos')"><i class="fa-regular fa-calendar"></i>Partidos</button>
     <button :class="{ on: seccion === 'torneos' }" :aria-current="seccion === 'torneos' ? 'page' : null" @click="irA('torneos')"><i class="fa-solid fa-trophy"></i>Torneos</button>
     <button :class="{ on: seccion === 'jugadores' }" :aria-current="seccion === 'jugadores' ? 'page' : null" @click="irA('jugadores')"><i class="fa-solid fa-users"></i>Jugadores</button>
-    <button :class="{ on: seccion === 'renta' }" :aria-current="seccion === 'renta' ? 'page' : null" @click="irA('renta')"><i class="fa-solid fa-key"></i>Renta</button>
+    <!-- Renta oculta por ahora: <button :class="{ on: seccion === 'renta' }" :aria-current="seccion === 'renta' ? 'page' : null" @click="irA('renta')"><i class="fa-solid fa-key"></i>Renta</button> -->
   </nav>
 
   <!-- =========================== DETALLE =========================== -->

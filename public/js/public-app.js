@@ -20,7 +20,8 @@ import { ESQUEMA } from './admin/comun/horarios.js';
 const { createApp, reactive, computed, watch, watchEffect, onMounted, onUnmounted, nextTick, ref: refVue, toRefs } = Vue;
 
 /** Secciones de la web (la URL las lleva en ?s=…). */
-const SECCIONES = ['partidos', 'torneos', 'jugadores', 'renta'];
+// 'renta' está oculta por ahora (aún no se decide si se implementa); /?s=renta abre Partidos.
+const SECCIONES = ['partidos', 'torneos', 'jugadores' /* , 'renta' */];
 
 /** Con «reducir movimiento» no hay animaciones de entrada, conteos ni transiciones entre vistas. */
 const sinMovimiento = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
