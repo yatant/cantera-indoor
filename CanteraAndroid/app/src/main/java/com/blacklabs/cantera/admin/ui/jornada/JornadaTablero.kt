@@ -50,7 +50,7 @@ import com.blacklabs.cantera.admin.data.Horarios
 import com.blacklabs.cantera.admin.data.PartidoSemana
 import com.blacklabs.cantera.admin.data.Renta
 import com.blacklabs.cantera.admin.domain.AgendaRentas
-import com.blacklabs.cantera.admin.domain.EquiposLigados
+import com.blacklabs.cantera.admin.domain.Empalmes
 import com.blacklabs.cantera.admin.data.Torneo
 import com.blacklabs.cantera.admin.ui.components.Enfrentamiento
 import com.blacklabs.cantera.admin.ui.components.FranjaTorneo
@@ -67,7 +67,7 @@ internal fun Tablero(
     cambiados: Set<String>,
     permitidos: Map<String, List<Torneo>>,
     rentas: Map<String, List<Renta>>,
-    empalmes: Map<String, List<EquiposLigados.Empalme>>,
+    empalmes: Map<String, List<Empalmes.Empalme>>,
     filtro: String?,
     diaSeleccionado: String,
     onDiaClick: (String) -> Unit,
@@ -134,8 +134,8 @@ internal fun SlotCard(
     modifier: Modifier = Modifier,
     /** Rentas apartadas que caen en este horario. */
     rentas: List<Renta> = emptyList(),
-    /** Equipos de este partido cuyo ligado ya juega a esta hora en otra cancha. */
-    empalmes: List<EquiposLigados.Empalme> = emptyList(),
+    /** Equipos de este partido con jugadores que ya juegan a esta hora en otra cancha. */
+    empalmes: List<Empalmes.Empalme> = emptyList(),
 ) {
     val colores = MaterialTheme.colorScheme
     if (partido == null && rentas.isNotEmpty()) {

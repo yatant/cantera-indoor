@@ -110,7 +110,6 @@ fun JornadaScreen(
     var menu by remember { mutableStateOf(false) }
     var confirmarLimpiar by remember { mutableStateOf(false) }
     var confirmarPublicar by remember { mutableStateOf(false) }
-    var verLigados by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -145,7 +144,7 @@ fun JornadaScreen(
     val permitidos = state.permitidosPorSlot
     val rentas = state.rentasPorSlot
     val choques = rentas.filterKeys { it in state.locales && state.locales[it]?.finalizado != true }
-    val empalmes = state.choquesLigados
+    val empalmes = state.choques
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val widthClass = widthClassOf(maxWidth)
@@ -168,11 +167,6 @@ fun JornadaScreen(
                                 text = { Text("Autogenerar partidos") },
                                 leadingIcon = { Icon(Icons.Default.AutoAwesome, null) },
                                 onClick = { menu = false; vm.autogenerar() },
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Equipos ligados") },
-                                leadingIcon = { Icon(Icons.Default.Link, null) },
-                                onClick = { menu = false; verLigados = true },
                             )
                             DropdownMenuItem(
                                 text = { Text("Compartir en Facebook") },
@@ -281,7 +275,7 @@ fun JornadaScreen(
             equipos = state.equipos,
             ocupados = state.locales.keys,
             rentasPorSlot = rentas,
-            ocupadosLigados = state.ocupadosTodos,
+            empalmesOtras = state.ocupados,
             torneoInicial = torneoFiltro,
             // Solo se puede abrir el marcador de un partido ya publicado tal cual, con rival y sin jugar
             puedeAbrirMarcador = actual != null && actual.visitor != null && !actual.finalizado && key !in cambiados,
@@ -289,15 +283,6 @@ fun JornadaScreen(
             onRemove = { vm.quitar(key) },
             onOpenMatch = { onOpenMatch(key) },
             onDismiss = { slotAbierto = null },
-        )
-    }
-
-    if (verLigados) {
-        EquiposLigadosSheet(
-            state = state,
-            onGuardar = vm::guardarGrupo,
-            onBorrar = vm::borrarGrupo,
-            onDismiss = { verLigados = false },
         )
     }
 
@@ -328,16 +313,16 @@ fun JornadaScreen(
             "\n\n⚠ ${if (choques.size == 1) "1 partido choca" else "${choques.size} partidos chocan"} con rentas apartadas:\n$lista\n\n" +
                 "Mueve el partido o cambia la renta en Cobros → Rentas antes de publicar."
         }
-        val avisoLigados = if (empalmes.isEmpty()) "" else {
+        val avisoEmpalmes = if (empalmes.isEmpty()) "" else {
             val lista = empalmes.entries
                 .sortedBy { (k, _) -> Horarios.dias.indexOf(Horarios.diaDe(k)) * 10_000 + AgendaRentas.intervaloSlot(Horarios.diaDe(k), Horarios.horaDe(k), esquema).first }
                 .joinToString("\n") { (k, e) -> "• ${Horarios.diaDe(k)} ${Horarios.horaDe(k)}: ${e.joinToString("; ") { it.texto }}" }
-            "\n\n⚠ ${if (empalmes.size == 1) "1 partido se empalma" else "${empalmes.size} partidos se empalman"} con otra cancha (equipos ligados o jugadores en común):\n$lista"
+            "\n\n⚠ ${if (empalmes.size == 1) "1 partido se empalma" else "${empalmes.size} partidos se empalman"} con jugadores que también juegan en otra cancha a esa hora:\n$lista"
         }
         val hayAvisos = choques.isNotEmpty() || empalmes.isNotEmpty()
         ConfirmDialog(
             title = if (!hayAvisos) "¿Publicar jornada?" else "¿Publicar con choques?",
-            text = base + avisoRentas + avisoLigados,
+            text = base + avisoRentas + avisoEmpalmes,
             confirmLabel = if (!hayAvisos) "Publicar" else "Publicar de todos modos",
             destructive = hayAvisos,
             icon = if (!hayAvisos) Icons.Default.CloudUpload else Icons.Default.Warning,

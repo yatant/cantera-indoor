@@ -2,7 +2,7 @@
 // no toca lo puesto a mano, solo cruza equipos del mismo torneo en sus horarios permitidos, prioriza a
 // quien menos ha jugado y los cruces menos repetidos (calendario todos contra todos), y da un partido
 // extra al equipo impar si sobra horario. Nadie juega más de 2 veces por semana. Regla 8: un equipo
-// nunca juega a la hora en que su equipo ligado juega en otra cancha (ver ligados.js). Función pura.
+// nunca juega a la hora en que alguno de sus jugadores juega en otra cancha (ver empalmes.js). Función pura.
 import { DIAS, ESQUEMA, slotKey } from '../comun/horarios.js';
 import { crucesPendientes } from '../torneos/dominio.js';
 import { normalizarNombre } from '../comun/nombres.js';
@@ -36,7 +36,7 @@ export function generarJornada(torneos, actuales, bloqueados = new Set(), ocupad
 
 /**
  * Pone cada cruce en uno de los [slots] (primero los del torneo, luego libres) sin que un equipo juegue donde
- * su ligado ya juega en otra cancha. Los cruces van en orden de prioridad y toman el primer horario posible
+ * alguno de sus jugadores ya juega en otra cancha. Los cruces van en orden de prioridad y toman el primer horario posible
  * de la lista; sin empalmes queda igual que emparejarlos en orden. Regresa [[slot, cruce]].
  */
 function acomodar(slots, cruces, ocupadosEquipo) {

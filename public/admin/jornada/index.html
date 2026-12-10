@@ -27,22 +27,21 @@
     <div class="barra-editor card" style="top:72px;margin-bottom:16px">
       <button class="btn sm" @click="autogenerar"><i class="fa-solid fa-wand-magic-sparkles"></i> Autogenerar</button>
       <button class="btn sm" @click="limpiar"><i class="fa-solid fa-eraser"></i><span class="opc-txt">Limpiar</span></button>
-      <button class="btn sm" @click="s.verLigados = true" title="Equipos ligados entre canchas"><i class="fa-solid fa-link"></i><span class="opc-txt">Ligados</span></button>
       <button class="btn sm" @click="abrirCompartir" title="Compartir en Facebook"><i class="fa-brands fa-facebook"></i><span class="opc-txt">Compartir</span></button>
       <span style="flex:1" class="faint truncate">{{ hayCambios ? numCambios + ' cambios sin publicar' : 'Todo publicado' }}</span>
       <button v-if="hayCambios" class="btn sm" @click="descartar">Descartar</button>
       <button class="btn sm primary" :disabled="!hayCambios || s.publicando" @click="publicar">{{ s.publicando ? 'Publicando…' : 'Publicar' }}</button>
     </div>
-    <div v-if="Object.keys(choquesLigados).length" class="card aviso-turno" style="margin-bottom:16px"><i class="fa-solid fa-triangle-exclamation"></i>
-      {{ Object.keys(choquesLigados).length === 1 ? '1 partido se empalma' : Object.keys(choquesLigados).length + ' partidos se empalman' }} con otra cancha:
-      <span v-for="(l, k) in choquesLigados" :key="k"><b>{{ k.replace('-', ' ') }}</b> {{ textoEmpalmes(l) }}. </span></div>
+    <div v-if="Object.keys(choquesOtras).length" class="card aviso-turno" style="margin-bottom:16px"><i class="fa-solid fa-triangle-exclamation"></i>
+      {{ Object.keys(choquesOtras).length === 1 ? '1 partido se empalma' : Object.keys(choquesOtras).length + ' partidos se empalman' }} con otra cancha:
+      <span v-for="(l, k) in choquesOtras" :key="k"><b>{{ k.replace('-', ' ') }}</b> {{ textoEmpalmes(l) }}. </span></div>
     <div v-if="s.cargandoT || s.cargandoJ" class="esqueleto" role="status" aria-label="Cargando…"></div>
     <div v-else class="tablero-grid">
       <div class="tablero">
         <div v-for="d in DIAS" :key="d" class="card dia-tablero">
           <div class="dia-top"><b>{{ d }} <span class="faint">{{ fechaDia(d) }}</span></b>
             <span class="faint" :class="{ bajo: resumenDia(d).alerta }">{{ resumenDia(d).ocupados }}/{{ resumenDia(d).total }}<template v-if="resumenDia(d).alerta"> · falta rival</template></span></div>
-          <button v-for="h in ESQUEMA[d]" :key="h" class="slot" :class="{ ocupado: s.locales[slotKey(d, h)], cambiado: cambiado(slotKey(d, h)), renta: rentasPorSlot[slotKey(d, h)] || choquesLigados[slotKey(d, h)] }" @click="abrir(slotKey(d, h))">
+          <button v-for="h in ESQUEMA[d]" :key="h" class="slot" :class="{ ocupado: s.locales[slotKey(d, h)], cambiado: cambiado(slotKey(d, h)), renta: rentasPorSlot[slotKey(d, h)] || choquesOtras[slotKey(d, h)] }" @click="abrir(slotKey(d, h))">
             <span class="hora">{{ h }}</span>
             <span v-if="s.locales[slotKey(d, h)]" class="partido-slot">
               <b class="truncate">{{ s.locales[slotKey(d, h)].local }} <span class="faint">vs</span> {{ s.locales[slotKey(d, h)].visitor || '¿?' }}</b>
@@ -50,7 +49,7 @@
             </span>
             <span v-else class="faint truncate" style="font-size:12px">{{ permitidos[slotKey(d, h)]?.length ? 'Libre · ' + permitidos[slotKey(d, h)].map(t => t.nombre).join(', ') : 'Libre' }}</span>
             <span v-if="rentasPorSlot[slotKey(d, h)]" class="aviso-renta" :data-tip="'Renta: ' + rentasPorSlot[slotKey(d, h)].map(textoRenta).join(', ')"><i class="fa-solid fa-triangle-exclamation"></i></span>
-            <span v-else-if="choquesLigados[slotKey(d, h)]" class="aviso-renta" :data-tip="'Se empalma: ' + textoEmpalmes(choquesLigados[slotKey(d, h)])"><i class="fa-solid fa-link-slash"></i></span>
+            <span v-else-if="choquesOtras[slotKey(d, h)]" class="aviso-renta" :data-tip="'Se empalma: ' + textoEmpalmes(choquesOtras[slotKey(d, h)])"><i class="fa-solid fa-link-slash"></i></span>
           </button>
         </div>
       </div>
@@ -85,45 +84,6 @@
         <button v-if="s.locales[s.editar.k]" type="button" class="btn danger" style="margin-right:auto" @click="quitarSlot">Quitar</button>
         <button type="button" class="btn" @click="s.editar = null">Cancelar</button>
         <button class="btn primary" :disabled="!torneoEditar">Listo</button>
-      </div>
-    </form>
-  </div>
-  <div v-if="s.verLigados" class="modal-bg" @click.self="s.verLigados = false">
-    <div class="card modal">
-      <h3>Equipos ligados</h3>
-      <p class="faint" style="margin-top:-6px">Equipos de distintas canchas que comparten jugadores. El autogenerador nunca los pone a la misma hora y te avisa si tú lo haces a mano.</p>
-      <button type="button" class="btn sm primary" @click="abrirGrupo()"><i class="fa-solid fa-plus"></i> Ligar equipos</button>
-      <p v-if="!s.grupos.length" class="faint">Todavía no hay equipos ligados.</p>
-      <div v-for="g in s.grupos" :key="g.id" class="card" style="display:flex;align-items:center;gap:10px;margin-top:10px;padding:10px 12px">
-        <i class="fa-solid fa-link"></i>
-        <div style="flex:1;min-width:0"><b>{{ g.nombre }}</b><div class="faint" style="font-size:12px">{{ textoMiembros(g.miembros) }}</div></div>
-        <button type="button" class="btn sm" @click="abrirGrupo(g)" title="Editar"><i class="fa-solid fa-pen"></i></button>
-        <button type="button" class="btn sm danger" @click="borrarGrupo(g)" title="Quitar"><i class="fa-solid fa-trash"></i></button>
-      </div>
-      <template v-if="sugerencias.length">
-        <div class="label" style="margin-top:16px">Sugerencias</div>
-        <p class="faint" style="font-size:12px;margin:4px 0 0">Equipos que comparten jugadores o se llaman igual. Revisa antes de ligarlos.</p>
-        <div v-for="(x, i) in sugerencias" :key="i" class="card" style="display:flex;align-items:center;gap:10px;margin-top:10px;padding:10px 12px">
-          <i class="fa-regular fa-lightbulb"></i>
-          <div style="flex:1;min-width:0"><b>{{ textoMiembros(x.miembros) }}</b><div class="faint" style="font-size:12px">{{ motivoSugerencia(x) }}</div></div>
-          <button type="button" class="btn sm" @click="abrirGrupo(null, x)">Ligar</button>
-        </div>
-      </template>
-      <div class="acciones"><button type="button" class="btn" @click="s.verLigados = false">Cerrar</button></div>
-    </div>
-  </div>
-  <div v-if="s.grupo" class="modal-bg" @click.self="s.grupo = null">
-    <form class="card modal" @submit.prevent="guardarGrupo">
-      <h3>{{ s.grupo.id ? 'Editar equipos ligados' : 'Ligar equipos' }}</h3>
-      <div style="display:grid;gap:14px">
-        <label class="field">Nombre del grupo<input v-model="s.grupo.nombre" maxlength="60" required></label>
-        <label v-for="c in CANCHAS" :key="c.id" class="field">{{ c.corto }}<select v-model="s.grupo.equipos[c.id]">
-          <option value="">Ninguno</option><option v-for="e in equiposPorCancha[c.id]" :key="e" :value="e">{{ e }}</option></select></label>
-        <p class="faint" style="font-size:12px;margin:0">Elige el equipo de al menos dos canchas. No tienen que llamarse igual.</p>
-      </div>
-      <div class="acciones">
-        <button type="button" class="btn" @click="s.grupo = null">Cancelar</button>
-        <button class="btn primary">Guardar</button>
       </div>
     </form>
   </div>

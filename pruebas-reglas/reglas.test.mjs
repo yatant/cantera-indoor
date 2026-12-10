@@ -107,14 +107,6 @@ await caso('el resumen no acepta otros campos', () =>
 await caso('el árbitro no borra el resumen', () => assertFails(deleteDoc(doc(db('rafa'), 'resumen/jugadores'))));
 await caso('otros documentos de resumen quedan cerrados', () => assertFails(setDoc(doc(db('ana'), 'resumen/otro'), { a: 1 })));
 await caso('el árbitro publica el marcador en vivo', () => assertSucceeds(setDoc(doc(db('rafa'), 'en_vivo/f7'), { status: 'live' })));
-const ligado = { nombre: 'Tigres', miembros: [{ cancha: 'rapido', equipo: 'Tigres' }, { cancha: 'f7', equipo: 'Tigres FC' }] };
-await caso('el admin liga equipos entre canchas', () => assertSucceeds(setDoc(doc(db('ana'), 'equipos_ligados/g1'), ligado)));
-await caso('un grupo ligado necesita al menos dos equipos', () =>
-  assertFails(setDoc(doc(db('ana'), 'equipos_ligados/g2'), { nombre: 'Solo', miembros: [{ cancha: 'rapido', equipo: 'A' }] })));
-await caso('un grupo ligado no acepta otros campos', () => assertFails(setDoc(doc(db('ana'), 'equipos_ligados/g3'), { ...ligado, otro: 1 })));
-await caso('el árbitro lee los equipos ligados', () => assertSucceeds(getDoc(doc(db('rafa'), 'equipos_ligados/g1'))));
-await caso('el árbitro no liga equipos', () => assertFails(setDoc(doc(db('rafa'), 'equipos_ligados/g4'), ligado)));
-await caso('sin sesión no se leen los equipos ligados', () => assertFails(getDoc(doc(db(null), 'equipos_ligados/g1'))));
 await caso('el admin edita torneos', () => assertSucceeds(updateDoc(doc(db('ana'), 'torneos/t1'), { nombre: 'Nuevo nombre' })));
 await caso('un usuario sin perfil no escribe', () => assertFails(setDoc(doc(db('zoe'), 'en_vivo/partido'), { status: 'live' })));
 

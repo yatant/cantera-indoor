@@ -1,6 +1,5 @@
 package com.blacklabs.cantera.admin.data
 
-import com.blacklabs.cantera.admin.domain.EquiposLigados
 import com.blacklabs.cantera.admin.domain.MezclarEquipos
 import com.blacklabs.cantera.admin.domain.RenombrarEquipos
 import com.blacklabs.cantera.admin.domain.RenombrarJugador
@@ -34,7 +33,6 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
     private val resumenJugadoresRef get() = db.collection("resumen").document("jugadores")
     private fun jornadaRef(semanaId: String, cancha: Cancha) =
         db.collection("jornadas_semanales").document(cancha.jornadaId(semanaId))
-    private val ligadosRef get() = db.collection("equipos_ligados")
 
     // ---------- Torneos ----------
 
@@ -112,12 +110,10 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
         val cascada = RenombrarEquipos(renombres)
         val torneoDoc = torneosRef.document(id)
         val semanaId = Horarios.semanaId()
-        var canchaId = Cancha.RAPIDO
         return db.runTransaction { tx ->
             val torneoSnap = tx.get(torneoDoc)
             if (!torneoSnap.exists()) error("No se encontró el torneo")
             val torneo = torneoFrom(torneoSnap.id, torneoSnap.data.orEmpty())
-            canchaId = torneo.canchaId
             val jornada = if (cascada.vacio) null else tx.get(jornadaRef(semanaId, torneo.cancha))
 
             val mezclados = MezclarEquipos.mezclar(base, equipos, torneo.equipos, cascada)
@@ -137,17 +133,8 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
         }.await().also {
             if (!cascada.vacio) {
                 renombrarEnCobros(id, renombres)
-                renombrarEnLigados(canchaId, renombres)
             }
         }
-    }
-
-    /** La liga de equipos entre canchas sigue al nuevo nombre (ver [EquiposLigados.renombrar]). */
-    private suspend fun renombrarEnLigados(canchaId: String, renombres: Map<String, String>) {
-        val grupos = ligadosRef.get().await().documents.map { grupoLigadoFrom(it.id, it.data.orEmpty()) }
-        val cambios = EquiposLigados.renombrar(grupos, canchaId, renombres)
-        if (cambios.isEmpty()) return
-        db.runBatch { b -> cambios.forEach { b.update(ligadosRef.document(it.id), "miembros", it.miembros.map { m -> m.toMap() }) } }.await()
     }
 
     /**
@@ -481,31 +468,6 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
                 "ultimaActualizacion" to Instant.now().toString(),
             )
         ).await()
-    }
-
-    // ---------- Equipos ligados entre canchas ----------
-
-    /** Grupos de equipos ligados (no juegan a la misma hora en canchas distintas), en tiempo real. */
-    fun gruposLigados(): Flow<List<GrupoLigado>> = callbackFlow {
-        val registration = ligadosRef.addSnapshotListener { snap, error ->
-            if (error != null) {
-                close(error)
-                return@addSnapshotListener
-            }
-            trySend(snap?.documents.orEmpty().map { grupoLigadoFrom(it.id, it.data.orEmpty()) }.sortedBy { it.nombre.lowercase() })
-        }
-        awaitClose { registration.remove() }
-    }
-
-    /** Crea (id vacío) o reemplaza un grupo. Los miembros sin equipo no se guardan. */
-    suspend fun guardarGrupoLigado(grupo: GrupoLigado) {
-        val limpio = grupo.copy(nombre = grupo.nombre.trim(), miembros = grupo.miembros.filter { it.equipo.isNotBlank() })
-        val ref = if (grupo.id.isBlank()) ligadosRef.document() else ligadosRef.document(grupo.id)
-        ref.set(limpio.toMap()).await()
-    }
-
-    suspend fun borrarGrupoLigado(id: String) {
-        ligadosRef.document(id).delete().await()
     }
 
     // ---------- Resultado de un partido ----------
