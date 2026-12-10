@@ -105,4 +105,18 @@ class EquiposLigadosTest {
         val ligado = GrupoLigado("g", "Pumas", pumas.miembros)
         assertTrue(EquiposLigados.sugerencias(torneos, listOf(ligado)).none { it.mismoNombre })
     }
+
+    @Test
+    fun `basta 1 jugador en comun para sugerir ligar`() {
+        val s = EquiposLigados.sugerencias(
+            listOf(
+                torneo("r", "rapido", "Tigres" to listOf("ana", "beto")),
+                torneo("m", "mini6", "Leones" to listOf("ana", "caro")),
+            ),
+            emptyList(),
+        )
+        assertEquals(1, s.size)
+        assertEquals(listOf("Tigres", "Leones"), s.single().miembros.map { it.equipo })
+        assertEquals("Comparten 1 jugador", s.single().motivo)
+    }
 }

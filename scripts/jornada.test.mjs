@@ -70,6 +70,16 @@ test('sugiere equipos que comparten jugadores aunque se llamen distinto, sin lig
     assert.ok(sugerencias(torneos, [ligado]).every(x => !x.mismoNombre));
 });
 
+test('basta 1 jugador en común para sugerir ligar', () => {
+    const s = sugerencias([
+        torneoCon('r', 'rapido', { Tigres: ['ana', 'beto'] }),
+        torneoCon('m', 'mini6', { Leones: ['ana', 'caro'] }),
+    ], []);
+    assert.equal(s.length, 1);
+    assert.deepEqual(s[0].miembros.map(m => m.equipo), ['Tigres', 'Leones']);
+    assert.equal(motivoSugerencia(s[0]), 'Comparten 1 jugador');
+});
+
 // ---- Autogenerador: regla 8 y horarios permitidos ----
 
 const lunes = ['15:00', '15:50', '16:40', '17:30', '18:20', '19:10', '20:00', '20:50', '21:40'].map(h => `Lunes-${h}`);

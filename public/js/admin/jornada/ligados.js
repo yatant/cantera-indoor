@@ -74,7 +74,7 @@ export function renombrar(grupos, canchaId, renombres) {
 }
 
 /** Mínimo de jugadores en común para sugerir ligar dos equipos de distinta cancha. */
-export const MIN_COMPARTIDOS = 2;
+export const MIN_COMPARTIDOS = 1;
 
 export const motivoSugerencia = (s) => [
     s.compartidos === 0 ? null : s.compartidos === 1 ? 'Comparten 1 jugador' : `Comparten ${s.compartidos} jugadores`,

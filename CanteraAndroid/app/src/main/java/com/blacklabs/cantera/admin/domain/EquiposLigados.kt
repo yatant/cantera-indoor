@@ -104,7 +104,7 @@ object EquiposLigados {
     }
 
     /** Mínimo de jugadores en común para sugerir ligar dos equipos de distinta cancha. */
-    const val MIN_COMPARTIDOS = 2
+    const val MIN_COMPARTIDOS = 1
 
     /**
      * Sugerencias para ligar: equipos de distintas canchas (de torneos activos) que comparten al menos
