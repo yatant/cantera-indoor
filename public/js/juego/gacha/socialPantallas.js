@@ -5,9 +5,10 @@ import { desbloqueado, textoCandado, estrellasHtml } from './progreso.js';
 import { ganar } from './economia.js';
 import { diaDe, nuevoJugador, jugadorParaPartido, poderJugador, POR_EQUIPO } from './reglas.js';
 import {
-    ARENA, arenaDe, rivalesArena, resultadoArena, ranking, rankingJugadores, faltaParaSubir, ayudaDisponible, pedirAyuda, ayudaPendiente, JEFE, GUERRA,
+    ARENA, arenaDe, retablesArena, resultadoArena, diasParaReinicio, esBotArena, nombreBotArena, fuerzaBotArena, idBotArena, ranking, rankingJugadores, faltaParaSubir, ayudaDisponible, pedirAyuda, ayudaPendiente, JEFE, GUERRA,
     resultadoDoble, DUELO, duelosHoy, limpiarNombreClub, codigoValido, CLUB, azarTexto,
 } from './social.js';
+import { simularTurnos, ESPERA_SIMULACION } from '../simulacion.js';
 import { mensajeError } from './servidor.js';
 import { ordenarConPortero, mediaEquipo } from '../estadisticas.js';
 import { bustoPorDefecto, bustoJugador } from './avatar.js';
@@ -17,7 +18,7 @@ const ORDEN_CAT = ['C', 'B', 'A', 'S', 'SR', 'SSR', 'UR', 'SP'];
 
 /**
  * `c`: { $, esc, fmt, sonar, toast, sesion, secciones, mediaDe, refuerzo(id), equipoPartido(), unPartido({ ... }),
- *        finUnico(titulo, texto, gano, volverA), confirmar(), empezarDuelo({ ... }), resultadoUltimo() }.
+ *        finUnico(titulo, texto, gano, volverA), confirmar(), empezarDuelo({ ... }), resultadoUltimo(), simulados(fn) }.
  */
 export function crearSocial(c) {
     const { esc, fmt, sonar, toast, sesion, secciones } = c;
@@ -56,52 +57,102 @@ export function crearSocial(c) {
             const ids = [];
             while (ids.length < POR_EQUIPO && cat.length) ids.push(cat.splice(Math.floor(r() * Math.min(cat.length, 40)), 1)[0].id);
             const al = ids.map(id => ({ id, categoria, nivel, estrellas: 1, habilidades: [1, 1, 1, 1] }));
-            return { uid: `bot-${semilla}-${k}`, nombre: ['Club Sombra', 'Los Fantasmas', 'Atlético Eco', 'Real Espejo'][k % 4], nivelCuenta: usr.nivelCuenta, alineacion: al, alineacionB: al, arena: arenaDe(usr, hoy()).trofeos, bot: true };
+            return { uid: `bot-${semilla}-${k}`, nombre: ['Club Sombra', 'Los Fantasmas', 'Atlético Eco', 'Real Espejo'][k % 4], nivelCuenta: usr.nivelCuenta, alineacion: al, alineacionB: al, bot: true };
         });
     }
 
-    // ------------------------------------------------------------ Arena (nivel 15, formato de 4)
+    // ------------------------------------------------------------ Arena (nivel 15): escalera semanal de 100 puestos
+
+    let arenaSimulando = false;
+
+    /** Rival de práctica del puesto inicial `k`: equipo del catálogo con tu nivel por su fuerza (más fuerte arriba). */
+    function botArena(k, semana) {
+        const usr = u(), cat = [...sesion.catalogo].filter(j => !usr.alineacion.includes(j.id)).sort((a, b) => b.media - a.media);
+        const r = azarTexto(`arena-${semana}-${k}`);
+        const mios = usr.alineacion.map(id => usr.jugadores[id]);
+        const f = fuerzaBotArena(k);
+        const nivel = Math.max(1, Math.min(100, Math.round((mios.reduce((s, j) => s + j.nivel, 0) / mios.length) * f)));
+        const tope = mios.map(j => ORDEN_CAT.indexOf(j.categoria)).sort((a, b) => b - a)[0];
+        const categoria = ORDEN_CAT[Math.max(0, Math.min(ORDEN_CAT.length - 2, tope + (k <= 10 ? 1 : k > 70 ? -1 : 0)))];
+        const ids = [];
+        while (ids.length < ARENA.formato && cat.length) ids.push(cat.splice(Math.floor(r() * Math.min(cat.length, 40)), 1)[0].id);
+        const al = ids.map(id => ({ id, categoria, nivel, estrellas: k <= 10 ? 3 : k <= 40 ? 2 : 1, habilidades: [1, 1, 1, 1] }));
+        return { uid: idBotArena(k), nombre: nombreBotArena(k), nivelCuenta: usr.nivelCuenta, alineacion: al, bot: true };
+    }
+    /** Quién ocupa un puesto: el perfil del usuario, o un rival de práctica (también si su perfil ya no está bajado). */
+    function ocupanteArena(uid, puesto, semana) {
+        if (uid === u().uid) return { uid, nombre: u().nombre || 'Tú', yo: true };
+        if (!esBotArena(uid) && sesion.perfiles[uid]?.alineacion?.length >= ARENA.formato) return sesion.perfiles[uid];
+        const k = esBotArena(uid) ? Number(uid.slice(4)) : puesto;
+        return { ...botArena(k, semana), uid };
+    }
 
     function pintarArena() {
         const usr = u();
         if (!desbloqueado(usr.nivelCuenta, 'arena')) return { titulo: 'Arena', html: candado(textoCandado('arena')) };
-        const a = arenaDe(usr, hoy());
-        let rivales = rivalesArena(sesion.perfiles, a.trofeos, `${usr.uid}-${hoy()}`);
-        if (rivales.length < ARENA.opciones) rivales = [...rivales, ...bots(ARENA.opciones - rivales.length, `arena-${hoy()}`)];
+        const dia = hoy(), a = arenaDe(usr, dia, sesion.perfiles);
         const quedan = ARENA.combatesDia - a.combates;
-        const html = `${hero({ icono: 'fa-ranking-star', titulo: `${fmt(a.trofeos)} trofeos`, sub: `Arena · mejor marca ${fmt(a.mejor)}`, tono: 'azul', dato: `${quedan}/${ARENA.combatesDia}`, datoSub: 'combates hoy' })}
-          <p class="nota">Partidos de <b>4 contra 4</b> (tu portero y tus 3 primeros titulares) contra equipos de otros usuarios. Ganar: +${ARENA.gana} trofeos y ${ARENA.puntosGana} puntos de arena; perder: −${ARENA.pierde} y ${ARENA.puntosPierde} puntos. Hoy te quedan <b>${quedan}</b> de ${ARENA.combatesDia}.</p>
-          <ul class="cc-lista">${rivales.map(p => `<li class="cc-fila"><span class="cc-rank-avatar">${bustoPorDefecto(p.uid || 'x')}</span><span class="cc-fila-texto"><b>${esc(p.nombre || 'Sin nombre')}</b><small>${p.bot ? 'Rival de práctica' : `Nivel ${p.nivelCuenta || 1}`} · <i class="fa-solid fa-trophy"></i> ${fmt(p.arena ?? ARENA.trofeosInicio)}</small></span>
-            ${boton('arena-jugar', '<i class="fa-solid fa-futbol"></i> Retar', quedan <= 0 ? 'Vuelve mañana' : '', `data-id="${esc(p.uid)}"`)}</li>`).join('')}</ul>
-          <p class="nota">Los rivales salen del resumen diario (${fmt(Object.keys(sesion.perfiles).length)} usuarios bajados). Mejor marca: ${fmt(a.mejor)} trofeos.</p>
+        const retables = retablesArena(a.puesto);
+        const reinicio = diasParaReinicio(dia);
+        const nombreDe = (uid, k) => (uid === usr.uid ? (usr.nombre || 'Tú') : esBotArena(uid) ? nombreBotArena(Number(uid.slice(4))) : sesion.perfiles[uid]?.nombre || nombreBotArena(k));
+        const filaReto = (k) => {
+            const p = ocupanteArena(a.orden[k - 1], k, a.semana);
+            return `<li class="cc-fila cc-rank-fila"><b class="cc-rank-lugar">${k}</b><span class="cc-rank-avatar">${bustoPorDefecto(p.uid || 'x')}</span><span class="cc-fila-texto"><b>${esc(p.nombre || 'Sin nombre')}</b><small>${p.bot ? 'Rival de práctica' : `Nivel ${p.nivelCuenta || 1}`} · sube ${a.puesto - k} ${a.puesto - k === 1 ? 'lugar' : 'lugares'}</small></span>
+            ${boton('arena-jugar', '<i class="fa-solid fa-forward-fast"></i> Simular', quedan <= 0 ? 'Vuelve mañana' : arenaSimulando ? 'Simulando…' : '', `data-id="${k}"`)}</li>`;
+        };
+        const espacios = a.orden.map((uid, i) => {
+            const k = i + 1, yo = uid === usr.uid;
+            return `<li class="cc-arena-espacio ${yo ? 'mio' : retables.includes(k) ? 'alcance' : ''} ${k > ARENA.puestos ? 'fuera' : ''}"><b>${k}</b><span>${esc(nombreDe(uid, k))}</span>${yo ? '<span class="cc-etiqueta especial">Tú</span>' : ''}</li>`;
+        }).join('');
+        const html = `${hero({ icono: 'fa-ranking-star', titulo: `Puesto ${a.puesto}`, sub: `Arena semanal · mejor puesto ${a.mejor > ARENA.puestos ? '—' : a.mejor} · se reinicia en ${reinicio} ${reinicio === 1 ? 'día' : 'días'}`, tono: 'azul', dato: `${quedan}/${ARENA.combatesDia}`, datoSub: 'combates hoy' })}
+          <p class="nota">Tabla de <b>${ARENA.puestos} puestos</b>: empiezas cada semana en el ${ARENA.inicio} y solo puedes retar hasta <b>${ARENA.alcance} lugares arriba</b> de ti. Los partidos son de 4 contra 4 y <b>se simulan solos</b>. Si ganas, cambias de puesto con tu rival. Ganar: ${ARENA.puntosGana} puntos de arena; perder: ${ARENA.puntosPierde}. Hoy te quedan <b>${quedan}</b> de ${ARENA.combatesDia}.</p>
+          ${retables.length ? `<h3 class="cc-subtitulo">Puedes retar</h3><ul class="cc-lista">${[...retables].reverse().map(filaReto).join('')}</ul>` : '<p class="nota"><i class="fa-solid fa-crown"></i> ¡Eres el número 1! Defiende tu lugar hasta el lunes.</p>'}
+          <h3 class="cc-subtitulo">Los ${ARENA.puestos} puestos</h3>
+          <ol class="cc-arena-tabla">${espacios}</ol>
           <button class="btn" data-accion="tienda" data-id="arena"><i class="fa-solid fa-store"></i> Tienda de arena</button>`;
-        return { titulo: 'Arena', html, rivales };
+        return { titulo: 'Arena', html };
     }
 
-    function jugarArena(uid) {
-        const rivales = pintarArena().rivales || [];
-        const perfil = rivales.find(p => p.uid === uid);
-        if (!perfil) return;
+    /** Reta al puesto `objetivo` (hasta 10 arriba): el partido se simula solo y, si ganas, cambias de lugar. */
+    async function jugarArena(objetivo) {
+        if (arenaSimulando) return;
+        const usr = u(), dia = hoy(), a = arenaDe(usr, dia, sesion.perfiles);
+        if (a.combates >= ARENA.combatesDia || !retablesArena(a.puesto).includes(objetivo)) return;
         sonar('boton');
-        const equipo = c.equipoPartido().slice(0, ARENA.formato);
-        c.unPartido({
-            equipo, rival: rivalDe(perfil, 'alineacion', ARENA.formato), nivel: 3, titulo: 'Arena · 4 contra 4',
-            alTerminar: async ({ campeon: gano, abandono }) => {
-                const usr = u(), a = arenaDe(usr, hoy());
-                const r = resultadoArena(a.trofeos, !!gano && !abandono);
-                const g = ganar(usr, { puntosArena: r.puntosArena });
-                const arena = { trofeos: r.trofeos, dia: hoy(), combates: a.combates + 1, mejor: Math.max(a.mejor, r.trofeos) };
-                await sesion.guardarLocal({ ...g.usuario, progreso: { ...g.usuario.progreso, arena } }, { evento: true });
-                c.finUnico(gano ? '¡Victoria en la arena!' : 'Derrota en la arena', `${r.cambio >= 0 ? '+' : ''}${r.cambio} trofeos (ahora ${fmt(r.trofeos)}) · +${r.puntosArena} puntos de arena.`, !!gano, 'arena');
-            },
-        });
+        const perfil = ocupanteArena(a.orden[objetivo - 1], objetivo, a.semana);
+        const rival = rivalDe(perfil, 'alineacion', ARENA.formato);
+        const mios = c.equipoPartido().slice(0, ARENA.formato);
+        arenaSimulando = true;
+        secciones.pintar();
+        toast(`<i class="fa-solid fa-forward-fast"></i> Simulando contra <b>${esc(rival.nombre)}</b>…`);
+        try {
+            await new Promise(res => setTimeout(res, ESPERA_SIMULACION));
+            await c.simulados(async (alPartido) => {
+                const r = simularTurnos({
+                    mios, rivales: rival.jugadores, formacion: '2-1', formacionRival: '2-1', semilla: (Date.now() >>> 0) ^ (objetivo * 7919),
+                    energiaInicial: usr.energiaInicial || 3, nivelCuenta: usr.nivelCuenta, nivel: 3,
+                });
+                const gano = r.resultado.ganador === 0;
+                const [gf, gc] = r.goles;
+                alPartido({ gano, nivel: 3, golesFavor: gf, golesContra: gc, golesPor: r.golesPor, jugadas: r.gacha?.usadas?.[0] || 0 });
+                const actual = u(), estado = { ...arenaDe(actual, dia, sesion.perfiles), orden: a.orden, puesto: a.puesto, semana: a.semana };
+                const res = resultadoArena(estado, objetivo, gano, dia);
+                if (!res) return;
+                const g = ganar(actual, { puntosArena: res.puntosArena });
+                await sesion.guardarLocal({ ...g.usuario, progreso: { ...g.usuario.progreso, arena: res.arena } }, { evento: true });
+                c.finUnico(gano ? '¡Victoria en la arena!' : 'Derrota en la arena',
+                    `${gf}–${gc} contra ${rival.nombre}. ${gano ? `Subes del puesto ${res.antes} al ${res.puesto}; ${rival.nombre} baja al ${res.antes}.` : `Sigues en el puesto ${res.puesto}.`} +${res.puntosArena} puntos de arena.`, gano, 'arena');
+            });
+        } finally {
+            arenaSimulando = false;
+        }
     }
 
     // ------------------------------------------------------------ Ranking (nivel 5)
 
     function miPerfil() {
         const usr = u();
-        return { uid: usr.uid, nombre: usr.nombre || 'Tú', nivelCuenta: usr.nivelCuenta, poderTotal: usr.poderTotal || 0, arena: arenaDe(usr, hoy()).trofeos, club: sesion.club?.id || null };
+        return { uid: usr.uid, nombre: usr.nombre || 'Tú', nivelCuenta: usr.nivelCuenta, poderTotal: usr.poderTotal || 0, arena: arenaDe(usr, hoy(), sesion.perfiles).puesto, arenaSemana: arenaDe(usr, hoy(), sesion.perfiles).semana, club: sesion.club?.id || null };
     }
     /** Poder de un jugador como en su carta, con la media del catálogo (null si no está; el MVP con su categoría). */
     function poderDe(id, j) {
@@ -119,7 +170,7 @@ export function crearSocial(c) {
                 avatar: `<span class="cc-rank-avatar cat-${esc(x.categoria || 'C')}">${bustoJugador(base(x.id))}</span>` });
             return { lista: r.lista.map(vista), mio: vista(r.mio), total: r.total };
         }
-        const r = ranking(sesion.perfiles, miPerfil(), campo);
+        const r = ranking(sesion.perfiles, miPerfil(), campo, 50, arenaDe(usr, hoy(), sesion.perfiles).semana);
         const vista = (x) => x && ({ ...x, detalle: `Nivel ${x.nivelCuenta}`, avatar: `<span class="cc-rank-avatar">${bustoPorDefecto(x.uid || 'x')}</span>` });
         return { lista: r.lista.map(vista), mio: vista(r.mio), total: r.total };
     }
@@ -128,17 +179,18 @@ export function crearSocial(c) {
         if (!desbloqueado(usr.nivelCuenta, 'ranking')) return { titulo: 'Ranking', html: candado(textoCandado('ranking')) };
         if (rankingCampo === 'arena' && !desbloqueado(usr.nivelCuenta, 'arena')) rankingCampo = 'poder';
         const r = rankingVista(rankingCampo);
-        const icono = { arena: '<i class="fa-solid fa-trophy"></i>', jugadores: '<i class="fa-solid fa-fire"></i>' }[rankingCampo] || '<i class="fa-solid fa-bolt"></i>';
+        const icono = { arena: '<i class="fa-solid fa-ranking-star"></i>', jugadores: '<i class="fa-solid fa-fire"></i>' }[rankingCampo] || '<i class="fa-solid fa-bolt"></i>';
+        const valorTxt = (x) => (rankingCampo === 'arena' ? (x.valor > ARENA.puestos ? '—' : `#${x.valor}`) : fmt(x.valor));
         // En el de jugadores la fila es tuya si el jugador es tuyo (puedes tener varios en la lista)
         const tuyo = (x) => x.uid === usr.uid;
         const fila = (x, i = 0) => `<li class="cc-fila cc-rank-fila cc-entrar ${tuyo(x) ? 'mio' : ''}" style="--i:${Math.min(i, 12)}">
             <b class="cc-rank-lugar">${x.lugar}</b>${x.avatar}
             <span class="cc-rank-nombre"><b>${esc(x.nombre)}${tuyo(x) ? ' <span class="cc-etiqueta especial">Tú</span>' : ''}</b><small>${esc(x.detalle)}</small></span>
-            <b class="cc-rank-valor">${icono} ${fmt(x.valor)}</b></li>`;
+            <b class="cc-rank-valor">${icono} ${valorTxt(x)}</b></li>`;
         // Podio: 2.º a la izquierda, 1.º al centro y más alto, 3.º a la derecha
         const podio = [r.lista[1], r.lista[0], r.lista[2]].map((x, k) => x ? `<div class="cc-podio-lugar l${x.lugar} ${tuyo(x) ? 'mio' : ''}">
             ${x.lugar === 1 ? '<i class="fa-solid fa-crown cc-podio-corona"></i>' : ''}${x.avatar}
-            <b class="cc-podio-nombre">${esc(x.nombre)}</b><small>${icono} ${fmt(x.valor)}</small>
+            <b class="cc-podio-nombre">${esc(x.nombre)}</b><small>${icono} ${valorTxt(x)}</small>
             ${rankingCampo === 'jugadores' ? `<small class="cc-podio-dueno">${esc(x.uid === usr.uid ? 'Tuyo' : x.dueno)}</small>` : ''}
             <span class="cc-podio-base"><b>${x.lugar}</b></span></div>` : `<div class="cc-podio-lugar vacio l${[2, 1, 3][k]}"><span class="cc-podio-base"><b>${[2, 1, 3][k]}</b></span></div>`).join('');
         const sube = faltaParaSubir(r);
@@ -149,12 +201,12 @@ export function crearSocial(c) {
         const html = `<div class="cc-pestanas">
             ${pestana('poder', 'fa-bolt', 'Poder del equipo')}
             ${pestana('jugadores', 'fa-fire', 'Jugadores más poderosos')}
-            ${desbloqueado(usr.nivelCuenta, 'arena') ? pestana('arena', 'fa-trophy', 'Trofeos de arena') : ''}</div>
+            ${desbloqueado(usr.nivelCuenta, 'arena') ? pestana('arena', 'fa-ranking-star', 'Puesto en la arena') : ''}</div>
           <div class="cc-rank-cabeza">
             <div class="cc-podio">${podio}</div>
             <div class="cc-panel cc-rank-tu">
               <small>${quien}</small>${r.mio ? `<b class="cc-rank-tu-lugar">${r.mio.lugar}<small> de ${fmt(r.total)}</small></b>
-              ${sube ? `<span class="cc-rank-sube"><i class="fa-solid fa-arrow-trend-up"></i> ${jug ? 'Le' : 'Te'} faltan <b>${fmt(sube.falta)}</b> para pasar a ${esc(sube.nombre)}${jug ? ` de ${esc(sube.dueno)}` : ''} (${sube.lugar}.º)</span>` : `<span class="cc-rank-sube"><i class="fa-solid fa-crown"></i> ¡${jug ? 'Va' : 'Vas'} primero!</span>`}` : '<b class="cc-rank-tu-lugar">—</b>'}
+              ${sube ? `<span class="cc-rank-sube"><i class="fa-solid fa-arrow-trend-up"></i> ${jug ? 'Le' : 'Te'} faltan <b>${fmt(sube.falta)}</b>${rankingCampo === 'arena' ? (sube.falta === 1 ? ' puesto' : ' puestos') : ''} para pasar a ${esc(sube.nombre)}${jug ? ` de ${esc(sube.dueno)}` : ''} (${sube.lugar}.º)</span>` : `<span class="cc-rank-sube"><i class="fa-solid fa-crown"></i> ¡${jug ? 'Va' : 'Vas'} primero!</span>`}` : '<b class="cc-rank-tu-lugar">—</b>'}
               <button class="btn chico" data-accion="resumen-bajar"><i class="fa-solid fa-cloud-arrow-down"></i> Buscar resumen nuevo</button>
             </div>
           </div>
@@ -385,7 +437,7 @@ export function crearSocial(c) {
 
     async function accion(a, b) {
         const id = b.dataset.id;
-        if (a === 'arena-jugar') { jugarArena(id); return true; }
+        if (a === 'arena-jugar') { jugarArena(Number(id)); return true; }
         if (a === 'ranking-campo') { rankingCampo = id; sonar('boton'); secciones.pintar(); return true; }
         if (a === 'resumen-bajar') {
             b.disabled = true;

@@ -1,0 +1,99 @@
+/**
+ * Piezas visuales de la web pública (portada, tarjetas de partido, tabla y ficha): funciones puras
+ * sin Firestore ni DOM. Solo existen en la web pública: no tienen espejo en la app Android.
+ * Pruebas: scripts/portada.test.mjs.
+ */
+import { DIAS, normalizar } from './utils.js';
+import { procesarEstadisticas } from './stats-engine.js';
+
+/** Colores para los equipos (no hay escudos guardados: cada equipo toma uno fijo de su nombre). */
+export const PALETA_EQUIPOS = ['#e11d48', '#2563eb', '#16a34a', '#d97706', '#7c3aed', '#0891b2', '#db2777', '#65a30d',
+    '#ea580c', '#4f46e5', '#0d9488', '#c026d3', '#ca8a04', '#dc2626', '#0284c7', '#9333ea'];
+
+/** Color fijo de un equipo, sale de su nombre (sin importar acentos ni mayúsculas). */
+export function colorEquipo(nombre) {
+    const n = normalizar(nombre);
+    if (!n) return '#737373';
+    let h = 2166136261;
+    for (const c of n) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+    return PALETA_EQUIPOS[(h >>> 0) % PALETA_EQUIPOS.length];
+}
+
+/** Fecha y hora de un partido de la jornada (`dia` de DIAS, `hora` "HH:MM") en la semana de [fechas]. */
+export function fechaDePartido(p, fechas) {
+    const f = fechas?.[p?.dia];
+    const [h, m] = String(p?.hora || '').split(':').map(Number);
+    if (!f || !Number.isFinite(h) || !Number.isFinite(m)) return null;
+    return new Date(f.getFullYear(), f.getMonth(), f.getDate(), h, m);
+}
+
+/**
+ * Siguiente partido de la semana que todavía no empieza (sin terminar y con hora después de [ahora]),
+ * con su fecha. null si ya no queda ninguno.
+ */
+export function proximoPartido(partidos, fechas, ahora) {
+    const t = new Date(ahora).getTime();
+    return (partidos || [])
+        .filter(p => !p.finalizado && p.visitor)
+        .map(p => ({ ...p, fecha: fechaDePartido(p, fechas) }))
+        .filter(p => p.fecha && p.fecha.getTime() > t)
+        .sort((a, b) => a.fecha - b.fecha)[0] || null;
+}
+
+/** Días, horas, minutos y segundos que faltan para [destino]; todo en 0 si ya pasó. */
+export function partesCuenta(destino, ahora) {
+    let s = Math.max(0, Math.floor((new Date(destino) - new Date(ahora)) / 1000));
+    const dias = Math.floor(s / 86400); s -= dias * 86400;
+    const horas = Math.floor(s / 3600); s -= horas * 3600;
+    const min = Math.floor(s / 60);
+    return { dias, horas, min, seg: s - min * 60 };
+}
+
+const diaDe = (ts) => { const d = new Date(ts); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; };
+
+/**
+ * Cuántos lugares subió (> 0) o bajó (< 0) cada equipo con la última fecha jugada del torneo: se
+ * compara la tabla de hoy contra la de antes de ese día. { [nombre normalizado]: cambio }.
+ * Sin partidos, o si todos son del mismo día (no hay tabla de antes), no hay movimiento.
+ */
+export function movimientoTabla(games, equipos) {
+    const conFecha = (games || []).filter(g => g?.timestamp && g.local?.nombre && g.visitor?.nombre);
+    if (!conFecha.length) return {};
+    const ultimo = conFecha.reduce((m, g) => (new Date(g.timestamp) > new Date(m.timestamp) ? g : m));
+    const dia = diaDe(ultimo.timestamp);
+    const antes = conFecha.filter(g => diaDe(g.timestamp) !== dia);
+    if (!antes.length) return {};
+    const pos = (lista) => Object.fromEntries(procesarEstadisticas(lista, equipos || []).tabla.map((f, i) => [normalizar(f.nombre), i + 1]));
+    const hoy = pos(games), previa = pos(antes);
+    return Object.fromEntries(Object.entries(hoy).map(([k, p]) => [k, previa[k] ? previa[k] - p : 0]));
+}
+
+/**
+ * Cuántos equipos pinta la tabla en la zona de liguilla: los clasificados si la liguilla ya empezó
+ * (`configLiguilla.equiposClasificados`) o, si no, 4 (la misma marca que ya tenía la tabla).
+ */
+export function lugaresLiguilla(torneo) {
+    const n = torneo?.configLiguilla?.equiposClasificados?.length;
+    return Number.isInteger(n) && n > 1 ? n : 4;
+}
+
+/** Puntos "x,y x,y …" de un polígono de radar con [valores] de 0 a 100, empezando arriba y en sentido horario. */
+export function puntosRadar(valores, radio = 80, cx = 100, cy = 100) {
+    const n = valores.length;
+    return valores.map((v, i) => {
+        const a = -Math.PI / 2 + (2 * Math.PI * i) / n;
+        const r = radio * Math.max(0, Math.min(100, Number(v) || 0)) / 100;
+        return `${+(cx + r * Math.cos(a)).toFixed(1)},${+(cy + r * Math.sin(a)).toFixed(1)}`;
+    }).join(' ');
+}
+
+/** Podio de goleadores: los 3 primeros en orden de pantalla (2.º, 1.º, 3.º) y el resto en lista. */
+export function podio(goleadores) {
+    const l = goleadores || [];
+    const top = [l[1], l[0], l[2]].map((g, i) => (g ? { ...g, lugar: [2, 1, 3][i] } : null)).filter(Boolean);
+    return { top, resto: l.slice(3) };
+}
+
+/** Índice del día de hoy dentro de DIAS (domingo cuenta como -1: ya no queda nada de la semana pasada). */
+export const indiceHoy = (ahora) => new Date(ahora).getDay() - 1;
+export { DIAS };

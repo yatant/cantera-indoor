@@ -1,7 +1,7 @@
 // Juego gacha, fase 5: lo que se juega con o contra otros usuarios (pestañas Mecanicas «Modos», Formatos,
 // Tiendas y Guardado y sync 17-19). Reglas puras: las usan el juego y el Worker.
 //   - Resumen diario: el Worker junta los perfiles públicos que cambiaron y el teléfono baja hasta 3 días.
-//   - Arena (nivel 15, formato de 4) y ranking del gacha, con los perfiles descargados.
+//   - Arena (nivel 15, formato de 4, escalera semanal de 100 puestos) y ranking del gacha, con los perfiles descargados.
 //   - Ayuda de amigos (nivel 9): 1 jugador prestado al día.
 //   - Clubes (20), jefe de club (24) y guerra de clubes (32), con datos en el Worker.
 //   - Partido doble de 12 (28) y duelo 1 vs 1 (3).
@@ -51,44 +51,110 @@ export function mezclarPerfiles(mapa, perfiles, miUid) {
 
 // ---------------------------------------------------------------- Arena (nivel 15) y ranking
 
-export const ARENA = { combatesDia: 5, formato: 4, trofeosInicio: 1000, gana: 25, pierde: 12, puntosGana: 60, puntosPierde: 20, opciones: 3 };
+/**
+ * Arena semanal en escalera: 100 puestos ocupados por equipos de otros usuarios (o rivales de práctica) y
+ * tú empiezas en el 101. Solo puedes retar a los que están hasta 10 lugares arriba de ti; el partido se
+ * simula solo (no se juega a mano). Si ganas, cambias de puesto con el rival. Se reinicia cada lunes.
+ */
+export const ARENA = { puestos: 100, inicio: 101, alcance: 10, combatesDia: 5, formato: 4, puntosGana: 60, puntosPierde: 20 };
 
-/** Estado de la arena de la cuenta (con los combates del día renovados). */
-export function arenaDe(u, dia) {
+/** Lunes (AAAA-MM-DD) de la semana del día dado: la clave de la semana de la arena. */
+export function semanaArena(dia) {
+    const d = new Date(`${dia}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+    return d.toISOString().slice(0, 10);
+}
+/** Días que faltan para que se reinicie la arena (el lunes siguiente): de 1 a 7. */
+export function diasParaReinicio(dia) {
+    const d = new Date(`${dia}T12:00:00Z`);
+    return 7 - ((d.getUTCDay() + 6) % 7);
+}
+
+/** Id del rival de práctica que empieza la semana en el puesto `k` (su fuerza depende de ese puesto). */
+export const idBotArena = (k) => `bot:${k}`;
+export const esBotArena = (uid) => /^bot:\d+$/.test(String(uid));
+const PREFIJOS = ['Club', 'Atlético', 'Real', 'Deportivo', 'Unión', 'Sporting', 'Racing', 'Inter'];
+const SUFIJOS = ['Sombra', 'Eco', 'Fantasma', 'Espejo', 'Trueno', 'Halcones', 'Lobos', 'Cóndores', 'Titanes', 'Relámpago', 'Volcán', 'Tormenta', 'Jaguares'];
+/** Nombre del rival de práctica `k` (los 100 son distintos). */
+export function nombreBotArena(k) {
+    const n = ((Number(k) - 1) * 37) % (PREFIJOS.length * SUFIJOS.length);
+    return `${PREFIJOS[n % PREFIJOS.length]} ${SUFIJOS[Math.floor(n / PREFIJOS.length)]}`;
+}
+/** Fuerza del rival de práctica `k` contra tu equipo: ×1.25 en el puesto 1 y ×0.75 en el 100. */
+export const fuerzaBotArena = (k) => 0.75 + (0.5 * (ARENA.puestos - Math.max(1, Math.min(ARENA.puestos, k)))) / (ARENA.puestos - 1);
+
+/**
+ * Escalera nueva de la semana: 101 uids, del puesto 1 al 101, con el tuyo al final. Los usuarios con
+ * equipo de 4 o más se reparten por la tabla según su poder (los más fuertes arriba) y los huecos los
+ * llenan rivales de práctica (`bot:k`).
+ */
+export function escaleraArena(perfiles, miUid) {
+    const reales = Object.values(perfiles || {})
+        .filter(p => p.uid && p.uid !== miUid && !esBotArena(p.uid) && (p.alineacion || []).length >= ARENA.formato)
+        .sort((a, b) => (b.poderTotal || 0) - (a.poderTotal || 0) || String(a.uid).localeCompare(String(b.uid)))
+        .slice(0, ARENA.puestos);
+    const orden = Array(ARENA.puestos).fill(null);
+    const n = reales.length;
+    reales.forEach((p, i) => {
+        let k = Math.min(ARENA.puestos - 1, Math.floor(((i + 0.5) * ARENA.puestos) / n));
+        while (orden[k]) k = (k + 1) % ARENA.puestos;
+        orden[k] = p.uid;
+    });
+    return [...orden.map((uid, k) => uid || idBotArena(k + 1)), miUid];
+}
+
+/** Escalera válida: 101 uids distintos, con el tuyo. */
+export function escaleraValida(orden, miUid) {
+    return Array.isArray(orden) && orden.length === ARENA.inicio && orden.every(x => typeof x === 'string' && x && x.length <= 64)
+        && new Set(orden).size === orden.length && orden.includes(miUid);
+}
+
+/**
+ * Estado de la arena de la cuenta en el día dado: con la semana y los combates del día renovados.
+ * Si la semana cambió (o no hay escalera), arma una nueva con los perfiles y empiezas en el 101.
+ */
+export function arenaDe(u, dia, perfiles = {}) {
     const a = u.progreso?.arena || {};
-    return { trofeos: a.trofeos ?? ARENA.trofeosInicio, dia: a.dia || null, combates: a.dia === dia ? a.combates || 0 : 0, mejor: a.mejor ?? ARENA.trofeosInicio };
+    const semana = semanaArena(dia);
+    const orden = a.semana === semana && escaleraValida(a.orden, u.uid) ? a.orden : escaleraArena(perfiles, u.uid);
+    const puesto = orden.indexOf(u.uid) + 1;
+    return { semana, orden, puesto, combates: a.dia === dia ? a.combates || 0 : 0, mejor: a.semana === semana ? Math.min(a.mejor || ARENA.inicio, puesto) : puesto };
+}
+
+/** Puestos que puedes retar: hasta `ARENA.alcance` lugares arriba del tuyo. */
+export function retablesArena(puesto) {
+    const r = [];
+    for (let k = Math.max(1, puesto - ARENA.alcance); k < puesto; k++) r.push(k);
+    return r;
 }
 
 /**
- * Rivales de la arena: los perfiles con trofeos más parecidos a los tuyos (que tengan 4 jugadores),
- * mezclados igual todo el día. Regresa hasta `ARENA.opciones` perfiles.
+ * Resultado de retar al puesto `objetivo`: si ganas, cambias de lugar con él. Regresa la arena nueva
+ * para guardar en `progreso.arena` y lo ganado, o null si el reto no se vale (fuera de alcance o sin combates).
  */
-export function rivalesArena(perfiles, trofeos, semilla) {
-    const lista = Object.values(perfiles || {}).filter(p => (p.alineacion || []).length >= ARENA.formato);
-    const cerca = lista.sort((a, b) => Math.abs((a.arena ?? ARENA.trofeosInicio) - trofeos) - Math.abs((b.arena ?? ARENA.trofeosInicio) - trofeos)
-        || String(a.uid).localeCompare(String(b.uid))).slice(0, Math.max(ARENA.opciones, Math.min(12, Math.floor(lista.length / 2))));
-    let s = 0;
-    for (const c of String(semilla)) s = (s * 31 + c.charCodeAt(0)) >>> 0;
-    const r = () => { s = (s * 1103515245 + 12345) >>> 0; return s / 0x100000000; };
-    for (let i = cerca.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [cerca[i], cerca[j]] = [cerca[j], cerca[i]]; }
-    return cerca.slice(0, ARENA.opciones);
+export function resultadoArena(a, objetivo, gano, dia) {
+    if (a.combates >= ARENA.combatesDia || !retablesArena(a.puesto).includes(objetivo)) return null;
+    const orden = [...a.orden];
+    if (gano) [orden[a.puesto - 1], orden[objetivo - 1]] = [orden[objetivo - 1], orden[a.puesto - 1]];
+    const puesto = gano ? objetivo : a.puesto;
+    return {
+        arena: { semana: a.semana, orden, puesto, dia, combates: a.combates + 1, mejor: Math.min(a.mejor, puesto) },
+        antes: a.puesto, puesto, rival: a.orden[objetivo - 1], puntosArena: gano ? ARENA.puntosGana : ARENA.puntosPierde,
+    };
 }
 
-/** Trofeos y puntos de arena por un combate (los trofeos no bajan de 0). */
-export function resultadoArena(trofeos, gano) {
-    return gano
-        ? { trofeos: trofeos + ARENA.gana, cambio: ARENA.gana, puntosArena: ARENA.puntosGana }
-        : { trofeos: Math.max(0, trofeos - ARENA.pierde), cambio: -Math.min(trofeos, ARENA.pierde), puntosArena: ARENA.puntosPierde };
-}
+/** Puesto de arena de un perfil público en la semana dada (101 si no ha jugado esta semana). */
+export const puestoPerfil = (p, semana) => (p?.arenaSemana === semana && Number.isInteger(p.arena) && p.arena >= 1 && p.arena <= ARENA.inicio ? p.arena : ARENA.inicio);
 
 /**
- * Ranking del gacha con los perfiles descargados (más el tuyo): por 'poder' o por 'arena'.
- * Regresa { lista: los primeros `n` con su lugar, mio: tu lugar }.
+ * Ranking del gacha con los perfiles descargados (más el tuyo): por 'poder' o por 'arena' (mejor puesto
+ * de la semana `semana`, de menor a mayor). Regresa { lista: los primeros `n` con su lugar, mio: tu lugar }.
  */
-export function ranking(perfiles, mio, campo = 'poder', n = 50) {
-    const valor = (p) => (campo === 'arena' ? p.arena ?? ARENA.trofeosInicio : p.poderTotal || 0);
+export function ranking(perfiles, mio, campo = 'poder', n = 50, semana = null) {
+    const valor = (p) => (campo === 'arena' ? puestoPerfil(p, semana) : p.poderTotal || 0);
+    const signo = campo === 'arena' ? -1 : 1;
     const todos = [...Object.values(perfiles || {}).filter(p => p.uid !== mio.uid), mio]
-        .sort((a, b) => valor(b) - valor(a) || (b.nivelCuenta || 0) - (a.nivelCuenta || 0) || String(a.uid).localeCompare(String(b.uid)))
+        .sort((a, b) => signo * (valor(b) - valor(a)) || (b.nivelCuenta || 0) - (a.nivelCuenta || 0) || String(a.uid).localeCompare(String(b.uid)))
         .map((p, i) => ({ lugar: i + 1, uid: p.uid, nombre: p.nombre || 'Sin nombre', nivelCuenta: p.nivelCuenta || 1, valor: valor(p), club: p.club || null }));
     return { lista: todos.slice(0, n), mio: todos.find(x => x.uid === mio.uid), total: todos.length };
 }
@@ -122,7 +188,7 @@ export function faltaParaSubir(r) {
     if (!r.mio) return null;
     const arriba = r.lista[r.mio.lugar - 2] || null;
     if (!arriba || r.mio.lugar === 1) return null;
-    return { lugar: arriba.lugar, nombre: arriba.nombre, falta: Math.max(1, arriba.valor - r.mio.valor + (arriba.valor === r.mio.valor ? 1 : 0)) };
+    return { lugar: arriba.lugar, nombre: arriba.nombre, falta: Math.max(1, Math.abs(arriba.valor - r.mio.valor) + (arriba.valor === r.mio.valor ? 1 : 0)) };
 }
 
 // ---------------------------------------------------------------- Ayuda de amigos (nivel 9)
@@ -215,7 +281,6 @@ export const TOPES_SOCIALES = {
     puntosArena: ARENA.combatesDia * ARENA.puntosGana,
     monedasClub: 40 + 10 * 15 + PREMIO_JEFE_DERROTADO.monedasClub,
     tokensGuerra: GUERRA.combatesDia * GUERRA.tokensGana,
-    trofeos: ARENA.combatesDia * ARENA.gana,
 };
 
 /** Azar con semilla de texto (los mismos rivales de práctica todo el día). */

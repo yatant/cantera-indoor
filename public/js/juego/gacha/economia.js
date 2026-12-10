@@ -6,7 +6,8 @@
 // - Arma exclusiva, artefactos, equipo y almas (lo que suman al partido).
 // - Torre, misiones diarias y eventos por tiempo.
 // Lógica pura, compartida con el Worker. Pruebas en scripts/gacha.test.mjs.
-import { desbloqueado, textoCandado, ORDEN_CATEGORIAS } from './progreso.js';
+import { agregarAlma, bonosAlmas, almaAlAzar as almaLeyendaAlAzar } from './almas.js';
+import { desbloqueado, textoCandado, ORDEN_CATEGORIAS, esenciaPiso } from './progreso.js';
 import { LESION } from './combate.js';
 import { MVP, mvpActivo } from './mvp.js';
 
@@ -52,7 +53,6 @@ export const TIENDAS = {
             { id: 'frag_equipo', nombre: '5 fragmentos de un jugador de tu equipo', precio: 800, limite: 5, da: { fragmentos: 5, de: 'equipo' } },
             { id: 'frag_catalogo', nombre: '5 fragmentos de un jugador al azar', precio: 1200, limite: 5, da: { fragmentos: 5, de: 'catalogo' } },
             { id: 'libro', nombre: 'Libro de habilidad', precio: 1000, limite: 5, da: { libroHabilidad: 1 } },
-            { id: 'potencial', nombre: 'Material de potencial', precio: 1500, limite: 5, da: { materialPotencial: 1 } },
             { id: 'ascenso', nombre: 'Material de ascenso', precio: 3000, limite: 5, da: { materialAscenso: 1 } },
             { id: 'globales', nombre: '3 fragmentos globales', precio: 4000, limite: 3, da: { fragmentosGlobales: 3 } },
         ],
@@ -61,6 +61,7 @@ export const TIENDAS = {
     torre: {
         nombre: 'Tienda de la torre', icono: 'fa-chess-rook', desbloqueo: 'torre', reinicio: 'semanal', moneda: 'medallasTorre',
         articulos: [
+            { id: 'esencia', nombre: '30 esencias de potencial', precio: 400, limite: 3, da: { materialPotencial: 30 } },
             { id: 'frag_top', nombre: '10 fragmentos de un jugador estrella', precio: 150, limite: 3, da: { fragmentos: 10, de: 'top' } },
             { id: 'alma', nombre: 'Alma al azar', precio: 200, limite: 3, da: { alma: 1 } },
             { id: 'libro', nombre: '3 libros de habilidad', precio: 50, limite: 3, da: { libroHabilidad: 3 } },
@@ -76,7 +77,6 @@ export const TIENDAS = {
             { id: 'frag_evento', nombre: 'Fragmentos del jugador del evento', precio: 100, limite: 5, escalaMvp: true, da: { fragmentos: 10, de: 'evento' } },
             { id: 'dart', nombre: '20 diamantes de artefacto', precio: 50, limite: 5, da: { diamantesArtefacto: 20 } },
             { id: 'libro', nombre: '2 libros de habilidad', precio: 40, limite: 5, da: { libroHabilidad: 2 } },
-            { id: 'potencial', nombre: '2 materiales de potencial', precio: 60, limite: 5, da: { materialPotencial: 2 } },
         ],
     },
     arena: {
@@ -84,7 +84,6 @@ export const TIENDAS = {
         articulos: [
             { id: 'frag_top', nombre: '10 fragmentos de un jugador estrella (SR o SSR)', precio: 400, limite: 2, da: { fragmentos: 10, de: 'top' } },
             { id: 'alma', nombre: 'Alma al azar', precio: 800, limite: 2, da: { alma: 1 } },
-            { id: 'potencial', nombre: '3 materiales de potencial', precio: 100, limite: 2, da: { materialPotencial: 3 } },
             { id: 'globales', nombre: '10 fragmentos globales', precio: 300, limite: 2, da: { fragmentosGlobales: 10 } },
         ],
     },
@@ -103,7 +102,6 @@ export const TIENDAS = {
         articulos: [
             { id: 'frag_top', nombre: '20 fragmentos de un jugador estrella (UR)', precio: 2000, limite: 1, da: { fragmentos: 20, de: 'top' } },
             { id: 'ascenso', nombre: '10 materiales de ascenso', precio: 600, limite: 1, da: { materialAscenso: 10 } },
-            { id: 'potencial', nombre: '10 materiales de potencial', precio: 300, limite: 1, da: { materialPotencial: 10 } },
             { id: 'dart', nombre: '200 diamantes de artefacto', precio: 800, limite: 1, da: { diamantesArtefacto: 200 } },
         ],
     },
@@ -126,7 +124,6 @@ export const candadoTienda = (idTienda) => {
 
 const POOL_MERCADO = [
     { id: 'libro', nombre: '2 libros de habilidad', precio: 2000, da: { libroHabilidad: 2 } },
-    { id: 'potencial', nombre: '2 materiales de potencial', precio: 3000, da: { materialPotencial: 2 } },
     { id: 'ascenso', nombre: '2 materiales de ascenso', precio: 6000, da: { materialAscenso: 2 } },
     { id: 'alma', nombre: 'Alma al azar', precio: 8000, da: { alma: 1 } },
     { id: 'frag_top', nombre: '10 fragmentos de un jugador estrella', precio: 9000, da: { fragmentos: 10, de: 'top' } },
@@ -210,8 +207,8 @@ export function dar(u, da, { elegir, almaAlAzar } = {}) {
         if (k === 'fragmentos' || k === 'de') continue;
         if (k === 'alma') {
             for (let i = 0; i < v; i++) {
-                const alma = almaAlAzar();
-                n = { ...n, inventario: { ...n.inventario, almas: { ...n.inventario.almas, [alma]: (n.inventario.almas?.[alma] || 0) + 1 } } };
+                const alma = (almaAlAzar || almaLeyendaAlAzar)();
+                n = agregarAlma(n, alma, 1, 1);
                 recibio.push({ tipo: 'alma', alma });
             }
             continue;
@@ -424,30 +421,7 @@ export function mejorarEquipo(u, id) {
     return { ...u, recursos: { ...u.recursos, monedas: u.recursos.monedas - costoEquipo(n) }, inventario: { ...u.inventario, equipo: { ...u.inventario.equipo, [id]: { nivel: n + 1 } } } };
 }
 
-// ---------------------------------------------------------------- Almas (nivel 18; espacios: S 1, SSR 2, SP 3)
-
-export const ALMAS = {
-    alma_critico: { nombre: 'Alma del crítico', icono: 'fa-crosshairs', combate: { critico: 0.04 } },
-    alma_acierto: { nombre: 'Alma del acierto', icono: 'fa-bullseye', combate: { precision: 10 } },
-    alma_resistencia: { nombre: 'Alma de la resistencia', icono: 'fa-shield', combate: { resistencia: 10 } },
-    alma_ataque: { nombre: 'Alma del ataque', icono: 'fa-fire', bono: { tiro: 0.04 } },
-    alma_defensa: { nombre: 'Alma de la defensa', icono: 'fa-hand-fist', bono: { defensa: 0.04 } },
-    alma_velocidad: { nombre: 'Alma de la velocidad', icono: 'fa-wind', bono: { velocidad: 0.03 } },
-};
-export const LISTA_ALMAS = Object.keys(ALMAS);
-export const espaciosAlma = (cat) => (MVP[cat] || desde(cat, 'SP') ? 3 : desde(cat, 'SSR') ? 2 : desde(cat, 'S') ? 1 : 0);
-
-/** Pone el alma `alma` en el espacio `k` del jugador (o la quita con null); la anterior vuelve al inventario. */
-export function equiparAlma(u, id, k, alma) {
-    const j = u.jugadores[id];
-    const almas = (j.almas || [null, null, null]).slice();
-    const inv = { ...(u.inventario?.almas || {}) };
-    if (alma && !(inv[alma] > 0)) return u;
-    if (almas[k]) inv[almas[k]] = (inv[almas[k]] || 0) + 1;
-    if (alma) inv[alma]--;
-    almas[k] = alma;
-    return { ...u, inventario: { ...u.inventario, almas: inv }, jugadores: { ...u.jugadores, [id]: { ...j, almas } } };
-}
+// ---------------------------------------------------------------- Almas: ver almas.js (leyendas, 4 espacios por jugador)
 
 // ---------------------------------------------------------------- Bonos al partido (fases 3 y 4)
 
@@ -468,11 +442,10 @@ export function bonosEquipamiento(u, id) {
         }
     }
     if (desbloqueado(u.nivelCuenta, 'almas')) {
-        for (const a of (j.almas || []).slice(0, espaciosAlma(j.categoria))) {
-            if (!a || !ALMAS[a]) continue;
-            sumar(ALMAS[a].bono);
-            for (const [k, v] of Object.entries(ALMAS[a].combate || {})) combate[k] = (combate[k] || 0) + v;
-        }
+        const a = bonosAlmas(u, id);
+        sumar(a.mult);
+        for (const [k, v] of Object.entries(a.combate)) combate[k] = (combate[k] || 0) + v;
+        estamina += a.estamina;
     }
     return { mult, combate, estamina };
 }
@@ -485,7 +458,7 @@ export function pisoTorre(piso) {
     const nivel = Math.min([20, 30, 40, 50, 60, 70, 80, 90][ORDEN_CATEGORIAS.indexOf(cat)], 1 + ((piso - 1) % 5) * 5);
     return {
         piso, categoria: cat, nivel, inteligencia: Math.min(5, 1 + Math.floor((piso - 1) / 4)),
-        premio: { medallasTorre: 20 + 5 * piso, monedas: 200 + 50 * piso, ...(piso % 5 === 0 ? { materialAscenso: 2, alma: 1 } : {}) },
+        premio: { medallasTorre: 20 + 5 * piso, monedas: 200 + 50 * piso, materialPotencial: esenciaPiso(piso), ...(piso % 5 === 0 ? { materialAscenso: 2, alma: 1 } : {}) },
     };
 }
 export const PISOS_POR_DIA = 10;
@@ -547,14 +520,13 @@ export const TOPE_MONEDAS_DIA = 150000;
  * Suma premios (recursos y 'alma') a la cuenta. Las monedas cuentan para el tope del día (diario.monedas)
  * y no lo pasan. Regresa { usuario, dado: { recurso: n } }.
  */
-export function ganar(u, premio, { almaAlAzar = () => LISTA_ALMAS[Math.floor(Math.random() * LISTA_ALMAS.length)] } = {}) {
+export function ganar(u, premio, { almaAlAzar = () => almaLeyendaAlAzar() } = {}) {
     const recursos = { ...u.recursos }, diario = { ...u.diario }, dado = {};
-    let inventario = u.inventario;
+    let conAlmas = u;
     for (const [k, v] of Object.entries(premio)) {
         if (k === 'alma') {
-            const almas = { ...(inventario?.almas || {}) };
-            for (let i = 0; i < v; i++) { const a = almaAlAzar(); almas[a] = (almas[a] || 0) + 1; dado.alma = [...(dado.alma || []), a]; }
-            inventario = { ...inventario, almas };
+            // Almas de leyenda 1★ al azar (almas.js)
+            for (let i = 0; i < v; i++) { const a = almaAlAzar(); conAlmas = agregarAlma(conAlmas, a, 1, 1); dado.alma = [...(dado.alma || []), a]; }
             continue;
         }
         let n = v;
@@ -565,7 +537,7 @@ export function ganar(u, premio, { almaAlAzar = () => LISTA_ALMAS[Math.floor(Mat
         recursos[k] = (recursos[k] || 0) + n;
         dado[k] = n;
     }
-    return { usuario: { ...u, recursos, diario, inventario }, dado };
+    return { usuario: { ...u, recursos, diario, almas: conAlmas.almas }, dado };
 }
 
 // ---------------------------------------------------------------- Eventos por tiempo (nivel 14)

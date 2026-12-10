@@ -3,16 +3,16 @@
 // para arrastrar, química), sobres, tiendas, misiones, taller (equipo y artefactos), torre, reto diario y evento.
 // Todo se guarda en el teléfono (sesion.guardarLocal); los sobres los abre el Worker.
 import {
-    nivelMaximoJugador, desbloqueado, textoCandado, nivelPara, COSTO_ESTRELLA, NIVEL_POR_ESTRELLAS, FRAGMENTOS_RECLUTAR, motivoEstrella, subirEstrella,
+    nivelMaximoJugador, nivelTopeTotal, NIVEL_DIAMANTE, costoNivelDiamante, bonoNivelAlto, motivoNivelDiamante, subirNivelDiamante, desbloqueado, textoCandado, nivelPara, COSTO_ESTRELLA, NIVEL_POR_ESTRELLAS, FRAGMENTOS_RECLUTAR, motivoEstrella, subirEstrella,
     ESTRELLAS_MAX, estrellasHtml, nombreEstrella, bonoEstrellas,
     ASCENSOS, siguienteCategoria, motivoAscenso, ascender, baseDe, topeDeBase, aceptaGlobales, motivoGlobales, usarGlobales, costoEntrenar, costoHabilidad, motivoHabilidad, mejorarHabilidad,
-    PUERTAS, PUERTAS_CATEGORIA, COSTO_PUERTA, motivoPuerta, abrirPuerta, quimica,
+    PUERTAS, PUERTAS_MAX, puntosPuerta, puntosPotencial, puntosPotencialTotal, BONO_POTENCIAL_MAX, motivoPotencial, usarPotencial, quimica,
 } from './progreso.js';
 import {
     TIENDAS, tiendaAbierta, candadoTienda, articulosDe, motivoCompra, comprar, articuloVigente, NIVEL_MAX_ARTEFACTO, comprasVigentes, proximoReinicio, dar,
     SOBRES, GARANTIA_LEYENDA, costoArma, motivoArma, mejorarArma, REQ_DESPERTAR, costoDespertar, motivoDespertar, despertarArma,
     ARTEFACTOS, costoArtefacto, motivoArtefacto, mejorarArtefacto, EQUIPO, costoEquipo, motivoEquipo, mejorarEquipo,
-    ALMAS, LISTA_ALMAS, espaciosAlma, equiparAlma, pisoTorre, PISOS_POR_DIA, MISIONES, PREMIO_TODAS, misionCumplida, misionCobrada,
+    pisoTorre, PISOS_POR_DIA, MISIONES, PREMIO_TODAS, misionCumplida, misionCobrada,
     cobrarMision, avanzarMisiones, estadoMision, probabilidadesSobre, agruparCartas, eventoDe, jugadorDelEvento, lesionActiva, minutosLesion, motivoCurar, curarLesion,
 } from './economia.js';
 import { nuevoJugador, sumarXpJugador, xpParaSubir, poderJugador, diaDe, jugadorParaPartido } from './reglas.js';
@@ -21,17 +21,23 @@ import { ESTILOS, TALENTOS } from './catalogo.js';
 import { SUPER } from '../superpoderes.js';
 import { iconoRecurso, contar, lluvia, revelarSobre, sobreArte, particulasHtml, estallido, cofre } from './visual.js';
 import { marcoDe, tieneHolo, posicionDe, NOMBRE_POSICION, etiquetasTienda, segmentosProbabilidad, medidorGarantia, direccionSeccion } from './efectos.js';
-import { bustoJugador } from './avatar.js';
+import { bustoJugador, bustoPorDefecto } from './avatar.js';
+import { morfar } from '../reactivo.js';
 import { chipCuenta, pildoraEnergia, pintarEnergiaEn, verDiamantes } from './barra.js';
 import { MVP, PODERES_MVP, mvpActivo, fragmentosParaReclutar } from './mvp.js';
+import {
+    ALMAS_LEYENDA, LISTA_ALMAS_LEYENDA, ESTRELLAS_ALMA, MEJORA_MAX, ESPACIOS_ALMA, FRAGMENTOS_CONVERTIR, PRECIOS_ALMA, ARTICULO_ELEGIDA, efectosAlma, textoEfectos,
+    misAlmas, leerClave, almaDe, motivoFusion, fusionarAlmas, convertirAlmas, costoMejoraAlma, motivoMejoraAlma, mejorarAlma, motivoEquipar, equiparAlmaLeyenda,
+    eventoAlmas, articulosAlmas, comprasEventoAlmas, motivoCompraAlma, comprarAlma, almaAlAzar,
+} from './almas.js';
 import { LISTA_FORMACIONES, NOMBRES_FORMACION, papelesFormacion, CORTO_PAPEL, lugaresFormacion, cambiarJugadores, ordenarPorPoder, MENU_MEJORAS } from './formacion.js';
 
 const NOMBRE_RECURSO = {
     monedas: ['fa-coins', 'monedas'], diamantes: ['fa-gem', 'diamantes'], materialAscenso: ['fa-arrow-up-wide-short', 'material de ascenso'],
-    materialPotencial: ['fa-dharmachakra', 'material de potencial'], libroHabilidad: ['fa-book', 'libros de habilidad'],
+    materialPotencial: ['fa-dharmachakra', 'esencias de potencial'], libroHabilidad: ['fa-book', 'libros de habilidad'],
     medallasTorre: ['fa-medal', 'medallas de torre'], fichasEvento: ['fa-ticket', 'fichas de evento'],
     puntosArena: ['fa-ranking-star', 'puntos de arena'], monedasClub: ['fa-people-group', 'monedas de club'], tokensGuerra: ['fa-flag', 'tokens de guerra'],
-    fragmentosGlobales: ['fa-puzzle-piece', 'fragmentos globales'], diamantesArtefacto: ['fa-diamond', 'diamantes de artefacto'],
+    fragmentosGlobales: ['fa-puzzle-piece', 'fragmentos globales'], fragmentosAlma: ['fa-ghost', 'fragmentos de alma'], diamantesArtefacto: ['fa-diamond', 'diamantes de artefacto'],
 };
 const RAREZA = { normal: 'Normal', epico: 'Épico', leyenda: 'Leyenda' };
 
@@ -43,8 +49,10 @@ export function crearSecciones(c) {
     const { $, esc, fmt, sonar, toast, sesion } = c;
     let actual = { tipo: null, arg: null };
     let sel = null;             // Equipo: jugador elegido en la lista (su ficha sale en la 2.ª columna)
-    let menu = null;            // Equipo: qué mejorar (MENU_MEJORAS) → sus botones en la 4.ª columna
+    let menu = 'nivel';         // Equipo: qué mejorar (MENU_MEJORAS) → sus botones en la 4.ª columna
     let tocado = null;          // Formación: jugador tocado; al tocar otro se cambian
+    let volteada = false; // Equipo: la carta del jugador elegido está volteada (se conserva al repintar)
+    let eligiendoEspacio = null; // Equipo → Almas: espacio (0–3) para el que se está eligiendo alma
     let ultimoSobre = null;     // lo que salió en el último sobre
     let festejar = null;        // { id, que: 'estrella' | 'nivel' | 'categoria' } para el estallido después de pintar
 
@@ -58,7 +66,7 @@ export function crearSecciones(c) {
     const vistos = {};
     function pintarBarra() {
         const usr = u();
-        $('gacha-seccion-cuenta').innerHTML = chipCuenta(usr, esc);
+        morfar($('gacha-seccion-cuenta'), chipCuenta(usr, esc));
         const caja = $('gacha-seccion-recursos');
         const monedas = ['monedas', ...(verDiamantes(usr) ? ['diamantes'] : [])];
         caja.innerHTML = pildoraEnergia('gacha-seccion-energia') + monedas.map(k => `<span class="ccg-pildora" title="${esc(NOMBRE_RECURSO[k][1])}">${iconoRecurso(k)}<b data-k="${k}" data-valor="${vistos[k] ?? (usr.recursos[k] || 0)}">${fmt(vistos[k] ?? (usr.recursos[k] || 0))}</b></span>`).join('');
@@ -117,7 +125,13 @@ export function crearSecciones(c) {
         const { titulo, html } = p(actual.arg);
         $('gacha-seccion-titulo').textContent = titulo;
         pintarBarra();
-        $('gacha-seccion-cuerpo').innerHTML = html;
+        // Repintar la misma sección (p. ej. después de subir algo) solo cambia lo distinto: sin parpadeos ni
+        // animaciones que vuelven a empezar. Las columnas que se desplazan solas (data-scroll) conservan su lugar.
+        const cuerpo = $('gacha-seccion-cuerpo'), misma = cuerpo.dataset.tipo === actual.tipo;
+        const scroll = misma ? Object.fromEntries([...cuerpo.querySelectorAll('[data-scroll]')].map(el => [el.dataset.scroll, el.scrollTop])) : {};
+        if (misma) morfar(cuerpo, html); else cuerpo.innerHTML = html;
+        cuerpo.dataset.tipo = actual.tipo;
+        for (const el of cuerpo.querySelectorAll('[data-scroll]')) if (scroll[el.dataset.scroll] && el.scrollTop !== scroll[el.dataset.scroll]) el.scrollTop = scroll[el.dataset.scroll];
         if (festejar) {
             const f = festejar; festejar = null;
             const el = $('gacha-seccion-cuerpo').querySelector(f.que === 'estrella' ? '.ccg-estrellas-ficha' : '.gacha-ficha-avatar');
@@ -127,10 +141,14 @@ export function crearSecciones(c) {
 
     // ------------------------------------------------------------ Equipo: jugadores · ficha · mejorar · botones
 
+    const estrellasAlma = (n) => `<span class="cc-alma-estrellas" aria-label="${n} estrellas">${'★'.repeat(n)}<i>${'★'.repeat(ESTRELLAS_ALMA - n)}</i></span>`;
+    /** Mini ilustración de un alma: su propio retrato fantasma (cara sacada de su id), aura del color de sus estrellas y su insignia. */
+    const retratoAlma = (id, n = 1) => `<span class="cc-alma-ico e${n}" title="${esc(ALMAS_LEYENDA[id]?.nombre || '')}"><span class="cc-alma-cara">${bustoPorDefecto(`alma-${id}`)}</span><i class="fa-solid ${ALMAS_LEYENDA[id]?.icono || 'fa-ghost'} cc-alma-insignia"></i></span>`;
+
     const poderDe = (id) => poderJugador(base(id).media, u().jugadores[id]);
     const motivoEntrenar = (usr, j, max) => j.nivel >= max
-        ? j.mvp ? 'Llegó a su nivel máximo' : (j.estrellas < 7 && max === NIVEL_POR_ESTRELLAS[j.estrellas] ? 'Sube de estrella para pasar del nivel ' + max : 'Llegó a su nivel máximo: asciende de categoría')
-        : (usr.recursos.monedas < costoEntrenar(j.nivel, j.mvp) ? 'Faltan monedas' : '');
+        ? max >= NIVEL_DIAMANTE.desde ? `Desde el nivel ${max} se sube con diamantes` : j.mvp ? 'Llegó a su nivel máximo' : (j.estrellas < 7 && max === NIVEL_POR_ESTRELLAS[j.estrellas] ? 'Sube de estrella para pasar del nivel ' + max : 'Llegó a su nivel máximo: asciende de categoría')
+        : (usr.recursos.monedas < costoEntrenar(j.nivel, j.mvp, j.categoria) ? 'Faltan monedas' : '');
     const pista = (icono, texto) => `<p class="cc-eq-pista"><i class="fa-solid ${icono}"></i>${texto}</p>`;
 
     /** Columna 1 (20 %): todos tus jugadores con su avatar, del más poderoso al más débil, y los por reclutar. */
@@ -165,10 +183,10 @@ export function crearSecciones(c) {
         const reverso = `<span class="ccg-reverso cat-${cat} marco-${marcoDe(j.categoria)}"><b>${fmt(poderJugador(b.media, j))}</b><small>Poder</small>
             <span class="ccg-reverso-stats">${stats.map(s => `<span><small>${s.slice(0, 3).toUpperCase()}</small><b>${Math.round(enPartido[s])}</b></span>`).join('')}</span></span>`;
         return `<div class="gacha-ficha cat-${cat}">
-            <button class="ccg-volteable" data-accion="voltear-ficha" aria-pressed="false" aria-label="Voltear la carta de ${esc(b.nombre)}" title="Toca para voltear"><span class="ccg-cara-ficha frente">${frente}</span><span class="ccg-cara-ficha reverso">${reverso}</span></button>
+            <button class="ccg-volteable ${volteada ? 'volteada' : ''}" data-accion="voltear-ficha" aria-pressed="${volteada}" aria-label="Voltear la carta de ${esc(b.nombre)}" title="Toca para voltear"><span class="ccg-cara-ficha frente">${frente}</span><span class="ccg-cara-ficha reverso">${reverso}</span></button>
             <div><h2>${esc(b.nombre)}</h2>
               <p class="nota"><span class="cc-etiqueta pos-${pos}"><i class="fa-solid fa-location-crosshairs"></i> ${NOMBRE_POSICION[pos]}</span></p>
-              <p class="nota"><span class="ccg-estrellas-ficha">${estrellasHtml(j.estrellas, true)}</span> · Nv ${j.nivel}/${max}</p>
+              <p class="nota"><span class="ccg-estrellas-ficha">${estrellasHtml(j.estrellas, true)}</span> · Nv ${j.nivel}/${nivelTopeTotal(j)}</p>
             </div>
           </div>
           <p class="nota"><i class="fa-solid ${est?.icono || 'fa-futbol'}"></i> ${esc(est?.nombre || '')}${b.vinculo ? ` · ${esc(b.vinculo)}` : ''} · <i class="fa-solid fa-bolt"></i> Poder <b>${fmt(poderJugador(b.media, j))}</b></p>
@@ -188,15 +206,22 @@ export function crearSecciones(c) {
         const j = usr.jugadores[id], b = base(id), nc = usr.nivelCuenta, max = nivelMaximoJugador(j);
         const sig = siguienteCategoria(j.categoria), asc = sig ? ASCENSOS[sig] : null;
         const nombresJugadas = (JUGADAS_ESTILO[b.estilo] || []).map(x => x.nombre);
-        const sigPuerta = (j.potencial || 0) + 1, espacios = espaciosAlma(j.categoria), inv = usr.inventario?.almas || {};
+        const sigPuerta = (j.potencial || 0) + 1, mias = misAlmas(usr);
         const puedeAscender = !j.mvp && asc && j.categoria !== topeDeBase(b.base);
         return {
-            nivel: {
-                dato: `Nv ${j.nivel}/${max}`, listo: !motivoEntrenar(usr, j, max),
-                html: `<p class="nota">Nivel <b>${j.nivel}</b> de ${max} · XP ${fmt(j.xp)}/${fmt(xpParaSubir(j.nivel))}</p>
-                  <i class="gacha-barra" style="--v:${j.nivel >= max ? 100 : Math.round(j.xp / xpParaSubir(j.nivel) * 100)}%"></i>
-                  ${boton('entrenar', `Entrenar +1 nivel (${fmt(costoEntrenar(j.nivel, j.mvp))} <i class="fa-solid fa-coins"></i>)`, motivoEntrenar(usr, j, max))}`,
-            },
+            nivel: (() => {
+                // Del 100 al 200 (progreso.js → NIVEL_DIAMANTE): cada nivel con diamantes, cada vez más caro y con más poder
+                const tope = nivelTopeTotal(j), alto = max >= NIVEL_DIAMANTE.desde, sigue = j.nivel + 1;
+                const extra = alto && j.nivel < tope ? Math.round((0.01 + bonoNivelAlto(sigue) - bonoNivelAlto(j.nivel)) * 1000) / 10 : 0;
+                return {
+                    dato: `Nv ${j.nivel}/${tope}`, listo: !motivoEntrenar(usr, j, max) || (alto && !motivoNivelDiamante(usr, id)),
+                    html: `<p class="nota">Nivel <b>${j.nivel}</b> de ${tope}${j.nivel < max ? ` · XP ${fmt(j.xp)}/${fmt(xpParaSubir(j.nivel))}` : ''}</p>
+                      <i class="gacha-barra" style="--v:${j.nivel >= max ? Math.round(j.nivel / tope * 100) : Math.round(j.xp / xpParaSubir(j.nivel) * 100)}%"></i>
+                      ${j.nivel < max || !alto ? boton('entrenar', `Entrenar +1 nivel (${fmt(costoEntrenar(j.nivel, j.mvp, j.categoria))} <i class="fa-solid fa-coins"></i>)`, motivoEntrenar(usr, j, max)) : ''}
+                      ${alto ? `<p class="nota"><i class="fa-solid fa-gem"></i> Del nivel ${max} al ${NIVEL_DIAMANTE.hasta} se sube con diamantes: cada nivel cuesta más, pero da más poder.${extra ? ` El nivel ${sigue} le sube <b>+${extra} %</b> a sus estadísticas.` : ''}</p>
+                        ${j.nivel < tope ? boton('nivel-diamante', `Nivel ${sigue} · ${iconoRecurso('diamantes')} ${fmt(costoNivelDiamante(j.nivel))}`, motivoNivelDiamante(usr, id), '', 'premio') : ''}` : ''}`,
+                };
+            })(),
             estrellas: {
                 dato: `${estrellasHtml(j.estrellas)}`, listo: j.estrellas < ESTRELLAS_MAX && !motivoEstrella(j, nc),
                 html: `<p class="nota"><span class="ccg-estrellas-ficha">${estrellasHtml(j.estrellas, true)}</span> · <b>${fmt(j.fragmentos)}</b> fragmentos</p>
@@ -213,38 +238,86 @@ export function crearSecciones(c) {
             habilidades: {
                 dato: `${j.habilidades.reduce((t, n) => t + n, 0)}/40`, listo: j.habilidades.some((n, k) => n < 10 && !motivoHabilidad(usr, id, k)),
                 html: `<ul class="gacha-lista-simple cc-eq-habilidades">${['1', '2', '3', 'S'].map((t, k) => {
-                    const n = j.habilidades[k], costo = costoHabilidad(n);
+                    const n = j.habilidades[k], costo = costoHabilidad(n, j.categoria);
                     const nombre = k < 3 ? `${t} · ${nombresJugadas[k] || 'Jugada'}` : `Súper · ${b.mvp ? b.mvp.poderes.map(p => PODERES_MVP[p]?.nombre).join(' / ') : SUPER[b.super]?.nombre || ''}`;
                     return `<li><span>${esc(nombre)} <b>Nv ${n}/10</b></span>${n < 10 ? boton(`habilidad-${k}`, `+1 (${costo.libros} <i class="fa-solid fa-book"></i> · ${fmt(costo.monedas)} <i class="fa-solid fa-coins"></i>)`, motivoHabilidad(usr, id, k)) : ''}</li>`;
                 }).join('')}</ul>`,
             },
-            potencial: {
-                dato: `${j.potencial || 0}/6`, listo: sigPuerta <= 6 && !motivoPuerta(usr, id),
-                html: `<div class="gacha-puertas">${Array.from({ length: 6 }, (_, k) => `<span class="gacha-puerta ${k < (j.potencial || 0) ? 'abierta' : k < PUERTAS_CATEGORIA[j.categoria] ? '' : 'cerrada'}" title="${esc(PUERTAS[k + 1])}">${k + 1}</span>`).join('')}</div>
-                  ${sigPuerta <= 6 ? `<p class="nota">Puerta ${sigPuerta}: ${esc(PUERTAS[sigPuerta])} · ${COSTO_PUERTA[sigPuerta].material} material de potencial · ${fmt(COSTO_PUERTA[sigPuerta].monedas)} monedas</p>${boton('puerta', `Abrir puerta ${sigPuerta}`, motivoPuerta(usr, id))}` : '<p class="nota">Las 6 puertas abiertas.</p>'}`,
-            },
+            potencial: (() => {
+                // 7 puertas que se llenan con esencia de potencial (sale en la torre); cada esencia sube un poco sus estadísticas
+                const p = j.potencial || 0, pts = j.potencialPuntos || 0, pide = p < PUERTAS_MAX ? puntosPuerta(p + 1, j.categoria) : 0;
+                const tengo = usr.recursos.materialPotencial || 0, total = puntosPotencialTotal(j.categoria);
+                const bono = Math.round(BONO_POTENCIAL_MAX * Math.min(1, puntosPotencial(j) / total) * 1000) / 10;
+                return {
+                    dato: `${p}/${PUERTAS_MAX}${p < PUERTAS_MAX ? ` · ${Math.floor(pts / pide * 100)} %` : ''}`, listo: false,
+                    html: `<div class="gacha-puertas">${Array.from({ length: PUERTAS_MAX }, (_, k) => `<span class="gacha-puerta ${k < p ? 'abierta' : ''}" title="${esc(PUERTAS[k + 1])}">${k + 1}</span>`).join('')}</div>
+                      ${p < PUERTAS_MAX ? `<p class="nota">Puerta ${p + 1}: ${esc(PUERTAS[p + 1])}</p>
+                        <span class="cc-potencial-avance"><i class="cc-progreso" style="--v:${Math.round(pts / pide * 100)}%"></i><small>${fmt(pts)} / ${fmt(pide)}</small></span>` : '<p class="nota">Las 7 puertas abiertas.</p>'}
+                      <p class="nota"><i class="fa-solid fa-dharmachakra"></i> Tienes <b>${fmt(tengo)}</b> esencias de potencial (salen en la torre). Cada una es un punto y sube sus estadísticas: ahora <b>+${bono} %</b> de +${BONO_POTENCIAL_MAX * 100} %. Las 7 puertas de un ${esc(j.categoria)} piden ${fmt(total)}; un rango más alto pide más.</p>
+                      ${p < PUERTAS_MAX ? `<div class="gacha-fila-botones">${[1, 10, 100].map(n => boton(`potencial-${n}`, `+${fmt(n)}`, motivoPotencial(usr, id, n))).join('')}${boton('potencial-todo', `Usar ${fmt(Math.min(tengo, pide - pts))}`, motivoPotencial(usr, id, 1), '', 'premio')}</div>` : ''}`,
+                };
+            })(),
             botin: {
                 dato: `Nv ${j.arma?.nivel || 0}/10`, listo: ((j.arma?.nivel || 0) < 10 && !motivoArma(usr, id)) || ((j.arma?.despertar || 0) < 3 && !motivoDespertar(usr, id)),
                 html: `<p class="nota">Nivel ${j.arma?.nivel || 0}/10 (+2 % a todo por nivel) · Despertar ${j.arma?.despertar || 0}/3 (+10 % al súper)</p>
                   ${(j.arma?.nivel || 0) < 10 ? boton('arma', `Mejorar botín (${fmt(costoArma(j.arma?.nivel || 0).monedas)} <i class="fa-solid fa-coins"></i> · ${costoArma(j.arma?.nivel || 0).fragmentos} frag.)`, motivoArma(usr, id)) : ''}
                   ${(j.arma?.despertar || 0) < 3 ? boton('despertar', `Despertar (botín nivel ${REQ_DESPERTAR[(j.arma?.despertar || 0) + 1]} · ${costoDespertar((j.arma?.despertar || 0) + 1).material} material · ${fmt(costoDespertar((j.arma?.despertar || 0) + 1).monedas)} <i class="fa-solid fa-coins"></i>)`, motivoDespertar(usr, id)) : ''}`,
             },
-            almas: {
-                dato: `${(j.almas || []).filter(Boolean).length}/${espacios}`, listo: false,
-                html: `<ul class="gacha-lista-simple">${[0, 1, 2].map(k => {
-                    if (k >= espacios) return `<li class="cerrado"><i class="fa-solid fa-lock"></i> Espacio ${k + 1} (${['S', 'SSR', 'SP'][k]})</li>`;
-                    const puesta = j.almas?.[k];
-                    const opciones = ['<option value="">— Vacío —</option>', ...LISTA_ALMAS.filter(a => a === puesta || inv[a] > 0)
-                        .map(a => `<option value="${a}" ${a === puesta ? 'selected' : ''}>${esc(ALMAS[a].nombre)}${a === puesta ? '' : ` (${inv[a]})`}</option>`)].join('');
-                    return `<li><span>Espacio ${k + 1}</span><select class="gacha-select" data-alma="${k}" data-id="${esc(id)}">${opciones}</select></li>`;
-                }).join('')}</ul>`,
-            },
+            almas: (() => {
+                // 4 medallones: el alma puesta (nivel, estrellas y nombre) o «+» con punto rojo si hay alguna libre
+                const libresPara = (k) => mias.filter(x => x.clave !== (j.almas || [])[k] && !motivoEquipar(usr, id, k, x.clave));
+                const hayLibres = Array.from({ length: ESPACIOS_ALMA }, (_, k) => !(j.almas || [])[k] && libresPara(k).length > 0);
+                const medallas = Array.from({ length: ESPACIOS_ALMA }, (_, k) => {
+                    const a = leerClave((j.almas || [])[k] || '');
+                    if (!a) return `<button class="cc-alma-medalla libre" data-accion="alma-espacio" data-k="${k}" aria-label="Agregar alma en el espacio ${k + 1}">
+                        <span class="cc-alma-aro"><i class="fa-solid fa-plus"></i>${hayLibres[k] ? '<i class="gh-punto" aria-label="Tienes almas para poner"></i>' : ''}</span><b>Agregar alma</b></button>`;
+                    const al = almaDe(usr, a.id, a.estrellas) || { mejora: 1, copias: 1 };
+                    const sube = !motivoMejoraAlma(usr, a.id, a.estrellas) || !motivoFusion(usr, a.id, a.estrellas);
+                    return `<button class="cc-alma-medalla e${a.estrellas}" data-accion="alma-espacio" data-k="${k}" aria-label="${esc(ALMAS_LEYENDA[a.id].nombre)} ★${a.estrellas}, nivel ${al.mejora}">
+                        <span class="cc-alma-aro">${retratoAlma(a.id, a.estrellas)}<span class="cc-alma-nv">${al.mejora}</span>${sube ? '<i class="gh-punto" aria-label="Se puede subir"></i>' : ''}</span>
+                        ${estrellasAlma(a.estrellas)}<b>${esc(ALMAS_LEYENDA[a.id].leyenda)}</b><small>${esc(textoEfectos(efectosAlma(a.id, a.estrellas, al.mejora)))}</small></button>`;
+                }).join('');
+                return {
+                    dato: `${(j.almas || []).filter(Boolean).length}/${ESPACIOS_ALMA}`, listo: hayLibres.some(Boolean),
+                    html: `<p class="nota">Toca un espacio para agregar, subir o quitar su alma.</p><div class="cc-alma-medallas">${medallas}</div>
+                      ${mias.length ? '' : '<p class="nota">No tienes almas todavía.</p>'}<button class="btn gacha-accion" data-accion="ir-almas"><i class="fa-solid fa-ghost"></i> Ver almas y tienda</button>`,
+                };
+            })(),
         };
+    }
+
+    /** Cuadro de diálogo de un espacio de alma: el alma puesta con Mejorar, Fusionar y Quitar, y las que puedes poner. */
+    function dialogoAlma(usr, id, k) {
+        const j = usr.jugadores[id], puesta = (j.almas || [])[k] || '', a = leerClave(puesta);
+        const libres = misAlmas(usr).filter(x => x.clave !== puesta && !motivoEquipar(usr, id, k, x.clave));
+        let cabeza = '';
+        if (a) {
+            const al = almaDe(usr, a.id, a.estrellas) || { mejora: 1, copias: 1 }, costo = costoMejoraAlma(al.mejora);
+            const fr = usr.recursos?.fragmentosAlma || 0;
+            cabeza = `<div class="cc-alma-dlg-cabeza e${a.estrellas}">${retratoAlma(a.id, a.estrellas)}<span><b>${esc(ALMAS_LEYENDA[a.id].nombre)}</b>${estrellasAlma(a.estrellas)}
+                <small>Nivel ${al.mejora}/${MEJORA_MAX} · ${esc(textoEfectos(efectosAlma(a.id, a.estrellas, al.mejora)))}</small>
+                ${al.mejora < MEJORA_MAX ? `<small>Al subir: ${esc(textoEfectos(efectosAlma(a.id, a.estrellas, al.mejora + 1)))}</small>` : ''}</span></div>
+              <div class="cc-alma-dlg-botones">
+                ${al.mejora < MEJORA_MAX ? boton('alma-mejorar', `<i class="fa-solid fa-arrow-up"></i> Subir a ${al.mejora + 1} · ${iconoRecurso('fragmentosAlma', 'fa-ghost')} ${fmt(costo.fragmentos)}/${fmt(fr)} · ${fmt(costo.monedas)} <i class="fa-solid fa-coins"></i>`, motivoMejoraAlma(usr, a.id, a.estrellas), `data-id="${esc(a.id)}" data-estrellas="${a.estrellas}"`) : '<p class="nota">Nivel máximo.</p>'}
+                ${a.estrellas < ESTRELLAS_ALMA ? boton('alma-fusionar', `<i class="fa-solid fa-object-group"></i> Fusionar a ★${a.estrellas + 1} (${al.copias}/2 iguales)`, motivoFusion(usr, a.id, a.estrellas), `data-id="${esc(a.id)}" data-estrellas="${a.estrellas}"`) : ''}
+                <button class="btn chico" data-accion="alma-quitar" data-k="${k}"><i class="fa-solid fa-xmark"></i> Quitar</button>
+              </div>`;
+        }
+        const lista = libres.length ? `<div class="cc-alma-elegir">${libres.map(x => `<button class="cc-alma-opcion e${x.estrellas}" data-accion="alma-poner" data-id="${esc(x.clave)}" data-k="${k}">${retratoAlma(x.id, x.estrellas)}<b>${esc(ALMAS_LEYENDA[x.id].leyenda)}</b>${estrellasAlma(x.estrellas)}<small>Nv ${x.mejora} · ${esc(textoEfectos(efectosAlma(x.id, x.estrellas, x.mejora)))}</small></button>`).join('')}</div>`
+            : '<p class="nota">No tienes almas libres para este espacio (cada alma va en un solo jugador y no se repite en el mismo).</p><button class="btn gacha-accion" data-accion="ir-almas"><i class="fa-solid fa-ghost"></i> Conseguir almas</button>';
+        return `<div class="cc-alma-dlg-fondo" data-accion="alma-espacio" data-k="">
+            <div class="cc-alma-dlg" data-accion="alma-dlg" role="dialog" aria-modal="true" aria-label="Espacio de alma ${k + 1}" data-scroll="dialogo-alma">
+              <header><h3><i class="fa-solid fa-ghost"></i> ${a ? 'Alma' : 'Agregar alma'} · espacio ${k + 1}</h3><button class="cc-alma-dlg-cerrar" data-accion="alma-espacio" data-k="" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button></header>
+              ${cabeza}
+              <h4>${a ? 'Cambiar por' : 'Elige un alma'}</h4>${lista}
+            </div></div>`;
     }
 
     function pintarEquipo() {
         const usr = u();
-        if (sel && !usr.jugadores[sel]) sel = null;
+        // Por defecto, el más poderoso (el primero de la lista) y «Nivel»
+        if (!sel || !usr.jugadores[sel]) sel = ordenarPorPoder(Object.keys(usr.jugadores), poderDe)[0] || null;
+        if (!menu) menu = 'nivel';
         const mejoras = sel ? mejorasDe(usr, sel) : null;
         const opcion = MENU_MEJORAS.find(o => o.id === menu);
         const abierta = (o) => !o.clave || desbloqueado(usr.nivelCuenta, o.clave);
@@ -256,11 +329,11 @@ export function crearSecciones(c) {
             : !opcion ? pista('fa-hand-pointer', 'Toca Nivel, Estrellas, Categoría, Habilidades, Potencial, Botín o Almas.')
             : `<h3 class="cc-eq-titulo"><i class="fa-solid ${opcion.icono}"></i> ${opcion.nombre} · ${esc(base(sel).nombre)}</h3>${abierta(opcion) ? mejoras[opcion.id].html : candado(textoCandado(opcion.clave))}`;
         const html = `<div class="cc-equipo4">
-            <section class="cc-eq-col cc-eq-jugadores" aria-label="Tus jugadores">${columnaJugadores(usr)}</section>
-            <section class="cc-eq-col cc-eq-ficha" aria-label="Ficha del jugador">${sel ? columnaFicha(usr, sel) : pista('fa-id-card', 'Toca un jugador de la lista para ver su información.')}</section>
-            <section class="cc-eq-col cc-eq-menu" aria-label="Qué mejorar">${menuHtml}</section>
-            <section class="cc-eq-col cc-eq-acciones" aria-label="Botones para subir">${accionesHtml}</section>
-          </div>`;
+            <section class="cc-eq-col cc-eq-jugadores" data-scroll="jugadores" aria-label="Tus jugadores">${columnaJugadores(usr)}</section>
+            <section class="cc-eq-col cc-eq-ficha" data-clave="${esc(sel || '')}" data-scroll="ficha" aria-label="Ficha del jugador">${sel ? columnaFicha(usr, sel) : pista('fa-id-card', 'Toca un jugador de la lista para ver su información.')}</section>
+            <section class="cc-eq-col cc-eq-menu" data-scroll="menu" aria-label="Qué mejorar">${menuHtml}</section>
+            <section class="cc-eq-col cc-eq-acciones" data-clave="${esc(`${sel || ''}-${menu}`)}" data-scroll="acciones" aria-label="Botones para subir">${accionesHtml}</section>
+          </div>${sel && menu === 'almas' && eligiendoEspacio !== null ? dialogoAlma(usr, sel, eligiendoEspacio) : ''}`;
         return { titulo: 'Equipo', html };
     }
 
@@ -293,7 +366,7 @@ export function crearSecciones(c) {
               </div>
               <p class="cc-form-poder"><i class="fa-solid fa-bolt"></i> Poder titular <b>${fmt(poder)}</b></p>
             </div>
-            <div class="cc-form-der">
+            <div class="cc-form-der" data-scroll="banca">
               <h3 class="cc-eq-titulo"><i class="fa-solid fa-chair"></i> Banca · ${banca.length}</h3>
               <p class="nota">${tocado ? `Toca a quién cambias por <b>${esc(base(tocado).nombre)}</b>.` : 'Arrastra un jugador de la banca sobre un titular para cambiarlos, o toca uno y luego el otro. Entre titulares cambian de lugar.'}</p>
               ${banca.length ? `<ol class="cc-banca">${banca.map(carta).join('')}</ol>` : '<p class="nota">Consigue más jugadores con fragmentos (sobres, tiendas, reto diario).</p>'}
@@ -350,6 +423,67 @@ export function crearSecciones(c) {
         a.destino?.classList.remove('destino');
         sinClicHasta = performance.now() + 350;
         if (e.type !== 'pointercancel' && a.destino) hacerCambio(a.id, a.destino.dataset.id);
+    }
+
+    // ------------------------------------------------------------ Almas de leyenda (colección, mis almas, tienda y evento)
+
+    let pestanaAlmas = 'mias';
+
+
+    function pintarAlmas() {
+        const usr = u(), ahora = Date.now();
+        if (!desbloqueado(usr.nivelCuenta, 'almas')) return { titulo: 'Almas', html: candado(textoCandado('almas')) };
+        const mias = misAlmas(usr), ev = eventoAlmas(ahora);
+        const dias = Math.max(1, Math.ceil((ev.fin - ahora) / 86400000));
+        const pest = [['mias', 'fa-ghost', `Mis almas · ${mias.length}`], ['tienda', 'fa-store', 'Tienda'], ['coleccion', 'fa-book-open', `Colección · ${LISTA_ALMAS_LEYENDA.length}`]];
+        let cuerpo = '';
+        if (pestanaAlmas === 'mias') {
+            cuerpo = mias.length ? `<ul class="cc-almas-lista">${mias.map(a => {
+                const def = ALMAS_LEYENDA[a.id], c = costoMejoraAlma(a.mejora), repetidas = a.copias - 1;
+                const datos = `data-id="${esc(a.id)}" data-estrellas="${a.estrellas}"`;
+                return `<li class="cc-alma e${a.estrellas}">
+                  ${retratoAlma(a.id, a.estrellas)}
+                  <span class="cc-alma-texto"><b>${esc(def.nombre)}</b>${estrellasAlma(a.estrellas)}
+                    <small>Mejora <b>${a.mejora}/${MEJORA_MAX}</b> · ${esc(textoEfectos(efectosAlma(a.id, a.estrellas, a.mejora)))}</small>
+                    <small>${a.puesta ? `<i class="fa-solid fa-user"></i> La lleva ${esc(base(a.puesta).nombre)}` : 'Sin equipar'}${repetidas ? ` · <b>${repetidas}</b> repetida${repetidas === 1 ? '' : 's'}` : ''}</small></span>
+                  <span class="cc-alma-botones">
+                    ${a.mejora < MEJORA_MAX ? boton('alma-mejorar', `+1 (${fmt(c.fragmentos)} <i class="fa-solid fa-ghost"></i> · ${fmt(c.monedas)} <i class="fa-solid fa-coins"></i>)`, motivoMejoraAlma(usr, a.id, a.estrellas), datos) : ''}
+                    ${a.estrellas < ESTRELLAS_ALMA ? boton('alma-fusionar', `<i class="fa-solid fa-object-group"></i> Fusionar 2 → ★${a.estrellas + 1}`, motivoFusion(usr, a.id, a.estrellas), datos, 'premio') : ''}
+                    ${repetidas ? boton('alma-convertir', `<i class="fa-solid fa-recycle"></i> Repetida → ${fmt(FRAGMENTOS_CONVERTIR[a.estrellas - 1])} fragmentos`, '', datos, '') : ''}
+                  </span></li>`;
+            }).join('')}</ul>` : '<p class="nota">Todavía no tienes almas: cómpralas en la tienda o gánalas en la torre.</p>';
+        } else if (pestanaAlmas === 'tienda') {
+            const compras = comprasEventoAlmas(usr, ahora), arts = articulosAlmas(ahora);
+            const tarjeta = (art) => {
+                const quedan = art.limite ? art.limite - (compras[art.id] || 0) : null;
+                const ico = art.da.alma ? retratoAlma(art.da.alma, art.da.estrellas) : art.da.azar ? '<span class="cc-alma-ico e1"><i class="fa-solid fa-dice"></i></span>' : '<span class="cc-alma-ico e3"><i class="fa-solid fa-ghost"></i></span>';
+                return `<article class="cc-alma-art ${art.evento ? 'evento' : ''}">${ico}<b>${esc(art.nombre)}</b>
+                  ${art.da.alma ? `<small>${esc(textoEfectos(efectosAlma(art.da.alma, art.da.estrellas, 1)))}</small>` : art.da.azar ? '<small>Una de las 50 leyendas</small>' : '<small>Para mejorar tus almas</small>'}
+                  ${quedan !== null ? `<small class="cc-alma-quedan">Quedan ${quedan} de ${art.limite}</small>` : ''}
+                  ${boton('alma-comprar', `${iconoRecurso('diamantes')} ${fmt(art.precio)}`, motivoCompraAlma(usr, art, ahora), `data-id="${esc(art.id)}"`)}</article>`;
+            };
+            cuerpo = `<div class="cc-panel cc-alma-evento">
+                <span class="cc-alma-evento-cabeza"><i class="fa-solid fa-fire-flame-curved"></i><span><b>Evento de almas: ${ev.destacadas.map(id => esc(ALMAS_LEYENDA[id].leyenda)).join(' y ')}</b>
+                <small>Sus almas salen ya en ★5 por ${fmt(PRECIOS_ALMA.eventoCinco)} diamantes (4 hacen una ★7). Termina en ${dias} ${dias === 1 ? 'día' : 'días'}.</small></span></span>
+                <div class="cc-almas-tienda">${arts.filter(a => a.evento).map(tarjeta).join('')}</div></div>
+              <h3 class="cc-eq-titulo"><i class="fa-solid fa-store"></i> Tienda de almas</h3>
+              <div class="cc-almas-tienda">${arts.filter(a => !a.evento).map(tarjeta).join('')}</div>
+              <p class="nota"><i class="fa-solid fa-circle-info"></i> Dos almas iguales de las mismas estrellas se fusionan en una de una estrella más (hasta ★7): una ★7 pide 64 de ★1, unos ${fmt(64 * PRECIOS_ALMA.azar)} diamantes. Solo hay una de cada alma por estrellas en tu cuenta; las repetidas sirven para fusionar o se vuelven fragmentos. Para elegir una alma ★1 en particular (${fmt(PRECIOS_ALMA.elegida)} diamantes), tócala en la Colección.</p>`;
+        } else {
+            const tengo = usr.almas || {};
+            cuerpo = `<div class="cc-almas-coleccion">${LISTA_ALMAS_LEYENDA.map(id => {
+                const def = ALMAS_LEYENDA[id], mias = Object.keys(tengo[id] || {}).map(Number).sort((a, b) => b - a);
+                return `<article class="cc-alma-carta ${mias.length ? 'tengo' : ''} e${mias[0] || 1}">${retratoAlma(id, mias[0] || 1)}<b>${esc(def.leyenda)}</b>
+                  <small>${esc(textoEfectos(def.efectos))} <span class="nota">(★1)</span></small>
+                  <small class="cc-alma-tengo">${mias.length ? mias.map(e => `★${e}`).join(' · ') : 'No la tienes'}</small>
+                  ${boton('alma-elegir', `Comprar ★1 · ${iconoRecurso('diamantes')} ${fmt(PRECIOS_ALMA.elegida)}`, motivoCompraAlma(usr, ARTICULO_ELEGIDA, ahora, { elegida: id }), `data-id="${esc(id)}"`, '')}</article>`;
+            }).join('')}</div>`;
+        }
+        const html = `${hero({ icono: 'fa-ghost', titulo: 'Almas de leyenda', sub: 'Colección', tono: 'especial', dato: fmt(usr.recursos.fragmentosAlma || 0), datoSub: 'fragmentos de alma',
+            chips: `<span class="cc-etiqueta"><i class="fa-solid fa-fire-flame-curved"></i> Evento: ${ev.destacadas.map(id => esc(ALMAS_LEYENDA[id].leyenda)).join(' y ')}</span><span class="cc-etiqueta"><i class="fa-solid fa-user"></i> 4 espacios por jugador</span>` })}
+          <div class="cc-pestanas" role="tablist">${pest.map(([id, ico, txt]) => `<button class="cc-pestana ${pestanaAlmas === id ? 'on' : ''}" role="tab" aria-selected="${pestanaAlmas === id}" data-accion="almas-pestana" data-id="${id}"><i class="fa-solid ${ico}"></i> ${txt}</button>`).join('')}</div>
+          ${cuerpo}`;
+        return { titulo: 'Almas', html };
     }
 
     // ------------------------------------------------------------ Sobres
@@ -474,7 +608,7 @@ export function crearSecciones(c) {
 
     function textoRecibio(recibio) {
         return recibio.map(r => r.tipo === 'fragmentos' ? `+${r.cantidad} fragmentos de ${base(r.id).nombre}`
-            : r.tipo === 'alma' ? `${ALMAS[r.alma].nombre}` : `+${r.cantidad} ${NOMBRE_RECURSO[r.recurso]?.[1] || r.recurso}`).join(' · ');
+            : r.tipo === 'alma' ? `${ALMAS_LEYENDA[r.alma]?.nombre || 'Alma'} ★1` : `+${r.cantidad} ${NOMBRE_RECURSO[r.recurso]?.[1] || r.recurso}`).join(' · ');
     }
 
     // ------------------------------------------------------------ Misiones
@@ -515,13 +649,12 @@ export function crearSecciones(c) {
                   ${n < NIVEL_MAX_ARTEFACTO ? boton('artefacto', `${fmt(costo.monedas)} <i class="fa-solid fa-coins"></i> · ${fmt(costo.diamantes)} <i class="fa-solid fa-diamond"></i>`, motivoArtefacto(usr, id), `data-id="${id}"`) : ''}</li>`;
             }).join('')}</ul>${recurso('diamantesArtefacto', usr.recursos.diamantesArtefacto || 0)}
             <p class="nota">Cada nivel pide más diamantes de artefacto. Los ascensos a SSR, UR, SP, SS y SSS piden un artefacto nivel 1, 5, 10, 15 y 20. Base C a SSR llega hasta UR; solo base UR llega a SSS.</p>` : candado(candadoTienda('artefactos'));
-        const almas = Object.entries(usr.inventario?.almas || {}).filter(([, n]) => n > 0);
         const html = `<h3 class="titulo-top">Equipo</h3>${equipo}
           <h3 class="titulo-top">Artefactos</h3>${artef}
-          <h3 class="titulo-top">Almas sin equipar</h3>
-          ${desbloqueado(usr.nivelCuenta, 'almas') ? (almas.length ? `<ul class="gacha-lista-simple">${almas.map(([a, n]) => `<li><span><i class="fa-solid ${ALMAS[a].icono}"></i> ${esc(ALMAS[a].nombre)}</span><b>×${n}</b></li>`).join('')}</ul><p class="nota">Se equipan en la ficha de cada jugador (S: 1 espacio, SSR: 2, SP: 3).</p>` : '<p class="nota">Salen en la torre y en las tiendas.</p>') : candado(textoCandado('almas'))}
+          <h3 class="titulo-top">Almas</h3>
+          ${desbloqueado(usr.nivelCuenta, 'almas') ? `<p class="nota">Tienes ${misAlmas(usr).length} almas de leyenda. Se equipan en Equipo → Almas (4 espacios por jugador).</p><button class="btn gacha-accion" data-accion="ir-almas"><i class="fa-solid fa-ghost"></i> Ver almas y tienda</button>` : candado(textoCandado('almas'))}
           <h3 class="titulo-top">Materiales</h3>
-          <div class="gacha-recursos-lista">${['materialAscenso', 'materialPotencial', 'libroHabilidad', 'fragmentosGlobales', 'diamantesArtefacto', 'medallasTorre', 'fichasEvento'].map(k => recurso(k, usr.recursos[k] || 0)).join('')}</div>`;
+          <div class="gacha-recursos-lista">${['materialAscenso', 'materialPotencial', 'libroHabilidad', 'fragmentosGlobales', 'fragmentosAlma', 'diamantesArtefacto', 'medallasTorre', 'fichasEvento'].map(k => recurso(k, usr.recursos[k] || 0)).join('')}</div>`;
         return { titulo: 'Taller', html };
     }
 
@@ -585,7 +718,7 @@ export function crearSecciones(c) {
 
     const PINTORES = {
         // las de la fase 5 se agregan con registrar() (socialPantallas.js)
-        equipo: pintarEquipo, formacion: pintarFormacion, sobres: pintarSobres, tiendas: pintarTiendas, tienda: pintarTienda,
+        equipo: pintarEquipo, formacion: pintarFormacion, almas: pintarAlmas, sobres: pintarSobres, tiendas: pintarTiendas, tienda: pintarTienda,
         misiones: pintarMisiones, taller: pintarTaller, torre: pintarTorre, reto: pintarReto, evento: pintarEvento,
     };
 
@@ -598,9 +731,42 @@ export function crearSecciones(c) {
         const a = b.dataset.accion, id = b.dataset.id;
         for (const fn of accionesExtra) if (await fn(a, b, actual)) return;
         const usr = u();
-        if (a === 'voltear-ficha') { const v = b.classList.toggle('volteada'); b.setAttribute('aria-pressed', String(v)); sonar('boton'); return; }
-        if (a === 'ver') { if (actual.tipo !== 'equipo') return abrir('equipo', id); sel = id; sonar('boton'); return pintar(); }
-        if (a === 'menu-mejora') { menu = id; sonar('boton'); return pintar(); }
+        if (a === 'voltear-ficha') { const v = volteada = b.classList.toggle('volteada'); b.setAttribute('aria-pressed', String(v)); sonar('boton'); return; }
+        if (a === 'ver') { if (actual.tipo !== 'equipo') return abrir('equipo', id); sel = id; eligiendoEspacio = null; volteada = false; sonar('boton'); return pintar(); }
+        if (a === 'menu-mejora') { menu = id; eligiendoEspacio = null; sonar('boton'); return pintar(); }
+        if (a === 'alma-dlg') return; // clic dentro del cuadro (no en un botón): no lo cierra
+        if (a === 'ir-almas') { eligiendoEspacio = null; return abrir('almas'); }
+        if (a === 'alma-espacio') { const k = b.dataset.k === '' ? null : Number(b.dataset.k); eligiendoEspacio = eligiendoEspacio === k ? null : k; sonar('boton'); return pintar(); }
+        if (a === 'alma-poner' || a === 'alma-quitar') {
+            const k = Number(b.dataset.k), clave = a === 'alma-poner' ? id : null;
+            const n = equiparAlmaLeyenda(usr, sel, k, clave);
+            if (n === usr) return toast(esc(motivoEquipar(usr, sel, k, clave) || 'No se pudo'));
+            eligiendoEspacio = null;
+            return guardar(n, { texto: clave ? '<i class="fa-solid fa-ghost"></i> Alma agregada' : 'Alma quitada' });
+        }
+        if (a === 'almas-pestana') { pestanaAlmas = id; sonar('boton'); return pintar(); }
+        if (a === 'alma-mejorar') return guardar(mejorarAlma(usr, id, Number(b.dataset.estrellas)), { texto: '<i class="fa-solid fa-ghost"></i> Alma mejorada' });
+        if (a === 'alma-fusionar') {
+            const e = Number(b.dataset.estrellas);
+            if (!(await c.confirmar('Fusionar almas', `2 × ${ALMAS_LEYENDA[id].nombre} ★${e} → 1 de ★${e + 1}.`, 'Fusionar'))) return;
+            return guardar(fusionarAlmas(usr, id, e), { evento: e + 1 >= 5, texto: `<i class="fa-solid fa-object-group"></i> ¡${esc(ALMAS_LEYENDA[id].nombre)} ★${e + 1}!` });
+        }
+        if (a === 'alma-convertir') {
+            const e = Number(b.dataset.estrellas);
+            return guardar(convertirAlmas(usr, id, e, 1), { texto: `+${fmt(FRAGMENTOS_CONVERTIR[e - 1])} fragmentos de alma` });
+        }
+        if (a === 'alma-comprar' || a === 'alma-elegir') {
+            const ahora = Date.now();
+            const art = a === 'alma-elegir' ? ARTICULO_ELEGIDA : articulosAlmas(ahora).find(x => x.id === id);
+            const opciones = a === 'alma-elegir' ? { elegida: id } : {};
+            if (!art || motivoCompraAlma(usr, art, ahora, opciones)) return;
+            const nombre = a === 'alma-elegir' ? `${ALMAS_LEYENDA[id].nombre} ★1` : art.nombre;
+            if (!(await c.confirmar('Comprar', `${nombre}\nPor ${fmt(art.precio)} diamantes.`, 'Comprar'))) return;
+            const r = comprarAlma(usr, art, ahora, opciones);
+            if (!r) return;
+            const texto = r.recibio.fragmentosAlma ? `+${fmt(r.recibio.fragmentosAlma)} fragmentos de alma` : `<i class="fa-solid fa-ghost"></i> ${esc(ALMAS_LEYENDA[r.recibio.alma].nombre)} ★${r.recibio.estrellas}`;
+            return guardar(r.usuario, { evento: true, texto });
+        }
         if (a === 'formacion-elegir') return id === usr.formacion ? undefined : guardar({ ...usr, formacion: id }, { texto: `Formación ${esc(id)} · ${esc(NOMBRES_FORMACION[id] || '')}` });
         if (a === 'formacion-tocar') {
             if (performance.now() < sinClicHasta) return;
@@ -624,10 +790,15 @@ export function crearSecciones(c) {
         }
         const jid = actual.tipo === 'equipo' ? sel : actual.arg;
         if (a === 'entrenar') {
-            const j = usr.jugadores[jid], costo = costoEntrenar(j.nivel, j.mvp);
+            const j = usr.jugadores[jid], costo = costoEntrenar(j.nivel, j.mvp, j.categoria);
             const { jugador } = sumarXpJugador(j, xpParaSubir(j.nivel) - j.xp);
             festejar = { id: jid, que: 'nivel' };
             return guardar({ ...usr, recursos: { ...usr.recursos, monedas: usr.recursos.monedas - costo }, jugadores: { ...usr.jugadores, [jid]: jugador } }, { mejora: true, texto: `Nivel ${jugador.nivel}` });
+        }
+        if (a === 'nivel-diamante') {
+            if (motivoNivelDiamante(usr, jid)) return;
+            festejar = { id: jid, que: 'nivel' };
+            return guardar(subirNivelDiamante(usr, jid), { mejora: true, texto: `<i class="fa-solid fa-gem"></i> Nivel ${usr.jugadores[jid].nivel + 1}` });
         }
         if (a === 'estrella') festejar = { id: jid, que: 'estrella' };
         if (a === 'estrella') return guardar({ ...usr, jugadores: { ...usr.jugadores, [jid]: subirEstrella(usr.jugadores[jid]) } }, { mejora: true, texto: `<i class="fa-solid fa-star"></i> ${nombreEstrella(usr.jugadores[jid].estrellas + 1)}` });
@@ -643,7 +814,13 @@ export function crearSecciones(c) {
             return guardar(usarGlobales(usr, jid, n), { mejora: true, texto: `<i class="fa-solid fa-puzzle-piece"></i> +${n} fragmentos` });
         }
         if (a.startsWith('habilidad-')) return guardar(mejorarHabilidad(usr, jid, Number(a.slice(10))), { mejora: true, texto: 'Habilidad mejorada' });
-        if (a === 'puerta') return guardar(abrirPuerta(usr, jid), { mejora: true, texto: `Puerta ${(usr.jugadores[jid].potencial || 0) + 1} abierta` });
+        if (a.startsWith('potencial-')) {
+            const j = usr.jugadores[jid], p = j.potencial || 0;
+            const n = a === 'potencial-todo' ? puntosPuerta(p + 1, j.categoria) - (j.potencialPuntos || 0) : Number(a.slice(10));
+            const r = usarPotencial(usr, jid, n), abrio = (r.jugadores[jid].potencial || 0) > p;
+            if (abrio) festejar = { id: jid, que: 'nivel' };
+            return guardar(r, { mejora: true, texto: abrio ? `<i class="fa-solid fa-dharmachakra"></i> ¡Puerta ${r.jugadores[jid].potencial} abierta!` : `+${fmt(usr.recursos.materialPotencial - r.recursos.materialPotencial)} de potencial` });
+        }
         if (a === 'arma') return guardar(mejorarArma(usr, jid), { mejora: true, texto: 'Botín mejorado' });
         if (a === 'curar') return guardar(curarLesion(usr, jid, Date.now()), { mejora: true, texto: '<i class="fa-solid fa-kit-medical"></i> ¡Curado!' });
         if (a === 'despertar') return guardar(despertarArma(usr, jid), { mejora: true, texto: '¡Botín despertado!' });
@@ -657,7 +834,7 @@ export function crearSecciones(c) {
             if (!art || motivoCompra(usr, jid, art, Date.now(), cat)) return;
             const vigente = articuloVigente(usr, jid, art, Date.now(), cat), moneda = TIENDAS[jid].moneda;
             if (!(await c.confirmar('Comprar', `${vigente.nombre}\nPor ${fmt(vigente.precio)} ${NOMBRE_RECURSO[moneda]?.[1] || moneda}.`, 'Comprar'))) return;
-            const r = comprar(usr, jid, art, Date.now(), { elegir: c.elegirFragmento, mvpCategoria: cat, almaAlAzar: () => LISTA_ALMAS[Math.floor(Math.random() * LISTA_ALMAS.length)] });
+            const r = comprar(usr, jid, art, Date.now(), { elegir: c.elegirFragmento, mvpCategoria: cat, almaAlAzar: () => almaAlAzar() });
             premioAlCofre(r.recibio);
             return guardar(r.usuario, { texto: esc(textoRecibio(r.recibio)) });
         }
@@ -673,12 +850,6 @@ export function crearSecciones(c) {
         if (a === 'reto') return c.jugarReto();
     }
 
-    async function cambiarAlma(e) {
-        const s = e.target.closest('[data-alma]');
-        if (!s) return;
-        const n = equiparAlma(u(), s.dataset.id, Number(s.dataset.alma), s.value || null);
-        await guardar(n, { texto: s.value ? 'Alma equipada' : 'Alma guardada' });
-    }
 
     /** Flecha de regreso: de la ficha al equipo, de una tienda a las tiendas; si no, al menú. */
     function volver() {
@@ -691,7 +862,8 @@ export function crearSecciones(c) {
 
     $('btn-gacha-seccion-volver').addEventListener('click', volver);
     $('gacha-seccion-cuerpo').addEventListener('click', accion);
-    $('gacha-seccion-cuerpo').addEventListener('change', cambiarAlma);
+    // Escape cierra el cuadro de un espacio de alma
+    window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && eligiendoEspacio !== null && actual?.tipo === 'equipo') { eligiendoEspacio = null; pintar(); } });
     $('gacha-seccion-cuerpo').addEventListener('pointerdown', empezarArrastre);
     addEventListener('pointermove', moverArrastre, { passive: false });
     addEventListener('pointerup', soltarArrastre);

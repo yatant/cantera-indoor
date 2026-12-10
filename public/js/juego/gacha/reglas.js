@@ -4,15 +4,16 @@
 // «SNK All-Star a futbol de 6 - mecanicas» (pestañas Categorias, Desbloqueos, Esquema usuario y
 // Guardado y sync). Solo existe en la web pública (sin espejo en la app Android).
 import { curvaMotor, statsCombate } from './combate.js';
-import { TOPES_SOCIALES } from './social.js';
+import { TOPES_SOCIALES, ARENA, escaleraValida } from './social.js';
 import { HISTORIA } from './historia.js';
 import { MVP, esIdMvp } from './mvp.js';
+import { migrarAlmasViejas, motivoAlmasSync, ESPACIOS_ALMA } from './almas.js';
 import { motivoEnergiaSync, energiaJuego, ENERGIA_JUEGO } from './energia.js';
 import {
-    nivelMaximoJugador, desbloqueado, PUERTAS_CATEGORIA, ORDEN_CATEGORIAS, kitJugador, dentroDeBase, baseDe,
+    nivelMaximoJugador, nivelTopeTotal, bonoNivelAlto, desbloqueado, PUERTAS_MAX, puntosPuerta, bonoPuntosPotencial, ORDEN_CATEGORIAS, kitJugador, dentroDeBase, baseDe,
     bonoEstrellas, ESTRELLAS_MAX,
 } from './progreso.js';
-import { espaciosAlma, LISTA_ALMAS, TIENDAS, comprasVigentes, articulosDe, PISOS_POR_DIA, eventoDe, fichasPartido, NIVEL_MAX_ARTEFACTO } from './economia.js';
+import { TIENDAS, comprasVigentes, articulosDe, PISOS_POR_DIA, eventoDe, fichasPartido, NIVEL_MAX_ARTEFACTO } from './economia.js';
 
 // ---------------------------------------------------------------- Categorías (pestaña Categorias)
 
@@ -109,9 +110,10 @@ const STATS = ['tiro', 'velocidad', 'pase', 'defensa', 'control', 'porteria'];
 
 /**
  * Factor de las estadísticas según categoría y nivel: multiplicador de la categoría × (+1 % por nivel
- * arriba del 1). Un C nivel 1 juega con sus estadísticas base; un C nivel 20, ×1.19.
+ * arriba del 1, más el extra de los niveles 101–200: progreso.js → bonoNivelAlto). Un C nivel 1 juega con sus
+ * estadísticas base; un C nivel 20, ×1.19.
  */
-export const factorStats = (categoria, nivel, porNivel = 0.01) => (categoriaDe(categoria)?.multiplicador || 1) * (1 + porNivel * (Math.max(1, nivel) - 1));
+export const factorStats = (categoria, nivel, porNivel = 0.01) => (categoriaDe(categoria)?.multiplicador || 1) * (1 + porNivel * (Math.max(1, nivel) - 1) + bonoNivelAlto(nivel));
 /** Lo que sube por nivel: 1 %, o más si es MVP de evento (mvp.js). */
 const porNivelDe = (progreso) => MVP[progreso?.mvp]?.porNivel ?? 0.01;
 
@@ -124,7 +126,9 @@ export function jugadorParaPartido(base, progreso, mediaDe, extras = {}) {
     // Fases 3 y 4: puertas 4 y 5 (+5 % c/u), química, arma, artefactos, equipo y almas se suman al factor;
     // también las estrellas de color (amarillas +1 %, rojas +2 % y doradas +3 % cada una)
     const f = factorStats(progreso.categoria, progreso.nivel, porNivelDe(progreso));
-    const puertas = Math.max(0, Math.min(2, (progreso.potencial || 0) - 3)) * 0.05 + bonoEstrellas(progreso.estrellas);
+    // Potencial: puertas 4 y 5 (+5 % c/u), la 7.ª (+10 %) y los puntos metidos (hasta +20 %; progreso.js)
+    const puertas = Math.max(0, Math.min(2, (progreso.potencial || 0) - 3)) * 0.05 + ((progreso.potencial || 0) >= 7 ? 0.1 : 0)
+        + bonoPuntosPotencial(progreso) + bonoEstrellas(progreso.estrellas);
     const mult = extras.mult || {};
     const crudo = Object.fromEntries(STATS.map(k => [k, (base[k] || 1) * f * (1 + puertas + (mult[k] || 0))]));
     const s = Object.fromEntries(STATS.map(k => [k, curvaMotor(crudo[k])]));
@@ -166,9 +170,9 @@ export function generarLlave(aleatorio) {
 
 export const FORMACIONES_VALIDAS = ['2-1-2', '3-1-1', '1-3-1', '1-2-2'];
 export const POR_EQUIPO = 6;
-export const RECURSOS = ['monedas', 'diamantes', 'tokensGuerra', 'materialAscenso', 'materialPotencial', 'libroHabilidad', 'medallasTorre', 'puntosArena', 'monedasClub', 'fichasEvento', 'fragmentosGlobales', 'diamantesArtefacto'];
+export const RECURSOS = ['monedas', 'diamantes', 'tokensGuerra', 'materialAscenso', 'materialPotencial', 'libroHabilidad', 'medallasTorre', 'puntosArena', 'monedasClub', 'fichasEvento', 'fragmentosGlobales', 'diamantesArtefacto', 'fragmentosAlma'];
 /** Lo más que puede subir por día cada recurso nuevo (sin contar regalos del administrador). */
-export const TOPES_RECURSOS_DIA = { fragmentosGlobales: 60, diamantesArtefacto: 400 };
+export const TOPES_RECURSOS_DIA = { fragmentosGlobales: 60, diamantesArtefacto: 400, materialPotencial: 420 };
 
 /** Día local AAAA-MM-DD (para las misiones y los topes por día del teléfono). */
 export function diaDe(ms) {
@@ -223,13 +227,14 @@ export function normalizarUsuario(u, ahora = Date.now()) {
     }
     if (n.diario?.fecha !== diaDe(ahora)) n.diario = nuevoDiario(ahora, n.nivelCuenta || 1);
     else n.diario = { misiones: {}, cobradas: {}, monedas: 0, diamantes: 0, ...n.diario };
-    return n;
+    // Almas de leyenda (almas.js): las del sistema anterior se vuelven fragmentos de alma y quedan 4 espacios
+    return migrarAlmasViejas(n);
 }
 
 /** Un jugador recién conseguido: categoría C, nivel 1 y 1★ (pestaña Esquema usuario). */
 export const nuevoJugador = () => ({
-    nivel: 1, xp: 0, estrellas: 1, categoria: 'C', fragmentos: 0, potencial: 0,
-    habilidades: [1, 1, 1, 1], arma: { nivel: 0, despertar: 0 }, almas: [null, null, null], talentoHeredado: null,
+    nivel: 1, xp: 0, estrellas: 1, categoria: 'C', fragmentos: 0, potencial: 0, potencialPuntos: 0,
+    habilidades: [1, 1, 1, 1], arma: { nivel: 0, despertar: 0 }, almas: Array(ESPACIOS_ALMA).fill(null), talentoHeredado: null,
 });
 
 /**
@@ -402,14 +407,12 @@ export function validarSync(previo, nuevo, { ahora, referencia, sobres = null, c
     for (const [r, tope] of Object.entries(TOPES_RECURSOS_DIA)) {
         if (rec[r] - entero(previo.recursos?.[r]) - deAdmin(r) > tope * dias) return mal(`Demasiados ${r} ganados`);
     }
-    // Fase 5: monedas de arena, club y guerra, y trofeos de la arena (con tope por día)
+    // Fase 5: monedas de arena, club y guerra (con tope por día) y el puesto de la arena semanal
     for (const r of ['puntosArena', 'monedasClub', 'tokensGuerra']) {
         if (rec[r] - entero(previo.recursos?.[r]) - deAdmin(r) > TOPES_SOCIALES[r] * dias) return mal(`Demasiados ${r} ganados`);
     }
-    const trofeos = nuevo.progreso?.arena?.trofeos ?? 1000, trofeosAntes = previo.progreso?.arena?.trofeos ?? 1000;
-    if (!esEntero(trofeos) || trofeos < 0) return mal('Trofeos inválidos');
-    if (trofeos !== trofeosAntes && !desbloqueado(nuevo.nivelCuenta, 'arena')) return mal('Arena antes de tiempo');
-    if (Math.abs(trofeos - trofeosAntes) > TOPES_SOCIALES.trofeos * dias) return mal('Demasiados trofeos en la arena');
+    const malArena = motivoArenaSync(previo, nuevo, dias);
+    if (malArena) return mal(malArena);
     if (!esEntero(nuevo.energiaInicial) || nuevo.energiaInicial < 3 || nuevo.energiaInicial > 5) return mal('Energía inicial inválida');
 
     // Equipo inicial: solo una vez y no se cambia
@@ -430,8 +433,9 @@ export function validarSync(previo, nuevo, { ahora, referencia, sobres = null, c
     if (nuevos.length && !desbloqueado(nuevo.nivelCuenta, 'fragmentos')) return mal('Todavía no puede reclutar jugadores');
     if (nuevos.length > 10 * dias) return mal('Demasiados jugadores nuevos');
     const nc = nuevo.nivelCuenta;
-    const almasInv = nuevo.inventario?.almas || {};
-    for (const [a, n] of Object.entries(almasInv)) if (!LISTA_ALMAS.includes(a) || !esEntero(n) || n < 0) return mal('Almas inválidas');
+    // Almas de leyenda (almas.js): forma, estrellas 1–7, mejora 1–100, 4 espacios y una sola por jugador
+    const malAlmas = motivoAlmasSync(nuevo, desbloqueado(nc, 'almas'));
+    if (malAlmas) return mal(malAlmas);
     for (const id of ids) {
         if (id.length > 64) return mal('Jugador inválido');
         const j = jug[id], a = previo.jugadores?.[id];
@@ -445,26 +449,23 @@ export function validarSync(previo, nuevo, { ahora, referencia, sobres = null, c
         // Base del catálogo (la pone el administrador): base C a SSR llega hasta UR, base UR hasta SSS.
         // El que ya estaba más arriba (la base cambió después) lo conserva.
         if (!mvp && !dentroDeBase(cat.id, bases.get(id)) && !(a && a.categoria === cat.id)) return mal(`Su base ${baseDe(bases.get(id))} no llega a ${cat.id}: ${id}`);
-        if (!esEntero(j.nivel) || j.nivel < 1 || j.nivel > nivelMaximoJugador(j)) return mal(`Nivel arriba de su máximo: ${id}`);
+        if (!esEntero(j.nivel) || j.nivel < 1 || j.nivel > nivelTopeTotal(j)) return mal(`Nivel arriba de su máximo: ${id}`);
         // Candados por nivel de cuenta (fase 3 y 4)
         if (j.estrellas > 1 && !desbloqueado(nc, 'estrellas') && !(a && a.estrellas >= j.estrellas)) return mal(`Estrellas antes de tiempo: ${id}`);
         if (cat.id !== 'C' && !mvp && !desbloqueado(nc, 'ascenso') && !(a && a.categoria === cat.id)) return mal(`Ascenso antes de tiempo: ${id}`);
-        if ((j.potencial || 0) > PUERTAS_CATEGORIA[cat.id]) return mal(`Potencial arriba de su categoría: ${id}`);
-        if ((j.potencial || 0) > (a?.potencial || 0) && !desbloqueado(nc, 'potencial')) return mal(`Potencial antes de tiempo: ${id}`);
+        const subePotencial = (j.potencial || 0) > (a?.potencial || 0) || ((j.potencial || 0) === (a?.potencial || 0) && (j.potencialPuntos || 0) > (a?.potencialPuntos || 0));
+        if (subePotencial && !desbloqueado(nc, 'potencial')) return mal(`Potencial antes de tiempo: ${id}`);
+        const pp = j.potencialPuntos ?? 0;
+        if (!esEntero(pp) || pp < 0 || ((j.potencial || 0) < PUERTAS_MAX ? pp >= puntosPuerta((j.potencial || 0) + 1, cat.id) : pp !== 0)) return mal(`Puntos de potencial inválidos: ${id}`);
         if (Array.isArray(j.habilidades) && j.habilidades.some((h, k) => h > (a?.habilidades?.[k] || 1)) && !desbloqueado(nc, 'habilidades')) return mal(`Habilidades antes de tiempo: ${id}`);
         const arma = j.arma || { nivel: 0, despertar: 0 };
         if (!esEntero(arma.nivel) || arma.nivel < 0 || arma.nivel > 10 || !esEntero(arma.despertar) || arma.despertar < 0 || arma.despertar > 3) return mal(`Botín inválido: ${id}`);
         if (arma.nivel > (a?.arma?.nivel || 0) && (!desbloqueado(nc, 'arma') || cat.orden < ORDEN_CATEGORIAS.indexOf('SR'))) return mal(`Botín antes de tiempo: ${id}`);
         if (arma.despertar > (a?.arma?.despertar || 0) && (!desbloqueado(nc, 'despertarArma') || cat.orden < ORDEN_CATEGORIAS.indexOf('SSR'))) return mal(`Despertar antes de tiempo: ${id}`);
-        const almas = j.almas || [];
-        if (!Array.isArray(almas) || almas.length > 3) return mal(`Almas inválidas: ${id}`);
-        const puestas = almas.filter(Boolean);
-        if (puestas.some(x => !LISTA_ALMAS.includes(x))) return mal(`Alma inválida: ${id}`);
-        if (puestas.length && (!desbloqueado(nc, 'almas') || almas.slice(espaciosAlma(cat.id)).some(Boolean))) return mal(`Almas sin espacio: ${id}`);
         if (!esEntero(j.xp) || j.xp < 0) return mal(`XP inválida: ${id}`);
         if (!esEntero(j.estrellas) || j.estrellas < 1 || j.estrellas > ESTRELLAS_MAX) return mal(`Estrellas inválidas: ${id}`);
         if (!esEntero(j.fragmentos) || j.fragmentos < 0) return mal(`Fragmentos inválidos: ${id}`);
-        if (!esEntero(j.potencial) || j.potencial < 0 || j.potencial > 6) return mal(`Potencial inválido: ${id}`);
+        if (!esEntero(j.potencial) || j.potencial < 0 || j.potencial > PUERTAS_MAX) return mal(`Potencial inválido: ${id}`);
         if (!Array.isArray(j.habilidades) || j.habilidades.length !== 4 || j.habilidades.some(h => !esEntero(h) || h < 1 || h > 10)) return mal(`Habilidades inválidas: ${id}`);
         if (a) {
             if (j.estrellas < a.estrellas) return mal(`Las estrellas no pueden bajar: ${id}`);
@@ -535,13 +536,32 @@ export function perfilPublico(datos, ultimaSync) {
         const j = datos.jugadores?.[id] || {};
         return { id, categoria: j.categoria, nivel: j.nivel, estrellas: j.estrellas, habilidades: j.habilidades };
     });
-    // Fase 5: segunda alineación (partido doble), trofeos de arena y club
+    // Fase 5: segunda alineación (partido doble), puesto de la arena semanal y club
     return {
         nombre: String(datos.nombre || '').slice(0, 20), nivelCuenta: datos.nivelCuenta, alineacion: resumen(datos.alineacion),
         alineacionB: resumen(datos.alineacionB), formacion: datos.formacion,
-        poderTotal: Math.max(0, Math.min(1e9, entero(datos.poderTotal))), arena: Math.max(0, Math.min(1e6, entero(datos.progreso?.arena?.trofeos ?? 1000))),
+        poderTotal: Math.max(0, Math.min(1e9, entero(datos.poderTotal))),
+        arena: Math.max(1, Math.min(ARENA.inicio, entero(datos.progreso?.arena?.puesto) || ARENA.inicio)), arenaSemana: typeof datos.progreso?.arena?.semana === 'string' ? datos.progreso.arena.semana.slice(0, 10) : null,
         club: datos.club?.id || null, ultimaSync,
     };
+}
+
+/**
+ * Arena semanal (social.js): escalera de 101 uids con el tuyo y su puesto. En la misma semana no subes
+ * más de 10 lugares por combate (5 al día); en una semana nueva empiezas desde el 101.
+ */
+function motivoArenaSync(previo, nuevo, dias) {
+    const a = nuevo.progreso?.arena, antes = previo.progreso?.arena;
+    if (!a || JSON.stringify(a) === JSON.stringify(antes)) return null;
+    // Versión vieja del juego (trofeos, sin escalera): ya no cuenta para nada, se deja pasar
+    if (!('orden' in a) && !('semana' in a) && !('puesto' in a)) return null;
+    if (!desbloqueado(nuevo.nivelCuenta, 'arena')) return 'Arena antes de tiempo';
+    if (typeof a.semana !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(a.semana) || !escaleraValida(a.orden, previo.uid)) return 'Arena inválida';
+    if (!esEntero(a.puesto) || a.orden[a.puesto - 1] !== previo.uid) return 'Puesto de arena inválido';
+    if (!esEntero(a.combates || 0) || (a.combates || 0) < 0 || a.combates > ARENA.combatesDia) return 'Demasiados combates en la arena';
+    const desde = antes?.semana === a.semana && esEntero(antes?.puesto) ? antes.puesto : ARENA.inicio;
+    if (desde - a.puesto > ARENA.alcance * ARENA.combatesDia * dias) return 'Subiste demasiado en la arena';
+    return null;
 }
 
 function esEntero(v) { return Number.isInteger(v); }

@@ -3,6 +3,7 @@
 // corre con `empezarCopa` y avisa al terminar cada partido y la Copa. Nada de aquí escribe en Firestore.
 import { urlApi } from './config.js';
 import { crearSesion } from './sesion.js';
+import { crearReactivo, morfar } from '../reactivo.js';
 import { mensajeError } from './servidor.js';
 import {
     ponerEquipoInicial, jugadorParaPartido, poderJugador, premiosPartido, aplicarPremios, avanceCuenta, xpParaSubir,
@@ -12,7 +13,7 @@ import { armarCatalogo, mejorPortero, ESTILOS, TALENTOS } from './catalogo.js';
 import { desbloqueado, textoCandado, quimica, nivelMaximoJugador, estrellasHtml } from './progreso.js';
 import {
     bonosEquipamiento, avanzarMisiones, eventoDe, fichasPartido, pisoTorre, ganar, darFragmentos, jugadorDelEvento,
-    azarDe, ALMAS, MISIONES, misionCumplida, misionCobrada, lesionar, lesionActiva,
+    azarDe, MISIONES, misionCumplida, misionCobrada, lesionar, lesionActiva,
 } from './economia.js';
 import { crearSecciones } from './secciones.js';
 import { LESION } from './combate.js';
@@ -24,8 +25,9 @@ import { mejorPorPoder, coloresConfeti, tieneHolo } from './efectos.js';
 import { figuraJugador, bustoPorDefecto } from './avatar.js';
 import { pintarEnergiaEn, verDiamantes } from './barra.js';
 import { historiaGanada, HISTORIA, estrellasDe } from './historia.js';
-import { ayudaPendiente, usarAyuda } from './social.js';
+import { ayudaPendiente, usarAyuda, arenaDe } from './social.js';
 import { ordenarConPortero, mediaEquipo } from '../estadisticas.js';
+import { ALMAS_LEYENDA } from './almas.js';
 import { textoRegalo, regaloDiarioPendiente, cobrarRegaloDiario, REGALO_DIARIO } from './regalos.js';
 import { ENERGIA_JUEGO, energiaJuego, motivoEnergia, gastarEnergia, motivoCompraEnergia, comprarEnergia } from './energia.js';
 
@@ -38,7 +40,9 @@ export function crearGacha(ctx) {
     const url = urlApi();
     const disponible = !!url;
     const sesion = disponible ? crearSesion(url) : null;
-    const eleccion = { ids: [], portero: null, busqueda: '' };
+    // Equipo inicial: estado reactivo (cambiarlo repinta la lista y los elegidos sin recrear las cartas)
+    const reactivoEleccion = crearReactivo({ ids: [], portero: null, busqueda: '' });
+    const eleccion = reactivoEleccion.estado;
     let copa = null;   // lo ganado en la Copa en curso: { partidos, xpCuenta, monedas, subieron }
 
     // ------------------------------------------------------------ Abrir
@@ -169,28 +173,37 @@ export function crearGacha(ctx) {
         </button>`;
     }
 
-    function pintarElegir() {
-        const q = normal(eleccion.busqueda);
-        const lista = [...sesion.catalogo].filter(j => !q || normal(j.nombre).includes(q)).sort((a, b) => b.media - a.media).slice(0, 120);
-        $('gacha-lista').innerHTML = lista.map(j => cartaCatalogo(j)).join('') || '<p class="vacio">Ningún jugador con ese nombre.</p>';
-        pintarElegidos();
-    }
+    const elegidosDe = (e) => { const m = sesion.porId(); return e.ids.map(id => m.get(id)).filter(Boolean); };
+    /** El portero elegido o, si no hay, el mejor portero de los elegidos. */
+    const porteroDe = (e) => { const el = elegidosDe(e); return e.ids.includes(e.portero) ? e.portero : (el.length ? mejorPortero(el).id : null); };
 
-    function pintarElegidos() {
-        const m = sesion.porId();
-        const elegidos = eleccion.ids.map(id => m.get(id)).filter(Boolean);
-        if (!eleccion.ids.includes(eleccion.portero)) eleccion.portero = elegidos.length ? mejorPortero(elegidos).id : null;
-        $('gacha-contador').textContent = `${elegidos.length} de ${POR_EQUIPO}`;
-        $('gacha-elegidos').innerHTML = elegidos.length
-            ? elegidos.map(j => `<span class="elegido ${j.id === eleccion.portero ? 'es-portero' : ''}">${esc(corto(j.nombre))}
-                <button class="portero" data-gacha-portero="${esc(j.id)}" aria-label="Poner de portero a ${esc(j.nombre)}" title="Portero"><i class="fa-solid fa-hand"></i></button></span>`).join('')
-            : '<p class="nota">Toca las cartas para armar tu equipo. Solo se elige una vez.</p>';
-        $('btn-gacha-confirmar').disabled = elegidos.length !== POR_EQUIPO;
+    let vistasEleccion = false;
+    /** Al entrar a la pantalla: registra las vistas la primera vez y repinta (el catálogo pudo cambiar). */
+    function pintarElegir() {
+        if (vistasEleccion) return reactivoEleccion.repintar(true);
+        vistasEleccion = true;
+        reactivoEleccion.vista($('gacha-lista'), (e) => {
+            const q = normal(e.busqueda);
+            const lista = [...sesion.catalogo].filter(j => !q || normal(j.nombre).includes(q)).sort((a, b) => b.media - a.media).slice(0, 120);
+            return lista.map(j => cartaCatalogo(j)).join('') || '<p class="vacio">Ningún jugador con ese nombre.</p>';
+        });
+        reactivoEleccion.vista($('gacha-elegidos'), (e) => {
+            const elegidos = elegidosDe(e), portero = porteroDe(e);
+            return elegidos.length
+                ? elegidos.map(j => `<span class="elegido ${j.id === portero ? 'es-portero' : ''}">${esc(corto(j.nombre))}
+                    <button class="portero" data-gacha-portero="${esc(j.id)}" aria-label="Poner de portero a ${esc(j.nombre)}" title="Portero"><i class="fa-solid fa-hand"></i></button></span>`).join('')
+                : '<p class="nota">Toca las cartas para armar tu equipo. Solo se elige una vez.</p>';
+        });
+        reactivoEleccion.efecto((e) => {
+            const n = elegidosDe(e).length;
+            $('gacha-contador').textContent = `${n} de ${POR_EQUIPO}`;
+            $('btn-gacha-confirmar').disabled = n !== POR_EQUIPO;
+        });
     }
 
     async function confirmarEquipo() {
         sonar('boton');
-        const ids = [eleccion.portero, ...eleccion.ids.filter(id => id !== eleccion.portero)];
+        const portero = porteroDe(eleccion), ids = [portero, ...eleccion.ids.filter(id => id !== portero)];
         let u;
         try { u = ponerEquipoInicial(sesion.usuario, ids); } catch (e) { toast(esc(e.message)); return; }
         $('btn-gacha-confirmar').disabled = true;
@@ -321,6 +334,7 @@ export function crearGacha(ctx) {
         { id: 'club', icono: 'fa-shield-heart', nombre: 'Club', clave: 'club', zona: 'lado' },
         { id: 'equipo', icono: 'fa-people-group', nombre: 'Equipo', clave: null, zona: 'dock' },
         { id: 'formacion', icono: 'fa-chess-board', nombre: 'Formación', clave: null, zona: 'dock' },
+        { id: 'almas', icono: 'fa-ghost', nombre: 'Almas', clave: 'almas', zona: 'dock' },
         { id: 'sobres', icono: 'fa-envelope-open-text', nombre: 'Sobres', clave: 'sobres', zona: 'dock' },
         { id: 'tiendas', icono: 'fa-store', nombre: 'Tiendas', clave: null, zona: 'dock' },
         { id: 'misiones', icono: 'fa-list-check', nombre: 'Misiones', clave: 'misiones', zona: 'dock' },
@@ -338,7 +352,7 @@ export function crearGacha(ctx) {
             amigos: ayudaPendiente(u, diaDe(Date.now())) ? 'Prestado listo' : u.progreso?.ayuda?.dia !== diaDe(Date.now()) ? 'Disponible' : '',
             club: sesion.club?.nombre || '',
             historia: historiaGanada(u) >= HISTORIA.niveles ? '¡Completa!' : `Nivel ${historiaGanada(u) + 1} de ${HISTORIA.niveles}`,
-            arena: desbloqueado(u.nivelCuenta, 'arena') ? `${fmt(u.progreso?.arena?.trofeos ?? 1000)} trofeos` : '',
+            arena: desbloqueado(u.nivelCuenta, 'arena') ? `Puesto ${arenaDe(u, diaDe(Date.now()), sesion.perfiles).puesto}` : '',
         };
         const boton = (o) => {
             const abierta = !o.clave || desbloqueado(u.nivelCuenta, o.clave);
@@ -349,9 +363,9 @@ export function crearGacha(ctx) {
               <span class="gh-op-ico"><i class="fa-solid ${abierta ? o.icono : 'fa-lock'}"></i>${punto}</span>
               <span class="gh-op-texto"><b>${esc(o.nombre)}</b><small>${esc(texto)}</small></span></button>`;
         };
-        $('gacha-opciones').innerHTML = OPCIONES.filter(o => o.zona === 'tarjeta').map(boton).join('');
-        $('gacha-lado').innerHTML = OPCIONES.filter(o => o.zona === 'lado').map(boton).join('');
-        $('gacha-dock').innerHTML = OPCIONES.filter(o => o.zona === 'dock').map(boton).join('');
+        morfar($('gacha-opciones'), OPCIONES.filter(o => o.zona === 'tarjeta').map(boton).join(''));
+        morfar($('gacha-lado'), OPCIONES.filter(o => o.zona === 'lado').map(boton).join(''));
+        morfar($('gacha-dock'), OPCIONES.filter(o => o.zona === 'dock').map(boton).join(''));
     }
 
     // ------------------------------------------------------------ Torre y reto diario (un solo partido)
@@ -498,7 +512,7 @@ export function crearGacha(ctx) {
     }
 
     function textoPremio(dado) {
-        return Object.entries(dado).map(([k, v]) => k === 'alma' ? v.map(a => ALMAS[a]?.nombre).join(', ') : `+${fmt(v)} ${secciones.NOMBRE_RECURSO[k]?.[1] || k}`).join(' · ');
+        return Object.entries(dado).map(([k, v]) => k === 'alma' ? v.map(a => `${ALMAS_LEYENDA[a]?.nombre || 'Alma'} ★1`).join(', ') : `+${fmt(v)} ${secciones.NOMBRE_RECURSO[k]?.[1] || k}`).join(' · ');
     }
 
     async function pintarNube() {
@@ -747,23 +761,18 @@ export function crearGacha(ctx) {
         $('gacha-lista').addEventListener('click', (e) => {
             const c = e.target.closest('[data-gacha-id]');
             if (!c) return;
-            const id = c.dataset.gachaId, i = eleccion.ids.indexOf(id);
-            if (i >= 0) eleccion.ids.splice(i, 1);
-            else if (eleccion.ids.length < POR_EQUIPO) eleccion.ids.push(id);
-            else return;
+            const id = c.dataset.gachaId, ya = eleccion.ids.includes(id);
+            if (!ya && eleccion.ids.length >= POR_EQUIPO) return;
             sonar('boton');
-            c.classList.toggle('elegida', i < 0);
-            c.setAttribute('aria-pressed', String(i < 0));
-            pintarElegidos();
+            eleccion.ids = ya ? eleccion.ids.filter(x => x !== id) : [...eleccion.ids, id];
         });
         $('gacha-elegidos').addEventListener('click', (e) => {
             const b = e.target.closest('[data-gacha-portero]');
             if (!b) return;
             eleccion.portero = b.dataset.gachaPortero;
             sonar('boton');
-            pintarElegidos();
         });
-        $('gacha-buscar').addEventListener('input', (e) => { eleccion.busqueda = e.target.value; pintarElegir(); });
+        $('gacha-buscar').addEventListener('input', (e) => { eleccion.busqueda = e.target.value; });
         $('btn-gacha-confirmar').addEventListener('click', confirmarEquipo);
         $('btn-gacha-copa').addEventListener('click', jugarCopa);
         $('gacha-energia-caja').addEventListener('click', () => { sonar('boton'); ofrecerEnergia(); });
@@ -828,7 +837,7 @@ export function crearGacha(ctx) {
     }) : null;
     const social = disponible ? crearSocial({
         $, esc, fmt, sonar, toast, sesion, secciones, mediaDe: ctx.mediaDe, refuerzo, equipoPartido, unPartido, finUnico, confirmar,
-        duelo, resultadoUltimo: () => copa?.ultimo || null,
+        duelo, resultadoUltimo: () => copa?.ultimo || null, simulados,
     }) : null;
     // Subasta del evento MVP: recuadro en el home y sección «subasta» (subastaPantallas.js)
     const subasta = disponible ? crearSubasta({ $, esc, fmt, sonar, toast, sesion, secciones, confirmar, refuerzo }) : null;

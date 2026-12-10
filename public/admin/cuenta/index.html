@@ -57,6 +57,16 @@
         </div>
       </template>
     </div>
+    <div v-if="esAdmin" class="card panel" style="margin-top:16px">
+      <h2 class="sec">WhatsApp del negocio</h2>
+      <p class="muted" style="margin-top:0">Sale en el botón verde de la web pública, en el pie de página y en «Renta tu cancha». Déjalo vacío para quitarlo.</p>
+      <form style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap" @submit.prevent="guardarContacto">
+        <label class="field" style="flex:1 1 220px">Número a 10 dígitos<input v-model="s.contacto.texto" type="tel" inputmode="tel" maxlength="20" placeholder="627 123 4567" autocomplete="off" :disabled="s.contacto.cargando"></label>
+        <button class="btn primary" :disabled="s.contacto.cargando || s.contacto.enviando"><i class="fa-solid fa-phone"></i> {{ s.contacto.enviando ? 'Guardando…' : 'Guardar' }}</button>
+      </form>
+      <div v-if="s.contacto.error" class="error">{{ s.contacto.error }}</div>
+      <p class="faint" style="font-size:13px;margin:10px 0 0">{{ s.contacto.whatsapp ? 'Ahora la web muestra ' + telefonoBonito(s.contacto.whatsapp) + '.' : 'Ahora la web no muestra WhatsApp.' }}</p>
+    </div>
   </section>
   <div v-if="s.nombre" class="modal-bg" @click.self="s.nombre = null">
     <form class="card modal" @submit.prevent="guardarNombre">

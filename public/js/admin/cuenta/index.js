@@ -1,20 +1,45 @@
 // Cuenta · Mi cuenta (admin/cuenta): nombre, contraseña y cerrar sesión. La ven todos los roles.
-// Los admins además crean su PIN de cortesías (igual que CuentaScreen/PinCortesiaDialog en la app).
+// Los admins además crean su PIN de cortesías (igual que CuentaScreen/PinCortesiaDialog en la app)
+// y escriben el WhatsApp del negocio que sale en la web pública (igual que ContactoSeccion.kt).
 import { confirmar } from '../comun/dialogo.js';
 import { crearPagina } from '../comun/marco.js';
 import { salir } from '../comun/firebase.js';
 import { ROLES, PASSWORD_MINIMO, cambiarMiNombre, cambiarPassword, enviarRestablecer } from './datos.js';
 import { escucharPines, guardarPin, quitarPin } from '../tienda/datos.js';
 import { datosPin, errorPinNuevo } from '../tienda/cortesias-calc.js';
+import { db } from '../comun/firebase.js';
+import { doc, onSnapshot, setDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
+import { RUTA_CONTACTO, contactoDe, errorTelefono, limpiarTelefono, telefonoBonito } from '../../public-index/contacto.js';
 
 const { reactive, computed } = Vue;
 
 crearPagina({
     seccion: 'cuenta', sub: 'index',
     setup({ ses, msj, avisar, usuario, alEntrar }) {
-        const s = reactive({ nombre: null, password: null, pines: [], pin: null });
+        const s = reactive({ nombre: null, password: null, pines: [], pin: null, contacto: { cargando: true, whatsapp: '', texto: '', error: '', enviando: false } });
         const esAdmin = computed(() => usuario()?.rol === 'admin');
         alEntrar((u) => (u.rol === 'admin' ? escucharPines((l) => (s.pines = l)) : null));
+
+        // ---------- WhatsApp del negocio (publico/contacto) ----------
+        const refContacto = doc(db, ...RUTA_CONTACTO);
+        alEntrar((u) => (u.rol === 'admin' ? onSnapshot(refContacto, (snap) => {
+            const c = s.contacto, primera = c.cargando;
+            c.whatsapp = contactoDe(snap.data()).whatsapp;
+            if (primera) c.texto = telefonoBonito(c.whatsapp);
+            c.cargando = false;
+        }, (e) => { s.contacto.cargando = false; avisar(msj(e), true); }) : null));
+        async function guardarContacto() {
+            const c = s.contacto;
+            c.error = errorTelefono(c.texto) || '';
+            if (c.error) return;
+            c.enviando = true;
+            try {
+                const whatsapp = limpiarTelefono(c.texto);
+                await setDoc(refContacto, { whatsapp, actualizado: serverTimestamp(), actualizadoPor: usuario().uid });
+                avisar(whatsapp ? 'WhatsApp guardado' : 'Se quitó el WhatsApp de la web');
+            } catch (e) { c.error = msj(e); }
+            c.enviando = false;
+        }
         const miPin = computed(() => s.pines.find(p => p.id === usuario()?.uid) || null);
         const otrosPines = computed(() => s.pines.filter(p => p.id !== usuario()?.uid).sort((a, b) => (a.nombre || '').localeCompare(b.nombre || '', 'es')));
 
@@ -69,7 +94,7 @@ crearPagina({
         const inicial = (n) => (n || '?').trim().charAt(0).toUpperCase();
         return {
             s, ses, ROLES, editarNombre, guardarNombre, abrirPassword, guardarPassword, restablecerme, salir, inicial,
-            esAdmin, miPin, otrosPines, abrirPin, guardarMiPin, quitar,
+            esAdmin, miPin, otrosPines, abrirPin, guardarMiPin, quitar, guardarContacto, telefonoBonito,
         };
     },
 });

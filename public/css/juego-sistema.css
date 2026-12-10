@@ -106,6 +106,15 @@
   --form-destino: #fde047;   /* a dónde cae el jugador que arrastras */
   --cc-seleccion: #38bdf8;   /* opción elegida en menús y listas */
 
+  /* ---------- Almas de leyenda por estrellas (secciones.js → pintarAlmas) ---------- */
+  --alma-1: #94a3b8;
+  --alma-2: #22c55e;
+  --alma-3: #3b82f6;
+  --alma-4: #a855f7;
+  --alma-5: #f59e0b;
+  --alma-6: #ef4444;
+  --alma-7: #f472b6;
+
   /* ---------- Forma ---------- */
   --r-xs: 6px;
   --r-s: 10px;

@@ -1,6 +1,7 @@
 // Juego gacha de la Copa Cantera: reglas (public/js/juego/gacha/reglas.js), catálogo y el Worker de
 // Cloudflare (gacha-worker/src/manejador.js) con el repositorio en memoria.
 import { test } from 'node:test';
+import { agregarAlma, equiparAlmaLeyenda } from '../public/js/juego/gacha/almas.js';
 import assert from 'node:assert/strict';
 import {
     CATEGORIAS, nivelMaximoDe, XP_CUENTA, nivelCuentaDeXp, avanceCuenta, xpParaSubir, sumarXpJugador, factorStats,
@@ -514,11 +515,11 @@ test('partido normal (torneo): sin gacha no hay energía, estados ni furia', () 
 
 import {
     desbloqueado, textoCandado, nivelMaximoJugador, motivoEstrella, subirEstrella, motivoAscenso, ascender, costoEntrenar,
-    motivoHabilidad, mejorarHabilidad, motivoPuerta, abrirPuerta, kitJugador, quimica, COSTO_ESTRELLA,
+    motivoHabilidad, mejorarHabilidad, motivoPotencial, usarPotencial, puntosPuerta, puntosPotencialTotal, bonoPuntosPotencial, esenciaPiso, factorRango, costoHabilidad, kitJugador, quimica, COSTO_ESTRELLA,
 } from '../public/js/juego/gacha/progreso.js';
 import {
     sortearSobre, agruparCartas, SOBRES, jugadorDeCarta, aplicarSobre, GARANTIA_LEYENDA, TIENDAS, articulosDe, motivoCompra, comprar, tiendaAbierta,
-    estadoMision, probabilidadesSobre, candadoTienda, motivoArma, mejorarArma, equiparAlma, espaciosAlma, bonosEquipamiento, pisoTorre, MISIONES, avanzarMisiones,
+    estadoMision, probabilidadesSobre, candadoTienda, motivoArma, mejorarArma, bonosEquipamiento, pisoTorre, MISIONES, avanzarMisiones,
     cobrarMision, ganar, TOPE_MONEDAS_DIA, eventoDe, fichasPartido, articulosMercado,
 } from '../public/js/juego/gacha/economia.js';
 import { normalizarUsuario, REGALO_INICIO } from '../public/js/juego/gacha/reglas.js';
@@ -569,13 +570,36 @@ test('habilidades y potencial: candado, costo y efecto en el kit', () => {
     assert.equal(u.jugadores.a.habilidades[0], 2);
     assert.equal(u.recursos.libroHabilidad, 4);
     assert.match(motivoHabilidad(enNivel(4), 'a', 0), /nivel 5/);
-    assert.match(motivoPuerta(u, 'a'), /nivel 15/);
-    let v = enNivel(15, { recursos: { ...conEquipo().recursos, monedas: 10000, materialPotencial: 10 } });
-    v = con(v, 'a', { categoria: 'A' });
-    assert.equal(motivoPuerta(v, 'a'), '');
-    v = abrirPuerta(v, 'a');
+    assert.match(motivoPotencial(u, 'a'), /nivel 15/);
+    // Potencial: 7 puertas con esencia de la torre; la 1.ª pide 980 en C y cada una 20 % más
+    let v = enNivel(15, { recursos: { ...conEquipo().recursos, monedas: 0, materialPotencial: 1400 } });
+    assert.equal(puntosPuerta(1, 'C'), 980);
+    assert.equal(puntosPuerta(2, 'C'), 1176);
+    assert.equal(motivoPotencial(v, 'a'), '', 'no pide monedas');
+    v = usarPotencial(v, 'a', 1400);
     assert.equal(v.jugadores.a.potencial, 1);
+    assert.equal(v.jugadores.a.potencialPuntos, 420);
+    assert.equal(v.recursos.materialPotencial, 0);
+    assert.match(motivoPotencial(v, 'a'), /torre/);
     assert.ok(kitJugador(v.jugadores.a, 15).jugadas[0] > kitJugador(u.jugadores.b, 15).jugadas[0]);
+    assert.ok(bonoPuntosPotencial(v.jugadores.a) > 0, 'cada esencia sube estadísticas');
+    // la 6.ª y 7.ª piden nivel 40; un C llena las 7 con ~12,700 y un SSS con ~98,000
+    let w = usarPotencial(enNivel(15, { recursos: { ...conEquipo().recursos, materialPotencial: 999999 } }), 'a', 999999);
+    assert.equal(w.jugadores.a.potencial, 5);
+    w = usarPotencial(enNivel(40, { recursos: { ...conEquipo().recursos, materialPotencial: 999999 } }), 'a', 999999);
+    assert.equal(w.jugadores.a.potencial, 7);
+    assert.equal(w.recursos.materialPotencial, 999999 - puntosPotencialTotal('C'));
+    assert.ok(Math.abs(bonoPuntosPotencial(w.jugadores.a) - 0.2) < 1e-9);
+    assert.ok(puntosPotencialTotal('SSS') >= 94000 && puntosPotencialTotal('SSS') <= 102000);
+    assert.ok(puntosPotencialTotal('C') > 12000 && puntosPotencialTotal('C') < 13500);
+    // mínimo un mes por jugador: ni con el tope diario se llenan las 7 de un C en menos de 30 días
+    assert.ok(puntosPotencialTotal('C') / TOPES_RECURSOS_DIA.materialPotencial >= 30);
+    // y el tope alcanza lo que da jugar al máximo: 10 pisos de torre al día más la tienda de la torre
+    assert.ok(esenciaPiso(200) * 10 + 90 / 7 <= TOPES_RECURSOS_DIA.materialPotencial);
+    // un rango alto pide más para todo
+    assert.ok(factorRango('SSS') > factorRango('SR') && factorRango('SR') > factorRango('C'));
+    assert.ok(costoHabilidad(3, 'SSS').monedas > costoHabilidad(3, 'C').monedas);
+    assert.ok(costoEntrenar(10, null, 'SS') > costoEntrenar(10));
 });
 
 test('química: formación, estilos y vínculos se abren por nivel', () => {
@@ -633,15 +657,13 @@ test('botín, almas y equipamiento: candados y bonos al partido', () => {
     u = mejorarArma(u, 'a');
     assert.equal(u.jugadores.a.arma.nivel, 1);
     assert.ok(bonosEquipamiento(u, 'a').mult.tiro > 0);
-    assert.equal(espaciosAlma('C'), 0);
-    assert.equal(espaciosAlma('SP'), 3);
-    let v = enNivel(18, { inventario: { almas: { alma_critico: 1 }, equipo: {}, fragmentos: {} } });
-    v = con(v, 'a', { categoria: 'S' });
-    v = equiparAlma(v, 'a', 0, 'alma_critico');
-    assert.equal(v.jugadores.a.almas[0], 'alma_critico');
-    assert.equal(v.inventario.almas.alma_critico, 0);
+    // Almas de leyenda (almas.js): 4 espacios por jugador y suman al partido
+    let v = agregarAlma(enNivel(18), 'pele', 1, 1);
+    v = equiparAlmaLeyenda(v, 'a', 0, 'pele:1');
+    assert.equal(v.jugadores.a.almas[0], 'pele:1');
     assert.ok(bonosEquipamiento(v, 'a').combate.critico > 0);
-    assert.equal(equiparAlma(v, 'b', 0, 'alma_critico'), v);   // ya no quedan
+    assert.ok(bonosEquipamiento(v, 'a').mult.tiro > 0);
+    assert.equal(equiparAlmaLeyenda(v, 'b', 0, 'pele:1'), v);   // ya la lleva otro
 });
 
 test('torre, misiones, eventos y tope de monedas', () => {
@@ -703,7 +725,7 @@ test('worker: sobres en el servidor (gratis 1 al día, diamantes y sync que cuad
 // ---------------- Fase 5: perfiles, resumen, arena, ranking, ayuda, clubes, jefe, guerra, doble y duelo
 
 import { faltaParaSubir, rankingJugadores,
-    paginar, fechasParaBajar, mezclarPerfiles, ARENA, arenaDe, rivalesArena, resultadoArena, ranking, pedirAyuda, ayudaPendiente,
+    paginar, fechasParaBajar, mezclarPerfiles, ARENA, arenaDe, escaleraArena, retablesArena, resultadoArena, semanaArena, diasParaReinicio, nombreBotArena, fuerzaBotArena, puestoPerfil, ranking, pedirAyuda, ayudaPendiente,
     usarAyuda, limpiarNombreClub, generarCodigoClub, codigoValido, danoJefe, jefeDe, rivalGuerra, resultadoDoble, TOPES_SOCIALES, JEFE,
 } from '../public/js/juego/gacha/social.js';
 import { armarResumen } from '../gacha-worker/src/manejador.js';
@@ -719,19 +741,70 @@ test('resumen: páginas de 600, hasta 3 días y perfiles mezclados sin el propio
     assert.equal(m.yo, undefined);
 });
 
-test('arena y ranking: rivales parecidos, trofeos que no bajan de 0 y lugar propio', () => {
+test('arena semanal: 100 puestos, empiezas en el 101, retas hasta 10 arriba e intercambias al ganar', () => {
     const al = IDS.map(id => ({ id, categoria: 'C', nivel: 1 }));
-    const perfiles = Object.fromEntries([800, 1000, 1010, 1500, 3000].map((t, i) => [`p${i}`, { uid: `p${i}`, nombre: `P${i}`, arena: t, poderTotal: t, alineacion: al }]));
-    const r = rivalesArena(perfiles, 1000, 'u1-dia');
-    assert.equal(r.length, ARENA.opciones);
-    assert.ok(!r.some(p => p.arena === 3000));
-    assert.deepEqual(rivalesArena(perfiles, 1000, 'u1-dia'), r);   // igual todo el día
-    assert.equal(resultadoArena(5, false).trofeos, 0);
-    assert.equal(resultadoArena(1000, true).trofeos, 1000 + ARENA.gana);
-    assert.equal(arenaDe({ progreso: {} }, 'd').trofeos, ARENA.trofeosInicio);
+    const perfiles = Object.fromEntries([800, 1000, 1010, 1500, 3000].map((t, i) => [`p${i}`, { uid: `p${i}`, nombre: `P${i}`, poderTotal: t, alineacion: al }]));
+    perfiles.corto = { uid: 'corto', poderTotal: 9999, alineacion: al.slice(0, 2) };   // sin 4 jugadores no entra
+    const orden = escaleraArena(perfiles, 'yo');
+    assert.equal(orden.length, ARENA.inicio);
+    assert.equal(orden[ARENA.inicio - 1], 'yo');
+    assert.equal(new Set(orden).size, ARENA.inicio);
+    assert.ok(!orden.includes('corto'));
+    assert.ok(orden.indexOf('p4') < orden.indexOf('p0'));                 // el más fuerte más arriba
+    assert.equal(orden.filter(x => x.startsWith('bot:')).length, ARENA.puestos - 5);
+    // Semana: de lunes a domingo, se reinicia el lunes
+    assert.equal(semanaArena('2026-12-08'), '2026-12-07');
+    assert.equal(semanaArena('2026-12-13'), '2026-12-07');
+    assert.equal(semanaArena('2026-12-14'), '2026-12-14');
+    assert.equal(diasParaReinicio('2026-12-07'), 7);
+    assert.equal(diasParaReinicio('2026-12-13'), 1);
+    // Estado inicial: puesto 101; la semana pasada no cuenta
+    const u = { uid: 'yo', progreso: {} };
+    const a = arenaDe(u, '2026-12-08', perfiles);
+    assert.equal(a.puesto, 101);
+    assert.equal(a.combates, 0);
+    assert.deepEqual(retablesArena(101), [91, 92, 93, 94, 95, 96, 97, 98, 99, 100]);
+    assert.deepEqual(retablesArena(5), [1, 2, 3, 4]);
+    assert.deepEqual(retablesArena(1), []);
+    // Fuera de alcance no se vale
+    assert.equal(resultadoArena(a, 90, true, '2026-12-08'), null);
+    // Ganar al 91: cambian de lugar
+    const rival = a.orden[90];
+    const g = resultadoArena(a, 91, true, '2026-12-08');
+    assert.equal(g.puesto, 91);
+    assert.equal(g.arena.orden[90], 'yo');
+    assert.equal(g.arena.orden[100], rival);
+    assert.equal(g.puntosArena, ARENA.puntosGana);
+    // Perder: te quedas igual, pero gasta combate
+    const p = resultadoArena(a, 95, false, '2026-12-08');
+    assert.equal(p.puesto, 101);
+    assert.equal(p.arena.combates, 1);
+    assert.equal(p.puntosArena, ARENA.puntosPierde);
+    // Lo guardado se respeta en la misma semana y se reinicia en la siguiente
+    const u2 = { uid: 'yo', progreso: { arena: g.arena } };
+    assert.equal(arenaDe(u2, '2026-12-10', perfiles).puesto, 91);
+    assert.equal(arenaDe(u2, '2026-12-10', perfiles).combates, 0);           // otro día, combates nuevos
+    assert.equal(arenaDe(u2, '2026-12-08', perfiles).combates, 1);
+    assert.equal(arenaDe(u2, '2026-12-14', perfiles).puesto, 101);
+    // 5 combates al día como máximo
+    assert.equal(resultadoArena({ ...a, combates: ARENA.combatesDia }, 95, true, '2026-12-08'), null);
+    // Rivales de práctica: 100 nombres distintos y más fuertes arriba
+    assert.equal(new Set(Array.from({ length: 100 }, (_, i) => nombreBotArena(i + 1))).size, 100);
+    assert.ok(fuerzaBotArena(1) > fuerzaBotArena(50) && fuerzaBotArena(50) > fuerzaBotArena(100));
+});
+
+test('ranking: por poder y por puesto de arena de la semana', () => {
+    const al = IDS.map(id => ({ id, categoria: 'C', nivel: 1 }));
+    const perfiles = Object.fromEntries([800, 1000, 1010, 1500, 3000].map((t, i) => [`p${i}`, { uid: `p${i}`, nombre: `P${i}`, poderTotal: t, alineacion: al, arena: 50 + i, arenaSemana: '2026-12-07' }]));
+    perfiles.viejo = { uid: 'viejo', nombre: 'V', poderTotal: 1, arena: 1, arenaSemana: '2026-11-30' };   // otra semana: 101
     const k = ranking(perfiles, { uid: 'u1', nombre: 'Yo', poderTotal: 1200, nivelCuenta: 20 }, 'poder');
     assert.equal(k.mio.lugar, 3);
     assert.equal(k.lista[0].valor, 3000);
+    const r = ranking(perfiles, { uid: 'u1', nombre: 'Yo', arena: 10, arenaSemana: '2026-12-07' }, 'arena', 50, '2026-12-07');
+    assert.equal(r.lista[0].uid, 'u1');
+    assert.equal(r.lista[1].valor, 50);
+    assert.equal(puestoPerfil(perfiles.viejo, '2026-12-07'), 101);
+    assert.equal(puestoPerfil({ arena: 1000 }, '2026-12-07'), 101);        // perfiles con trofeos de antes
 });
 
 test('ayuda de amigos: 1 al día desde el nivel 9 y se gasta al usarla', () => {
@@ -767,13 +840,24 @@ test('clubes: nombre, código, jefe semanal, guerra emparejada y partido doble',
     assert.equal(resultadoDoble({ gano: true }, { gano: true }), true);
 });
 
-test('validar sync de fase 5: topes de monedas sociales y trofeos, y el club lo pone el servidor', () => {
+test('validar sync de fase 5: topes de monedas sociales, arena semanal, y el club lo pone el servidor', () => {
     const p = enNivel(15);
     const ok = (n, extra = {}) => validarSync(p, n, { ahora: T0, referencia: T0, ...extra });
     assert.match(ok({ ...p, recursos: { ...p.recursos, puntosArena: TOPES_SOCIALES.puntosArena + 1 } }).motivo, /puntosArena/);
     assert.ok(ok({ ...p, recursos: { ...p.recursos, puntosArena: TOPES_SOCIALES.puntosArena } }).ok);
-    assert.match(ok({ ...p, progreso: { ...p.progreso, arena: { trofeos: 2000 } } }).motivo, /trofeos/);
-    assert.match(validarSync(enNivel(14), { ...enNivel(14), progreso: { ...enNivel(14).progreso, arena: { trofeos: 1025 } } }, { ahora: T0, referencia: T0 }).motivo, /Arena antes/);
+    // Arena semanal: escalera válida, puesto que cuadre y sin subir más de 10 por combate
+    const uid = p.uid;
+    const orden = escaleraArena({}, uid);
+    const subir = (de, a) => { const o = [...orden]; [o[de - 1], o[a - 1]] = [o[a - 1], o[de - 1]]; return o; };
+    const arena = (o, puesto, extra = {}) => ({ ...p, progreso: { ...p.progreso, arena: { semana: '2026-11-30', orden: o, puesto, dia: '2026-12-05', combates: 1, mejor: puesto, ...extra } } });
+    assert.ok(ok(arena(subir(101, 91), 91)).ok);
+    assert.match(ok(arena(subir(101, 40), 40)).motivo, /Subiste demasiado/);
+    assert.match(ok(arena(subir(101, 91), 50)).motivo, /Puesto de arena/);
+    assert.match(ok(arena(orden.slice(1), 100)).motivo, /Arena inválida/);
+    assert.match(ok(arena(orden, 101, { combates: 6 })).motivo, /combates/);
+    assert.ok(ok({ ...p, progreso: { ...p.progreso, arena: { trofeos: 1025, dia: '2026-12-05', combates: 1 } } }).ok);   // juego viejo en caché
+    const p14 = enNivel(14);
+    assert.match(validarSync(p14, { ...p14, progreso: { ...p14.progreso, arena: { semana: '2026-11-30', orden: escaleraArena({}, p14.uid), puesto: 101, combates: 1 } } }, { ahora: T0, referencia: T0 }).motivo, /Arena antes/);
     const v = ok({ ...p, club: { id: 'TRAMPA' } }, { club: 'ABCDEF' });
     assert.equal(v.datos.club.id, 'ABCDEF');
     assert.equal(ok({ ...p, club: { id: 'TRAMPA' } }, { club: null }).datos.club.id, null);
