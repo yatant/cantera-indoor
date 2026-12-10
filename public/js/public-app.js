@@ -911,6 +911,8 @@ createApp({
 
         // Cada sección tiene su par de colores (css/index.css → «Segunda tanda»)
         watchEffect(() => { document.documentElement.dataset.seccion = state.seccion; });
+        // Cada cancha pinta la página con el color de su piso: rápido verde, 6vs6 rojo, 7vs7 azul
+        watchEffect(() => { document.documentElement.dataset.cancha = state.cancha; });
 
         return {
             ...toRefs(state),
