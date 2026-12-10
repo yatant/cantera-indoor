@@ -10,6 +10,10 @@
 //   - La cara y el cuerpo cambian con morph targets (influencias por malla, geometría compartida);
 //     peinados, cejas y accesorios son variantes de geometría que solo se prenden o apagan.
 // Three.js solo dibuja: la lógica del juego no pasa por aquí.
+// En los partidos del gacha (Copa, historia, torre, reto, evento, arena, penales…) los mismos
+// futbolistas juegan en la cancha: `crearModelosFutbolista` tiene la misma interfaz que
+// modelos3d.crearModelos y pasa cada pose del muñeco anterior a los huesos de este modelo.
+import { extremidades } from './vista3d.js';
 
 export const URL_MODELO = '/modelos/futbolista.glb?v=3';
 
@@ -54,6 +58,9 @@ export function normalizar(cfg = {}) {
 
 // ------------------------------------------------------------------ Carga única del modelo base
 let base = null;
+let baseResuelta = null;
+/** La base ya cargada (o null si todavía no): para armar jugadores sin esperar. */
+export const baseLista = () => baseResuelta;
 
 /** Descarga y prepara el modelo base una sola vez. Regresa { T, escena, clonar, ... }. */
 export function cargarBase(url = URL_MODELO) {
@@ -69,7 +76,8 @@ export function cargarBase(url = URL_MODELO) {
         const escena = gltf.scene;
         // La cara, el pelo y los ojos no reciben sombra propia (la nariz manchaba la boca); el cuerpo sí
         escena.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = !/^(Cabeza|Ojo|Boca|Dientes|Pelo_|Ceja_|Acc_cinta)/.test(o.name); o.frustumCulled = false; } });
-        return { T, escena, SkeletonUtils, materiales: new Map(), texturas: new Map() };
+        baseResuelta = { T, escena, SkeletonUtils, materiales: new Map(), texturas: new Map() };
+        return baseResuelta;
     })().catch(e => { base = null; throw e; });
     return base;
 }
@@ -202,6 +210,18 @@ export function crearFutbolista(b, cfg = {}) {
         if (parte && colorDe[parte]) o.material = material(b, parte, colorDe[parte]);
     });
 
+    // Un solo esqueleto por jugador: el GLB trae uno por malla (26 iguales) y cada uno sube su textura de
+    // huesos en cada cuadro. Si son el mismo esqueleto (mismos huesos y matrices inversas), se comparte:
+    // en el partido con 13 futbolistas el cuadro pasa de ~8.5 a ~2.6 ms.
+    const mallas = [];
+    raiz.traverse(o => { if (o.isSkinnedMesh) mallas.push(o); });
+    const s0 = mallas[0]?.skeleton;
+    if (s0 && mallas.every(m => m.skeleton.bones.length === s0.bones.length && m.skeleton.bones.every((h, i) => h === s0.bones[i] && m.skeleton.boneInverses[i].equals(s0.boneInverses[i])))) {
+        for (const m of mallas) if (m.skeleton !== s0) { m.skeleton.dispose(); m.skeleton = s0; }
+    }
+    // Las variantes apagadas (otros peinados, cejas y accesorios) no se dibujan: fuera del clon
+    for (const m of mallas) if (!m.visible) m.removeFromParent();
+
     // Proporciones con los huesos (cada clon tiene los suyos): estatura, largo de piernas y cabeza
     raiz.scale.setScalar(c.estatura);
     for (const s of ['L', 'R']) {
@@ -228,7 +248,8 @@ export function crearFutbolista(b, cfg = {}) {
         /** Quita al jugador; la geometría y los materiales siguen en caché para los demás. */
         liberar() {
             raiz.removeFromParent();
-            raiz.traverse(o => { if (o.isSkinnedMesh) o.skeleton.dispose(); });
+            const vistos = new Set();
+            raiz.traverse(o => { if (o.isSkinnedMesh && !vistos.has(o.skeleton)) { vistos.add(o.skeleton); o.skeleton.dispose(); } });
         },
     };
 }
@@ -311,4 +332,105 @@ export function configDesdeId(id, { uniforme = {}, portero = false, numero = '' 
         accesorios: ACCESORIOS.filter((a, i) => r(40 + i) < (a === 'capitan' ? 0.06 : 0.16)),
         pose: ['relajado', 'relajado', 'cintura', 'puno'][hash(id, 4, 34)],
     };
+}
+
+// ------------------------------------------------------------------ En la cancha (partidos del gacha)
+const ALTO_CABEZA_PARTIDO = 1.95;   // alto del muñeco anterior (de los pies a la coronilla), para no cambiar la escala de la cancha
+
+/**
+ * Fábrica de futbolistas para el partido con la MISMA interfaz que modelos3d.crearModelos:
+ * jugador(colores), posar(m, pose, electro), vestir(m, colores), y balón, sombra, mat y geo de `viejos`.
+ * Cada articulación del muñeco anterior (cadera, rodilla, hombro, codo, cabeza y el cuerpo entero) es un
+ * «apoderado» con su `rotation`; al cambiarla, el hueso equivalente gira igual. La pose de referencia
+ * (rotación cero) es la pose relajada: brazos abajo y piernas rectas, como el muñeco en reposo.
+ * Así el partido, los penales y el árbitro (que mueven partes a mano) funcionan sin cambios.
+ */
+export function crearModelosFutbolista(viejos, b) {
+    const { T } = b;
+    if (!b.medidas) {
+        const caja = new T.Box3().setFromObject(b.escena);
+        let cadera = null;
+        b.escena.traverse(o => { if (o.isBone && sinPunto(o.name) === 'cadera') cadera = o; });
+        b.escena.updateMatrixWorld(true);
+        const yCadera = cadera ? cadera.getWorldPosition(new T.Vector3()).y - caja.min.y : (caja.max.y - caja.min.y) * 0.45;
+        b.medidas = { alto: caja.max.y - caja.min.y, cadera: yCadera };
+    }
+    const k = ALTO_CABEZA_PARTIDO / b.medidas.alto;
+    const qa = new T.Quaternion();
+
+    function jugador(colores) {
+        const cfg = configDesdeId(colores.id || `${colores.camisa}|${colores.piel}|${colores.peinado}`, { numero: colores.numero ?? '' });
+        Object.assign(cfg, {
+            camisa: colores.camisa, short: colores.short, medias: colores.medias, franja: colores.franja || colores.camisa,
+            colorNumero: colores.guantes ? '#111827' : '#ffffff', pose: 'relajado',
+        });
+        if (colores.arbitro) Object.assign(cfg, { accesorios: [], numero: '' });
+        const f = crearFutbolista(b, cfg);
+        const raiz = new T.Group(), ajuste = new T.Group();
+        raiz.add(ajuste); ajuste.add(f.raiz);
+        ajuste.scale.setScalar(k);
+        // Rotaciones de referencia (pose relajada) relativas al modelo
+        f.raiz.updateMatrixWorld(true);
+        const inv = f.raiz.getWorldQuaternion(new T.Quaternion()).invert();
+        const rel = (o) => inv.clone().multiply(o.getWorldQuaternion(new T.Quaternion()));
+        const h = f.huesos;
+        const articulacion = (hueso) => {
+            if (!hueso) return { rotation: new T.Euler() };
+            const w0 = rel(hueso), w0pInv = rel(hueso.parent).invert();
+            const prox = { rotation: new T.Euler(), hueso };
+            prox.rotation._onChange(() => { qa.setFromEuler(prox.rotation); hueso.quaternion.copy(w0pInv).multiply(qa).multiply(w0); });
+            return prox;
+        };
+        const partes = {
+            cuerpo: articulacion(h.cadera),
+            piernaI: { cadera: articulacion(h.musloL), rodilla: articulacion(h.piernaL) },
+            piernaD: { cadera: articulacion(h.musloR), rodilla: articulacion(h.piernaR) },
+            brazoI: { hombro: articulacion(h.brazoL), codo: articulacion(h.antebrazoL), mano: h.manoL },
+            brazoD: { hombro: articulacion(h.brazoR), codo: articulacion(h.antebrazoR), mano: h.manoR },
+            cabeza: articulacion(h.cabeza),
+        };
+        // Tarjeta en la mano derecha (solo el árbitro la enseña), del mismo tamaño que antes
+        partes.tarjeta = new T.Mesh(viejos.geo.tarjeta, viejos.mat('#facc15'));
+        partes.tarjeta.visible = false;
+        if (h.manoR) {
+            const e = 1 / (k * (cfg.estatura || 1));
+            partes.tarjeta.scale.setScalar(e);
+            partes.tarjeta.position.set(0, 0.1 * e, 0.04 * e);
+            h.manoR.add(partes.tarjeta);
+        }
+        const s = viejos.sombra(0.95);
+        return { raiz, ajuste, partes, sombra: s, colores: { ...colores }, futbolista: f, cadera: b.medidas.cadera * k * (cfg.estatura || 1), nuevo: true };
+    }
+
+    /** Pone un jugador en la pose de vista3d.poseJugador (igual que modelos3d.posar). */
+    function posar(m, pose, electro = false) {
+        const e = extremidades(pose);
+        const p = m.partes;
+        m.raiz.rotation.y = pose.yaw;
+        m.raiz.scale.setScalar(pose.escala);
+        const rodillas = pose.piernas === 'rodillas';
+        const sY = rodillas ? 1 : pose.escalaY;
+        const tumbado = Math.max(0.25, Math.cos(pose.inclina) * Math.cos(pose.ladeo));
+        const objetivo = (rodillas ? m.cadera * 0.52 : m.cadera * tumbado * sY) + pose.alzado + e.rebote;
+        m.ajuste.scale.set(k, k * sY, k);
+        m.ajuste.position.set(electro ? (Math.random() - 0.5) * 0.08 : 0, objetivo - m.cadera * sY, electro ? (Math.random() - 0.5) * 0.08 : 0);
+        p.cuerpo.rotation.set(pose.inclina, 0, pose.ladeo);
+        p.piernaI.cadera.rotation.x = -e.musloI; p.piernaI.rodilla.rotation.x = -e.rodillaI;
+        p.piernaD.cadera.rotation.x = -e.musloD; p.piernaD.rodilla.rotation.x = -e.rodillaD;
+        p.brazoI.hombro.rotation.set(-e.hombroI, 0, e.abreI);
+        p.brazoD.hombro.rotation.set(-e.hombroD, 0, -e.abreD);
+        p.brazoI.codo.rotation.x = -e.codoI; p.brazoD.codo.rotation.x = -e.codoD;
+        p.cabeza.rotation.set(pose.cara === 'grito' ? -0.25 : 0, 0, pose.cara === 'mareado' ? Math.sin(Date.now() / 120) * 0.25 : 0);
+    }
+
+    /** Cambia los colores del uniforme si son otros (portero, otro rival). */
+    function vestir(m, colores) {
+        const a = m.colores;
+        if (a.camisa === colores.camisa && a.short === colores.short && a.medias === colores.medias && a.franja === colores.franja) return;
+        const color = { camisa: colores.camisa, short: colores.short, medias: colores.medias, franja: colores.franja || colores.camisa };
+        m.futbolista.raiz.traverse(o => { const parte = o.isMesh && o.material?.name; if (parte && color[parte]) o.material = material(b, parte, color[parte]); });
+        Object.assign(m.colores, colores);
+    }
+
+    return { jugador, posar, vestir, balon: viejos.balon, sombra: viejos.sombra, mat: viejos.mat, geo: viejos.geo };
 }

@@ -931,7 +931,7 @@ function iniciarPenales(partido) {
         uniformes: uniformesContra(t.nivel),
         // Vista 3D si el jugador la eligió y ya cargó la librería (si no, la de frente en 2D)
         tres: vistaQueSeUsa(configVista(), !!tresCargado()) === 'tresd' ? tresCargado() : null,
-        clima: partido.clima, calidad: configGraficos() === 'baja' ? 'baja' : 'alta',
+        clima: partido.clima, calidad: configGraficos() === 'baja' ? 'baja' : 'alta', gacha: !!t.gacha,
         alTirar: (tira, r) => {
             const marcador = partido.puntos;
             if (tira) anotar(marcador, r === 'gol' ? 'penalGol' : 'penalFallado');
