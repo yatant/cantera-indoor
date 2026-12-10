@@ -93,8 +93,7 @@ h2.sec::after { content: ""; flex: 1; height: 1px; background: var(--border); }
 .status-prog { font-size: 12px; font-weight: 700; color: var(--primary); }
 
 /* ---------- Torneos ---------- */
-.chips-scroll { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px 0 6px; }
-.chips-scroll::-webkit-scrollbar { display: none; }
+.chips-scroll { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 0 6px; }
 .t-chip { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); font-weight: 700; color: var(--text-2); }
 .t-chip .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--tc); }
 .t-chip.on { background: var(--tc); border-color: var(--tc); color: #fff; }
@@ -396,8 +395,7 @@ h1, h2, h3, .hero-titulo { text-wrap: balance; }
 .esq-tabla { margin-top: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
 
 /* ---------- Pestañas fijas del torneo ---------- */
-.subnav { position: sticky; top: 64px; z-index: 30; display: flex; gap: 4px; margin: 14px -16px 0; padding: 8px 16px; overflow-x: auto; scrollbar-width: none; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); }
-.subnav::-webkit-scrollbar { display: none; }
+.subnav { position: sticky; top: 64px; z-index: 30; display: flex; gap: 4px; margin: 14px -16px 0; padding: 8px 16px; flex-wrap: wrap; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); }
 .subnav button, .sheet-tabs button { position: relative; }
 .subnav button { padding: 8px 14px; font-weight: 800; font-size: 14px; color: var(--text-3); white-space: nowrap; border-radius: 10px; }
 .subnav button::after, .sheet-tabs button::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 0; height: 3px; border-radius: 3px; background: var(--primary); transform: scaleX(0); transition: transform .25s cubic-bezier(.2, .8, .2, 1); }
@@ -1209,11 +1207,9 @@ body, .card, .topbar, .tabs, .canchas, .day, .t-chip, .search input, .bottom-nav
 .match, .player, .tie, .hero-prox, .t-chip { transition-timing-function: var(--resorte); transition-duration: .3s; }
 /* 83. Alturas que crecen suave donde el navegador lo permite */
 :root { interpolate-size: allow-keywords; }
-/* 84. Chips de torneo que se acomodan como imán al deslizar */
-.chips-scroll { scroll-snap-type: x proximity; scroll-padding-inline: 4px; }
-.t-chip { scroll-snap-align: start; }
+/* 84. (Sin scroll: los chips de torneo bajan de línea si no caben) */
 /* 85. La hoja no arrastra la página de atrás al llegar al final */
-.sheet-body, .bracket, .chips-scroll, .subnav { overscroll-behavior: contain; }
+.sheet-body, .bracket { overscroll-behavior: contain; }
 /* 86. La hoja se desplaza suave por dentro */
 .sheet-body { scroll-behavior: smooth; -webkit-overflow-scrolling: touch; }
 /* 87. El pie y los patrocinadores se dibujan solo al acercarse (página más ágil) */
@@ -1229,8 +1225,7 @@ button, a, .day, .t-chip { touch-action: manipulation; }
 .patrocinadores .logo img { transition: filter .4s var(--suave), opacity .5s var(--suave); }
 /* 91. Tocar rápido no selecciona el texto de botones y pestañas */
 :is(.tabs, .canchas, .bottom-nav, .days, .chips-scroll, .subnav, .sheet-tabs) button { user-select: none; -webkit-user-select: none; }
-/* 92. Chips de torneo con orillas que se desvanecen */
-.chips-scroll { mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent); -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent); padding-right: 24px; }
+/* 92. (Quitado: los chips de torneo ya no se desplazan, no necesitan orilla desvanecida) */
 /* 93. Liguilla con orilla derecha que se desvanece */
 .bracket { mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); padding-right: 28px; }
 /* 94. Títulos con mejor interletrado y trazos más finos */
