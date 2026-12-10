@@ -16,7 +16,12 @@ const firebaseConfig = {
     measurementId: "G-JTHGYSX76M",
 };
 
-export const app = initializeApp(firebaseConfig);
+// Las páginas con sesión (panel, manual y presentación) usan la app por defecto, donde vive la sesión.
+// Las demás (web pública, TV y juego) usan otra app con su propia copia local de Firestore: con la copia
+// compartida entre pestañas, una sola pestaña hace las consultas de todas, y si era la web pública
+// (sin sesión) las del panel llegaban sin usuario y Firestore las rechazaba (permission-denied) a un admin.
+export const conSesion = /^\/(admin|manual|presentacion)(\/|\.html|$)/.test(location.pathname);
+export const app = initializeApp(firebaseConfig, conSesion ? '[DEFAULT]' : 'publico');
 
 // Sin App Check (reCAPTCHA): retrasaba ~4 s los primeros datos de cada visita nueva y, en modo de
 // monitoreo, no bloqueaba nada. La protección son las reglas. Ver BEST_PRACTICES.md → App Check.
