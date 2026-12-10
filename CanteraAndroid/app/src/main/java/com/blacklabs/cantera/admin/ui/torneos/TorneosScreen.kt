@@ -1,5 +1,6 @@
 package com.blacklabs.cantera.admin.ui.torneos
 
+import com.blacklabs.cantera.admin.ui.components.Dibujo
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -156,6 +157,7 @@ fun TorneosScreen(
                             icon = Icons.Default.TouchApp,
                             title = "Selecciona un torneo",
                             subtitle = "O crea uno nuevo para empezar a editar.",
+                            ilustracion = Dibujo.Trofeo,
                         )
                     } else {
                         BackHandler(enabled = state.hayCambios) {
@@ -245,7 +247,7 @@ private fun TorneosList(
                 }
                 if (state.visibles.isEmpty()) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
-                        EmptyState(Icons.Default.EmojiEvents, "No hay torneos", subtitle = "Pulsa “Nuevo torneo” para crear el primero.")
+                        EmptyState(Icons.Default.EmojiEvents, "No hay torneos", subtitle = "Pulsa “Nuevo torneo” para crear el primero.", ilustracion = Dibujo.Trofeo)
                     }
                 }
                 items(state.visibles, key = { it.id }) { torneo -> Box(Modifier.animateItem()) {

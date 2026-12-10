@@ -1,5 +1,9 @@
 package com.blacklabs.cantera.admin.ui.theme
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.material3.ColorScheme
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -116,9 +120,30 @@ fun CanteraTheme(
     content: @Composable () -> Unit,
 ) {
     MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
+        colorScheme = animarEsquema(if (darkTheme) DarkColors else LightColors),
         typography = CanteraTypography,
         shapes = CanteraShapes,
         content = content,
+    )
+}
+
+/**
+ * Al cambiar de tema los colores principales se funden en 250 ms en vez de cambiar de golpe
+ * (mejora 10 del panel web: transición de colores en body, tarjetas y barras).
+ */
+@Composable
+private fun animarEsquema(destino: ColorScheme): ColorScheme {
+    @Composable fun a(c: Color, nombre: String) = animateColorAsState(c, tween(250), label = nombre).value
+    return destino.copy(
+        background = a(destino.background, "background"),
+        surface = a(destino.surface, "surface"),
+        onSurface = a(destino.onSurface, "onSurface"),
+        onBackground = a(destino.onBackground, "onBackground"),
+        surfaceContainer = a(destino.surfaceContainer, "surfaceContainer"),
+        surfaceContainerLow = a(destino.surfaceContainerLow, "surfaceContainerLow"),
+        surfaceContainerHigh = a(destino.surfaceContainerHigh, "surfaceContainerHigh"),
+        onSurfaceVariant = a(destino.onSurfaceVariant, "onSurfaceVariant"),
+        outlineVariant = a(destino.outlineVariant, "outlineVariant"),
+        inverseSurface = a(destino.inverseSurface, "inverseSurface"),
     )
 }

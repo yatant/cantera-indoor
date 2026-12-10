@@ -1,7 +1,7 @@
 // Espejo de VisualTest.kt (app): mismos casos.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { colorEquipo, iniciales, saludo, rolDe, siguienteTema, nombreTema } from '../public/js/admin/comun/visual.js';
+import { colorEquipo, iniciales, saludo, rolDe, siguienteTema, nombreTema, colorSeccion } from '../public/js/admin/comun/visual.js';
 
 test('color de equipo: fijo, sin importar acentos, mayúsculas ni espacios', () => {
     assert.equal(colorEquipo('Tigres'), '#c026d3');
@@ -44,4 +44,16 @@ test('tema en 3 pasos', () => {
     assert.equal(siguienteTema('dark'), 'light');
     assert.equal(siguienteTema('light'), null);
     assert.equal(nombreTema(null), 'Tema automático');
+});
+
+test('acento de cada sección', () => {
+    assert.equal(colorSeccion('torneos'), '#d97706');
+    assert.equal(colorSeccion('jornada'), '#4f46e5');
+    assert.equal(colorSeccion('partidos'), '#16a34a');
+    assert.equal(colorSeccion('tienda'), '#ea580c');
+    assert.equal(colorSeccion('cobros'), '#0d9488');
+    assert.equal(colorSeccion('escuela'), '#7c3aed');
+    assert.equal(colorSeccion('jugadores'), '#0284c7');
+    assert.equal(colorSeccion('cuenta'), '#db2777');
+    assert.equal(colorSeccion('otra'), '#737373');
 });

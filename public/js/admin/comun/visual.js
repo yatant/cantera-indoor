@@ -27,6 +27,23 @@ export const ROLES = {
 };
 export const rolDe = (rol) => ROLES[rol] || { nombre: 'Sin rol', color: '#737373', icono: 'fa-user' };
 
+/**
+ * Color de acento de cada sección del panel (mismos en la app: Visual.colorSeccion). Pinta la pestaña elegida,
+ * el subrayado del título, las barras de las gráficas y los estados vacíos de esa sección.
+ * El rojo de marca sigue siendo solo para acciones.
+ */
+export const ACENTOS = {
+    torneos: '#d97706',   // oro: trofeos
+    jornada: '#4f46e5',   // índigo: calendario
+    partidos: '#16a34a',  // verde: la cancha
+    tienda: '#ea580c',    // naranja: la caja
+    cobros: '#0d9488',    // verde azulado: dinero
+    escuela: '#7c3aed',   // violeta: los niños
+    jugadores: '#0284c7', // azul
+    cuenta: '#db2777',    // rosa
+};
+export const colorSeccion = (id) => ACENTOS[id] || '#737373';
+
 /** Tema en 3 pasos: automático (el del dispositivo, null) → oscuro → claro → automático. */
 export function siguienteTema(tema) {
     if (tema === 'dark') return 'light';

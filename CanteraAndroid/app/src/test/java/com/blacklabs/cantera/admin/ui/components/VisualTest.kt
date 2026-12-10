@@ -48,4 +48,20 @@ class VisualTest {
         assertNull(Visual.siguienteTema("light"))
         assertEquals("Tema automático", Visual.nombreTema(null))
     }
+
+    @Test fun `acento de cada seccion`() {
+        assertEquals(0xd97706L, Visual.colorSeccion("torneos"))
+        assertEquals(0x4f46e5L, Visual.colorSeccion("jornada"))
+        assertEquals(0x16a34aL, Visual.colorSeccion("partidos"))
+        assertEquals(0xea580cL, Visual.colorSeccion("tienda"))
+        assertEquals(0x0d9488L, Visual.colorSeccion("cobros"))
+        assertEquals(0x7c3aedL, Visual.colorSeccion("escuela"))
+        assertEquals(0x0284c7L, Visual.colorSeccion("jugadores"))
+        assertEquals(0xdb2777L, Visual.colorSeccion("cuenta"))
+        assertEquals(Visual.GRIS, Visual.colorSeccion("otra"))
+        // Toda sección de la app tiene su acento
+        com.blacklabs.cantera.admin.ui.Seccion.entries.forEach {
+            assert(Visual.colorSeccion(it.name.lowercase()) != Visual.GRIS) { "${it.name} sin acento" }
+        }
+    }
 }

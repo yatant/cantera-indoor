@@ -31,13 +31,13 @@
       <aside class="lista-torneos" :class="{ oculta: s.draft }">
         <label class="check" style="margin-bottom:10px"><input type="checkbox" :checked="s.mostrarInactivos" @change="toggleInactivos"> Mostrar inactivos</label>
         <div v-if="s.cargando || s.cargandoInactivos" class="esqueleto" role="status" aria-label="Cargando…"></div>
-        <div v-else-if="!visibles.length" class="card empty"><i class="fa-solid fa-trophy"></i><h3>No hay torneos</h3><p>Pulsa “Nuevo torneo” para crear uno.</p></div>
+        <div v-else-if="!visibles.length" class="card empty con-ilustracion"><ilustracion nombre="trofeo"></ilustracion><h3>No hay torneos</h3><p>Pulsa “Nuevo torneo” para crear uno.</p></div>
         <button v-for="t in visibles" :key="t.id" class="card item-torneo" :class="{ on: s.draft?.id === t.id }" @click="abrir(t)">
           <div style="display:flex;justify-content:space-between;gap:8px"><b class="truncate">{{ t.nombre }}</b><span class="estado-t" :class="t.status">{{ ESTADOS[t.status] }}</span></div>
           <div class="faint" style="font-size:12px">{{ (t.equipos || []).length }} equipos · {{ totalJugadores(t) }} jugadores · {{ (t.games || []).length }} partidos</div>
         </button>
       </aside>
-      <div v-if="!s.draft" class="card empty editor-vacio"><i class="fa-solid fa-trophy"></i><h3>Selecciona un torneo</h3><p>O crea uno nuevo para empezar a editar.</p></div>
+      <div v-if="!s.draft" class="card empty editor-vacio con-ilustracion"><ilustracion nombre="trofeo"></ilustracion><h3>Selecciona un torneo</h3><p>O crea uno nuevo para empezar a editar.</p></div>
       <div v-else class="editor">
         <div class="barra-editor card">
           <button class="btn sm" @click="cerrar"><i class="fa-solid fa-arrow-left"></i> Torneos</button>

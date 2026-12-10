@@ -1,6 +1,24 @@
 package com.blacklabs.cantera.admin.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInVertically
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
+import com.blacklabs.cantera.admin.ui.components.LocalAcento
+import com.blacklabs.cantera.admin.ui.components.colorDeSeccion
+import com.blacklabs.cantera.admin.ui.components.mezcla
+import com.blacklabs.cantera.admin.ui.components.resorteRebote
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -134,6 +152,9 @@ enum class Seccion(
     Cuenta("Cuenta", Icons.Outlined.AccountCircle, Icons.Filled.AccountCircle, Rol.entries.toSet()),
     ;
 
+    /** Id como en la web (marco.js · SECCIONES): "torneos", "tienda"… */
+    val id get() = name.lowercase()
+
     /** Solo Torneos, Jornada y Partidos son de una cancha: en las demás no va el selector. */
     val conCancha get() = this == Torneos || this == Jornada || this == Partidos
 
@@ -207,7 +228,9 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
         jornada?.locales.orEmpty().values.groupingBy { it.torneoId }.eachCount()
     }
 
-    CompositionLocalProvider(LocalTorneoColores provides colores, LocalCancha provides cancha, LocalUsuario provides usuario) {
+    // Acento de la sección abierta (Visual.colorSeccion ↔ --acento del panel web)
+    val acento = colorDeSeccion(seccion.id)
+    CompositionLocalProvider(LocalTorneoColores provides colores, LocalCancha provides cancha, LocalUsuario provides usuario, LocalAcento provides acento) {
         val partidoKey = partidoAbierto
         if (partidoKey != null) {
             MatchScreen(partidoKey = partidoKey, cancha = cancha, usuario = usuario, onClose = { partidoAbierto = null })
@@ -221,6 +244,9 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
         val enBarra = if (conMas) secciones.take(Seccion.MAX_BARRA - 1) else secciones
         val enMas = secciones - enBarra.toSet()
 
+        // Colores de cada botón de la barra (se calculan aquí: la lista de botones no es @Composable)
+        val coloresBarra = secciones.associateWith { coloresDeSeccion(it) }
+        val coloresMas = coloresDeSeccion(seccion.takeIf { it in enMas })
         NavigationSuiteScaffold(
             layoutType = layoutType,
             navigationSuiteItems = {
@@ -228,13 +254,14 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
                     item(
                         selected = s == seccion,
                         onClick = { seccionGuardada = s },
+                        colors = coloresBarra.getValue(s),
                         icon = {
                             BadgedBox(
                                 badge = {
                                     if (s == Seccion.Jornada && cambiosSinPublicar > 0) Badge { Text("$cambiosSinPublicar") }
                                 },
                             ) {
-                                Icon(if (s == seccion) s.iconSelected else s.icon, contentDescription = null)
+                                IconoSeccion(if (s == seccion) s.iconSelected else s.icon, elegida = s == seccion)
                             }
                         },
                         label = { Text(s.etiqueta(usuario.rol), maxLines = 1) },
@@ -245,6 +272,7 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
                     item(
                         selected = dentro,
                         onClick = { verMas = true },
+                        colors = coloresMas,
                         icon = { Icon(if (dentro) seccion.iconSelected else Icons.Filled.MoreHoriz, contentDescription = null) },
                         // Si la sección abierta está en "Más", el botón muestra su nombre
                         label = { Text(if (dentro) seccion.etiqueta(usuario.rol) else "Más", maxLines = 1) },
@@ -261,8 +289,16 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
                     Modifier.weight(1f).fillMaxWidth()
                         .consumeWindowInsets(if (conCancha) WindowInsets.statusBars else WindowInsets(0)),
                 ) {
+                    // Cambio de sección con fundido hacia arriba (mejora 100 del panel web: main.wrap > * entra subiendo)
+                    AnimatedContent(
+                        targetState = seccion,
+                        transitionSpec = {
+                            (fadeIn(tween(260, delayMillis = 60)) + slideInVertically(tween(320)) { it / 24 }) togetherWith fadeOut(tween(120))
+                        },
+                        label = "seccion",
+                    ) { seccionVista ->
                     key(cancha.id) {
-                        when (seccion) {
+                        when (seccionVista) {
                             Seccion.Torneos -> TorneosScreen(
                                 onLogout = onLogout,
                                 vm = viewModel(key = "torneos-${cancha.id}") { TorneosViewModel(cancha, usuario) },
@@ -303,6 +339,7 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
                             Seccion.Cuenta -> CuentaScreen(usuario = usuario, onLogout = onLogout)
                         }
                     }
+                    }
                 }
                 AvisoSinConexion()
             }
@@ -314,7 +351,7 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
                     enMas.forEach { s ->
                         ListItem(
                             headlineContent = { Text(s.etiqueta(usuario.rol)) },
-                            leadingContent = { Icon(if (s == seccion) s.iconSelected else s.icon, contentDescription = null) },
+                            leadingContent = { Icon(if (s == seccion) s.iconSelected else s.icon, contentDescription = null, tint = colorDeSeccion(s.id)) },
                             modifier = Modifier.clickable {
                                 seccionGuardada = s
                                 verMas = false
@@ -332,9 +369,28 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
 internal fun AvisoSinConexion() {
     val enLinea by Conexion.enLinea.collectAsStateWithLifecycle()
     if (enLinea) return
+    // Rayas que avanzan (.sin-conexion en la web, mejora 83)
+    val base = androidx.compose.material3.MaterialTheme.colorScheme.tertiaryContainer
+    val raya = base.mezcla(androidx.compose.material3.MaterialTheme.colorScheme.tertiary, 0.16f)
+    val avance by rememberInfiniteTransition(label = "rayas").animateFloat(
+        0f, 1f, infiniteRepeatable(tween(1200, easing = LinearEasing)), label = "avance",
+    )
     androidx.compose.material3.Surface(
-        color = androidx.compose.material3.MaterialTheme.colorScheme.tertiaryContainer,
-        modifier = Modifier.fillMaxWidth(),
+        color = base,
+        modifier = Modifier.fillMaxWidth().drawBehind {
+            val paso = 28.dp.toPx()
+            val dx = avance * paso * 2
+            clipRect {
+                var x = -size.height - paso * 2 + dx
+                while (x < size.width + size.height) {
+                    val p = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(x, size.height); lineTo(x + size.height, 0f); lineTo(x + size.height + paso / 2, 0f); lineTo(x + paso / 2, size.height); close()
+                    }
+                    drawPath(p, raya)
+                    x += paso
+                }
+            }
+        },
     ) {
         androidx.compose.foundation.layout.Row(
             Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -344,4 +400,31 @@ internal fun AvisoSinConexion() {
             Text(Conexion.TEXTO_SIN_CONEXION, style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
         }
     }
+}
+
+/** Colores de la barra/riel para una sección: icono y fondo de la elegida en su acento (.bottom-nav a.on en la web). */
+@Composable
+private fun coloresDeSeccion(s: Seccion?): androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItemColors {
+    val colores = androidx.compose.material3.MaterialTheme.colorScheme
+    val ac = s?.let { colorDeSeccion(it.id) } ?: colores.onSurface
+    val suave = ac.copy(alpha = 0.16f)
+    val apagado = colores.onSurfaceVariant.mezcla(ac, 0.45f)
+    return NavigationSuiteDefaults.itemColors(
+        navigationBarItemColors = NavigationBarItemDefaults.colors(
+            selectedIconColor = ac, selectedTextColor = ac, indicatorColor = suave, unselectedIconColor = apagado,
+        ),
+        navigationRailItemColors = NavigationRailItemDefaults.colors(
+            selectedIconColor = ac, selectedTextColor = ac, indicatorColor = suave, unselectedIconColor = apagado,
+        ),
+    )
+}
+
+/** Icono de sección que brinca al elegirla (.tabs.secciones a.on i en la web, mejora 29). */
+@Composable
+private fun IconoSeccion(icono: ImageVector, elegida: Boolean) {
+    val escala = remember { Animatable(1f) }
+    LaunchedEffect(elegida) {
+        if (elegida) { escala.snapTo(0.6f); escala.animateTo(1f, resorteRebote()) }
+    }
+    Icon(icono, contentDescription = null, modifier = Modifier.graphicsLayer { scaleX = escala.value; scaleY = escala.value })
 }

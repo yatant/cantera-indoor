@@ -612,3 +612,400 @@ dialog.dialogo:has(.dialogo-icono) .dialogo-texto { text-align: center; }
 /* Entrada escalonada de tarjetas (en la app, animateItem) */
 .entrada { animation: subir .3s calc(min(var(--n, 0), 10) * 35ms) both cubic-bezier(.2, .8, .2, 1); }
 @media (prefers-reduced-motion: reduce) { .entrada, .esqueleto::after { animation: none; } }
+
+/* ======================================================================================
+   Cien mejoras visuales del panel (numeradas del 1 al 100). Espejo en la app donde aplica:
+   acento por sección (Visual.colorSeccion ↔ comun/visual.js · colorSeccion), ilustraciones
+   (Ilustraciones.kt ↔ comun/ilustraciones.js) y controles de Diseno.kt / Common.kt / Identidad.kt.
+   Todo lo que se mueve se apaga con «reducir movimiento» (regla global de cantera.css y el final de este bloque).
+   ====================================================================================== */
+
+:root {
+  --acento: #737373;                                                   /* lo pone marco.js según la sección */
+  --acento-suave: color-mix(in srgb, var(--acento) 14%, transparent);
+  --acento-borde: color-mix(in srgb, var(--acento) 38%, transparent);
+  --curva: cubic-bezier(.2, .8, .2, 1);
+  --curva-rebote: cubic-bezier(.34, 1.56, .64, 1);
+  --sombra-color: 0 6px 18px -6px color-mix(in srgb, var(--primary) 55%, transparent);
+  --sombra-flota: 0 2px 4px rgba(0, 0, 0, .04), 0 12px 28px -8px rgba(0, 0, 0, .16);
+}
+
+/* ---------- Color y ambiente (1–10) ---------- */
+/* 1. Fondo con dos halos muy suaves: el acento de la sección arriba a la izquierda y el rojo de marca a la derecha */
+body { background:
+  radial-gradient(900px 420px at -10% -10%, color-mix(in srgb, var(--acento) 9%, transparent), transparent 70%),
+  radial-gradient(700px 380px at 110% 0%, color-mix(in srgb, var(--primary) 6%, transparent), transparent 70%),
+  var(--bg); background-attachment: fixed; }
+/* 2. Texto seleccionado en el acento de la sección */
+::selection { background: color-mix(in srgb, var(--acento) 28%, transparent); }
+/* 3. Barras de desplazamiento delgadas y teñidas */
+* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--acento) 40%, var(--border)) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--acento) 35%, var(--border)); border-radius: 999px; border: 3px solid transparent; background-clip: padding-box; }
+/* 4. Desplazamiento suave al saltar a un ancla */
+html { scroll-behavior: smooth; }
+/* 5. Casillas, radios y rangos en el acento */
+input[type="checkbox"], input[type="radio"], input[type="range"], progress { accent-color: var(--acento); }
+/* 6. «Panel» de la marca con degradado rojo → acento */
+.brand-name span { background: linear-gradient(90deg, var(--primary), color-mix(in srgb, var(--primary) 50%, var(--acento))); -webkit-background-clip: text; background-clip: text; color: transparent; padding-right: .08em; }
+/* 7. El logo da un saltito al pasar el mouse */
+@media (hover: hover) { .brand:hover img { animation: saltito .5s var(--curva-rebote); } }
+@keyframes saltito { 40% { transform: translateY(-3px) rotate(-6deg); } 70% { transform: translateY(0) rotate(3deg); } }
+/* 8. Línea de color bajo la barra superior con el acento de la sección */
+.topbar { border-bottom-color: transparent; box-shadow: 0 1px 0 var(--border); }
+.topbar::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: linear-gradient(90deg, transparent, var(--acento) 30%, var(--primary) 70%, transparent); opacity: .55; }
+/* 9. La barra superior gana sombra al desplazarse (animación ligada al scroll donde el navegador la soporta) */
+@supports (animation-timeline: scroll()) {
+  .topbar { animation: barra-sombra linear both; animation-timeline: scroll(); animation-range: 0 120px; }
+  @keyframes barra-sombra { to { box-shadow: 0 1px 0 var(--border), 0 10px 30px -12px rgba(0, 0, 0, .25); } }
+}
+/* 10. El tema claro/oscuro cambia con un fundido de colores en vez de un golpe */
+body, .card, .topbar, .bottom-nav, .btn, .input, .field input, .field select { transition-property: background-color, color, border-color, box-shadow, transform, filter; transition-duration: .25s; }
+
+/* ---------- Botones (11–24) ---------- */
+.btn, .icon-btn, .tabs a, .pestanas a, .chips button, .seg button, .slots button, .bottom-nav a, .bottom-nav button, .producto { position: relative; overflow: hidden; isolation: isolate; }
+/* 11. Botón principal con degradado y sombra de su color (en la app: BotonPrincipal y BotonFlotante) */
+.btn.primary { background: linear-gradient(135deg, color-mix(in srgb, var(--primary) 88%, #fff) 0%, var(--primary) 45%, color-mix(in srgb, var(--primary) 80%, #000) 100%); box-shadow: var(--sombra-color); }
+/* 12. Brillo que cruza el botón principal al pasar el mouse */
+.btn.primary::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, .35) 50%, transparent 70%) -150% 0 / 60% 100% no-repeat; transition: background-position .6s var(--curva); }
+@media (hover: hover) { .btn.primary:hover::before { background-position: 250% 0; } }
+/* 13. Los botones se levantan un poco al pasar el mouse */
+@media (hover: hover) {
+  .btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: var(--sombra-flota); }
+  .btn.primary:hover:not(:disabled) { box-shadow: 0 10px 24px -8px color-mix(in srgb, var(--primary) 65%, transparent); }
+}
+/* 14. Al presionar se hunden con rebote (en la app: Modifier.rebote) */
+.btn:active:not(:disabled), .icon-btn:active, .pestanas a:active, .tabs a:active, .producto:active { transform: scale(.96); transition-duration: .08s; }
+/* 15. Onda al tocar (marco.js agrega <span class="onda">; en la app, el ripple de Material) */
+.onda { position: absolute; border-radius: 50%; pointer-events: none; z-index: -1; background: currentColor; opacity: .18; transform: scale(0); animation: onda .55s ease-out forwards; }
+@keyframes onda { to { transform: scale(1); opacity: 0; } }
+/* 16. Las flechas e iconos de los botones se asoman al pasar el mouse */
+@media (hover: hover) {
+  .btn:hover:not(:disabled) > .fa-arrow-right, .btn:hover:not(:disabled) > .fa-chevron-right { transform: translateX(3px); }
+  .btn:hover:not(:disabled) > .fa-plus { transform: rotate(90deg); }
+  .btn:hover:not(:disabled) > .fa-arrow-left { transform: translateX(-3px); }
+  .btn:hover:not(:disabled) > .fa-rotate, .btn:hover:not(:disabled) > .fa-arrows-rotate { transform: rotate(180deg); }
+}
+.btn > i { transition: transform .25s var(--curva-rebote); }
+/* 17. Botón de peligro: fondo rojo suave al pasar el mouse */
+.btn.danger { border-color: color-mix(in srgb, var(--live) 30%, var(--border)); }
+@media (hover: hover) { .btn.danger:hover:not(:disabled) { background: var(--live-soft); border-color: var(--live); } }
+/* 18. Botones chicos en píldora */
+.btn.sm { border-radius: 999px; padding: 0 12px; }
+/* 19. Deshabilitado: gris y sin sombra, para que no parezca tocable */
+.btn:disabled { filter: grayscale(.7); box-shadow: none; transform: none; }
+/* 20. Botones de icono: círculo de acento al pasar el mouse */
+.icon-btn { border-radius: 50%; }
+@media (hover: hover) { .icon-btn:hover:not(:disabled) { background: var(--acento-suave); color: var(--acento); } }
+/* 21. Anillo de foco con brillo del acento */
+:where(a, button, summary, [tabindex]):focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; box-shadow: 0 0 0 6px var(--acento-suave); }
+/* 22. Enlaces con subrayado que crece desde la izquierda */
+.link { text-decoration: none; background: linear-gradient(currentColor, currentColor) 0 100% / 0 2px no-repeat; transition: background-size .25s var(--curva); }
+@media (hover: hover) { .link:hover { background-size: 100% 2px; } }
+/* 23. Botón secundario con borde que toma el acento al pasar el mouse */
+@media (hover: hover) { .btn:not(.primary):not(.danger):not(.peligro):hover:not(:disabled) { border-color: var(--acento-borde); } }
+/* 24. Botón de cobrar late suave para que se note (Caja) */
+.cobrar:not(:disabled) { animation: latido-boton 2.4s ease-in-out infinite; }
+@keyframes latido-boton { 0%, 100% { box-shadow: var(--sombra-color); } 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--primary) 18%, transparent), var(--sombra-color); } }
+
+/* ---------- Pestañas y navegación (25–40) ---------- */
+/* 25. Iconos de las secciones de arriba en su propio color */
+.tabs.secciones a i, .menu-secciones a i, .hoja-mas a i { color: var(--ac, var(--text-3)); transition: transform .3s var(--curva-rebote); }
+/* 26. Sección abierta: fondo del color de la sección y punto debajo (en la app: indicador del acento) */
+.tabs.secciones a.on { background: color-mix(in srgb, var(--ac) 14%, var(--surface)); color: var(--text); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ac) 30%, transparent); }
+.tabs.secciones a.on::after { content: ""; position: absolute; left: 50%; bottom: 2px; width: 14px; height: 3px; margin-left: -7px; border-radius: 3px; background: var(--ac); animation: crecer .3s var(--curva-rebote); }
+@keyframes crecer { from { transform: scaleX(0); } }
+/* 27. Al pasar el mouse por una sección, su icono brinca */
+@media (hover: hover) { .tabs.secciones a:hover i, .menu-secciones a:hover i, .hoja-mas a:hover i { transform: translateY(-2px) scale(1.12); } }
+/* 28. Al pasar el mouse por una sección no abierta, un tono suave de su color */
+@media (hover: hover) { .tabs.secciones a:not(.on):hover { background: color-mix(in srgb, var(--ac) 8%, transparent); } }
+/* 29. El icono de la sección abierta da un brinco al entrar */
+.tabs.secciones a.on i, .bottom-nav a.on i { animation: brinco .45s var(--curva-rebote); }
+@keyframes brinco { 0% { transform: scale(.6); } 60% { transform: scale(1.18); } 100% { transform: scale(1); } }
+/* 30. Barra inferior (teléfono): la sección abierta en su color, con el icono arriba (en la app, igual) */
+.bottom-nav a.on { color: var(--ac); background: color-mix(in srgb, var(--ac) 14%, transparent); }
+.bottom-nav a.on i { transform: translateY(-1px); }
+.bottom-nav a:not(.on) i { color: color-mix(in srgb, var(--ac) 55%, var(--text-3)); }
+/* 31. Barra inferior de vidrio esmerilado */
+@media (max-width: 760px) { .bottom-nav { background: color-mix(in srgb, var(--surface) 82%, transparent); backdrop-filter: blur(16px) saturate(1.4); -webkit-backdrop-filter: blur(16px) saturate(1.4); } }
+/* 32. Pestañas de la sección: la elegida con sombra que flota (en la app: PestanasPildora con sombra) */
+.pestanas:not(.sub) a.on { box-shadow: 0 6px 14px -6px rgba(0, 0, 0, .45); }
+/* 33. Las pestañas no elegidas llevan el icono en el acento (en la app, igual) */
+.pestanas a:not(.on) i { color: var(--acento); }
+/* 34. Al pasar el mouse, las pestañas se levantan */
+@media (hover: hover) { .pestanas a:not(.on):hover { transform: translateY(-1px); border-color: var(--acento-borde); color: var(--text); } }
+/* 35. Pestañas de segunda fila con subrayado del acento */
+.pestanas.sub a.on { box-shadow: inset 0 -2px 0 var(--acento); border-radius: 10px 10px 4px 4px; }
+/* 36. Las pestañas que no caben se desvanecen en la orilla (en la app: orillas difuminadas) */
+.pestanas { mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); padding: 2px 28px 6px 2px; }
+/* 37. Control segmentado: la opción elegida entra con un pequeño rebote (en la app: indicador con sombra) */
+.seg button.on { animation: aparecer-sel .3s var(--curva-rebote); box-shadow: 0 4px 10px -4px rgba(0, 0, 0, .4); }
+@keyframes aparecer-sel { from { transform: scale(.85); } }
+/* 38. Chips: el elegido entra con rebote y lleva una palomita (en la app: ChipFiltro con escala) */
+.chips button.on { animation: aparecer-sel .3s var(--curva-rebote); }
+.chips button.on::before { content: "✓"; margin-right: 6px; font-weight: 900; }
+@media (hover: hover) { .chips button:not(.on):hover { border-color: var(--acento-borde); color: var(--text); background: var(--acento-suave); } }
+/* 39. Menús «Más» y de cuenta: entran desde arriba a la derecha y sus opciones en cascada */
+.menu-secciones, .menu-cuenta-caja { transform-origin: top right; animation: menu-entra .22s var(--curva); }
+@keyframes menu-entra { from { opacity: 0; transform: scale(.92) translateY(-6px); } }
+.menu-secciones a, .menu-cuenta-caja > button { animation: subir .3s backwards var(--curva); }
+.menu-secciones a:nth-child(2), .menu-cuenta-caja > button:nth-of-type(2) { animation-delay: 30ms; }
+.menu-secciones a:nth-child(3) { animation-delay: 60ms; } .menu-secciones a:nth-child(4) { animation-delay: 90ms; } .menu-secciones a:nth-child(n+5) { animation-delay: 120ms; }
+/* 40. La hoja «Más» del teléfono sube desde abajo como en la app */
+.modal-bg > .hoja-mas { animation: hoja-sube .32s var(--curva); }
+@keyframes hoja-sube { from { transform: translateY(40px); opacity: 0; } }
+.hoja-mas a.on { background: color-mix(in srgb, var(--ac) 14%, transparent); color: var(--ac); }
+.hoja-mas a.on i { color: var(--ac); }
+
+/* ---------- Encabezados y tarjetas (41–56) ---------- */
+/* 41. Título de la página con una barra de color bajo él (en la app: BarraSuperior con subrayado del acento) */
+.page-head h1 { position: relative; padding-bottom: 10px; }
+.page-head h1::after { content: ""; position: absolute; left: 0; bottom: 0; width: 56px; height: 4px; border-radius: 4px; background: linear-gradient(90deg, var(--acento), var(--primary)); animation: crecer .5s var(--curva) both; transform-origin: left; }
+/* 42. El título entra deslizándose */
+.page-head { animation: subir .35s var(--curva) backwards; }
+/* 43. Títulos de sección con una barrita del acento antes */
+h2.sec::before { content: ""; width: 4px; height: 14px; border-radius: 3px; background: var(--acento); flex: none; }
+/* 44. Las tarjetas que se pueden tocar se levantan al pasar el mouse */
+@media (hover: hover) {
+  .item-torneo, .producto, .lider, .partido-card, .resultado, .roles button, .celda-padel.ocupada {
+    transition: transform .2s var(--curva), box-shadow .2s var(--curva), border-color .2s, background-color .2s; }
+  .item-torneo:hover, .producto:hover, .lider:hover, .partido-card:hover, .resultado:hover { transform: translateY(-2px); box-shadow: var(--sombra-flota); border-color: var(--acento-borde); }
+}
+/* 45. Las tarjetas aparecen en cascada al abrir una pantalla (en la app: animateItem) */
+.kpis > *, .productos-grid > *, .cuentas > *, .lideres > *, .tablero > *, .grid2 > *, .lista-torneos > *, .denominaciones > * { animation: subir .4s backwards var(--curva); }
+:is(.kpis, .productos-grid, .cuentas, .lideres, .tablero, .grid2, .lista-torneos, .denominaciones) > :nth-child(2) { animation-delay: 40ms; }
+:is(.kpis, .productos-grid, .cuentas, .lideres, .tablero, .grid2, .lista-torneos, .denominaciones) > :nth-child(3) { animation-delay: 80ms; }
+:is(.kpis, .productos-grid, .cuentas, .lideres, .tablero, .grid2, .lista-torneos, .denominaciones) > :nth-child(4) { animation-delay: 120ms; }
+:is(.kpis, .productos-grid, .cuentas, .lideres, .tablero, .grid2, .lista-torneos, .denominaciones) > :nth-child(5) { animation-delay: 160ms; }
+:is(.kpis, .productos-grid, .cuentas, .lideres, .tablero, .grid2, .lista-torneos, .denominaciones) > :nth-child(n+6) { animation-delay: 200ms; }
+/* 46. Indicadores (KPI) con franja superior de color, cada uno distinto */
+.kpi { position: relative; overflow: hidden; }
+.kpi::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: linear-gradient(90deg, var(--k, var(--acento)), color-mix(in srgb, var(--k, var(--acento)) 30%, transparent)); }
+.kpis > :nth-child(4n+1) { --k: var(--acento); } .kpis > :nth-child(4n+2) { --k: var(--local); } .kpis > :nth-child(4n+3) { --k: var(--win); } .kpis > :nth-child(4n+4) { --k: var(--gold); }
+/* 47. Halo del color del indicador en la esquina */
+.kpi::after { content: ""; position: absolute; right: -30px; top: -30px; width: 90px; height: 90px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--k, var(--acento)) 18%, transparent), transparent 70%); pointer-events: none; }
+/* 48. El valor del indicador entra subiendo */
+.kpi .valor { animation: subir .5s .1s backwards var(--curva); }
+/* 49. Paneles con borde superior suave del acento al pasar el mouse */
+@media (hover: hover) { .panel { transition: box-shadow .25s, border-color .25s; } .panel:hover { border-color: var(--acento-borde); } }
+/* 50. Torneo elegido: barra del acento a la izquierda */
+.item-torneo { position: relative; overflow: hidden; }
+.item-torneo.on { border-color: var(--acento); box-shadow: 0 0 0 3px var(--acento-suave); }
+.item-torneo.on::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--acento); }
+/* 51. Partido siguiente: brillo que late alrededor (en la app: PartidoCard con borde que late) */
+.partido-card.destacado { animation: brillo-destacado 2.6s ease-in-out infinite; }
+@keyframes brillo-destacado { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 0%, transparent); } 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--primary) 16%, transparent); } }
+/* 52. Bloque de la hora con degradado */
+.hora-bloque { background: linear-gradient(180deg, var(--surface-2), color-mix(in srgb, var(--acento) 8%, var(--surface-2))); }
+.partido-card.destacado .hora-bloque { background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 85%, #fff), var(--primary)); }
+/* 53. Escudos con brillo de esmalte (en la app: Escudo con reflejo) */
+.escudo { position: relative; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .18)); }
+.escudo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(160deg, rgba(255, 255, 255, .45) 0%, rgba(255, 255, 255, 0) 42%); pointer-events: none; }
+/* 54. Avatares con aro de su color (en la app: Avatar con aro) */
+.avatar-ini { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--c) 40%, transparent); }
+.btn-cuenta[aria-expanded="true"] .avatar-ini { box-shadow: 0 0 0 3px var(--acento-suave), inset 0 0 0 1.5px var(--c); }
+/* 55. Estados de torneo y de pago con punto; «activo» late (en la app: StatusChip con punto) */
+.estado-t, .estado-pago { display: inline-flex; align-items: center; gap: 6px; }
+.estado-t::before, .estado-pago::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
+.estado-t.activo::before { animation: punto-vivo 1.8s ease-in-out infinite; }
+@keyframes punto-vivo { 50% { box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 25%, transparent); } }
+/* 56. Chips de equipo de la jornada con borde de su estado */
+.chip-equipo.cero { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--live) 35%, transparent); }
+.chip-equipo.dos { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 35%, transparent); }
+
+/* ---------- Tablas y gráficas (57–66) ---------- */
+/* 57. Encabezado de tabla fijo con vidrio y en el acento */
+.tabla thead th { position: sticky; top: 0; z-index: 1; background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(6px); color: color-mix(in srgb, var(--acento) 55%, var(--text-3)); }
+/* 58. Renglones alternos muy suaves */
+.tabla tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--surface-2) 45%, transparent); }
+/* 59. Renglón que se puede tocar: barra del acento a la izquierda al pasar el mouse */
+.tabla tr.click td:first-child { box-shadow: inset 0 0 0 transparent; transition: box-shadow .2s, background-color .2s; }
+@media (hover: hover) { .tabla tr.click:hover td { background: var(--acento-suave); } .tabla tr.click:hover td:first-child { box-shadow: inset 3px 0 0 var(--acento); } }
+/* 60. Barras de las gráficas con degradado del acento y que crecen desde abajo */
+.col .bar { background: linear-gradient(180deg, color-mix(in srgb, var(--acento) 80%, #fff), var(--acento)); transform-origin: bottom; animation: crecer-barra .6s both var(--curva); border-radius: 6px 6px 2px 2px; }
+@keyframes crecer-barra { from { transform: scaleY(0); } }
+.col:nth-child(3n+2) .bar { animation-delay: 40ms; } .col:nth-child(3n) .bar { animation-delay: 80ms; }
+/* 61. Al pasar el mouse por una barra se ilumina en vez de apagarse */
+@media (hover: hover) { .col:hover .bar { opacity: 1; filter: brightness(1.12) saturate(1.2); } }
+/* 62. Barras horizontales con degradado que se llenan al abrir */
+.hbar .fill, .barra-pct span { background: linear-gradient(90deg, color-mix(in srgb, var(--acento) 70%, #fff), var(--acento)); transform-origin: left; animation: crecer .7s both var(--curva); }
+/* 63. Las barras de porcentaje llevan un brillo que corre */
+.barra-pct span { position: relative; overflow: hidden; }
+.barra-pct span::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .45), transparent) -60% 0 / 50% 100% no-repeat; animation: barrido 2.4s 1s linear infinite; }
+/* 64. Mapa de calor en el acento y con zoom al pasar el mouse */
+.heat td.n1 { background: color-mix(in srgb, var(--acento) 18%, var(--surface-2)); }
+.heat td.n2 { background: color-mix(in srgb, var(--acento) 36%, var(--surface-2)); }
+.heat td.n3 { background: color-mix(in srgb, var(--acento) 56%, var(--surface-2)); }
+.heat td.n4 { background: color-mix(in srgb, var(--acento) 78%, var(--surface-2)); }
+.heat td.n5 { background: var(--acento); }
+.heat td { transition: transform .15s var(--curva-rebote); }
+@media (hover: hover) { .heat td:hover { transform: scale(1.25); position: relative; z-index: 1; box-shadow: var(--shadow); } }
+.fuente-barras .ahora, .punto-fuente.ahora { background: var(--acento); }
+/* 65. Tooltip con flechita y entrada suave */
+.tip { animation: tip-entra .15s var(--curva); box-shadow: var(--shadow-lg); }
+.tip::after { content: ""; position: absolute; left: 50%; top: 100%; margin-left: -5px; border: 5px solid transparent; border-top-color: var(--text); }
+@keyframes tip-entra { from { opacity: 0; transform: translate(-50%, calc(-100% - 2px)); } }
+/* 66. Líderes de jugadores: oro, plata y bronce para los tres primeros */
+.lideres > .lider { position: relative; overflow: hidden; }
+.lideres > .lider:nth-child(-n+3)::after { content: ""; position: absolute; top: 10px; right: 10px; width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .15); }
+.lideres > .lider:nth-child(1)::after { background: radial-gradient(circle at 35% 30%, #fde68a, #d97706); }
+.lideres > .lider:nth-child(2)::after { background: radial-gradient(circle at 35% 30%, #f5f5f5, #9ca3af); }
+.lideres > .lider:nth-child(3)::after { background: radial-gradient(circle at 35% 30%, #fed7aa, #b45309); }
+
+/* ---------- Estados vacíos, carga e ilustraciones (67–76) ---------- */
+/* 67. Estado vacío ilustrado: el icono pasa a ser una ficha con degradado del acento (en la app: EmptyState ilustrado) */
+.empty { position: relative; isolation: isolate; }
+.empty > i:first-child { width: 88px; height: 88px; border-radius: 28px; transform: rotate(-6deg); font-size: 36px; color: #fff;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--acento) 70%, #fff), var(--acento) 55%, color-mix(in srgb, var(--acento) 75%, #000));
+  box-shadow: 0 14px 28px -10px color-mix(in srgb, var(--acento) 70%, transparent), inset 0 2px 0 rgba(255, 255, 255, .35); }
+/* 68. Detrás de la ficha, un halo, un anillo punteado y confeti de colores (mismas piezas que la app) */
+.empty::before { content: ""; position: absolute; z-index: -1; left: 50%; top: 18px; width: 200px; height: 150px; margin-left: -100px; pointer-events: none;
+  background:
+    radial-gradient(circle at 22% 22%, var(--primary) 0 4px, transparent 5px),
+    radial-gradient(circle at 84% 18%, var(--local) 0 3px, transparent 4px),
+    radial-gradient(circle at 88% 72%, var(--win) 0 4px, transparent 5px),
+    radial-gradient(circle at 12% 70%, var(--visitor) 0 3px, transparent 4px),
+    radial-gradient(circle at 70% 92%, var(--gold) 0 2.5px, transparent 3.5px),
+    radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--acento) 16%, transparent) 0 58px, transparent 59px); }
+.empty:has(> i:first-child)::after { content: ""; position: absolute; z-index: -1; left: 50%; top: 34px; width: 120px; height: 120px; margin-left: -60px; border-radius: 50%;
+  border: 2px dashed color-mix(in srgb, var(--acento) 35%, transparent); animation: girar 24s linear infinite; pointer-events: none; }
+@keyframes girar { to { transform: rotate(360deg); } }
+.empty:not(:has(> i:first-child, > .ilustracion))::before { display: none; }
+/* 69. La ficha flota despacio */
+.empty > i:first-child { animation: flotar 3.6s ease-in-out infinite; }
+@keyframes flotar { 0%, 100% { transform: rotate(-6deg) translateY(0); } 50% { transform: rotate(-3deg) translateY(-6px); } }
+/* 70. Título y texto del vacío entran después de la ilustración */
+.empty h3 { animation: subir .4s .1s backwards var(--curva); color: var(--text); }
+.empty p { animation: subir .4s .18s backwards var(--curva); max-width: 420px; margin-left: auto; margin-right: auto; }
+/* 71. Ilustraciones SVG (comun/ilustraciones.js ↔ Ilustraciones.kt): tamaño y sombra */
+.ilustracion { display: block; margin: 0 auto 10px; }
+.ilustracion svg { display: block; width: 100%; height: auto; overflow: visible; }
+.empty.con-ilustracion .ilustracion { width: 190px; }
+.empty.con-ilustracion::before, .empty.con-ilustracion::after { display: none; }
+.login .ilustracion { width: min(300px, 100%); margin: -6px auto 4px; }
+.login .ilu-candado { max-width: 170px; margin: 0 auto; }
+/* 72. Las piezas de confeti flotan cada una a su ritmo y el anillo del trofeo gira */
+.ilu-flota { animation: flotar-pieza 4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.ilu-flota:nth-of-type(2n) { animation-duration: 5s; animation-delay: -1s; } .ilu-flota:nth-of-type(3n) { animation-duration: 6s; animation-delay: -2s; }
+@keyframes flotar-pieza { 50% { transform: translateY(-5px) rotate(20deg); } }
+.ilu-gira { animation: girar 30s linear infinite; transform-box: fill-box; transform-origin: center; }
+/* 73. El balón de la cancha rueda de un lado a otro */
+.ilu-balon { animation: balon 3.2s ease-in-out infinite; }
+@keyframes balon { 50% { transform: translateX(-8px); } }
+/* 74. Esqueleto de carga teñido del acento */
+.esqueleto { background-image:
+    linear-gradient(to bottom, color-mix(in srgb, var(--acento) 18%, var(--border)) 0 40px, transparent 40px),
+    linear-gradient(to bottom, var(--border) 0 12px, transparent 12px),
+    linear-gradient(to bottom, var(--border) 0 10px, transparent 10px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--acento) 5%, var(--surface-2)) 0 64px, transparent 64px); }
+/* 75. Barrita de carga entre páginas con los colores de la sección */
+.cargando-pagina { background: linear-gradient(90deg, transparent, var(--acento), var(--primary), transparent) 0 0 / 50% 100% no-repeat; height: 3px; box-shadow: 0 0 10px var(--acento); }
+/* 76. Ruedita de carga con dos colores */
+.spinner { border-top-color: var(--primary); border-right-color: var(--acento); }
+
+/* ---------- Diálogos y avisos (77–84) ---------- */
+/* 77. Fondo de los diálogos difuminado */
+.modal-bg, dialog.dialogo::backdrop { backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); background: rgba(10, 10, 12, .42); }
+/* 78. Los diálogos entran con un rebote corto */
+.modal-bg > .modal:not(.hoja-mas), dialog.dialogo[open] { animation: dialogo-entra .32s var(--curva-rebote); }
+@keyframes dialogo-entra { from { opacity: 0; transform: translateY(16px) scale(.94); } }
+/* 79. Título de diálogo con la barrita del acento */
+.modal h3 { display: flex; align-items: center; gap: 10px; }
+.modal h3::before { content: ""; width: 5px; height: 22px; border-radius: 3px; background: linear-gradient(var(--acento), var(--primary)); flex: none; }
+dialog.dialogo:has(.dialogo-icono) h3::before { display: none; }
+dialog.dialogo:has(.dialogo-icono) h3 { justify-content: center; }
+/* 80. Icono del diálogo con un aro que se expande (en la app: ConfirmDialog con aro) */
+.dialogo-icono { position: relative; animation: brinco .45s var(--curva-rebote); }
+.dialogo-icono::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 2px solid currentColor; opacity: 0; animation: aro 1.8s .2s ease-out infinite; }
+@keyframes aro { 0% { transform: scale(.8); opacity: .5; } 100% { transform: scale(1.35); opacity: 0; } }
+/* 81. Avisos con icono, borde de color y una barrita que mide los 4 segundos */
+.toast { display: flex; align-items: center; gap: 10px; overflow: hidden; padding-bottom: 14px; border-left: 4px solid var(--win); }
+.toast > i { color: var(--win); font-size: 16px; }
+.toast.error { border-left-color: #fff; } .toast.error > i { color: #fff; }
+.toast::after { content: ""; position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: currentColor; opacity: .35; transform-origin: left; animation: cuenta-atras 4s linear forwards; }
+@keyframes cuenta-atras { to { transform: scaleX(0); } }
+/* 82. El aviso de error tiembla al salir */
+.toast.error { animation: subir-toast .2s var(--curva), temblor .4s .2s; }
+@keyframes temblor { 20%, 60% { transform: translateX(calc(-50% - 5px)); } 40%, 80% { transform: translateX(calc(-50% + 5px)); } }
+/* 83. Franja sin conexión con rayas que avanzan (en la app: AvisoSinConexion con rayas) */
+.sin-conexion { background: repeating-linear-gradient(-45deg, var(--gold-soft) 0 14px, color-mix(in srgb, var(--gold) 16%, var(--gold-soft)) 14px 28px); background-size: 40px 40px; animation: rayas 1.2s linear infinite; }
+@keyframes rayas { to { background-position: 40px 0; } }
+.sin-conexion i { animation: latido 1.6s ease-in-out infinite; }
+/* 84. Diálogos y hojas con esquinas más redondas y sombra más profunda */
+.modal, dialog.dialogo { border-radius: 22px; box-shadow: 0 24px 60px -12px rgba(0, 0, 0, .35); }
+
+/* ---------- Formularios (85–90) ---------- */
+/* 85. Campos con borde que se oscurece al pasar el mouse */
+@media (hover: hover) { .field input:hover:not(:focus), .field select:hover:not(:focus), .input:hover:not(:focus) { border-color: color-mix(in srgb, var(--text) 25%, var(--border)); } }
+/* 86. Al escribir, el campo brilla en el acento y su etiqueta también */
+.field input:focus, .field select:focus, .input:focus, textarea:focus { border-color: var(--acento); box-shadow: 0 0 0 4px var(--acento-suave); outline: none; }
+.field:focus-within { color: var(--acento); }
+/* 87. La lupa del buscador toma el acento al escribir */
+.search > i { transition: color .2s, transform .2s var(--curva-rebote); }
+.search:focus-within > i { color: var(--acento); transform: translateY(-50%) scale(1.15); }
+/* 88. Listas desplegables con flecha propia */
+.field select { appearance: none; -webkit-appearance: none; padding-right: 36px;
+  background-image: linear-gradient(45deg, transparent 50%, var(--text-3) 50%), linear-gradient(135deg, var(--text-3) 50%, transparent 50%);
+  background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%; background-size: 5px 5px; background-repeat: no-repeat; }
+/* 89. Inicio de sesión: tarjeta que entra, ilustración arriba y fondo con halos de marca (en la app: LoginScreen ilustrada) */
+.login { animation: dialogo-entra .5s var(--curva-rebote) backwards; position: relative; overflow: hidden; border-radius: 26px; }
+.login::before { content: ""; position: absolute; inset: 0 0 auto; height: 6px; background: linear-gradient(90deg, var(--primary), var(--gold), var(--win), var(--local)); }
+.login-logo { display: block; margin: -34px auto 0; position: relative; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .25)); }
+.login h1 { text-align: center; }
+.login > p { text-align: center; }
+/* 90. Recibo con confeti de colores arriba */
+.recibo { position: relative; }
+.recibo::before { content: ""; position: absolute; inset: -6px 0 auto; height: 40px; pointer-events: none;
+  background: radial-gradient(circle at 15% 40%, var(--primary) 0 3px, transparent 4px), radial-gradient(circle at 30% 10%, var(--gold) 0 3px, transparent 4px),
+    radial-gradient(circle at 70% 30%, var(--local) 0 3px, transparent 4px), radial-gradient(circle at 86% 60%, var(--win) 0 3px, transparent 4px); }
+.recibo-monto { background: linear-gradient(90deg, var(--text), var(--acento)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+/* ---------- Pantallas (91–100) ---------- */
+/* 91. Marcador con líneas de cancha de fondo y los colores de local y visitante (en la app: MatchMarcador) */
+.marcador { position: relative; overflow: hidden; isolation: isolate;
+  background: radial-gradient(400px 200px at 0% 50%, color-mix(in srgb, var(--local) 30%, transparent), transparent 70%),
+    radial-gradient(400px 200px at 100% 50%, color-mix(in srgb, var(--visitor) 30%, transparent), transparent 70%), #0b0b0c; }
+.marcador::before { content: ""; position: absolute; inset: 10px; z-index: -1; border: 1.5px solid rgba(255, 255, 255, .07); border-radius: 12px;
+  background: linear-gradient(rgba(255, 255, 255, .07), rgba(255, 255, 255, .07)) 50% 0 / 1.5px 100% no-repeat; }
+.marcador::after { content: ""; position: absolute; left: 50%; top: 50%; z-index: -1; width: 90px; height: 90px; margin: -45px 0 0 -45px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, .07); }
+/* 92. «En vivo» con resplandor que late */
+.en-vivo { box-shadow: 0 0 0 0 var(--live); animation: en-vivo 1.6s ease-out infinite; }
+@keyframes en-vivo { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--live) 60%, transparent); } 100% { box-shadow: 0 0 0 10px transparent; } }
+/* 93. Goles grandes con un poco de brillo */
+.goles-grandes { text-shadow: 0 0 24px rgba(255, 255, 255, .25); }
+/* 94. Botones de asistencia: rebote y palomita verde con sombra */
+.asistencia { transition: background-color .2s, border-color .2s, transform .2s var(--curva-rebote), box-shadow .2s; }
+.asistencia.on { box-shadow: 0 6px 14px -6px color-mix(in srgb, var(--win) 70%, transparent); animation: aparecer-sel .3s var(--curva-rebote); }
+/* 95. Días de la semana: el elegido con degradado y sombra, y el resto se levanta al pasar el mouse */
+.dias-semana button { transition: transform .2s var(--curva-rebote), background-color .2s, border-color .2s, box-shadow .2s; }
+.dias-semana button.on { background: linear-gradient(160deg, color-mix(in srgb, var(--text) 85%, var(--acento)), var(--text)); border-color: transparent; color: var(--bg); box-shadow: 0 8px 18px -8px rgba(0, 0, 0, .5); }
+.dias-semana button.on span, .dias-semana button.on small { color: var(--bg); }
+@media (hover: hover) { .dias-semana button:not(.on):hover { transform: translateY(-2px); border-color: var(--acento-borde); } }
+/* 96. Jornada: horario libre con borde punteado del acento al pasar el mouse y ocupado con franja de color */
+@media (hover: hover) { .slot:not(.ocupado):hover { border-color: var(--acento); background: var(--acento-suave); } }
+.slot.ocupado:not(.cambiado) { box-shadow: inset 3px 0 0 var(--acento); }
+/* 97. Caja: productos con precio en píldora de color y la foto que crece al pasar el mouse */
+.producto .precio { color: var(--acento); }
+@media (hover: hover) { .producto:hover .foto-prod { transform: scale(1.08) rotate(-3deg); } }
+.foto-prod { transition: transform .25s var(--curva-rebote); }
+.denominacion.con { background: var(--acento-suave); border-color: var(--acento); }
+.total-ticket b { background: linear-gradient(90deg, var(--text), var(--primary)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+/* 98. Horarios de torneo y pádel: lo elegido en el acento con rebote */
+.slots button.on { background: var(--acento); border-color: var(--acento); color: #fff; animation: aparecer-sel .25s var(--curva-rebote); }
+.celda-padel.libre:hover { border-color: var(--acento); color: var(--acento); background: var(--acento-suave); }
+/* 99. Logos de patrocinadores con zoom suave */
+.patro-logo img { transition: transform .3s var(--curva); }
+@media (hover: hover) { .patro-fila:hover .patro-logo img { transform: scale(1.06); } }
+/* 100. Contenido de cada página entra con un fundido hacia arriba al navegar (en la app: AnimatedContent entre secciones) */
+main.wrap > * { animation: subir .35s backwards var(--curva); }
+main.wrap > :nth-child(2) { animation-delay: 40ms; } main.wrap > :nth-child(n+3) { animation-delay: 80ms; }
+
+/* Con «reducir movimiento», nada de lo anterior se mueve; al imprimir, sin adornos */
+@media (prefers-reduced-motion: reduce) {
+  .onda, .empty::after, .ilu-flota, .ilu-gira, .ilu-balon, .cobrar, .partido-card.destacado, .en-vivo, .sin-conexion, .toast::after { animation: none !important; }
+  html { scroll-behavior: auto; }
+}
+@media print {
+  body { background: #fff; }
+  .empty::before, .empty::after, .recibo::before, .topbar::after, .login::before { display: none; }
+}

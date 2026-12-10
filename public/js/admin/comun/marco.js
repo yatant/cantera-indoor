@@ -9,7 +9,8 @@ import { cuantasCaben, cabenSecciones } from './barra-secciones.js';
 import { confirmar } from './dialogo.js';
 import { agrupar } from './grupos.js';
 import { conexion, TEXTO_SIN_CONEXION } from './conexion.js';
-import { registrarVisuales, siguienteTema, nombreTema, iconoTema } from './visual.js';
+import { registrarVisuales, siguienteTema, nombreTema, iconoTema, colorSeccion } from './visual.js';
+import { registrarIlustraciones } from './ilustraciones.js';
 
 const { createApp, reactive, computed, watch, ref, nextTick, onMounted, onBeforeUnmount } = Vue;
 
@@ -118,7 +119,8 @@ const PLANTILLA = /* html */ `
 
   <div v-else-if="ses.estado === 'login'" class="wrap">
     <div class="card login">
-      <img src="/icons/logo.svg" alt="" width="56" height="56">
+      <ilustracion nombre="cancha"></ilustracion>
+      <img src="/icons/logo.svg" alt="" width="56" height="56" class="login-logo">
       <h1>Panel Cantera</h1>
       <p class="muted" style="margin:0">Torneos, jornada, partidos, tienda, cobros, escuela y jugadores. Entra con tu cuenta.</p>
       <form @submit.prevent="hacerLogin">
@@ -133,7 +135,7 @@ const PLANTILLA = /* html */ `
 
   <div v-else-if="ses.estado === 'sinAcceso'" class="wrap">
     <div class="card login" style="text-align:center">
-      <i class="fa-solid fa-ban" style="font-size:40px;color:var(--live)"></i>
+      <ilustracion nombre="candado"></ilustracion>
       <h1>Sin acceso</h1>
       <p class="faint">{{ ses.usuario?.email }}</p>
       <p class="muted">{{ ses.motivo }}</p>
@@ -151,13 +153,13 @@ const PLANTILLA = /* html */ `
         <a class="brand" href="/admin/"><img src="/icons/logo.svg" alt=""><span class="brand-name">Cantera <span>Panel</span></span></a>
         <div class="hueco-secciones" ref="hueco">
           <nav class="tabs secciones" aria-label="Secciones">
-            <a v-for="x in visibles" :key="x.id" :href="x.url" :class="{ on: x.id === secVista }"><i class="fa-solid" :class="x.icono"></i><span>{{ etiqueta(x) }}</span></a>
+            <a v-for="x in visibles" :key="x.id" :href="x.url" :class="{ on: x.id === secVista }" :style="{ '--ac': colorSeccion(x.id) }"><i class="fa-solid" :class="x.icono"></i><span>{{ etiqueta(x) }}</span></a>
             <div v-if="ocultas.length" class="mas-secciones" ref="masSecciones">
               <button type="button" :class="{ on: menuMas }" aria-haspopup="true" :aria-expanded="menuMas" @click="menuMas = !menuMas">
                 <i class="fa-solid fa-bars"></i><span>Más</span><i class="fa-solid fa-chevron-down flecha"></i>
               </button>
               <div v-if="menuMas" class="menu-secciones card">
-                <a v-for="x in ocultas" :key="x.id" :href="x.url" @click="menuMas = false"><i class="fa-solid" :class="x.icono"></i>{{ etiqueta(x) }}</a>
+                <a v-for="x in ocultas" :key="x.id" :href="x.url" @click="menuMas = false" :style="{ '--ac': colorSeccion(x.id) }"><i class="fa-solid" :class="x.icono"></i>{{ etiqueta(x) }}</a>
               </div>
             </div>
           </nav>
@@ -206,19 +208,19 @@ const PLANTILLA = /* html */ `
     <main class="wrap"><slot></slot></main>
 
     <nav class="bottom-nav">
-      <a v-for="x in enBarra" :key="x.id" :href="x.url" :class="{ on: x.id === secVista }"><i class="fa-solid" :class="x.icono"></i>{{ etiqueta(x) }}</a>
+      <a v-for="x in enBarra" :key="x.id" :href="x.url" :class="{ on: x.id === secVista }" :style="{ '--ac': colorSeccion(x.id) }"><i class="fa-solid" :class="x.icono"></i>{{ etiqueta(x) }}</a>
       <button v-if="enMas.length" type="button" :class="{ on: enMas.some(x => x.id === secVista) }" @click="mas = !mas">
         <i class="fa-solid fa-ellipsis"></i>{{ enMas.find(x => x.id === secVista) ? etiqueta(enMas.find(x => x.id === secVista)) : 'Más' }}
       </button>
     </nav>
     <div v-if="mas" class="modal-bg" @click.self="mas = false">
       <div class="card modal hoja-mas">
-        <a v-for="x in enMas" :key="x.id" :href="x.url" :class="{ on: x.id === secVista }"><i class="fa-solid" :class="x.icono"></i>{{ etiqueta(x) }}</a>
+        <a v-for="x in enMas" :key="x.id" :href="x.url" :class="{ on: x.id === secVista }" :style="{ '--ac': colorSeccion(x.id) }"><i class="fa-solid" :class="x.icono"></i>{{ etiqueta(x) }}</a>
       </div>
     </div>
   </template>
 
-  <div v-if="ses.aviso" class="toast" :class="{ error: ses.aviso.error }" role="status">{{ ses.aviso.texto }}</div>
+  <div v-if="ses.aviso" :key="ses.aviso.n" class="toast" :class="{ error: ses.aviso.error }" role="status"><i class="fa-solid" :class="ses.aviso.error ? 'fa-circle-exclamation' : 'fa-circle-check'" aria-hidden="true"></i>{{ ses.aviso.texto }}</div>
   <div v-if="tip.visible" class="tip" :style="{ left: tip.x + 'px', top: tip.y + 'px' }">{{ tip.texto }}</div>
 </div>`;
 
@@ -232,7 +234,7 @@ const ses = reactive({
 });
 let avisoTimer = null;
 export function avisar(texto, error = false) {
-    ses.aviso = { texto, error };
+    ses.aviso = { texto, error, n: (ses.aviso?.n || 0) + 1 };
     clearTimeout(avisoTimer);
     avisoTimer = setTimeout(() => (ses.aviso = null), 4000);
 }
@@ -355,6 +357,23 @@ async function abrirPagina(url, reemplazar, historial) {
         location.assign(u.href);
     }
 }
+
+/**
+ * Onda al tocar botones, pestañas y tarjetas que se pueden tocar (en la app la pone Material: ripple).
+ * Con «reducir movimiento» no sale.
+ */
+document.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const el = e.target.closest?.('.btn, .icon-btn, .pestanas a, .tabs a, .chips button, .seg button, .bottom-nav a, .bottom-nav button, .producto, .slots button');
+    if (!el || el.disabled) return;
+    const r = el.getBoundingClientRect();
+    const t = Math.max(r.width, r.height) * 2;
+    const onda = document.createElement('span');
+    onda.className = 'onda';
+    onda.style.cssText = `width:${t}px;height:${t}px;left:${e.clientX - r.left - t / 2}px;top:${e.clientY - r.top - t / 2}px`;
+    el.appendChild(onda);
+    onda.addEventListener('animationend', () => onda.remove(), { once: true });
+}, { passive: true });
 
 /** Enlaces internos del panel (/admin/...): se abren sin recargar. Ctrl/⌘-clic sigue abriendo otra pestaña. */
 document.addEventListener('click', (e) => {
@@ -491,7 +510,7 @@ export function crearPagina({ seccion, sub = 'index', setup = () => ({}), rediri
                 ses, login, secciones, actual, agrupadas, secVista, subVista, enBarra, enMas, inicio, etiqueta, seccion, sub, enEmulador,
                 hacerLogin, olvide, salir, tip, mostrarTip, ocultarTip: () => (tip.visible = false), oscuro, cambiarTema, tema, menuCuenta, menuCuentaEl, nombreUsuario, nombreTema, iconoTema,
                 mas, urlPresentacion, hueco, medir, masSecciones, menuMas, visibles, ocultas, reintentar: () => location.reload(),
-                conexion, TEXTO_SIN_CONEXION,
+                conexion, TEXTO_SIN_CONEXION, colorSeccion,
             };
         },
     };
@@ -536,9 +555,14 @@ export function crearPagina({ seccion, sub = 'index', setup = () => ({}), rediri
         }
     });
 
+    // Acento de la sección (comun/visual.js · colorSeccion; en la app, LocalAcento): lo usa admin.css como --acento
+    document.documentElement.style.setProperty('--acento', colorSeccion(seccion));
+    document.documentElement.dataset.seccion = seccion;
+
     const app = createApp({ setup: () => setup(ctx) || {} });
     app.component('pos-marco', Marco);
     registrarVisuales(app);
+    registrarIlustraciones(app);
     // v-foco: pone el cursor en el campo al abrir un diálogo (autofocus no sirve en elementos que Vue agrega después)
     app.directive('foco', { mounted: (el) => setTimeout(() => { el.focus(); el.select?.(); }, 0) });
     app.mount(montarEn || '#app');

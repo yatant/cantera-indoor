@@ -1,5 +1,18 @@
 package com.blacklabs.cantera.admin.ui.partidos
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import com.blacklabs.cantera.admin.ui.components.LocalAcento
+import com.blacklabs.cantera.admin.ui.components.mezcla
 import com.blacklabs.cantera.admin.data.Cancha
 import com.blacklabs.cantera.admin.data.Canchas
 import androidx.compose.foundation.BorderStroke
@@ -237,6 +250,10 @@ private fun PartidoCard(
 ) {
     val sinRival = p.visitor == null
     val colores = MaterialTheme.colorScheme
+    val acento = LocalAcento.current
+    val pulso = if (destacado) {
+        rememberInfiniteTransition(label = "destacado").animateFloat(0f, 1f, infiniteRepeatable(tween(1300), RepeatMode.Reverse), label = "pulso").value
+    } else 0f
     Card(
         onClick = onClick,
         enabled = !p.finalizado,
@@ -249,7 +266,14 @@ private fun PartidoCard(
             sinRival -> BorderStroke(1.5.dp, colores.tertiary)
             else -> BorderStroke(1.dp, colores.outlineVariant)
         },
-        modifier = modifier.fillMaxWidth().alpha(if (p.finalizado) 0.7f else 1f),
+        modifier = modifier.fillMaxWidth().alpha(if (p.finalizado) 0.7f else 1f)
+            // Brillo que late alrededor del siguiente partido (.partido-card.destacado en la web)
+            .drawBehind {
+                if (pulso > 0f) {
+                    val e = 6.dp.toPx() * pulso
+                    drawRoundRect(colores.primary.copy(alpha = 0.16f * pulso), Offset(-e, -e), Size(size.width + 2 * e, size.height + 2 * e), CornerRadius(20.dp.toPx() + e))
+                }
+            },
     ) {
         Row(Modifier.height(IntrinsicSize.Min)) {
             FranjaTorneo(p.torneoId, Modifier.fillMaxHeight())
@@ -258,7 +282,10 @@ private fun PartidoCard(
                 Modifier
                     .width(80.dp)
                     .fillMaxHeight()
-                    .background(if (destacado) colores.primary else colores.surfaceContainerHigh)
+                    .background(
+                        if (destacado) Brush.verticalGradient(listOf(colores.primary.mezcla(Color.White, 0.15f), colores.primary))
+                        else Brush.verticalGradient(listOf(colores.surfaceContainerHigh, colores.surfaceContainerHigh.mezcla(acento, 0.08f))),
+                    )
                     .padding(vertical = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,

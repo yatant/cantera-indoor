@@ -56,6 +56,22 @@ object Visual {
         else -> Rol("Sin rol", GRIS)
     }
 
+    /**
+     * Color de acento de cada sección (0xRRGGBB), mismos que ACENTOS en la web (comun/visual.js · colorSeccion).
+     * Pinta la sección elegida en la barra, el subrayado del título y los estados vacíos. El rojo sigue para acciones.
+     */
+    fun colorSeccion(id: String?): Long = when (id) {
+        "torneos" -> 0xd97706
+        "jornada" -> 0x4f46e5
+        "partidos" -> 0x16a34a
+        "tienda" -> 0xea580c
+        "cobros" -> 0x0d9488
+        "escuela" -> 0x7c3aed
+        "jugadores" -> 0x0284c7
+        "cuenta" -> 0xdb2777
+        else -> GRIS
+    }
+
     /** Tema en 3 pasos: automático (null) → oscuro → claro → automático. Mismos valores que la web ('dark'/'light'). */
     fun siguienteTema(tema: String?): String? = when (tema) {
         "dark" -> "light"

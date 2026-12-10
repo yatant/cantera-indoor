@@ -1,6 +1,9 @@
 package com.blacklabs.cantera.admin.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -51,7 +54,13 @@ fun Escudo(nombre: String?, modifier: Modifier = Modifier, ancho: Dp = 30.dp) {
     val c = colorDeEquipo(nombre)
     val degradado = Brush.linearGradient(listOf(lerp(c, Color.White, 0.18f), c, lerp(c, Color.Black, 0.3f)))
     Box(
-        modifier.size(ancho, ancho * 1.12f).clip(FormaEscudo).background(degradado).clearAndSetSemantics { },
+        modifier.size(ancho, ancho * 1.12f).clip(FormaEscudo).background(degradado)
+            // Reflejo de esmalte arriba a la izquierda (.escudo::after en la web)
+            .drawWithContent {
+                drawContent()
+                drawRect(Brush.linearGradient(listOf(Color.White.copy(alpha = 0.45f), Color.Transparent), start = Offset.Zero, end = Offset(size.width * 0.6f, size.height * 0.5f)))
+            }
+            .clearAndSetSemantics { },
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -68,7 +77,9 @@ fun Escudo(nombre: String?, modifier: Modifier = Modifier, ancho: Dp = 30.dp) {
 fun Avatar(nombre: String?, modifier: Modifier = Modifier, tamano: Dp = 40.dp) {
     val c = colorDeEquipo(nombre)
     Box(
-        modifier.size(tamano).clip(CircleShape).background(c.copy(alpha = 0.16f)).clearAndSetSemantics { },
+        modifier.size(tamano).clip(CircleShape).background(c.copy(alpha = 0.16f))
+            .border(1.5.dp, c.copy(alpha = 0.4f), CircleShape) // aro de su color (.avatar-ini en la web)
+            .clearAndSetSemantics { },
         contentAlignment = Alignment.Center,
     ) {
         Text(

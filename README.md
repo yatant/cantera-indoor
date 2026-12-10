@@ -80,6 +80,8 @@ Definidas en `public/js/public-index/canchas.js` y `CanteraAndroid/…/data/Canc
 
 La app y el panel comparten las mismas piezas visuales: escudo de color por equipo (Partidos, Jornada, Cobros y Torneos), avatar con iniciales (Usuarios, Jugadores y la barra), chip de rol con su color, menú de cuenta con el tema (automático, oscuro o claro), estados vacíos con el icono en un círculo, esqueletos con brillo que barre, diálogos con icono (rojo sólido si borran algo), selección en color sólido inverso y la misma tarjeta de partido (bloque de hora, escudos, acción y el siguiente destacado). Detalles en `BEST_PRACTICES.md` → Identidad.
 
+Encima de eso, «Cien mejoras visuales» (bloque numerado al final de `public/css/admin.css`): un color de acento por sección (`colorSeccion` ↔ `Visual.colorSeccion`, con pruebas espejo), ilustraciones dibujadas en lugar de iconos (`admin/comun/ilustraciones.js` ↔ `ui/components/Ilustraciones.kt`: cancha, candado y trofeo), estados vacíos ilustrados, botón principal con degradado, pestañas y chips con rebote, barra con la sección en su color, avisos con icono y cuenta atrás, marcador con líneas de cancha y entradas suaves entre pantallas. En la app viven en `Movimiento.kt` (`LocalAcento`, `Modifier.rebote`), `Diseno.kt`, `Common.kt` e `Identidad.kt`.
+
 ### Web pública
 - Torneos activos: tabla, resultados, goleadores, plantillas, liguilla e historial.
 - Jornada de la semana y semanas anteriores; líderes de jugadores.
