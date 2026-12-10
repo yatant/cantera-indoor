@@ -1990,3 +1990,13 @@ test('Worker: sobres MVP del evento, la subasta y el reparto de premios al termi
     reloj.t = EVENTO.fin + 8 * DIA_MS;
     assert.deepEqual((await pedir('GET', '/subasta', null, { token: a })).datos, { evento: null });
 });
+
+test('validar sync: la apariencia del avatar se guarda limpia', () => {
+    const previo = conEquipo();
+    const r = validarSync(previo, { ...previo, apariencia: { peinado: 'largo', pelo: '#b91c1c', script: '<x>' } }, { ahora: T0, referencia: T0 });
+    assert.ok(r.ok, r.motivo);
+    assert.deepEqual(r.datos.apariencia, { pelo: '#b91c1c', peinado: 'largo' });
+    const r2 = validarSync(previo, { ...previo, apariencia: { raro: 1 } }, { ahora: T0, referencia: T0 });
+    assert.ok(r2.ok);
+    assert.equal('apariencia' in r2.datos, false);
+});

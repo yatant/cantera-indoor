@@ -11,7 +11,7 @@ import {
 import { simularTurnos, ESPERA_SIMULACION } from '../simulacion.js';
 import { mensajeError } from './servidor.js';
 import { ordenarConPortero, mediaEquipo } from '../estadisticas.js';
-import { bustoPorDefecto, bustoJugador } from './avatar.js';
+import { bustoCuenta, bustoJugador } from './avatar.js';
 import { esqueletoFilas } from './visual.js';
 import { pronostico } from './competencias.js';
 import { autoAcomodar, actualizarRecords } from './ayudas.js';
@@ -26,6 +26,8 @@ const ORDEN_CAT = ['C', 'B', 'A', 'S', 'SR', 'SSR', 'UR', 'SP'];
 export function crearSocial(c) {
     const { esc, fmt, sonar, toast, sesion, secciones } = c;
     const u = () => sesion.usuario;
+    /** Apariencia del avatar de una cuenta: la tuya o la de su perfil público (Perfil → Avatar). */
+    const aparienciaDe = (x) => (x?.uid && x.uid === u()?.uid ? u().apariencia : (x?.apariencia || sesion.perfiles?.[x?.uid]?.apariencia)) || null;
     const hoy = () => diaDe(Date.now());
     const base = (id) => sesion.porId().get(id) || c.refuerzo(id);
     const { boton, candado, hero, filaJugador } = secciones;
@@ -115,7 +117,7 @@ export function crearSocial(c) {
         const debil = retables.length ? [...retables].sort((x, y) => rivalArena(x).media - rivalArena(y).media)[0] : null;
         const filaReto = (k) => {
             const p = ocupanteArena(a.orden[k - 1], k, a.semana), rv = rivalArena(k);
-            return `<li class="cc-fila cc-rank-fila cc-arena-reto ${k === debil ? 'debil' : ''}"><b class="cc-rank-lugar">${k}</b><span class="cc-rank-avatar">${bustoPorDefecto(p.uid || 'x')}</span><span class="cc-fila-texto"><b>${esc(p.nombre || 'Sin nombre')}${k === debil ? ' <span class="cc-etiqueta oferta">El más débil</span>' : ''}</b><small>${p.bot ? 'Rival de práctica' : `Nivel ${p.nivelCuenta || 1}`} · sube ${a.puesto - k} ${a.puesto - k === 1 ? 'lugar' : 'lugares'} · media ${Math.round(rv.media)}</small>${barraPronostico(mios, rv.jugadores)}</span>
+            return `<li class="cc-fila cc-rank-fila cc-arena-reto ${k === debil ? 'debil' : ''}"><b class="cc-rank-lugar">${k}</b><span class="cc-rank-avatar">${bustoCuenta(p.uid || 'x', aparienciaDe(p))}</span><span class="cc-fila-texto"><b>${esc(p.nombre || 'Sin nombre')}${k === debil ? ' <span class="cc-etiqueta oferta">El más débil</span>' : ''}</b><small>${p.bot ? 'Rival de práctica' : `Nivel ${p.nivelCuenta || 1}`} · sube ${a.puesto - k} ${a.puesto - k === 1 ? 'lugar' : 'lugares'} · media ${Math.round(rv.media)}</small>${barraPronostico(mios, rv.jugadores)}</span>
             <button class="btn chico" data-accion="arena-ver" data-id="${k}" aria-pressed="${arenaVer === k}"><i class="fa-solid fa-eye"></i> Equipo</button>
             ${boton('arena-jugar', '<i class="fa-solid fa-forward-fast"></i> Simular', quedan <= 0 ? 'Vuelve mañana' : arenaSimulando ? 'Simulando…' : '', `data-id="${k}"`)}</li>
             ${arenaVer === k ? `<li class="cc-arena-equipo"><ul class="cc-lista cc-lista-2">${rv.jugadores.map((j, i) => `<li class="cc-fila"><span class="cc-fila-texto"><b>${i === 0 ? '<i class="fa-solid fa-hand"></i> ' : ''}${esc(j.nombre)}</b><small>Media ${Math.round(j.media || 0)} · TIR ${Math.round(j.tiro || 0)} · DEF ${Math.round(j.defensa || 0)} · POR ${Math.round(j.porteria || 0)}</small></span></li>`).join('')}</ul></li>` : ''}`;
@@ -197,7 +199,7 @@ export function crearSocial(c) {
             return { lista: r.lista.map(vista), mio: vista(r.mio), total: r.total };
         }
         const r = ranking(sesion.perfiles, miPerfil(), campo, 50, arenaDe(usr, hoy(), sesion.perfiles).semana);
-        const vista = (x) => x && ({ ...x, detalle: `Nivel ${x.nivelCuenta}`, avatar: `<span class="cc-rank-avatar">${bustoPorDefecto(x.uid || 'x')}</span>` });
+        const vista = (x) => x && ({ ...x, detalle: `Nivel ${x.nivelCuenta}`, avatar: `<span class="cc-rank-avatar">${bustoCuenta(x.uid || 'x', aparienciaDe(x))}</span>` });
         return { lista: r.lista.map(vista), mio: vista(r.mio), total: r.total };
     }
     function pintarRanking() {
@@ -274,7 +276,7 @@ export function crearSocial(c) {
         }
         const html = `${hero({ icono: 'fa-handshake', titulo: 'Ayuda de amigos', sub: 'Un jugador prestado al día', tono: 'ok' })}
           <p class="nota">Pide prestado un jugador de un compañero de club o de otro usuario: juega contigo en tu siguiente partido o Copa.</p>
-          ${amigos.length ? `<ul class="cc-lista">${amigos.map(p => `<li class="cc-fila"><span class="cc-rank-avatar">${bustoPorDefecto(p.uid || 'x')}</span><span class="cc-fila-texto"><b>${esc(p.nombre || 'Sin nombre')}</b><small>${p.delClub ? 'De tu club · ' : ''}Nivel ${p.nivelCuenta || 1} · poder ${fmt(p.poderTotal || 0)}</small></span>
+          ${amigos.length ? `<ul class="cc-lista">${amigos.map(p => `<li class="cc-fila"><span class="cc-rank-avatar">${bustoCuenta(p.uid || 'x', aparienciaDe(p))}</span><span class="cc-fila-texto"><b>${esc(p.nombre || 'Sin nombre')}</b><small>${p.delClub ? 'De tu club · ' : ''}Nivel ${p.nivelCuenta || 1} · poder ${fmt(p.poderTotal || 0)}</small></span>
             <button class="btn chico" data-accion="ayuda-ver" data-id="${esc(p.uid)}">Ver equipo</button></li>`).join('')}</ul>` : '<p class="nota">Todavía no bajas perfiles de otros usuarios: el resumen llega una vez al día.</p>'}`;
         return { titulo: 'Ayuda de amigos', html };
     }
@@ -324,7 +326,7 @@ export function crearSocial(c) {
             izquierda: `${aviso}${hero({ icono: 'fa-shield-heart', titulo: esc(cl.nombre), sub: 'Tu club', tono: 'azul', dato: `${cl.miembros.length}/${CLUB.maxMiembros}`, datoSub: 'miembros',
             chips: `<span class="cc-etiqueta especial">Código ${esc(cl.id)}</span><button class="btn chico" data-accion="club-copiar"><i class="fa-solid fa-copy"></i> Copiar</button>` })}
           <h3 class="titulo-top">Miembros (${cl.miembros.length}/${CLUB.maxMiembros})</h3>
-          <ul class="cc-lista cc-lista-2">${cl.miembros.map(m => `<li class="cc-fila ${m.uid === usr.uid ? 'mio' : ''}"><span class="cc-rank-avatar">${bustoPorDefecto(m.uid || 'x')}</span><span class="cc-fila-texto"><b>${m.uid === cl.lider ? '<i class="fa-solid fa-crown"></i> ' : ''}${esc(m.perfil?.nombre || (m.uid === usr.uid ? usr.nombre || 'Tú' : 'Sin subir todavía'))}</b><small>${m.perfil ? `Nivel ${m.perfil.nivelCuenta} · poder ${fmt(m.perfil.poderTotal || 0)}` : ''}</small></span></li>`).join('')}</ul>`,
+          <ul class="cc-lista cc-lista-2">${cl.miembros.map(m => `<li class="cc-fila ${m.uid === usr.uid ? 'mio' : ''}"><span class="cc-rank-avatar">${bustoCuenta(m.uid || 'x', aparienciaDe(m))}</span><span class="cc-fila-texto"><b>${m.uid === cl.lider ? '<i class="fa-solid fa-crown"></i> ' : ''}${esc(m.perfil?.nombre || (m.uid === usr.uid ? usr.nombre || 'Tú' : 'Sin subir todavía'))}</b><small>${m.perfil ? `Nivel ${m.perfil.nivelCuenta} · poder ${fmt(m.perfil.poderTotal || 0)}` : ''}</small></span></li>`).join('')}</ul>`,
             pestanas: [
                 { id: 'jefe', icono: 'fa-dragon', texto: 'Jefe de club', inicio: true, html: `<h3 class="titulo-top">Jefe de club</h3>${jefeHtml}` },
                 { id: 'recursos', icono: 'fa-chess-board', texto: 'Guerra de recursos', html: `<h3 class="titulo-top">Guerra de recursos</h3>

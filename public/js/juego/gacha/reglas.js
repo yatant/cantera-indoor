@@ -6,6 +6,7 @@
 import { curvaMotor, statsCombate } from './combate.js';
 import { TOPES_SOCIALES, ARENA, escaleraValida } from './social.js';
 import { HISTORIA } from './historia.js';
+import { limpiarApariencia } from './apariencia.js';
 import { MVP, esIdMvp } from './mvp.js';
 import { migrarAlmasViejas, motivoAlmasSync, ESPACIOS_ALMA } from './almas.js';
 import { motivoEnergiaSync, energiaJuego, ENERGIA_JUEGO } from './energia.js';
@@ -557,6 +558,9 @@ export function validarSync(previo, nuevo, { ahora, referencia, sobres = null, c
     // Los campos del servidor no los puede cambiar el teléfono
     const datos = { ...nuevo };
     for (const c of CAMPOS_SERVIDOR) delete datos[c];
+    // Apariencia del avatar (Perfil → Avatar): solo opciones conocidas
+    const ap = limpiarApariencia(nuevo.apariencia);
+    if (ap) datos.apariencia = ap; else delete datos.apariencia;
     datos.creado = previo.creado;
     datos.claveAcceso = previo.claveAcceso;
     datos.uid = previo.uid;
@@ -579,7 +583,7 @@ export function perfilPublico(datos, ultimaSync) {
         alineacionB: resumen(datos.alineacionB), formacion: datos.formacion,
         poderTotal: Math.max(0, Math.min(1e9, entero(datos.poderTotal))),
         arena: Math.max(1, Math.min(ARENA.inicio, entero(datos.progreso?.arena?.puesto) || ARENA.inicio)), arenaSemana: typeof datos.progreso?.arena?.semana === 'string' ? datos.progreso.arena.semana.slice(0, 10) : null,
-        club: datos.club?.id || null, ultimaSync,
+        club: datos.club?.id || null, ultimaSync, apariencia: limpiarApariencia(datos.apariencia),
     };
 }
 

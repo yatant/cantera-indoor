@@ -159,13 +159,13 @@ function pierna(cx, lado, r, u) {
  * no está lista o sin WebGL, el dibujo SVG.
  */
 export function figuraPorDefecto(id, opciones = {}) {
-    const img = imagenAvatar3d(id, 'figura', !!opciones.portero, opciones.dorsal || '');
+    const img = imagenAvatar3d(id, 'figura', !!opciones.portero, opciones.dorsal || '', opciones.apariencia || null);
     return img ? `<img class="gh-figura-img gh-3d" src="${img}" alt="" decoding="async">` : figuraSvg(id, opciones);
 }
 
 /** Jugador de cuerpo completo (SVG 120×200), estilo caricatura con contorno. `portero` cambia el uniforme y le pone guantes. */
-export function figuraSvg(id, { portero = false, dorsal = '' } = {}) {
-    const r = rasgos(id), u = portero ? UNIFORME.portero : UNIFORME.campo;
+export function figuraSvg(id, { portero = false, dorsal = '', apariencia = null } = {}) {
+    const r = { ...rasgos(id), ...(apariencia?.piel ? { piel: apariencia.piel } : {}), ...(apariencia?.pelo ? { pelo: apariencia.pelo } : {}) }, u = portero ? UNIFORME.portero : UNIFORME.campo;
     const puno = portero ? '#f8fafc' : r.piel;
     const pose = POSES[hash(id, POSES.length, 5)];
     const camisa = 'M34 80C41 73.5 50 71 60 71S79 73.5 86 80C88.5 92 87 104 84.5 116Q60 120.5 35.5 116C33 104 31.5 92 34 80z';
@@ -189,15 +189,18 @@ export function figuraSvg(id, { portero = false, dorsal = '' } = {}) {
     </svg>`;
 }
 
-/** Busto para avatares redondos: el del modelo 3D del partido y, mientras no está, el SVG. */
+/**
+ * Busto para avatares redondos: el del modelo 3D del partido y, mientras no está, el SVG.
+ * `opciones.apariencia` = lo que la cuenta eligió para su avatar (Perfil → Avatar).
+ */
 export function bustoPorDefecto(id, opciones = {}) {
-    const img = imagenAvatar3d(id, 'busto', !!opciones.portero);
+    const img = imagenAvatar3d(id, 'busto', !!opciones.portero, '', opciones.apariencia || null);
     return img ? `<img class="gh-busto-img gh-3d" src="${img}" alt="" decoding="async">` : bustoSvg(id, opciones);
 }
 
 /** Busto SVG (cabeza y hombros). */
-export function bustoSvg(id, { portero = false } = {}) {
-    const r = rasgos(id), u = portero ? UNIFORME.portero : UNIFORME.campo;
+export function bustoSvg(id, { portero = false, apariencia = null } = {}) {
+    const r = { ...rasgos(id), ...(apariencia?.piel ? { piel: apariencia.piel } : {}), ...(apariencia?.pelo ? { pelo: apariencia.pelo } : {}) }, u = portero ? UNIFORME.portero : UNIFORME.campo;
     return `<svg class="gh-busto-svg" viewBox="22 4 76 76" aria-hidden="true">
       <path d="M24 82c2-8 14-12 36-12s34 4 36 12z" fill="${u.camisa}" ${T} stroke-width="1.8"/>
       <path d="M51 71.5l9 9 9-9" fill="${tono(r.piel, -.18)}" stroke="${u.franja}" stroke-width="2.6" stroke-linejoin="round"/>
@@ -218,3 +221,8 @@ export function bustoJugador(base, opciones = {}) {
     if (url) return `<img class="gh-busto-img" src="${encodeURI(url)}" alt="" loading="lazy" decoding="async">`;
     return bustoPorDefecto(base?.id || 'x', opciones);
 }
+
+/** Busto de una cuenta (la tuya o la de otro en rankings, arena y club) con la apariencia que eligió. */
+export const bustoCuenta = (uid, apariencia = null) => bustoPorDefecto(uid || 'yo', { apariencia });
+/** Cuerpo completo de una cuenta con su apariencia (Perfil y ajustes). */
+export const figuraCuenta = (uid, apariencia = null) => figuraPorDefecto(uid || 'yo', { apariencia });

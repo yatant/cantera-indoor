@@ -24,7 +24,8 @@ import { crearGuerraRecursos } from './guerraRecursosPantallas.js';
 import { crearCompetencias } from './competenciasPantallas.js';
 import { ICONOS, contar, lluvia, particulasHtml, estallido, introVs, estrellasCaen, confeti, pantallaCarga, activarMovimiento, activarToques } from './visual.js';
 import { mejorPorPoder, coloresConfeti, tieneHolo } from './efectos.js';
-import { figuraJugador, bustoPorDefecto } from './avatar.js';
+import { figuraJugador, bustoPorDefecto, figuraCuenta } from './avatar.js';
+import { OPCIONES_APARIENCIA, NOMBRES_APARIENCIA, ETIQUETAS_APARIENCIA, limpiarApariencia, aparienciaAlAzar } from './apariencia.js';
 import { pintarEnergiaEn, verDiamantes } from './barra.js';
 import { historiaGanada, HISTORIA, estrellasDe } from './historia.js';
 import { ayudaPendiente, usarAyuda, arenaDe } from './social.js';
@@ -49,7 +50,7 @@ export function crearGacha(ctx) {
             if (!sesion?.usuario) return;
             if ($('p-gacha-menu')?.classList.contains('activa')) pintarMenu();
             else if ($('p-gacha-seccion')?.classList.contains('activa')) secciones.pintar();
-            else if ($('p-gacha-perfil')?.classList.contains('activa')) pintarPerfil();
+            else if ($('p-gacha-perfil')?.classList.contains('activa')) pintarAvatarPerfil();
         });
     });
     const { $, esc, fmt, ir, sonar, toast, corto } = ctx;
@@ -335,7 +336,7 @@ export function crearGacha(ctx) {
         pintarOpciones(u);
         pintarResumen(u);
         subasta.alMenu();   // recuadro del evento MVP (subasta)
-        $('gacha-avatar').innerHTML = bustoPorDefecto(u.uid || 'yo');
+        $('gacha-avatar').innerHTML = bustoPorDefecto(u.uid || 'yo', { apariencia: u.apariencia });
         const m = sesion.porId();
         let poder = 0;
         // Escenario: los 6 titulares de pie sobre plataformas (atrás 3, adelante 3; el portero al centro de atrás).
@@ -736,19 +737,90 @@ export function crearGacha(ctx) {
     // ------------------------------------------------------------ Perfil
 
     let llaveVisible = false;
+    // Pestaña elegida de Perfil y ajustes y grupo del editor del avatar (estado de la interfaz, no del DOM)
+    let pestanaPerfil = 'avatar', grupoAvatar = 'cara';
     function pintarPerfil() {
         const u = sesion.usuario;
         if (!u) return;
         $('input-gacha-nombre').value = u.nombre || '';
-        // Cabecera del perfil: el mismo busto y nivel de la barra superior (barra.js)
-        const a = avanceCuenta(u.xpCuenta);
-        $('gacha-perfil-busto').innerHTML = bustoPorDefecto(u.uid || 'yo');
-        $('gacha-perfil-nivel').innerHTML = `<span class="cc-nivel">Nv. ${a.nivel}</span>
-          <span class="cc-hero-avance"><i class="gacha-barra" style="--v:${Math.round(a.avance * 100)}%"></i></span>`;
         llaveVisible = false;
+        pintarPestanaPerfil();
+        pintarAvatarPerfil();
         pintarLlave();
         pintarNube();
         pintarRecords(u);
+    }
+    function pintarPestanaPerfil() {
+        document.querySelectorAll('[data-perfil-pestana]').forEach(b => { const on = b.dataset.perfilPestana === pestanaPerfil; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
+        document.querySelectorAll('[data-perfil-panel]').forEach(p => { p.hidden = p.dataset.perfilPanel !== pestanaPerfil; });
+    }
+
+    // ------------------------------------------------------------ Avatar de la cuenta (apariencia.js)
+    // Lo que no eliges sale de tu uid (personaje3d.configDesdeId): se lee para marcar la opción vigente
+    let configDesdeId = null;
+    import('../personaje3d.js').then(m => { configDesdeId = m.configDesdeId; if ($('p-gacha-perfil')?.classList.contains('activa')) pintarAvatarPerfil(); }).catch(() => {});
+    const GRUPOS_AVATAR = [
+        { id: 'cara', texto: 'Cara', icono: 'fa-face-smile', campos: ['piel', 'ojos', 'iris', 'ceja', 'nariz'] },
+        { id: 'pelo', texto: 'Pelo', icono: 'fa-scissors', campos: ['peinado', 'pelo'] },
+        { id: 'cuerpo', texto: 'Cuerpo', icono: 'fa-person', campos: ['cuerpo', 'estatura', 'botas', 'accesorios'] },
+    ];
+    /** Apariencia que se ve: la del uid con lo que elegiste encima. */
+    function aparienciaVigente(u) {
+        const deId = configDesdeId ? configDesdeId(u.uid || 'yo') : {};
+        return { ...deId, ...(u.apariencia || {}) };
+    }
+    function pintarAvatarPerfil() {
+        const u = sesion.usuario;
+        if (!u) return;
+        const a = avanceCuenta(u.xpCuenta);
+        morfar($('gacha-perfil-figura'), figuraCuenta(u.uid, u.apariencia));
+        morfar($('gacha-perfil-nivel'), `<span class="cc-nivel">Nv. ${a.nivel}</span><span class="cc-hero-avance"><i class="gacha-barra" style="--v:${Math.round(a.avance * 100)}%"></i></span>`);
+        const ef = aparienciaVigente(u);
+        const grupo = GRUPOS_AVATAR.find(g => g.id === grupoAvatar) || GRUPOS_AVATAR[0];
+        const opcion = (k, v) => {
+            const on = k === 'accesorios' ? (ef.accesorios || []).includes(v) : String(ef[k]) === String(v);
+            const nombre = ETIQUETAS_APARIENCIA[v] || v;
+            return String(v).startsWith('#')
+                ? `<button class="cc-ap-color ${on ? 'on' : ''}" style="--c:${v}" data-ap="${k}" data-valor="${v}" aria-pressed="${on}" aria-label="${esc(NOMBRES_APARIENCIA[k])} ${v}"></button>`
+                : `<button class="cc-ap-chip ${on ? 'on' : ''}" data-ap="${k}" data-valor="${v}" aria-pressed="${on}">${esc(nombre)}</button>`;
+        };
+        morfar($('gacha-perfil-avatar'), `
+          <div class="cc-ap-barra">
+            <div class="cc-ap-grupos" role="tablist">${GRUPOS_AVATAR.map(g => `<button class="cc-ap-grupo ${g.id === grupo.id ? 'on' : ''}" role="tab" aria-selected="${g.id === grupo.id}" data-ap-grupo="${g.id}"><i class="fa-solid ${g.icono}"></i> ${g.texto}</button>`).join('')}</div>
+            <button class="cc-ap-accion" data-ap-accion="azar" title="Al azar" aria-label="Al azar"><i class="fa-solid fa-dice"></i></button>
+            <button class="cc-ap-accion" data-ap-accion="original" title="Volver al original" aria-label="Volver al original" ${u.apariencia ? '' : 'disabled'}><i class="fa-solid fa-rotate-left"></i></button>
+          </div>
+          <div class="cc-ap-filas" data-clave="${grupo.id}">${grupo.campos.map(k => `<div class="cc-ap-fila"><small>${esc(NOMBRES_APARIENCIA[k])}</small><div class="cc-ap-opciones">${OPCIONES_APARIENCIA[k].map(v => opcion(k, v)).join('')}</div></div>`).join('')}</div>
+          <p class="nota">Se guarda al tocar. Tu avatar sale en tu perfil, los rankings, la arena y tu club.</p>`);
+    }
+    async function guardarApariencia(nueva) {
+        const u = sesion.usuario;
+        await sesion.guardarLocal({ ...u, apariencia: limpiarApariencia(nueva) });
+        pintarAvatarPerfil();
+        pintarNube();
+    }
+    function tocarAvatar(e) {
+        const u = sesion.usuario;
+        if (!u) return;
+        const g = e.target.closest('[data-ap-grupo]');
+        if (g) { sonar('boton'); grupoAvatar = g.dataset.apGrupo; return pintarAvatarPerfil(); }
+        const acc = e.target.closest('[data-ap-accion]');
+        if (acc && !acc.disabled) {
+            sonar('boton');
+            if (acc.dataset.apAccion === 'azar') return guardarApariencia(aparienciaAlAzar());
+            toast('Avatar original');
+            return guardarApariencia(null);
+        }
+        const op = e.target.closest('[data-ap]');
+        if (!op) return;
+        sonar('boton');
+        const k = op.dataset.ap, v = k === 'estatura' ? Number(op.dataset.valor) : op.dataset.valor;
+        const actual = { ...(u.apariencia || {}) };
+        if (k === 'accesorios') {
+            const lista = aparienciaVigente(u).accesorios || [];
+            actual.accesorios = lista.includes(v) ? lista.filter(x => x !== v) : [...lista, v];
+        } else actual[k] = v;
+        guardarApariencia(actual);
     }
     /** Récords personales: los guardados y los que se leen en vivo (arena de hoy y conquistas de la guerra). */
     function pintarRecords(u) {
@@ -991,6 +1063,14 @@ export function crearGacha(ctx) {
             e.target.value = nombre;
             sesion.guardarLocal({ ...sesion.usuario, nombre }).then(pintarNube);
             toast('Nombre guardado');
+        });
+        $('gacha-perfil-avatar').addEventListener('click', tocarAvatar);
+        $('gacha-perfil-pestanas').addEventListener('click', (e) => {
+            const b = e.target.closest('[data-perfil-pestana]');
+            if (!b) return;
+            sonar('boton');
+            pestanaPerfil = b.dataset.perfilPestana;
+            pintarPestanaPerfil();
         });
         $('btn-gacha-ver-llave').addEventListener('click', () => { sonar('boton'); llaveVisible = !llaveVisible; pintarLlave(); });
         $('btn-gacha-copiar-llave').addEventListener('click', () => { sonar('boton'); copiar(sesion.usuario?.claveAcceso || '', $('gacha-perfil-estado')); });

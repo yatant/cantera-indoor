@@ -5,21 +5,25 @@
 // hay imágenes nuevas avisa con el evento `avatares3d` en `document` para repintar.
 
 import { cargarTres } from '../tres.js';
+import { limpiarApariencia, claveApariencia } from './apariencia.js';
 
 const MEDIDAS = { figura: [300, 500], busto: [192, 192] };   // pixeles de la imagen (3:5 y 1:1)
 const cache = new Map();       // clave → URL de la imagen
 const pendientes = new Map();  // clave → { id, tipo, portero }
 let dibujador = null, programado = false, sinWebGL = false;
 
-const clave = (id, tipo, portero, dorsal) => `${tipo}|${portero ? 1 : 0}|${dorsal || ''}|${id}`;
+const clave = (id, tipo, portero, dorsal, ap) => `${tipo}|${portero ? 1 : 0}|${dorsal || ''}|${id}|${claveApariencia(ap)}`;
 
-/** Imagen 3D del jugador si ya está lista; si no, la pide y regresa null (se avisa con `avatares3d`). */
-export function imagenAvatar3d(id, tipo = 'figura', portero = false, dorsal = '') {
+/**
+ * Imagen 3D del jugador si ya está lista; si no, la pide y regresa null (se avisa con `avatares3d`).
+ * `apariencia` (apariencia.js) cambia lo que el usuario eligió para su avatar; lo demás sale del id.
+ */
+export function imagenAvatar3d(id, tipo = 'figura', portero = false, dorsal = '', apariencia = null) {
     if (sinWebGL || typeof document === 'undefined') return null;
-    const k = clave(id, tipo, portero, tipo === 'figura' ? dorsal : '');
+    const k = clave(id, tipo, portero, tipo === 'figura' ? dorsal : '', apariencia);
     const lista = cache.get(k);
     if (lista) return lista;
-    if (!pendientes.has(k)) { pendientes.set(k, { id, tipo, portero, dorsal: tipo === 'figura' ? dorsal : '' }); programar(); }
+    if (!pendientes.has(k)) { pendientes.set(k, { id, tipo, portero, dorsal: tipo === 'figura' ? dorsal : '', apariencia: limpiarApariencia(apariencia) }); programar(); }
     return null;
 }
 
@@ -103,11 +107,11 @@ async function crearDibujador(T) {
     const cabeza = new T.Vector3();
 
     return {
-        dibujar({ id, tipo, portero, dorsal }) {
+        dibujar({ id, tipo, portero, dorsal, apariencia }) {
             const [w, h] = MEDIDAS[tipo] || MEDIDAS.figura;
             render.setSize(w, h, false);
             camara.aspect = w / h;
-            const j = p3d.crearFutbolista(b, p3d.configDesdeId(id, { uniforme: UNIFORMES[0], portero, numero: dorsal || '' }));
+            const j = p3d.crearFutbolista(b, { ...p3d.configDesdeId(id, { uniforme: UNIFORMES[0], portero, numero: dorsal || '' }), ...(apariencia || {}) });
             j.raiz.rotation.y = 0.32;              // tres cuartos, como la referencia
             escena.add(j.raiz);
             j.raiz.updateMatrixWorld(true);

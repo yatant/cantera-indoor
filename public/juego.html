@@ -200,52 +200,68 @@
     <button class="icono" data-ir="gacha-menu" aria-label="Volver"><i class="fa-solid fa-arrow-left"></i></button>
     <div class="barra-titulo">Perfil y ajustes</div>
   </header>
+  <!-- Pantalla dividida (como las secciones): tu futbolista a la izquierda; Avatar, Récords, Cuenta y Ajustes en pestañas -->
   <div class="contenido gacha-perfil">
-    <div class="cc-hero cc-perfil-hero">
-      <span class="cc-hero-ico cc-perfil-busto" id="gacha-perfil-busto"></span>
-      <div class="cc-hero-texto">
-        <label class="cc-hero-sub" for="input-gacha-nombre">Tu nombre</label>
-        <input id="input-gacha-nombre" class="gacha-input" maxlength="20" placeholder="Tu nombre o apodo" autocomplete="nickname">
-        <div class="cc-hero-chips" id="gacha-perfil-nivel"></div>
+    <div class="cc-dividido cc-perfil-div">
+      <div class="cc-div-izq cc-perfil-izq">
+        <div class="cc-perfil-escenario">
+          <div class="cc-perfil-figura" id="gacha-perfil-figura"></div>
+          <span class="cc-perfil-nivel" id="gacha-perfil-nivel"></span>
+        </div>
+        <label class="cc-perfil-etiqueta" for="input-gacha-nombre">Tu nombre</label>
+        <input id="input-gacha-nombre" class="gacha-input cc-perfil-nombre" maxlength="20" placeholder="Tu nombre o apodo" autocomplete="nickname">
       </div>
-    </div>
-    <section class="cc-panel cc-perfil-records" aria-labelledby="t-perfil-records">
-      <h3 class="titulo-top" id="t-perfil-records"><i class="fa-solid fa-medal"></i> Récords personales</h3>
-      <div class="cc-records" id="gacha-perfil-records"></div>
-    </section>
-    <div class="cc-perfil-cols">
-      <section class="cc-panel cc-perfil-bloque" aria-labelledby="t-perfil-cuenta">
-        <h3 class="titulo-top" id="t-perfil-cuenta"><i class="fa-solid fa-key"></i> Cuenta</h3>
-        <p class="nota">Llave de acceso</p>
-        <p class="gacha-llave chica" id="gacha-perfil-llave"></p>
-        <div class="botones fila">
-          <button class="btn" id="btn-gacha-ver-llave"></button>
-          <button class="btn" id="btn-gacha-copiar-llave"><i class="fa-solid fa-copy"></i> Copiar</button>
+      <div class="cc-div-lado">
+        <div class="cc-pestanas cc-div-pestanas" role="tablist" id="gacha-perfil-pestanas">
+          <button class="cc-pestana on" role="tab" data-perfil-pestana="avatar" aria-selected="true" title="Avatar" aria-label="Avatar"><i class="fa-solid fa-user-pen"></i></button>
+          <button class="cc-pestana" role="tab" data-perfil-pestana="records" aria-selected="false" title="Récords personales" aria-label="Récords personales"><i class="fa-solid fa-medal"></i></button>
+          <button class="cc-pestana" role="tab" data-perfil-pestana="cuenta" aria-selected="false" title="Cuenta y nube" aria-label="Cuenta y nube"><i class="fa-solid fa-key"></i></button>
+          <button class="cc-pestana" role="tab" data-perfil-pestana="ajustes" aria-selected="false" title="Ajustes" aria-label="Ajustes"><i class="fa-solid fa-gear"></i></button>
         </div>
-        <p id="gacha-perfil-estado" class="estado" role="status"></p>
-        <h3 class="titulo-top"><i class="fa-solid fa-cloud"></i> Nube</h3>
-        <p class="nota" id="gacha-nube-perfil"></p>
-        <div class="botones">
-          <button class="btn" id="btn-gacha-subir"><i class="fa-solid fa-cloud-arrow-up"></i> Guardar en la nube</button>
-          <small class="nota" id="gacha-subir-nota"></small>
-          <button class="btn" id="btn-gacha-bajar" hidden><i class="fa-solid fa-cloud-arrow-down"></i> Usar lo de la nube</button>
-          <button class="btn fantasma" id="btn-gacha-nueva-llave"><i class="fa-solid fa-rotate"></i> Generar nueva llave</button>
-          <button class="btn fantasma" id="btn-gacha-salir"><i class="fa-solid fa-right-from-bracket"></i> Salir en este teléfono</button>
+        <div class="cc-div-panel">
+          <section class="cc-perfil-bloque" data-perfil-panel="avatar" aria-labelledby="t-perfil-avatar">
+            <h3 class="titulo-top" id="t-perfil-avatar"><i class="fa-solid fa-user-pen"></i> Tu avatar</h3>
+            <div id="gacha-perfil-avatar"></div>
+          </section>
+          <section class="cc-perfil-bloque" data-perfil-panel="records" aria-labelledby="t-perfil-records" hidden>
+            <h3 class="titulo-top" id="t-perfil-records"><i class="fa-solid fa-medal"></i> Récords personales</h3>
+            <div class="cc-records" id="gacha-perfil-records"></div>
+          </section>
+          <section class="cc-perfil-bloque" data-perfil-panel="cuenta" aria-labelledby="t-perfil-cuenta" hidden>
+            <h3 class="titulo-top" id="t-perfil-cuenta"><i class="fa-solid fa-key"></i> Llave de acceso</h3>
+            <div class="cc-perfil-llave">
+              <p class="gacha-llave chica" id="gacha-perfil-llave"></p>
+              <button class="btn" id="btn-gacha-ver-llave"></button>
+              <button class="btn" id="btn-gacha-copiar-llave"><i class="fa-solid fa-copy"></i> Copiar</button>
+            </div>
+            <p id="gacha-perfil-estado" class="estado" role="status"></p>
+            <h3 class="titulo-top"><i class="fa-solid fa-cloud"></i> Nube</h3>
+            <p class="nota" id="gacha-nube-perfil"></p>
+            <div class="cc-perfil-nube">
+              <button class="btn primario" id="btn-gacha-subir"><i class="fa-solid fa-cloud-arrow-up"></i> Guardar en la nube</button>
+              <button class="btn" id="btn-gacha-bajar" hidden><i class="fa-solid fa-cloud-arrow-down"></i> Usar lo de la nube</button>
+              <small class="nota" id="gacha-subir-nota"></small>
+            </div>
+            <div class="cc-perfil-peligro">
+              <button class="btn fantasma" id="btn-gacha-nueva-llave"><i class="fa-solid fa-rotate"></i> Nueva llave</button>
+              <button class="btn fantasma" id="btn-gacha-salir"><i class="fa-solid fa-right-from-bracket"></i> Salir en este teléfono</button>
+            </div>
+          </section>
+          <!-- Ajustes: los mismos del menú de pausa (juego.js), aquí también fuera del partido -->
+          <section class="cc-perfil-bloque" data-perfil-panel="ajustes" aria-labelledby="t-perfil-ajustes" hidden>
+            <h3 class="titulo-top" id="t-perfil-ajustes"><i class="fa-solid fa-gear"></i> Ajustes</h3>
+            <div class="cc-ajustes">
+              <button class="cc-ajuste" id="btn-ajuste-sonido"><i class="fa-solid fa-volume-high"></i><span></span></button>
+              <button class="cc-ajuste" id="btn-ajuste-voz"><i class="fa-solid fa-microphone"></i><span></span></button>
+              <button class="cc-ajuste" id="btn-ajuste-musica"><i class="fa-solid fa-music"></i><span></span></button>
+              <button class="cc-ajuste" id="btn-ajuste-graficos"><i class="fa-solid fa-display"></i><span></span></button>
+              <button class="cc-ajuste" id="btn-ajuste-camara"><i class="fa-solid fa-video"></i><span></span></button>
+              <button class="cc-ajuste" id="btn-ajuste-vista"><i class="fa-solid fa-cube"></i><span></span></button>
+            </div>
+            <p class="nota">Se guardan en este teléfono y valen en todos los partidos.</p>
+          </section>
         </div>
-      </section>
-      <!-- Ajustes: los mismos del menú de pausa (juego.js), aquí también fuera del partido -->
-      <section class="cc-panel cc-perfil-bloque" aria-labelledby="t-perfil-ajustes">
-        <h3 class="titulo-top" id="t-perfil-ajustes"><i class="fa-solid fa-gear"></i> Ajustes</h3>
-        <div class="cc-ajustes">
-          <button class="cc-ajuste" id="btn-ajuste-sonido"><i class="fa-solid fa-volume-high"></i><span></span></button>
-          <button class="cc-ajuste" id="btn-ajuste-voz"><i class="fa-solid fa-microphone"></i><span></span></button>
-          <button class="cc-ajuste" id="btn-ajuste-musica"><i class="fa-solid fa-music"></i><span></span></button>
-          <button class="cc-ajuste" id="btn-ajuste-graficos"><i class="fa-solid fa-display"></i><span></span></button>
-          <button class="cc-ajuste" id="btn-ajuste-camara"><i class="fa-solid fa-video"></i><span></span></button>
-          <button class="cc-ajuste" id="btn-ajuste-vista"><i class="fa-solid fa-cube"></i><span></span></button>
-        </div>
-        <p class="nota">Se guardan en este teléfono y valen en todos los partidos.</p>
-      </section>
+      </div>
     </div>
   </div>
 </section>

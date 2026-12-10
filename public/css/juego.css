@@ -1176,18 +1176,33 @@ li.gacha-lesion span, li.gacha-lesion b { color: var(--cc-peligro-claro); }
 .gacha-puerta { border-radius: var(--r-s); border-color: var(--cc-borde); background: var(--cc-sup-3); }
 
 /* ---- Fase 4: Perfil y ajustes ---- */
-.gacha-perfil { max-width: 1000px; gap: var(--e-3); }
-.cc-perfil-hero .cc-hero-texto { gap: 6px; }
-.cc-perfil-busto { width: 64px; height: 64px; padding: 0; overflow: hidden; }
-.cc-perfil-busto > svg { width: 100%; height: 100%; display: block; }
-.cc-perfil-hero .gacha-input { height: 44px; max-width: 360px; font-family: var(--t-titulo); font-weight: 800; font-style: italic; font-size: var(--fs-l); text-transform: uppercase; background: rgba(2, 6, 23, .35); border: 1px solid var(--cc-borde-fuerte); border-radius: var(--r-s); color: var(--cc-texto-1); }
-.cc-perfil-hero .cc-hero-chips { align-items: center; }
-.cc-perfil-hero .cc-hero-avance { width: 160px; }
-.cc-perfil-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--e-3); align-items: start; }
-.cc-perfil-bloque { padding: var(--e-4); display: flex; flex-direction: column; gap: 6px; }
-.cc-perfil-bloque .titulo-top { margin: 4px 0 2px; }
+/* Perfil y ajustes: pantalla dividida (tu futbolista a la izquierda, pestañas a la derecha) */
+.gacha-perfil { max-width: 1100px; gap: var(--e-3); }
+.cc-perfil-izq { align-items: center; text-align: center; }
+.cc-perfil-escenario { position: relative; width: 100%; min-height: 260px; display: grid; place-items: end center; padding: 12px 0 8px; border-radius: var(--r-l); overflow: hidden;
+  background: radial-gradient(ellipse 60% 45% at 50% 92%, rgba(59, 130, 246, .45), transparent 70%), radial-gradient(circle at 50% 30%, rgba(250, 204, 21, .14), transparent 60%), linear-gradient(180deg, rgba(15, 23, 42, .2), rgba(2, 6, 23, .55));
+  border: 1px solid var(--cc-borde); }
+.cc-perfil-escenario::after { content: ''; position: absolute; left: 50%; bottom: 10px; width: 46%; height: 16px; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(rgba(147, 197, 253, .55), transparent 70%); pointer-events: none; }
+.cc-perfil-figura { position: relative; z-index: 1; height: 240px; aspect-ratio: 3 / 5; display: grid; place-items: end center; }
+.cc-perfil-figura > img, .cc-perfil-figura > svg { width: 100%; height: 100%; object-fit: contain; display: block; filter: drop-shadow(0 8px 14px rgba(0, 0, 0, .45)); animation: cc-perfil-respira 3.2s ease-in-out infinite; }
+@keyframes cc-perfil-respira { 50% { transform: translateY(-3px) scale(1.01); } }
+@media (prefers-reduced-motion: reduce) { .cc-perfil-figura > img, .cc-perfil-figura > svg { animation: none; } }
+.cc-perfil-nivel { position: absolute; top: 10px; left: 10px; z-index: 2; display: flex; align-items: center; gap: 8px; padding: 4px 10px 4px 4px; border-radius: 999px; background: rgba(2, 6, 23, .6); border: 1px solid var(--cc-borde); }
+.cc-perfil-nivel .cc-hero-avance { width: 90px; }
+.cc-perfil-etiqueta { font-size: var(--fs-xs); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--cc-texto-2); }
+.cc-perfil-nombre { width: 100%; max-width: 360px; height: 44px; text-align: center; font-family: var(--t-titulo); font-weight: 800; font-style: italic; font-size: var(--fs-l); text-transform: uppercase; background: rgba(2, 6, 23, .45); border: 1px solid var(--cc-borde-fuerte); border-radius: var(--r-s); color: var(--cc-texto-1); }
+.cc-perfil-bloque { padding: var(--e-3) var(--e-4); display: flex; flex-direction: column; gap: 8px; border-radius: var(--r-l); background: var(--cc-grad-nav); border: 1px solid var(--cc-borde); }
+.cc-perfil-bloque .titulo-top { margin: 0; }
 .cc-perfil-bloque .titulo-top i { color: var(--cc-azul-claro); margin-right: 4px; }
 .cc-perfil-bloque .estado { text-align: left; margin: 0; }
+.cc-perfil-llave { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cc-perfil-llave .gacha-llave { flex: 1 1 140px; margin: 0; padding: 8px 10px; border-radius: var(--r-s); background: rgba(2, 6, 23, .45); border: 1px dashed var(--cc-borde-fuerte); letter-spacing: .12em; }
+.cc-perfil-llave .btn { width: auto; flex: none; }
+.cc-perfil-nube, .cc-perfil-peligro { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cc-perfil-nube > .nota { grid-column: 1 / -1; margin: 0; }
+.cc-perfil-nube > .btn:only-of-type { grid-column: 1 / -1; }
+.cc-perfil-peligro { padding-top: 8px; border-top: 1px solid var(--cc-borde); }
+.cc-perfil-peligro .btn { width: 100%; }
 .cc-ajustes { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--e-2); }
 .cc-ajuste { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 12px; border-radius: var(--r-m); border: 1px solid var(--cc-borde); background: var(--cc-grad-nav); color: var(--cc-texto-1); font: 700 var(--fs-s) var(--t-cuerpo); text-align: left; cursor: pointer; transition: transform var(--dur-r) var(--curva), border-color var(--dur-r); }
 .cc-ajuste > i { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: var(--r-s); background: rgba(59, 130, 246, .2); color: var(--cc-azul-claro); }
@@ -1196,9 +1211,49 @@ li.gacha-lesion span, li.gacha-lesion b { color: var(--cc-peligro-claro); }
 .cc-ajuste.apagado > i { background: rgba(51, 65, 85, .6); color: var(--cc-bloqueado-texto); }
 .cc-ajuste.apagado { color: var(--cc-texto-2); }
 @media (max-width: 520px) { .cc-ajustes { grid-template-columns: 1fr; } }
-body.gacha-horizontal .cc-perfil-cols { grid-template-columns: 1fr 1fr; }
-.cc-perfil-hero .cc-hero-sub { font-size: var(--fs-xs); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: rgba(255,255,255,.75); }
-.gacha-perfil > * { flex-shrink: 0; }
+@media (min-height: 640px) and (min-width: 700px) { .cc-perfil-escenario { min-height: 440px; } .cc-perfil-figura { height: 410px; } }
+/* Editor del avatar */
+.cc-ap-barra { display: flex; align-items: center; gap: 6px; }
+.cc-ap-grupos { display: flex; gap: 4px; flex: 1; padding: 3px; border-radius: 999px; background: rgba(2, 6, 23, .45); }
+.cc-ap-grupo { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; border: 0; border-radius: 999px; background: transparent; color: var(--cc-texto-2); font: 800 var(--fs-xs) var(--t-cuerpo); text-transform: uppercase; letter-spacing: .04em; cursor: pointer; }
+.cc-ap-grupo.on { background: linear-gradient(180deg, #3b82f6, #1d4ed8); color: #fff; box-shadow: 0 2px 8px rgba(37, 99, 235, .45); }
+.cc-ap-accion { width: 38px; height: 38px; flex: none; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--cc-borde-fuerte); background: rgba(2, 6, 23, .45); color: var(--cc-oro); font-size: 16px; cursor: pointer; transition: transform var(--dur-r) var(--curva); }
+.cc-ap-accion:active { transform: scale(.9) rotate(-12deg); }
+.cc-ap-accion:disabled { opacity: .35; cursor: default; }
+.cc-ap-filas { display: flex; flex-direction: column; gap: 8px; animation: cc-ap-entra .22s var(--curva); }
+@keyframes cc-ap-entra { from { opacity: 0; transform: translateY(4px); } }
+.cc-ap-fila { display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 8px; }
+.cc-ap-fila > small { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--cc-texto-2); text-align: left; }
+.cc-ap-opciones { display: flex; flex-wrap: wrap; gap: 6px; }
+.cc-ap-color { width: 30px; height: 30px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .25); background: var(--c); cursor: pointer; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .2); transition: transform var(--dur-r) var(--curva); }
+.cc-ap-color.on { border-color: #fff; transform: scale(1.12); box-shadow: 0 0 0 2px var(--cc-azul-claro), inset 0 -3px 0 rgba(0, 0, 0, .2); }
+.cc-ap-chip { min-height: 30px; padding: 3px 12px; border-radius: 999px; border: 1px solid var(--cc-borde-fuerte); background: rgba(2, 6, 23, .4); color: var(--cc-texto-1); font: 700 12px var(--t-cuerpo); cursor: pointer; transition: transform var(--dur-r) var(--curva); }
+.cc-ap-chip.on { background: linear-gradient(180deg, #facc15, #eab308); border-color: #fde047; color: #1f2937; }
+.cc-ap-color:active, .cc-ap-chip:active { transform: scale(.92); }
+@media (max-width: 520px) { .cc-ap-fila { grid-template-columns: 1fr; gap: 4px; } }
+/* Teléfono acostado: todo en una pantalla, cada lado se desplaza por dentro */
+@media (orientation: landscape) and (max-height: 500px) {
+  .contenido.gacha-perfil { overflow: hidden; }
+  .cc-perfil-escenario { flex: 1 1 auto; min-height: 0; padding: 6px 0 4px; }
+  .cc-perfil-figura { height: 100%; max-height: calc(100dvh - 170px); }
+  .cc-perfil-nombre { height: 36px; font-size: 16px; flex: none; }
+  .cc-perfil-etiqueta { font-size: 10px; flex: none; }
+  .cc-perfil-izq { overflow: hidden; }
+  .cc-perfil-bloque { padding: 8px 10px; gap: 6px; }
+  .cc-ap-fila { grid-template-columns: 70px 1fr; gap: 6px; }
+  .cc-ap-fila > small { font-size: 10px; }
+  .cc-ap-opciones { gap: 5px; }
+  .cc-ap-color { width: 26px; height: 26px; }
+  .cc-ap-chip { min-height: 26px; padding: 2px 10px; font-size: 11.5px; }
+  .cc-ap-grupo { min-height: 28px; }
+  .cc-ap-accion { width: 32px; height: 32px; font-size: 14px; }
+  .cc-perfil-bloque .cc-records { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .cc-perfil-bloque .cc-record b { font-size: 1rem; }
+  .cc-perfil-bloque:not([data-perfil-panel="cuenta"]) > .titulo-top:first-child { display: none; }
+  .cc-perfil-bloque .cc-record { padding: 6px 4px; }
+  .cc-perfil-bloque .btn { min-height: 34px; padding: 4px 10px; font-size: 13px; }
+  .cc-perfil-bloque .cc-ajuste { min-height: 42px; padding: 4px 8px; }
+}
 
 /* ---- Fase 4: pantallas de fin (victoria en oro, derrota en gris azulado) ---- */
 .fin { --c: var(--cc-oro); margin: auto; padding: var(--e-5) var(--e-4); border-radius: var(--r-l); background: radial-gradient(80% 60% at 50% 0%, color-mix(in srgb, var(--c) 22%, transparent), transparent 70%), var(--cc-grad-panel); border: 2px solid color-mix(in srgb, var(--c) 55%, transparent); box-shadow: 0 10px 30px color-mix(in srgb, var(--c) 18%, transparent), var(--cc-luz-borde); animation: cc-abrir var(--dur-l) var(--curva-rebote) both; }

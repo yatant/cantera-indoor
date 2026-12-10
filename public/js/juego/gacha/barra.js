@@ -31,7 +31,7 @@ export function pintarEnergiaEn(caja, usuario, ahora = Date.now()) {
 export function chipCuenta(usuario, esc) {
     const a = avanceCuenta(usuario.xpCuenta);
     return `<button class="cc-cuenta" data-ir="gacha-perfil" aria-label="Perfil de ${esc(usuario.nombre || 'Sin nombre')}, nivel ${a.nivel}">
-      <span class="cc-cuenta-avatar">${bustoPorDefecto(usuario.uid || 'yo')}</span>
+      <span class="cc-cuenta-avatar">${bustoPorDefecto(usuario.uid || 'yo', { apariencia: usuario.apariencia })}</span>
       <span class="cc-cuenta-datos"><span class="cc-nivel">Nv. ${a.nivel}</span><i class="gacha-barra" style="--v:${Math.round(a.avance * 100)}%"></i></span>
     </button>`;
 }

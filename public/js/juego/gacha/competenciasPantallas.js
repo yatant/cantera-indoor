@@ -11,7 +11,7 @@ import {
 } from './competencias.js';
 import { simularTurnos, simularPenales, ESPERA_SIMULACION } from '../simulacion.js';
 import { ordenarConPortero, mediaEquipo } from '../estadisticas.js';
-import { bustoPorDefecto } from './avatar.js';
+import { bustoCuenta } from './avatar.js';
 import { actualizarRecords } from './ayudas.js';
 
 /** Progreso con los récords actualizados. */
@@ -26,6 +26,8 @@ export function crearCompetencias(c) {
     const { esc, fmt, sonar, toast, sesion, secciones } = c;
     const { boton, candado, hero } = secciones;
     const u = () => sesion.usuario;
+    /** Apariencia del avatar de una cuenta: la tuya o la de su perfil público (Perfil → Avatar). */
+    const aparienciaDe = (x) => (x?.uid && x.uid === u()?.uid ? u().apariencia : (x?.apariencia || sesion.perfiles?.[x?.uid]?.apariencia)) || null;
     const hoy = () => diaDe(Date.now());
     const miPoder = () => Math.max(1000, u().poderTotal || 0);
     let simulando = false;
@@ -98,7 +100,7 @@ export function crearCompetencias(c) {
         }
     }
     const premioTexto = (dado) => Object.entries(dado).filter(([, v]) => v > 0).map(([k, v]) => `+${fmt(v)} ${secciones.NOMBRE_RECURSO[k]?.[1] || k}`).join(' · ');
-    const avatar = (x) => `<span class="cc-rank-avatar">${bustoPorDefecto(x.uid || 'x')}</span>`;
+    const avatar = (x) => `<span class="cc-rank-avatar">${bustoCuenta(x.uid || 'x', aparienciaDe(x))}</span>`;
 
     // ------------------------------------------------------------ Liga de gamers
 
