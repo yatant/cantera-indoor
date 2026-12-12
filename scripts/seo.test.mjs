@@ -33,6 +33,19 @@ test('jugadores y ficha de jugador', () => {
     assert.doesNotMatch(metaDeVista({ jugador: { id: 'x', nombre: 'X' } }).descripcion, /: /, 'sin estadísticas no pone lista');
 });
 
+test('página de equipo, comparación y salón de la fama', () => {
+    const e = metaDeVista({ seccion: 'torneos', equipo: { torneoId: 'liga1', equipo: 'Águilas FC', torneo: 'Liga Libre', posicion: 2, total: 8 } });
+    assert.equal(e.canonica, `${SITIO}/equipo/liga1/%C3%81guilas%20FC`);
+    assert.match(e.titulo, /^Águilas FC · Liga Libre/);
+    assert.match(e.descripcion, /2º de 8 en la tabla/);
+    const c = metaDeVista({ seccion: 'jugadores', jugador: { id: 'a' }, comparacion: { a: { id: 'a', nombre: 'Ana' }, b: { id: 'b c', nombre: 'Beto' } } });
+    assert.equal(c.canonica, `${SITIO}/jugador/a/vs/b%20c`);
+    assert.match(c.titulo, /^Ana vs Beto/);
+    const s = metaDeVista({ seccion: 'salon' });
+    assert.equal(s.canonica, `${SITIO}/?s=salon`);
+    for (const m of [e, c, s]) assert.ok(m.descripcion.length > 70 && m.descripcion.length <= 160, m.descripcion);
+});
+
 test('renta tu cancha', () => {
     const m = metaDeVista({ seccion: 'renta' });
     assert.equal(m.canonica, `${SITIO}/?s=renta`);

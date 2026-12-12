@@ -26,6 +26,20 @@
         "visitor": { "$campo": { ".validate": "$campo === 'nombre' || $campo === 'goles' || $campo === 'jugadores'" } },
         "$otro": { ".validate": false }
       }
+    },
+    "votos_mvp": {
+      "$torneo": {
+        "$partido": {
+          ".read": "$torneo.matches(/^[A-Za-z0-9_-]+$/) && $torneo.length <= 60 && $partido.matches(/^[a-z0-9]+$/) && $partido.length >= 6 && $partido.length <= 12",
+          "$votante": {
+            ".write": "!data.exists() && newData.exists() && $torneo.matches(/^[A-Za-z0-9_-]+$/) && $torneo.length <= 60 && $partido.matches(/^[a-z0-9]+$/) && $partido.length >= 6 && $partido.length <= 12 && $votante.matches(/^[a-z0-9]+$/) && $votante.length >= 16 && $votante.length <= 24",
+            ".validate": "newData.hasChildren(['j', 't'])",
+            "j": { ".validate": "newData.isString() && newData.val().length <= 90 && (newData.val().beginsWith('id:') || newData.val().beginsWith('n:'))" },
+            "t": { ".validate": "newData.val() === now" },
+            "$otro": { ".validate": false }
+          }
+        }
+      }
     }
   }
 }

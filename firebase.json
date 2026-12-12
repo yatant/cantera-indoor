@@ -111,6 +111,10 @@
       {
         "source": "/jugador/**",
         "destination": "/index.html"
+      },
+      {
+        "source": "/equipo/**",
+        "destination": "/index.html"
       }
     ],
     "redirects": [

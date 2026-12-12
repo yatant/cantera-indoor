@@ -11,12 +11,30 @@ const DESCRIPCION = 'Partidos de la semana, resultados, tablas, goleadores y est
 /**
  * Título, descripción y URL canónica de la vista actual.
  * @param {object} v
- * @param {'partidos'|'torneos'|'jugadores'|'renta'} v.seccion
+ * @param {'partidos'|'torneos'|'jugadores'|'salon'|'renta'} v.seccion
  * @param {{ nombre?: string } | null} [v.torneo]  torneo elegido en Torneos
  * @param {{ id: string, nombre?: string, goles?: number, partidos?: number } | null} [v.jugador]  ficha abierta
  * @param {{ local?: string, visitor?: string } | null} [v.partido]  partido abierto
+ * @param {{ torneoId: string, equipo: string, torneo?: string, posicion?: number, total?: number } | null} [v.equipo]  página de un equipo
+ * @param {{ a: { id: string, nombre?: string }, b: { id: string, nombre?: string } } | null} [v.comparacion]  dos jugadores lado a lado
  */
-export function metaDeVista({ seccion = 'partidos', torneo = null, jugador = null, partido = null } = {}) {
+export function metaDeVista({ seccion = 'partidos', torneo = null, jugador = null, partido = null, equipo = null, comparacion = null } = {}) {
+    if (comparacion?.a?.id && comparacion?.b?.id) {
+        const a = (comparacion.a.nombre || '').trim() || 'Jugador', b = (comparacion.b.nombre || '').trim() || 'Jugador';
+        return {
+            titulo: `${a} vs ${b} · Jugadores · ${NOMBRE}`,
+            descripcion: `Compara a ${a} y ${b}: goles, partidos, títulos, MVP y sus partidos frente a frente en Cantera Indoor.`,
+            canonica: `${SITIO}/jugador/${encodeURIComponent(comparacion.a.id)}/vs/${encodeURIComponent(comparacion.b.id)}`,
+        };
+    }
+    if (equipo?.torneoId && equipo?.equipo) {
+        const lugar = equipo.posicion ? `, ${equipo.posicion}º de ${equipo.total} en la tabla` : '';
+        return {
+            titulo: `${equipo.equipo} · ${equipo.torneo || 'Torneos'} · ${NOMBRE}`,
+            descripcion: `${equipo.equipo} en ${equipo.torneo || 'Cantera Indoor'}${lugar}: plantilla, goleadores, resultados y próximos partidos.`,
+            canonica: `${SITIO}/equipo/${encodeURIComponent(equipo.torneoId)}/${encodeURIComponent(equipo.equipo)}`,
+        };
+    }
     if (jugador?.id) {
         const nombre = (jugador.nombre || '').trim() || 'Jugador';
         const partes = [];
@@ -42,6 +60,13 @@ export function metaDeVista({ seccion = 'partidos', torneo = null, jugador = nul
                 ? `Tabla de posiciones, goleadores, liguilla y resultados del torneo ${torneo.nombre} en Cantera Indoor.`
                 : 'Tablas de posiciones, goleadores, liguillas y últimos resultados de los torneos de fútbol de Cantera Indoor.',
             canonica: `${SITIO}/?s=torneos`,
+        };
+    }
+    if (seccion === 'salon') {
+        return {
+            titulo: `Salón de la fama: campeones y récords · ${NOMBRE}`,
+            descripcion: 'Campeones de cada torneo, equipos con más títulos y récords de todos los tiempos de los torneos de fútbol de Cantera Indoor.',
+            canonica: `${SITIO}/?s=salon`,
         };
     }
     if (seccion === 'renta') {

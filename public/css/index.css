@@ -1304,3 +1304,138 @@ main:focus { outline: none; }
 }
 /* Foco visible en botones y tarjetas al navegar con teclado */
 :where(a, button, [tabindex]):focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+/* ======================================================================================
+   Funciones nuevas de la web pública: buscador, página de equipo, comparar jugadores,
+   quiniela, MVP de la afición y salón de la fama
+   ====================================================================================== */
+/* Buscador: lupa en la barra (en teléfono empuja a la derecha los demás botones) */
+.icon-btn.buscar-btn { color: var(--text-2); }
+@media (max-width: 720px) {
+  .topbar .buscar-btn { margin-left: auto; }
+  .topbar .juego { margin-left: 0; }
+}
+.buscar-head { padding-bottom: 16px; }
+.buscar-head .search input { color: var(--text); }
+
+/* Portada: insignia con los pronósticos que faltan */
+.hero-insignia { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--primary); color: #fff; font-size: 11px; font-weight: 900; display: inline-grid; place-items: center; }
+
+/* Invitación a votar por el MVP de la afición */
+.voto-cta { margin-top: 18px; width: 100%; display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: var(--radius); text-align: left; color: var(--text); background: linear-gradient(120deg, var(--gold-soft), var(--surface)); border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent); }
+.voto-cta .ilu { width: 30px; height: 30px; color: var(--gold); flex: none; }
+.voto-cta .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--text-2); }
+.voto-cta .grow b { font-size: 15px; color: var(--text); }
+.voto-cta > i { color: var(--gold); }
+
+/* Votación en la hoja del partido */
+.voto { overflow: hidden; }
+.voto-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px 8px; }
+.voto-head .ilu { width: 28px; height: 28px; color: var(--gold); flex: none; }
+.voto-head .grow { flex: 1; min-width: 0; font-size: 13px; }
+.voto-head .lbl { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--gold); }
+.voto-lista { display: flex; flex-direction: column; }
+.voto-fila { position: relative; display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-top: 1px solid var(--border); text-align: left; width: 100%; overflow: hidden; }
+.voto-fila > :not(.voto-barra) { position: relative; }
+.voto-fila .grow { flex: 1; min-width: 0; font-weight: 600; }
+.voto-fila small { display: block; font-size: 12px; font-weight: 500; color: var(--text-3); }
+.voto-fila b { font-variant-numeric: tabular-nums; }
+.voto-barra { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--gold) 16%, transparent); transition: width .6s cubic-bezier(.2, .8, .2, 1); }
+button.voto-fila:hover { background: var(--surface-2); }
+button.voto-fila:disabled { opacity: .6; }
+.voto-fila.mio .fa-check { color: var(--win); }
+.voto-fila.gana .grow::after { content: "★"; color: var(--gold); margin-left: 6px; }
+.voto-nota { margin: 0; padding: 8px 16px 12px; font-size: 11px; color: var(--text-3); border-top: 1px solid var(--border); }
+
+/* Mi equipo: el encabezado abre la página del equipo */
+.me-abrir { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; text-align: left; color: inherit; }
+
+/* Nombres de equipo que abren su página (hoja del partido) */
+.eq-link { color: inherit; text-align: inherit; text-decoration: underline; text-decoration-color: rgba(255, 255, 255, .35); text-underline-offset: 4px; }
+.eq-link:hover { text-decoration-color: #fff; }
+
+/* Página de un equipo */
+.eq-head { display: flex; align-items: center; gap: 14px; padding-right: 96px; }
+.eq-cifras { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.eq-cifras > div { flex: 1 1 64px; text-align: center; padding: 8px 6px; border-radius: 12px; background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 255, 255, .18); }
+.eq-cifras b { display: block; font-family: var(--display); font-weight: 900; font-size: 24px; line-height: 1; }
+.eq-cifras span { font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; opacity: .85; }
+.eq-acciones { display: flex; gap: 8px; flex-wrap: wrap; }
+.eq-acciones .share-btn { flex: 1 1 160px; justify-content: center; }
+.share-btn.on { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 45%, transparent); background: var(--gold-soft); }
+
+/* Comparar jugadores */
+.cmp-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; margin-top: 38px; }
+.cmp-lado { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; color: inherit; text-align: center; }
+.cmp-lado .team { font-size: clamp(17px, 4.5vw, 24px); max-width: 100%; }
+.cmp-avatar { width: 56px; height: 56px; font-size: 22px; color: #fff; }
+.cmp-avatar.a { background: #2563eb; }
+.cmp-avatar.b { background: #f59e0b; }
+.cmp-avatar.vacio { background: rgba(255, 255, 255, .16); }
+.cmp-vs { font-family: var(--display); font-weight: 900; font-style: italic; font-size: 28px; opacity: .8; }
+.cmp-gana { font-family: var(--display); font-size: 22px; line-height: 1; padding: 2px 10px; border-radius: 999px; background: rgba(255, 255, 255, .16); }
+.cmp-radar { max-width: 240px; margin: 0 auto; }
+.cmp-radar .radar-anillo, .cmp-radar .radar-eje { stroke: var(--border); }
+.cmp-radar .radar-txt { fill: var(--text-2); }
+.cmp-radar .radar-area.cmp-a { fill: rgba(37, 99, 235, .25); stroke: #2563eb; }
+.cmp-radar .radar-area.cmp-b { fill: rgba(245, 158, 11, .25); stroke: #f59e0b; }
+.cmp-medias { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; }
+.cmp-medias b { font-family: var(--display); font-size: 26px; font-weight: 900; }
+.cmp-medias .a b, .cmp-filas b.a.gana, .cmp-frente .a b { color: #2563eb; }
+.cmp-medias .b b, .cmp-filas b.b.gana, .cmp-frente .b b { color: #d97706; }
+.cmp-filas { padding: 6px 0; }
+.cmp-fila { display: grid; grid-template-columns: 64px 1fr 64px; align-items: center; gap: 8px; padding: 8px 16px; }
+.cmp-fila > b { font-family: var(--display); font-weight: 900; font-size: 20px; font-variant-numeric: tabular-nums; color: var(--text-3); }
+.cmp-fila > b.b { text-align: right; }
+.cmp-fila > b.gana { font-size: 23px; }
+.cmp-centro { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.cmp-titulo { text-align: center; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
+.cmp-barras { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; height: 6px; }
+.cmp-barras i { display: block; height: 100%; border-radius: 99px; transition: width .6s cubic-bezier(.2, .8, .2, 1); }
+.cmp-barras i.a { background: #2563eb; justify-self: end; }
+.cmp-barras i.b { background: #f59e0b; }
+.cmp-frente { display: flex; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--border); font-size: 13px; color: var(--text-2); }
+.cmp-frente b { font-family: var(--display); font-size: 22px; font-weight: 900; margin-right: 4px; color: var(--text); }
+:root[data-theme="dark"] .cmp-medias .a b, :root[data-theme="dark"] .cmp-filas b.a.gana, :root[data-theme="dark"] .cmp-frente .a b { color: #60a5fa; }
+
+/* Quiniela */
+.quiniela-ayuda { margin: 0; font-size: 13px; color: var(--text-2); line-height: 1.45; }
+.quiniela-fila { display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 14px; border-bottom: 1px solid var(--border); }
+.quiniela-fila:last-child { border-bottom: 0; }
+.quiniela-fila.ok { background: color-mix(in srgb, var(--win) 8%, transparent); }
+.quiniela-fila.mal { background: color-mix(in srgb, var(--red-card) 6%, transparent); }
+.quiniela-cuando { width: 44px; flex: none; display: flex; flex-direction: column; font-size: 12px; color: var(--text-3); }
+.quiniela-cuando b { font-size: 14px; color: var(--text); }
+.quiniela-equipos { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.quiniela-equipos > span { display: flex; align-items: center; gap: 6px; }
+.quiniela-equipos .team { font-size: 16px; overflow: hidden; text-overflow: ellipsis; }
+.quiniela-goles { margin-left: auto; font-family: var(--display); font-size: 18px; padding-left: 6px; }
+.quiniela-signos { display: flex; gap: 4px; flex: none; }
+.quiniela-signos button { width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); font-weight: 900; color: var(--text-2); }
+.quiniela-signos button.on { background: var(--text); color: var(--bg); border-color: var(--text); }
+.quiniela-signos button.real { box-shadow: inset 0 -3px 0 var(--win); }
+.quiniela-signos button:disabled:not(.on) { opacity: .45; }
+.quiniela-marca { width: 18px; flex: none; text-align: center; }
+.quiniela-marca .fa-circle-check { color: var(--win); }
+.quiniela-marca .fa-circle-xmark { color: var(--red-card); }
+.quiniela-marca .fa-lock { color: var(--text-3); font-size: 12px; }
+@media (max-width: 400px) { .quiniela-signos button { width: 30px; height: 32px; } .quiniela-cuando { width: 38px; } }
+
+/* Salón de la fama */
+.salon-campeones { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 12px; }
+.salon-campeon { display: flex; align-items: center; gap: 14px; padding: 14px 16px; text-align: left; border-left: 4px solid var(--eq); transition: transform .15s, box-shadow .2s; }
+.salon-campeon:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
+.salon-campeon .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.salon-campeon .team { font-size: 22px; }
+.salon-trofeo { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; background: var(--gold-soft); color: var(--gold); flex: none; }
+.salon-trofeo .ilu { width: 28px; height: 28px; }
+.salon-torneo { font-size: 12px; font-weight: 700; color: var(--text-3); text-transform: uppercase; letter-spacing: .06em; }
+.salon-sub { display: block; font-size: 12px; font-weight: 500; }
+.salon-record { align-items: flex-start; }
+.salon-record > i { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: var(--primary-soft); color: var(--primary); flex: none; }
+.salon-record .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.salon-record .lbl { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); }
+.salon-record .team { font-size: 16px; }
+.salon-record small { font-size: 12px; }
+.salon-sin-campeon { margin-top: 8px; display: flex; gap: 10px; align-items: center; justify-content: center; }
+.salon-sin-campeon .ilu { color: var(--gold); width: 24px; height: 24px; }
