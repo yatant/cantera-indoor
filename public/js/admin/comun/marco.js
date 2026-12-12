@@ -120,6 +120,8 @@ const PLANTILLA = /* html */ `
 
   <div v-else-if="ses.estado === 'login'" class="wrap">
     <div class="card login">
+      <!-- Tema a la vista (espejo de BotonTema en LoginScreen.kt) -->
+      <button type="button" class="icon-btn boton-tema en-tarjeta" @click="cambiarTema" :title="nombreTema(tema.v) + '. Cambiar tema'" :aria-label="nombreTema(tema.v) + '. Cambiar tema'"><i class="fa-solid" :class="iconoTema(tema.v)"></i></button>
       <ilustracion nombre="cancha"></ilustracion>
       <img src="/icons/logo.svg" alt="" width="56" height="56" class="login-logo">
       <h1>Panel Cantera</h1>
@@ -136,6 +138,7 @@ const PLANTILLA = /* html */ `
 
   <div v-else-if="ses.estado === 'sinAcceso'" class="wrap">
     <div class="card login" style="text-align:center">
+      <button type="button" class="icon-btn boton-tema en-tarjeta" @click="cambiarTema" :title="nombreTema(tema.v) + '. Cambiar tema'" :aria-label="nombreTema(tema.v) + '. Cambiar tema'"><i class="fa-solid" :class="iconoTema(tema.v)"></i></button>
       <ilustracion nombre="candado"></ilustracion>
       <h1>Sin acceso</h1>
       <p class="faint">{{ ses.usuario?.email }}</p>
@@ -170,6 +173,8 @@ const PLANTILLA = /* html */ `
             <button type="button" tabindex="-1"><i class="fa-solid fa-bars"></i><span>Más</span><i class="fa-solid fa-chevron-down flecha"></i></button>
           </nav>
         </div>
+        <!-- Tema a la vista: automático → oscuro → claro (espejo de BotonTema en Common.kt) -->
+        <button type="button" class="icon-btn boton-tema" @click="cambiarTema" :title="nombreTema(tema.v) + '. Cambiar tema'" :aria-label="nombreTema(tema.v) + '. Cambiar tema'"><i class="fa-solid" :class="iconoTema(tema.v)"></i></button>
         <a class="icon-btn" :href="urlPresentacion" target="_blank" rel="noopener" title="Presentación de la app" aria-label="Presentación de la app"><i class="fa-solid fa-person-chalkboard"></i></a>
         <!-- Menú de cuenta: avatar, nombre, correo, rol, tema y salir (espejo de AccountMenu en Common.kt) -->
         <div class="menu-cuenta theme" ref="menuCuentaEl">

@@ -1280,3 +1280,8 @@ button.enlace { background: none; border: 0; padding: 0; font: inherit; color: v
 .pasos-torneo .paso { display: inline-flex; align-items: center; gap: 5px; color: var(--text-3); }
 .pasos-torneo .paso.ok { color: var(--text); }
 .pasos-torneo .paso.ok i { color: var(--win); }
+
+/* Botón de tema a la vista (barra superior, inicio de sesión y «Sin acceso»; espejo de BotonTema en la app) */
+.boton-tema.en-tarjeta { position: absolute; top: 14px; right: 14px; z-index: 2; }
+.boton-tema i { transition: transform .35s var(--curva-rebote, ease); }
+.boton-tema:active i { transform: rotate(-30deg); }

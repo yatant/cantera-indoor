@@ -5,6 +5,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import com.blacklabs.cantera.admin.ui.components.BotonPrincipal
+import com.blacklabs.cantera.admin.ui.components.BotonTema
 import com.blacklabs.cantera.admin.ui.components.Dibujo
 import com.blacklabs.cantera.admin.ui.components.Ilustracion
 import com.blacklabs.cantera.admin.ui.theme.Amber500
@@ -106,6 +107,8 @@ fun LoginScreen(vm: LoginViewModel = viewModel()) {
                 BrandPanel(Modifier.weight(1f).fillMaxHeight())
                 Box(Modifier.weight(1f).fillMaxHeight().safeDrawingPadding(), contentAlignment = Alignment.Center) {
                     LoginForm(state, onSubmit = vm::entrar)
+                    // Tema a la vista (espejo de .boton-tema en el inicio de sesión del panel web)
+                    BotonTema(Modifier.align(Alignment.TopEnd).padding(8.dp))
                 }
             }
         } else {
@@ -117,6 +120,8 @@ fun LoginScreen(vm: LoginViewModel = viewModel()) {
                     LoginForm(state, onSubmit = vm::entrar)
                 }
             }
+            // Sobre el panel de marca (siempre oscuro): icono blanco
+            BotonTema(Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(8.dp), color = Color.White)
         }
     }
 }

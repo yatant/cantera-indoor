@@ -56,6 +56,7 @@ import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -369,12 +370,30 @@ val LocalUsuario = staticCompositionLocalOf<Usuario?> { null }
  * Botón de cuenta de las barras superiores: avatar con iniciales; el menú muestra nombre, correo y rol,
  * cambia el tema (automático → oscuro → claro) y cierra sesión. Espejo de .menu-cuenta en el panel web.
  */
+/**
+ * Botón de tema a la vista: automático → oscuro → claro. Va junto al avatar en las barras superiores
+ * y en la esquina de «Iniciar sesión» y «Sin acceso». Espejo de .boton-tema en el panel web (marco.js).
+ */
+@Composable
+fun BotonTema(modifier: Modifier = Modifier, color: Color = LocalContentColor.current) {
+    val contexto = LocalContext.current
+    val nombre = Visual.nombreTema(PreferenciaTema.tema)
+    IconButton(onClick = { PreferenciaTema.cambiar(contexto) }, modifier = modifier) {
+        Icon(
+            when (PreferenciaTema.tema) { "dark" -> Icons.Default.DarkMode; "light" -> Icons.Default.LightMode; else -> Icons.Default.Contrast },
+            contentDescription = "$nombre. Cambiar tema",
+            tint = color,
+        )
+    }
+}
+
 @Composable
 fun AccountMenu(onLogout: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     val usuario = LocalUsuario.current
     val nombre = usuario?.nombreVisible ?: Firebase.auth.currentUser?.email ?: "Administrador"
     val contexto = LocalContext.current
+    BotonTema()
     Box {
         IconButton(onClick = { open = true }) { Avatar(nombre, tamano = 32.dp, modifier = Modifier.semantics { contentDescription = "Cuenta" }) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {

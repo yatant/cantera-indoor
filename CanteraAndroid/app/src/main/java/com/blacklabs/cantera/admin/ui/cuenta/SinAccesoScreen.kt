@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import com.blacklabs.cantera.admin.ui.components.Dibujo
 import com.blacklabs.cantera.admin.ui.components.Ilustracion
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import com.blacklabs.cantera.admin.ui.components.BotonTema
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -26,7 +28,7 @@ import com.blacklabs.cantera.admin.ui.Sesion
 
 /** La cuenta existe pero no tiene rol o está desactivada. */
 @Composable
-fun SinAccesoScreen(sesion: Sesion.SinAcceso, onReintentar: () -> Unit, onLogout: () -> Unit) {
+fun SinAccesoScreen(sesion: Sesion.SinAcceso, onReintentar: () -> Unit, onLogout: () -> Unit) = Box(Modifier.fillMaxSize()) {
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().padding(32.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
@@ -45,4 +47,6 @@ fun SinAccesoScreen(sesion: Sesion.SinAcceso, onReintentar: () -> Unit, onLogout
         Button(onClick = onReintentar) { Text("Reintentar") }
         OutlinedButton(onClick = onLogout) { Text("Cerrar sesión") }
     }
+    // Tema a la vista (espejo de .boton-tema en «Sin acceso» del panel web)
+    BotonTema(Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(8.dp))
 }
