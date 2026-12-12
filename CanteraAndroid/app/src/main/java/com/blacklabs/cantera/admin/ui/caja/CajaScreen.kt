@@ -1,5 +1,7 @@
 package com.blacklabs.cantera.admin.ui.caja
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -483,7 +485,8 @@ internal fun CobrarDialog(
         onDismissRequest = { if (!cobrando) onDismiss() },
         title = { Text("Cobrar") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            // Desplazable: en teléfonos bajos (o con letra grande) los billetes no se aplastan, se llega a ellos
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 ControlSegmentado(MetodoPago.entries, metodo, { metodo = it }, { it.label })
                 // Lo que importa a la vista y en grande: total, lo recibido y el cambio (igual que .cobro-resumen del panel)
                 ResumenCobro(totalCent, if (efectivo) estado else null)

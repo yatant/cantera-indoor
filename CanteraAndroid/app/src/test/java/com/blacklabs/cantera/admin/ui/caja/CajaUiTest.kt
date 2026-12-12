@@ -83,8 +83,9 @@ class CajaUiTest {
     @Test
     fun `un billete sugerido llena el pago`() {
         abrirCobro(4_500)
-        compose.onNodeWithText(dinero(5_000)).performClick()
-        compose.onNodeWithText(dinero(500)).assertIsDisplayed() // cambio
+        // El diálogo se desplaza en pantallas bajas: se llega al billete y se regresa al cambio
+        compose.onNodeWithText(dinero(5_000)).performScrollTo().performClick()
+        compose.onNodeWithText(dinero(500)).performScrollTo().assertIsDisplayed() // cambio
         compose.onNodeWithText(botonCobrar).performClick()
         assertEquals(MetodoPago.Efectivo to 5_000L, cobro)
     }
