@@ -1,5 +1,13 @@
 package com.blacklabs.cantera.admin.data
 
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 import com.blacklabs.cantera.admin.domain.MezclarEquipos
 import com.blacklabs.cantera.admin.domain.RenombrarEquipos
 import com.blacklabs.cantera.admin.domain.RenombrarJugador
@@ -41,10 +49,27 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
      * Partidos, Cobros y los colores. Los inactivos (temporadas pasadas, que crecen sin fin) no se
      * descargan aquí: cada uno costaría una lectura en cada apertura de la app y se quedarían en
      * memoria. Se piden aparte con [torneosInactivos], igual que en la web.
+     *
+     * Una sola escucha compartida por toda la app (la barra, Torneos, Jornada, Cobros y Partidos):
+     * cambiar de pantalla no abre otra ni vuelve a convertir los torneos. Se cierra 5 s después de que
+     * ya nadie la usa. Un error llega a cada pantalla como antes (en su `.catch`).
      */
-    fun torneos(): Flow<List<Torneo>> = callbackFlow {
+    fun torneos(): Flow<List<Torneo>> = torneosCompartidos.map { it.getOrThrow() }
+
+    private val alcance = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    // replayExpirationMillis = 0: al cerrarse olvida lo último, así un error no se queda pegado
+    private val torneosCompartidos: SharedFlow<Result<List<Torneo>>> by lazy {
+        escucharTorneos()
+            .map { Result.success(it) }
+            .catch { emit(Result.failure(it)) }
+            .shareIn(alcance, SharingStarted.WhileSubscribed(5_000, 0), replay = 1)
+    }
+
+    private fun escucharTorneos(): Flow<List<Torneo>> = callbackFlow {
         val activos = listOf(TorneoStatus.Activo.value, TorneoStatus.Liguilla.value)
         val registration = torneosRef.whereIn("status", activos).addSnapshotListener { snap, error ->
+            MedidorLecturas.contar("liga", snap)
             if (error != null) {
                 close(error)
                 return@addSnapshotListener
@@ -280,6 +305,7 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
         // Con MetadataChanges.INCLUDE también llega el aviso de "ya vino del servidor" aunque los datos
         // sean iguales a la copia local (sin esto, delServidor podría no llegar nunca a true).
         val registration = resumenJugadoresRef.addSnapshotListener(MetadataChanges.INCLUDE) { snap, error ->
+            MedidorLecturas.contar("liga", snap)
             if (error != null) {
                 close(error)
                 return@addSnapshotListener
@@ -452,6 +478,7 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
 
     fun jornada(semanaId: String, cancha: Cancha): Flow<Map<String, PartidoSemana>> = callbackFlow {
         val registration = jornadaRef(semanaId, cancha).addSnapshotListener { snap, error ->
+            MedidorLecturas.contar("liga", snap)
             if (error != null) {
                 close(error)
                 return@addSnapshotListener

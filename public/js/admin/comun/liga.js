@@ -2,9 +2,10 @@
 // Mismo formato y mismas transacciones que CanteraRepository.kt de la app Android.
 import { db, bitacora, conId } from './firebase.js';
 import {
-    collection, doc, getDoc, getDocs, onSnapshot, query, where, runTransaction, writeBatch, setDoc,
-    deleteField, increment, FieldPath, arrayUnion,
+    collection, doc, query, where, runTransaction, writeBatch, setDoc, deleteField, increment, FieldPath, arrayUnion,
 } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
+// Lecturas medidas por módulo (?medir → lecturasPanel() en la consola)
+import { onSnapshot, getDoc, getDocs } from './lecturas.js';
 
 const torneosRef = collection(db, 'torneos');
 const jugadoresRef = collection(db, 'jugadores');

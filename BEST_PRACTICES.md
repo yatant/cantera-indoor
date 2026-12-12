@@ -34,6 +34,11 @@ Convenciones del proyecto y reglas para no romper datos, permisos ni costos. Si 
 - Prefiere `get()` a listeners en tiempo real salvo donde se necesita en vivo (marcador, TV, caja).
 - Limita consultas por fecha o estado (`where` + `limit`), nunca leas una colección completa que crece sin control (p. ej. `pos_ventas`).
 - La caché offline está activa en web y Android: úsala, no la desactives.
+- En la web pública abre las escuchas con `escuchas.escuchar(clave, () => onSnapshot(…))` (`public-index/escuchas.js`), no con `onSnapshot` suelto: evita duplicadas, se pausan con la pestaña oculta y cuentan lecturas (envuelve la respuesta con `contando('seccion', …)`). Mide con `?medir` antes y después de un cambio.
+- Un campo nuevo que sea mapa o lista grande y no se consulte va a `fieldOverrides` sin índices.
+- En el panel, importa `onSnapshot`, `getDoc` y `getDocs` de `admin/comun/lecturas.js` (no del CDN de Firebase) para que cuenten por módulo; en la app, toda escucha nueva llama primero a `MedidorLecturas.contar("<módulo>", snap)`. Mide (`?medir` / `adb logcat -s Lecturas`) antes y después de optimizar.
+- Un historial que crece (bitácora, movimientos) se pagina con cursor (`startAfter`), nunca subiendo el `limit` de una escucha: eso vuelve a leer todo. Usa `paginas.js` ↔ `Paginas.kt`.
+- Una escucha que usan varias pantallas de la app se comparte en el repositorio con `shareIn(…, WhileSubscribed(5_000))`, no se abre una por ViewModel.
 
 ---
 

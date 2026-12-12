@@ -1,8 +1,10 @@
 // Cuenta: mi perfil, usuarios y roles (`usuarios/{uid}`) y bitácora. Igual que CuentasRepository.kt de la app.
 import { app, db, auth, enEmulador, bitacora, conId } from '../comun/firebase.js';
 import {
-    collection, doc, onSnapshot, query, orderBy, limit, updateDoc, setDoc, writeBatch,
+    collection, doc, query, orderBy, limit, startAfter, updateDoc, setDoc, writeBatch,
 } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
+// Lecturas medidas por módulo (?medir → lecturasPanel() en la consola)
+import { onSnapshot, getDocs } from '../comun/lecturas.js';
 import { initializeApp, getApps } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js';
 import {
     getAuth, createUserWithEmailAndPassword, signOut, deleteUser, EmailAuthProvider,
@@ -94,6 +96,15 @@ export async function actualizarUsuario(u, antes, actor) {
 
 // ---------- Bitácora (solo admin) ----------
 
+/** Primera página de la bitácora, en vivo (las más recientes). Igual que CobrosRepository.bitacora. */
 export function escucharBitacora(n, cb, onError) {
     return onSnapshot(query(collection(db, 'bitacora'), orderBy('fecha', 'desc'), limit(n)), (snap) => cb(conId(snap)), onError);
+}
+
+/**
+ * Página anterior a [fecha] (una sola lectura por entrada, sin escucha: lo viejo no cambia).
+ * Igual que CobrosRepository.bitacoraAntes.
+ */
+export async function bitacoraAntes(fecha, n) {
+    return conId(await getDocs(query(collection(db, 'bitacora'), orderBy('fecha', 'desc'), startAfter(fecha), limit(n))));
 }

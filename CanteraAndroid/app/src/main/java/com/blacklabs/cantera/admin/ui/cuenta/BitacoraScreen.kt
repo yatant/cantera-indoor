@@ -42,6 +42,11 @@ import com.blacklabs.cantera.admin.data.CobrosRepository
 import com.blacklabs.cantera.admin.data.EntradaBitacora
 import com.blacklabs.cantera.admin.ui.components.EmptyState
 import com.blacklabs.cantera.admin.ui.components.LoadingBox
+import com.blacklabs.cantera.admin.domain.Paginas
+import com.blacklabs.cantera.admin.ui.components.ChipAccion
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
@@ -53,12 +58,39 @@ import com.blacklabs.cantera.admin.ui.components.BarraSuperior
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 
-/** Últimas 150 entradas de la bitácora, en vivo (solo admin; las reglas no dejan a nadie más leerla). */
-class BitacoraViewModel(repo: CobrosRepository = CobrosRepository.instance) : ViewModel() {
-    val entradas = repo.bitacora(150)
+/**
+ * Bitácora (solo admin; las reglas no dejan a nadie más leerla). La primera página llega en vivo;
+ * «Cargar más» pide solo la siguiente con cursor ([Paginas]). Igual que admin/cuenta/bitacora.js.
+ */
+class BitacoraViewModel(private val repo: CobrosRepository = CobrosRepository.instance) : ViewModel() {
+    private val vivas = repo.bitacora(Paginas.TAM_PAGINA.toLong())
         .map<List<EntradaBitacora>, List<EntradaBitacora>?> { it }
         .catch { emit(emptyList()) }
+    private val cargadas = MutableStateFlow<List<EntradaBitacora>>(emptyList())
+    private val masDisponibles = MutableStateFlow<Boolean?>(null)
+    val cargandoMas = MutableStateFlow(false)
+
+    val entradas = combine(vivas, cargadas) { v, c -> v?.let { Paginas.unir(it, c) { e -> e.id } } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Hay más si la última página (la en vivo, mientras no se pida otra) llegó llena. */
+    val hayMas = combine(vivas, masDisponibles) { v, m -> m ?: Paginas.hayMas(v?.size ?: 0) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    fun cargarMas() {
+        val actual = entradas.value ?: return
+        val ultima = actual.lastOrNull { it.fecha != null }?.fecha ?: return
+        if (cargandoMas.value) return
+        cargandoMas.value = true
+        viewModelScope.launch {
+            runCatching { repo.bitacoraAntes(ultima, Paginas.TAM_PAGINA.toLong()) }
+                .onSuccess { pagina ->
+                    cargadas.value = actual + pagina
+                    masDisponibles.value = Paginas.hayMas(pagina.size)
+                }
+            cargandoMas.value = false
+        }
+    }
 }
 
 private val formato = SimpleDateFormat("HH:mm", Locale.forLanguageTag("es-MX"))
@@ -69,6 +101,8 @@ private val formatoDia = SimpleDateFormat("yyyy-MM-dd", Locale.US)
 @Composable
 fun BitacoraDialog(onDismiss: () -> Unit, vm: BitacoraViewModel = viewModel()) {
     val entradas by vm.entradas.collectAsStateWithLifecycle()
+    val hayMas by vm.hayMas.collectAsStateWithLifecycle()
+    val cargandoMas by vm.cargandoMas.collectAsStateWithLifecycle()
     var filtro by remember { mutableStateOf<String?>(null) }
     var persona by remember { mutableStateOf<String?>(null) }
 
@@ -125,6 +159,13 @@ fun BitacoraDialog(onDismiss: () -> Unit, vm: BitacoraViewModel = viewModel()) {
                                 }
                                 items(del, key = { it.id }) { e -> Box(Modifier.animateItem()) { EntradaCard(e, onPersona = { persona = if (persona == e.nombre) null else e.nombre }) } }
                             }
+                        if (hayMas) item(key = "cargar-mas") {
+                            ChipAccion(
+                                onClick = vm::cargarMas,
+                                label = { Text(if (cargandoMas) "Cargando…" else "Cargar más") },
+                                modifier = Modifier.padding(top = 8.dp),
+                            )
+                        }
                     }
                 }
             }

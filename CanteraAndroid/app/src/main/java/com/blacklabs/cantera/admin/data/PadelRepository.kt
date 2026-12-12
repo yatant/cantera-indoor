@@ -31,6 +31,7 @@ class PadelRepository(private val db: FirebaseFirestore = Firebase.firestore) {
 
     fun config(): Flow<ConfigPadel> = callbackFlow {
         val reg = configRef.addSnapshotListener { snap, e ->
+            MedidorLecturas.contar("cobros", snap)
             if (e != null) { close(e); return@addSnapshotListener }
             trySend(Padel.config(snap?.takeIf { it.exists() }?.data))
         }
@@ -44,6 +45,7 @@ class PadelRepository(private val db: FirebaseFirestore = Firebase.firestore) {
     /** Apartados del mes ("2026-11"), en vivo. */
     fun apartados(mes: String): Flow<List<ApartadoPadel>> = callbackFlow {
         val reg = mesRef(mes).addSnapshotListener { snap, e ->
+            MedidorLecturas.contar("cobros", snap)
             if (e != null) { close(e); return@addSnapshotListener }
             trySend(Padel.apartados(snap?.takeIf { it.exists() }?.data))
         }

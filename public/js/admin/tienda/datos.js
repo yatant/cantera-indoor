@@ -2,9 +2,10 @@
 // Colecciones y formato en POS.md (raíz del repo).
 import { db, bitacora, conMotivo, conId } from '../comun/firebase.js';
 import {
-    collection, doc, getDoc, getDocs, onSnapshot, query, where, orderBy, limit, startAfter,
-    documentId, runTransaction, writeBatch, updateDoc, setDoc, increment, serverTimestamp, arrayUnion, arrayRemove,
+    collection, doc, query, where, orderBy, limit, startAfter, documentId, runTransaction, writeBatch, updateDoc, setDoc, increment, serverTimestamp, arrayUnion, arrayRemove,
 } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
+// Lecturas medidas por módulo (?medir → lecturasPanel() en la consola)
+import { onSnapshot, getDoc, getDocs } from '../comun/lecturas.js';
 import { conConfirmacion } from '../comun/conexion.js';
 import { deltasVenta, deltasCancelacion, esCortesia, METODO_CORTESIA } from './resumen.js';
 import { cortesiasDelTurno, detalleCortesia } from './cortesias-calc.js';
