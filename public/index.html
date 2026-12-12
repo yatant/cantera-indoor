@@ -252,6 +252,27 @@
         </div>
       </div>
 
+    <!-- ===== Hoy en La Cantera: los partidos de hoy (en vivo primero) y los últimos resultados ===== -->
+    <section v-if="seccion === 'partidos' && esEstaSemana && !busqueda && (franja.hoy.length || franja.recientes.length)" class="hoy-cantera" aria-labelledby="hoy-titulo">
+      <h2 id="hoy-titulo" class="hoy-titulo">{{ franja.hoy.length ? 'Hoy en La Cantera' : 'Resultados recientes' }}<span v-if="franja.hoy.length" class="hoy-cuenta">{{ franja.hoy.length }} {{ franja.hoy.length === 1 ? 'partido' : 'partidos' }}</span></h2>
+      <div class="hoy-carril">
+        <button v-for="p in (franja.hoy.length ? franja.hoy : franja.recientes)" :key="'h' + p.key" class="mini-partido" :class="'es-' + estadoPartido(p)" :style="{ '--tc': colorTorneo(p.torneoId) }" @click="abrirPartido(p)"
+                :aria-label="p.local + (marcador(p) ? ' ' + marcador(p)[0] + ' a ' + marcador(p)[1] + ' ' : ' contra ') + p.visitor + '. ' + (estadoPartido(p) === 'vivo' ? 'En vivo' : estadoPartido(p) === 'final' ? 'Final' : 'A las ' + p.hora)">
+          <span class="mp-estado">
+            <template v-if="estadoPartido(p) === 'vivo'"><span class="live-dot"></span> En vivo</template>
+            <template v-else-if="estadoPartido(p) === 'final'"><i class="fa-solid fa-flag-checkered" aria-hidden="true"></i> Final<template v-if="!franja.hoy.length"> · {{ p.dia.slice(0, 3) }}</template></template>
+            <template v-else><i class="fa-regular fa-clock" aria-hidden="true"></i> {{ p.hora }}</template>
+          </span>
+          <span v-for="(eq, i) in [p.local, p.visitor]" :key="i" class="mp-eq" :class="{ perdio: estadoPartido(p) === 'final' && ganadorPartido(p) && normalizar(ganadorPartido(p)) !== normalizar(eq) }">
+            <span class="escudo chico" :style="{ '--eq': colorEquipo(eq) }">{{ iniciales(eq) }}</span>
+            <span class="team truncate">{{ eq }}</span>
+            <b v-if="marcador(p)">{{ marcador(p)[i] }}</b>
+          </span>
+          <span class="mp-torneo truncate">{{ p.torneo }}</span>
+        </button>
+      </div>
+    </section>
+
     <!-- ===== Cuándo llegaron los datos (o «Cargando…» si se ve la copia guardada) ===== -->
     <p v-if="enLinea && (seccion === 'partidos' || seccion === 'torneos') && (actualizadoTexto || desdeCache)" class="frescura" :class="{ guardado: desdeCache }" role="status">
       <i class="fa-solid" :class="desdeCache ? 'fa-rotate fa-spin' : 'fa-circle-check'" aria-hidden="true"></i>
@@ -395,33 +416,30 @@
       </div>
 
       <div v-else class="matches entrada" @touchstart.passive="inicioToque" @touchend.passive="finToque">
-        <button v-for="(p, n) in partidosDelDia" :key="p.key" :style="{ '--tc': colorTorneo(p.torneoId), '--n': n }" class="card match" :class="{ 'is-live': estadoPartido(p) === 'vivo' }"
-                @click="abrirPartido(p)">
-          <div class="match-top">
-            <div class="match-time">
-              <i class="fa-regular fa-clock faint"></i> {{ p.hora }}
-              <span v-if="busqueda" class="when">· {{ p.dia }}</span>
-              <span v-else-if="faltaTexto(p)" class="falta">{{ faltaTexto(p) }}</span>
+        <template v-for="g in gruposDelDia" :key="g.id">
+          <h3 v-if="g.titulo" class="grupo-estado" :class="'g-' + g.id">
+            <span v-if="g.id === 'vivo'" class="live-dot"></span><i v-else class="fa-solid" :class="g.id === 'final' ? 'fa-flag-checkered' : 'fa-clock'" aria-hidden="true"></i>
+            {{ g.titulo }} <small>{{ g.partidos.length }}</small>
+          </h3>
+          <button v-for="(p, n) in g.partidos" :key="p.key" :style="{ '--tc': colorTorneo(p.torneoId), '--n': n }" class="card match" :class="['es-' + estadoPartido(p), { 'is-live': estadoPartido(p) === 'vivo' }]"
+                  @click="abrirPartido(p)">
+            <div class="match-top">
+              <!-- Estado con icono y palabra (no solo color): reloj + hora, punto + En vivo, bandera + Final -->
+              <span v-if="estadoPartido(p) === 'vivo'" class="badge-live"><span class="live-dot"></span> En vivo</span>
+              <span v-else-if="estadoPartido(p) === 'final'" class="status-final"><i class="fa-solid fa-flag-checkered" aria-hidden="true"></i> Final<template v-if="p.resultado?.ganadorShootouts"> · ganó {{ p.resultado.ganadorShootouts }} en {{ desempate(p.torneoId) }}</template><template v-else-if="p.resultado?.empateDesempate"> · empate tras {{ desempate(p.torneoId) }}</template></span>
+              <span v-else class="match-time"><i class="fa-regular fa-clock" aria-hidden="true"></i> {{ p.hora }}<span v-if="busqueda" class="when">· {{ p.dia }}</span><span v-else-if="faltaTexto(p)" class="falta">{{ faltaTexto(p) }}</span></span>
+              <span class="chip" :style="{ color: colorTorneo(p.torneoId) }"><span class="dot"></span><span class="truncate" style="max-width: 150px">{{ p.torneo }}</span></span>
             </div>
-            <span class="chip" :style="{ color: colorTorneo(p.torneoId) }"><span class="dot"></span><span class="truncate" style="max-width: 170px">{{ p.torneo }}</span></span>
-          </div>
-          <div class="match-teams">
-            <div v-for="(eq, i) in [p.local, p.visitor]" :key="i" class="row-team"
-                 :class="{ lost: estadoPartido(p) === 'final' && ganadorPartido(p) && normalizar(ganadorPartido(p)) !== normalizar(eq) }">
-              <div class="escudo" :style="{ '--eq': colorEquipo(eq) }">{{ iniciales(eq) }}</div>
-              <div class="team truncate">{{ eq }}<i v-if="estadoPartido(p) === 'final' && normalizar(ganadorPartido(p)) === normalizar(eq)" class="fa-solid fa-caret-left win-mark"></i></div>
-              <div class="goals">{{ marcador(p) ? marcador(p)[i] : '' }}</div>
+            <div class="match-teams">
+              <div v-for="(eq, i) in [p.local, p.visitor]" :key="i" class="row-team"
+                   :class="{ lost: estadoPartido(p) === 'final' && ganadorPartido(p) && normalizar(ganadorPartido(p)) !== normalizar(eq) }">
+                <div class="escudo" :style="{ '--eq': colorEquipo(eq) }">{{ iniciales(eq) }}</div>
+                <div class="team truncate">{{ eq }}<i v-if="estadoPartido(p) === 'final' && normalizar(ganadorPartido(p)) === normalizar(eq)" class="fa-solid fa-caret-left win-mark" aria-label="ganó"></i></div>
+                <div class="goals">{{ marcador(p) ? marcador(p)[i] : '' }}</div>
+              </div>
             </div>
-          </div>
-          <div class="match-top">
-            <span v-if="estadoPartido(p) === 'vivo'" class="badge-live"><span class="live-dot"></span> En vivo</span>
-            <span v-else-if="estadoPartido(p) === 'final'" class="status-final">
-              Final<template v-if="p.resultado?.ganadorShootouts"> · ganó {{ p.resultado.ganadorShootouts }} en {{ desempate(p.torneoId) }}</template><template v-else-if="p.resultado?.empateDesempate"> · empate tras {{ desempate(p.torneoId) }}</template>
-            </span>
-            <span v-else class="status-prog">Programado</span>
-            <i class="fa-solid fa-chevron-right faint"></i>
-          </div>
-        </button>
+          </button>
+        </template>
       </div>
     </section>
 

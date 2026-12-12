@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
     colorEquipo, PALETA_EQUIPOS, fechaDePartido, proximoPartido, partesCuenta, movimientoTabla, lugaresLiguilla, puntosRadar, podio,
+    agruparPorEstado, franjaPortada,
 } from '../public/js/public-index/portada.js';
 import { horariosRenta, mensajeRenta, horarioSemanal } from '../public/js/public-index/renta.js';
 import { fechasDeLaSemana } from '../public/js/public-index/utils.js';
@@ -98,4 +99,27 @@ test('mensaje de renta y horario de la semana', () => {
     assert.deepEqual(h[0], { dia: 'Lunes', abre: '15:00', cierra: '22:30' });
     assert.deepEqual(h[6], { dia: 'Domingo', abre: null, cierra: null });
     assert.equal(h.length, 7);
+});
+
+test('lista del día agrupada por estado, sin grupos vacíos', () => {
+    const lista = [{ k: 'a', e: 'final' }, { k: 'b', e: 'programado' }, { k: 'c', e: 'vivo' }, { k: 'd', e: 'programado' }];
+    const g = agruparPorEstado(lista, p => p.e);
+    assert.deepEqual(g.map(x => [x.id, x.titulo, x.partidos.map(p => p.k)]), [
+        ['vivo', 'En vivo', ['c']], ['programado', 'Por jugar', ['b', 'd']], ['final', 'Finalizados', ['a']],
+    ]);
+    assert.deepEqual(agruparPorEstado([], p => p.e), []);
+});
+
+test('franja de la portada: hoy (en vivo primero) y resultados recientes de días anteriores', () => {
+    const P = (dia, hora, finalizado = false, e = finalizado ? 'final' : 'programado') => ({ dia, hora, finalizado, e, key: dia + hora });
+    const partidos = [
+        P('Lunes', '20:00', true), P('Lunes', '21:00', true), P('Martes', '19:00', true), P('Martes', '18:00', true),
+        P('Miércoles', '18:00', true), P('Miércoles', '19:00', false, 'vivo'), P('Miércoles', '20:00'), P('Jueves', '18:00'),
+    ];
+    const f = franjaPortada(partidos, 'Miércoles', p => p.e);
+    assert.deepEqual(f.hoy.map(p => p.key), ['Miércoles19:00', 'Miércoles20:00', 'Miércoles18:00']);
+    assert.deepEqual(f.recientes.map(p => p.key), ['Martes19:00', 'Martes18:00', 'Lunes21:00']);
+    assert.deepEqual(franjaPortada([], 'Lunes', p => p.e), { hoy: [], recientes: [] });
+    // Domingo (sin partidos en DIAS): no hay de hoy y los recientes salen de toda la semana
+    assert.equal(franjaPortada(partidos, 'Domingo', p => p.e).recientes.length, 3);
 });

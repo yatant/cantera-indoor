@@ -13,7 +13,7 @@ import { partidosDelEquipo, icsPartidos, nombreArchivoIcs } from './public-index
 import { metaDeVista, aplicarMeta } from './public-index/seo.js';
 import { resultadosOrdenados, paginar, buscarResultado, partidoDeResultado, claveResultado } from './public-index/resultados-torneo.js';
 import { procesarEstadisticas, buscarResultadoPartido, cuadroLiguilla, golesDe, ganadorDe, historialJugador, mvpPorJugador } from './public-index/stats-engine.js';
-import { colorEquipo, proximoPartido, partesCuenta, movimientoTabla, lugaresLiguilla, puntosRadar, podio } from './public-index/portada.js';
+import { colorEquipo, proximoPartido, partesCuenta, movimientoTabla, lugaresLiguilla, puntosRadar, podio, agruparPorEstado, franjaPortada } from './public-index/portada.js';
 import { horariosRenta, mensajeRenta, horarioSemanal } from './public-index/renta.js';
 import { RUTA_CONTACTO, contactoDe, contactoVencido, enlaceWhatsApp, telefonoBonito } from './public-index/contacto.js';
 import { ESQUEMA } from './admin/comun/horarios.js';
@@ -533,6 +533,14 @@ createApp({
 
         const ganadorPartido = (p) => p.resultado ? ganadorDe(p.resultado) : null;
         const esHoy = (dia) => esEstaSemana.value && dia === diaDeHoy() && new Date().getDay() !== 0;
+        // Lista del día partida por estado (En vivo · Por jugar · Finalizados); con búsqueda va en una sola lista
+        const gruposDelDia = computed(() => state.busqueda.trim()
+            ? [{ id: 'busqueda', titulo: '', partidos: partidosDelDia.value }]
+            : agruparPorEstado(partidosDelDia.value, estadoPartido));
+        // Franja «Hoy en La Cantera» de la portada: sale de la jornada ya cargada (no lee nada)
+        const franja = computed(() => esEstaSemana.value && !state.cargandoJornada
+            ? franjaPortada(partidos.value, new Date().getDay() === 0 ? 'Domingo' : diaDeHoy(), estadoPartido)
+            : { hoy: [], recientes: [] });
         const fechaCorta = (dia) => fechas.value[dia]?.getDate();
         const mesDe = (dia) => fechas.value[dia]?.toLocaleDateString('es-MX', { month: 'short' }).replace('.', '');
 
@@ -1382,7 +1390,7 @@ createApp({
             whatsapp, MENSAJE_WHATSAPP, telefonoBonito,
             colorTorneo, torneosVisibles, statsPorTorneo,
             vivoActivo, esEnVivo,
-            partidosDelDia, cuentaPorDia, estadoPartido, marcador, ganadorPartido, esHoy, fechaCorta, mesDe,
+            partidosDelDia, gruposDelDia, franja, cuentaPorDia, estadoPartido, marcador, ganadorPartido, esHoy, fechaCorta, mesDe,
             partidoAbierto, abrirPartido, abrirJugador, abrirVivo, cerrarDetalle,
             jugadoresDelPartido, anotadores, plantilla, historialEntre, posicionEnTabla,
             torneoActual, statsActual, cuadroActual, resultadosTorneo, paginaResultados, irAPaginaResultados, abrirResultado, proximosDelTorneo,

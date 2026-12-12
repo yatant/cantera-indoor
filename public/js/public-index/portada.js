@@ -97,3 +97,39 @@ export function podio(goleadores) {
 /** Índice del día de hoy dentro de DIAS (domingo cuenta como -1: ya no queda nada de la semana pasada). */
 export const indiceHoy = (ahora) => new Date(ahora).getDay() - 1;
 export { DIAS };
+
+// ---------- Portada «Hoy en La Cantera» y lista agrupada por estado ----------
+
+/** Orden y nombre de los grupos de una lista de partidos. Estado: 'vivo' | 'programado' | 'final'. */
+export const GRUPOS_ESTADO = [
+    { id: 'vivo', titulo: 'En vivo' },
+    { id: 'programado', titulo: 'Por jugar' },
+    { id: 'final', titulo: 'Finalizados' },
+];
+
+/**
+ * Parte [lista] (ya ordenada por hora) en grupos por estado, en el orden de GRUPOS_ESTADO, sin grupos vacíos.
+ * [estadoDe](p) da el estado de cada partido. Cada grupo conserva el orden de la lista.
+ */
+export function agruparPorEstado(lista, estadoDe) {
+    return GRUPOS_ESTADO
+        .map(g => ({ ...g, partidos: (lista || []).filter(p => estadoDe(p) === g.id) }))
+        .filter(g => g.partidos.length);
+}
+
+/**
+ * Lo que muestra la franja de la portada: los partidos de [hoy] (nombre de DIAS) con en vivo primero, luego por
+ * hora y al final los terminados; y los últimos [cuantos] resultados de la semana que no son de hoy (más reciente
+ * primero). Solo usa lo que ya está cargado: no lee nada.
+ */
+export function franjaPortada(partidos, hoy, estadoDe, cuantos = 3) {
+    const peso = { vivo: 0, programado: 1, final: 2 };
+    const lista = partidos || [];
+    const deHoy = lista.filter(p => p.dia === hoy)
+        .sort((a, b) => peso[estadoDe(a)] - peso[estadoDe(b)] || a.hora.localeCompare(b.hora));
+    const iHoy = DIAS.indexOf(hoy);
+    const recientes = lista.filter(p => p.finalizado && p.dia !== hoy && (iHoy === -1 || DIAS.indexOf(p.dia) < iHoy))
+        .sort((a, b) => DIAS.indexOf(b.dia) - DIAS.indexOf(a.dia) || b.hora.localeCompare(a.hora))
+        .slice(0, cuantos);
+    return { hoy: deHoy, recientes };
+}

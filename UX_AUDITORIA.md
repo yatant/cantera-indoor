@@ -1,5 +1,32 @@
 # Auditoría de UX/UI · diciembre 2026
 
+> **Orden de trabajo (actualizado):** 1) web pública, 2) panel web, 3) app Android, 4) consistencia y pruebas. La sección 0 es la web pública; las secciones 1–3 (panel y app) ya están implementadas en esta rama.
+
+## 0. Web pública (prioridad máxima)
+
+Medido con `?medir` en la portada: **11 lecturas por carga** (jornada 1, torneos 9, jugadores 1). Ningún cambio de abajo agrega lecturas: todo sale de `state.jornada`, `state.torneos`, `resumen/salon` e `historial_jugadores` que ya se escuchan con `public-index/escuchas.js`.
+
+### Diagnóstico visual
+La identidad ya es fuerte: hero oscuro con líneas de cancha, Saira condensada en itálica, escudos de color por nombre, colores por torneo, cuenta regresiva, banner en vivo con «¡GOL!», Mi equipo, podio de goleadores, salón de la fama, imágenes para compartir. No hace falta reemplazarla: hace falta **ordenar lo importante y compactar** para teléfono.
+
+| Área | Problema | Prioridad |
+|---|---|---|
+| Portada | El hero ocupa toda la primera pantalla del teléfono (≈ 800 px con tres botones grandes); los **partidos de hoy** y los **resultados recientes** empiezan hasta el segundo o tercer desplazamiento. | **Alta** |
+| Portada | No hay un resumen de «hoy»: para ver qué se juega o cómo quedó hay que bajar a la lista de la semana y elegir el día. | **Alta** |
+| Tarjetas de partido | Cada tarjeta mide ≈ 270 px (hora arriba, dos filas de equipo y una tercera fila solo para el estado): en un día de 6 partidos son 4–5 pantallas. | **Alta** |
+| Tarjetas de partido | «Programado», «En vivo» y «Final» se distinguen sobre todo por el color de la pastilla al pie; en la lista no hay agrupación por estado. | **Alta** |
+| Tabla de posiciones | En 375 px la tabla con racha se sale del ancho (desplazamiento horizontal). La zona de liguilla se marca bien, pero la fase regular y la liguilla no tienen rótulo propio. | Media |
+| Jugadores / partido | Compartir usa el menú del sistema (bien en Android) pero en escritorio solo copia el enlace y no hay un **WhatsApp** directo con el texto del resultado o del jugador. | Media |
+| SEO | Títulos y Open Graph dinámicos ya existen (`seo.js`); los rastreadores de WhatsApp no ejecutan JS, así que la vista previa de un enlace profundo es la general. Mejorarla requeriría servidor (fuera de alcance: más costo). | Baja |
+| Estados | Carga (esqueletos), sin conexión y «actualizado hace…» ya existen y son claros. | — |
+
+### Propuesta (implementada en esta rama)
+1. **Portada «Hoy en La Cantera»** (alta): franja justo bajo el hero con los partidos de hoy de la cancha elegida (en vivo primero, luego por hora, luego finalizados) y, si hoy ya no hay o no hay partidos, los **resultados recientes** de la semana. Hero más compacto en teléfono (título y botones más chicos) para que la franja se vea sin desplazarse.
+2. **Tarjetas de partido** (alta): estado en la fila de arriba con icono **y** texto (reloj · Por jugar, punto pulsante · En vivo, bandera · Final), sin la tercera fila; marcador grande; lista del día **agrupada por estado** con encabezado y conteo.
+3. **Tablas** (media): rótulos «Fase regular» y «Liguilla»; en teléfono la racha se reduce a los últimos 3 para que la tabla quepa sin desplazamiento horizontal; puestos de clasificación con número en pastilla.
+4. **Compartir por WhatsApp** (media): botón directo en partido, jugador y equipo con un texto armado («TIGRES 3–2 LOBOS · Liga X») y el enlace; sin datos nuevos.
+5. **Móvil** (media): barra inferior con la sección elegida más clara y áreas táctiles de 48 px.
+
 Revisión del panel web (`public/admin/`), la app Android (`admin/ui/`) y la web pública, después de las tandas de «100 mejoras visuales». El sistema visual ya es sólido y está espejado: tokens en `cantera.css`/`admin.css` ↔ `ui/theme/`, controles en `Diseno.kt` ↔ `.seg`, `.chips`, `.pestanas`, identidad, acento por sección, esqueletos, `EmptyState`, `confirmar()` ↔ `ConfirmDialog`, deshacer, atajos. Por eso esta auditoría **no rehace nada**: busca lo que falta para el uso real (con una mano, con prisa, con lector de pantalla o con teclado) y lo agrega al sistema existente.
 
 ## 1. Diagnóstico visual
