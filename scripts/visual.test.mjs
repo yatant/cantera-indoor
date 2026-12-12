@@ -1,7 +1,7 @@
 // Espejo de VisualTest.kt (app): mismos casos.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { colorEquipo, iniciales, saludo, rolDe, siguienteTema, nombreTema, colorSeccion } from '../public/js/admin/comun/visual.js';
+import { colorEquipo, iniciales, saludo, rolDe, siguienteTema, nombreTema, colorSeccion, tonoPorcentaje, colorTono, tonoAccion, colorAccion } from '../public/js/admin/comun/visual.js';
 
 test('color de equipo: fijo, sin importar acentos, mayúsculas ni espacios', () => {
     assert.equal(colorEquipo('Tigres'), '#c026d3');
@@ -56,4 +56,23 @@ test('acento de cada sección', () => {
     assert.equal(colorSeccion('jugadores'), '#0284c7');
     assert.equal(colorSeccion('cuenta'), '#db2777');
     assert.equal(colorSeccion('otra'), '#737373');
+});
+
+test('tono de porcentaje (igual que la app)', () => {
+    assert.equal(tonoPorcentaje(0), 'bajo');
+    assert.equal(tonoPorcentaje(39.9), 'bajo');
+    assert.equal(tonoPorcentaje(40), 'medio');
+    assert.equal(tonoPorcentaje(75), 'alto');
+    assert.equal(tonoPorcentaje(null), 'bajo');
+    assert.equal(colorTono('alto'), '#16a34a');
+});
+
+test('tono de la bitácora (igual que la app)', () => {
+    assert.equal(tonoAccion('venta_cancelada'), 'quita');
+    assert.equal(tonoAccion('pago_escuela_quitado'), 'quita');
+    assert.equal(tonoAccion('torneo_eliminado'), 'quita');
+    assert.equal(tonoAccion('cortesia'), 'autoriza');
+    assert.equal(tonoAccion('inventario'), 'ajusta');
+    assert.equal(tonoAccion('usuario_modificado'), 'cambia');
+    assert.equal(colorAccion('autoriza'), '#7c3aed');
 });

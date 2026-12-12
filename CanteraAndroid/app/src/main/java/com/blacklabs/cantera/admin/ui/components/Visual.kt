@@ -72,6 +72,31 @@ object Visual {
         else -> GRIS
     }
 
+    /**
+     * Tono de una barra de porcentaje (ocupación, avance de la jornada): "bajo" (<40), "medio" (<75) o "alto".
+     * Espejo de tonoPorcentaje en comun/visual.js; el color sale de [colorTono] (ámbar, azul, verde).
+     */
+    fun tonoPorcentaje(pct: Number?): String {
+        val p = pct?.toDouble() ?: 0.0
+        return if (p < 40) "bajo" else if (p < 75) "medio" else "alto"
+    }
+    fun colorTono(tono: String): Long = when (tono) { "bajo" -> 0xd97706; "medio" -> 0x0284c7; "alto" -> 0x16a34a; else -> GRIS }
+
+    /**
+     * Tipo de entrada de la bitácora, para su color e icono: "quita" (cancelar, quitar, eliminar), "autoriza"
+     * (fuera de regla, cortesías), "ajusta" (inventario, recálculos, archivar) o "cambia". Espejo de tonoAccion.
+     */
+    fun tonoAccion(accion: String?): String {
+        val a = accion.orEmpty()
+        return when {
+            Regex("cancel|quitado|eliminado").containsMatchIn(a) -> "quita"
+            a in setOf("elegibilidad_forzada", "cortesia", "pin_cortesia") -> "autoriza"
+            a in setOf("inventario", "resumen_recalculado", "torneo_archivado") -> "ajusta"
+            else -> "cambia"
+        }
+    }
+    fun colorAccion(tono: String): Long = when (tono) { "quita" -> 0xdc2626; "autoriza" -> 0x7c3aed; "ajusta" -> 0xd97706; "cambia" -> 0x0284c7; else -> GRIS }
+
     /** Tema en 3 pasos: automático (null) → oscuro → claro → automático. Mismos valores que la web ('dark'/'light'). */
     fun siguienteTema(tema: String?): String? = when (tema) {
         "dark" -> "light"

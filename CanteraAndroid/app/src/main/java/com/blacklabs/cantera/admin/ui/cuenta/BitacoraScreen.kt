@@ -1,5 +1,8 @@
 package com.blacklabs.cantera.admin.ui.cuenta
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
+import com.blacklabs.cantera.admin.ui.components.Visual
 import androidx.compose.foundation.clickable
 import com.blacklabs.cantera.admin.domain.Interaccion
 import androidx.compose.foundation.horizontalScroll
@@ -133,8 +136,11 @@ fun BitacoraDialog(onDismiss: () -> Unit, vm: BitacoraViewModel = viewModel()) {
 private fun EntradaCard(e: EntradaBitacora, onPersona: () -> Unit = {}) {
     ElevatedCard(Modifier.widthIn(max = 720.dp).fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row {
-                Text(e.etiqueta, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // Punto y nombre en el color de su tipo (igual que la línea de tiempo del panel)
+                val tono = androidx.compose.ui.graphics.Color(0xFF000000 or Visual.colorAccion(Visual.tonoAccion(e.accion)))
+                Box(Modifier.padding(end = 8.dp).size(10.dp).background(tono, androidx.compose.foundation.shape.CircleShape))
+                Text(e.etiqueta, style = MaterialTheme.typography.titleSmall, color = tono, modifier = Modifier.weight(1f))
                 Text(e.fecha?.let { synchronized(formato) { formato.format(it) } } ?: "Subiendo…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Text(e.detalle, style = MaterialTheme.typography.bodyMedium)

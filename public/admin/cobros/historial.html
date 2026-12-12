@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
   <link rel="stylesheet" href="/css/cantera.css">
   <link rel="stylesheet" href="/css/admin.css">
+  <link rel="stylesheet" href="/css/admin-pantallas.css">
   <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
   <script src="/js/tema.js"></script>
 </head>
@@ -48,7 +49,7 @@
               <td><b>{{ deQuien(x) }}</b><div class="faint" style="font-size:12px">{{ x.tipo === 'renta' ? 'Renta ' + x.rentaFecha : x.torneoNombre }} · {{ x.registradoNombre }}</div>
                 <span v-if="x.estado !== 'ok'" class="chip" style="margin-top:4px">Cancelado</span></td>
               <td class="opc">{{ CONCEPTOS[x.concepto] }}</td>
-              <td class="opc">{{ METODOS_PAGO[x.metodo] || x.metodo }}</td>
+              <td class="opc metodo"><span>{{ METODOS_PAGO[x.metodo] || x.metodo }}</span></td>
               <td class="r total"><b>{{ dinero(x.montoCent) }}</b></td>
               <td class="r" style="white-space:nowrap"><button class="btn sm" @click="verRecibo(x)" title="Recibo"><i class="fa-solid fa-receipt"></i></button>
                 <button v-if="esAdmin() && x.estado === 'ok'" class="btn sm danger" style="margin-left:4px" title="Cancelar cobro" @click="abrirCancelar(x)"><i class="fa-solid fa-ban"></i></button></td>

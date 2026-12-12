@@ -82,6 +82,8 @@ La app y el panel comparten las mismas piezas visuales: escudo de color por equi
 
 Encima de eso, «Cien mejoras visuales» (bloque numerado al final de `public/css/admin.css`): un color de acento por sección (`colorSeccion` ↔ `Visual.colorSeccion`, con pruebas espejo), ilustraciones dibujadas en lugar de iconos (`admin/comun/ilustraciones.js` ↔ `ui/components/Ilustraciones.kt`: cancha, candado y trofeo), estados vacíos ilustrados, botón principal con degradado, pestañas y chips con rebote, barra con la sección en su color, avisos con icono y cuenta atrás, marcador con líneas de cancha y entradas suaves entre pantallas. En la app viven en `Movimiento.kt` (`LocalAcento`, `Modifier.rebote`), `Diseno.kt`, `Common.kt` e `Identidad.kt`.
 
+Otras cien, pantalla por pantalla, en `public/css/admin-pantallas.css` (Jornada, marcador, Torneos, Caja, Tienda, Cobros, Escuela, Cuenta e impresión: ticket con borde dentado, billetes de su color, recibo como talón, bitácora en línea de tiempo, barras de ocupación con tono). Los tonos con significado salen de `tonoPorcentaje` y `tonoAccion` (`comun/visual.js` ↔ `Visual`, con pruebas espejo).
+
 ### Web pública
 - Torneos activos: tabla, resultados, goleadores, plantillas, liguilla e historial.
 - Jornada de la semana y semanas anteriores; líderes de jugadores.

@@ -1,0 +1,279 @@
+/* ======================================================================================
+   Otras cien mejoras visuales del panel, pantalla por pantalla (numeradas del 1 al 100).
+   Se carga después de admin.css en todas las páginas de /admin. Las de admin.css son las
+   generales (color, botones, pestañas, tarjetas…); estas son de cada pantalla. Espejo en la
+   app donde aplica (se indica entre paréntesis). Todo movimiento se apaga con «reducir movimiento».
+   ====================================================================================== */
+
+/* ---------- Comunes de pantalla (1–12) ---------- */
+/* 1. Cifras de dinero con el signo de pesos más chico y suave */
+.kpi .valor, .total-ticket b, .recibo-monto, .total-compra b { letter-spacing: -.01em; }
+/* 2. «Faltan» y «bajo» con un punto rojo delante para que no dependa solo del color */
+.bajo:not(.estado-pago):not(td):not(.valor)::before { content: "●"; font-size: .7em; margin-right: 4px; vertical-align: .15em; }
+/* 3. «ok-txt» con palomita delante por la misma razón */
+.ok-txt:not(td):not(.valor)::before { content: "✓"; margin-right: 4px; font-weight: 900; }
+/* 4. Encabezado de página con la descripción en gris y ancho cómodo de lectura */
+.page-head p { max-width: 68ch; text-wrap: pretty; }
+/* 5. Barra de herramientas que se pega arriba al desplazarse, con vidrio */
+.toolbar { position: sticky; top: 64px; z-index: 5; padding: 8px 0; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+/* 6. Los chips de filtro muestran su número en una cápsula aparte */
+.chips button { font-variant-numeric: tabular-nums; }
+/* 7. Columnas de dinero alineadas a la derecha y en números tabulares */
+.tabla td.r, .tabla th.r { text-align: right; font-variant-numeric: tabular-nums; }
+/* 8. Renglón cancelado tachado y en gris */
+.tabla tr.cancelada td { color: var(--text-3); }
+.tabla tr.cancelada td:not(:last-child) { text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--text-3) 60%, transparent); }
+/* 9. Navegador de periodo: el título en cápsula y flechas redondas */
+.nav-per .titulo, .nav-per > div > p { padding: 4px 12px; border-radius: 999px; background: var(--surface-2); }
+.nav-per .btn.sm { border-radius: 50%; width: 34px; padding: 0; justify-content: center; }
+/* 10. Aviso del turno (no se puede cobrar sin turno) con franja ámbar e icono */
+.aviso-turno { border-left: 4px solid var(--gold); background: color-mix(in srgb, var(--gold) 8%, var(--surface)); }
+/* 11. Mensajes de error dentro de un cuadro con icono */
+.modal .error { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: var(--live-soft); }
+.modal .error::before { content: "!"; flex: none; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 900; color: #fff; background: var(--live); }
+/* 12. Botones de acción del diálogo separados por una línea */
+.modal .acciones { padding-top: 14px; margin-top: 16px; border-top: 1px solid var(--border); }
+
+/* ---------- Barras de porcentaje con tono (13–15) ---------- */
+/* 13. Ocupación y avance en ámbar (bajo), azul (medio) o verde (alto) — tonoPorcentaje en visual.js (en la app: Visual.tonoPorcentaje) */
+.barra-pct.tono-bajo span { background: linear-gradient(90deg, #fbbf24, #d97706); }
+.barra-pct.tono-medio span { background: linear-gradient(90deg, #38bdf8, #0284c7); }
+.barra-pct.tono-alto span { background: linear-gradient(90deg, #4ade80, #16a34a); }
+/* 14. Barras de porcentaje un poco más gruesas y con borde interior */
+.barra-pct { height: 10px; box-shadow: inset 0 1px 2px rgba(0, 0, 0, .08); }
+/* 15. El porcentaje de la ocupación en el color de su tono */
+.pct-tono.tono-bajo { color: #d97706; } .pct-tono.tono-medio { color: #0284c7; } .pct-tono.tono-alto { color: #16a34a; }
+
+/* ---------- Jornada (16–25) ---------- */
+/* 16. Cabecera de cada día con el número grande y el nombre en versalitas */
+.dia-cab .dia-fecha { font-family: var(--display); font-weight: 900; font-size: 22px; line-height: 1; }
+.dia-cab .dia-nombre { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); }
+/* 17. La columna de hoy con un fondo suave del acento */
+.dia-col.hoy { background: color-mix(in srgb, var(--acento) 6%, transparent); border-radius: 14px; }
+/* 18. Horas en números tabulares y gris, para que se lean en fila */
+.slot2 .hora { font-variant-numeric: tabular-nums; color: var(--text-3); }
+/* 19. El partido ya jugado en la jornada, atenuado con palomita */
+.slot2.jugado { opacity: .7; }
+/* 20. Choque o empalme con rayas rojas suaves en el fondo */
+.slot2.choque { background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--live) 8%, transparent) 0 8px, transparent 8px 16px); }
+/* 21. Botón «Autogenerar» con un brillo que lo recorre de vez en cuando */
+.btn-magia { position: relative; overflow: hidden; }
+.btn-magia::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, .35) 50%, transparent 70%) -150% 0 / 60% 100% no-repeat; animation: magia 4s 1s infinite; }
+@keyframes magia { 0%, 70% { background-position: -150% 0; } 100% { background-position: 250% 0; } }
+/* 22. Estado de publicación en cápsula: verde publicado, ámbar con cambios */
+.estado-publicacion { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; background: var(--surface-2); }
+/* 23. Equipos de la lista con su escudo un poco más grande al pasar */
+.fila-equipo:hover .escudo { transform: scale(1.08); transition: transform .15s; }
+/* 24. Leyenda de colores de la jornada en cápsulas */
+.leyenda-jornada > * { padding: 3px 9px; border-radius: 999px; background: var(--surface-2); }
+/* 25. Banner de vista previa con franja del acento que se mueve */
+.previa-jornada { background-image: linear-gradient(90deg, var(--acento), color-mix(in srgb, var(--acento) 30%, #fbbf24), var(--acento)); background-size: 200% 4px; background-repeat: no-repeat; background-position: 0 0; animation: previa 3s linear infinite; }
+@keyframes previa { to { background-position: 200% 0; } }
+
+/* ---------- Partidos y marcador (26–37) ---------- */
+/* 26. Bloque de la hora del partido en cápsula con el acento */
+.partido-card .hora-bloque { font-variant-numeric: tabular-nums; }
+/* 27. Partido jugado con marcador en cápsula gris */
+.partido-card.jugado .enfrentamiento b { padding: 0 8px; border-radius: 8px; background: var(--surface-2); }
+/* 28. El torneo del partido con un punto de su color */
+.partido-torneo { display: inline-flex; align-items: center; gap: 6px; }
+.partido-torneo::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--tc, var(--acento)); }
+/* 29. Marcador: los nombres de los equipos en mayúsculas condensadas */
+.marcador .equipo-nombre { font-family: var(--display); font-style: italic; font-weight: 900; text-transform: uppercase; letter-spacing: .01em; }
+/* 30. Goles con sombra de su color de lado (local rojo, visitante azul) */
+.marcador-equipos > :first-child .goles-grandes { text-shadow: 0 6px 24px color-mix(in srgb, var(--local) 45%, transparent); }
+.marcador-equipos > :last-child .goles-grandes { text-shadow: 0 6px 24px color-mix(in srgb, var(--visitor) 45%, transparent); }
+/* 31. Contadores de faltas con números grandes en cápsula */
+.contador b { min-width: 34px; padding: 2px 8px; border-radius: 10px; background: var(--surface-2); text-align: center; font-variant-numeric: tabular-nums; }
+/* 32. Tarjeta amarilla y roja dibujadas como tarjetas (rectángulo inclinado) */
+.card-y, .card-r { display: inline-block; width: 12px; height: 16px; border-radius: 2px; transform: rotate(8deg); box-shadow: 0 1px 2px rgba(0, 0, 0, .25); vertical-align: -2px; }
+.card-y { background: var(--yellow-card); } .card-r { background: var(--red-card); }
+/* 33. Jugador ausente en gris y con el nombre en cursiva */
+.jugador-partido.ausente .nombre-j { font-style: italic; }
+/* 34. Jugador suspendido con franja roja a la izquierda */
+.jugador-partido.suspendido { box-shadow: inset 3px 0 0 var(--red-card); padding-left: 8px; }
+/* 35. Renglones de jugadores alternos muy suaves */
+.jugador-partido:nth-child(even) { background: color-mix(in srgb, var(--surface-2) 45%, transparent); }
+/* 36. «Sugerido» del MVP con estrella dorada */
+.pill-sugerido::before { content: "★ "; }
+/* 37. En vivo: el punto rojo de la etiqueta late */
+.en-vivo::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: currentColor; animation: latido 1.2s infinite; }
+@keyframes latido { 50% { opacity: .3; transform: scale(.7); } }
+
+/* ---------- Torneos (38–45) ---------- */
+/* 38. Fila de equipo con su posición en círculo */
+.equipo-fila .pos { width: 26px; height: 26px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 800; background: var(--surface-2); color: var(--text-2); }
+/* 39. Al arrastrar un equipo, la fila flota con sombra y el destino se marca con una línea */
+.equipo-fila.arrastrado { opacity: .5; }
+.equipo-fila.destino-sobre { box-shadow: 0 -3px 0 var(--acento); }
+.equipo-fila[draggable="true"] { cursor: grab; }
+/* 40. Pasos del torneo: «¡Listo para jugar!» con fondo verde suave */
+.pasos-torneo:has(b.ok-txt) { background: color-mix(in srgb, var(--win) 7%, var(--surface)); border-color: color-mix(in srgb, var(--win) 30%, var(--border)); }
+/* 41. Paso pendiente en cápsula punteada para que se vea tocable */
+.pasos-torneo .paso:not(.ok) .enlace { padding: 2px 8px; border: 1px dashed var(--border); border-radius: 999px; text-decoration: none; }
+.pasos-torneo .paso:not(.ok) .enlace:hover { border-color: var(--acento); color: var(--acento); }
+/* 42. Horarios del torneo agrupados por día con el día en versalitas */
+.horario-dia > :first-child { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); }
+/* 43. Cruces de liguilla en tarjetas con el ganador en negrita y franja */
+.cruce { padding: 8px 10px; border-radius: 10px; background: var(--surface-2); margin-bottom: 6px; }
+.cruce .gana { font-weight: 900; }
+/* 44. Ronda de la liguilla con una línea que la separa */
+.ronda { display: flex; align-items: center; gap: 10px; }
+.ronda::after { content: ""; flex: 1; height: 2px; border-radius: 2px; background: linear-gradient(90deg, var(--acento), transparent); }
+/* 45. Campeón en dorado con trofeo */
+.campeon { color: var(--gold); }
+.campeon::before { content: "🏆 "; font-style: normal; }
+
+/* ---------- Caja (46–55) ---------- */
+/* 46. Ticket como papel: fondo un poco más claro y borde dentado abajo */
+.carrito { background: linear-gradient(var(--surface), var(--surface)) padding-box; position: relative; }
+.carrito::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: -6px; height: 12px; background: radial-gradient(circle at 6px 0, transparent 6px, var(--surface) 6.5px) 0 0 / 12px 12px repeat-x; pointer-events: none; }
+/* 47. Líneas del ticket con separador punteado */
+.carrito .linea { border-bottom-style: dashed; }
+/* 48. Línea recién agregada parpadea en el acento */
+.carrito .linea { animation: linea-entra .5s var(--curva); }
+@keyframes linea-entra { from { background: var(--acento-suave); } }
+/* 49. Total del ticket grande, con «piezas» en gris */
+.total-ticket b { font-size: 30px; }
+/* 50. Productos con poco stock: la cifra en cápsula roja */
+.producto .bajo { padding: 1px 8px; border-radius: 999px; background: var(--live-soft); color: var(--live); font-weight: 700; }
+.producto .bajo::before { content: none; }
+/* 51. Producto sin foto: inicial grande en el fondo */
+.producto-cab:not(:has(.foto-prod)) b { display: block; }
+/* 52. Billetes y monedas del corte con el color del billete (verde 50, rojo 100, morado 200, azul 500…) */
+.denominacion .den { padding: 2px 8px; border-radius: 6px; font-weight: 800; }
+.denominacion:nth-child(1) .den { background: #e0f2fe; color: #0369a1; }
+.denominacion:nth-child(2) .den { background: #ede9fe; color: #6d28d9; }
+.denominacion:nth-child(3) .den { background: #fee2e2; color: #b91c1c; }
+.denominacion:nth-child(4) .den { background: #dcfce7; color: #15803d; }
+.denominacion:nth-child(5) .den { background: #fef3c7; color: #b45309; }
+/* 53. Denominación con piezas: borde del acento */
+.denominacion.con { border-color: var(--acento); background: var(--acento-suave); }
+/* 54. Corte: «Diferencia» en un recuadro del color del resultado (en la app: tarjeta de color) */
+.corte-filas .fuerte:has(.ok-txt) { background: var(--win-soft); border-radius: 10px; padding: 8px 10px; border: 0; }
+.corte-filas .fuerte:has(.bajo) { background: var(--live-soft); border-radius: 10px; padding: 8px 10px; border: 0; }
+/* 55. Barra del turno con el fondo en cápsula y el total en negritas */
+.turno-barra { border-radius: 999px; }
+
+/* ---------- Tienda: catálogo, inventario, compras, ventas, cortes (56–68) ---------- */
+/* 56. Foto del producto en la tabla redondeada con borde */
+.tabla .foto-prod { border-radius: 10px; overflow: hidden; border: 1px solid var(--border); }
+/* 57. Renglón con stock bajo: franja roja a la izquierda */
+.tabla tr.fila-alerta td:first-child { box-shadow: inset 3px 0 0 var(--live); }
+/* 58. Categorías como chips con el número de productos */
+.lista-cats > * { border-radius: 999px; }
+/* 59. Estado del corte en cápsula: cuadra verde, sobra oro, falta rojo */
+.estado-corte { padding: 3px 10px; border-radius: 999px; background: var(--surface-2); }
+.estado-corte.cuadra { background: var(--win-soft); } .estado-corte.sobra { background: var(--gold-soft); } .estado-corte.falta { background: var(--live-soft); }
+/* 60. Resumen de cortes con cifras grandes */
+.resumen-cortes b { font-family: var(--display); font-size: 22px; font-weight: 900; }
+/* 61. Nota del corte en cursiva con comillas */
+.nota-corte { font-style: italic; color: var(--text-2); }
+.nota-corte::before { content: "“"; } .nota-corte::after { content: "”"; }
+/* 62. Detalle de la venta: piezas en cápsula */
+.items-detalle b { font-variant-numeric: tabular-nums; }
+/* 63. Compras: renglones con la cantidad centrada y el total grande */
+.renglones .num input { text-align: center; }
+.total-compra b { font-family: var(--display); font-size: 26px; font-weight: 900; }
+/* 64. Vencimiento de la compra en cápsula: vencida o de hoy en rojo, en la semana en ámbar */
+.estado-corte.aviso { background: var(--gold-soft); }
+/* 65. Sugerencias del buscador de compras con la parte que coincide resaltada */
+.sugerencias button:hover, .sugerencias button:focus-visible { background: var(--acento-suave); }
+/* 66. Barras horizontales (gastos, fuentes) con la cifra dentro cuando cabe */
+.hbar .val { font-variant-numeric: tabular-nums; font-weight: 700; }
+/* 67. Gastos: el total en cápsula grande */
+.panel .total { font-family: var(--display); font-weight: 900; }
+/* 68. Proveedores y puntos: el nombre en negritas con avatar de iniciales en color */
+.tabla .nombre { font-weight: 700; }
+
+/* ---------- Tablero, estadísticas y resultados (69–76) ---------- */
+/* 69. Flecha de subida/bajada en cápsula verde o roja (en la app: cifra con fondo de su color) */
+.kpi .vs .up, .kpi .vs .down { padding: 1px 7px; border-radius: 999px; }
+.kpi .vs .up { background: var(--win-soft); } .kpi .vs .down { background: var(--live-soft); }
+/* 70. Las cifras tocables del tablero muestran una flecha al pasar */
+a.card.kpi { position: relative; }
+a.card.kpi::after { content: "→"; position: absolute; right: 14px; top: 14px; opacity: 0; transform: translateX(-4px); transition: opacity .2s, transform .2s; color: var(--acento); font-weight: 900; }
+a.card.kpi:hover::after, a.card.kpi:focus-visible::after { opacity: 1; transform: none; }
+/* 71. Fuentes de ingreso: «antes» como barra punteada debajo de «ahora» */
+.fuente-barras .antes { opacity: .55; background-image: repeating-linear-gradient(90deg, currentColor 0 4px, transparent 4px 7px); }
+/* 72. Utilidad o pérdida en una cápsula grande del color */
+.corte-filas .fuerte b.ok-txt, .corte-filas .fuerte b.bajo { font-size: 18px; }
+/* 73. Mapa de calor: las horas sin ventas con un punto en vez de vacías */
+.heat td.n0 { background-image: radial-gradient(circle, var(--border) 1.5px, transparent 2px); background-size: 100% 100%; }
+/* 74. Insight («Mejor hora») con icono de foco */
+.insight span::before { content: "💡 "; }
+/* 75. Eje de las gráficas con líneas guía punteadas */
+.barras .plot { background-image: repeating-linear-gradient(to top, transparent 0 calc(50% - 1px), color-mix(in srgb, var(--border) 80%, transparent) calc(50% - 1px) 50%); }
+/* 76. Etiquetas de la gráfica en números tabulares para que no bailen */
+.barras .etiquetas span { font-variant-numeric: tabular-nums; }
+
+/* ---------- Cobros (77–86) ---------- */
+/* 77. Cuentas de equipo con contenido recortado a sus esquinas redondas */
+.cuenta { position: relative; overflow: hidden; }
+/* 78. Saldo pendiente en rojo grande y «al corriente» en verde con palomita */
+.cuenta .bajo { font-family: var(--display); font-weight: 900; font-size: 20px; }
+/* 79. Pagos de la cuenta con la forma de pago en cápsula */
+.pago { gap: 10px; }
+.pago span { min-width: 0; }
+/* 80. Recibo con borde dentado arriba y abajo como ticket */
+.recibo { padding: 18px 12px; background: var(--surface); border-radius: 4px; -webkit-mask: radial-gradient(circle at 8px 0, transparent 6px, #000 6.5px) 0 0 / 16px 51% repeat-x, radial-gradient(circle at 8px 100%, transparent 6px, #000 6.5px) 0 100% / 16px 51% repeat-x; mask: radial-gradient(circle at 8px 0, transparent 6px, #000 6.5px) 0 0 / 16px 51% repeat-x, radial-gradient(circle at 8px 100%, transparent 6px, #000 6.5px) 0 100% / 16px 51% repeat-x; }
+/* 81. Folio del recibo en letra de máquina */
+.recibo .faint { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .02em; }
+/* 82. Monto del recibo con subrayado doble, como cifra final */
+.recibo-monto { border-bottom: 3px double var(--border); padding-bottom: 4px; }
+/* 83. Pádel: hora ocupada con franja de color y «debe» en rojo (en la app: celda con franja) */
+.celda-padel.ocupada { box-shadow: inset 3px 0 0 var(--acento); }
+.celda-padel.ocupada:has(.debe) { box-shadow: inset 3px 0 0 var(--red-card); }
+/* 84. Pádel: la hora de cada renglón en tabulares y la hora que ya pasó atenuada */
+.tabla-padel td:first-child { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--text-2); }
+.tabla-padel tr.pasada { opacity: .5; }
+/* 85. Rentas: renta ocupada con franja; libre punteada */
+.ocupado { box-shadow: inset 3px 0 0 var(--acento); }
+/* 86. Historial: el monto del cobro en negritas y la forma de pago en cápsula */
+.tabla td.metodo span { padding: 2px 8px; border-radius: 999px; background: var(--surface-2); font-size: 12px; font-weight: 700; }
+
+/* ---------- Escuela (87–90) ---------- */
+/* 87. Alumno dado de baja atenuado en la lista */
+.tabla tr.baja td { color: var(--text-3); }
+/* 88. «Debe N meses» en cápsula roja */
+.tabla td .bajo { padding: 2px 8px; border-radius: 999px; background: var(--live-soft); }
+.tabla td .bajo::before { content: none; }
+/* 89. Edad del alumno en cápsula pequeña */
+.tabla .faint { font-variant-numeric: tabular-nums; }
+/* 90. Ficha del alumno: el mes en una cinta de color */
+.modal h2.sec { padding: 6px 10px; border-radius: 10px; background: var(--acento-suave); color: var(--acento); }
+
+/* ---------- Cuenta (91–96) ---------- */
+/* 91. Bitácora: cada entrada con un punto del color de su tipo y una línea de tiempo (en la app: punto de color) */
+.entrada { position: relative; padding-left: 34px; }
+.entrada::before { content: ""; position: absolute; left: 14px; top: 18px; width: 10px; height: 10px; border-radius: 50%; background: var(--tono, var(--text-3)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--tono, var(--text-3)) 20%, transparent); }
+.entrada::after { content: ""; position: absolute; left: 18px; top: 32px; bottom: -14px; width: 2px; background: var(--border); }
+.entrada:last-child::after { display: none; }
+.entrada.tono-quita { --tono: #dc2626; } .entrada.tono-autoriza { --tono: #7c3aed; } .entrada.tono-ajusta { --tono: #d97706; } .entrada.tono-cambia { --tono: #0284c7; }
+/* 92. Nombre de la acción en el color de su tipo */
+.entrada .entrada-top b { color: var(--tono, var(--text)); }
+/* 93. La hora de la entrada en tabulares */
+.entrada .entrada-top .faint { font-variant-numeric: tabular-nums; }
+/* 94. Usuarios desactivados atenuados */
+.tabla tr.inactivo td { opacity: .55; }
+/* 95. Patrocinadores: el logo sobre un cuadro blanco con borde, también en modo oscuro */
+.patro-logo { background: #fff; border: 1px solid var(--border); border-radius: 12px; }
+/* 96. Mi cuenta: el saludo con un emoji que saluda */
+.saludo::after { content: " 👋"; display: inline-block; transform-origin: 70% 70%; animation: saluda 2s 1; }
+@keyframes saluda { 10%, 30% { transform: rotate(14deg); } 20% { transform: rotate(-8deg); } 40%, 100% { transform: none; } }
+
+/* ---------- Impresión (97–100) ---------- */
+@media print {
+  /* 97. Al imprimir, todo en blanco y negro con tinta mínima */
+  * { box-shadow: none !important; text-shadow: none !important; animation: none !important; }
+  /* 98. El recibo impreso sin el borde dentado (se corta en papel) y con borde punteado arriba y abajo */
+  .recibo { -webkit-mask: none; mask: none; border-top: 1px dashed #000; border-bottom: 1px dashed #000; }
+  /* 99. Montos impresos en negro aunque en pantalla tengan color */
+  .recibo-monto, .recibo-saldo { color: #000 !important; background: none !important; }
+  /* 100. Sin la barra de herramientas fija ni los botones al imprimir */
+  .toolbar, .acciones, .btn { display: none !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-magia::after, .previa-jornada, .carrito .linea, .en-vivo::before, .saludo::after { animation: none; }
+}

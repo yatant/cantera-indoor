@@ -259,7 +259,11 @@ private fun CifraContenido(titulo: String, valor: String, detalle: String, color
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(titulo, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(valor, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Black), color = colorValor ?: MaterialTheme.colorScheme.onSurface)
-            Text(detalle, style = MaterialTheme.typography.bodySmall, color = colorDetalle ?: MaterialTheme.colorScheme.onSurfaceVariant)
+            // Subida o bajada sobre un fondo de su color (igual que .kpi .vs .up/.down del panel)
+            Text(
+                detalle, style = MaterialTheme.typography.bodySmall, color = colorDetalle ?: MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = if (colorDetalle != null) Modifier.background(colorDetalle.copy(alpha = 0.12f), RoundedCornerShape(8.dp)).padding(horizontal = 6.dp, vertical = 2.dp) else Modifier,
+            )
         }
     }
 }

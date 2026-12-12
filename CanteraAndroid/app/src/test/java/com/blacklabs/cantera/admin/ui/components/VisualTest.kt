@@ -64,4 +64,25 @@ class VisualTest {
             assert(Visual.colorSeccion(it.name.lowercase()) != Visual.GRIS) { "${it.name} sin acento" }
         }
     }
+
+    @Test
+    fun tonoDePorcentaje() {
+        assertEquals("bajo", Visual.tonoPorcentaje(0))
+        assertEquals("bajo", Visual.tonoPorcentaje(39.9))
+        assertEquals("medio", Visual.tonoPorcentaje(40))
+        assertEquals("alto", Visual.tonoPorcentaje(75))
+        assertEquals("bajo", Visual.tonoPorcentaje(null))
+        assertEquals(0x16a34aL, Visual.colorTono("alto"))
+    }
+
+    @Test
+    fun tonoDeLaBitacora() {
+        assertEquals("quita", Visual.tonoAccion("venta_cancelada"))
+        assertEquals("quita", Visual.tonoAccion("pago_escuela_quitado"))
+        assertEquals("quita", Visual.tonoAccion("torneo_eliminado"))
+        assertEquals("autoriza", Visual.tonoAccion("cortesia"))
+        assertEquals("ajusta", Visual.tonoAccion("inventario"))
+        assertEquals("cambia", Visual.tonoAccion("usuario_modificado"))
+        assertEquals(0x7c3aedL, Visual.colorAccion("autoriza"))
+    }
 }

@@ -1,5 +1,6 @@
 package com.blacklabs.cantera.admin.ui.caja
 
+import androidx.compose.foundation.background
 import com.blacklabs.cantera.admin.ui.components.ConfirmDialog
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -200,6 +201,7 @@ internal fun CorteDialog(
                             dif > 0 -> Amber500
                             else -> MaterialTheme.colorScheme.error
                         }
+                        // En una tarjeta del color del resultado (igual que la fila «Diferencia» del panel)
                         Text(
                             when {
                                 dif == 0L -> "La caja cuadra"
@@ -209,7 +211,9 @@ internal fun CorteDialog(
                             style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black),
                             color = color,
                             textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth()
+                                .background(color.copy(alpha = 0.12f), androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+                                .padding(vertical = 10.dp),
                         )
                         Fila("Fondo inicial", dinero(corte.fondoCent))
                         Fila("+ Ventas en efectivo", dinero(corte.efectivoCent))

@@ -1,5 +1,6 @@
 package com.blacklabs.cantera.admin.ui.jornada
 
+import com.blacklabs.cantera.admin.ui.components.Visual
 import androidx.compose.material3.TextButton
 import com.blacklabs.cantera.admin.ui.components.avisarConDeshacer
 import androidx.compose.ui.graphics.compositeOver
@@ -493,6 +494,8 @@ private fun ResumenSemana(
             }
             LinearProgressIndicator(
                 progress = { if (total == 0) 0f else ocupados / total.toFloat() },
+                // Tono ámbar / azul / verde según el avance (igual que el panel)
+                color = Color(0xFF000000 or Visual.colorTono(Visual.tonoPorcentaje(if (total == 0) 0 else ocupados * 100 / total))),
                 strokeCap = StrokeCap.Round,
                 gapSize = 0.dp,
                 drawStopIndicator = {},
@@ -781,7 +784,7 @@ private fun BarraResumenPlegable(ocupados: Int, total: Int, avisos: Int, abierto
             LinearProgressIndicator(
                 progress = { if (total == 0) 0f else ocupados / total.toFloat() },
                 modifier = Modifier.width(48.dp).height(5.dp).clip(CircleShape),
-                color = acento,
+                color = Color(0xFF000000 or Visual.colorTono(Visual.tonoPorcentaje(if (total == 0) 0 else ocupados * 100 / total))),
                 trackColor = c.surfaceContainerHighest,
                 drawStopIndicator = {},
             )

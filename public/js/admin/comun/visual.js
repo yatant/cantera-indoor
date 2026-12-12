@@ -62,6 +62,9 @@ export const iconoTema = (tema) => tema === 'dark' ? 'fa-moon' : tema === 'light
  *  <resaltado :texto="nombre" :busqueda="q"></resaltado>                 → TextoResaltado() en Gestos.kt
  */
 export function registrarVisuales(app) {
+    // Tonos para las plantillas (barras de porcentaje y bitácora), sin importarlos en cada página
+    app.config.globalProperties.tonoPorcentaje = tonoPorcentaje;
+    app.config.globalProperties.tonoAccion = tonoAccion;
     app.component('escudo-equipo', {
         props: { nombre: String, tam: String },
         template: `<span class="escudo" :class="tam" :style="{ '--eq': colorEquipo(nombre) }" aria-hidden="true">{{ nombre ? iniciales(nombre) : '?' }}</span>`,
@@ -84,3 +87,23 @@ export function registrarVisuales(app) {
         computed: { tramos() { return tramosCoincidencia(this.texto, this.busqueda); } },
     });
 }
+
+/**
+ * Tono de una barra de porcentaje (ocupación, avance de la jornada): 'bajo' (<40), 'medio' (<75) o 'alto'.
+ * Espejo de Visual.tonoPorcentaje en la app; el color sale de colorTono (ámbar, azul, verde).
+ */
+export const tonoPorcentaje = (pct) => { const p = Number(pct) || 0; return p < 40 ? 'bajo' : p < 75 ? 'medio' : 'alto'; };
+export const colorTono = (tono) => ({ bajo: '#d97706', medio: '#0284c7', alto: '#16a34a' })[tono] || '#737373';
+
+/**
+ * Tipo de entrada de la bitácora, para su color e icono: 'quita' (cancelar, quitar, eliminar), 'autoriza'
+ * (fuera de regla, cortesías), 'ajusta' (inventario, recálculos, archivar) o 'cambia'. Espejo de Visual.tonoAccion.
+ */
+export function tonoAccion(accion) {
+    const a = String(accion || '');
+    if (/cancel|quitado|eliminado/.test(a)) return 'quita';
+    if (['elegibilidad_forzada', 'cortesia', 'pin_cortesia'].includes(a)) return 'autoriza';
+    if (['inventario', 'resumen_recalculado', 'torneo_archivado'].includes(a)) return 'ajusta';
+    return 'cambia';
+}
+export const colorAccion = (tono) => ({ quita: '#dc2626', autoriza: '#7c3aed', ajusta: '#d97706', cambia: '#0284c7' })[tono] || '#737373';

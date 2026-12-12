@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
   <link rel="stylesheet" href="/css/cantera.css">
   <link rel="stylesheet" href="/css/admin.css">
+  <link rel="stylesheet" href="/css/admin-pantallas.css">
   <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
   <script src="/js/tema.js"></script>
 </head>
@@ -50,7 +51,7 @@
         <table class="tabla">
           <thead><tr><th>Alumno</th><th class="opc">Tutor</th><th>Estado</th><th class="r opc">Debe</th><th><span class="sr">Cobrar</span></th></tr></thead>
           <tbody>
-            <tr v-for="x in lista" :key="x.alumno.id" class="click" @click="s.detalle = x.alumno.id">
+            <tr v-for="x in lista" :key="x.alumno.id" class="click" :class="{ baja: !x.alumno.activo }" @click="s.detalle = x.alumno.id">
               <td><b>{{ x.alumno.nombre }}</b><div class="faint" style="font-size:12px">{{ x.alumno.anioNacimiento }} · {{ anio - x.alumno.anioNacimiento }} años</div></td>
               <td class="opc muted">{{ x.alumno.tutor || '—' }}</td>
               <td><span class="estado-pago" :class="x.estado">{{ { pagado: 'Pagó', pendiente: 'Pendiente', vencido: 'Vencido', noAplica: x.alumno.activo ? 'No inscrito' : 'Baja' }[x.estado] }}</span></td>

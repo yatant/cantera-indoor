@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
   <link rel="stylesheet" href="/css/cantera.css">
   <link rel="stylesheet" href="/css/admin.css">
+  <link rel="stylesheet" href="/css/admin-pantallas.css">
   <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
   <script src="/js/tema.js"></script>
 </head>
@@ -43,8 +44,8 @@
           <thead><tr><th>Cancha</th><th class="r">Ocupación</th><th class="r opc">Liga</th><th class="r opc">Rentas</th><th class="r opc">Fuera de horario</th><th class="r">Ingresos</th><th class="r opc">Por hora rentada</th></tr></thead>
           <tbody>
             <tr v-for="c in s.r.canchas" :key="c.id">
-              <td><b>{{ c.nombre }}</b><div class="barra-pct"><span :style="{ width: (c.pct || 0) + '%' }"></span></div></td>
-              <td class="r"><b>{{ c.pct == null ? '—' : c.pct + '%' }}</b><div class="faint" style="font-size:12px">{{ horas(c.ocupadoMin) }} de {{ horas(c.horarioMin) }}</div></td>
+              <td><b>{{ c.nombre }}</b><div class="barra-pct" :class="'tono-' + tonoPorcentaje(c.pct)"><span :style="{ width: (c.pct || 0) + '%' }"></span></div></td>
+              <td class="r"><b class="pct-tono" :class="c.pct != null && 'tono-' + tonoPorcentaje(c.pct)">{{ c.pct == null ? '—' : c.pct + '%' }}</b><div class="faint" style="font-size:12px">{{ horas(c.ocupadoMin) }} de {{ horas(c.horarioMin) }}</div></td>
               <td class="r opc">{{ c.tipo === 'padel' ? '—' : horas(c.ligaMin) }}</td>
               <td class="r opc">{{ horas(c.rentaMin) }}</td>
               <td class="r opc">{{ c.fueraMin ? horas(c.fueraMin) : '—' }}</td>

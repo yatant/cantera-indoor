@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
   <link rel="stylesheet" href="/css/cantera.css">
   <link rel="stylesheet" href="/css/admin.css">
+  <link rel="stylesheet" href="/css/admin-pantallas.css">
   <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
   <script src="/js/tema.js"></script>
 </head>
@@ -29,7 +30,7 @@
       <table v-else class="tabla">
         <thead><tr><th>Nombre</th><th class="opc">Correo</th><th>Rol</th><th>Estado</th></tr></thead>
         <tbody>
-          <tr v-for="u in s.lista" :key="u.id" class="click" @click="editar(u)">
+          <tr v-for="u in s.lista" :key="u.id" class="click" :class="{ inactivo: u.activo === false }" @click="editar(u)">
             <td><span class="con-avatar"><avatar-ini :nombre="nombreVisible(u)" tam="chico"></avatar-ini><span><b>{{ nombreVisible(u) }}</b><span v-if="u.id === yo()" class="faint"> (tú)</span></span></span></td>
             <td class="opc muted">{{ u.email }}</td>
             <td><chip-rol :rol="u.rol"></chip-rol></td>
