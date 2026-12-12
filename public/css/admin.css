@@ -1334,3 +1334,8 @@ main#contenido:focus { outline: none; }
 .icon-btn.peligro-icono:hover { background: var(--live-soft); }
 /* Texto solo para lectores de pantalla (lo que la vista dice con color o dibujo) */
 .solo-lector { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* Subnavegación de pestañas (Cuenta, Tienda, Cobros…): en teléfono se desliza a los lados en vez de recortar los nombres */
+.pestanas > a, .pestanas > button { flex-shrink: 0; white-space: nowrap; }
+.pestanas { scrollbar-width: none; scroll-snap-type: x proximity; }
+.pestanas > a, .pestanas > button { scroll-snap-align: start; }

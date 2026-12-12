@@ -225,8 +225,9 @@ fun JornadaScreen(
                                 },
                             )
                             DropdownMenuItem(
-                                text = { Text("Limpiar tablero") },
-                                leadingIcon = { Icon(Icons.Default.DeleteSweep, null) },
+                                // Acción que quita: en rojo, como en el panel
+                                text = { Text("Limpiar tablero", color = MaterialTheme.colorScheme.error) },
+                                leadingIcon = { Icon(Icons.Default.DeleteSweep, null, tint = MaterialTheme.colorScheme.error) },
                                 onClick = { menu = false; confirmarLimpiar = true },
                             )
                         }

@@ -61,6 +61,9 @@ crearPagina({
                 : !rfcValido(rfc) ? 'El RFC no tiene el formato correcto (12 o 13 caracteres).'
                 : !folioFiscalValido(folioFiscal) ? 'El folio fiscal debe tener 36 caracteres con guiones (está en la factura).'
                 : '';
+            // Campo al que va el error (se pinta junto a él); los de listas (persona, turno) van al pie
+            g.campo = !montoCent ? 'monto' : g.error.startsWith('Escribe en qué') ? 'descripcion'
+                : g.error.startsWith('El RFC') ? 'rfc' : g.error.startsWith('El folio') ? 'folioFiscal' : '';
             if (g.error) return;
             g.enviando = true;
             try {
@@ -71,7 +74,7 @@ crearPagina({
                 avisar(`Gasto de ${dinero(montoCent)} registrado`);
                 s.gastos.nuevo = null;
                 if (g.dia.slice(0, 7) !== s.gastos.mes) s.gastos.mes = g.dia.slice(0, 7);
-            } catch (e) { g.error = msj(e); g.enviando = false; }
+            } catch (e) { g.error = msj(e); g.campo = ''; g.enviando = false; }
         }
         async function confirmarCancelarGasto() {
             const c = s.gastos.cancelar;
