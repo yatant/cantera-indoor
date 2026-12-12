@@ -1299,3 +1299,9 @@ button.enlace { background: none; border: 0; padding: 0; font: inherit; color: v
 .fuerza.probable { background: var(--gold-soft); color: var(--gold); }
 .fuerza.revisar { background: var(--surface-2); color: var(--text-2); }
 @media (max-width: 520px) { .duplicado-par { grid-template-columns: 1fr; } }
+.duplicado-unir { margin-left: auto; }
+.unir-opciones { display: grid; gap: 8px; }
+.unir-opcion { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; row-gap: 2px; align-items: center; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); border: 2px solid transparent; cursor: pointer; font-size: 13px; min-width: 0; }
+.unir-opcion input { grid-row: span 2; accent-color: var(--primary); width: 18px; height: 18px; margin: 0; }
+.unir-opcion.on { border-color: var(--primary); }
+.aviso-peligro { margin: 12px 0 0; font-size: 12px; color: var(--live); display: flex; gap: 6px; align-items: center; }

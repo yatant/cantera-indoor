@@ -7,6 +7,7 @@ import {
 // Lecturas medidas por módulo (?medir → lecturasPanel() en la consola)
 import { onSnapshot, getDoc, getDocs } from './lecturas.js';
 import { entradaSalon, historialesDeTorneo, tamanoAprox, LIMITE_SALON_BYTES } from '../../public-index/resumenes-torneo.js';
+import { sumarFichas, unificarEnTorneo, unificarHistoriales, unificarSalon } from '../jugadores/unificar-calc.js';
 
 const torneosRef = collection(db, 'torneos');
 const jugadoresRef = collection(db, 'jugadores');
@@ -132,6 +133,54 @@ export async function editarJugador(jugador, nombre, anioNacimiento, otros, usua
             new FieldPath('jugadores', jugador.id, 'anioNacimiento'), anioNacimiento);
         const antes = `${viejo} (${js.get('anioNacimiento') ?? 'sin año'})`;
         bitacora(tx, usuario, 'jugador_editado', `${antes} → ${limpio} (${anioNacimiento})`, `jugadores/${jugador.id}`);
+    });
+}
+
+/**
+ * Unifica dos fichas de la misma persona: [quedaId] se conserva (con su nombre y año) y [quitaId] se borra.
+ * Suma estadísticas, cambia a quien se quita por quien queda en los torneos (activos y los cerrados de su
+ * historial), junta sus historiales y corrige el salón de la fama. Todo en una transacción y en la bitácora.
+ * Igual que CanteraRepository.unificarJugadores (Kotlin).
+ */
+export async function unificarJugadores(quedaId, quitaId, usuario) {
+    if (!quedaId || !quitaId || quedaId === quitaId) throw new Error('Elige dos jugadores distintos');
+    // Fuera de la transacción solo se buscan los torneos donde está quien se quita; dentro se vuelven a leer
+    const activos = (await getDocs(query(torneosRef, where('status', 'in', ACTIVOS)))).docs
+        .filter(d => (d.get('equipos') || []).some(e => (e?.jugadores || []).some(j => j?.jugadorId === quitaId))).map(d => d.id);
+    const cerrados = Object.keys((await getDoc(historialRef(quitaId))).get('torneos') || {});
+    const refs = [...new Set([...activos, ...cerrados])].map(id => doc(torneosRef, id));
+    return runTransaction(db, async (tx) => {
+        const [qs, xs, hq, hx, salon] = await Promise.all([
+            tx.get(doc(jugadoresRef, quedaId)), tx.get(doc(jugadoresRef, quitaId)),
+            tx.get(historialRef(quedaId)), tx.get(historialRef(quitaId)), tx.get(resumenSalonRef),
+        ]);
+        const torneos = await Promise.all(refs.map(r => tx.get(r)));
+        if (!qs.exists() || !xs.exists()) throw new Error('No se encontró alguno de los jugadores');
+        const queda = { id: quedaId, nombre: qs.get('nombre') || '' }, quita = { id: quitaId, nombre: xs.get('nombre') || '' };
+        let cambiados = 0;
+        for (const s of torneos) {
+            if (!s.exists()) continue;
+            const r = unificarEnTorneo(s.get('equipos'), s.get('games'), quita, queda);
+            if (!r.cambio) continue;
+            const campos = { equipos: r.equipos };
+            if (s.get('games')) campos.games = r.games;
+            tx.update(s.ref, campos);
+            cambiados++;
+        }
+        const ficha = sumarFichas(qs.data(), xs.data());
+        tx.update(qs.ref, ficha);
+        tx.delete(xs.ref);
+        tx.set(resumenJugadoresRef, { jugadores: { [quedaId]: resumenWeb({ ...ficha, nombre: queda.nombre }), [quitaId]: deleteField() } }, { merge: true });
+        if (hx.exists()) {
+            tx.set(historialRef(quedaId), unificarHistoriales(hq.data(), hx.data()));
+            tx.delete(hx.ref);
+        }
+        if (salon.exists()) {
+            const r = unificarSalon(salon.get('torneos'), quita, queda);
+            if (r.cambio) tx.update(resumenSalonRef, { torneos: r.torneos });
+        }
+        bitacora(tx, usuario, 'jugadores_unificados', `${quita.nombre} (${xs.get('anioNacimiento') ?? 'sin año'}) → ${queda.nombre} (${ficha.anioNacimiento ?? 'sin año'})`, `jugadores/${quedaId}`);
+        return { torneos: cambiados };
     });
 }
 

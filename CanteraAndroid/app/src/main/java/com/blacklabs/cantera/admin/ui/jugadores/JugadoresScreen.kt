@@ -150,7 +150,11 @@ fun JugadoresScreen(onLogout: () -> Unit, usuario: Usuario? = null, vm: Jugadore
             when {
                 state.cargando -> LoadingBox(message = "Cargando jugadores…")
                 pestana == PestanaJugadores.Edades -> JugadoresEdades(state.jugadores, Modifier.fillMaxSize())
-                pestana == PestanaJugadores.Duplicados -> JugadoresDuplicados(state.jugadores, onEditar = { editandoId = it.id }, Modifier.fillMaxSize())
+                pestana == PestanaJugadores.Duplicados -> JugadoresDuplicados(
+                    state.jugadores, onEditar = { editandoId = it.id }, Modifier.fillMaxSize(),
+                    unificando = state.creando,
+                    onUnificar = { queda, quita, listo -> vm.unificar(queda, quita, usuario, listo) },
+                )
                 else -> LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = 330.dp),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),

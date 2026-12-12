@@ -27,7 +27,7 @@ export const ACCIONES = {
     renta_cancelada: 'Renta cancelada', renta_modificada: 'Renta modificada', padel_cancelado: 'Pádel liberado', inventario: 'Merma o ajuste de inventario',
     pago_escuela_quitado: 'Pago de escuelita quitado', usuario_modificado: 'Usuario modificado',
     elegibilidad_forzada: 'Jugador autorizado fuera de regla', torneo_eliminado: 'Torneo eliminado',
-    torneo_archivado: 'Torneo archivado', jugador_editado: 'Jugador editado', cuotas_cambiadas: 'Cuotas del torneo cambiadas',
+    torneo_archivado: 'Torneo archivado', jugador_editado: 'Jugador editado', jugadores_unificados: 'Jugadores unificados', cuotas_cambiadas: 'Cuotas del torneo cambiadas',
     resumen_recalculado: 'Resumen recalculado', compra_cancelada: 'Compra cancelada', pago_proveedor_cancelado: 'Pago a proveedor cancelado',
     cortesia: 'Cortesía (sin cobrar)', pin_cortesia: 'PIN de cortesías',
 };

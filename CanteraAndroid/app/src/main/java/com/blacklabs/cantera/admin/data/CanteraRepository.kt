@@ -13,6 +13,7 @@ import com.blacklabs.cantera.admin.domain.RenombrarEquipos
 import com.blacklabs.cantera.admin.domain.RenombrarJugador
 import com.blacklabs.cantera.admin.domain.TamanoTorneo
 import com.blacklabs.cantera.admin.domain.ResumenesTorneo
+import com.blacklabs.cantera.admin.domain.UnificarJugadores
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.FieldPath
 import com.google.firebase.firestore.FieldValue
@@ -383,6 +384,67 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
      * inscrito (ver [RenombrarJugador]; los torneos archivados conservan el nombre de su época).
      * [otros] es la lista actual de jugadores, para no dejar dos iguales.
      */
+    /**
+     * Unifica dos fichas de la misma persona: [quedaId] se conserva (con su nombre y año) y [quitaId] se borra.
+     * Suma estadísticas, cambia a quien se quita por quien queda en los torneos (activos y los cerrados de su
+     * historial), junta historiales y corrige el salón de la fama. Una transacción, queda en la bitácora.
+     * Igual que unificarJugadores de public/js/admin/comun/liga.js. Regresa cuántos torneos cambiaron.
+     */
+    suspend fun unificarJugadores(quedaId: String, quitaId: String, usuario: Usuario?): Int {
+        require(quedaId.isNotEmpty() && quitaId.isNotEmpty() && quedaId != quitaId) { "Elige dos jugadores distintos" }
+        val activos = torneosRef.whereIn("status", listOf(TorneoStatus.Activo.value, TorneoStatus.Liguilla.value)).get().await()
+            .also { MedidorLecturas.contarGet("liga", it.metadata.isFromCache, it.size()) }
+            .documents.filter { d ->
+                (d.get("equipos") as? List<*>).orEmpty().any { e ->
+                    ((e as? Map<*, *>)?.get("jugadores") as? List<*>).orEmpty().any { (it as? Map<*, *>)?.get("jugadorId") == quitaId }
+                }
+            }.map { it.id }
+        val cerrados = (historialRef(quitaId).get().await()
+            .also { MedidorLecturas.contarGet("liga", it.metadata.isFromCache, 1) }
+            .get("torneos") as? Map<*, *>).orEmpty().keys.map { it as String }
+        val refs = (activos + cerrados).distinct().map { torneosRef.document(it) }
+        return db.runTransaction { tx ->
+            val qs = tx.get(jugadoresRef.document(quedaId))
+            val xs = tx.get(jugadoresRef.document(quitaId))
+            val hq = tx.get(historialRef(quedaId))
+            val hx = tx.get(historialRef(quitaId))
+            val salon = tx.get(resumenSalonRef)
+            val torneos = refs.map { tx.get(it) }
+            if (!qs.exists() || !xs.exists()) error("No se encontró alguno de los jugadores")
+            val queda = UnificarJugadores.Quien(quedaId, qs.getString("nombre").orEmpty())
+            val quita = UnificarJugadores.Quien(quitaId, xs.getString("nombre").orEmpty())
+            var cambiados = 0
+            torneos.filter { it.exists() }.forEach { s ->
+                val r = UnificarJugadores.enTorneo(s.get("equipos"), s.get("games"), quita, queda)
+                if (!r.cambio) return@forEach
+                val campos = mutableMapOf<String, Any?>("equipos" to r.equipos)
+                if (s.get("games") != null) campos["games"] = r.games
+                tx.update(s.reference, campos)
+                cambiados++
+            }
+            val ficha = UnificarJugadores.sumarFichas(qs.data, xs.data)
+            tx.update(qs.reference, ficha)
+            tx.delete(xs.reference)
+            val web = linkedMapOf<String, Any?>("nombre" to queda.nombre)
+            ficha["anioNacimiento"]?.let { web["anioNacimiento"] = it }
+            UnificarJugadores.CAMPOS_STATS.forEach { web[it] = ficha[it] }
+            tx.set(resumenJugadoresRef, mapOf("jugadores" to mapOf(quedaId to web, quitaId to FieldValue.delete())), SetOptions.merge())
+            if (hx.exists()) {
+                tx.set(historialRef(quedaId), UnificarJugadores.historiales(hq.data, hx.data))
+                tx.delete(hx.reference)
+            }
+            if (salon.exists()) {
+                val r = UnificarJugadores.salon(salon.get("torneos") as? Map<*, *>, quita, queda)
+                if (r.cambio) tx.update(resumenSalonRef, "torneos", r.torneos)
+            }
+            if (usuario != null) {
+                val detalle = "${quita.nombre} (${xs.getLong("anioNacimiento") ?: "sin año"}) → ${queda.nombre} (${ficha["anioNacimiento"] ?: "sin año"})"
+                Bitacora.en(tx, db, usuario, AccionBitacora.JugadoresUnificados, detalle, "jugadores/$quedaId")
+            }
+            cambiados
+        }.await()
+    }
+
     suspend fun editarJugador(jugador: Jugador, nombre: String, anioNacimiento: Int, otros: List<Jugador>, usuario: Usuario?) {
         val limpio = nombre.trim().replace(Regex("\\s+"), " ").uppercase()
         require(limpio.isNotEmpty()) { "El jugador necesita un nombre" }

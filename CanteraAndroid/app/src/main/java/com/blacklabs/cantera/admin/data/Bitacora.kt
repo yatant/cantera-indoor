@@ -24,6 +24,7 @@ enum class AccionBitacora(val value: String, val label: String) {
     TorneoEliminado("torneo_eliminado", "Torneo eliminado"),
     TorneoArchivado("torneo_archivado", "Torneo archivado"),
     JugadorEditado("jugador_editado", "Jugador editado"),
+    JugadoresUnificados("jugadores_unificados", "Jugadores unificados"),
     CuotasCambiadas("cuotas_cambiadas", "Cuotas del torneo cambiadas"),
     CompraCancelada("compra_cancelada", "Compra cancelada"),
     PagoProveedorCancelado("pago_proveedor_cancelado", "Pago a proveedor cancelado"),
