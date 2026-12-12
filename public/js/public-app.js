@@ -17,7 +17,7 @@ import { colorEquipo, proximoPartido, partesCuenta, movimientoTabla, lugaresLigu
 import { horariosRenta, mensajeRenta, horarioSemanal } from './public-index/renta.js';
 import { RUTA_CONTACTO, contactoDe, contactoVencido, enlaceWhatsApp, telefonoBonito } from './public-index/contacto.js';
 import { ESQUEMA } from './admin/comun/horarios.js';
-import { faltaPara } from './admin/comun/interaccion.js';
+import { faltaPara, textoTarjetas } from './admin/comun/interaccion.js';
 import { leerRutaEquipo, rutaEquipo, resumenEquipo } from './public-index/equipo.js';
 import { leerRutaComparar, rutaComparar, compararJugadores, marcadorComparacion, frenteAFrente } from './public-index/comparar.js';
 import { buscarTodo, MIN_LETRAS } from './public-index/buscador.js';
@@ -1374,7 +1374,7 @@ createApp({
 
         return {
             ...toRefs(state),
-            SECCIONES, CANCHAS, canchaActual, desempate,
+            SECCIONES, CANCHAS, canchaActual, desempate, textoTarjetas,
             DIAS, semana, iniciales, esEstaSemana, rangoSemana, cambiarSemana, irAEstaSemana, edad, golesDe, ganadorDe, normalizar,
             cambiarTema, oscuroActivo, iconoTema, nombreTema, irA, elegirCancha, elegirDia, elegirTorneo,
             colorEquipo, proximo, cuandoEs, verJornada, abrirProximo, movimiento, hayMovimiento, zonaLiguilla, podioActual, subsecciones, irASub,

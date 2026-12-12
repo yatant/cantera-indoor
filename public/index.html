@@ -962,8 +962,9 @@
                 <div class="side-title"><span class="team">{{ partidoAbierto[lado] }}</span></div>
                 <component :is="j.jugadorId && jugadores[j.jugadorId] ? 'button' : 'div'" v-for="j in jugadoresDelPartido(partidoAbierto, lado)" :key="j.nombre" class="pl-row" @click="abrirJugador(j.jugadorId)">
                   <span class="grow truncate">{{ j.nombre }}<i v-if="j.mvp" class="fa-solid fa-star mvp-star" style="margin-left: 6px" title="Jugador del partido"></i></span>
-                  <span v-for="n in (j.amarillas || 0)" :key="'y' + n" class="card-y"></span>
-                  <span v-if="j.rojas" class="card-r"></span>
+                  <span v-for="n in (j.amarillas || 0)" :key="'y' + n" class="card-y" aria-hidden="true"></span>
+                  <span v-if="j.rojas" class="card-r" aria-hidden="true"></span>
+                  <span v-if="j.amarillas || j.rojas" class="sr">{{ textoTarjetas(j.amarillas || 0, j.rojas || 0) }}</span>
                   <span v-if="j.faltas" class="faint" style="font-size: 12px">{{ j.faltas }} F</span>
                   <span v-if="j.goles" class="goal-icons"><i class="fa-solid fa-futbol"></i> {{ j.goles }}</span>
                 </component>
@@ -1033,8 +1034,9 @@
                 <span class="faint" style="margin-left: auto; font-size: 12px">{{ (vivoActivo[lado]?.jugadores || []).reduce((s, j) => s + (j.faltas || 0), 0) }} faltas</span></div>
               <component :is="j.jugadorId && jugadores[j.jugadorId] ? 'button' : 'div'" v-for="j in vivoActivo[lado]?.jugadores || []" :key="j.nombre" class="pl-row" @click="abrirJugador(j.jugadorId)">
                 <span class="grow truncate">{{ j.nombre }}</span>
-                <span v-for="n in (j.amarillas || 0)" :key="'y' + n" class="card-y"></span>
-                <span v-if="j.rojas" class="card-r"></span>
+                <span v-for="n in (j.amarillas || 0)" :key="'y' + n" class="card-y" aria-hidden="true"></span>
+                <span v-if="j.rojas" class="card-r" aria-hidden="true"></span>
+                <span v-if="j.amarillas || j.rojas" class="sr">{{ textoTarjetas(j.amarillas || 0, j.rojas || 0) }}</span>
                 <span v-if="j.faltas" class="faint" style="font-size: 12px">{{ j.faltas }} F</span>
                 <span v-if="j.goles" class="goal-icons"><i class="fa-solid fa-futbol"></i> {{ j.goles }}</span>
               </component>
