@@ -76,3 +76,11 @@ Revisión del panel web (`public/admin/`), la app Android (`admin/ui/`) y la web
 6. **Cobros** (media): Ocupación usa `EstadoError`; en Cuenta, «Quitar» del PIN y de patrocinadores con `BotonPeligro`.
 
 Fuera de alcance (pendientes): revisar una por una las 59 validaciones para pasar todas al campo, auditoría con TalkBack en dispositivo real y medición automática de contraste en CI.
+
+## Avance · segunda ronda (diciembre 2026)
+
+| Plataforma | Hecho | Pendiente |
+|---|---|---|
+| Web pública | «Hoy en La Cantera»; tarjetas compactas por estado; tabla sin desplazamiento en 375 px con racha en letra; WhatsApp en partido y jugador; fases del torneo (Fase regular → Liguilla → Campeón); liguilla «Eliminatorias» enmarcada; temporadas en el salón. 11 lecturas por carga antes y después. | Vista previa específica en WhatsApp de un partido o jugador (necesita servidor). |
+| Panel | Errores junto al campo en Escuela (alumno, pago, cuota), Pádel (apartar) y Gastos (monto, descripción, RFC, folio); «Limpiar tablero» en rojo; pestañas sin recortes en teléfono; «Este mes» de Escuela ya no se aplasta; error de carga visible en Escuela. | Errores junto al campo en Compras, Inventario, Catálogo, Puntos, Usuarios, Cortesía y Cuenta (hoy al pie, debajo de formularios cortos). |
+| Android | Mismo error-junto-al-campo (Operacion.campo) en Escuela, Pádel y Gastos; validación de Escuela en espejo con pruebas; «Limpiar tablero» en rojo; avisos de choque a 48 dp; Escuela con EstadoError y «Reintentar». | Los mismos formularios pendientes del panel. |
