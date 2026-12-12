@@ -1533,3 +1533,19 @@ main:has(> .hero.ancha) .canchas button:not(.on):hover { color: #fff; background
 .img-btn.btn-whats:not([style]) { background: linear-gradient(135deg, #128c4a, #0b6b37); color: #fff; margin-top: 8px; text-decoration: none; min-height: 48px; }
 .acciones-ficha { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .acciones-ficha .img-btn { margin-top: 0; min-height: 48px; }
+
+/* ---- Torneos: fases (icono + palabra), liguilla enmarcada y temporadas del salón ---- */
+.fases { list-style: none; margin: 14px 0 4px; padding: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.fases li { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 7px; padding: 9px 12px; border-radius: 12px; font-size: 13px; font-weight: 800; background: var(--surface-2); color: var(--text-3); border: 1px solid var(--border); position: relative; }
+.fases li + li::before { content: ""; position: absolute; left: -7px; top: 50%; width: 8px; height: 2px; background: var(--border); }
+.fases .f-hecha { color: var(--text-2); }
+.fases .f-hecha i { color: var(--win); }
+.fases .f-actual { color: var(--text); border-color: var(--tc, var(--primary)); background: color-mix(in srgb, var(--tc, var(--primary)) 12%, var(--surface)); }
+.fases .f-actual i { color: var(--tc, var(--primary)); }
+.fases li:last-child.f-hecha { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 45%, transparent); background: var(--gold-soft); }
+.fases li:last-child.f-hecha i { color: var(--gold); }
+.fase-elim { background: color-mix(in srgb, var(--gold) 18%, var(--surface-2)); color: var(--gold); }
+.bracket-marco { padding: 14px; border-radius: 18px; border: 1px solid color-mix(in srgb, var(--gold) 30%, var(--border)); background: linear-gradient(160deg, color-mix(in srgb, var(--gold) 7%, var(--surface)), var(--surface) 55%); }
+.temporadas { margin: 0 0 12px; }
+.fases li { flex: 0 0 auto; padding: 9px 10px; }
+.fases li:last-child { flex: 1 1 0; min-width: 96px; }

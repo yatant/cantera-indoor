@@ -158,3 +158,38 @@ export function textoCompartirJugador(j, url) {
     if (n(j.campeonatos)) partes.push(`${n(j.campeonatos)} ${n(j.campeonatos) === 1 ? 'campeonato' : 'campeonatos'}`);
     return [partes.join(' · ') + ' · Cantera Indoor', url].filter(Boolean).join('\n');
 }
+
+// ---------- Torneos: fases y temporadas del salón ----------
+
+/**
+ * Pasos de un torneo para el indicador de fases: Fase regular → Liguilla → Campeón. Cada paso trae
+ * estado 'hecha' | 'actual' | 'pendiente' (se muestra con icono y palabra, no solo color).
+ * Un torneo sin liguilla configurada solo tiene la fase regular.
+ */
+export function fasesTorneo(t) {
+    if (!t) return [];
+    const campeon = t.configLiguilla?.campeon || '';
+    const enLiguilla = t.status === 'liguilla';
+    if (!enLiguilla && !t.configLiguilla) return [{ id: 'regular', titulo: 'Fase regular', estado: 'actual' }];
+    return [
+        { id: 'regular', titulo: 'Fase regular', estado: enLiguilla || campeon ? 'hecha' : 'actual' },
+        { id: 'liguilla', titulo: 'Liguilla', estado: campeon ? 'hecha' : enLiguilla ? 'actual' : 'pendiente' },
+        { id: 'campeon', titulo: 'Campeón', estado: campeon ? 'hecha' : 'pendiente' },
+    ];
+}
+
+/** Años (temporadas) de los campeones del salón, del más reciente al más viejo, sin repetir. Sin fecha no cuenta. */
+export function temporadasSalon(campeones) {
+    const anios = new Set();
+    for (const c of campeones || []) {
+        const a = c?.fecha ? new Date(c.fecha).getFullYear() : NaN;
+        if (Number.isFinite(a)) anios.add(a);
+    }
+    return [...anios].sort((a, b) => b - a);
+}
+
+/** Campeones de la temporada [anio] (null = todos). */
+export function campeonesDeTemporada(campeones, anio) {
+    const lista = campeones || [];
+    return anio == null ? lista : lista.filter(c => c?.fecha && new Date(c.fecha).getFullYear() === anio);
+}

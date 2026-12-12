@@ -13,7 +13,7 @@ import { partidosDelEquipo, icsPartidos, nombreArchivoIcs } from './public-index
 import { metaDeVista, aplicarMeta } from './public-index/seo.js';
 import { resultadosOrdenados, paginar, buscarResultado, partidoDeResultado, claveResultado } from './public-index/resultados-torneo.js';
 import { procesarEstadisticas, buscarResultadoPartido, cuadroLiguilla, golesDe, ganadorDe, historialJugador, mvpPorJugador } from './public-index/stats-engine.js';
-import { colorEquipo, proximoPartido, partesCuenta, movimientoTabla, lugaresLiguilla, puntosRadar, podio, agruparPorEstado, franjaPortada, enlaceCompartirWhatsApp, textoCompartirPartido, textoCompartirJugador } from './public-index/portada.js';
+import { colorEquipo, proximoPartido, partesCuenta, movimientoTabla, lugaresLiguilla, puntosRadar, podio, agruparPorEstado, franjaPortada, enlaceCompartirWhatsApp, textoCompartirPartido, textoCompartirJugador, fasesTorneo, temporadasSalon, campeonesDeTemporada } from './public-index/portada.js';
 import { horariosRenta, mensajeRenta, horarioSemanal } from './public-index/renta.js';
 import { RUTA_CONTACTO, contactoDe, contactoVencido, enlaceWhatsApp, telefonoBonito } from './public-index/contacto.js';
 import { ESQUEMA } from './admin/comun/horarios.js';
@@ -125,6 +125,7 @@ createApp({
             cancha: (() => { try { return canchaDe(localStorage.getItem('cancha')).id; } catch { return RAPIDO; } })(),
             dia: diaDeHoy(),
             busqueda: '',
+            anioSalon: null, // temporada elegida en el salón de la fama (null = todas)
             busquedaJugador: '',
             cargandoJornada: true,
             cargandoTorneos: true,
@@ -1157,6 +1158,10 @@ createApp({
 
         // 1 lectura (resumen/salon) más los torneos activos que ya están cargados, haya 10 o 1,000 torneos
         const salon = computed(() => state.seccion === 'salon' ? salonDesdeResumen(state.salonResumen, activos.value) : null);
+        // Temporadas del salón: filtro por año en memoria sobre los campeones ya cargados (no lee nada)
+        const temporadas = computed(() => temporadasSalon(salon.value?.campeones));
+        const campeonesVisibles = computed(() => campeonesDeTemporada(salon.value?.campeones, state.anioSalon));
+        const fasesActual = computed(() => fasesTorneo(torneoActual.value));
         watch(() => state.seccion, (s) => { if (s === 'salon') pedirSalon(); }, { immediate: true });
 
         // ---------- Renta tu cancha y pie de página ----------
@@ -1408,7 +1413,7 @@ createApp({
             resultadosBusqueda, abrirBuscador, MIN_LETRAS,
             SIGNOS, partidosQuiniela, quiniela, pendientesQuiniela, pronosticar, abrirQuiniela, compartirQuiniela,
             votacion, votarMvp, votacionesPendientes, minutosVoto, VOTO_HORAS,
-            salon, abrirResultadoDe: (r) => abrirResultado({ timestamp: r.timestamp }, r.torneoId),
+            salon, temporadas, campeonesVisibles, fasesActual, abrirResultadoDe: (r) => abrirResultado({ timestamp: r.timestamp }, r.torneoId),
         };
     }
 })

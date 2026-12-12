@@ -484,6 +484,14 @@
             </div>
           </div>
 
+          <ol v-if="fasesActual.length > 1" class="fases" aria-label="Fases del torneo">
+            <li v-for="f in fasesActual" :key="f.id" :class="'f-' + f.estado" :aria-current="f.estado === 'actual' ? 'step' : null">
+              <i class="fa-solid" :class="f.estado === 'hecha' ? (f.id === 'campeon' ? 'fa-trophy' : 'fa-circle-check') : f.estado === 'actual' ? 'fa-circle-play' : 'fa-circle'" aria-hidden="true"></i>
+              <span class="truncate">{{ f.titulo }}</span>
+              <small class="sr">{{ f.estado === 'hecha' ? '(terminada)' : f.estado === 'actual' ? '(en curso)' : '(por jugarse)' }}</small>
+            </li>
+          </ol>
+
           <div v-if="torneoActual.configLiguilla?.campeon" class="champ" :key="'campeon-' + torneoActual.id">
             <div class="confeti" aria-hidden="true"><i v-for="n in 28" :key="n" :style="{ '--i': n }"></i></div>
             <svg class="ilu champ-ilu" aria-hidden="true"><use href="#ilu-trofeo"/></svg>
@@ -500,8 +508,8 @@
 
           <!-- Liguilla -->
           <template v-if="cuadroActual.length">
-            <h2 class="sec ancla" id="t-liguilla">Liguilla</h2>
-            <div class="bracket">
+            <h2 class="sec ancla" id="t-liguilla">Liguilla<span class="fase-tabla fase-elim"><i class="fa-solid fa-bolt" aria-hidden="true"></i> Eliminatorias</span></h2>
+            <div class="bracket bracket-marco">
               <div v-for="(r, ri) in cuadroActual" :key="r.nombre" class="round" :class="{ now: r.actual, ultima: ri === cuadroActual.length - 1 && !torneoActual.configLiguilla?.campeon }">
                 <h3><span v-if="r.actual" class="live-dot" style="background: var(--primary)"></span>{{ r.nombre }}</h3>
                 <div class="round-cruces">
@@ -709,8 +717,12 @@
 
         <template v-if="salon.campeones.length">
           <h2 class="sec">Campeones<span class="faint sec-cuenta">{{ salon.campeones.length }} {{ salon.campeones.length === 1 ? 'torneo' : 'torneos' }}</span></h2>
+          <div v-if="temporadas.length > 1" class="chips-scroll temporadas" role="group" aria-label="Temporada">
+            <button class="t-chip" :class="{ on: anioSalon === null }" :aria-pressed="anioSalon === null" @click="anioSalon = null">Todas</button>
+            <button v-for="a in temporadas" :key="a" class="t-chip" :class="{ on: anioSalon === a }" :aria-pressed="anioSalon === a" @click="anioSalon = a">Temporada {{ a }}</button>
+          </div>
           <div class="salon-campeones entrada">
-            <button v-for="(c, n) in salon.campeones" :key="c.torneoId" class="card salon-campeon" :style="{ '--eq': colorEquipo(c.campeon), '--n': n }" @click="abrirEquipo(c.torneoId, c.campeon)">
+            <button v-for="(c, n) in campeonesVisibles" :key="c.torneoId" class="card salon-campeon" :style="{ '--eq': colorEquipo(c.campeon), '--n': n }" @click="abrirEquipo(c.torneoId, c.campeon)">
               <span class="salon-trofeo"><svg class="ilu" aria-hidden="true"><use href="#ilu-trofeo"/></svg></span>
               <span class="grow">
                 <span class="salon-torneo truncate">{{ c.torneo }}<template v-if="c.fecha"> · {{ new Date(c.fecha).getFullYear() }}</template></span>

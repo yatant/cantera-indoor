@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
     colorEquipo, PALETA_EQUIPOS, fechaDePartido, proximoPartido, partesCuenta, movimientoTabla, lugaresLiguilla, puntosRadar, podio,
     agruparPorEstado, franjaPortada, enlaceCompartirWhatsApp, textoCompartirPartido, textoCompartirJugador,
+    fasesTorneo, temporadasSalon, campeonesDeTemporada,
 } from '../public/js/public-index/portada.js';
 import { horariosRenta, mensajeRenta, horarioSemanal } from '../public/js/public-index/renta.js';
 import { fechasDeLaSemana } from '../public/js/public-index/utils.js';
@@ -132,4 +133,23 @@ test('compartir por WhatsApp: enlace sin número y textos de partido y jugador',
     assert.equal(textoCompartirJugador({ nombre: 'ANA', goles: 1, partidos: 1 }, ''), 'ANA · 1 gol en 1 partido · Cantera Indoor');
     assert.equal(textoCompartirJugador({ nombre: 'ANA', goles: 12, partidos: 20, mvp: 3, campeonatos: 1 }, 'u'),
         'ANA · 12 goles en 20 partidos · 3 veces jugador del partido · 1 campeonato · Cantera Indoor\nu');
+});
+
+test('fases del torneo: regular, liguilla y campeón con su estado', () => {
+    const e = (t) => fasesTorneo(t).map(f => f.estado).join(',');
+    assert.deepEqual(fasesTorneo(null), []);
+    assert.equal(e({ status: 'activo' }), 'actual');
+    assert.equal(e({ status: 'activo', configLiguilla: {} }), 'actual,pendiente,pendiente');
+    assert.equal(e({ status: 'liguilla', configLiguilla: {} }), 'hecha,actual,pendiente');
+    const fin = fasesTorneo({ status: 'liguilla', configLiguilla: { campeon: 'TIGRES' } });
+    assert.equal(fin.map(f => f.estado).join(','), 'hecha,hecha,hecha');
+    assert.equal(fin[2].titulo, 'Campeón');
+});
+
+test('temporadas del salón por año y filtro de campeones', () => {
+    const c = [{ campeon: 'A', fecha: '2025-05-01T12:00:00' }, { campeon: 'B', fecha: '2026-03-01T12:00:00' }, { campeon: 'C' }, { campeon: 'D', fecha: '2026-09-01T12:00:00' }];
+    assert.deepEqual(temporadasSalon(c), [2026, 2025]);
+    assert.deepEqual(campeonesDeTemporada(c, 2026).map(x => x.campeon), ['B', 'D']);
+    assert.equal(campeonesDeTemporada(c, null).length, 4);
+    assert.deepEqual(temporadasSalon([]), []);
 });
