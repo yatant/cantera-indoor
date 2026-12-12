@@ -22,7 +22,7 @@ crearPagina({
         const hoy = new Date(), anio = hoy.getFullYear();
         const meses12 = ventana(hoy);
         const s = reactive({
-            cargando: true, alumnos: [], config: { cuotaCent: 0, diaLimite: 10 }, mes: mesDe(hoy), pagosVentana: {}, pagosFuera: null,
+            cargando: true, errorCarga: '', alumnos: [], config: { cuotaCent: 0, diaLimite: 10 }, mes: mesDe(hoy), pagosVentana: {}, pagosFuera: null,
             filtro: 'faltan', busqueda: '', detalle: null, alumno: null, pago: null, cuota: null, recibo: null,
         });
         let quitarFuera = null, activa = false;
@@ -30,7 +30,7 @@ crearPagina({
         alEntrar(() => {
             activa = true;
             return [
-                escucharAlumnos((l) => { s.alumnos = l; s.cargando = false; }, (e) => { s.cargando = false; avisar('No se pudo cargar la escuelita: ' + msj(e), true); }),
+                escucharAlumnos((l) => { s.alumnos = l; s.cargando = false; }, (e) => { s.cargando = false; s.errorCarga = msj(e); }),
                 escucharConfig((c) => (s.config = c), () => {}),
                 escucharPagos(meses12[0], meses12.at(-1), (p) => (s.pagosVentana = p), (e) => avisar(msj(e), true)),
                 () => { activa = false; quitarFuera?.(); },
@@ -132,7 +132,9 @@ crearPagina({
             catch (e) { d.error = msj(e); d.campo = ''; d.enviando = false; }
         }
 
-        return {
+        // Reintentar tras un error de carga: recarga la página (vuelve a abrir las escuchas)
+        const recargar = () => location.reload();
+        return { recargar,
             s, FILTROS, METODOS, anio, conteos, recaudado, mesVencido, lista, detalle, inscritos, faltan, moverMes, nombreMes,
             whatsTutor, abrirAlumno, guardarAlumnoDlg, abrirPago, guardarPago, quitar, verRecibo, compartirRecibo, compartirPendientes,
             abrirCuota, guardarCuota, dinero, mesActual: mesDe(hoy), imprimirRecibo: () => window.print(),

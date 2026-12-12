@@ -53,6 +53,7 @@ import com.blacklabs.cantera.admin.data.Usuario
 import com.blacklabs.cantera.admin.data.dinero
 import com.blacklabs.cantera.admin.ui.components.AccountMenu
 import com.blacklabs.cantera.admin.ui.components.EmptyState
+import com.blacklabs.cantera.admin.ui.components.EstadoError
 import com.blacklabs.cantera.admin.ui.components.LoadingBox
 import com.blacklabs.cantera.admin.ui.components.MaxWidth
 import com.blacklabs.cantera.admin.ui.components.Pill
@@ -131,6 +132,10 @@ fun EscuelaScreen(
         MaxWidth(max = 900.dp, modifier = Modifier.padding(padding)) {
             if (state.cargando) {
                 LoadingBox(message = "Cargando alumnos…")
+                return@MaxWidth
+            }
+            state.errorCarga?.let { e ->
+                EstadoError("No se pudo cargar la escuelita", e, onReintentar = vm::reintentar)
                 return@MaxWidth
             }
             LazyColumn(contentPadding = PaddingValues(bottom = 96.dp), modifier = Modifier.fillMaxSize()) {

@@ -34,6 +34,8 @@
       </div>
     </div>
     <div v-if="s.cargando" class="esqueleto" role="status" aria-label="Cargando…"></div>
+    <!-- Si no se pudo leer la lista, se dice (no se muestra «0 alumnos») -->
+    <div v-else-if="s.errorCarga" class="card empty estado-error" role="alert"><i class="fa-solid fa-circle-exclamation"></i><h3>No se pudo cargar la escuelita</h3><p>{{ s.errorCarga }}</p><button class="btn" @click="recargar">Reintentar</button></div>
     <template v-else>
       <div class="kpis" style="margin-bottom:16px">
         <div class="card kpi"><div class="label">Pagaron</div><div class="valor">{{ conteos.pagados }} <span class="faint" style="font-size:18px">de {{ conteos.todos }}</span></div></div>

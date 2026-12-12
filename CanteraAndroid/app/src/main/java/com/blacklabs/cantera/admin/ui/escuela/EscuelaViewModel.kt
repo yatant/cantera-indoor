@@ -34,6 +34,8 @@ enum class FiltroEscuela(val label: String) { Faltan("Faltan"), Pagados("Pagaron
 
 data class EscuelaUiState(
     val cargando: Boolean = true,
+    /** Si no se pudo leer la lista de alumnos: se dice en pantalla (no se muestra «0 alumnos»). */
+    val errorCarga: String? = null,
     val alumnos: List<Alumno> = emptyList(),
     val config: ConfigEscuela = ConfigEscuela(),
     val mes: YearMonth = YearMonth.now(),
@@ -79,11 +81,26 @@ class EscuelaViewModel(
     val mensajes = _mensajes.asSharedFlow()
     private val mes = MutableStateFlow(YearMonth.now())
 
+    private var escuchaAlumnos: kotlinx.coroutines.Job? = null
+
+    private fun escucharAlumnos() {
+        escuchaAlumnos?.cancel()
+        escuchaAlumnos = viewModelScope.launch {
+            repo.alumnos()
+                .catch { e -> _state.update { it.copy(cargando = false, errorCarga = mensajeDeError(e)) } }
+                .collect { l -> _state.update { it.copy(alumnos = l, cargando = false, errorCarga = null) } }
+        }
+    }
+
+    /** Vuelve a abrir la escucha de alumnos después de un error de carga. */
+    fun reintentar() {
+        _state.update { it.copy(cargando = true, errorCarga = null) }
+        escucharAlumnos()
+    }
+
     init {
         val ventana = Cobranza.ventana(LocalDate.now())
-        viewModelScope.launch {
-            repo.alumnos().catch { e -> aviso(e) }.collect { l -> _state.update { it.copy(alumnos = l, cargando = false) } }
-        }
+        escucharAlumnos()
         viewModelScope.launch {
             repo.config().catch { e -> aviso(e) }.collect { c -> _state.update { it.copy(config = c) } }
         }

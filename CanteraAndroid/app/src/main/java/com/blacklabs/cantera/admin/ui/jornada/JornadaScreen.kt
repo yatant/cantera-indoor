@@ -529,7 +529,7 @@ private fun ResumenSemana(
             }
             // Tocar un aviso de choque abre ese partido (en la web, «· Ver»)
             if (choques > 0) {
-                Row(Modifier.clickable { onIrAChoque(true) }.heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.clickable { onIrAChoque(true) }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Warning, null, Modifier.size(16.dp), tint = colores.error)
                     Text(
                         if (choques == 1) "1 partido choca con una renta" else "$choques partidos chocan con rentas",
@@ -541,7 +541,7 @@ private fun ResumenSemana(
                 }
             }
             if (empalmes > 0) {
-                Row(Modifier.clickable { onIrAChoque(false) }.heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.clickable { onIrAChoque(false) }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Warning, null, Modifier.size(16.dp), tint = colores.error)
                     Text(
                         if (empalmes == 1) "1 partido se empalma con otra cancha" else "$empalmes partidos se empalman con otra cancha",
