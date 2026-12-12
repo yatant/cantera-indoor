@@ -1,6 +1,6 @@
 import { db, rtdb } from './firebase-config.js';
 import { ref, onValue, goOffline, goOnline, set as rtdbSet, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-database.js";
-import { collection, doc, getDoc, getDocs, getDocsFromCache, onSnapshot, query, where } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
+import { collection, doc, getDoc, getDocFromCache, getDocs, getDocsFromCache, onSnapshot, query, where } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 import {
     DIAS, obtenerIdSemana, diaDeHoy, fechasDeLaSemana, inicioDeSemana,
     normalizar, coincide, cercania, nombreDe, idDe, edad, coloresDeTorneos, iniciales,
@@ -21,6 +21,7 @@ import { faltaPara } from './admin/comun/interaccion.js';
 import { leerRutaEquipo, rutaEquipo, resumenEquipo } from './public-index/equipo.js';
 import { leerRutaComparar, rutaComparar, compararJugadores, marcadorComparacion, frenteAFrente } from './public-index/comparar.js';
 import { buscarTodo, MIN_LETRAS } from './public-index/buscador.js';
+import { crearEscuchas, crearMedidor, lecturasDe, textoActualizado } from './public-index/escuchas.js';
 import { salonDeLaFama } from './public-index/salon.js';
 import { CLAVE_QUINIELA, SIGNOS, clavePronostico, signoDe, cerrado as quinielaCerrada, calificar, limpiar as limpiarQuiniela, textoQuiniela } from './public-index/quiniela.js';
 import {
@@ -54,6 +55,44 @@ const VIVO_CADUCA_MS = 3 * 60 * 60 * 1000;
 
 /** Cada cuánto se vuelven a pedir al servidor los torneos inactivos (historial de la ficha de un jugador). */
 const INACTIVOS_VIGENCIA_MS = 3 * 24 * 60 * 60 * 1000;
+
+/**
+ * Medir lecturas de Firestore: abre la web con ?medir (se recuerda en la pestaña) y escribe
+ * lecturasCantera() en la consola. Cuenta los documentos que llegan del servidor por sección.
+ */
+const MEDIR = (() => {
+    try {
+        if (new URLSearchParams(location.search).has('medir')) sessionStorage.setItem('medir', '1');
+        return !!sessionStorage.getItem('medir');
+    } catch { return false; }
+})();
+const medidor = crearMedidor((() => { try { return JSON.parse(sessionStorage.getItem('lecturas') || '{}'); } catch { return {}; } })());
+if (MEDIR) window.lecturasCantera = () => { console.table(medidor.resumen()); return medidor.resumen(); };
+
+/** Envuelve la respuesta de una escucha para contar sus lecturas en la sección indicada. */
+function contando(seccion, alLlegar) {
+    let primera = true, firma = null;
+    return (snap) => {
+        // Documento suelto: solo cuenta si su contenido cambió (no por un aviso del servidor sin cambios)
+        let cambio = true;
+        if (typeof snap.docChanges !== 'function' && !snap.metadata?.fromCache) {
+            const nueva = JSON.stringify(snap.data() ?? null);
+            cambio = nueva !== firma;
+            firma = nueva;
+        }
+        const n = lecturasDe(snap, primera, cambio);
+        if (!snap.metadata?.fromCache) primera = false;
+        if (n) {
+            medidor.sumar(seccion, n);
+            try { sessionStorage.setItem('lecturas', JSON.stringify(medidor.datos())); } catch { /* sin almacenamiento */ }
+            if (MEDIR) console.info(`[lecturas] ${seccion} +${n}`, medidor.resumen());
+        }
+        alLlegar(snap);
+    };
+}
+
+/** Una jornada ya terminada se guarda: si se leyó del servidor después de que acabó, no se vuelve a pedir. */
+const CLAVE_JORNADAS_LEIDAS = 'jornadasLeidas';
 
 /** Enlace limpio a la ficha de un jugador: /jugador/{id}. */
 const RUTA_JUGADOR = /^\/jugador\/([^/]+)\/?$/;
@@ -117,6 +156,8 @@ createApp({
             cargandoVotos: false,
             misVotos: leerGuardado(CLAVE_MIS_VOTOS) || {},   // { ruta: clave del jugador votado }
             votando: false,
+            actualizado: null,            // cuándo llegaron del servidor los últimos torneos o jornada
+            desdeCache: false,            // lo que se ve es la copia local (aún no responde el servidor)
         });
 
         // ---------- Semana que se está viendo ----------
@@ -146,15 +187,49 @@ createApp({
         };
         const irAEstaSemana = () => cambiarSemana(-state.semanaOffset);
 
-        let dejarDeEscucharJornada = null;
+        // Una escucha por conjunto de datos; se pausan con la pestaña oculta (ver escuchas.js)
+        const escuchas = crearEscuchas();
+
+        /** Hora en que llegó del servidor lo último (torneos o jornada) y si lo que se ve es la copia local. */
+        const marcarFrescura = (snap) => {
+            if (snap.metadata?.fromCache) { state.desdeCache = true; return; }
+            state.desdeCache = false;
+            state.actualizado = Date.now();
+        };
+
+        let pedidoJornada = 0;
         function escucharJornada([sem, cancha]) {
-            dejarDeEscucharJornada?.();
+            const id = jornadaId(sem, cancha);
+            const pedido = ++pedidoJornada;
             state.cargandoJornada = true;
             state.jornada = {};
-            dejarDeEscucharJornada = onSnapshot(doc(db, "jornadas_semanales", jornadaId(sem, cancha)), snap => {
-                state.jornada = snap.data()?.partidos || {};
+            const poner = (datos) => {
+                if (pedido !== pedidoJornada) return; // ya se eligió otra semana
+                state.jornada = datos?.partidos || {};
                 state.cargandoJornada = false;
-            }, e => { console.error(e); state.cargandoJornada = false; });
+            };
+            // Semanas pasadas: ya no cambian, se leen una vez (sin escucha) y, si este navegador ya
+            // la descargó después de que terminó, de su copia local (0 lecturas).
+            if (sem !== obtenerIdSemana(new Date())) {
+                escuchas.cerrar('jornada');
+                const ref = doc(db, "jornadas_semanales", id);
+                const leidas = leerGuardado(CLAVE_JORNADAS_LEIDAS) || {};
+                const delServidor = () => getDoc(ref).then(snap => {
+                    contando('jornada', () => {})(snap);
+                    guardar(CLAVE_JORNADAS_LEIDAS, { ...leidas, [id]: Date.now() });
+                    poner(snap.data());
+                });
+                const terminada = hasta.value.getTime() + 24 * 60 * 60 * 1000;
+                const pedir = (leidas[id] || 0) > terminada
+                    ? getDocFromCache(ref).then(snap => poner(snap.data())).catch(delServidor)
+                    : delServidor();
+                pedir.catch(e => { console.error(e); if (pedido === pedidoJornada) state.cargandoJornada = false; });
+                return;
+            }
+            escuchas.escuchar('jornada', () => onSnapshot(doc(db, "jornadas_semanales", id), { includeMetadataChanges: true }, contando('jornada', snap => {
+                marcarFrescura(snap);
+                poner(snap.data());
+            }), e => { console.error(e); state.cargandoJornada = false; }));
         }
 
         let dejarDeEscucharVivo = null;
@@ -172,7 +247,9 @@ createApp({
         // Con la pestaña oculta se cierra la conexión al marcador (el plan gratuito admite 100 a la vez)
         // y al volver se reabre y trae el marcador al día.
         document.addEventListener('visibilitychange', () => {
-            if (document.visibilityState === 'hidden') goOffline(rtdb); else goOnline(rtdb);
+            const oculta = document.visibilityState === 'hidden';
+            if (oculta) goOffline(rtdb); else goOnline(rtdb);
+            escuchas.visibilidad(oculta);
         });
 
         // ---------- Cancha ----------
@@ -189,25 +266,28 @@ createApp({
             watch(() => state.cancha, escucharVivo, { immediate: true });
 
             // Solo torneos activos y en liguilla: los de temporadas pasadas no gastan lecturas en cada visita
-            onSnapshot(query(collection(db, "torneos"), where("status", "in", ["activo", "liguilla"])), snap => {
+            escuchas.escuchar('torneos', () => onSnapshot(query(collection(db, "torneos"), where("status", "in", ["activo", "liguilla"])), { includeMetadataChanges: true }, contando('torneos', snap => {
+                marcarFrescura(snap);
+                // Solo cambió de dónde vienen (copia local → servidor): no hay que recalcular tablas
+                if (!state.cargandoTorneos && !snap.docChanges().length) return;
                 const t = {};
                 snap.forEach(d => { t[d.id] = { id: d.id, ...d.data() }; });
                 // Un enlace a un torneo abre la cancha de ese torneo
                 if (state.cargandoTorneos && t[state.torneoSel]) state.cancha = canchaDeTorneo(t[state.torneoSel]);
                 state.torneos = t;
                 state.cargandoTorneos = false;
-            }, e => { console.error(e); state.cargandoTorneos = false; });
+            }), e => { console.error(e); state.cargandoTorneos = false; }));
 
             // Un solo documento con todos los jugadores (1 lectura en vez de una por jugador).
             // Lo mantiene la app; solo trae el año de nacimiento, no la fecha completa.
-            onSnapshot(doc(db, "resumen", "jugadores"), snap => {
+            escuchas.escuchar('jugadores', () => onSnapshot(doc(db, "resumen", "jugadores"), { includeMetadataChanges: true }, contando('jugadores', snap => {
                 const j = {};
                 Object.entries(snap.data()?.jugadores || {}).forEach(([id, datos]) => {
                     if (datos?.nombre) j[id] = { id, ...datos };
                 });
                 state.jugadores = j;
                 state.cargandoJugadores = false;
-            }, e => { console.error(e); state.cargandoJugadores = false; });
+            }), e => { console.error(e); state.cargandoJugadores = false; }));
 
             cargarPatrocinadores();
             cargarContacto();
@@ -322,6 +402,9 @@ createApp({
         const enLinea = refVue(navigator.onLine !== false);
         addEventListener('online', () => { enLinea.value = true; });
         addEventListener('offline', () => { enLinea.value = false; });
+
+        /** «Actualizado hace 3 min» (se mueve con el reloj de la portada, cada 30 s). */
+        const actualizadoTexto = computed(() => textoActualizado(state.actualizado, state.ahora));
 
         /** Toca un equipo de la tabla: abre Partidos con sus partidos de la semana. */
         const verPartidosDe = (equipo) => conTransicion(() => { state.busqueda = equipo; state.seccion = 'partidos'; scrollTo({ top: 0 }); });
@@ -674,6 +757,7 @@ createApp({
             // todos otra vez (1 lectura por torneo en cada visita).
             const ultima = (() => { try { return Number(localStorage.getItem('inactivosLeidos')) || 0; } catch { return 0; } })();
             const delServidor = () => getDocs(q).then(snap => {
+                contando('historial', () => {})(snap);
                 guardarInactivos(snap);
                 try { localStorage.setItem('inactivosLeidos', String(Date.now())); } catch { /* sin almacenamiento */ }
             });
@@ -1262,7 +1346,7 @@ createApp({
             irATorneo, fechaPartido, historialAbierto, fechaLarga,
             esMiEquipo, elegirMiEquipo, abrirElegirEquipo, torneosParaElegir, miEquipoInfo, descargarCalendario, ocultarPatrocinador,
             detalleVisible, compartirPartido, compartirJugador, compartirTorneo, compartirImagen,
-            inicioToque, finToque, faltaTexto, enLinea, verPartidosDe, anuncioVivo,
+            inicioToque, finToque, faltaTexto, enLinea, actualizadoTexto, verPartidosDe, anuncioVivo,
             equipoAbierto, abrirEquipo, canchaDeEquipo, equipoEstaSemana, plantillaEquipo, compartirEquipo, verSemanaDe,
             comparacion, abrirComparar, elegirRival, cambiarRival, rivalesSugeridos, compartirComparacion, anillosComparar: anillosRadar,
             resultadosBusqueda, abrirBuscador, MIN_LETRAS,

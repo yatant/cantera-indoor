@@ -1439,3 +1439,9 @@ button.voto-fila:disabled { opacity: .6; }
 .salon-record small { font-size: 12px; }
 .salon-sin-campeon { margin-top: 8px; display: flex; gap: 10px; align-items: center; justify-content: center; }
 .salon-sin-campeon .ilu { color: var(--gold); width: 24px; height: 24px; }
+
+/* «Actualizado hace 3 min» bajo las canchas (escuchas.js · textoActualizado) */
+.frescura { margin: -4px 0 10px; font-size: 12px; font-weight: 600; color: var(--text-2); display: flex; gap: 6px; align-items: center; justify-content: flex-end; }
+.frescura i { color: var(--win); font-size: 11px; }
+.frescura.guardado i { color: var(--gold); }
+@media (prefers-reduced-motion: reduce) { .frescura .fa-spin { animation: none; } }

@@ -210,7 +210,7 @@
     </div>
   </header>
 
-  <div v-if="!enLinea" class="sin-conexion" role="status"><i class="fa-solid fa-wifi"></i> Sin conexión. Ves lo último que se cargó; se actualiza solo al volver internet.</div>
+  <div v-if="!enLinea" class="sin-conexion" role="status"><i class="fa-solid fa-wifi"></i> Sin conexión. Ves lo último que se cargó<template v-if="actualizadoTexto"> ({{ actualizadoTexto.toLowerCase() }})</template>; se actualiza solo al volver internet.</div>
   <div class="sr" aria-live="polite">{{ anuncioVivo }}</div>
   <main class="wrap" id="contenido" tabindex="-1">
 
@@ -221,6 +221,12 @@
         <span class="lg">{{ c.nombre }}</span><span class="sm">{{ c.corto }}</span>
       </button>
     </nav>
+
+    <!-- ===== Cuándo llegaron los datos (o «Cargando…» si se ve la copia guardada) ===== -->
+    <p v-if="enLinea && (seccion === 'partidos' || seccion === 'torneos') && (actualizadoTexto || desdeCache)" class="frescura" :class="{ guardado: desdeCache }" role="status">
+      <i class="fa-solid" :class="desdeCache ? 'fa-rotate fa-spin' : 'fa-circle-check'" aria-hidden="true"></i>
+      {{ desdeCache ? 'Mostrando lo último guardado · actualizando…' : actualizadoTexto }}
+    </p>
 
     <!-- ===== Partido en vivo ===== -->
     <button v-if="vivoActivo" class="live-banner" :class="{ gol: golFlash }" @click="abrirVivo" :aria-label="'En vivo: ' + vivoActivo.local?.nombre + ' ' + (vivoActivo.local?.goles || 0) + ' a ' + (vivoActivo.visitor?.goles || 0) + ' ' + vivoActivo.visitor?.nombre + '. Ver jugadas'">
