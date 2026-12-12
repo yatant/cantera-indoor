@@ -49,6 +49,9 @@ class CajaUiTest {
         }
     }
 
+    // El botón dice el importe (antes «Confirmar»): «Cobrar $45.00», igual que el panel web
+    private val botonCobrar = "Cobrar ${dinero(4_500)}"
+
     private fun campo(etiqueta: String) = compose.onNode(hasSetTextAction() and hasText(etiqueta))
 
     @Test
@@ -56,14 +59,14 @@ class CajaUiTest {
         abrirCobro(4_500)
         campo("Pagó con").performTextInput("100")
         compose.onNodeWithText(dinero(5_500)).assertIsDisplayed()
-        compose.onNodeWithText("Confirmar").performClick()
+        compose.onNodeWithText(botonCobrar).performClick()
         assertEquals(MetodoPago.Efectivo to 10_000L, cobro)
     }
 
     @Test
     fun `sin escribir nada se toma como pago exacto`() {
         abrirCobro(4_500)
-        compose.onNodeWithText("Confirmar").performClick()
+        compose.onNodeWithText(botonCobrar).performClick()
         assertEquals(MetodoPago.Efectivo to 4_500L, cobro)
     }
 
@@ -73,7 +76,7 @@ class CajaUiTest {
         campo("Pagó con").performTextInput("40")
         compose.onNodeWithText("FALTA").assertIsDisplayed()
         compose.onNodeWithText(dinero(500)).assertIsDisplayed()
-        compose.onNodeWithText("Confirmar").assertIsNotEnabled().performClick()
+        compose.onNodeWithText(botonCobrar).assertIsNotEnabled().performClick()
         assertNull(cobro)
     }
 
@@ -82,7 +85,7 @@ class CajaUiTest {
         abrirCobro(4_500)
         compose.onNodeWithText(dinero(5_000)).performClick()
         compose.onNodeWithText(dinero(500)).assertIsDisplayed() // cambio
-        compose.onNodeWithText("Confirmar").performClick()
+        compose.onNodeWithText(botonCobrar).performClick()
         assertEquals(MetodoPago.Efectivo to 5_000L, cobro)
     }
 
@@ -91,7 +94,7 @@ class CajaUiTest {
         abrirCobro(4_500)
         compose.onNodeWithText("Tarjeta").performClick()
         compose.onNode(hasText("Pagó con")).assertDoesNotExist()
-        compose.onNodeWithText("Confirmar").performClick()
+        compose.onNodeWithText(botonCobrar).performClick()
         assertEquals(MetodoPago.Tarjeta to null, cobro)
     }
 

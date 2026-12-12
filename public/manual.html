@@ -114,6 +114,7 @@
           <li><b>Deshacer:</b> al quitar algo (un partido de la jornada, un producto del ticket, vaciar o limpiar) sale un aviso con <span class="ui">Deshacer</span> por unos segundos. En el teléfono, las acciones importantes vibran al confirmarse.</li>
           <li><b>Atajos en el panel web (computadora):</b> <kbd>/</kbd> va al buscador, <kbd>N</kbd> abre el botón principal de «Nuevo…», <kbd>Enter</kbd> pasa al siguiente campo de un formulario, <kbd>Esc</kbd> cierra un cuadro y <kbd>?</kbd> muestra la lista de atajos. Al regresar a una página vuelves a donde ibas de la lista.</li>
           <li><b>Cancha recordada:</b> la cancha que eliges en Torneos, Jornada o Partidos se queda igual en las tres y al volver a abrir.</li>
+          <li><b>Teclado y lector de pantalla (panel):</b> <span class="ui">Saltar al contenido</span> aparece con la primera tecla Tab; en cualquier ventana, <b>Esc</b> la cierra y Tab no se sale de ella; los errores de un formulario salen junto a su campo y se leen en voz alta. Las acciones que quitan o borran van en rojo con icono de bote.</li>
           <li><b>Colores con significado:</b> las barras de ocupación y de avance de la jornada van en <b>ámbar</b> si van bajas, <b>azul</b> a medias y <b>verde</b> casi llenas. En la bitácora, cada movimiento lleva un punto de color: <b>rojo</b> cancelar o quitar, <b>morado</b> autorizar o cortesía, <b>ámbar</b> ajuste de inventario y <b>azul</b> otros cambios.</li>
         </ul>
 
@@ -300,7 +301,7 @@
         <h3>Durante el partido</h3>
         <ul>
           <li><b>Asistencia:</b> marca <span class="ui">Vino al partido</span> a cada jugador presente. Solo los presentes suman partidos jugados.</li>
-          <li><b>Gol</b> y <b>falta</b>: un toque en los botones del jugador.</li>
+          <li><b>Gol</b> y <b>falta</b>: un toque en los botones del jugador. En teléfono son grandes para usarlos con el pulgar, y con lector de pantalla se oyen como «Sumar gol a JUAN. Lleva 2». Las tarjetas también se leen en palabras («1 amarilla»).</li>
           <li><b>Tarjetas automáticas:</b> 3 faltas = amarilla; 6 faltas o 2 amarillas = roja (expulsado). También puedes marcar <span class="ui">Amarilla</span> o <span class="ui">Roja</span> a mano desde las opciones del jugador (toca su nombre).</li>
           <li><b>Suspendidos:</b> quien vio la roja en el partido anterior de su equipo en el torneo no puede jugar este. Sale en rojo con <i>Suspendido: roja contra …</i> y no se puede marcar como presente. Cumple con un partido de su equipo; no se acumulan amarillas.</li>
           <li><span class="ui">Deshacer</span> revierte el último cambio.</li>
@@ -396,7 +397,7 @@
                   <div class="cj-pago" data-cj-pago></div>
                   <div class="cj-cambio" data-cj-cambio><span>CAMBIO</span><span data-cj-cambio-v>—</span></div>
                 </div>
-                <div style="display:flex;gap:6px"><button class="a-btn sec" data-cj-cancelar>Cancelar</button><button class="a-btn" data-cj-confirmar>Confirmar</button></div>
+                <div style="display:flex;gap:6px"><button class="a-btn sec" data-cj-cancelar>Cancelar</button><button class="a-btn" data-cj-confirmar>Cobrar</button></div>
               </div>
             </div>
             <div class="a-toast" data-cj-toast hidden><i class="fa-solid fa-circle-check"></i> Venta registrada</div>
@@ -415,10 +416,10 @@
         <ol>
           <li>Toca un producto de la lista o escríbelo en <span class="ui">Buscar o escanear código…</span>. Con un lector de código de barras (USB o Bluetooth) basta con escanear.</li>
           <li>Se agrega al <b>TICKET</b>. Usa <span class="ui">+</span> / <span class="ui">−</span> para cambiar la cantidad o <span class="ui">Vaciar</span> para empezar de nuevo.</li>
-          <li>Toca <span class="ui">COBRAR</span>.</li>
+          <li>Toca <span class="ui">Cobrar $…</span> (el botón ya dice el total; en la app es el botón grande de abajo).</li>
           <li>Elige la forma de pago: <b>Efectivo</b>, <b>Tarjeta</b> o <b>Transferencia</b>.</li>
-          <li>En efectivo escribe <b>Pagó con</b>: la app calcula el <b>CAMBIO</b>.</li>
-          <li>Toca <span class="ui">Confirmar</span>. La venta se registra y el stock baja solo.</li>
+          <li>Arriba ves en grande <b>TOTAL</b>, <b>RECIBIDO</b> y <b>CAMBIO</b>. En efectivo escribe <b>Pagó con</b> (vacío o <span class="ui">Exacto</span> = pago exacto). Si el importe no es válido o no alcanza, el aviso sale justo abajo del campo («Faltan $…») y no deja cobrar.</li>
+          <li>Toca <span class="ui">Cobrar $…</span>. La venta se registra y el stock baja solo.</li>
           <li><b>Mantén presionado</b> un producto (o clic derecho en el panel) para escribir la cantidad de una vez.</li>
           <li>Al cobrar en efectivo, los <b>billetes sugeridos</b> llenan «Pagó con» de un toque y el <b>cambio</b> sale grande en verde (en rojo si falta).</li>
           <li>Quitar un producto o <span class="ui">Vaciar</span> se puede deshacer. En el panel, el aviso de la venta trae <span class="ui">Imprimir</span> (o <span class="ui">Reimprimir</span>); en la app, si la impresora falla, el aviso trae <span class="ui">Reintentar</span>.</li>

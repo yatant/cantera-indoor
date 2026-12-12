@@ -30,6 +30,20 @@ export function parseCentavos(texto) {
     return Number(ent) * 100 + Number((dec + '00').slice(0, 2));
 }
 
+/**
+ * Lo que muestra el cobro en efectivo mientras se escribe «Pagó con» (espejo de estadoCobro en data/Pos.kt):
+ * vacío = pago exacto; si no es un importe, el error va junto al campo; si no alcanza, cuánto falta.
+ * Regresa { recibidoCent, cambioCent, faltaCent, error } (null donde no aplica).
+ */
+export function estadoCobro(totalCent, texto) {
+    const t = String(texto ?? '').trim();
+    if (!t) return { recibidoCent: totalCent, cambioCent: 0, faltaCent: 0, error: null };
+    const p = parseCentavos(t);
+    if (p == null) return { recibidoCent: null, cambioCent: null, faltaCent: 0, error: 'Escribe un monto válido, por ejemplo 200 o 150.50.' };
+    if (p < totalCent) return { recibidoCent: p, cambioCent: null, faltaCent: totalCent - p, error: `Faltan ${dinero(totalCent - p)}.` };
+    return { recibidoCent: p, cambioCent: p - totalCent, faltaCent: 0, error: null };
+}
+
 /** Centavos → texto para un campo de captura ("25.5" → "25.50"). */
 export const centavosATexto = (cent) => (cent == null ? '' : (cent / 100).toFixed(2));
 
