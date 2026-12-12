@@ -12,6 +12,8 @@ import { elegibilidad, avisoTamano } from '../torneos/dominio.js';
 import { suspendidosPendientes, buscarSuspendido, motivoSuspension } from './suspensiones.js';
 import { guardarResultado, PartidoYaFinalizado, localEnVivo, publicarEnVivo, finalizarEnVivo } from './datos.js';
 import { conexion, esSinConexion, alVolverConexion } from '../comun/conexion.js';
+import { mantenerPantalla, vibrar } from '../comun/gestos.js';
+import { sugerirMvp, ladoGanador } from './mvp.js';
 
 const { reactive, computed } = Vue;
 const ESPERA_TV_MS = 1200;
@@ -35,7 +37,8 @@ crearPagina({
 
         alEntrar(() => {
             abrir();
-            return [escucharJugadores((l) => (s.jugadores = l), () => {}), escucharTorneosActivos((l) => (torneosActivos = l), () => {})];
+            // La pantalla no se apaga mientras el marcador está abierto (en la app, MantenerPantallaEncendida)
+            return [escucharJugadores((l) => (s.jugadores = l), () => {}), escucharTorneosActivos((l) => (torneosActivos = l), () => {}), mantenerPantalla()];
         });
 
         async function buscarTorneo(p) {
@@ -100,12 +103,14 @@ crearPagina({
         const sumarStat = (lado, i, stat, d) => editar(lado, i, (j) => {
             if (!j.asistencia && d > 0) j.asistencia = true;
             j[stat] = Math.max(0, j[stat] + d);
+            if (d > 0) vibrar(stat === 'goles' ? 'ok' : 'toque');
             if (stat === 'faltas') { if (j.faltas === 3 && j.amarillas < 1) j.amarillas = 1; if (j.faltas >= 6) j.rojas = 1; }
             return j;
         });
         const agregarTarjeta = (lado, i, t) => editar(lado, i, (j) => {
             if (!j.asistencia) return j;
             if (t === 'roja') j.rojas = 1; else if (j.amarillas + 1 >= 2) { j.amarillas = 0; j.rojas = 1; } else j.amarillas++;
+            vibrar(j.rojas ? 'error' : 'toque');
             return j;
         });
         const quitarTarjeta = (lado, i, t) => editar(lado, i, (j) => { if (t === 'amarilla') j.amarillas = Math.max(0, j.amarillas - 1); else j.rojas = 0; return j; });
@@ -167,15 +172,28 @@ crearPagina({
         const iniciarTV = () => { s.enVivo = true; sincronizarTV(); avisar('El partido se ve en la TV de la cancha'); };
 
         // ----- Finalizar -----
+        /** Abre el último paso con el MVP sugerido ya elegido (el que más goles metió; mvp.js ↔ SugerenciaMvp.kt). */
+        function abrirMvp() {
+            const sug = sugerirMvp(s.local, s.visitor, ladoGanador(goles('local'), goles('visitor'), s.ganadorDesempate, s.partido.local));
+            s.mvp = { sel: sug, sugerido: sug };
+        }
         function empezarFinalizar() {
             if (!s.partido.visitor) { avisar('El partido no tiene rival.', true); return; }
             s.ganadorDesempate = null; s.empate = false;
-            if (goles('local') === goles('visitor')) s.desempate = true; else s.mvp = { sel: null };
+            if (goles('local') === goles('visitor')) s.desempate = true; else abrirMvp();
         }
-        const elegirDesempate = (equipo) => { s.ganadorDesempate = equipo; s.empate = false; s.desempate = false; s.mvp = { sel: null }; };
+        const elegirDesempate = (equipo) => { s.ganadorDesempate = equipo; s.empate = false; s.desempate = false; abrirMvp(); };
+        /** Presentes de los dos equipos, los que anotaron primero (como MvpDialog en la app). */
+        const candidatosMvp = computed(() => ['local', 'visitor'].flatMap(lado => s[lado].map((j, i) => ({ lado, i, j })).filter(x => x.j.asistencia))
+            .sort((a, b) => b.j.goles - a.j.goles));
+        const esSugerido = (lado, i) => s.mvp?.sugerido?.lado === lado && s.mvp?.sugerido?.i === i;
+        /** "Se guardará el resultado 3 - 1 (gana X en penales) y el partido quedará cerrado." (mismo texto que la app) */
+        const textoFinalizar = computed(() => `Se guardará el resultado ${goles('local')} - ${goles('visitor')}`
+            + (s.ganadorDesempate ? ` (gana ${s.ganadorDesempate} en ${canchaDe(canchaId).desempate})` : s.empate ? ` (empate tras ${canchaDe(canchaId).desempate}: 2 puntos cada uno)` : '')
+            + ' y el partido quedará cerrado. Elige al mejor jugador (opcional).');
         /** Siguieron empatados después del desempate: 2 puntos a cada equipo. En liguilla no se permite. */
         const enLiguilla = () => s.torneo?.status === 'liguilla' && !!s.torneo?.configLiguilla;
-        const empatarDesempate = () => { if (enLiguilla()) return; s.ganadorDesempate = null; s.empate = true; s.desempate = false; s.mvp = { sel: null }; };
+        const empatarDesempate = () => { if (enLiguilla()) return; s.ganadorDesempate = null; s.empate = true; s.desempate = false; abrirMvp(); };
         async function finalizar() {
             const p = s.partido, sel = s.mvp?.sel, des = s.ganadorDesempate, empate = s.empate && !enLiguilla() && !des;
             if (s.guardando || s.terminado) return;
@@ -237,6 +255,7 @@ crearPagina({
             s, canchaId, goles, faltas, presentes, cambiarStat, agregarTarjeta, quitarTarjeta, toggleAsistencia, deshacer,
             abrirRefuerzo, resultados, ocupados, agregarRefuerzo, crearRefuerzo, forzarRefuerzo, forzarSuspendido, esAdmin, iniciarTV,
             empezarFinalizar, elegirDesempate, empatarDesempate, enLiguilla, finalizar, abrirJugador, jugadorAbierto, desempateTexto, canchaDe,
+            candidatosMvp, esSugerido, textoFinalizar,
         };
     },
 });

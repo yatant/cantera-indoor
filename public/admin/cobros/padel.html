@@ -69,7 +69,7 @@
         <label class="field">Precio<input v-model="s.apartar.precio" inputmode="decimal"></label>
       </div>
       <div v-if="s.apartar.error" class="error">{{ s.apartar.error }}</div>
-      <div class="acciones"><button type="button" class="btn" @click="s.apartar = null" :disabled="s.apartar.enviando">Cancelar</button><button class="btn primary" :disabled="s.apartar.enviando">{{ s.apartar.enviando ? 'Guardando…' : 'Apartar' }}</button></div>
+      <div class="acciones"><button type="button" class="btn" @click="s.apartar = null" :disabled="s.apartar.enviando">Cancelar</button><button class="btn primary" :disabled="s.apartar.enviando" :aria-busy="s.apartar.enviando">{{ s.apartar.enviando ? 'Guardando…' : 'Apartar' }}</button></div>
     </form>
   </div>
 
@@ -114,7 +114,7 @@
         </div>
       </div>
       <div v-if="s.editarConfig.error" class="error">{{ s.editarConfig.error }}</div>
-      <div class="acciones"><button type="button" class="btn" @click="s.editarConfig = null" :disabled="s.editarConfig.enviando">Cancelar</button><button class="btn primary" :disabled="s.editarConfig.enviando">{{ s.editarConfig.enviando ? 'Guardando…' : 'Guardar' }}</button></div>
+      <div class="acciones"><button type="button" class="btn" @click="s.editarConfig = null" :disabled="s.editarConfig.enviando">Cancelar</button><button class="btn primary" :disabled="s.editarConfig.enviando" :aria-busy="s.editarConfig.enviando">{{ s.editarConfig.enviando ? 'Guardando…' : 'Guardar' }}</button></div>
     </form>
   </div>
   <div v-if="c.cobrar" class="modal-bg" @click.self="c.cobrar = null">
@@ -129,7 +129,7 @@
         <p v-if="c.turno" class="faint" style="margin:0;font-size:12px">Va a tu turno de caja: el efectivo se suma a tu corte.</p>
       </div>
       <div v-if="c.cobrar.error" class="error">{{ c.cobrar.error }}</div>
-      <div class="acciones"><button type="button" class="btn" @click="c.cobrar = null" :disabled="c.cobrar.enviando">Cancelar</button><button class="btn primary" :disabled="c.cobrar.enviando">{{ c.cobrar.enviando ? 'Guardando…' : 'Cobrar' }}</button></div>
+      <div class="acciones"><button type="button" class="btn" @click="c.cobrar = null" :disabled="c.cobrar.enviando">Cancelar</button><button class="btn primary" :disabled="c.cobrar.enviando" :aria-busy="c.cobrar.enviando">{{ c.cobrar.enviando ? 'Guardando…' : 'Cobrar' }}</button></div>
     </form>
   </div>
   <div v-if="c.recibo" class="modal-bg" @click.self="c.recibo = null">

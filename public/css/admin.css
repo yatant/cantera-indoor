@@ -1009,3 +1009,274 @@ main.wrap > :nth-child(2) { animation-delay: 40ms; } main.wrap > :nth-child(n+3)
   body { background: #fff; }
   .empty::before, .empty::after, .recibo::before, .topbar::after, .login::before { display: none; }
 }
+
+/* ======================================================================================
+   Jornada: semana completa en una fila (una columna por día), resumen, filtro por torneo,
+   leyenda, tira de días en el teléfono y panel de equipos. Espejo de JornadaScreen.kt /
+   JornadaTablero.kt (ResumenSemana, FiltroTorneos, DayStrip, Tablero, SlotCard, EquiposPanel).
+   ====================================================================================== */
+main.wrap:has(.semana-jornada) { max-width: 1760px; }
+.barra-jornada { top: 72px; margin-bottom: 14px; flex-wrap: wrap; row-gap: 8px; }
+.btn-magia { background: linear-gradient(135deg, color-mix(in srgb, var(--acento) 80%, #fff), var(--acento)); color: #fff; border-color: transparent; box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--acento) 70%, transparent); }
+@media (hover: hover) { .btn-magia:hover:not(:disabled) { background: linear-gradient(135deg, color-mix(in srgb, var(--acento) 70%, #fff), var(--acento)); border-color: transparent; } }
+.btn-magia i { animation: chispa 2.6s ease-in-out infinite; }
+@keyframes chispa { 0%, 80%, 100% { transform: rotate(0); } 85% { transform: rotate(-18deg) scale(1.2); } 92% { transform: rotate(12deg); } }
+.globo { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--gold); color: #fff; font-size: 11px; font-weight: 800; display: inline-grid; place-items: center; }
+.estado-publicacion { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--win); padding: 5px 10px; border-radius: 999px; background: var(--win-soft); white-space: nowrap; }
+.estado-publicacion.pendiente { color: var(--gold); background: var(--gold-soft); }
+.estado-publicacion.pendiente i { animation: latido 1.6s ease-in-out infinite; }
+
+/* Resumen de la semana */
+.resumen-jornada { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: center; padding: 14px 18px; margin-bottom: 12px; }
+.resumen-avance { display: flex; align-items: center; gap: 14px; flex: 1 1 260px; max-width: 420px; }
+.resumen-avance > div:last-child { flex: 1; }
+.anillo { --p: 0; width: 58px; height: 58px; border-radius: 50%; flex: none; display: grid; place-items: center;
+  background: radial-gradient(closest-side, var(--surface) 76%, transparent 78% 100%), conic-gradient(var(--acento) calc(var(--p) * 360deg), var(--surface-2) 0); }
+.anillo b { font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.num.grande { font-size: 26px; }
+.resumen-datos { display: flex; flex-wrap: wrap; gap: 8px; flex: 3 1 360px; }
+.dato { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px; background: var(--surface-2); font-size: 13px; font-weight: 600; color: var(--text-2); white-space: nowrap; }
+.dato i { color: var(--acento); }
+.dato.aviso { background: var(--gold-soft); color: var(--gold); } .dato.aviso i { color: var(--gold); }
+.dato.malo { background: var(--live-soft); color: var(--live); } .dato.malo i { color: var(--live); }
+.dato.bueno { background: var(--win-soft); color: var(--win); } .dato.bueno i { color: var(--win); }
+button.dato { cursor: pointer; } button.dato:hover { filter: brightness(.97); }
+.aviso-txt { color: var(--gold); font-weight: 700; }
+
+/* Filtro por torneo y leyenda */
+.filtro-torneos { margin-bottom: 10px; }
+.filtro-torneos button.con-color { display: inline-flex; align-items: center; gap: 7px; }
+.filtro-torneos button.con-color.on { background: color-mix(in srgb, var(--t) 18%, var(--surface)); border-color: var(--t); color: var(--text); }
+.filtro-torneos button.con-color.on::before { display: none; }
+.punto-torneo { width: 10px; height: 10px; border-radius: 50%; background: var(--t); flex: none; }
+.leyenda-jornada { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--text-3); margin: 4px 0 14px; }
+.leyenda-jornada span { display: inline-flex; align-items: center; gap: 6px; }
+.leyenda-jornada .m { width: 14px; height: 14px; border-radius: 4px; display: inline-block; border: 1.5px solid var(--border); background: var(--surface); }
+.leyenda-jornada .m.libre { border-style: dashed; }
+.leyenda-jornada .m.ocupado { background: var(--surface-2); border-left: 4px solid var(--acento); }
+.leyenda-jornada .m.sin-rival { border-color: var(--gold); background: var(--gold-soft); }
+.leyenda-jornada .m.cambiado { border-color: var(--gold); box-shadow: inset 0 0 0 2px var(--gold-soft); }
+.leyenda-jornada .m.renta { background: color-mix(in srgb, var(--gold) 20%, var(--surface)); border-color: color-mix(in srgb, var(--gold) 50%, var(--border)); }
+.leyenda-jornada .m.choque { border-color: var(--live); border-width: 2px; }
+.vacio-jornada { margin-bottom: 16px; padding: 36px 16px; }
+.vacio-jornada .btn i { width: auto; height: auto; margin: 0; font-size: inherit; background: none; box-shadow: none; border-radius: 0; color: inherit; transform: none; animation: none; display: inline; }
+
+/* Tira de días (solo teléfono) */
+.tira-dias { display: none; }
+.mini-barra { display: block; height: 4px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.mini-barra > span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, color-mix(in srgb, var(--acento) 70%, #fff), var(--acento)); transition: width .4s var(--curva); }
+
+/* Semana en una fila */
+.semana-jornada { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; padding-bottom: 6px; align-items: start; }
+.dia-col { display: grid; gap: 6px; align-content: start; padding: 8px; border-radius: var(--radius); background: color-mix(in srgb, var(--surface-2) 60%, transparent); border: 1px solid transparent; min-width: 0; }
+.dia-col.hoy { background: color-mix(in srgb, var(--acento) 7%, var(--surface-2)); border-color: var(--acento-borde); }
+.dia-cab { position: sticky; top: 130px; z-index: 2; padding: 8px 10px; border-radius: 12px; background: var(--surface); box-shadow: var(--shadow); display: grid; gap: 4px; margin-bottom: 2px; }
+.dia-cab > div:first-child { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.dia-nombre { font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: 19px; line-height: 1; }
+.dia-fecha { font-size: 12px; text-transform: capitalize; }
+.pill-hoy { background: var(--acento); color: #fff; font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; }
+.dia-avance { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.dia-avance .mini-barra { flex: 1; }
+
+/* Tarjeta de horario */
+.slot2 { --t: var(--border); position: relative; display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; grid-template-areas: "hora torneo marcas" "hora eq1 eq1" "hora eq2 eq2"; gap: 2px 8px; align-items: center;
+  text-align: left; padding: 8px 10px 8px 8px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--t); color: var(--text); min-height: 52px; width: 100%;
+  transition: transform .2s var(--curva), box-shadow .2s, opacity .2s, border-color .2s, background-color .2s; }
+.slot2 .hora { grid-area: hora; align-self: stretch; display: grid; place-items: center; font-family: var(--display); font-weight: 800; font-size: 15px; font-variant-numeric: tabular-nums; border-right: 1px solid var(--border); padding-right: 6px; }
+.slot-torneo { grid-area: torneo; font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--t); }
+.slot-eq { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 13px; }
+.slot-eq.eq1 { grid-area: eq1; } .slot-eq.eq2 { grid-area: eq2; }
+.slot-eq b { font-family: var(--display); font-weight: 800; font-style: italic; text-transform: uppercase; font-size: 14px; line-height: 1.1; }
+.slot-eq .escudo.chico { width: 18px; height: 20px; font-size: 7.5px; }
+.slot-eq b.falta-rival { color: var(--gold); font-style: normal; font-family: var(--font); font-size: 12px; text-transform: none; }
+.slot-marcas { grid-area: marcas; display: flex; gap: 5px; align-items: center; font-size: 13px; }
+.slot-marcas .fa-circle-check { color: var(--win); }
+.slot-marcas .malo { color: var(--live); }
+.pill-cambio { font-size: 9.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; padding: 2px 7px; border-radius: 999px; background: var(--gold-soft); color: var(--gold); white-space: nowrap; }
+.slot2.libre, .slot2.rentado { grid-template-columns: 44px minmax(0, 1fr) auto auto; grid-template-areas: "hora libre puntos mas"; border-style: dashed; border-left-style: solid; background: transparent; }
+.slot-libre { grid-area: libre; font-size: 12.5px; color: var(--text-3); font-weight: 600; }
+.slot2.rentado { grid-template-areas: "hora libre libre libre"; background: color-mix(in srgb, var(--gold) 10%, transparent); border-color: color-mix(in srgb, var(--gold) 40%, var(--border)); }
+.renta-txt { color: var(--gold); white-space: normal; }
+.slot-puntos { grid-area: puntos; display: flex; gap: 3px; }
+.slot-puntos i { width: 7px; height: 7px; border-radius: 50%; display: block; }
+.slot-mas { grid-area: mas; color: var(--text-3); transition: transform .25s var(--curva-rebote), color .2s; }
+.slot2.ocupado { background: var(--surface); box-shadow: 0 1px 2px rgba(0, 0, 0, .04); }
+.slot2.sin-rival { border-color: color-mix(in srgb, var(--gold) 55%, var(--border)); border-left-color: var(--t); background: color-mix(in srgb, var(--gold) 6%, var(--surface)); }
+.slot2.cambiado { box-shadow: 0 0 0 2px var(--gold-soft); }
+.slot2.choque { border-color: var(--live); border-width: 2px 2px 2px 4px; }
+.slot2.jugado { opacity: .6; }
+.slot2.apagado { opacity: .3; filter: grayscale(.6); }
+.slot2.resaltado { border-color: var(--t); background: color-mix(in srgb, var(--t) 8%, transparent); }
+.slot2.resaltado .slot-libre, .slot2.resaltado .slot-mas { color: var(--t); }
+@media (hover: hover) {
+  .slot2:hover { transform: translateY(-2px); box-shadow: var(--sombra-flota); }
+  .slot2.libre:hover { border-color: var(--acento); background: var(--acento-suave); }
+  .slot2.libre:hover .slot-mas { color: var(--acento); transform: rotate(90deg) scale(1.15); }
+  .slot2.apagado:hover { opacity: .7; }
+}
+.slot2:active { transform: scale(.98); }
+.semana-jornada .dia-col > .slot2 { animation: subir .35s backwards var(--curva); }
+.semana-jornada .dia-col:nth-child(2) > .slot2 { animation-delay: 30ms; } .semana-jornada .dia-col:nth-child(3) > .slot2 { animation-delay: 60ms; }
+.semana-jornada .dia-col:nth-child(4) > .slot2 { animation-delay: 90ms; } .semana-jornada .dia-col:nth-child(5) > .slot2 { animation-delay: 120ms; }
+.semana-jornada .dia-col:nth-child(6) > .slot2 { animation-delay: 150ms; }
+
+/* Panel lateral de equipos */
+.panel-lateral-bg { place-items: stretch end; padding: 0; }
+.panel-lateral { width: min(380px, 100%); height: 100%; max-height: none; border-radius: 22px 0 0 22px; padding: 18px; display: flex; flex-direction: column; gap: 12px; animation: panel-entra .3s var(--curva); }
+@keyframes panel-entra { from { transform: translateX(40px); opacity: 0; } }
+.panel-lateral .search { flex: none; max-width: none; }
+.panel-lateral-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.lista-equipos { overflow: auto; display: grid; gap: 2px; align-content: start; flex: 1; margin: 0 -6px; padding: 0 6px; }
+.fila-equipo { display: flex; align-items: center; gap: 10px; padding: 9px 8px; border-radius: 12px; }
+.fila-equipo:hover { background: var(--surface-2); }
+.fila-equipo.juega { opacity: .55; }
+.globo-juegos { min-width: 24px; height: 24px; border-radius: 999px; background: var(--acento); color: #fff; font-size: 12px; font-weight: 800; display: grid; place-items: center; }
+.libre-txt { font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--gold); }
+
+/* Teléfono y tablet: un día a la vez con la tira de días arriba (las 6 columnas necesitan ~1000 px) */
+@media (max-width: 1279px) {
+  .tira-dias { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; margin-bottom: 10px; position: sticky; top: 64px; z-index: 5; padding: 6px 0; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); }
+  .tira-dias button { position: relative; display: grid; gap: 3px; justify-items: center; padding: 7px 4px 8px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text); transition: transform .2s var(--curva-rebote), background-color .2s; }
+  .tira-dias button small { font-size: 10px; font-weight: 800; color: var(--text-3); letter-spacing: .04em; }
+  .tira-dias button b { font-size: 14px; font-variant-numeric: tabular-nums; }
+  .tira-dias button .mini-barra { width: 80%; }
+  .tira-dias button.hoy { border-color: var(--acento); } .tira-dias button.hoy small { color: var(--acento); }
+  .tira-dias button.on { background: linear-gradient(160deg, color-mix(in srgb, var(--acento) 85%, #fff), var(--acento)); border-color: transparent; color: #fff; box-shadow: 0 8px 16px -8px color-mix(in srgb, var(--acento) 80%, transparent); }
+  .tira-dias button.on small { color: rgba(255, 255, 255, .85); } .tira-dias button.on .mini-barra { background: rgba(255, 255, 255, .3); } .tira-dias button.on .mini-barra > span { background: #fff; }
+  .tira-dias .alerta { position: absolute; top: 5px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--gold); }
+  .semana-jornada { grid-template-columns: 1fr; overflow: visible; }
+  .dia-col, .dia-col.hoy { display: none; background: transparent; border: 0; padding: 0; }
+  .barra-jornada { position: static; }
+  .dia-col.visible { display: grid; animation: subir .3s var(--curva); }
+  .dia-cab { display: none; }
+  .barra-jornada .estado-publicacion { display: none; }
+  .resumen-avance { max-width: none; }
+}
+@media (prefers-reduced-motion: reduce) { .btn-magia i, .estado-publicacion.pendiente i { animation: none; } }
+
+/* Jornada en tablet: a un lado (≈32 %) controles, resumen, filtro, leyenda y días como pestañas verticales;
+   al otro, los horarios del día. En escritorio y teléfono el contenedor no cambia el flujo. */
+@media (min-width: 641px) {
+  .jornada-cuerpo { display: grid; grid-template-columns: minmax(230px, 32%) minmax(0, 1fr); gap: 16px; align-items: start; }
+  .jornada-lado { position: sticky; top: 76px; max-height: calc(100vh - 92px); overflow: auto; display: grid; gap: 10px; padding-bottom: 8px; scrollbar-width: thin; }
+  .jornada-lado > * { margin: 0 !important; }
+  .jornada-lado .barra-jornada { position: static; padding: 10px; gap: 6px; order: -2; }
+  .jornada-lado .barra-jornada .opc-txt { display: none; }
+  .jornada-lado .barra-jornada .btn-magia { flex: 1 0 100%; justify-content: center; }
+  .jornada-lado .barra-jornada .btn.primary { flex: 1; justify-content: center; }
+  .jornada-lado .barra-jornada > span[style] { display: none; }
+  .jornada-lado .resumen-jornada { flex-direction: column; align-items: stretch; gap: 10px; padding: 12px; }
+  .jornada-lado .resumen-avance, .jornada-lado .resumen-datos { flex: none; max-width: none; }
+  .jornada-lado .dato { white-space: normal; }
+  .jornada-lado .filtro-torneos { flex-wrap: wrap; overflow: visible; }
+  .jornada-lado .leyenda-jornada { gap: 6px 12px; }
+  /* Días como pestañas verticales */
+  .jornada-lado .tira-dias { position: static; grid-template-columns: 1fr; gap: 6px; padding: 0; background: none; backdrop-filter: none; order: -1; }
+  .jornada-lado .tira-dias button { grid-template-columns: 44px 1fr auto; grid-template-areas: "dia barra num"; align-items: center; justify-items: start; padding: 10px 12px; text-align: left; }
+  .jornada-lado .tira-dias button small { grid-area: dia; font-size: 12px; }
+  .jornada-lado .tira-dias button .mini-barra { grid-area: barra; width: 100%; }
+  .jornada-lado .tira-dias button b { grid-area: num; }
+  .jornada-lado .tira-dias .alerta { top: 50%; right: auto; left: 4px; transform: translateY(-50%); }
+  .jornada-lado .tira-dias button.on { transform: none; }
+  /* Encabezado del día abierto sobre sus horarios */
+  .jornada-horarios .dia-col.visible .dia-cab { display: grid; position: static; }
+}
+
+/* Pantalla ancha: columna lateral fija y la semana completa (6 columnas) a la derecha */
+@media (min-width: 1280px) {
+  .jornada-cuerpo { grid-template-columns: minmax(280px, 330px) minmax(0, 1fr); }
+  .jornada-horarios .dia-cab { top: 76px; }
+}
+
+/* Teléfono: barra plegable del resumen (espejo de BarraResumenPlegable en la app) */
+.plegable-jornada { display: none; }
+@media (max-width: 640px) {
+  .plegable-jornada { display: flex; align-items: center; gap: 10px; width: 100%; margin-bottom: 10px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 13px; text-align: left; }
+  .plegable-jornada .mini-barra { width: 48px; flex: none; }
+  .plegable-jornada .dato { padding: 2px 8px; font-size: 12px; }
+  .plegable-jornada .fa-chevron-down { color: var(--text-3); transition: transform .25s var(--curva); }
+  .plegable-jornada.abierto .fa-chevron-down { transform: rotate(180deg); }
+  .jornada-lado.plegado .resumen-jornada, .jornada-lado.plegado .filtro-torneos, .jornada-lado.plegado .leyenda-jornada { display: none; }
+  .jornada-lado:not(.plegado) .resumen-jornada, .jornada-lado:not(.plegado) .filtro-torneos, .jornada-lado:not(.plegado) .leyenda-jornada { animation: subir .25s var(--curva); }
+}
+
+/* ======================================================================================
+   Interacción (100 mejoras de interacción). Espejo de la app en ui/components/Gestos.kt y Common.kt.
+   ====================================================================================== */
+
+/* Números alineados en tablas, montos y contadores (en la app, fontFeatureSettings "tnum" en Type.kt) */
+body { font-variant-numeric: tabular-nums; }
+
+/* El esqueleto aparece solo si la carga tarda más de 300 ms: una carga rápida no parpadea
+   (en la app, LoadingBox con el mismo retraso: Interaccion.mostrarCarga) */
+.esqueleto, .spinner { opacity: 0; animation-delay: .3s, .3s; animation-fill-mode: both; }
+.esqueleto { animation: aparecer .2s .3s forwards, latido-suave 1.6s .5s ease-in-out infinite; }
+.spinner { animation: aparecer .2s .3s forwards, spin 1s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .esqueleto, .spinner { opacity: 1; animation: none; } }
+
+/* Botón ocupado (guardando): no se puede tocar dos veces y muestra una ruedita */
+.btn[aria-busy="true"] { pointer-events: none; opacity: .8; }
+.btn[aria-busy="true"]::after { content: ""; width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin .7s linear infinite; flex: none; }
+.btn[aria-busy="true"] > i { display: none; }
+
+/* Áreas de toque de al menos 44 px en pantallas táctiles */
+@media (pointer: coarse) {
+  .btn, .icon-btn, .chips button, .seg button, .pestanas a, .tabs a { min-height: 44px; }
+  .icon-btn { min-width: 44px; }
+  .btn.sm { min-height: 40px; }
+}
+
+/* Validación al salir del campo: borde rojo y el mensaje del navegador debajo (data-error) */
+.field input:user-invalid, .field select:user-invalid, .field textarea:user-invalid, .input:user-invalid { border-color: var(--live); box-shadow: 0 0 0 3px var(--live-soft); }
+.field:has(:user-invalid) > .error-campo { display: block; }
+.error-campo { display: none; color: var(--live); font-size: 12px; font-weight: 600; margin-top: 4px; }
+
+/* Aviso con «Deshacer» */
+.toast { display: flex; align-items: center; gap: 10px; }
+.toast.con-accion { padding-right: 8px; }
+.toast-accion { margin-left: 8px; padding: 6px 12px; border-radius: 10px; font-weight: 800; color: var(--gold); text-transform: uppercase; letter-spacing: .04em; font-size: 13px; }
+.toast-accion:hover { background: color-mix(in srgb, var(--bg) 14%, transparent); }
+.toast.error .toast-accion { color: #fff; }
+
+/* Atajos de teclado (tecla ?) */
+.lista-atajos { display: grid; grid-template-columns: auto 1fr; gap: 10px 16px; margin: 8px 0 4px; align-items: center; }
+.lista-atajos dd { margin: 0; color: var(--text-2); }
+kbd { display: inline-block; min-width: 26px; padding: 2px 8px; border-radius: 8px; border: 1px solid var(--border); border-bottom-width: 3px; background: var(--surface-2); font: 700 13px var(--font); text-align: center; }
+
+/* Coincidencia de una búsqueda (comun/visual.js · <resaltado>) */
+mark.coincide { background: color-mix(in srgb, var(--gold) 35%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
+
+/* Tarjetas que se tocan completas */
+.tocable { cursor: pointer; }
+@media (hover: hover) { .tocable:hover { border-color: color-mix(in srgb, var(--acento, var(--primary)) 45%, var(--border)); } }
+
+/* Stock bajo y montos a favor / en contra */
+.fila-alerta { background: color-mix(in srgb, var(--live) 7%, transparent); }
+.cambio-grande { font-family: var(--display); font-weight: 900; font-size: clamp(32px, 7vw, 48px); line-height: 1; color: var(--win); }
+.cambio-grande.falta { color: var(--live); }
+
+/* Jornada: vista previa del autogenerador y arrastrar partidos (espejo en JornadaScreen.kt) */
+.previa-jornada { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; margin-bottom: 12px; border-color: color-mix(in srgb, var(--gold) 45%, var(--border)); background: color-mix(in srgb, var(--gold) 10%, var(--surface)); }
+.previa-jornada > i { color: var(--gold); }
+.previa-jornada .grow { flex: 1; min-width: 180px; }
+.slot2.nuevo { box-shadow: 0 0 0 2px var(--gold), 0 6px 18px -8px var(--gold); }
+.slot2.nuevo::before { content: "Nuevo"; position: absolute; top: 4px; right: 6px; font-size: 10px; font-weight: 800; color: var(--gold); text-transform: uppercase; letter-spacing: .06em; }
+.slot2 { position: relative; }
+.slot2[draggable="true"] { cursor: grab; }
+.slot2.arrastrado { opacity: .45; }
+.slot2.destino-ok { outline: 2px dashed var(--win); outline-offset: -2px; }
+.slot2.destino-no { opacity: .35; }
+.slot2.destino-sobre { background: color-mix(in srgb, var(--win) 14%, var(--surface)); }
+.pista-arrastre { position: sticky; top: 8px; z-index: 5; margin-bottom: 8px; padding: 8px 14px; border-radius: 12px; background: var(--text); color: var(--bg); font-weight: 700; font-size: 13px; text-align: center; }
+button.dato { cursor: pointer; font: inherit; }
+.pill-sugerido { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; background: var(--gold-soft); color: var(--gold); vertical-align: middle; }
+.error-txt { color: var(--live); font-weight: 600; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.cambio-caja { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 12px; padding: 12px 14px; border-radius: 14px; background: var(--win-soft); }
+.cambio-caja.falta { background: var(--live-soft); }
+a.card.kpi { color: inherit; text-decoration: none; display: block; }
+button.enlace { background: none; border: 0; padding: 0; font: inherit; color: var(--primary); text-decoration: underline; cursor: pointer; }
+.pasos-torneo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 12px 16px; font-size: 13px; }
+.pasos-torneo .paso { display: inline-flex; align-items: center; gap: 5px; color: var(--text-3); }
+.pasos-torneo .paso.ok { color: var(--text); }
+.pasos-torneo .paso.ok i { color: var(--win); }

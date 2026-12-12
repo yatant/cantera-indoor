@@ -71,7 +71,8 @@ class CajaUiTest {
     fun `si paga de menos avisa cuanto falta y no deja confirmar`() {
         abrirCobro(4_500)
         campo("Pagó con").performTextInput("40")
-        compose.onNodeWithText("Falta ${dinero(500)}").assertIsDisplayed()
+        compose.onNodeWithText("FALTA").assertIsDisplayed()
+        compose.onNodeWithText(dinero(500)).assertIsDisplayed()
         compose.onNodeWithText("Confirmar").assertIsNotEnabled().performClick()
         assertNull(cobro)
     }
@@ -160,6 +161,10 @@ class CajaUiTest {
         compose.onNodeWithText("Ver diferencia").performClick()
         compose.onNodeWithText("Faltan ${dinero(1_550)}").assertIsDisplayed()
         compose.onNodeWithText("Cerrar turno").performClick()
+        // Si no cuadra, pregunta antes de cerrar
+        assertNull(cierre)
+        compose.onNodeWithText("¿Cerrar el turno sin cuadrar?").assertIsDisplayed()
+        compose.onNodeWithText("Cerrar así").performClick()
         assertEquals(Cierre(55_000, mapOf(50_000L to 1L, 5_000L to 1L), ""), cierre)
     }
 

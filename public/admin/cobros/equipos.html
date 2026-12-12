@@ -69,7 +69,7 @@
         <p v-if="c.turno" class="faint" style="margin:0;font-size:12px">Va a tu turno de caja: el efectivo se suma a tu corte.</p>
       </div>
       <div v-if="c.cobrar.error" class="error">{{ c.cobrar.error }}</div>
-      <div class="acciones"><button type="button" class="btn" @click="c.cobrar = null" :disabled="c.cobrar.enviando">Cancelar</button><button class="btn primary" :disabled="c.cobrar.enviando">{{ c.cobrar.enviando ? 'Guardando…' : 'Cobrar' }}</button></div>
+      <div class="acciones"><button type="button" class="btn" @click="c.cobrar = null" :disabled="c.cobrar.enviando">Cancelar</button><button class="btn primary" :disabled="c.cobrar.enviando" :aria-busy="c.cobrar.enviando">{{ c.cobrar.enviando ? 'Guardando…' : 'Cobrar' }}</button></div>
     </form>
   </div>
   <div v-if="c.recibo" class="modal-bg" @click.self="c.recibo = null">
@@ -97,7 +97,7 @@
       <p class="muted" style="margin-top:-6px">{{ CONCEPTOS[c.cancelar.cobro.concepto] }} de {{ deQuien(c.cancelar.cobro) }} por {{ dinero(c.cancelar.cobro.montoCent) }} (folio {{ folio(c.cancelar.cobro) }}). Deja de contar y queda en la bitácora.</p>
       <label class="field">Motivo (opcional)<input v-model="c.cancelar.motivo" maxlength="120"></label>
       <div v-if="c.cancelar.error" class="error">{{ c.cancelar.error }}</div>
-      <div class="acciones"><button type="button" class="btn" @click="c.cancelar = null">Volver</button><button class="btn primary" :disabled="c.cancelar.enviando">Cancelar cobro</button></div>
+      <div class="acciones"><button type="button" class="btn" @click="c.cancelar = null">Volver</button><button class="btn primary" :disabled="c.cancelar.enviando" :aria-busy="c.cancelar.enviando">Cancelar cobro</button></div>
     </form>
   </div>
 </pos-marco>

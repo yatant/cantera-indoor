@@ -74,6 +74,7 @@
   <script src="/js/tema.js"></script>
 </head>
 <body>
+<a class="saltar" href="#contenido">Saltar al contenido</a>
 
 <!-- ===== Splash de entrada (css/splash.css, js/splash.js) ===== -->
 <div id="splash" class="splash" role="presentation" aria-hidden="true">
@@ -207,7 +208,9 @@
     </div>
   </header>
 
-  <main class="wrap">
+  <div v-if="!enLinea" class="sin-conexion" role="status"><i class="fa-solid fa-wifi"></i> Sin conexión. Ves lo último que se cargó; se actualiza solo al volver internet.</div>
+  <div class="sr" aria-live="polite">{{ anuncioVivo }}</div>
+  <main class="wrap" id="contenido" tabindex="-1">
 
     <!-- ===== Cancha (cada una tiene sus torneos, partidos y marcador en vivo) ===== -->
     <nav v-if="seccion !== 'jugadores'" class="canchas" aria-label="Cancha" :style="{ '--i': Math.max(0, CANCHAS.findIndex(c => c.id === cancha)), '--n': CANCHAS.length }">
@@ -370,13 +373,14 @@
         <p>{{ busqueda ? 'Prueba con otro nombre de equipo o torneo.' : 'Elige otro día de la semana.' }}</p>
       </div>
 
-      <div v-else class="matches entrada">
+      <div v-else class="matches entrada" @touchstart.passive="inicioToque" @touchend.passive="finToque">
         <button v-for="(p, n) in partidosDelDia" :key="p.key" :style="{ '--tc': colorTorneo(p.torneoId), '--n': n }" class="card match" :class="{ 'is-live': estadoPartido(p) === 'vivo' }"
                 @click="abrirPartido(p)">
           <div class="match-top">
             <div class="match-time">
               <i class="fa-regular fa-clock faint"></i> {{ p.hora }}
               <span v-if="busqueda" class="when">· {{ p.dia }}</span>
+              <span v-else-if="faltaTexto(p)" class="falta">{{ faltaTexto(p) }}</span>
             </div>
             <span class="chip" :style="{ color: colorTorneo(p.torneoId) }"><span class="dot"></span><span class="truncate" style="max-width: 170px">{{ p.torneo }}</span></span>
           </div>
@@ -485,9 +489,9 @@
               <div class="card">
                 <div class="table-wrap">
                   <table class="standings">
-                    <thead><tr><th>#</th><th v-if="hayMovimiento"><span class="sr">Movimiento</span></th><th>Equipo</th><th>PJ</th><th class="hide-sm">G</th><th class="hide-sm">GS</th><th class="hide-sm" title="Empate después del desempate (2 puntos)">ES</th><th class="hide-sm">PS</th><th class="hide-sm">P</th><th>DG</th><th>PTS</th><th>Racha</th></tr></thead>
+                    <thead><tr><th>#</th><th v-if="hayMovimiento"><span class="sr">Movimiento</span></th><th class="col-eq">Equipo</th><th>PJ</th><th class="hide-sm">G</th><th class="hide-sm">GS</th><th class="hide-sm" title="Empate después del desempate (2 puntos)">ES</th><th class="hide-sm">PS</th><th class="hide-sm">P</th><th>DG</th><th>PTS</th><th>Racha</th></tr></thead>
                     <tbody>
-                      <tr v-for="(e, i) in statsActual.tabla" :key="e.nombre" :class="{ top: i < zonaLiguilla, corte: i === zonaLiguilla - 1 && i < statsActual.tabla.length - 1, hl: esMiEquipo(torneoActual.id, e.nombre) }">
+                      <tr v-for="(e, i) in statsActual.tabla" :key="e.nombre" :class="{ top: i < zonaLiguilla, corte: i === zonaLiguilla - 1 && i < statsActual.tabla.length - 1, hl: esMiEquipo(torneoActual.id, e.nombre) }" class="tocable" tabindex="0" :title="'Ver los partidos de ' + e.nombre" @click="verPartidosDe(e.nombre)" @keydown.enter="verPartidosDe(e.nombre)">
                         <td class="pos">{{ i + 1 }}</td>
                         <td v-if="hayMovimiento" class="mov"><span v-if="movimiento(e.nombre) > 0" class="sube" :title="'Subió ' + movimiento(e.nombre)"><i class="fa-solid fa-caret-up"></i>{{ movimiento(e.nombre) }}</span><span v-else-if="movimiento(e.nombre) < 0" class="baja" :title="'Bajó ' + -movimiento(e.nombre)"><i class="fa-solid fa-caret-down"></i>{{ -movimiento(e.nombre) }}</span><span v-else class="igual" title="Sin cambio">–</span></td>
                         <td class="name"><span class="escudo chico" :style="{ '--eq': colorEquipo(e.nombre) }">{{ iniciales(e.nombre) }}</span><span class="team">{{ e.nombre }}</span><i v-if="esMiEquipo(torneoActual.id, e.nombre)" class="fa-solid fa-star mvp-star" style="margin-left: 6px" title="Mi equipo"></i><i v-if="statsActual.juegoLimpio.includes(e.nombre)" class="fa-solid fa-handshake juego-limpio" title="Mejor juego limpio"></i></td>
@@ -844,7 +848,7 @@
           <div v-if="pestanaDetalle === 'tabla'" class="card">
             <div class="table-wrap">
               <table class="standings">
-                <thead><tr><th>#</th><th>Equipo</th><th>PJ</th><th>DG</th><th>PTS</th></tr></thead>
+                <thead><tr><th>#</th><th class="col-eq">Equipo</th><th>PJ</th><th>DG</th><th>PTS</th></tr></thead>
                 <tbody>
                   <tr v-for="(e, i) in statsPorTorneo[partidoAbierto.torneoId]?.tabla || []" :key="e.nombre"
                       :class="{ top: i < 4, hl: [normalizar(partidoAbierto.local), normalizar(partidoAbierto.visitor)].includes(normalizar(e.nombre)) }">

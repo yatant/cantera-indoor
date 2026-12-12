@@ -22,7 +22,7 @@
   <section>
     <div class="page-head">
       <div><h1>Usuarios</h1><p>Quién entra al panel y a la app, y qué puede hacer.</p></div>
-      <button class="btn primary" @click="abrirNuevo"><i class="fa-solid fa-user-plus"></i> Nuevo usuario</button>
+      <button class="btn primary" @click="abrirNuevo" data-atajo="n" title="Atajo: N"><i class="fa-solid fa-user-plus"></i> Nuevo usuario</button>
     </div>
     <div class="card tabla-wrap">
       <div v-if="s.cargando" class="esqueleto" role="status" aria-label="Cargando…"></div>
@@ -51,7 +51,7 @@
         </div>
       </div>
       <div v-if="s.nuevo.error" class="error">{{ s.nuevo.error }}</div>
-      <div class="acciones"><button type="button" class="btn" @click="s.nuevo = null" :disabled="s.nuevo.enviando">Cancelar</button><button class="btn primary" :disabled="s.nuevo.enviando">{{ s.nuevo.enviando ? 'Creando…' : 'Crear' }}</button></div>
+      <div class="acciones"><button type="button" class="btn" @click="s.nuevo = null" :disabled="s.nuevo.enviando">Cancelar</button><button class="btn primary" :disabled="s.nuevo.enviando" :aria-busy="s.nuevo.enviando">{{ s.nuevo.enviando ? 'Creando…' : 'Crear' }}</button></div>
     </form>
   </div>
   <div v-if="s.editando" class="modal-bg" @click.self="s.editando = null">
@@ -67,7 +67,7 @@
         <button type="button" class="btn" @click="restablecer(s.editando.u)"><i class="fa-solid fa-envelope"></i> Enviarle correo para cambiar contraseña</button>
       </div>
       <div v-if="s.editando.error" class="error">{{ s.editando.error }}</div>
-      <div class="acciones"><button type="button" class="btn" @click="s.editando = null">Cancelar</button><button class="btn primary" :disabled="s.editando.enviando">Guardar</button></div>
+      <div class="acciones"><button type="button" class="btn" @click="s.editando = null">Cancelar</button><button class="btn primary" :disabled="s.editando.enviando" :aria-busy="s.editando.enviando">Guardar</button></div>
     </form>
   </div>
 </pos-marco>

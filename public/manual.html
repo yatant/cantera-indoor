@@ -110,6 +110,9 @@
           <li><b>Color de cada sección:</b> cada sección tiene su color para ubicarte rápido: <b>Torneos</b> oro, <b>Jornada</b> índigo, <b>Partidos</b> verde, <b>Tienda</b> naranja, <b>Cobros</b> verde azulado, <b>Escuela</b> violeta, <b>Jugadores</b> azul y <b>Cuenta</b> rosa. Lo ves en el botón de la sección, la barrita bajo el título, las gráficas y los avisos de «no hay nada». Igual en la app y en el panel web.</li>
           <li><b>Pantallas vacías e ilustraciones:</b> cuando una lista está vacía sale un dibujo de color con una explicación. El inicio de sesión muestra una cancha, «Sin acceso» un escudo con candado y Torneos un trofeo cuando no has elegido uno. Si tu dispositivo tiene activado <i>reducir movimiento</i>, nada se anima.</li>
           <li data-roles="admin arbitro"><b>Selector de cancha:</b> en Torneos, Jornada y Partidos eliges arriba la cancha (<b>Fútbol rápido</b>, <b>6vs6 (SOCCA)</b> o <b>7 vs 7</b>). Cada cancha tiene sus propios torneos, jornada y marcador de TV.</li>
+          <li><b>Deshacer:</b> al quitar algo (un partido de la jornada, un producto del ticket, vaciar o limpiar) sale un aviso con <span class="ui">Deshacer</span> por unos segundos. En el teléfono, las acciones importantes vibran al confirmarse.</li>
+          <li><b>Atajos en el panel web (computadora):</b> <kbd>/</kbd> va al buscador, <kbd>N</kbd> abre el botón principal de «Nuevo…», <kbd>Enter</kbd> pasa al siguiente campo de un formulario, <kbd>Esc</kbd> cierra un cuadro y <kbd>?</kbd> muestra la lista de atajos. Al regresar a una página vuelves a donde ibas de la lista.</li>
+          <li><b>Cancha recordada:</b> la cancha que eliges en Torneos, Jornada o Partidos se queda igual en las tres y al volver a abrir.</li>
         </ul>
 
         <h3>Qué ve cada rol</h3>
@@ -156,6 +159,8 @@
           <li>En <b>Equipos</b> escribe uno y toca <span class="ui">Agregar</span>, o usa <span class="ui">Agregar varios a la vez</span> y pega la lista (uno por línea o separados por comas).</li>
           <li>En <b>Horarios permitidos</b> marca los días y horas en que puede jugar el torneo (por ejemplo «Lun a Vie», «Desde 18:00»). La jornada solo programa partidos ahí.</li>
           <li>Toca <span class="ui">Guardar cambios</span>.</li>
+          <li>Arriba del editor ves lo que falta para jugar (<b>Nombre</b>, <b>Horarios</b>, <b>2+ equipos</b>, <b>Plantillas</b>). Toca uno pendiente y te lleva a su sección.</li>
+          <li>Al pegar una lista en <span class="ui">Agregar varios a la vez</span> se quitan los números y viñetas («1. Tigres», «- Pumas»), y no se agregan nombres repetidos aunque cambien acentos o mayúsculas (te dice cuántos ya estaban).</li>
         </ol>
         <h3>Editar</h3>
         <ul>
@@ -164,6 +169,7 @@
           <li><b>Orden de los equipos:</b> es solo para acomodarlos; la liguilla se siembra con la tabla de posiciones.</li>
           <li><b>Renombrar</b> cambia también el nombre en los partidos jugados, la liguilla y la jornada de la semana, así el equipo no pierde su historial.</li>
           <li>Si sales con <b>cambios sin guardar</b>, la app te pregunta si quieres descartarlos.</li>
+          <li>En el panel web también puedes <b>arrastrar</b> un equipo para cambiar su orden; en la app usa las flechas.</li>
         </ul>
         <h3>Plantillas (jugadores de cada equipo)</h3>
         <ol>
@@ -206,6 +212,15 @@
           <figcaption><i class="fa-solid fa-mobile-screen"></i> Jornada de la semana</figcaption>
         </figure>
         <p>Aquí programas qué equipos juegan cada día y a qué hora. La web y la TV muestran la jornada publicada.</p>
+        <h3>Cómo se ve el tablero</h3>
+        <ul>
+          <li><b>Pantalla grande:</b> a la izquierda van los botones, el resumen, el filtro y la leyenda (en la app, también la lista de equipos); a la derecha, los seis días (lunes a sábado) en una sola fila, una columna por día, con su fecha, la etiqueta <b>HOY</b> y una barrita con cuántos horarios ya tienen partido.</li>
+          <li><b>Tablet o ventana mediana:</b> a un lado van los días como pestañas, los botones, el resumen, el filtro y la leyenda; al otro, los horarios del día que elijas.</li>
+          <li><b>Teléfono:</b> los días van en una tira arriba y ves un día a la vez (en la app también puedes deslizar entre días). El resumen, el filtro y la leyenda van plegados en una barra con el avance y los avisos; tócala (<span class="ui">Resumen y filtros</span>) para desplegarlos y otra vez para ocultarlos. Con el tablero vacío se muestran abiertos.</li>
+          <li>El <b>resumen</b> muestra el porcentaje de la semana ya programado, los partidos, los horarios libres, los que no tienen rival, los choques y los equipos sin partido (toca <span class="ui">Ver</span> para abrir la lista de equipos).</li>
+          <li>Toca un <b>torneo</b> en el filtro para resaltar sus partidos y los horarios libres donde puede jugar; el resto se atenúa. Al abrir un libre ya viene elegido ese torneo.</li>
+          <li>La <b>leyenda</b> explica los colores: libre, partido, falta rival, sin publicar, renta y choque. Si el tablero está vacío, te ofrece <span class="ui">Autogenerar jornada</span>.</li>
+        </ul>
         <h3>Programar a mano</h3>
         <ol>
           <li>Toca un horario libre del día. Elige el <b>Torneo</b>, el equipo <b>LOCAL</b> y el <b>VISITANTE</b>, y toca <span class="ui">Guardar</span>.</li>
@@ -306,6 +321,8 @@
           <li>Si después de los shootouts o penales <b>siguen empatados</b>, elige <b>«Siguen empatados · 2 puntos cada uno»</b>: cada equipo suma 2 puntos. En liguilla no aparece: ahí alguien tiene que avanzar.</li>
           <li>Elige al <b>Jugador del partido</b> (MVP) entre los presentes, o deja <span class="ui">Sin MVP</span>, y toca <span class="ui">Guardar y finalizar</span>.</li>
           <li>El resultado aparece en la tabla de la web y se suman goles, faltas y partidos a cada jugador. El MVP sale en la TV, en la web y en la imagen del resultado, y suma 1 a su estadística de MVP.</li>
+          <li>Al finalizar, el cuadro del <b>MVP</b> ya trae elegido al sugerido (el que más goles metió del equipo ganador) con la etiqueta <span class="ui">Sugerido</span>; puedes cambiarlo.</li>
+          <li>Mientras el marcador está abierto la pantalla no se apaga, y el teléfono vibra al marcar un gol o una tarjeta.</li>
         </ol>
         <div class="tip"><i class="fa-solid fa-wifi"></i><span><b>Sin internet al finalizar:</b> el resultado no se pierde. Sale el aviso <i>«Sin conexión: el resultado se guardará solo en cuanto vuelva internet»</i> y el botón dice <span class="ui">Esperando conexión…</span>. <b>No cierres el marcador</b>: en cuanto regresa la conexión se guarda solo y sale «Resultado guardado».</span></div>
         <div class="ojo"><i class="fa-solid fa-triangle-exclamation"></i><span>Si sales del marcador sin finalizar, <b>las estadísticas que no hayas guardado se perderán</b>. La app te pregunta antes de salir.</span></div>
@@ -337,6 +354,7 @@
           <li><span class="ui">Nuevo</span> da de alta un jugador con nombre completo y <b>año de nacimiento</b>.</li>
           <li><b>Líderes</b> arriba: el goleador, el de más partidos, más MVP y más títulos. Ordena la lista por <span class="ui">Nombre</span>, <span class="ui">Goles</span>, <span class="ui">Partidos</span> o <span class="ui">MVP</span>; al ordenar por estadística se ve el lugar de cada uno.</li>
           <li><b>Editar:</b> toca a un jugador para corregir su nombre o año. Si cambias el nombre, también cambia en las plantillas y partidos de los torneos activos (los archivados conservan el de su época). Queda registrado en la bitácora.</li>
+          <li>Al buscar, lo que coincide sale resaltado (sin importar acentos). Si no hay resultados, <span class="ui">Limpiar búsqueda</span> la borra de un toque.</li>
         </ul>
         <div class="tip"><i class="fa-solid fa-shield-halved"></i><span>Por privacidad solo se guarda el <b>año</b> de nacimiento, nunca la fecha completa. Con él se calcula la edad que cumple el jugador este año.</span></div>
       </section>
@@ -395,6 +413,9 @@
           <li>Elige la forma de pago: <b>Efectivo</b>, <b>Tarjeta</b> o <b>Transferencia</b>.</li>
           <li>En efectivo escribe <b>Pagó con</b>: la app calcula el <b>CAMBIO</b>.</li>
           <li>Toca <span class="ui">Confirmar</span>. La venta se registra y el stock baja solo.</li>
+          <li><b>Mantén presionado</b> un producto (o clic derecho en el panel) para escribir la cantidad de una vez.</li>
+          <li>Al cobrar en efectivo, los <b>billetes sugeridos</b> llenan «Pagó con» de un toque y el <b>cambio</b> sale grande en verde (en rojo si falta).</li>
+          <li>Quitar un producto o <span class="ui">Vaciar</span> se puede deshacer. En el panel, el aviso de la venta trae <span class="ui">Imprimir</span> (o <span class="ui">Reimprimir</span>); en la app, si la impresora falla, el aviso trae <span class="ui">Reintentar</span>.</li>
         </ol>
         <ul>
           <li>El stock que ves es el <b>de tu punto de venta</b>. Los productos <b>SIN STOCK</b> en tu punto aparecen marcados (se pueden cobrar igual; avisa al administrador para que te pase mercancía).</li>
@@ -442,6 +463,7 @@
           <li>Toca <span class="ui">Ver diferencia</span>. La app muestra cuánto <b>debía haber</b> (fondo + ventas y cuotas en efectivo del turno − salidas − pagos a proveedores del cajón) y si <b>cuadra</b>, <b>sobra</b> o <b>falta</b>. También verás lo cobrado con tarjeta y transferencia, y las cortesías del turno (no cuentan en el efectivo).</li>
           <li>Si no cuadra, puedes <span class="ui">Volver a contar</span> o escribir una nota con el motivo.</li>
           <li>Toca <span class="ui">Cerrar turno</span>. El corte queda guardado para el administrador en <span class="ui">Tienda → Cortes</span>.</li>
+          <li>Si lo contado no cuadra, al tocar <span class="ui">Cerrar turno</span> te pregunta si quieres cerrar así o volver a contar.</li>
         </ol>
         <div class="tip"><i class="fa-solid fa-lightbulb"></i><span>Primero cuentas y después ves lo esperado, así el conteo es honesto. Las ventas canceladas no cuentan, porque ese dinero se regresó.</span></div>
         <h3>Sin internet</h3>
@@ -459,6 +481,7 @@
           <li><span class="ui">Vender</span>: Caja, Ventas y Cortes.</li>
           <li><span class="ui">Productos</span>: Catálogo, Inventario, Compras y Proveedores.</li>
           <li><span class="ui">Dinero</span>: Tablero, Estadísticas, Resultados y Gastos.</li>
+          <li>En el <b>Tablero</b>, toca una cifra para ir a su detalle: <b>Ingresos del mes</b> abre Resultados, <b>Utilidad</b> abre Gastos y <b>Hoy</b> abre Ventas.</li>
           <li><span class="ui"><i class="fa-solid fa-gear"></i></span> (Ajustes): Puntos de venta.</li>
         </ul>
         <p>Cada grupo recuerda la última pestaña que abriste en él.</p>
@@ -523,6 +546,7 @@
           <li><b>Merma:</b> piezas perdidas (caducado, roto…).</li>
           <li><b>Ajuste de stock:</b> corrige al contar físicamente (conteo de fin de mes).</li>
           <li><span class="ui">Solo stock bajo</span> muestra lo que está por debajo del mínimo.</li>
+          <li>Los productos con stock bajo salen primero y marcados.</li>
         </ul>
         <h3>Compras y proveedores</h3>
         <ul>
@@ -533,6 +557,7 @@
           <li><b>A crédito</b>: se queda debiendo hasta la fecha límite (se calcula con los días de crédito del proveedor). Arriba ves <b>Por pagar</b>, lo <b>vencido</b> y lo que vence en 7 días; toca <span class="ui">Abonar</span> cuando le pagues, en uno o varios pagos.</li>
           <li>Una compra mal registrada no se borra: ábrela y toca <span class="ui">Cancelar compra</span>. Se resta del stock del punto donde había entrado y se cancelan sus pagos. Un abono equivocado también se puede cancelar.</li>
           <li>La mercancía para vender <b>no</b> se registra en Gastos: la ganancia ya resta el costo de lo vendido. En Gastos → Insumos van las cosas que se usan (hielo, vasos, balones…).</li>
+          <li>En el <b>pedido sugerido</b> ajusta las piezas con <span class="ui">−</span> y <span class="ui">+</span>.</li>
         </ul>
         <h3>Cortes</h3>
         <ul>
@@ -602,6 +627,9 @@
           <li>Toca al alumno → <span class="ui">Registrar pago</span>: monto, forma de pago y nota.</li>
           <li>Con el pago registrado, <span class="ui">Enviar recibo</span> lo manda como imagen por WhatsApp.</li>
           <li>Si te equivocaste, <span class="ui">Quitar pago (si fue un error)</span> (queda en la bitácora).</li>
+          <li>En la lista, quien debe el mes tiene el botón <span class="ui">Cobrar</span> para registrar el pago sin abrir su ficha.</li>
+          <li>En la ficha del alumno, junto a <span class="ui">Llamar</span>, está <span class="ui">WhatsApp</span> con un saludo para el tutor.</li>
+          <li>La forma de pago empieza en la última que usaste en ese dispositivo (igual en Cobros).</li>
         </ol>
         <ul>
           <li>Filtro <span class="ui">Faltan</span>: primero quien debe más meses.</li>
@@ -655,9 +683,11 @@
             <li><b>Horario y precio del pádel:</b> botón de engrane en la app o <span class="ui">Horario y precio</span> en el panel web. Marca qué días abre, a qué hora abre y cierra (de lunes a domingo) y el precio por hora. Mientras no se guarde, se usa de 08:00 a 22:00 todos los días.</li>
             <li><b>Ocupación</b> (Cobros → <span class="ui">Ocupación</span>): cuántas horas se usó cada cancha en el mes (liga, rentas y pádel) contra las horas de su horario, con una barra por cancha, la tabla <b>por día de la semana</b> (para ver qué días están flojos y meter promociones) y lo que dejaron las rentas y el pádel, también por hora rentada. En el mes en curso cuenta hasta hoy. «Fuera de horario» son rentas antes o después del horario de juego o en domingo. La liga se cuenta en horas; su dinero está en Tienda → Resultados. Desliza hacia abajo (app) o toca Actualizar (web) para recalcular.</li>
             <li><b>Cancelar un cobro</b> (si se registró mal o se devolvió): Historial → <span class="ui">Cancelar</span>. Queda en la bitácora.</li>
+          <li><b>Historial</b>: en el mes actual filtra con <span class="ui">Hoy</span>, <span class="ui">Esta semana</span> o <span class="ui">Todo el mes</span>; las fechas recientes dicen «Hoy» y «Ayer».</li>
             <li><b>Tienda → Tablero:</b> el mes de un vistazo. Ingresos y utilidad, cómo vas contra el <b>mes anterior al mismo día</b> (por ejemplo, del 1 al 19 de cada mes), la <b>proyección al cierre</b> si sigues al mismo ritmo, lo que entró <b>hoy</b>, una barra por fuente (tienda, inscripciones, arbitrajes, rentas, pádel y escuelita) contra el mes anterior, y los 5 productos que más <b>ganancia</b> dejan. Usa las mismas cuentas que Resultados. Desliza hacia abajo (app) o toca Actualizar (web) para recalcular.</li>
             <li><b>Tienda → Resultados:</b> todo lo que entró en el mes (tienda, cuotas, rentas, pádel, escuelita) menos costo y gastos, cuánto entró y salió por <b>forma de pago</b> (para cuadrar con el banco) y <span class="ui">Exportar libro del mes (CSV)</span> para mandarlo al contador o abrirlo en Excel (en la app se comparte; en el panel web se descarga). El libro trae las ventas de la tienda <b>por día y forma de pago</b> (para la factura global), cada cobro, pago de la escuelita y gasto, y cada <b>compra a proveedor</b> con su RFC, folio y si ya se pagó, más las columnas <b>RFC</b> y <b>Folio fiscal</b>. Las filas de tipo <b>Compra</b> son mercancía: su costo ya va en «Costo de lo vendido», así que no se suman a los egresos.</li>
             <li><b>Cuenta → Bitácora:</b> quién canceló, ajustó, dio cortesías (y quién las autorizó), cambió usuarios o cuotas, o autorizó a un jugador fuera de regla.</li>
+          <li>La bitácora va agrupada por día («Hoy», «Ayer»…). Toca el nombre de una persona (o elígela en <span class="ui">Persona</span> en el panel) para ver solo lo suyo.</li>
             <li><b>Jugadores fuera de regla:</b> si un jugador ya está en otro equipo del torneo o pasó la fecha límite, la app no lo deja agregar. Tú puedes <span class="ui">Autorizar</span>; el árbitro no.</li>
           </ul>
         </div>

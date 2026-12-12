@@ -22,7 +22,7 @@
   <section>
     <div class="page-head">
       <div><h1>Puntos de venta</h1><p>Cada punto tiene su propio stock y su caja: el cajero elige el punto al abrir su turno. Los productos y sus precios son los mismos en todos.</p></div>
-      <button class="btn primary" @click="editar()"><i class="fa-solid fa-plus"></i> Nuevo punto</button>
+      <button class="btn primary" @click="editar()" data-atajo="n" title="Atajo: N"><i class="fa-solid fa-plus"></i> Nuevo punto</button>
     </div>
     <div class="card tabla-wrap">
       <div v-if="s.cargando" class="esqueleto" role="status" aria-label="Cargando…"></div>
@@ -53,7 +53,7 @@
     <div v-if="s.editar.error" class="error">{{ s.editar.error }}</div>
     <div class="acciones">
       <button type="button" class="btn" @click="s.editar = null">Cancelar</button>
-      <button class="btn primary" :disabled="s.editar.enviando">{{ s.editar.enviando ? 'Guardando…' : 'Guardar' }}</button>
+      <button class="btn primary" :disabled="s.editar.enviando" :aria-busy="s.editar.enviando">{{ s.editar.enviando ? 'Guardando…' : 'Guardar' }}</button>
     </div>
   </form>
 </div>

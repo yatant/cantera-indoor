@@ -74,7 +74,7 @@
       <h3>Tu nombre</h3>
       <label class="field">Nombre<input v-model="s.nombre.valor" maxlength="60" v-foco></label>
       <div v-if="s.nombre.error" class="error">{{ s.nombre.error }}</div>
-      <div class="acciones"><button type="button" class="btn" @click="s.nombre = null">Cancelar</button><button class="btn primary" :disabled="s.nombre.enviando">Guardar</button></div>
+      <div class="acciones"><button type="button" class="btn" @click="s.nombre = null">Cancelar</button><button class="btn primary" :disabled="s.nombre.enviando" :aria-busy="s.nombre.enviando">Guardar</button></div>
     </form>
   </div>
   <div v-if="s.password" class="modal-bg" @click.self="s.password = null">
@@ -86,7 +86,7 @@
         <label class="field">Repite la contraseña nueva<input v-model="s.password.confirmacion" type="password" autocomplete="new-password"></label>
       </div>
       <div v-if="s.password.error" class="error">{{ s.password.error }}</div>
-      <div class="acciones"><button type="button" class="btn" @click="s.password = null">Cancelar</button><button class="btn primary" :disabled="s.password.enviando">{{ s.password.enviando ? 'Guardando…' : 'Cambiar' }}</button></div>
+      <div class="acciones"><button type="button" class="btn" @click="s.password = null">Cancelar</button><button class="btn primary" :disabled="s.password.enviando" :aria-busy="s.password.enviando">{{ s.password.enviando ? 'Guardando…' : 'Cambiar' }}</button></div>
     </form>
   </div>
   <div v-if="s.pin" class="modal-bg" @click.self="s.pin = null">
@@ -98,7 +98,7 @@
         <label class="field">Repite el PIN<input v-model="s.pin.confirmacion" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" pattern="[0-9]*"></label>
       </div>
       <div v-if="s.pin.error" class="error">{{ s.pin.error }}</div>
-      <div class="acciones"><button type="button" class="btn" @click="s.pin = null">Cancelar</button><button class="btn primary" :disabled="s.pin.enviando">{{ s.pin.enviando ? 'Guardando…' : 'Guardar' }}</button></div>
+      <div class="acciones"><button type="button" class="btn" @click="s.pin = null">Cancelar</button><button class="btn primary" :disabled="s.pin.enviando" :aria-busy="s.pin.enviando">{{ s.pin.enviando ? 'Guardando…' : 'Guardar' }}</button></div>
     </form>
   </div>
 </pos-marco>

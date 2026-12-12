@@ -1,5 +1,7 @@
 package com.blacklabs.cantera.admin.ui.cobros
 
+import com.blacklabs.cantera.admin.ui.components.guardarMetodo
+import com.blacklabs.cantera.admin.ui.components.ultimoMetodo
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -160,7 +162,7 @@ internal fun CobroDialog(
     val context = LocalContext.current
     var concepto by remember { mutableStateOf(conceptos.first()) }
     var monto by rememberSaveable { mutableStateOf(textoMonto(sugeridoCent)) }
-    var metodo by remember { mutableStateOf(MetodoPago.Efectivo) }
+    var metodo by remember { mutableStateOf(ultimoMetodo(context)) }
     var nota by rememberSaveable { mutableStateOf("") }
     var guardado by remember { mutableStateOf<Cobro?>(null) }
 
@@ -208,7 +210,7 @@ internal fun CobroDialog(
         },
         confirmButton = {
             Button(
-                onClick = { vm.cobrar(pagador, concepto, parseCentavos(monto), metodo, nota) { guardado = it } },
+                onClick = { vm.cobrar(pagador, concepto, parseCentavos(monto), metodo, nota) { guardarMetodo(context, metodo); guardado = it } },
                 enabled = !state.op.guardando && vm.puedeCobrar,
             ) { Text(if (state.op.guardando) "Guardando…" else "Cobrar") }
         },

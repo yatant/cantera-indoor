@@ -85,6 +85,7 @@ import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 
 /** Tamaño de ancho disponible. Se calcula con BoxWithConstraints para que funcione también dentro de paneles. */
 enum class WidthClass { Compact, Medium, Expanded }
@@ -238,6 +239,14 @@ fun EmptyState(
  */
 @Composable
 fun LoadingBox(modifier: Modifier = Modifier, message: String = "Sincronizando base de datos…", esqueleto: Boolean = true) {
+    // Solo aparece si la carga tarda más de 300 ms (Interaccion.mostrarCarga): una carga rápida no parpadea.
+    // Espejo de `.esqueleto` con animation-delay en admin.css.
+    var mostrar by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { delay(300); mostrar = true }
+    if (!mostrar) {
+        Box(modifier.fillMaxSize())
+        return
+    }
     if (esqueleto) {
         Esqueleto(modifier, message)
         return
@@ -314,6 +323,7 @@ fun ConfirmDialog(
     icon: ImageVector? = null,
     destructive: Boolean = false,
 ) {
+    val vibrar = rememberVibrar()
     AlertDialog(
         onDismissRequest = onDismiss,
         // Icono en un círculo de color (rojo si borra algo), como .dialogo-icono en la web
@@ -341,7 +351,7 @@ fun ConfirmDialog(
         confirmButton = {
             // Lo destructivo va en botón rojo sólido; lo demás, en el rojo de marca
             Button(
-                onClick = { onConfirm(); onDismiss() },
+                onClick = { vibrar(Vibracion.OK); onConfirm(); onDismiss() },
                 colors = if (destructive) ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.error,
                     contentColor = MaterialTheme.colorScheme.onError,

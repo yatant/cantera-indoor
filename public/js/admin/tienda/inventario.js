@@ -41,8 +41,10 @@ crearPagina({
 
         const inventarioFiltrado = computed(() => {
             const q = normalizar(s.inventario.busqueda);
+            // Los de stock bajo van primero (lo que hay que surtir se ve sin buscar); igual en la app
             return enPunto.value.filter(p => (!s.inventario.soloBajo || bajo(p))
-                && (!q || normalizar(p.nombre).includes(q) || (p.codigo || '').includes(q)));
+                && (!q || normalizar(p.nombre).includes(q) || (p.codigo || '').includes(q)))
+                .sort((a, b) => Number(bajo(b)) - Number(bajo(a)));
         });
         const stockBajo = computed(() => enPunto.value.filter(bajo).length);
         const valorInventario = computed(() => enPunto.value.reduce((t, p) => t + Math.max(0, p.stock || 0) * (p.costoCent || 0), 0));

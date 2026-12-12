@@ -36,7 +36,7 @@
       <table v-else class="tabla">
         <thead><tr><th>Producto</th><th class="r">Stock</th><th class="r opc">Mínimo</th><th v-if="variosPuntos" class="r opc">Total</th><th class="r">Movimiento</th></tr></thead>
         <tbody>
-          <tr v-for="p in inventarioFiltrado" :key="p.id">
+          <tr v-for="p in inventarioFiltrado" :key="p.id" :class="{ 'fila-alerta': bajo(p) }">
             <td><b>{{ p.nombre }}</b><div class="faint" style="font-size:12px">{{ p.categoria }}</div></td>
             <td class="r" :class="{ bajo: bajo(p) }">{{ p.stock ?? 0 }}</td>
             <td class="r opc faint">{{ p.stockMinimo || 0 }}</td>
@@ -85,7 +85,7 @@
     <div v-if="s.inventario.dialogo.error" class="error">{{ s.inventario.dialogo.error }}</div>
     <div class="acciones">
       <button type="button" class="btn" @click="s.inventario.dialogo = null">Cancelar</button>
-      <button class="btn primary" :disabled="s.inventario.dialogo.enviando">{{ s.inventario.dialogo.enviando ? 'Guardando…' : 'Guardar' }}</button>
+      <button class="btn primary" :disabled="s.inventario.dialogo.enviando" :aria-busy="s.inventario.dialogo.enviando">{{ s.inventario.dialogo.enviando ? 'Guardando…' : 'Guardar' }}</button>
     </div>
   </form>
 </div>
@@ -107,7 +107,7 @@
     <div v-if="s.inventario.traspaso.error" class="error">{{ s.inventario.traspaso.error }}</div>
     <div class="acciones">
       <button type="button" class="btn" @click="s.inventario.traspaso = null">Cancelar</button>
-      <button class="btn primary" :disabled="s.inventario.traspaso.enviando">{{ s.inventario.traspaso.enviando ? 'Guardando…' : 'Pasar' }}</button>
+      <button class="btn primary" :disabled="s.inventario.traspaso.enviando" :aria-busy="s.inventario.traspaso.enviando">{{ s.inventario.traspaso.enviando ? 'Guardando…' : 'Pasar' }}</button>
     </div>
   </form>
 </div>

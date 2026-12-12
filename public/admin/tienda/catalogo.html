@@ -24,7 +24,7 @@
       <div><h1>Catálogo</h1><p>{{ s.productos.filter(p => p.activo !== false).length }} productos activos. Los cambios llegan a la caja al momento.</p></div>
       <span style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn" @click="abrirCategorias"><i class="fa-solid fa-layer-group"></i> Categorías</button>
-        <button class="btn primary" @click="abrirEditor()"><i class="fa-solid fa-plus"></i> Nuevo producto</button>
+        <button class="btn primary" @click="abrirEditor()" data-atajo="n" title="Atajo: N"><i class="fa-solid fa-plus"></i> Nuevo producto</button>
       </span>
     </div>
     <div class="toolbar">
@@ -86,7 +86,7 @@
     <div v-if="s.catalogo.editor.error" class="error">{{ s.catalogo.editor.error }}</div>
     <div class="acciones">
       <button type="button" class="btn" @click="s.catalogo.editor = null">Cancelar</button>
-      <button class="btn primary" :disabled="s.catalogo.editor.enviando">{{ s.catalogo.editor.enviando ? 'Guardando…' : 'Guardar' }}</button>
+      <button class="btn primary" :disabled="s.catalogo.editor.enviando" :aria-busy="s.catalogo.editor.enviando">{{ s.catalogo.editor.enviando ? 'Guardando…' : 'Guardar' }}</button>
     </div>
   </form>
 </div>
@@ -105,7 +105,7 @@
     <div v-if="s.categorias.error" class="error">{{ s.categorias.error }}</div>
     <div class="acciones">
       <button type="button" class="btn" @click="s.categorias = null">Cerrar</button>
-      <button class="btn primary" :disabled="s.categorias.enviando || !s.categorias.nueva.trim()">Agregar</button>
+      <button class="btn primary" :disabled="s.categorias.enviando || !s.categorias.nueva.trim()" :aria-busy="s.categorias.enviando">Agregar</button>
     </div>
   </form>
 </div>

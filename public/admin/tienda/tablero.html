@@ -31,19 +31,19 @@
     <div v-else-if="!t" class="esqueleto" role="status" aria-label="Cargando…"></div>
     <template v-else>
       <div class="kpis" :style="{ opacity: s.cargando ? .5 : 1 }">
-        <div class="card kpi">
+        <a class="card kpi tocable" href="/admin/tienda/resultados.html" title="Ver resultados del mes">
           <div class="label">Ingresos del mes</div>
           <div class="valor">{{ dinero(t.ingresosCent) }}</div>
           <div class="vs">
             <span v-if="t.variacionPct != null" :class="t.variacionPct >= 0 ? 'up' : 'down'"><i class="fa-solid" :class="t.variacionPct >= 0 ? 'fa-arrow-up' : 'fa-arrow-down'"></i> {{ pct(t.variacionPct) }}</span>
             vs. {{ nombreMes(mesAnterior(t.mes)) }} al día {{ t.diaCorte }} ({{ dinero(t.anteriorMismoDiaCent) }})
           </div>
-        </div>
-        <div class="card kpi">
+        </a>
+        <a class="card kpi tocable" href="/admin/tienda/gastos.html" title="Ver gastos">
           <div class="label">{{ t.utilidadCent >= 0 ? 'Utilidad' : 'Pérdida' }}</div>
           <div class="valor" :class="t.utilidadCent >= 0 ? 'ok-txt' : 'bajo'">{{ dinero(t.utilidadCent) }}</div>
           <div class="vs"><template v-if="t.margenPct != null">Margen {{ t.margenPct.toFixed(1) }}% · </template>gastos {{ dinero(t.gastosCent) }}</div>
-        </div>
+        </a>
         <div v-if="t.proyeccionCent != null" class="card kpi">
           <div class="label">Proyección al cierre</div>
           <div class="valor">{{ dinero(t.proyeccionCent) }}</div>
@@ -54,11 +54,11 @@
           <div class="valor">{{ dinero(t.promedioDiarioCent) }}</div>
           <div class="vs">{{ t.diaCorte }} días</div>
         </div>
-        <div v-if="t.hoyCent != null" class="card kpi">
+        <a v-if="t.hoyCent != null" class="card kpi tocable" href="/admin/tienda/ventas.html" title="Ver ventas de hoy">
           <div class="label">Hoy</div>
           <div class="valor">{{ dinero(t.hoyCent) }}</div>
           <div class="vs">{{ t.hoyPorFuente.map(f => f.etiqueta + ' ' + dinero(f.cent)).join(' · ') || 'Aún no entra nada' }}</div>
-        </div>
+        </a>
       </div>
       <div class="grid2" :style="{ opacity: s.cargando ? .5 : 1 }">
         <div class="card panel">

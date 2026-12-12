@@ -1,5 +1,7 @@
 package com.blacklabs.cantera.admin.ui.escuela
 
+import com.blacklabs.cantera.admin.ui.components.guardarMetodo
+import com.blacklabs.cantera.admin.ui.components.ultimoMetodo
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -45,7 +47,8 @@ internal fun PagoDialog(
     onDismiss: () -> Unit,
 ) {
     var monto by rememberSaveable { mutableStateOf(if (cuotaCent > 0) "%d.%02d".format(cuotaCent / 100, cuotaCent % 100) else "") }
-    var metodo by rememberSaveable { mutableStateOf(MetodoPago.Efectivo) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var metodo by rememberSaveable { mutableStateOf(ultimoMetodo(context)) }
     var nota by rememberSaveable { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = { if (!guardando) onDismiss() },
@@ -63,7 +66,7 @@ internal fun PagoDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onGuardar(parseCentavos(monto), metodo.value, nota) }, enabled = !guardando) {
+            TextButton(onClick = { guardarMetodo(context, metodo); onGuardar(parseCentavos(monto), metodo.value, nota) }, enabled = !guardando) {
                 Text(if (guardando) "Guardando…" else "Registrar")
             }
         },

@@ -1,5 +1,13 @@
 package com.blacklabs.cantera.admin.ui.caja
 
+import com.blacklabs.cantera.admin.ui.theme.Emerald500
+import androidx.compose.material3.CardDefaults
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.combinedClickable
+import kotlinx.coroutines.launch
+import com.blacklabs.cantera.admin.ui.components.avisarConDeshacer
+import com.blacklabs.cantera.admin.ui.components.Vibracion
+import com.blacklabs.cantera.admin.ui.components.rememberVibrar
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -108,6 +116,23 @@ fun CajaContenido(
     var impresora by remember { mutableStateOf(false) }
     val control = rememberControlImpresora(snackbar)
     val buscador = remember { FocusRequester() }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var cantidadDe by remember { mutableStateOf<Producto?>(null) }
+    val vibrar = rememberVibrar()
+    // Quitar un producto o vaciar el ticket se puede deshacer (igual que el panel)
+    val cambiarCantidad: (String, Long) -> Unit = { id, n ->
+        val i = state.carrito.indexOfFirst { it.producto.id == id }
+        val linea = state.carrito.getOrNull(i)
+        vm.cambiarCantidad(id, n)
+        if (n <= 0 && linea != null) scope.launch {
+            snackbar.avisarConDeshacer("${linea.producto.nombre} quitado del ticket") { vm.restaurarLinea(linea, i) }
+        }
+    }
+    val vaciar: () -> Unit = {
+        val antes = state.carrito
+        vm.vaciar()
+        scope.launch { snackbar.avisarConDeshacer("Ticket vacío") { vm.restaurarCarrito(antes) } }
+    }
 
     LaunchedEffect(Unit) { vm.mensajes.collect { snackbar.showSnackbar(it) } }
     LaunchedEffect(Unit) { vm.imprimir.collect { control.alCobrar(it) } }
@@ -123,7 +148,8 @@ fun CajaContenido(
                 categoria = categoria,
                 onCategoria = { categoria = it },
                 onEnter = { if (vm.enter(texto, categoria)) texto = "" },
-                onAgregar = vm::agregar,
+                onAgregar = { vibrar(Vibracion.TOQUE); vm.agregar(it) },
+                onCantidad = { vibrar(Vibracion.TOQUE); cantidadDe = it },
                 onCorte = { corte = true },
                 onSalida = { salida = true },
                 onImpresora = { impresora = true },
@@ -139,8 +165,8 @@ fun CajaContenido(
                 VerticalDivider()
                 PanelCarrito(
                     state = state,
-                    onCantidad = vm::cambiarCantidad,
-                    onVaciar = vm::vaciar,
+                    onCantidad = cambiarCantidad,
+                    onVaciar = vaciar,
                     onCobrar = { cobrar = true },
                     onCortesia = { vm.limpiarErrorCortesia(); cortesia = true },
                     modifier = Modifier.width(panelAncho).fillMaxHeight(),
@@ -158,12 +184,20 @@ fun CajaContenido(
         if (!state.cargando && !cobrar) runCatching { buscador.requestFocus() }
     }
 
+    cantidadDe?.let { p ->
+        CantidadDialog(
+            p, actual = state.carrito.firstOrNull { it.producto.id == p.id }?.cantidad ?: 1L,
+            onListo = { n -> cantidadDe = null; if (n <= 0) cambiarCantidad(p.id, 0) else vm.ponerCantidad(p, n) },
+            onCancelar = { cantidadDe = null },
+        )
+    }
+
     if (verCarrito) {
         ModalBottomSheet(onDismissRequest = { verCarrito = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
             PanelCarrito(
                 state = state,
-                onCantidad = vm::cambiarCantidad,
-                onVaciar = { vm.vaciar(); verCarrito = false },
+                onCantidad = cambiarCantidad,
+                onVaciar = { vaciar(); verCarrito = false },
                 onCobrar = { verCarrito = false; cobrar = true },
                 onCortesia = { verCarrito = false; vm.limpiarErrorCortesia(); cortesia = true },
                 modifier = Modifier.fillMaxWidth().height(520.dp).navigationBarsPadding(),
@@ -222,6 +256,7 @@ private fun Catalogo(
     onCategoria: (String?) -> Unit,
     onEnter: () -> Unit,
     onAgregar: (Producto) -> Unit,
+    onCantidad: (Producto) -> Unit = {},
     onCorte: () -> Unit,
     onSalida: () -> Unit,
     onImpresora: () -> Unit,
@@ -304,15 +339,17 @@ private fun Catalogo(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
-                items(lista, key = { it.id }) { p -> Box(Modifier.animateItem()) { ProductoCard(p, onClick = { onAgregar(p) }) } }
+                items(lista, key = { it.id }) { p -> Box(Modifier.animateItem()) { ProductoCard(p, onClick = { onAgregar(p) }, onLargo = { onCantidad(p) }) } }
             }
         }
     }
 }
 
 @Composable
-private fun ProductoCard(p: Producto, onClick: () -> Unit) {
-    ElevatedCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private fun ProductoCard(p: Producto, onClick: () -> Unit, onLargo: () -> Unit = {}) {
+    // Mantener presionado pide la cantidad (en el panel: mantener presionado o clic derecho)
+    ElevatedCard(modifier = Modifier.fillMaxWidth().clip(CardDefaults.elevatedShape).combinedClickable(onClick = onClick, onLongClick = onLargo, onLongClickLabel = "Escribir cantidad")) {
         Column(Modifier.padding(14.dp).height(92.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Row {
                 Text(p.nombre, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
@@ -453,13 +490,19 @@ internal fun CobrarDialog(
                             OutlinedButton(onClick = { pagoCon = (b / 100).toString() }) { Text(dinero(b)) }
                         }
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("CAMBIO", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                        Text(
-                            if (falta) "Falta ${dinero(totalCent - pagoCent)}" else dinero((pagoFinal ?: totalCent) - totalCent),
-                            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Black),
-                            color = if (falta) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-                        )
+                    // Cambio grande y en verde (en rojo si falta), igual que .cambio-caja del panel
+                    Surface(
+                        color = if (falta) MaterialTheme.colorScheme.errorContainer else Emerald500.copy(alpha = 0.14f),
+                        shape = MaterialTheme.shapes.medium,
+                    ) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(if (falta) "FALTA" else "CAMBIO", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                            Text(
+                                if (falta) dinero(totalCent - pagoCent) else dinero((pagoFinal ?: totalCent) - totalCent),
+                                style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Black),
+                                color = if (falta) MaterialTheme.colorScheme.error else Emerald500,
+                            )
+                        }
                     }
                 }
             }

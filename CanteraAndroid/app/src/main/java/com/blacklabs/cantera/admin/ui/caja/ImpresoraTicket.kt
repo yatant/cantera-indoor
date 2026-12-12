@@ -74,7 +74,11 @@ internal class ControlImpresora(
             imprimiendo = true
             runCatching { ImpresoraBluetooth.imprimir(context, a, lineas) }
                 .onSuccess { if (avisarListo) snackbar.showSnackbar("Ticket enviado a ${a.nombre}") }
-                .onFailure { e -> snackbar.showSnackbar((e as? ErrorImpresora)?.message ?: "No se pudo imprimir el ticket") }
+                .onFailure { e ->
+                    // Con «Reintentar» no hay que buscar la venta para volver a imprimirla
+                    val r = snackbar.showSnackbar((e as? ErrorImpresora)?.message ?: "No se pudo imprimir el ticket", actionLabel = "Reintentar", duration = androidx.compose.material3.SnackbarDuration.Long)
+                    if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) { imprimiendo = false; imprimir(lineas, avisarListo) }
+                }
             imprimiendo = false
         }
     }

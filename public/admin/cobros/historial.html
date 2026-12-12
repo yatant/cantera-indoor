@@ -30,6 +30,7 @@
     </div>
     <div v-if="s.lista === null" class="esqueleto" role="status" aria-label="Cargando…"></div>
     <template v-else>
+      <div v-if="s.mes === actual" class="chips" style="margin-bottom:12px"><button v-for="(n, k) in RANGOS" :key="k" :class="{ on: s.rango === k }" @click="s.rango = k">{{ n }}</button></div>
       <div class="grid2" style="margin-top:0;margin-bottom:16px">
         <div class="card panel"><div class="label">Cobrado</div><div class="kpi"><div class="valor" style="padding:0">{{ dinero(total) }}</div></div>
           <div v-for="x in porConcepto" :key="x.id" class="pago"><span>{{ x.label }}</span><b>{{ dinero(x.cent) }}</b></div></div>
@@ -37,13 +38,13 @@
           <div v-for="x in porMetodo" :key="x.id" class="pago"><span>{{ x.label }}</span><b>{{ dinero(x.cent) }}</b></div>
           <div v-if="!porMetodo.length" class="faint">Sin cobros.</div></div>
       </div>
-      <div v-if="!s.lista.length" class="card empty"><i class="fa-solid fa-clock-rotate-left"></i><h3>Sin cobros este mes</h3></div>
+      <div v-if="!visibles.length" class="card empty"><i class="fa-solid fa-clock-rotate-left"></i><h3>{{ s.rango === 'hoy' && s.mes === actual ? 'Sin cobros hoy' : s.rango === 'semana' && s.mes === actual ? 'Sin cobros esta semana' : 'Sin cobros este mes' }}</h3></div>
       <div v-else class="card tabla-wrap">
         <table class="tabla">
           <thead><tr><th>Fecha</th><th>De quién</th><th class="opc">Concepto</th><th class="opc">Pago</th><th class="r">Monto</th><th></th></tr></thead>
           <tbody>
-            <tr v-for="x in s.lista" :key="x.id" :class="{ cancelada: x.estado !== 'ok' }">
-              <td>{{ diaDe(x.fechaLocal) }} <span class="faint">{{ (x.fechaLocal || '').slice(11, 16) }}</span></td>
+            <tr v-for="x in visibles" :key="x.id" :class="{ cancelada: x.estado !== 'ok' }">
+              <td>{{ fechaDe(x.fechaLocal) }} <span class="faint">{{ (x.fechaLocal || '').slice(11, 16) }}</span></td>
               <td><b>{{ deQuien(x) }}</b><div class="faint" style="font-size:12px">{{ x.tipo === 'renta' ? 'Renta ' + x.rentaFecha : x.torneoNombre }} · {{ x.registradoNombre }}</div>
                 <span v-if="x.estado !== 'ok'" class="chip" style="margin-top:4px">Cancelado</span></td>
               <td class="opc">{{ CONCEPTOS[x.concepto] }}</td>
@@ -69,7 +70,7 @@
         <p v-if="c.turno" class="faint" style="margin:0;font-size:12px">Va a tu turno de caja: el efectivo se suma a tu corte.</p>
       </div>
       <div v-if="c.cobrar.error" class="error">{{ c.cobrar.error }}</div>
-      <div class="acciones"><button type="button" class="btn" @click="c.cobrar = null" :disabled="c.cobrar.enviando">Cancelar</button><button class="btn primary" :disabled="c.cobrar.enviando">{{ c.cobrar.enviando ? 'Guardando…' : 'Cobrar' }}</button></div>
+      <div class="acciones"><button type="button" class="btn" @click="c.cobrar = null" :disabled="c.cobrar.enviando">Cancelar</button><button class="btn primary" :disabled="c.cobrar.enviando" :aria-busy="c.cobrar.enviando">{{ c.cobrar.enviando ? 'Guardando…' : 'Cobrar' }}</button></div>
     </form>
   </div>
   <div v-if="c.recibo" class="modal-bg" @click.self="c.recibo = null">
@@ -97,7 +98,7 @@
       <p class="muted" style="margin-top:-6px">{{ CONCEPTOS[c.cancelar.cobro.concepto] }} de {{ deQuien(c.cancelar.cobro) }} por {{ dinero(c.cancelar.cobro.montoCent) }} (folio {{ folio(c.cancelar.cobro) }}). Deja de contar y queda en la bitácora.</p>
       <label class="field">Motivo (opcional)<input v-model="c.cancelar.motivo" maxlength="120"></label>
       <div v-if="c.cancelar.error" class="error">{{ c.cancelar.error }}</div>
-      <div class="acciones"><button type="button" class="btn" @click="c.cancelar = null">Volver</button><button class="btn primary" :disabled="c.cancelar.enviando">Cancelar cobro</button></div>
+      <div class="acciones"><button type="button" class="btn" @click="c.cancelar = null">Volver</button><button class="btn primary" :disabled="c.cancelar.enviando" :aria-busy="c.cancelar.enviando">Cancelar cobro</button></div>
     </form>
   </div>
 </pos-marco>

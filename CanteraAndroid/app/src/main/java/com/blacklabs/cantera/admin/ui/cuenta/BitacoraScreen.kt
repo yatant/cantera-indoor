@@ -1,5 +1,7 @@
 package com.blacklabs.cantera.admin.ui.cuenta
 
+import androidx.compose.foundation.clickable
+import com.blacklabs.cantera.admin.domain.Interaccion
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -56,7 +58,8 @@ class BitacoraViewModel(repo: CobrosRepository = CobrosRepository.instance) : Vi
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 }
 
-private val formato = SimpleDateFormat("EEE d MMM · HH:mm", Locale.forLanguageTag("es-MX"))
+private val formato = SimpleDateFormat("HH:mm", Locale.forLanguageTag("es-MX"))
+private val formatoDia = SimpleDateFormat("yyyy-MM-dd", Locale.US)
 
 /** Bitácora a pantalla completa: quién canceló, ajustó o autorizó algo, y cuándo. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -64,6 +67,7 @@ private val formato = SimpleDateFormat("EEE d MMM · HH:mm", Locale.forLanguageT
 fun BitacoraDialog(onDismiss: () -> Unit, vm: BitacoraViewModel = viewModel()) {
     val entradas by vm.entradas.collectAsStateWithLifecycle()
     var filtro by remember { mutableStateOf<String?>(null) }
+    var persona by remember { mutableStateOf<String?>(null) }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Scaffold(
@@ -94,10 +98,31 @@ fun BitacoraDialog(onDismiss: () -> Unit, vm: BitacoraViewModel = viewModel()) {
                         }
                     }
                 }
+                // Filtro por persona (en el panel, el selector «Persona»)
+                val personas = lista.orEmpty().map { it.nombre }.filter { it.isNotBlank() }.distinct().sorted()
+                if (personas.size > 1) item {
+                    Row(Modifier.widthIn(max = 720.dp).fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ChipFiltro(selected = persona == null, onClick = { persona = null }, label = { Text("Todas las personas") })
+                        personas.forEach { p -> ChipFiltro(selected = persona == p, onClick = { persona = p }, label = { Text(p) }) }
+                    }
+                }
                 when {
                     lista == null -> item { LoadingBox(Modifier.padding(32.dp), "Cargando bitácora…") }
                     lista.isEmpty() -> item { EmptyState(Icons.Default.Policy, "Sin movimientos registrados") }
-                    else -> items(lista.filter { filtro == null || it.accion == filtro }, key = { it.id }) { e -> Box(Modifier.animateItem()) { EntradaCard(e) } }
+                    else -> {
+                        // Agrupada por día, con «Hoy» y «Ayer» (igual que el panel)
+                        val hoy = java.time.LocalDate.now().toString()
+                        lista.filter { (filtro == null || it.accion == filtro) && (persona == null || it.nombre == persona) }
+                            .groupBy { e -> e.fecha?.let { synchronized(formatoDia) { formatoDia.format(it) } }.orEmpty() }
+                            .forEach { (dia, del) ->
+                                item(key = "dia-$dia") {
+                                    val titulo = if (dia.isEmpty()) "Subiendo…" else Interaccion.diaRelativo(dia, hoy)
+                                        ?: java.time.LocalDate.parse(dia).format(java.time.format.DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", Locale.forLanguageTag("es-MX"))).replaceFirstChar { it.uppercase() }
+                                    Text(titulo, style = MaterialTheme.typography.titleSmall, modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(top = 8.dp))
+                                }
+                                items(del, key = { it.id }) { e -> Box(Modifier.animateItem()) { EntradaCard(e, onPersona = { persona = if (persona == e.nombre) null else e.nombre }) } }
+                            }
+                    }
                 }
             }
         }
@@ -105,7 +130,7 @@ fun BitacoraDialog(onDismiss: () -> Unit, vm: BitacoraViewModel = viewModel()) {
 }
 
 @Composable
-private fun EntradaCard(e: EntradaBitacora) {
+private fun EntradaCard(e: EntradaBitacora, onPersona: () -> Unit = {}) {
     ElevatedCard(Modifier.widthIn(max = 720.dp).fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row {
@@ -113,7 +138,10 @@ private fun EntradaCard(e: EntradaBitacora) {
                 Text(e.fecha?.let { synchronized(formato) { formato.format(it) } } ?: "Subiendo…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Text(e.detalle, style = MaterialTheme.typography.bodyMedium)
-            Text("Por ${e.nombre}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                "Por ${e.nombre}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.clickable(onClickLabel = "Ver solo lo de ${e.nombre}", onClick = onPersona),
+            )
         }
     }
 }

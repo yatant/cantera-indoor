@@ -17,6 +17,7 @@ import { colorEquipo, proximoPartido, partesCuenta, movimientoTabla, lugaresLigu
 import { horariosRenta, mensajeRenta, horarioSemanal } from './public-index/renta.js';
 import { RUTA_CONTACTO, contactoDe, contactoVencido, enlaceWhatsApp, telefonoBonito } from './public-index/contacto.js';
 import { ESQUEMA } from './admin/comun/horarios.js';
+import { faltaPara } from './admin/comun/interaccion.js';
 
 const { createApp, reactive, computed, watch, watchEffect, onMounted, onUnmounted, nextTick, ref: refVue, toRefs } = Vue;
 
@@ -248,6 +249,55 @@ createApp({
         });
         const elegirCancha = (id) => { if (id !== state.cancha) conTransicion(() => { state.cancha = id; }); };
         const elegirDia = (d) => { if (d !== state.dia) conTransicion(() => { state.dia = d; }); };
+
+        // ---------- Interacción: deslizar entre días, hoy a la vista, foco y anuncios ----------
+
+        /** Deslizar el dedo a los lados sobre los partidos cambia de día (como en la app). */
+        const toque = { x: 0, y: 0, t: 0 };
+        const inicioToque = (e) => { const p = e.changedTouches[0]; toque.x = p.clientX; toque.y = p.clientY; toque.t = Date.now(); };
+        const finToque = (e) => {
+            if (state.busqueda) return;
+            const p = e.changedTouches[0];
+            const dx = p.clientX - toque.x, dy = p.clientY - toque.y;
+            if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5 || Date.now() - toque.t > 600) return;
+            const i = DIAS.indexOf(state.dia) + (dx < 0 ? 1 : -1);
+            if (i >= 0 && i < DIAS.length) elegirDia(DIAS[i]);
+        };
+        /** La tira de días deja a la vista el día elegido (en teléfono no caben los seis). */
+        const centrarDia = () => nextTick(() => document.querySelector('.days .day.on')?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: sinMovimiento() ? 'auto' : 'smooth' }));
+        watch(() => state.dia, centrarDia);
+        onMounted(() => setTimeout(centrarDia, 400));
+
+        /** "en 2 h" junto a la hora de un partido de hoy que todavía no empieza. */
+        const faltaTexto = (p) => {
+            if (!esEstaSemana.value || p.resultado || esEnVivo(p) || !p.hora) return null;
+            const f = fechas.value[p.dia];
+            if (!f) return null;
+            const [h, m] = p.hora.split(':').map(Number);
+            const inicio = new Date(f.getFullYear(), f.getMonth(), f.getDate(), h, m || 0);
+            if (inicio.toDateString() !== new Date(state.ahora).toDateString()) return null;
+            return faltaPara((inicio - state.ahora) / 60000);
+        };
+
+        // Al abrir un detalle el foco pasa a su botón de cerrar; al cerrarlo regresa a donde estaba
+        let focoAntes = null;
+        watch(() => !!state.detalle, (abierto) => {
+            if (abierto) {
+                focoAntes = document.activeElement;
+                nextTick(() => document.querySelector('.sheet .close')?.focus({ preventScroll: true }));
+            } else if (focoAntes?.isConnected) {
+                focoAntes.focus({ preventScroll: true });
+                focoAntes = null;
+            }
+        });
+
+        // Sin internet: aviso fijo arriba (los datos que ya se vieron siguen en la copia local)
+        const enLinea = refVue(navigator.onLine !== false);
+        addEventListener('online', () => { enLinea.value = true; });
+        addEventListener('offline', () => { enLinea.value = false; });
+
+        /** Toca un equipo de la tabla: abre Partidos con sus partidos de la semana. */
+        const verPartidosDe = (equipo) => conTransicion(() => { state.busqueda = equipo; state.seccion = 'partidos'; scrollTo({ top: 0 }); });
         const elegirTorneo = (id) => { if (id !== state.torneoSel) conTransicion(() => { state.torneoSel = id; }); };
 
         // ---------- Colores y estadísticas por torneo ----------
@@ -280,12 +330,16 @@ createApp({
             return v;
         });
 
+        const anuncioVivo = refVue('');
         // «¡GOL!» en el banner cuando sube el marcador del mismo partido
         let temporizadorGol = null;
         watch(() => vivoActivo.value ? [vivoActivo.value.partidoKey || vivoActivo.value.local?.nombre, (vivoActivo.value.local?.goles || 0) + (vivoActivo.value.visitor?.goles || 0)] : null,
             (nuevo, viejo) => {
                 if (!nuevo || !viejo || nuevo[0] !== viejo[0] || nuevo[1] <= viejo[1]) return;
                 state.golFlash = true;
+                // Lectores de pantalla: «Gol. Tigres 2, Pumas 1» (región aria-live de index.html)
+                const v = vivoActivo.value;
+                anuncioVivo.value = `Gol. ${v.local?.nombre || 'Local'} ${v.local?.goles || 0}, ${v.visitor?.nombre || 'Visitante'} ${v.visitor?.goles || 0}`;
                 clearTimeout(temporizadorGol);
                 temporizadorGol = setTimeout(() => { state.golFlash = false; }, 2600);
             });
@@ -961,6 +1015,7 @@ createApp({
             irATorneo, fechaPartido, historialAbierto, fechaLarga,
             esMiEquipo, elegirMiEquipo, abrirElegirEquipo, torneosParaElegir, miEquipoInfo, descargarCalendario, ocultarPatrocinador,
             detalleVisible, compartirPartido, compartirJugador, compartirTorneo, compartirImagen,
+            inicioToque, finToque, faltaTexto, enLinea, verPartidosDe, anuncioVivo,
         };
     }
 })

@@ -1282,3 +1282,25 @@ button, a, .day, .t-chip { touch-action: manipulation; }
 .paginador button { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; }
 .paginador button:hover:not(:disabled) { background: var(--surface-2); }
 .paginador button:disabled { opacity: .35; cursor: default; }
+
+/* ======================================================================================
+   Interacción (100 mejoras de interacción)
+   ====================================================================================== */
+/* Saltar al contenido: invisible hasta que se llega con el teclado */
+.saltar { position: fixed; left: 12px; top: -60px; z-index: 1000; background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-weight: 800; transition: top .15s; }
+.saltar:focus { top: 12px; }
+main:focus { outline: none; }
+/* Sin conexión */
+.sin-conexion { position: sticky; top: 0; z-index: 60; background: var(--gold-soft); color: var(--gold); font-weight: 700; font-size: 13px; padding: 8px 16px; text-align: center; display: flex; gap: 8px; align-items: center; justify-content: center; }
+/* «en 2 h» junto a la hora */
+.match-time .falta { font-size: 12px; font-weight: 800; color: var(--primary); background: var(--primary-soft); padding: 2px 8px; border-radius: 999px; }
+/* Tabla: el equipo se queda fijo al desplazar de lado y la fila se toca completa */
+.standings tr.tocable { cursor: pointer; }
+@media (hover: hover) { .standings tr.tocable:hover td { background: var(--surface-2); } }
+.standings tr.tocable:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+@media (max-width: 640px) {
+  .standings td.name, .standings th.col-eq { position: sticky; left: 0; z-index: 1; background: var(--surface); box-shadow: 6px 0 8px -8px rgba(0, 0, 0, .3); }
+  .standings tr.hl td.name { background: var(--primary-soft); }
+}
+/* Foco visible en botones y tarjetas al navegar con teclado */
+:where(a, button, [tabindex]):focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }

@@ -142,7 +142,7 @@ fun TiendaScreen(usuario: Usuario, onLogout: () -> Unit) {
         val mod = Modifier.fillMaxSize().padding(padding)
         when (pestana) {
             PestanaTienda.Caja -> CajaContenido(usuario, snackbar, mod)
-            PestanaTienda.Tablero -> TableroContenido(mod)
+            PestanaTienda.Tablero -> TableroContenido(mod, onIr = { p -> if (p in pestanas) abrir(p) })
             PestanaTienda.Estadisticas -> EstadisticasContenido(mod)
             PestanaTienda.Ventas -> VentasContenido(usuario, snackbar, mod)
             PestanaTienda.Cortes -> CortesContenido(mod)

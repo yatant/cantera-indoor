@@ -47,6 +47,7 @@ internal fun DetalleAlumno(
     onQuitarPago: () -> Unit,
     onEditar: () -> Unit,
     onLlamar: () -> Unit,
+    onWhatsApp: () -> Unit = {},
 ) {
     val a = s.alumno
     var confirmarQuitar by remember { mutableStateOf(false) }
@@ -68,6 +69,7 @@ internal fun DetalleAlumno(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(listOf(a.tutor, a.telefono).filter { it.isNotBlank() }.joinToString(" · "), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                 if (a.telefono.isNotBlank()) OutlinedButton(onClick = onLlamar) { Icon(Icons.Default.Call, null); Text("  Llamar") }
+                if (a.telefono.isNotBlank()) OutlinedButton(onClick = onWhatsApp) { Text("WhatsApp") }
             }
         }
         HorizontalDivider()

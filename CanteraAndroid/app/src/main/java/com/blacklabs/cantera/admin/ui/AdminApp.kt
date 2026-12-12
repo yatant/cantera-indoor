@@ -12,6 +12,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
@@ -193,7 +194,11 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
     // Horario que Jornada debe abrir al llegar desde otra pestaña
     var slotPedido by rememberSaveable { mutableStateOf<String?>(null) }
     // Cancha elegida arriba: Torneos, Jornada y Partidos muestran solo lo suyo
-    var canchaId by rememberSaveable { mutableStateOf(Cancha.RAPIDO) }
+    // Se recuerda al cerrar la app (igual que el panel web con localStorage 'panel-cancha')
+    val contextoCancha = LocalContext.current
+    val preferencias = remember { contextoCancha.getSharedPreferences("preferencias", android.content.Context.MODE_PRIVATE) }
+    var canchaId by rememberSaveable { mutableStateOf(Canchas.de(preferencias.getString("cancha", null) ?: Cancha.RAPIDO).id) }
+    LaunchedEffect(canchaId) { preferencias.edit().putString("cancha", canchaId).apply() }
     val cancha = Canchas.de(canchaId)
     // Semana en curso. Se revisa cada vez que la app vuelve al frente: si quedó abierta de sábado a
     // lunes, Jornada y Partidos pasan a la semana nueva (antes seguían en la anterior y se podía

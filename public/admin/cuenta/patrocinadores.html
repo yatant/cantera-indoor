@@ -55,7 +55,7 @@
     <div v-if="s.editar.error" class="error">{{ s.editar.error }}</div>
     <div class="acciones">
       <button type="button" class="btn" @click="s.editar = null">Cancelar</button>
-      <button class="btn primary" :disabled="s.guardando">{{ s.guardando ? 'Guardando…' : 'Guardar' }}</button>
+      <button class="btn primary" :disabled="s.guardando" :aria-busy="s.guardando">{{ s.guardando ? 'Guardando…' : 'Guardar' }}</button>
     </div>
   </form>
 </div>

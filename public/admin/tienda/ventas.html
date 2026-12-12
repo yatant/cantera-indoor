@@ -67,7 +67,7 @@
     <div v-if="s.ventas.cancelar.error" class="error">{{ s.ventas.cancelar.error }}</div>
     <div class="acciones">
       <button type="button" class="btn" @click="s.ventas.cancelar = null">Volver</button>
-      <button class="btn primary" :disabled="s.ventas.cancelar.enviando">{{ s.ventas.cancelar.enviando ? 'Cancelando…' : 'Cancelar venta' }}</button>
+      <button class="btn primary" :disabled="s.ventas.cancelar.enviando" :aria-busy="s.ventas.cancelar.enviando">{{ s.ventas.cancelar.enviando ? 'Cancelando…' : 'Cancelar venta' }}</button>
     </div>
   </form>
 </div>

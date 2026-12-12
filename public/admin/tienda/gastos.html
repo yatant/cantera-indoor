@@ -25,7 +25,7 @@
       <div class="toolbar" style="margin:0">
         <label class="field" style="flex:0 0 170px">Mes<input type="month" v-model="s.gastos.mes" :max="mesActual"></label>
         <button class="btn" style="align-self:flex-end" @click="s.gastos.verPersonal = true"><i class="fa-solid fa-users"></i> Personal</button>
-        <button class="btn primary" style="align-self:flex-end" @click="abrirGasto"><i class="fa-solid fa-plus"></i> Nuevo gasto</button>
+        <button class="btn primary" style="align-self:flex-end" @click="abrirGasto" data-atajo="n" title="Atajo: N"><i class="fa-solid fa-plus"></i> Nuevo gasto</button>
       </div>
     </div>
     <div v-if="s.gastos.lista === null" class="esqueleto" role="status" aria-label="Cargando…"></div>
@@ -102,7 +102,7 @@
     <div v-if="s.gastos.nuevo.error" class="error">{{ s.gastos.nuevo.error }}</div>
     <div class="acciones">
       <button type="button" class="btn" @click="s.gastos.nuevo = null">Cancelar</button>
-      <button class="btn primary" :disabled="s.gastos.nuevo.enviando">{{ s.gastos.nuevo.enviando ? 'Guardando…' : 'Registrar' }}</button>
+      <button class="btn primary" :disabled="s.gastos.nuevo.enviando" :aria-busy="s.gastos.nuevo.enviando">{{ s.gastos.nuevo.enviando ? 'Guardando…' : 'Registrar' }}</button>
     </div>
   </form>
 </div>
@@ -116,7 +116,7 @@
     <div v-if="s.gastos.cancelar.error" class="error">{{ s.gastos.cancelar.error }}</div>
     <div class="acciones">
       <button type="button" class="btn" @click="s.gastos.cancelar = null">Volver</button>
-      <button class="btn primary" :disabled="s.gastos.cancelar.enviando">{{ s.gastos.cancelar.enviando ? 'Cancelando…' : 'Cancelar gasto' }}</button>
+      <button class="btn primary" :disabled="s.gastos.cancelar.enviando" :aria-busy="s.gastos.cancelar.enviando">{{ s.gastos.cancelar.enviando ? 'Cancelando…' : 'Cancelar gasto' }}</button>
     </div>
   </form>
 </div>
@@ -154,7 +154,7 @@
     <div v-if="s.gastos.persona.error" class="error">{{ s.gastos.persona.error }}</div>
     <div class="acciones">
       <button type="button" class="btn" @click="s.gastos.persona = null">Volver</button>
-      <button class="btn primary" :disabled="s.gastos.persona.enviando">{{ s.gastos.persona.enviando ? 'Guardando…' : 'Guardar' }}</button>
+      <button class="btn primary" :disabled="s.gastos.persona.enviando" :aria-busy="s.gastos.persona.enviando">{{ s.gastos.persona.enviando ? 'Guardando…' : 'Guardar' }}</button>
     </div>
   </form>
 </div>

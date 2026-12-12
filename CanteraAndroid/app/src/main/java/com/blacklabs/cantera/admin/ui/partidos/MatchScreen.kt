@@ -1,5 +1,8 @@
 package com.blacklabs.cantera.admin.ui.partidos
 
+import com.blacklabs.cantera.admin.ui.components.Vibracion
+import com.blacklabs.cantera.admin.ui.components.rememberVibrar
+import com.blacklabs.cantera.admin.ui.components.MantenerPantallaEncendida
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -98,6 +101,9 @@ fun MatchScreen(
     val pedirSalir = { if (state.hayDatos || state.enVivo) confirmarSalir = true else salir() }
 
     BackHandler { pedirSalir() }
+    // La pantalla no se apaga mientras el marcador está abierto (en la web, mantenerPantalla())
+    MantenerPantallaEncendida()
+    val vibrar = rememberVibrar()
 
     CanteraTheme(darkTheme = true) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -162,8 +168,11 @@ fun MatchScreen(
                 JugadorSheet(
                     jugador = jugador,
                     lado = lado,
-                    onStat = { stat, delta -> vm.cambiarStat(lado, index, stat, delta) },
-                    onTarjeta = { vm.agregarTarjeta(lado, index, it) },
+                    onStat = { stat, delta ->
+                        if (delta > 0) vibrar(if (stat == Stat.Goles) Vibracion.OK else Vibracion.TOQUE)
+                        vm.cambiarStat(lado, index, stat, delta)
+                    },
+                    onTarjeta = { vibrar(if (it == Tarjeta.Roja) Vibracion.ERROR else Vibracion.TOQUE); vm.agregarTarjeta(lado, index, it) },
                     onQuitarTarjeta = { vm.quitarTarjeta(lado, index, it) },
                     onAsistencia = { vm.toggleAsistencia(lado, index) },
                     onDismiss = { jugadorAbierto = null },

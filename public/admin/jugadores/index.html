@@ -22,7 +22,7 @@
   <section>
     <div class="page-head">
       <div><h1>Jugadores</h1><p>{{ s.lista.length }} jugadores. Las estadísticas se suman solas al finalizar partidos y torneos.</p></div>
-      <button class="btn primary" @click="abrir()"><i class="fa-solid fa-user-plus"></i> Nuevo jugador</button>
+      <button class="btn primary" @click="abrir()" data-atajo="n" title="Atajo: N"><i class="fa-solid fa-user-plus"></i> Nuevo jugador</button>
     </div>
     <template v-if="lideres.length && !s.busqueda">
       <h2 class="sec">Líderes</h2>
@@ -35,20 +35,21 @@
       </div>
     </template>
     <div class="toolbar" style="margin-top:18px">
-      <div class="search"><i class="fa-solid fa-magnifying-glass"></i><input class="input" v-model="s.busqueda" placeholder="Buscar jugador…" @input="s.limite = 100"></div>
+      <div class="search"><i class="fa-solid fa-magnifying-glass"></i><input class="input" type="search" v-model="s.busqueda" placeholder="Buscar jugador…  ( / )" @input="s.limite = 100"></div>
       <div class="seg"><button v-for="(n, k) in ORDENES" :key="k" :class="{ on: s.orden === k }" @click="s.orden = k">{{ n }}</button></div>
     </div>
     <div v-if="s.cargando" class="esqueleto" role="status" aria-label="Cargando…"></div>
     <div v-else-if="!filtrados.length" class="card empty">
       <i class="fa-solid fa-users"></i><h3>{{ s.busqueda ? 'No existe en la base de jugadores' : 'Aún no hay jugadores' }}</h3>
-      <button v-if="s.busqueda" class="btn primary" @click="abrir()">Crear “{{ s.busqueda.trim().toUpperCase() }}”</button>
+      <p v-if="s.busqueda" class="muted" style="margin:0 0 12px">Revisa cómo se escribe, borra la búsqueda o créalo.</p>
+      <div v-if="s.busqueda" class="acciones" style="justify-content:center"><button class="btn" @click="s.busqueda = ''">Limpiar búsqueda</button><button class="btn primary" @click="abrir()">Crear “{{ s.busqueda.trim().toUpperCase() }}”</button></div>
     </div>
     <div v-else class="card tabla-wrap">
       <table class="tabla">
         <thead><tr><th>Jugador</th><th class="r opc">Edad</th><th class="r">PJ</th><th class="r">Goles</th><th class="r opc">Faltas</th><th class="r">MVP</th><th class="r opc">Títulos</th></tr></thead>
         <tbody>
           <tr v-for="j in visibles" :key="j.id" class="click" @click="abrir(j)">
-            <td><span class="con-avatar"><avatar-ini :nombre="j.nombre" tam="chico"></avatar-ini><b>{{ j.nombre }}</b></span></td>
+            <td><span class="con-avatar"><avatar-ini :nombre="j.nombre" tam="chico"></avatar-ini><b><resaltado :texto="j.nombre" :busqueda="s.busqueda"></resaltado></b></span></td>
             <td class="r opc">{{ edad(j) ?? '—' }}</td>
             <td class="r">{{ j.partidos }}</td>
             <td class="r"><b>{{ j.goles }}</b></td>
@@ -75,7 +76,7 @@
         </div>
       </div>
       <div v-if="s.dialogo.error" class="error">{{ s.dialogo.error }}</div>
-      <div class="acciones"><button type="button" class="btn" @click="s.dialogo = null">Cancelar</button><button class="btn primary" :disabled="s.dialogo.enviando">{{ s.dialogo.enviando ? 'Guardando…' : 'Guardar' }}</button></div>
+      <div class="acciones"><button type="button" class="btn" @click="s.dialogo = null">Cancelar</button><button class="btn primary" :disabled="s.dialogo.enviando" :aria-busy="s.dialogo.enviando">{{ s.dialogo.enviando ? 'Guardando…' : 'Guardar' }}</button></div>
     </form>
   </div>
 </pos-marco>

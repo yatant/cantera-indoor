@@ -89,3 +89,19 @@ test('los partidos a mano solo van en horarios permitidos del torneo', () => {
     assert.ok(!horarioPermitido(t, lunes[6], viejo, lunes[5]));
     assert.ok(!horarioPermitido(torneo(['X', 'Y'], lunes.slice(0, 1), 't2'), lunes[5], viejo, lunes[5]));
 });
+
+// ---------- Cambios entre lo publicado y el tablero (espejo de CambiosJornadaTest.kt) ----------
+import { resumenCambios, textoCambios, horariosNuevos } from '../public/js/admin/jornada/cambios.js';
+
+test('cambios de la jornada: nuevos, movidos, editados y quitados', () => {
+    const p = (local, visitor, torneoId = 't1') => ({ local, visitor, torneoId, nombreTorneo: 'Liga' });
+    const remotos = { 'Lunes-19:00': p('A', 'B'), 'Lunes-20:00': p('C', 'D'), 'Martes-19:00': p('E', 'F') };
+    const locales = { 'Lunes-21:00': p('A', 'B'), 'Lunes-20:00': p('C', 'G'), 'Miércoles-19:00': p('H', null) };
+    assert.deepEqual(resumenCambios(remotos, locales), { nuevos: 1, movidos: 1, editados: 1, quitados: 1 });
+    assert.equal(textoCambios(resumenCambios(remotos, locales)), '1 nuevo, 1 movido, 1 editado y 1 quitado');
+    assert.deepEqual(resumenCambios(remotos, remotos), { nuevos: 0, movidos: 0, editados: 0, quitados: 0 });
+    assert.equal(textoCambios({ nuevos: 0, movidos: 0, editados: 0, quitados: 0 }), 'Sin cambios');
+    assert.equal(textoCambios({ nuevos: 3, movidos: 0, editados: 0, quitados: 2 }), '3 nuevos y 2 quitados');
+    assert.deepEqual(resumenCambios({}, { 'Lunes-19:00': p('A', 'B') }), { nuevos: 1, movidos: 0, editados: 0, quitados: 0 });
+    assert.deepEqual(horariosNuevos({ a: 1 }, { a: 1, b: 2, c: 3 }), ['b', 'c']);
+});

@@ -1,6 +1,7 @@
 // Panel web: piezas visuales con lógica (escudos, avatares, saludo, rol y tema).
 // Espejo de la app: object Visual en ui/components/Visual.kt (mismos casos en VisualTest.kt y scripts/visual.test.mjs).
 import { colorEquipo } from '../../public-index/portada.js';
+import { tramosCoincidencia } from './interaccion.js';
 
 export { colorEquipo };
 
@@ -58,6 +59,7 @@ export const iconoTema = (tema) => tema === 'dark' ? 'fa-moon' : tema === 'light
  *  <escudo-equipo nombre="Tigres" tam="chico|grande"></escudo-equipo>  → Escudo() en Identidad.kt
  *  <avatar-ini nombre="Juan Pérez" tam="chico|grande"></avatar-ini>     → Avatar()
  *  <chip-rol rol="admin"></chip-rol>                                    → ChipRol()
+ *  <resaltado :texto="nombre" :busqueda="q"></resaltado>                 → TextoResaltado() en Gestos.kt
  */
 export function registrarVisuales(app) {
     app.component('escudo-equipo', {
@@ -74,5 +76,11 @@ export function registrarVisuales(app) {
         props: { rol: String },
         template: `<span class="chip-rol" :style="{ '--c': rolDe(rol).color }">{{ rolDe(rol).nombre }}</span>`,
         methods: { rolDe },
+    });
+    // Texto con lo que coincide con la búsqueda resaltado (sin importar acentos): comun/interaccion.js
+    app.component('resaltado', {
+        props: { texto: [String, Number], busqueda: String },
+        template: `<span><template v-for="(x, i) in tramos" :key="i"><mark v-if="x.si" class="coincide">{{ x.t }}</mark><template v-else>{{ x.t }}</template></template></span>`,
+        computed: { tramos() { return tramosCoincidencia(this.texto, this.busqueda); } },
     });
 }

@@ -224,6 +224,21 @@ class CajaViewModel(
 
     fun vaciar() = _state.update { it.copy(carrito = emptyList()) }
 
+    /** «Deshacer» de Vaciar: regresa el ticket si sigue vacío. */
+    fun restaurarCarrito(antes: List<LineaCarrito>) = _state.update { if (it.carrito.isEmpty()) it.copy(carrito = antes) else it }
+
+    /** «Deshacer» de quitar un producto: lo regresa a su lugar si no se volvió a agregar. */
+    fun restaurarLinea(linea: LineaCarrito, indice: Int) = _state.update { s ->
+        if (s.carrito.any { it.producto.id == linea.producto.id }) s
+        else s.copy(carrito = s.carrito.toMutableList().apply { add(indice.coerceIn(0, size), linea) })
+    }
+
+    /** Cantidad escrita a mano (mantener presionado un producto); 0 lo quita. */
+    fun ponerCantidad(p: Producto, cantidad: Long) {
+        if (_state.value.carrito.any { it.producto.id == p.id }) cambiarCantidad(p.id, cantidad)
+        else if (cantidad > 0) _state.update { it.copy(carrito = it.carrito + LineaCarrito(p, cantidad)) }
+    }
+
     /**
      * Enter en el buscador. Un lector de código de barras USB o Bluetooth "escribe" el código y manda
      * Enter, así que esto ya sirve con cualquier lector que funcione como teclado.

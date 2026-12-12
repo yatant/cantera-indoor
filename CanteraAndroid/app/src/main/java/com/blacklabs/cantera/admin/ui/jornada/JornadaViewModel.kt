@@ -12,6 +12,7 @@ import com.blacklabs.cantera.admin.data.Renta
 import com.blacklabs.cantera.admin.data.Torneo
 import com.blacklabs.cantera.admin.data.TorneoStatus
 import com.blacklabs.cantera.admin.domain.AgendaRentas
+import com.blacklabs.cantera.admin.domain.CambiosJornada
 import com.blacklabs.cantera.admin.domain.Empalmes
 import com.blacklabs.cantera.admin.domain.JornadaGenerator
 import com.blacklabs.cantera.admin.ui.components.DiaResumen
@@ -50,7 +51,14 @@ data class JornadaUiState(
     val otrasJornadas: Map<String, Map<String, PartidoSemana>> = emptyMap(),
     /** Todos los torneos activos (de todas las canchas), para revisar jugadores en dos canchas a la vez. */
     val torneosTodas: List<Torneo> = emptyList(),
+    /** Vista previa del autogenerador: horarios nuevos (resaltados) hasta «Aplicar» o «Descartar». */
+    val previaNuevos: List<String> = emptyList(),
+    /** Tablero de antes de autogenerar, para «Descartar». */
+    val previaAntes: Map<String, PartidoSemana>? = null,
 ) {
+    /** Lo que se va a publicar: "3 nuevos, 1 movido y 1 quitado" (CambiosJornada ↔ jornada/cambios.js). */
+    val textoCambios: String get() = CambiosJornada.texto(CambiosJornada.resumen(remotos, locales))
+
     val cargando get() = cargandoTorneos || cargandoJornada
     val hayCambios get() = locales != remotos
 
@@ -188,11 +196,35 @@ class JornadaViewModel(
                 nombreTorneo = if (mismoPartido) anterior.nombreTorneo else torneo.nombre,
                 status = if (mismoPartido) anterior.status else null,
             )
-            s.copy(locales = s.locales - origen + (slotKey to partido))
+            s.copy(locales = s.locales - origen + (slotKey to partido), previaNuevos = emptyList(), previaAntes = null)
         }
     }
 
-    fun quitar(slotKey: String) = _state.update { it.copy(locales = it.locales - slotKey) }
+    /** Quita el partido de [slotKey] y lo regresa (para «Deshacer»). */
+    fun quitar(slotKey: String): PartidoSemana? {
+        val quitado = _state.value.locales[slotKey]
+        _state.update { it.copy(locales = it.locales - slotKey, previaNuevos = emptyList(), previaAntes = null) }
+        return quitado
+    }
+
+    /** «Deshacer»: vuelve a poner [partido] en [slotKey] si sigue libre. */
+    fun restaurar(slotKey: String, partido: PartidoSemana) {
+        if (slotKey in _state.value.locales) { _mensajes.tryEmit("Ese horario ya se ocupó."); return }
+        _state.update { it.copy(locales = it.locales + (slotKey to partido)) }
+    }
+
+    /** «Deshacer» de limpiar o descartar: regresa el tablero a [antes]. */
+    fun restaurarTablero(antes: Map<String, PartidoSemana>) = _state.update { it.copy(locales = antes) }
+
+    /** Acepta los partidos del autogenerador (quita el resaltado). */
+    fun aplicarPrevia() = _state.update { it.copy(previaNuevos = emptyList(), previaAntes = null) }
+
+    /** Quita los partidos del autogenerador y deja el tablero como estaba. */
+    fun descartarPrevia() {
+        val antes = _state.value.previaAntes ?: return
+        _state.update { it.copy(locales = antes, previaNuevos = emptyList(), previaAntes = null) }
+        _mensajes.tryEmit("Se quitaron los partidos autogenerados")
+    }
 
     fun autogenerar() {
         val s = _state.value
@@ -203,7 +235,11 @@ class JornadaViewModel(
         val rentados = s.rentasPorSlot.keys
         val bloqueosJugadores = Empalmes.bloqueos(s.ocupados)
         val r = JornadaGenerator.generar(s.torneos, s.locales, s.cancha, bloqueados = rentados, ocupadosEquipo = bloqueosJugadores)
-        _state.update { it.copy(locales = r.partidos) }
+        // Vista previa: los nuevos salen resaltados hasta «Aplicar» o «Descartar» (igual que el panel web)
+        _state.update {
+            if (r.agregados > 0) it.copy(locales = r.partidos, previaNuevos = CambiosJornada.horariosNuevos(it.locales, r.partidos), previaAntes = it.locales)
+            else it.copy(locales = r.partidos)
+        }
         // Los que ya estaban en el tablero (a mano) pueden seguir empalmados: se avisa
         val porJugadores = _state.value.choques.size
         val base = if (r.agregados > 0) "Se agregaron ${r.agregados} partidos." else "No hay más cruces posibles."
@@ -216,17 +252,27 @@ class JornadaViewModel(
         val conRenta = rentados.count { it !in s.locales }
         val avisoRentas = if (conRenta > 0) " Se saltaron $conRenta horarios con renta." else ""
         val avisoEmpalmes = if (bloqueosJugadores.isNotEmpty() && r.agregados > 0 && porJugadores == 0) " Sin empalmes con otras canchas." else ""
-        _mensajes.tryEmit(base + faltan + avisoRentas + avisoEmpalmes + Empalmes.avisoJugadores(porJugadores) + if (r.agregados > 0) " Revisa y publica." else "")
+        _mensajes.tryEmit(base + faltan + avisoRentas + avisoEmpalmes + Empalmes.avisoJugadores(porJugadores) + if (r.agregados > 0) " Revisa los resaltados y aplica o descarta." else "")
     }
 
-    fun limpiar() = _state.update { it.copy(locales = emptyMap()) }
+    /** Deja el tablero vacío y regresa lo que había (para «Deshacer»). */
+    fun limpiar(): Map<String, PartidoSemana> {
+        val antes = _state.value.locales
+        _state.update { it.copy(locales = emptyMap(), previaNuevos = emptyList(), previaAntes = null) }
+        return antes
+    }
 
-    fun descartarCambios() = _state.update { it.copy(locales = it.remotos) }
+    /** Regresa el tablero a lo publicado y devuelve lo que había (para «Deshacer»). */
+    fun descartarCambios(): Map<String, PartidoSemana> {
+        val antes = _state.value.locales
+        _state.update { it.copy(locales = it.remotos, previaNuevos = emptyList(), previaAntes = null) }
+        return antes
+    }
 
     fun publicar() {
         val s = _state.value
         viewModelScope.launch {
-            _state.update { it.copy(publicando = true) }
+            _state.update { it.copy(publicando = true, previaNuevos = emptyList(), previaAntes = null) }
             runCatching { repo.publicarJornada(s.semanaId, s.cancha, s.locales) }
                 .onSuccess {
                     _state.update { it.copy(publicando = false, remotos = s.locales) }

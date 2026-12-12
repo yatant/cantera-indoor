@@ -11,6 +11,7 @@ import { agrupar } from './grupos.js';
 import { conexion, TEXTO_SIN_CONEXION } from './conexion.js';
 import { registrarVisuales, siguienteTema, nombreTema, iconoTema, colorSeccion } from './visual.js';
 import { registrarIlustraciones } from './ilustraciones.js';
+import { instalarAtajos, instalarEnterSiguiente, guardarScroll, scrollGuardado, restaurarScroll, vibrar } from './gestos.js';
 
 const { createApp, reactive, computed, watch, ref, nextTick, onMounted, onBeforeUnmount } = Vue;
 
@@ -142,7 +143,7 @@ const PLANTILLA = /* html */ `
       <div class="acciones" style="justify-content:center">
         <a v-if="inicio" class="btn primary" :href="inicio">Ir a mi panel</a>
         <button v-else class="btn primary" @click="reintentar">Reintentar</button>
-        <button class="btn" @click="salir">Cerrar sesión</button>
+        <button class="btn" @click="salirSeguro">Cerrar sesión</button>
       </div>
     </div>
   </div>
@@ -185,7 +186,7 @@ const PLANTILLA = /* html */ `
               </div>
             </div>
             <button type="button" role="menuitem" @click="cambiarTema"><i class="fa-solid" :class="iconoTema(tema.v)"></i>{{ nombreTema(tema.v) }}</button>
-            <button type="button" role="menuitem" @click="salir"><i class="fa-solid fa-right-from-bracket"></i>Cerrar sesión</button>
+            <button type="button" role="menuitem" @click="salirSeguro"><i class="fa-solid fa-right-from-bracket"></i>Cerrar sesión</button>
           </div>
         </div>
       </div>
@@ -220,7 +221,7 @@ const PLANTILLA = /* html */ `
     </div>
   </template>
 
-  <div v-if="ses.aviso" :key="ses.aviso.n" class="toast" :class="{ error: ses.aviso.error }" role="status"><i class="fa-solid" :class="ses.aviso.error ? 'fa-circle-exclamation' : 'fa-circle-check'" aria-hidden="true"></i>{{ ses.aviso.texto }}</div>
+  <div v-if="ses.aviso" :key="ses.aviso.n" class="toast" :class="{ error: ses.aviso.error, 'con-accion': ses.aviso.deshacer }" :role="ses.aviso.error ? 'alert' : 'status'"><i class="fa-solid" :class="ses.aviso.error ? 'fa-circle-exclamation' : 'fa-circle-check'" aria-hidden="true"></i><span>{{ ses.aviso.texto }}</span><button v-if="ses.aviso.deshacer" type="button" class="toast-accion" @click="deshacerAviso">{{ ses.aviso.accion || 'Deshacer' }}</button></div>
   <div v-if="tip.visible" class="tip" :style="{ left: tip.x + 'px', top: tip.y + 'px' }">{{ tip.texto }}</div>
 </div>`;
 
@@ -233,10 +234,24 @@ const ses = reactive({
     destino: null,       // ruta de la página que se está abriendo (el menú la marca al instante)
 });
 let avisoTimer = null;
-export function avisar(texto, error = false) {
-    ses.aviso = { texto, error, n: (ses.aviso?.n || 0) + 1 };
+/**
+ * Aviso abajo de la pantalla (en la app, Snackbar). [opciones]: true (o { error: true }) lo pinta de error;
+ * { deshacer: fn, accion: 'Deshacer' } agrega el botón para revertir lo que se acaba de hacer y dura 5 s
+ * (en lugar de pedir confirmación antes de quitar algo). Los errores vibran en el teléfono.
+ */
+export function avisar(texto, opciones = false) {
+    const o = typeof opciones === 'object' && opciones ? opciones : { error: !!opciones };
+    ses.aviso = { texto, error: !!o.error, deshacer: o.deshacer || null, accion: o.accion || null, n: (ses.aviso?.n || 0) + 1 };
+    if (o.error) vibrar('error');
     clearTimeout(avisoTimer);
-    avisoTimer = setTimeout(() => (ses.aviso = null), 4000);
+    avisoTimer = setTimeout(() => (ses.aviso = null), o.deshacer ? 5000 : o.error ? 6000 : 4000);
+}
+/** Toca «Deshacer» del aviso: corre la función una sola vez y quita el aviso. */
+function deshacerAviso() {
+    const fn = ses.aviso?.deshacer;
+    ses.aviso = null;
+    clearTimeout(avisoTimer);
+    try { fn?.(); } catch (e) { avisar(msj(e), true); }
 }
 
 const MAX_BARRA = 5;
@@ -300,6 +315,11 @@ const precargarMenu = () => (window.requestIdleCallback || setTimeout)(() =>
 
 const hayCambiosSinGuardar = () => !!pagina?.salidas.some(f => { try { return f(); } catch { return false; } });
 addEventListener('beforeunload', (e) => { if (hayCambiosSinGuardar()) { e.preventDefault(); e.returnValue = ''; } });
+/** Cerrar sesión: solo pregunta si hay cambios sin guardar (igual que la app con sus borradores). */
+async function salirSeguro() {
+    if (hayCambiosSinGuardar() && !await confirmar('Tienes cambios sin guardar y se perderán.', { titulo: '¿Cerrar sesión?', boton: 'Cerrar sesión', peligro: true })) return;
+    salir();
+}
 
 /**
  * Abre otra página del panel sin recargar: trae su HTML, toma su #app y su script, monta la nueva app
@@ -324,6 +344,7 @@ async function abrirPagina(url, reemplazar, historial) {
         const script = scriptDe(html, u);
         if (!nuevo || !script) throw new Error('No es una página del panel');
 
+        if (pagina) guardarScroll(pagina.url);  // para volver al mismo lugar con el botón atrás
         if (historial) history[reemplazar ? 'replaceState' : 'pushState'](null, '', u.href);
         const anterior = pagina;
         anterior?.cerrar();  // deja de escuchar Firestore y la sesión de la página anterior
@@ -345,11 +366,14 @@ async function abrirPagina(url, reemplazar, historial) {
             document.title = html.title;
             scrollTo(0, 0);
         };
+        // Con el botón atrás se regresa a donde estabas en esa lista (cuando ya cargó)
+        const volverA = historial ? 0 : scrollGuardado(u.href);
         // Fundido corto entre páginas (las barras se quedan quietas, ver admin.css). Sin soporte o con
         // «reducir movimiento», el cambio es directo.
         if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
             await document.startViewTransition(cambiar).updateCallbackDone;
         } else cambiar();
+        restaurarScroll(volverA);
         ses.destino = null;
         precargarMenu();
     } catch (e) {
@@ -391,6 +415,10 @@ for (const tipo of ['pointerover', 'touchstart', 'focusin']) {
     document.addEventListener(tipo, (e) => { const a = e.target.closest?.('a[href]'); if (a) precargar(a.href); }, { passive: true });
 }
 addEventListener('popstate', () => navegar(location.href, { historial: false }));
+// Al recargar o salir del panel también se recuerda la posición (la recarga normal vuelve sola)
+addEventListener('pagehide', () => guardarScroll(location.href));
+instalarAtajos();
+instalarEnterSiguiente();
 
 /**
  * Monta la página. [setup](ctx) es como el setup de Vue y regresa lo que usa la plantilla de la página.
@@ -508,9 +536,9 @@ export function crearPagina({ seccion, sub = 'index', setup = () => ({}), rediri
             const urlPresentacion = '/presentacion' + (enEmulador ? '?emulador=' + (sessionStorage.getItem('pos-emulador') || '') : '');
             return {
                 ses, login, secciones, actual, agrupadas, secVista, subVista, enBarra, enMas, inicio, etiqueta, seccion, sub, enEmulador,
-                hacerLogin, olvide, salir, tip, mostrarTip, ocultarTip: () => (tip.visible = false), oscuro, cambiarTema, tema, menuCuenta, menuCuentaEl, nombreUsuario, nombreTema, iconoTema,
+                hacerLogin, olvide, salir, salirSeguro, tip, mostrarTip, ocultarTip: () => (tip.visible = false), oscuro, cambiarTema, tema, menuCuenta, menuCuentaEl, nombreUsuario, nombreTema, iconoTema,
                 mas, urlPresentacion, hueco, medir, masSecciones, menuMas, visibles, ocultas, reintentar: () => location.reload(),
-                conexion, TEXTO_SIN_CONEXION, colorSeccion,
+                conexion, TEXTO_SIN_CONEXION, colorSeccion, deshacerAviso,
             };
         },
     };

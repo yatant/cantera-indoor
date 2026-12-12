@@ -1,5 +1,7 @@
 // Escuela (admin/escuela): alumnos de la escuelita y pagos de la inscripción mensual. Solo admin.
 import { confirmar } from '../comun/dialogo.js';
+import { ultimoMetodo, guardarMetodo } from '../comun/gestos.js';
+import { enlaceWhatsApp } from '../../public-index/contacto.js';
 import { crearPagina } from '../comun/marco.js';
 import { normalizarNombre } from '../comun/liga.js';
 import { dinero, parseCentavos, centavosATexto, isoDia } from '../tienda/resumen.js';
@@ -79,13 +81,16 @@ crearPagina({
         }
 
         // ----- Pagos -----
-        const abrirPago = (a, mes) => (s.pago = { a, mes, monto: s.config.cuotaCent ? centavosATexto(s.config.cuotaCent) : '', metodo: 'efectivo', nota: '', error: '', enviando: false });
+        /** Enlace de WhatsApp al tutor (mismo número que «Llamar»); vacío si no hay teléfono válido. */
+        const whatsTutor = (a) => enlaceWhatsApp(a.telefono || '', `Hola${a.tutor ? ' ' + a.tutor.split(' ')[0] : ''}, le escribimos de la escuelita de La Cantera sobre ${a.nombre}.`);
+        const abrirPago = (a, mes) => (s.pago = { a, mes, monto: s.config.cuotaCent ? centavosATexto(s.config.cuotaCent) : '', metodo: ultimoMetodo(), nota: '', error: '', enviando: false });
         async function guardarPago() {
             const d = s.pago, montoCent = parseCentavos(d.monto);
             if (!montoCent) { d.error = 'Escribe el monto pagado.'; return; }
             d.enviando = true;
             try {
                 await registrarPago(d.mes, d.a.id, { montoCent, metodo: d.metodo, fecha: isoDia(new Date()), nota: d.nota.trim(), registradoPor: usuario().nombre });
+                guardarMetodo(d.metodo);
                 avisar(`Pago de ${d.a.nombre} registrado (${nombreMes(d.mes)})`); s.pago = null;
             } catch (e) { d.error = msj(e); d.enviando = false; }
         }
@@ -125,7 +130,7 @@ crearPagina({
 
         return {
             s, FILTROS, METODOS, anio, conteos, recaudado, mesVencido, lista, detalle, inscritos, faltan, moverMes, nombreMes,
-            abrirAlumno, guardarAlumnoDlg, abrirPago, guardarPago, quitar, verRecibo, compartirRecibo, compartirPendientes,
+            whatsTutor, abrirAlumno, guardarAlumnoDlg, abrirPago, guardarPago, quitar, verRecibo, compartirRecibo, compartirPendientes,
             abrirCuota, guardarCuota, dinero, mesActual: mesDe(hoy), imprimirRecibo: () => window.print(),
         };
     },
