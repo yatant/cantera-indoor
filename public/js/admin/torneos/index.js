@@ -5,8 +5,9 @@ import { nombresPegados, repetidos } from '../comun/interaccion.js';
 import { crearPagina, guardado, guardar } from '../comun/marco.js';
 import {
     escucharTorneosActivos, escucharJugadores, crearJugador, torneosInactivos, crearTorneo, actualizarTorneo, eliminarTorneo,
-    iniciarLiguillaEn, actualizarLiguilla, cerrarLiguilla, archivarTorneo, registrarEnBitacora, esDuplicado,
+    iniciarLiguillaEn, actualizarLiguilla, cerrarLiguilla, archivarTorneo, registrarEnBitacora, esDuplicado, recalcularResumenes,
 } from '../comun/liga.js';
+import { AVISO_SALON_BYTES } from '../../public-index/resumenes-torneo.js';
 import { coincide, normalizarNombre, limpiarNombre } from '../comun/nombres.js';
 import { DIAS, ESQUEMA, slotKey } from '../comun/horarios.js';
 import { CANCHAS, canchaDe } from '../../public-index/canchas.js';
@@ -41,7 +42,7 @@ crearPagina({
             cancha: guardado('panel-cancha', CANCHAS[0].id), cargando: true, activos: [], inactivos: [], mostrarInactivos: false, cargandoInactivos: false,
             jugadores: [], abierto: null, draft: null, original: null, guardando: false,
             nuevoEquipo: '', arrastraEquipo: null, sobreEquipo: null, dialogo: null, plantilla: null, forzar: null, confirmar: null, liguilla: null,
-            cuotaInsc: '', cuotaArb: '', activosTodos: [],
+            cuotaInsc: '', cuotaArb: '', activosTodos: [], recalculando: false,
         });
 
         alEntrar(() => [
@@ -255,11 +256,36 @@ crearPagina({
                 if (!config.campeon) { await actualizarLiguilla(t.id, config); avisar(exito); }
                 else {
                     const c = estadisticasAlCerrar(t, config.campeon);
-                    await cerrarLiguilla(t.id, config, c.stats);
+                    const r = await cerrarLiguilla(t.id, config, c.stats);
                     avisar(c.goleadores.length ? `${exito} · Goleador: ${c.goleadores.join(', ')} (${c.golesGoleador})` : exito);
+                    avisoSalon(r);
                 }
             } catch (e) { avisar('Error: ' + msj(e), true); }
             finally { avanzando = false; }
+        }
+        /** Avisa si resumen/salon (Salón de la fama de la web) se acerca a 1 MiB o ya no cupo el torneo. */
+        function avisoSalon(r) {
+            if (!r) return;
+            const kb = Math.round(r.bytes / 1024);
+            if (!r.cabe) avisar(`El Salón de la fama ya está lleno (${kb} KB): este torneo no se agregó. Usa «Recalcular resúmenes» para dejar los más recientes.`, true);
+            else if (r.bytes > AVISO_SALON_BYTES) avisar(`El Salón de la fama ocupa ${kb} KB de 1,024: se acerca al límite.`, true);
+        }
+        function pedirRecalculo() {
+            s.confirmar = {
+                titulo: '¿Recalcular resúmenes?',
+                texto: 'Lee una vez todos los torneos con campeón (1 lectura por torneo) y rehace el Salón de la fama y el historial de los jugadores que usa la web pública.',
+                accion: recalcular,
+            };
+        }
+        async function recalcular() {
+            if (s.recalculando) return;
+            s.recalculando = true;
+            try {
+                const r = await recalcularResumenes();
+                avisar(`Resúmenes listos: ${r.torneos} torneos y ${r.jugadores} jugadores (${Math.round(r.bytes / 1024)} KB)`
+                    + (r.omitidos ? ` · ${r.omitidos} torneos viejos no cupieron` : ''), !!r.omitidos);
+            } catch (e) { avisar('No se pudieron recalcular: ' + msj(e), true); }
+            finally { s.recalculando = false; }
         }
         function prepararArchivo() {
             const t = torneo.value;
@@ -278,7 +304,7 @@ crearPagina({
         const avisoEspacio = computed(() => (torneo.value ? avisoTamano(torneo.value.nombre, estimarTamano(torneo.value, torneo.value.id)) : null));
         const totalJugadores = (t) => (t.equipos || []).reduce((n, e) => n + (e.jugadores || []).length, 0);
 
-        return {
+        return { pedirRecalculo,
             s, CANCHAS, canchaDe, ESTADOS, DIAS, ESQUEMA, ATAJOS, slotKey, visibles, torneos, torneo, hayCambios, toggleInactivos, abrir, cerrar, descartar,
             agregarEquipo, soltarEquipo, pasos, pasosListos, irASeccion, abrirVarios, abrirRenombrar, aceptarDialogo, quitarEquipo, moverEquipo,
             abrirPlantilla, equipoPlantilla, resultados, intentar, forzar, crearYAgregar, quitarJugador,

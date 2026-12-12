@@ -6,10 +6,14 @@ import {
 } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
 // Lecturas medidas por módulo (?medir → lecturasPanel() en la consola)
 import { onSnapshot, getDoc, getDocs } from './lecturas.js';
+import { entradaSalon, historialesDeTorneo, tamanoAprox, LIMITE_SALON_BYTES } from '../../public-index/resumenes-torneo.js';
 
 const torneosRef = collection(db, 'torneos');
 const jugadoresRef = collection(db, 'jugadores');
 const resumenJugadoresRef = doc(db, 'resumen', 'jugadores');
+// Resúmenes de torneos cerrados para la web pública (ver public-index/resumenes-torneo.js)
+const resumenSalonRef = doc(db, 'resumen', 'salon');
+const historialRef = (jugadorId) => doc(db, 'historial_jugadores', jugadorId);
 const ACTIVOS = ['activo', 'liguilla'];
 
 import { normalizarNombre, limpiarNombre, coincide } from './nombres.js';
@@ -234,17 +238,68 @@ export async function iniciarLiguillaEn(id, config) {
 
 export const actualizarLiguilla = (id, config) => runTransaction(db, async (tx) => { tx.update(doc(torneosRef, id), { configLiguilla: config }); });
 
-/** Cierra la final y suma torneos, campeonatos y goleo a los jugadores (una sola vez). */
+/**
+ * Cierra la final y suma torneos, campeonatos y goleo a los jugadores (una sola vez). En la misma transacción
+ * guarda el torneo en resumen/salon y en historial_jugadores/{id} de cada jugador vinculado, para que la web
+ * no tenga que leer torneos archivados. Regresa { bytes, cabe } de resumen/salon (cabe = false si ya no entró).
+ * Espejo de CanteraRepository.cerrarLiguilla.
+ */
 export async function cerrarLiguilla(id, config, stats) {
     const ref = doc(torneosRef, id);
-    await runTransaction(db, async (tx) => {
+    return runTransaction(db, async (tx) => {
         const s = await tx.get(ref);
         if (!s.exists()) throw new Error('No se encontró el torneo');
         const camp = s.get('configLiguilla')?.campeon;
         if (camp) throw new Error(`La liguilla ya estaba cerrada (campeón: ${camp}); no se volvió a guardar`);
+        const salon = await tx.get(resumenSalonRef);
         tx.update(ref, { configLiguilla: config });
         sumarStats(tx, stats);
+        return escribirResumenes(tx, { id, ...s.data(), configLiguilla: config }, salon.exists() ? salon.get('torneos') || {} : {});
     });
+}
+
+/** Escribe la entrada del salón (si cabe) y el historial de cada jugador de un torneo con campeón. */
+function escribirResumenes(tx, t, salonActual) {
+    const entrada = entradaSalon(t);
+    if (!entrada) return { bytes: tamanoAprox(salonActual), cabe: true };
+    const bytes = tamanoAprox({ ...salonActual, [t.id]: entrada });
+    const cabe = bytes <= LIMITE_SALON_BYTES;
+    if (cabe) tx.set(resumenSalonRef, { torneos: { [t.id]: entrada }, actualizado: new Date().toISOString() }, { merge: true });
+    for (const [jugadorId, h] of Object.entries(historialesDeTorneo(t))) {
+        tx.set(historialRef(jugadorId), { torneos: { [t.id]: h } }, { merge: true });
+    }
+    return { bytes, cabe };
+}
+
+/**
+ * Rehace resumen/salon e historial_jugadores desde los torneos con campeón (para los torneos cerrados antes
+ * de que existieran los resúmenes, o si algo quedó mal). Cuesta 1 lectura por torneo, una sola vez.
+ * Si no caben todos en 1 MiB, se quedan los más recientes. Regresa { torneos, jugadores, bytes, omitidos }.
+ * Espejo de CanteraRepository.recalcularResumenes.
+ */
+export async function recalcularResumenes() {
+    const snap = await getDocs(torneosRef);
+    const torneos = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(t => t.configLiguilla?.campeon);
+    const entradas = torneos.map(t => [t.id, entradaSalon(t)]).sort((a, b) => (b[1].f || '').localeCompare(a[1].f || ''));
+    const salon = {};
+    let omitidos = 0;
+    for (const [id, e] of entradas) {
+        if (tamanoAprox({ ...salon, [id]: e }) > LIMITE_SALON_BYTES) { omitidos++; continue; }
+        salon[id] = e;
+    }
+    const historiales = {};
+    torneos.forEach(t => Object.entries(historialesDeTorneo(t)).forEach(([jid, h]) => { (historiales[jid] ??= {})[t.id] = h; }));
+
+    const escrituras = [
+        [resumenSalonRef, { torneos: salon, actualizado: new Date().toISOString() }],
+        ...Object.entries(historiales).map(([jid, h]) => [historialRef(jid), { torneos: h }]),
+    ];
+    for (let i = 0; i < escrituras.length; i += 450) {
+        const lote = writeBatch(db);
+        escrituras.slice(i, i + 450).forEach(([ref, datos]) => lote.set(ref, datos));
+        await lote.commit();
+    }
+    return { torneos: Object.keys(salon).length, jugadores: Object.keys(historiales).length, bytes: tamanoAprox(salon), omitidos };
 }
 
 export const SEMANAS_JORNADA = 8;

@@ -106,6 +106,24 @@ await caso('el resumen no acepta otros campos', () =>
   assertFails(setDoc(doc(db('rafa'), 'resumen/jugadores'), { jugadores: {}, otro: 1 }, { merge: true })));
 await caso('el árbitro no borra el resumen', () => assertFails(deleteDoc(doc(db('rafa'), 'resumen/jugadores'))));
 await caso('otros documentos de resumen quedan cerrados', () => assertFails(setDoc(doc(db('ana'), 'resumen/otro'), { a: 1 })));
+
+console.log('Resúmenes de torneos cerrados (salón e historial de jugadores)');
+await caso('el admin guarda un torneo en el salón', () =>
+  assertSucceeds(setDoc(doc(db('ana'), 'resumen/salon'), { torneos: { t1: { n: 'Liga', camp: 'Tigres' } }, actualizado: '2026-12-12' }, { merge: true })));
+await caso('el árbitro no escribe el salón', () =>
+  assertFails(setDoc(doc(db('rafa'), 'resumen/salon'), { torneos: {} }, { merge: true })));
+await caso('el salón no acepta otros campos', () =>
+  assertFails(setDoc(doc(db('ana'), 'resumen/salon'), { torneos: {}, otro: 1 }, { merge: true })));
+await caso('sin sesión se lee el salón', () => assertSucceeds(getDoc(doc(db(null), 'resumen/salon'))));
+await caso('el admin guarda el historial de un jugador', () =>
+  assertSucceeds(setDoc(doc(db('ana'), 'historial_jugadores/j3'), { torneos: { t1: { n: 'Liga', eq: 'Tigres', p: [] } } }, { merge: true })));
+await caso('el árbitro no escribe historiales', () =>
+  assertFails(setDoc(doc(db('rafa'), 'historial_jugadores/j3'), { torneos: {} }, { merge: true })));
+await caso('sin sesión no se escribe un historial', () =>
+  assertFails(setDoc(doc(db(null), 'historial_jugadores/j9'), { torneos: {} })));
+await caso('el historial no acepta otros campos', () =>
+  assertFails(setDoc(doc(db('ana'), 'historial_jugadores/j3'), { torneos: {}, x: 1 }, { merge: true })));
+await caso('sin sesión se lee un historial', () => assertSucceeds(getDoc(doc(db(null), 'historial_jugadores/j3'))));
 await caso('el árbitro publica el marcador en vivo', () => assertSucceeds(setDoc(doc(db('rafa'), 'en_vivo/f7'), { status: 'live' })));
 await caso('el admin edita torneos', () => assertSucceeds(updateDoc(doc(db('ana'), 'torneos/t1'), { nombre: 'Nuevo nombre' })));
 await caso('un usuario sin perfil no escribe', () => assertFails(setDoc(doc(db('zoe'), 'en_vivo/partido'), { status: 'live' })));

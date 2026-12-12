@@ -25,7 +25,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Cake
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.EmojiEvents
@@ -75,6 +77,8 @@ import com.blacklabs.cantera.admin.ui.components.ControlSegmentado
 import com.blacklabs.cantera.admin.ui.components.EmptyState
 import com.blacklabs.cantera.admin.ui.components.LoadingBox
 import com.blacklabs.cantera.admin.ui.components.MaxWidth
+import com.blacklabs.cantera.admin.ui.components.PestanasPildora
+import com.blacklabs.cantera.admin.ui.components.SeparadorBarra
 import com.blacklabs.cantera.admin.ui.theme.Amber400
 import com.blacklabs.cantera.admin.ui.theme.Amber500
 import com.blacklabs.cantera.admin.ui.theme.Emerald500
@@ -82,6 +86,13 @@ import com.blacklabs.cantera.admin.ui.theme.Neutral300
 import com.blacklabs.cantera.admin.ui.theme.Neutral900
 import com.blacklabs.cantera.admin.ui.theme.Rojo600
 import com.blacklabs.cantera.admin.ui.theme.TeamNameStyle
+
+/** Pestañas de Jugadores (mismas que el panel: marco.js · jugadores; las revisa scripts/paridad.test.mjs). */
+enum class PestanaJugadores(val label: String, val icon: ImageVector) {
+    Lista("Lista", Icons.Default.Groups),
+    Edades("Por edad", Icons.Default.Cake),
+    Duplicados("Posibles duplicados", Icons.Default.ContentCopy),
+}
 
 /** Cómo se ordena la lista de jugadores. */
 private enum class OrdenJugadores(val etiqueta: String, val valor: ((Jugador) -> Int)?) {
@@ -96,7 +107,7 @@ private fun List<Jugador>.ordenados(orden: OrdenJugadores): List<Jugador> {
     return sortedWith(compareByDescending<Jugador>(valor).thenBy { it.busqueda })
 }
 
-/** Base de jugadores con sus estadísticas acumuladas. Tocar un jugador lo edita. */
+/** Base de jugadores con sus estadísticas acumuladas (Lista), resumen por edad y posibles duplicados. Tocar un jugador lo edita. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun JugadoresScreen(onLogout: () -> Unit, usuario: Usuario? = null, vm: JugadoresViewModel = viewModel()) {
@@ -105,6 +116,7 @@ fun JugadoresScreen(onLogout: () -> Unit, usuario: Usuario? = null, vm: Jugadore
     var texto by rememberSaveable { mutableStateOf("") }
     var orden by rememberSaveable { mutableStateOf(OrdenJugadores.Nombre) }
     var crear by remember { mutableStateOf(false) }
+    var pestana by rememberSaveable { mutableStateOf(PestanaJugadores.Lista) }
     // Id del jugador que se está editando (sobrevive a la rotación)
     var editandoId by rememberSaveable { mutableStateOf<String?>(null) }
     val lista = remember(state.jugadores, texto, orden) { state.buscar(texto).ordenados(orden) }
@@ -114,10 +126,20 @@ fun JugadoresScreen(onLogout: () -> Unit, usuario: Usuario? = null, vm: Jugadore
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            BarraSuperior(titulo = "Jugadores") { AccountMenu(onLogout) }
+            Column {
+                BarraSuperior(titulo = "Jugadores") { AccountMenu(onLogout) }
+                PestanasPildora(
+                    opciones = PestanaJugadores.entries,
+                    seleccionada = pestana,
+                    onSelect = { pestana = it },
+                    etiqueta = { it.label },
+                    icono = { it.icon },
+                )
+                SeparadorBarra()
+            }
         },
         floatingActionButton = {
-            BotonFlotante(
+            if (pestana == PestanaJugadores.Lista) BotonFlotante(
                 onClick = { crear = true },
                 icon = { Icon(Icons.Default.PersonAdd, null) },
                 text = { Text("Nuevo") },
@@ -127,6 +149,8 @@ fun JugadoresScreen(onLogout: () -> Unit, usuario: Usuario? = null, vm: Jugadore
         MaxWidth(max = 1100.dp, modifier = Modifier.padding(padding)) {
             when {
                 state.cargando -> LoadingBox(message = "Cargando jugadores…")
+                pestana == PestanaJugadores.Edades -> JugadoresEdades(state.jugadores, Modifier.fillMaxSize())
+                pestana == PestanaJugadores.Duplicados -> JugadoresDuplicados(state.jugadores, onEditar = { editandoId = it.id }, Modifier.fillMaxSize())
                 else -> LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = 330.dp),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),

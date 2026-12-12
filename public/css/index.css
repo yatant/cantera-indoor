@@ -40,6 +40,8 @@ main.wrap { padding-bottom: 110px; }
 .page-head p { margin: 6px 0 0; color: var(--text-2); }
 
 .search { position: relative; flex: 1 1 280px; max-width: 380px; }
+/* Dentro de una hoja (columna flexible) el 280px sería alto: la lupa quedaba a media caja */
+.sheet-body .search { flex: none; }
 .search input { width: 100%; height: 46px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); padding: 0 40px 0 42px; outline: none; transition: border-color .2s, box-shadow .2s; }
 .search input:focus { border-color: var(--primary); box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 18%, transparent); }
 .search > i { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: var(--text-3); }
@@ -1445,3 +1447,22 @@ button.voto-fila:disabled { opacity: .6; }
 .frescura i { color: var(--win); font-size: 11px; }
 .frescura.guardado i { color: var(--gold); }
 @media (prefers-reduced-motion: reduce) { .frescura .fa-spin { animation: none; } }
+
+/* ---------- Portada a todo lo ancho, desde el header y detrás de las pestañas de cancha ---------- */
+body { overflow-x: clip; }
+.canchas { z-index: 2; }
+.hero.ancha {
+  /* Sale del contenedor hasta las orillas de la pantalla; el texto sigue alineado con el contenido */
+  /* Sube detrás de las pestañas de cancha (16px de margen + 48px de alto) hasta debajo del header */
+  margin: -64px calc(50% - 50vw) 0;
+  padding: 92px max(16px, calc(50vw - 534px)) 30px;
+  border-radius: 0;
+  border: 0;
+  box-shadow: none;
+}
+@media (max-width: 520px) { .hero.ancha { padding: 84px 16px 22px; border-radius: 0; } }
+/* Sobre la portada, las pestañas de cancha son de vidrio */
+main:has(> .hero.ancha) .canchas { background: rgba(255, 255, 255, .1); border-color: rgba(255, 255, 255, .16); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+main:has(> .hero.ancha) .canchas button:not(.on) { color: rgba(255, 255, 255, .82); }
+main:has(> .hero.ancha) .canchas button:not(.on):hover { color: #fff; background: rgba(255, 255, 255, .08); }
+.hero.ancha + .frescura { margin-top: 10px; }

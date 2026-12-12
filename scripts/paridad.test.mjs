@@ -3,7 +3,7 @@
 // esta prueba falla hasta que exista también en el otro (ver BEST_PRACTICES.md → «Paridad app ↔ panel web»).
 //
 // Lee el código como texto: AdminApp.kt (enum Seccion), TiendaScreen.kt (PestanaTienda),
-// CobrosScreen.kt (PestanaCobros) y marco.js (SECCIONES y LISTAS).
+// CobrosScreen.kt (PestanaCobros), JugadoresScreen.kt (PestanaJugadores) y marco.js (SECCIONES y LISTAS).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
@@ -65,6 +65,7 @@ test('cada sección la ven los mismos roles en la app y en la web', () => {
 for (const [seccion, archivo, enumNombre] of [
     ['tienda', 'tienda/TiendaScreen.kt', 'PestanaTienda'],
     ['cobros', 'cobros/CobrosScreen.kt', 'PestanaCobros'],
+    ['jugadores', 'jugadores/JugadoresScreen.kt', 'PestanaJugadores'],
 ]) {
     test(`las pestañas de ${seccion} son las mismas en la app y en la web`, () => {
         const app = enumKotlin(leer(UI + archivo), enumNombre).map(p => p.etiqueta);

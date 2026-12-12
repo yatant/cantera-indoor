@@ -222,35 +222,8 @@
       </button>
     </nav>
 
-    <!-- ===== Cuándo llegaron los datos (o «Cargando…» si se ve la copia guardada) ===== -->
-    <p v-if="enLinea && (seccion === 'partidos' || seccion === 'torneos') && (actualizadoTexto || desdeCache)" class="frescura" :class="{ guardado: desdeCache }" role="status">
-      <i class="fa-solid" :class="desdeCache ? 'fa-rotate fa-spin' : 'fa-circle-check'" aria-hidden="true"></i>
-      {{ desdeCache ? 'Mostrando lo último guardado · actualizando…' : actualizadoTexto }}
-    </p>
-
-    <!-- ===== Partido en vivo ===== -->
-    <button v-if="vivoActivo" class="live-banner" :class="{ gol: golFlash }" @click="abrirVivo" :aria-label="'En vivo: ' + vivoActivo.local?.nombre + ' ' + (vivoActivo.local?.goles || 0) + ' a ' + (vivoActivo.visitor?.goles || 0) + ' ' + vivoActivo.visitor?.nombre + '. Ver jugadas'">
-      <div class="lb-top">
-        <span class="badge-live"><span class="live-dot"></span> En vivo</span>
-        <span class="truncate">{{ vivoActivo.torneo }}</span>
-        <span class="lb-ver">Ver jugadas <i class="fa-solid fa-chevron-right"></i></span>
-      </div>
-      <div class="lb-team">
-        <span class="escudo" :style="{ '--eq': colorEquipo(vivoActivo.local?.nombre) }">{{ iniciales(vivoActivo.local?.nombre) }}</span>
-        <span class="team truncate">{{ vivoActivo.local?.nombre }}</span>
-      </div>
-      <div class="lb-score"><span :key="'l' + (vivoActivo.local?.goles || 0)" class="lb-n">{{ vivoActivo.local?.goles || 0 }}</span><span class="sep">–</span><span :key="'v' + (vivoActivo.visitor?.goles || 0)" class="lb-n">{{ vivoActivo.visitor?.goles || 0 }}</span></div>
-      <div class="lb-team right">
-        <span class="team truncate">{{ vivoActivo.visitor?.nombre }}</span>
-        <span class="escudo" :style="{ '--eq': colorEquipo(vivoActivo.visitor?.nombre) }">{{ iniciales(vivoActivo.visitor?.nombre) }}</span>
-      </div>
-      <span v-if="golFlash" class="lb-gol" aria-hidden="true">¡GOL!</span>
-    </button>
-
-    <!-- =========================== PARTIDOS =========================== -->
-    <section v-if="seccion === 'partidos'">
-      <!-- Portada: siguiente partido con cuenta regresiva -->
-      <div v-if="esEstaSemana && !busqueda" class="hero">
+      <!-- Portada: siguiente partido con cuenta regresiva. A todo lo ancho, desde el header y detrás de las pestañas de cancha -->
+      <div v-if="seccion === 'partidos' && esEstaSemana && !busqueda" class="hero ancha">
         <svg class="hero-cancha" viewBox="0 0 600 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
           <rect x="20" y="20" width="560" height="260" rx="14"/><line x1="300" y1="20" x2="300" y2="280"/><circle cx="300" cy="150" r="52"/>
           <rect x="20" y="85" width="70" height="130"/><rect x="510" y="85" width="70" height="130"/><circle cx="300" cy="150" r="4" class="punto"/>
@@ -279,6 +252,33 @@
         </div>
       </div>
 
+    <!-- ===== Cuándo llegaron los datos (o «Cargando…» si se ve la copia guardada) ===== -->
+    <p v-if="enLinea && (seccion === 'partidos' || seccion === 'torneos') && (actualizadoTexto || desdeCache)" class="frescura" :class="{ guardado: desdeCache }" role="status">
+      <i class="fa-solid" :class="desdeCache ? 'fa-rotate fa-spin' : 'fa-circle-check'" aria-hidden="true"></i>
+      {{ desdeCache ? 'Mostrando lo último guardado · actualizando…' : actualizadoTexto }}
+    </p>
+
+    <!-- ===== Partido en vivo ===== -->
+    <button v-if="vivoActivo" class="live-banner" :class="{ gol: golFlash }" @click="abrirVivo" :aria-label="'En vivo: ' + vivoActivo.local?.nombre + ' ' + (vivoActivo.local?.goles || 0) + ' a ' + (vivoActivo.visitor?.goles || 0) + ' ' + vivoActivo.visitor?.nombre + '. Ver jugadas'">
+      <div class="lb-top">
+        <span class="badge-live"><span class="live-dot"></span> En vivo</span>
+        <span class="truncate">{{ vivoActivo.torneo }}</span>
+        <span class="lb-ver">Ver jugadas <i class="fa-solid fa-chevron-right"></i></span>
+      </div>
+      <div class="lb-team">
+        <span class="escudo" :style="{ '--eq': colorEquipo(vivoActivo.local?.nombre) }">{{ iniciales(vivoActivo.local?.nombre) }}</span>
+        <span class="team truncate">{{ vivoActivo.local?.nombre }}</span>
+      </div>
+      <div class="lb-score"><span :key="'l' + (vivoActivo.local?.goles || 0)" class="lb-n">{{ vivoActivo.local?.goles || 0 }}</span><span class="sep">–</span><span :key="'v' + (vivoActivo.visitor?.goles || 0)" class="lb-n">{{ vivoActivo.visitor?.goles || 0 }}</span></div>
+      <div class="lb-team right">
+        <span class="team truncate">{{ vivoActivo.visitor?.nombre }}</span>
+        <span class="escudo" :style="{ '--eq': colorEquipo(vivoActivo.visitor?.nombre) }">{{ iniciales(vivoActivo.visitor?.nombre) }}</span>
+      </div>
+      <span v-if="golFlash" class="lb-gol" aria-hidden="true">¡GOL!</span>
+    </button>
+
+    <!-- =========================== PARTIDOS =========================== -->
+    <section v-if="seccion === 'partidos'">
       <!-- MVP de la afición: partidos recién terminados con la votación abierta -->
       <button v-for="p in votacionesPendientes" :key="'voto-' + p.key" class="voto-cta" @click="abrirPartido(p)">
         <svg class="ilu" aria-hidden="true"><use href="#ilu-estrella"/></svg>
@@ -679,7 +679,7 @@
         </div>
       </div>
 
-      <div v-if="cargandoTorneos || !inactivosListos" class="leaders" role="status" aria-label="Cargando campeones…">
+      <div v-if="cargandoTorneos || !salonResumen" class="leaders" role="status" aria-label="Cargando campeones…">
         <div v-for="n in 3" :key="n" class="card esq-card"><div class="esq esq-linea corta"></div><div v-for="k in 3" :key="k" class="esq esq-fila"></div></div>
       </div>
       <template v-else-if="salon">

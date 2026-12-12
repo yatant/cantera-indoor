@@ -67,7 +67,15 @@ export const SECCIONES = [
         ],
     },
     { id: 'escuela', nombre: 'Escuela', icono: 'fa-school', roles: ['admin'], subs: [] },
-    { id: 'jugadores', nombre: 'Jugadores', icono: 'fa-users', roles: ['admin'], subs: [] },
+    {
+        id: 'jugadores', nombre: 'Jugadores', icono: 'fa-users', roles: ['admin'], subs: [
+            { id: 'index', nombre: 'Lista', icono: 'fa-list' },
+            // Resumen por año de nacimiento y rango de edad (sale de resumen/jugadores, sin lecturas extra)
+            { id: 'edades', nombre: 'Por edad', icono: 'fa-cake-candles' },
+            // Parejas de jugadores que pueden ser la misma persona
+            { id: 'duplicados', nombre: 'Posibles duplicados', icono: 'fa-clone' },
+        ],
+    },
     {
         id: 'cuenta', nombre: 'Cuenta', icono: 'fa-circle-user', roles: ['admin', 'arbitro', 'cajero'], subs: [
             { id: 'index', nombre: 'Mi cuenta', icono: 'fa-circle-user', roles: ['admin', 'arbitro', 'cajero'] },
@@ -82,7 +90,7 @@ export const SECCIONES = [
 /** Páginas que ya existen en la web. Las demás no salen en la navegación. */
 const LISTAS = new Set([
     'torneos', 'jornada', 'partidos/index', 'partidos/marcador', 'cobros/equipos', 'cobros/rentas', 'cobros/padel', 'cobros/ocupacion', 'cobros/historial',
-    'escuela', 'jugadores', 'cuenta/index', 'cuenta/usuarios', 'cuenta/bitacora', 'cuenta/patrocinadores',
+    'escuela', 'jugadores/index', 'jugadores/edades', 'jugadores/duplicados', 'cuenta/index', 'cuenta/usuarios', 'cuenta/bitacora', 'cuenta/patrocinadores',
     'tienda/caja', 'tienda/tablero', 'tienda/estadisticas', 'tienda/ventas', 'tienda/cortes', 'tienda/gastos', 'tienda/resultados', 'tienda/catalogo', 'tienda/inventario', 'tienda/compras', 'tienda/proveedores', 'tienda/puntos',
 ]);
 

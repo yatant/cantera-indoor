@@ -12,6 +12,7 @@ import com.blacklabs.cantera.admin.domain.MezclarEquipos
 import com.blacklabs.cantera.admin.domain.RenombrarEquipos
 import com.blacklabs.cantera.admin.domain.RenombrarJugador
 import com.blacklabs.cantera.admin.domain.TamanoTorneo
+import com.blacklabs.cantera.admin.domain.ResumenesTorneo
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.FieldPath
 import com.google.firebase.firestore.FieldValue
@@ -39,6 +40,9 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
 
     /** Un solo documento con lo que la web muestra de todos los jugadores (ver [Jugador.resumenWeb]). */
     private val resumenJugadoresRef get() = db.collection("resumen").document("jugadores")
+    // Resúmenes de torneos cerrados para la web pública (ver domain/ResumenesTorneo)
+    private val resumenSalonRef get() = db.collection("resumen").document("salon")
+    private fun historialRef(jugadorId: String) = db.collection("historial_jugadores").document(jugadorId)
     private fun jornadaRef(semanaId: String, cancha: Cancha) =
         db.collection("jornadas_semanales").document(cancha.jornadaId(semanaId))
 
@@ -269,20 +273,70 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
     class LiguillaYaCerrada(campeon: String) :
         RuntimeException("La liguilla ya estaba cerrada (campeón: $campeon); no se volvió a guardar")
 
+    /** Tamaño de resumen/salon tras cerrar un torneo; [cabe] = false si el torneo ya no entró. */
+    data class TamanoSalon(val bytes: Int, val cabe: Boolean)
+
     /**
      * Cierra la final y suma torneos, campeonatos y títulos de goleo a los jugadores en una transacción.
      * Si el torneo ya tiene campeón, lanza [LiguillaYaCerrada] sin escribir nada, para no sumar dos veces.
+     * En la misma transacción guarda el torneo en resumen/salon y en historial_jugadores/{id} de cada jugador
+     * vinculado, para que la web no lea torneos archivados. Espejo de liga.js · cerrarLiguilla.
      */
-    suspend fun cerrarLiguilla(id: String, config: ConfigLiguilla, stats: Map<String, SumaStats>) {
+    suspend fun cerrarLiguilla(id: String, config: ConfigLiguilla, stats: Map<String, SumaStats>): TamanoSalon {
         val torneoDoc = torneosRef.document(id)
-        db.runTransaction { tx ->
+        return db.runTransaction { tx ->
             val snap = tx.get(torneoDoc)
             if (!snap.exists()) error("No se encontró el torneo")
-            torneoFrom(snap.id, snap.data.orEmpty()).configLiguilla?.campeon?.let { throw LiguillaYaCerrada(it) }
+            val torneo = torneoFrom(snap.id, snap.data.orEmpty())
+            torneo.configLiguilla?.campeon?.let { throw LiguillaYaCerrada(it) }
+            val salon = tx.get(resumenSalonRef)
 
             tx.update(torneoDoc, "configLiguilla", config.toMap())
             sumarStats(tx, stats)
+            @Suppress("UNCHECKED_CAST")
+            escribirResumenes(tx, torneo.copy(configLiguilla = config), (salon.get("torneos") as? Map<String, Any?>).orEmpty())
         }.await()
+    }
+
+    /** Escribe la entrada del salón (si cabe) y el historial de cada jugador de un torneo con campeón. */
+    private fun escribirResumenes(tx: Transaction, t: Torneo, salonActual: Map<String, Any?>): TamanoSalon {
+        val entrada = ResumenesTorneo.entradaSalon(t) ?: return TamanoSalon(ResumenesTorneo.tamanoAprox(salonActual), true)
+        val bytes = ResumenesTorneo.tamanoAprox(salonActual + (t.id to entrada))
+        val cabe = bytes <= ResumenesTorneo.LIMITE_SALON_BYTES
+        if (cabe) tx.set(resumenSalonRef, mapOf("torneos" to mapOf(t.id to entrada), "actualizado" to Instant.now().toString()), SetOptions.merge())
+        ResumenesTorneo.historiales(t).forEach { (jugadorId, h) ->
+            tx.set(historialRef(jugadorId), mapOf("torneos" to mapOf(t.id to h)), SetOptions.merge())
+        }
+        return TamanoSalon(bytes, cabe)
+    }
+
+    data class Recalculo(val torneos: Int, val jugadores: Int, val bytes: Int, val omitidos: Int)
+
+    /**
+     * Rehace resumen/salon e historial_jugadores desde los torneos con campeón. Cuesta 1 lectura por torneo,
+     * una sola vez. Si no caben todos en 1 MiB, se quedan los más recientes. Espejo de liga.js · recalcularResumenes.
+     */
+    suspend fun recalcularResumenes(): Recalculo {
+        val snap = torneosRef.get().await()
+        MedidorLecturas.contarGet("liga", snap.metadata.isFromCache, snap.size())
+        val torneos = snap.documents.map { torneoFrom(it.id, it.data.orEmpty()) }.filter { it.configLiguilla?.campeon != null }
+        val entradas = torneos.mapNotNull { t -> ResumenesTorneo.entradaSalon(t)?.let { t.id to it } }
+            .sortedByDescending { (it.second["f"] as? String).orEmpty() }
+        val salon = linkedMapOf<String, Any?>()
+        var omitidos = 0
+        for ((id, e) in entradas) {
+            if (ResumenesTorneo.tamanoAprox(salon + (id to e)) > ResumenesTorneo.LIMITE_SALON_BYTES) { omitidos++; continue }
+            salon[id] = e
+        }
+        val historiales = linkedMapOf<String, MutableMap<String, Any?>>()
+        torneos.forEach { t -> ResumenesTorneo.historiales(t).forEach { (jid, h) -> historiales.getOrPut(jid) { linkedMapOf() }[t.id] = h } }
+
+        val escrituras = listOf(resumenSalonRef to mapOf("torneos" to salon, "actualizado" to Instant.now().toString())) +
+            historiales.map { (jid, h) -> historialRef(jid) to mapOf("torneos" to h) }
+        escrituras.chunked(450).forEach { lote ->
+            db.runBatch { b -> lote.forEach { (ref, datos) -> b.set(ref, datos) } }.await()
+        }
+        return Recalculo(salon.size, historiales.size, ResumenesTorneo.tamanoAprox(salon), omitidos)
     }
 
     // ---------- Jugadores ----------

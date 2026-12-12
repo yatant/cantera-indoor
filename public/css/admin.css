@@ -1285,3 +1285,17 @@ button.enlace { background: none; border: 0; padding: 0; font: inherit; color: v
 .boton-tema.en-tarjeta { position: absolute; top: 14px; right: 14px; z-index: 2; }
 .boton-tema i { transition: transform .35s var(--curva-rebote, ease); }
 .boton-tema:active i { transform: rotate(-30deg); }
+
+/* Jugadores · Por edad y Posibles duplicados */
+.barra-edad { height: 4px; margin-top: 6px; border-radius: 99px; background: var(--primary); opacity: .55; min-width: 4px; }
+.duplicados { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 10px; }
+.duplicado { display: grid; gap: 10px; padding: 14px; }
+.duplicado-cabeza { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
+.duplicado-par { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.duplicado-jugador { display: grid; gap: 4px; padding: 10px; border-radius: 12px; background: var(--surface-2); text-align: left; color: var(--text); min-width: 0; font-size: 13px; }
+.duplicado-jugador:hover { background: color-mix(in srgb, var(--primary) 10%, var(--surface-2)); }
+.fuerza { font-size: 12px; font-weight: 800; padding: 3px 9px; border-radius: 999px; }
+.fuerza.muy { background: color-mix(in srgb, var(--live) 16%, transparent); color: var(--live); }
+.fuerza.probable { background: var(--gold-soft); color: var(--gold); }
+.fuerza.revisar { background: var(--surface-2); color: var(--text-2); }
+@media (max-width: 520px) { .duplicado-par { grid-template-columns: 1fr; } }

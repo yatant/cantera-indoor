@@ -88,6 +88,24 @@ service cloud.firestore {
       allow delete: if esAdmin();
     }
 
+    // Resúmenes de torneos cerrados para la web pública, que así no descarga torneos archivados
+    // (public-index/resumenes-torneo.js ↔ ResumenesTorneo.kt). Los escribe el admin al cerrar la final
+    // o con «Recalcular resúmenes».
+    match /resumen/salon {
+      allow read: if true;
+      allow create, update: if esAdmin()
+        && request.resource.data.keys().hasOnly(['torneos', 'actualizado'])
+        && request.resource.data.torneos is map;
+      allow delete: if esAdmin();
+    }
+    match /historial_jugadores/{jugadorId} {
+      allow read: if true;
+      allow create, update: if esAdmin()
+        && request.resource.data.keys().hasOnly(['torneos'])
+        && request.resource.data.torneos is map;
+      allow delete: if esAdmin();
+    }
+
     // Marcador en vivo de versiones anteriores de la app. El marcador ahora vive en Realtime Database
     // (database.rules.json); esto queda solo mientras haya teléfonos con la app vieja. Se puede cerrar después.
     match /en_vivo/{docId} {
