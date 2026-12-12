@@ -1521,3 +1521,10 @@ main:has(> .hero.ancha) .canchas button:not(.on):hover { color: #fff; background
 
 /* ---- Barra inferior: la sección elegida con su palabra en negritas y áreas de 48 px ---- */
 @media (max-width: 760px) { .bottom-nav button, .bottom-nav a { min-height: 48px; } }
+
+/* ---- Tabla en teléfono: la racha con letra (no solo color) y solo los últimos 3 para que quepa sin desplazamiento ---- */
+@media (max-width: 640px) {
+  .standings .form span { width: 16px; height: 16px; border-radius: 5px; font-size: 9px; }
+  .standings .form span:nth-last-child(n+4) { display: none; }
+}
+.fase-tabla { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); margin-left: 8px; vertical-align: middle; }
