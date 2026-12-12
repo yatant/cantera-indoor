@@ -26,6 +26,8 @@
 /* 9. Navegador de periodo: el título en cápsula y flechas redondas */
 .nav-per .titulo, .nav-per > div > p { padding: 4px 12px; border-radius: 999px; background: var(--surface-2); }
 .nav-per .btn.sm { border-radius: 50%; width: 34px; padding: 0; justify-content: center; }
+/* Un botón con texto (p. ej. «Este mes») no se aplasta en círculo */
+.nav-per .btn.sm:not([aria-label]):not(:has(> i:only-child)) { width: auto; border-radius: 999px; padding: 0 12px; white-space: nowrap; }
 /* 10. Aviso del turno (no se puede cobrar sin turno) con franja ámbar e icono */
 .aviso-turno { border-left: 4px solid var(--gold); background: color-mix(in srgb, var(--gold) 8%, var(--surface)); }
 /* 11. Mensajes de error dentro de un cuadro con icono */

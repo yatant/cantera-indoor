@@ -211,7 +211,7 @@ fun EscuelaScreen(
 
     pagar?.let { (a, m) ->
         PagoDialog(
-            alumno = a, mes = m, cuotaCent = state.config.cuotaCent, guardando = state.op.guardando, error = state.op.error,
+            alumno = a, mes = m, cuotaCent = state.config.cuotaCent, guardando = state.op.guardando, error = state.op.error, campo = state.op.campo,
             onGuardar = { monto, metodo, nota -> vm.registrarPago(a, m, monto, metodo, nota) { pagar = null } },
             onDismiss = { pagar = null },
         )
@@ -219,7 +219,7 @@ fun EscuelaScreen(
 
     editar?.let { a ->
         AlumnoDialog(
-            alumno = a, guardando = state.op.guardando, error = state.op.error,
+            alumno = a, guardando = state.op.guardando, error = state.op.error, campo = state.op.campo,
             onGuardar = { vm.guardarAlumno(it) { editar = null } },
             onDismiss = { editar = null },
         )
@@ -227,7 +227,7 @@ fun EscuelaScreen(
 
     if (config) {
         ConfigDialog(
-            cuotaCent = state.config.cuotaCent, diaLimite = state.config.diaLimite, guardando = state.op.guardando, error = state.op.error,
+            cuotaCent = state.config.cuotaCent, diaLimite = state.config.diaLimite, guardando = state.op.guardando, error = state.op.error, campo = state.op.campo,
             onGuardar = { c, d -> vm.guardarConfig(c, d) { config = false } },
             onDismiss = { config = false },
         )

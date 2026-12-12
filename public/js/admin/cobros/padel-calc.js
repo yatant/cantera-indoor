@@ -91,6 +91,13 @@ export function errorApartadoPadel({ nombre, telefono }) {
     return null;
 }
 
+/** Campo al que va el error de [errorApartadoPadel]: 'nombre', 'telefono' o null. Espejo: Padel.campoApartado. */
+export function campoApartadoPadel({ nombre, telefono }) {
+    if (!String(nombre || '').trim()) return 'nombre';
+    const n = limpiarTelefono(telefono).length;
+    return n < 10 || n > 13 ? 'telefono' : null;
+}
+
 /** Apartados del documento del mes, ordenados por fecha, hora y cancha. */
 export function apartadosPadelDe(datos) {
     const orden = (c) => CANCHAS_PADEL.findIndex(x => x.id === c);

@@ -1,4 +1,5 @@
 // Escuela (admin/escuela): alumnos de la escuelita y pagos de la inscripción mensual. Solo admin.
+import { validarAlumno, validarPago, validarCuota } from './validar.js';
 import { confirmar } from '../comun/dialogo.js';
 import { ultimoMetodo, guardarMetodo } from '../comun/gestos.js';
 import { enlaceWhatsApp } from '../../public-index/contacto.js';
@@ -71,13 +72,14 @@ crearPagina({
         });
         async function guardarAlumnoDlg() {
             const d = s.alumno, n = Number(d.anio);
-            d.error = !d.nombre.trim() ? 'Escribe el nombre.' : !Number.isInteger(n) || n < anio - 25 || n > anio ? 'Escribe un año de nacimiento válido (por ejemplo 2016).' : '';
-            if (d.error) return;
+            const mal = validarAlumno(d.nombre, n, anio);
+            d.error = mal?.error || ''; d.campo = mal?.campo || '';
+            if (mal) return;
             d.enviando = true;
             try {
                 await guardarAlumno({ id: d.id, nombre: d.nombre, anioNacimiento: n, mesAlta: d.mesAlta, tutor: d.tutor, telefono: d.telefono, activo: d.activo });
                 avisar(d.id ? 'Cambios guardados' : `${d.nombre.trim()} inscrito`); s.alumno = null;
-            } catch (e) { d.error = msj(e); d.enviando = false; }
+            } catch (e) { d.error = msj(e); d.campo = ''; d.enviando = false; }
         }
 
         // ----- Pagos -----
@@ -86,13 +88,14 @@ crearPagina({
         const abrirPago = (a, mes) => (s.pago = { a, mes, monto: s.config.cuotaCent ? centavosATexto(s.config.cuotaCent) : '', metodo: ultimoMetodo(), nota: '', error: '', enviando: false });
         async function guardarPago() {
             const d = s.pago, montoCent = parseCentavos(d.monto);
-            if (!montoCent) { d.error = 'Escribe el monto pagado.'; return; }
+            const mal = validarPago(montoCent);
+            if (mal) { d.error = mal.error; d.campo = mal.campo; return; }
             d.enviando = true;
             try {
                 await registrarPago(d.mes, d.a.id, { montoCent, metodo: d.metodo, fecha: isoDia(new Date()), nota: d.nota.trim(), registradoPor: usuario().nombre });
                 guardarMetodo(d.metodo);
                 avisar(`Pago de ${d.a.nombre} registrado (${nombreMes(d.mes)})`); s.pago = null;
-            } catch (e) { d.error = msj(e); d.enviando = false; }
+            } catch (e) { d.error = msj(e); d.campo = ''; d.enviando = false; }
         }
         async function quitar(sit) {
             if (!await confirmar('Queda en la bitácora.', { titulo: `¿Quitar el pago de ${sit.alumno.nombre} de ${nombreMes(s.mes)}?`, boton: 'Quitar', peligro: true })) return;
@@ -121,11 +124,12 @@ crearPagina({
         const abrirCuota = () => (s.cuota = { monto: centavosATexto(s.config.cuotaCent), dia: String(s.config.diaLimite), error: '', enviando: false });
         async function guardarCuota() {
             const d = s.cuota, c = parseCentavos(d.monto), dia = Number(d.dia);
-            d.error = c == null ? 'Escribe la cuota mensual.' : !Number.isInteger(dia) || dia < 1 || dia > 28 ? 'El día límite debe ser del 1 al 28.' : '';
-            if (d.error) return;
+            const mal = validarCuota(c, dia);
+            d.error = mal?.error || ''; d.campo = mal?.campo || '';
+            if (mal) return;
             d.enviando = true;
             try { await guardarConfig(c, dia); avisar('Cuota guardada'); s.cuota = null; }
-            catch (e) { d.error = msj(e); d.enviando = false; }
+            catch (e) { d.error = msj(e); d.campo = ''; d.enviando = false; }
         }
 
         return {

@@ -269,22 +269,28 @@ private fun ApartarPadelDialog(h: Hueco, state: PadelUiState, vm: PadelViewModel
     var telefono by rememberSaveable { mutableStateOf("") }
     var precio by rememberSaveable { mutableStateOf(textoMonto(state.config?.precioHoraCent ?: 0)) }
     val fin = Padel.textoHora((Padel.minutos(h.inicio) ?: 0) + Padel.DURACION_MIN)
+    val campo = state.op.campo
     AlertDialog(
         onDismissRequest = { if (!state.op.guardando) onDismiss() },
         title = { Text("Apartar pádel") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Cancha ${h.cancha.nombre} · ${fechaLarga(h.fecha)} · ${h.inicio}–$fin", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedTextField(nombre, { nombre = it.take(60) }, label = { Text("Nombre") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(
+                    nombre, { nombre = it.take(60) }, label = { Text("Nombre") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    isError = campo == "nombre", supportingText = if (campo == "nombre") { { Text(state.op.error.orEmpty()) } } else null,
+                )
                 OutlinedTextField(
                     telefono, { telefono = it.take(20) }, label = { Text("Teléfono") }, placeholder = { Text("10 dígitos") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), modifier = Modifier.fillMaxWidth(),
+                    isError = campo == "telefono", supportingText = if (campo == "telefono") { { Text(state.op.error.orEmpty()) } } else null,
                 )
                 OutlinedTextField(
                     precio, { precio = it }, label = { Text("Precio") }, prefix = { Text("$") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth(),
+                    isError = campo == "precio", supportingText = if (campo == "precio") { { Text(state.op.error.orEmpty()) } } else null,
                 )
-                state.op.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                if (campo == null) state.op.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
         confirmButton = {
