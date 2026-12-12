@@ -130,7 +130,7 @@ private fun pct(v: Double) = "${if (v >= 0) "+" else ""}${"%.0f".format(ES, v)}%
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TableroContenido(modifier: Modifier = Modifier, vm: TableroViewModel = viewModel()) {
+fun TableroContenido(modifier: Modifier = Modifier, vm: TableroViewModel = viewModel(), onIr: (PestanaTienda) -> Unit = {}) {
     val state by vm.state.collectAsStateWithLifecycle()
     val col = MaterialTheme.colorScheme
     val verde = col.primary
@@ -170,11 +170,13 @@ fun TableroContenido(modifier: Modifier = Modifier, vm: TableroViewModel = viewM
                                 "Ingresos del mes", dinero(t.ingresosCent),
                                 (t.variacionPct?.let { "${pct(it)} " }.orEmpty()) + "vs. $anterior al día ${t.diaCorte} (${dinero(t.anteriorMismoDiaCent)})",
                                 tarjeta, colorDetalle = t.variacionPct?.let { if (it >= 0) verde else col.error },
+                                onClick = { onIr(PestanaTienda.Resultados) },
                             )
                             Cifra(
                                 if (t.utilidadCent >= 0) "Utilidad" else "Pérdida", dinero(t.utilidadCent),
                                 (t.margenPct?.let { "Margen ${"%.1f".format(ES, it)}% · " }.orEmpty()) + "gastos ${dinero(t.gastosCent)}",
                                 tarjeta, colorValor = if (t.utilidadCent >= 0) verde else col.error,
+                                onClick = { onIr(PestanaTienda.Gastos) },
                             )
                             if (t.proyeccionCent != null) {
                                 Cifra("Proyección al cierre", dinero(t.proyeccionCent), "${dinero(t.promedioDiarioCent)} por día · $anterior cerró en ${dinero(t.anteriorCompletoCent)}", tarjeta)
@@ -186,6 +188,7 @@ fun TableroContenido(modifier: Modifier = Modifier, vm: TableroViewModel = viewM
                                     "Hoy", dinero(t.hoyCent),
                                     t.hoyPorFuente.joinToString(" · ") { "${it.etiqueta} ${dinero(it.cent)}" }.ifEmpty { "Aún no entra nada" },
                                     tarjeta,
+                                    onClick = { onIr(PestanaTienda.Ventas) },
                                 )
                             }
                         }
@@ -244,12 +247,23 @@ fun TableroContenido(modifier: Modifier = Modifier, vm: TableroViewModel = viewM
 }
 
 @Composable
-private fun Cifra(titulo: String, valor: String, detalle: String, modifier: Modifier, colorValor: Color? = null, colorDetalle: Color? = null) {
-    ElevatedCard(modifier) {
+private fun Cifra(titulo: String, valor: String, detalle: String, modifier: Modifier, colorValor: Color? = null, colorDetalle: Color? = null, onClick: (() -> Unit)? = null) {
+    // Las que tienen a dónde ir se pueden tocar (en el panel son enlaces)
+    if (onClick != null) ElevatedCard(onClick = onClick, modifier = modifier) { CifraContenido(titulo, valor, detalle, colorValor, colorDetalle) }
+    else ElevatedCard(modifier) { CifraContenido(titulo, valor, detalle, colorValor, colorDetalle) }
+}
+
+@Composable
+private fun CifraContenido(titulo: String, valor: String, detalle: String, colorValor: Color?, colorDetalle: Color?) {
+    run {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(titulo, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(valor, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Black), color = colorValor ?: MaterialTheme.colorScheme.onSurface)
-            Text(detalle, style = MaterialTheme.typography.bodySmall, color = colorDetalle ?: MaterialTheme.colorScheme.onSurfaceVariant)
+            // Subida o bajada sobre un fondo de su color (igual que .kpi .vs .up/.down del panel)
+            Text(
+                detalle, style = MaterialTheme.typography.bodySmall, color = colorDetalle ?: MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = if (colorDetalle != null) Modifier.background(colorDetalle.copy(alpha = 0.12f), RoundedCornerShape(8.dp)).padding(horizontal = 6.dp, vertical = 2.dp) else Modifier,
+            )
         }
     }
 }

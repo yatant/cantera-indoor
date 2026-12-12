@@ -1,6 +1,7 @@
 // Torneos (admin/torneos): lista de torneos de una cancha y editor (equipos y plantillas, horarios,
 // cobranza, liguilla). Igual que TorneosScreen/TorneoEditor de la app. Solo admin.
 import { confirmar } from '../comun/dialogo.js';
+import { nombresPegados, repetidos } from '../comun/interaccion.js';
 import { crearPagina, guardado, guardar } from '../comun/marco.js';
 import {
     escucharTorneosActivos, escucharJugadores, crearJugador, torneosInactivos, crearTorneo, actualizarTorneo, eliminarTorneo,
@@ -28,15 +29,18 @@ const draftDe = (t) => ({
     cuotas: { inscripcionCent: t.cuotas?.inscripcionCent || 0, arbitrajeCent: t.cuotas?.arbitrajeCent || 0 },
     limiteRefuerzos: /^\d{4}-\d{2}-\d{2}$/.test(t.limiteRefuerzos || '') ? t.limiteRefuerzos : null,
 });
-const separarNombres = (t) => [...new Set(t.split(/[\n,;]/).map(x => x.trim().toUpperCase()).filter(Boolean))];
+// Lista pegada: uno por renglón o separados por coma; quita números y viñetas ("1. Tigres", "- Pumas")
+const separarNombres = (t) => [...new Set(nombresPegados(t).map(x => x.toUpperCase()))];
+/** ¿[n] ya está en [nombres] sin importar acentos ni espacios? ("ATLÉTICO" = "ATLETICO"). Espejo de la app. */
+const yaExiste = (n, nombres) => repetidos([n], nombres).length > 0;
 
 crearPagina({
     seccion: 'torneos',
     setup({ msj, avisar, alEntrar, usuario, avisarAlSalir }) {
         const s = reactive({
-            cancha: guardado('torneos-cancha', CANCHAS[0].id), cargando: true, activos: [], inactivos: [], mostrarInactivos: false, cargandoInactivos: false,
+            cancha: guardado('panel-cancha', CANCHAS[0].id), cargando: true, activos: [], inactivos: [], mostrarInactivos: false, cargandoInactivos: false,
             jugadores: [], abierto: null, draft: null, original: null, guardando: false,
-            nuevoEquipo: '', dialogo: null, plantilla: null, forzar: null, confirmar: null, liguilla: null,
+            nuevoEquipo: '', arrastraEquipo: null, sobreEquipo: null, dialogo: null, plantilla: null, forzar: null, confirmar: null, liguilla: null,
             cuotaInsc: '', cuotaArb: '', activosTodos: [],
         });
 
@@ -50,7 +54,7 @@ crearPagina({
         const visibles = computed(() => (s.mostrarInactivos ? torneos.value : activos.value));
         const torneo = computed(() => (s.draft?.id ? torneos.value.find(t => t.id === s.draft.id) : null));
         const hayCambios = computed(() => s.draft && JSON.stringify(s.draft) !== JSON.stringify(s.original));
-        watch(() => s.cancha, (c) => { guardar('torneos-cancha', c); s.inactivos = []; if (s.mostrarInactivos) cargarInactivos(); });
+        watch(() => s.cancha, (c) => { guardar('panel-cancha', c); s.inactivos = []; if (s.mostrarInactivos) cargarInactivos(); });
 
         async function cargarInactivos() {
             s.cargandoInactivos = true;
@@ -84,7 +88,7 @@ crearPagina({
         // ----- Equipos -----
         function agregarEquipo() {
             const n = s.nuevoEquipo.trim().toUpperCase(); if (!n) return;
-            if (s.draft.equipos.some(e => e.nombre === n)) { avisar(`Ya existe un equipo llamado ${n}`, true); return; }
+            if (yaExiste(n, s.draft.equipos.map(e => e.nombre))) { avisar(`Ya existe un equipo llamado ${n}`, true); return; }
             s.draft.equipos.push({ nombre: n, jugadores: [] }); s.nuevoEquipo = '';
         }
         const abrirVarios = () => (s.dialogo = { tipo: 'varios', texto: '' });
@@ -92,12 +96,15 @@ crearPagina({
         function aceptarDialogo() {
             const d = s.dialogo;
             if (d.tipo === 'varios') {
-                const ex = new Set(s.draft.equipos.map(e => e.nombre)), nuevos = separarNombres(d.texto).filter(n => !ex.has(n));
+                const ex = s.draft.equipos.map(e => e.nombre), todos = separarNombres(d.texto);
+                const nuevos = [];
+                for (const n of todos) if (!yaExiste(n, [...ex, ...nuevos])) nuevos.push(n);
                 nuevos.forEach(n => s.draft.equipos.push({ nombre: n, jugadores: [] }));
-                avisar(nuevos.length ? `${nuevos.length} equipos agregados` : 'No había equipos nuevos');
+                const omitidos = todos.length - nuevos.length;
+                avisar((nuevos.length ? `${nuevos.length === 1 ? '1 equipo agregado' : nuevos.length + ' equipos agregados'}` : 'No había equipos nuevos') + (omitidos ? ` (${omitidos} ya estaban)` : ''));
             } else {
                 const n = d.texto.trim().toUpperCase(); if (!n) return;
-                if (s.draft.equipos.some((e, j) => j !== d.i && e.nombre === n)) { avisar(`Ya existe un equipo llamado ${n}`, true); return; }
+                if (yaExiste(n, s.draft.equipos.filter((e, j) => j !== d.i).map(e => e.nombre))) { avisar(`Ya existe un equipo llamado ${n}`, true); return; }
                 const actual = s.draft.equipos[d.i].nombre;
                 s.draft.renombres = registrarRenombre(s.draft.renombres, new Set(s.original.equipos.map(e => e.nombre)), actual, n);
                 s.draft.equipos[d.i].nombre = n;
@@ -110,6 +117,28 @@ crearPagina({
             if (s.draft?.equipos[i] !== e) return;  // la lista cambió mientras se preguntaba
             s.draft.equipos.splice(i, 1);
             s.draft.renombres = Object.fromEntries(Object.entries(s.draft.renombres).filter(([, v]) => v !== e.nombre));
+        }
+        // Arrastrar un equipo a otro lugar (las flechas siguen sirviendo; la app usa las flechas)
+        function soltarEquipo(j) {
+            const i = s.arrastraEquipo; s.arrastraEquipo = s.sobreEquipo = null;
+            if (i == null || i === j || !s.draft.equipos[i]) return;
+            const [e] = s.draft.equipos.splice(i, 1); s.draft.equipos.splice(j, 0, e);
+        }
+        // Pasos para poder jugar (mismos que EncabezadoTorneo en la app)
+        const pasos = computed(() => {
+            const d = s.draft; if (!d) return [];
+            return [
+                { nombre: 'Nombre', id: 't-nombre', ok: !!d.nombre.trim() },
+                { nombre: 'Horarios', id: 't-horarios', ok: d.horarios.length > 0 },
+                { nombre: '2+ equipos', id: 't-equipos', ok: d.equipos.length >= 2 },
+                { nombre: 'Plantillas', id: 't-equipos', ok: d.equipos.length > 0 && d.equipos.every(e => e.jugadores.length > 0) },
+            ];
+        });
+        const pasosListos = computed(() => pasos.value.filter(p => p.ok).length);
+        function irASeccion(id) {
+            const el = document.getElementById(id); if (!el) return;
+            el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+            el.querySelector('input, button')?.focus({ preventScroll: true });
         }
         const moverEquipo = (i, d) => { const j = i + d; if (j < 0 || j >= s.draft.equipos.length) return; const [e] = s.draft.equipos.splice(i, 1); s.draft.equipos.splice(j, 0, e); };
 
@@ -251,7 +280,7 @@ crearPagina({
 
         return {
             s, CANCHAS, canchaDe, ESTADOS, DIAS, ESQUEMA, ATAJOS, slotKey, visibles, torneos, torneo, hayCambios, toggleInactivos, abrir, cerrar, descartar,
-            agregarEquipo, abrirVarios, abrirRenombrar, aceptarDialogo, quitarEquipo, moverEquipo,
+            agregarEquipo, soltarEquipo, pasos, pasosListos, irASeccion, abrirVarios, abrirRenombrar, aceptarDialogo, quitarEquipo, moverEquipo,
             abrirPlantilla, equipoPlantilla, resultados, intentar, forzar, crearYAgregar, quitarJugador,
             tieneHorario, toggleHorario, toggleDia, atajo, copiarDe, guardarDraft, eliminar,
             tabla, abrirLiguilla, confirmarIniciar, prepararAvance, prepararArchivo, ejecutarConfirmar, ganadorDelCruce, partidosDe, equiposEsperando,

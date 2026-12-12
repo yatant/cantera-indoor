@@ -1,5 +1,7 @@
 package com.blacklabs.cantera.admin.ui.jugadores
 
+import com.blacklabs.cantera.admin.ui.components.TextoResaltado
+import com.blacklabs.cantera.admin.ui.components.Avatar
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -168,11 +170,16 @@ fun JugadoresScreen(onLogout: () -> Unit, usuario: Usuario? = null, vm: Jugadore
                     }
                     if (lista.isEmpty()) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
-                            EmptyState(
-                                Icons.Default.Groups,
-                                if (texto.isBlank()) "Aún no hay jugadores" else "Sin coincidencias",
-                                subtitle = "Se agregan desde las plantillas de los equipos, el marcador o el botón Nuevo.",
-                            )
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                EmptyState(
+                                    Icons.Default.Groups,
+                                    if (texto.isBlank()) "Aún no hay jugadores" else "Sin coincidencias",
+                                    subtitle = if (texto.isBlank()) "Se agregan desde las plantillas de los equipos, el marcador o el botón Nuevo."
+                                    else "Revisa cómo se escribe, borra la búsqueda o créalo con el botón Nuevo.",
+                                )
+                                // Igual que el panel: «Limpiar búsqueda» cuando no hay resultados
+                                if (texto.isNotBlank()) androidx.compose.material3.OutlinedButton(onClick = { texto = "" }) { Text("Limpiar búsqueda") }
+                            }
                         }
                     }
                     itemsIndexed(lista, key = { _, j -> j.id }) { i, j -> Box(Modifier.animateItem()) {
@@ -181,6 +188,7 @@ fun JugadoresScreen(onLogout: () -> Unit, usuario: Usuario? = null, vm: Jugadore
                             // El lugar solo tiene sentido al ordenar por una estadística
                             lugar = if (orden.valor != null && orden.valor!!(j) > 0) i + 1 else null,
                             onEditar = { editandoId = j.id },
+                            busqueda = texto,
                         )
                     } }
                 }
@@ -263,21 +271,22 @@ private fun Lideres(jugadores: List<Jugador>, onElegir: (Jugador) -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun JugadorCard(j: Jugador, lugar: Int?, onEditar: () -> Unit) {
+private fun JugadorCard(j: Jugador, lugar: Int?, onEditar: () -> Unit, busqueda: String = "") {
     val colores = MaterialTheme.colorScheme
     ElevatedCard(onClick = onEditar, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box {
-                    Avatar(j.nombre, Modifier.size(48.dp))
+                    Avatar(j.nombre, tamano = 48.dp)
                     if (lugar != null) Lugar(lugar, Modifier.align(Alignment.TopStart).offset(x = (-6).dp, y = (-6).dp))
                 }
                 Column(Modifier.weight(1f)) {
-                    Text(
+                    // Lo que coincide con la búsqueda va resaltado (<resaltado> en el panel)
+                    TextoResaltado(
                         j.nombre,
+                        busqueda,
                         style = MaterialTheme.typography.titleMedium.merge(TeamNameStyle),
                         maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
                     )
                     val sub = listOfNotNull(
                         j.textoNacimiento().takeIf { it.isNotEmpty() },
@@ -305,20 +314,6 @@ private fun JugadorCard(j: Jugador, lugar: Int?, onEditar: () -> Unit) {
                     Stat("${j.faltas}", "Faltas")
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun Avatar(nombre: String, modifier: Modifier = Modifier) {
-    val iniciales = nombre.split(' ').filter { it.isNotBlank() }.take(2).joinToString("") { it.first().uppercase() }
-    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, modifier = modifier) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(
-                iniciales.ifBlank { "?" },
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black),
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-            )
         }
     }
 }

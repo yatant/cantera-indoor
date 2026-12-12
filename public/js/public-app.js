@@ -11,16 +11,19 @@ import { CANCHAS, RAPIDO, canchaDe, canchaDeTorneo, jornadaId, enVivoId } from '
 import { RUTA_PATROCINADORES, patrocinadoresDe, activos as patrocinadoresActivos, hayQueRefrescar } from './public-index/patrocinadores.js';
 import { partidosDelEquipo, icsPartidos, nombreArchivoIcs } from './public-index/calendario.js';
 import { metaDeVista, aplicarMeta } from './public-index/seo.js';
+import { resultadosOrdenados, paginar, buscarResultado, partidoDeResultado, claveResultado } from './public-index/resultados-torneo.js';
 import { procesarEstadisticas, buscarResultadoPartido, cuadroLiguilla, golesDe, ganadorDe, historialJugador, mvpPorJugador } from './public-index/stats-engine.js';
 import { colorEquipo, proximoPartido, partesCuenta, movimientoTabla, lugaresLiguilla, puntosRadar, podio } from './public-index/portada.js';
 import { horariosRenta, mensajeRenta, horarioSemanal } from './public-index/renta.js';
 import { RUTA_CONTACTO, contactoDe, contactoVencido, enlaceWhatsApp, telefonoBonito } from './public-index/contacto.js';
 import { ESQUEMA } from './admin/comun/horarios.js';
+import { faltaPara } from './admin/comun/interaccion.js';
 
 const { createApp, reactive, computed, watch, watchEffect, onMounted, onUnmounted, nextTick, ref: refVue, toRefs } = Vue;
 
 /** Secciones de la web (la URL las lleva en ?s=…). */
-const SECCIONES = ['partidos', 'torneos', 'jugadores', 'renta'];
+// 'renta' está oculta por ahora (aún no se decide si se implementa); /?s=renta abre Partidos.
+const SECCIONES = ['partidos', 'torneos', 'jugadores' /* , 'renta' */];
 
 /** Con «reducir movimiento» no hay animaciones de entrada, conteos ni transiciones entre vistas. */
 const sinMovimiento = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -72,7 +75,8 @@ createApp({
             jugadores: {},
             vivo: null,
             torneoSel: null,
-            detalle: null,                // { tipo: 'partido', key } | { tipo: 'jugador', id } | { tipo: 'vivo' } | { tipo: 'miEquipo' }
+            detalle: null,                // { tipo: 'partido', key } | { tipo: 'resultado', torneoId, clave } | { tipo: 'jugador', id } | { tipo: 'vivo' } | { tipo: 'miEquipo' }
+            paginaResultados: 1,          // página de «Resultados» del torneo (de 5 en 5)
             pestanaDetalle: 'resumen',
             pestanaJugador: 'resumen',    // resumen | torneos | partidos
             miEquipo: leerMiEquipo(),
@@ -245,6 +249,55 @@ createApp({
         });
         const elegirCancha = (id) => { if (id !== state.cancha) conTransicion(() => { state.cancha = id; }); };
         const elegirDia = (d) => { if (d !== state.dia) conTransicion(() => { state.dia = d; }); };
+
+        // ---------- Interacción: deslizar entre días, hoy a la vista, foco y anuncios ----------
+
+        /** Deslizar el dedo a los lados sobre los partidos cambia de día (como en la app). */
+        const toque = { x: 0, y: 0, t: 0 };
+        const inicioToque = (e) => { const p = e.changedTouches[0]; toque.x = p.clientX; toque.y = p.clientY; toque.t = Date.now(); };
+        const finToque = (e) => {
+            if (state.busqueda) return;
+            const p = e.changedTouches[0];
+            const dx = p.clientX - toque.x, dy = p.clientY - toque.y;
+            if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5 || Date.now() - toque.t > 600) return;
+            const i = DIAS.indexOf(state.dia) + (dx < 0 ? 1 : -1);
+            if (i >= 0 && i < DIAS.length) elegirDia(DIAS[i]);
+        };
+        /** La tira de días deja a la vista el día elegido (en teléfono no caben los seis). */
+        const centrarDia = () => nextTick(() => document.querySelector('.days .day.on')?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: sinMovimiento() ? 'auto' : 'smooth' }));
+        watch(() => state.dia, centrarDia);
+        onMounted(() => setTimeout(centrarDia, 400));
+
+        /** "en 2 h" junto a la hora de un partido de hoy que todavía no empieza. */
+        const faltaTexto = (p) => {
+            if (!esEstaSemana.value || p.resultado || esEnVivo(p) || !p.hora) return null;
+            const f = fechas.value[p.dia];
+            if (!f) return null;
+            const [h, m] = p.hora.split(':').map(Number);
+            const inicio = new Date(f.getFullYear(), f.getMonth(), f.getDate(), h, m || 0);
+            if (inicio.toDateString() !== new Date(state.ahora).toDateString()) return null;
+            return faltaPara((inicio - state.ahora) / 60000);
+        };
+
+        // Al abrir un detalle el foco pasa a su botón de cerrar; al cerrarlo regresa a donde estaba
+        let focoAntes = null;
+        watch(() => !!state.detalle, (abierto) => {
+            if (abierto) {
+                focoAntes = document.activeElement;
+                nextTick(() => document.querySelector('.sheet .close')?.focus({ preventScroll: true }));
+            } else if (focoAntes?.isConnected) {
+                focoAntes.focus({ preventScroll: true });
+                focoAntes = null;
+            }
+        });
+
+        // Sin internet: aviso fijo arriba (los datos que ya se vieron siguen en la copia local)
+        const enLinea = refVue(navigator.onLine !== false);
+        addEventListener('online', () => { enLinea.value = true; });
+        addEventListener('offline', () => { enLinea.value = false; });
+
+        /** Toca un equipo de la tabla: abre Partidos con sus partidos de la semana. */
+        const verPartidosDe = (equipo) => conTransicion(() => { state.busqueda = equipo; state.seccion = 'partidos'; scrollTo({ top: 0 }); });
         const elegirTorneo = (id) => { if (id !== state.torneoSel) conTransicion(() => { state.torneoSel = id; }); };
 
         // ---------- Colores y estadísticas por torneo ----------
@@ -277,19 +330,23 @@ createApp({
             return v;
         });
 
+        const anuncioVivo = refVue('');
         // «¡GOL!» en el banner cuando sube el marcador del mismo partido
         let temporizadorGol = null;
         watch(() => vivoActivo.value ? [vivoActivo.value.partidoKey || vivoActivo.value.local?.nombre, (vivoActivo.value.local?.goles || 0) + (vivoActivo.value.visitor?.goles || 0)] : null,
             (nuevo, viejo) => {
                 if (!nuevo || !viejo || nuevo[0] !== viejo[0] || nuevo[1] <= viejo[1]) return;
                 state.golFlash = true;
+                // Lectores de pantalla: «Gol. Tigres 2, Pumas 1» (región aria-live de index.html)
+                const v = vivoActivo.value;
+                anuncioVivo.value = `Gol. ${v.local?.nombre || 'Local'} ${v.local?.goles || 0}, ${v.visitor?.nombre || 'Visitante'} ${v.visitor?.goles || 0}`;
                 clearTimeout(temporizadorGol);
                 temporizadorGol = setTimeout(() => { state.golFlash = false; }, 2600);
             });
 
         const esEnVivo = (p) => {
             const v = vivoActivo.value;
-            if (!v || !esEstaSemana.value) return false;
+            if (!v || !esEstaSemana.value || p.esResultado) return false;
             if (v.partidoKey) return v.partidoKey === p.key;
             return normalizar(v.local?.nombre) === normalizar(p.local) && normalizar(v.visitor?.nombre) === normalizar(p.visitor);
         };
@@ -363,12 +420,28 @@ createApp({
 
         // ---------- Detalle de un partido ----------
 
-        const partidoAbierto = computed(() =>
-            state.detalle?.tipo === 'partido' ? partidos.value.find(p => p.key === state.detalle.key) : null);
+        /** Partido de la jornada o, si se abrió desde «Resultados» del torneo, un partido ya jugado. */
+        const partidoAbierto = computed(() => {
+            const d = state.detalle;
+            if (d?.tipo === 'partido') return partidos.value.find(p => p.key === d.key) || null;
+            if (d?.tipo === 'resultado') {
+                const t = state.torneos[d.torneoId] || state.torneosInactivos[d.torneoId];
+                const g = buscarResultado(t?.games, d.clave);
+                return g ? partidoDeResultado(g, t) : null;
+            }
+            return null;
+        });
 
         const abrirPartido = (p) => {
             state.detalle = { tipo: 'partido', key: p.key };
             state.pestanaDetalle = (p.resultado || esEnVivo(p)) ? 'resumen' : 'plantillas';
+        };
+        /** Abre un partido ya jugado ([g] o una fila del historial con su timestamp) del torneo [torneoId]. */
+        const abrirResultado = (g, torneoId = state.torneoSel) => {
+            const clave = claveResultado(g);
+            if (!clave || !torneoId) return;
+            state.detalle = { tipo: 'resultado', torneoId, clave };
+            state.pestanaDetalle = 'resumen';
         };
         const abrirJugador = (id) => {
             if (!id || !state.jugadores[id]) return;
@@ -470,8 +543,14 @@ createApp({
             subsecciones.value.forEach(([id]) => { const el = document.getElementById('t-' + id); if (el) observador.observe(el); });
         });
         const cuadroActual = computed(() => cuadroLiguilla(torneoActual.value));
-        const resultadosRecientes = computed(() =>
-            [...(torneoActual.value?.games || [])].sort((a, b) => new Date(b.timestamp || 0) - new Date(a.timestamp || 0)).slice(0, 12));
+        /** Todos los partidos jugados del torneo, de 5 en 5 (el más reciente primero). */
+        const resultadosTorneo = computed(() => resultadosOrdenados(torneoActual.value?.games));
+        const paginaResultados = computed(() => paginar(resultadosTorneo.value, state.paginaResultados));
+        watch(() => state.torneoSel, () => { state.paginaResultados = 1; });
+        const irAPaginaResultados = (n) => {
+            state.paginaResultados = paginar(resultadosTorneo.value, n).pagina;
+            document.getElementById('t-resultados')?.scrollIntoView({ behavior: sinMovimiento() ? 'auto' : 'smooth', block: 'start' });
+        };
         const proximosDelTorneo = computed(() =>
             (esEstaSemana.value ? partidos.value : []).filter(p => p.torneoId === state.torneoSel && !p.finalizado)
                 .sort((a, b) => DIAS.indexOf(a.dia) - DIAS.indexOf(b.dia) || a.hora.localeCompare(b.hora)));
@@ -506,11 +585,11 @@ createApp({
             const top = (campo) => listaJugadores.value.filter(j => (j[campo] || 0) > 0)
                 .sort((a, b) => (b[campo] || 0) - (a[campo] || 0) || a.nombre.localeCompare(b.nombre)).slice(0, 5);
             return [
-                { campo: 'goles', titulo: 'Goleadores', icono: 'fa-futbol', unidad: 'goles', lista: top('goles') },
-                { campo: 'partidos', titulo: 'Más partidos', icono: 'fa-person-running', unidad: 'PJ', lista: top('partidos') },
-                { campo: 'campeonatos', titulo: 'Campeonatos', icono: 'fa-trophy', unidad: 'títulos', lista: top('campeonatos') },
-                { campo: 'campeonGoleador', titulo: 'Campeón goleador', icono: 'fa-medal', unidad: 'veces', lista: top('campeonGoleador') },
-                { campo: 'mvp', titulo: 'Jugador del partido', icono: 'fa-star', unidad: 'MVP', lista: top('mvp') },
+                { campo: 'goles', titulo: 'Goleadores', icono: 'fa-futbol', ilu: 'balon', unidad: 'goles', lista: top('goles') },
+                { campo: 'partidos', titulo: 'Más partidos', icono: 'fa-person-running', ilu: 'cronometro', unidad: 'PJ', lista: top('partidos') },
+                { campo: 'campeonatos', titulo: 'Campeonatos', icono: 'fa-trophy', ilu: 'trofeo', unidad: 'títulos', lista: top('campeonatos') },
+                { campo: 'campeonGoleador', titulo: 'Campeón goleador', icono: 'fa-medal', ilu: 'medalla', unidad: 'veces', lista: top('campeonGoleador') },
+                { campo: 'mvp', titulo: 'Jugador del partido', icono: 'fa-star', ilu: 'estrella', unidad: 'MVP', lista: top('mvp') },
             ].filter(l => l.lista.length > 0);
         });
 
@@ -744,6 +823,7 @@ createApp({
             if (q.get('c') || q.get('p') || q.has('vivo')) state.cancha = canchaDe(q.get('c')).id;
             state.semanaOffset = offsetDe(q.get('sem'));
             if (q.get('p')) state.detalle = { tipo: 'partido', key: q.get('p') };
+            else if (q.get('r') && q.get('t')) state.detalle = { tipo: 'resultado', torneoId: q.get('t'), clave: q.get('r') };
             else if (rutaJugador || q.get('j')) state.detalle = { tipo: 'jugador', id: rutaJugador ? decodeURIComponent(rutaJugador[1]) : q.get('j') };
             else if (q.has('vivo')) state.detalle = { tipo: 'vivo' };
             else state.detalle = null;
@@ -776,6 +856,7 @@ createApp({
             if (state.semanaOffset !== 0 && (seccion === 'partidos' || detalle?.tipo === 'partido')) q.set('sem', isoDe(desde.value));
             if (seccion === 'torneos' && torneo) q.set('t', torneo);
             if (detalle?.tipo === 'partido') q.set('p', detalle.key);
+            if (detalle?.tipo === 'resultado') { q.set('s', 'torneos'); q.set('t', detalle.torneoId); q.set('r', detalle.clave); }
             if (detalle?.tipo === 'vivo') q.set('vivo', '');
             const texto = q.toString().replace(/vivo=(&|$)/, 'vivo$1');
             return '/' + (texto ? '?' + texto : '');
@@ -797,7 +878,8 @@ createApp({
             const url = urlDe();
             if (url === location.pathname + location.search) return;
             // Abrir un detalle agrega una entrada al historial (el botón atrás lo cierra); lo demás la reemplaza
-            if (detalle && !antes) history.pushState({ detalle: true }, '', url);
+            // (también pasar de la ficha de un jugador a uno de sus partidos: al cerrarlo vuelve a la ficha)
+            if (detalle && (!antes || (antes.tipo === 'jugador' && detalle.tipo === 'resultado'))) history.pushState({ detalle: true }, '', url);
             else history.replaceState(history.state, '', url);
         });
 
@@ -806,6 +888,7 @@ createApp({
             const d = state.detalle;
             if (!d) return;
             const falta = (d.tipo === 'partido' && !state.cargandoJornada && !partidoAbierto.value)
+                || (d.tipo === 'resultado' && !state.cargandoTorneos && !partidoAbierto.value)
                 || (d.tipo === 'jugador' && !state.cargandoJugadores && !state.jugadores[d.id])
                 || (d.tipo === 'vivo' && !state.cargandoVivo && !vivoActivo.value);
             if (falta) { state.detalle = null; history.replaceState(null, '', urlDe({ detalle: null })); }
@@ -829,7 +912,8 @@ createApp({
             catch { prompt('Copia este enlace:', url); }
         }
 
-        const compartirPartido = (p) => compartir(`${p.local} vs ${p.visitor} · Cantera Indoor`, { detalle: { tipo: 'partido', key: p.key } });
+        const compartirPartido = (p) => compartir(`${p.local} vs ${p.visitor} · Cantera Indoor`, {
+            detalle: p.esResultado ? { tipo: 'resultado', torneoId: p.torneoId, clave: claveResultado(p.resultado) } : { tipo: 'partido', key: p.key } });
         const compartirTorneo = (t) => compartir(`${t.nombre} · Cantera Indoor`, { seccion: 'torneos', torneo: t.id, detalle: null });
 
         /**
@@ -869,7 +953,7 @@ createApp({
                 const blob = await imagenResultado({
                     torneo: p.torneo.split(' - ')[0] || 'Cantera Indoor',
                     color: colorTorneo(p.torneoId),
-                    fecha: `${p.dia} ${fechaCorta(p.dia)} ${mesDe(p.dia)} · ${p.hora}`,
+                    fecha: p.fechaTexto || `${p.dia} ${fechaCorta(p.dia)} ${mesDe(p.dia)} · ${p.hora}`,
                     local: p.local,
                     visitor: p.visitor,
                     marcador: m,
@@ -908,9 +992,14 @@ createApp({
 
         const fechaPartido = (ts) => ts ? new Date(ts).toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric', month: 'short' }) : '';
 
+        // Cada sección tiene su par de colores (css/index.css → «Segunda tanda»)
+        watchEffect(() => { document.documentElement.dataset.seccion = state.seccion; });
+        // Cada cancha pinta la página con el color de su piso: rápido verde, 6vs6 rojo, 7vs7 azul
+        watchEffect(() => { document.documentElement.dataset.cancha = state.cancha; });
+
         return {
             ...toRefs(state),
-            CANCHAS, canchaActual, desempate,
+            SECCIONES, CANCHAS, canchaActual, desempate,
             DIAS, semana, iniciales, esEstaSemana, rangoSemana, cambiarSemana, irAEstaSemana, edad, golesDe, ganadorDe, normalizar,
             cambiarTema, oscuroActivo, iconoTema, nombreTema, irA, elegirCancha, elegirDia, elegirTorneo,
             colorEquipo, proximo, cuandoEs, verJornada, abrirProximo, movimiento, hayMovimiento, zonaLiguilla, podioActual, subsecciones, irASub,
@@ -921,11 +1010,12 @@ createApp({
             partidosDelDia, cuentaPorDia, estadoPartido, marcador, ganadorPartido, esHoy, fechaCorta, mesDe,
             partidoAbierto, abrirPartido, abrirJugador, abrirVivo, cerrarDetalle,
             jugadoresDelPartido, anotadores, plantilla, historialEntre, posicionEnTabla,
-            torneoActual, statsActual, cuadroActual, resultadosRecientes, proximosDelTorneo,
+            torneoActual, statsActual, cuadroActual, resultadosTorneo, paginaResultados, irAPaginaResultados, abrirResultado, proximosDelTorneo,
             listaJugadores, jugadoresFiltrados, lideres, jugadorAbierto, equiposDeJugador, promedioGoles, promedioFaltas,
             irATorneo, fechaPartido, historialAbierto, fechaLarga,
             esMiEquipo, elegirMiEquipo, abrirElegirEquipo, torneosParaElegir, miEquipoInfo, descargarCalendario, ocultarPatrocinador,
             detalleVisible, compartirPartido, compartirJugador, compartirTorneo, compartirImagen,
+            inicioToque, finToque, faltaTexto, enLinea, verPartidosDe, anuncioVivo,
         };
     }
 })
@@ -961,6 +1051,21 @@ createApp({
         },
     })
     .mount('#app');
+
+// Onda al tocar: un círculo que crece desde el dedo en botones, pestañas y tarjetas
+const SELECTOR_ONDA = '.btn-hero, .share-btn, .tabs button, .bottom-nav button, .canchas button, .day, .t-chip, .me-cta, .match, .player, .subnav button, .sheet-tabs button, .week-nav button, .promo-juego';
+document.addEventListener('pointerdown', (e) => {
+    const el = e.target.closest?.(SELECTOR_ONDA);
+    if (!el || el.disabled || sinMovimiento()) return;
+    const r = el.getBoundingClientRect();
+    const d = Math.max(r.width, r.height) * 2;
+    const onda = document.createElement('span');
+    onda.className = 'onda';
+    onda.setAttribute('aria-hidden', 'true');
+    onda.style.cssText = `width:${d}px;height:${d}px;left:${e.clientX - r.left - d / 2}px;top:${e.clientY - r.top - d / 2}px`;
+    el.appendChild(onda);
+    setTimeout(() => onda.remove(), 650);
+});
 
 /** Anima el texto de [el] de [desde] a [hasta]; respeta decimales ("1.25") y «reducir movimiento». */
 function contar(el, desde, hasta) {

@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
   <link rel="stylesheet" href="/css/cantera.css">
   <link rel="stylesheet" href="/css/admin.css">
+  <link rel="stylesheet" href="/css/admin-pantallas.css">
   <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
   <script src="/js/tema.js"></script>
 </head>
@@ -40,7 +41,7 @@
         <button class="btn sm" :disabled="!s.historial.length" @click="deshacer"><i class="fa-solid fa-rotate-left"></i><span class="opc-txt">Deshacer</span></button>
         <span style="flex:1"></span>
         <button v-if="!s.enVivo" class="btn sm" @click="iniciarTV"><i class="fa-solid fa-tv"></i> Pasar a TV</button>
-        <button class="btn sm primary" :disabled="s.guardando || s.pendienteSinConexion" @click="empezarFinalizar">{{ s.guardando ? 'Guardando…' : s.pendienteSinConexion ? 'Esperando conexión…' : 'Finalizar ' + goles('local') + '–' + goles('visitor') }}</button>
+        <button class="btn sm primary" :disabled="s.guardando || s.pendienteSinConexion" @click="empezarFinalizar" :aria-busy="s.guardando">{{ s.guardando ? 'Guardando…' : s.pendienteSinConexion ? 'Esperando conexión…' : 'Finalizar ' + goles('local') + '–' + goles('visitor') }}</button>
       </div>
       <div class="lados">
         <div v-for="lado in ['local', 'visitor']" :key="lado" class="card panel">
@@ -129,13 +130,14 @@
   <div v-if="s.mvp" class="modal-bg" @click.self="s.mvp = null">
     <div class="card modal">
       <h3>Jugador del partido</h3>
+      <p class="muted" style="margin:0 0 10px">{{ textoFinalizar }}</p>
       <div class="resultados" style="max-height:50vh">
         <button class="resultado" :class="{ elegido: !s.mvp.sel }" @click="s.mvp.sel = null"><b>Sin MVP</b></button>
-        <template v-for="lado in ['local', 'visitor']" :key="lado">
-          <button v-for="(j, i) in s[lado]" v-show="j.asistencia" :key="lado + i" class="resultado" :class="{ elegido: s.mvp.sel?.lado === lado && s.mvp.sel?.i === i }" @click="s.mvp.sel = { lado, i }">
-            <b>{{ j.nombre }}</b><span class="faint">{{ lado === 'local' ? s.partido.local : s.partido.visitor }} · {{ j.goles }} goles</span>
-          </button>
-        </template>
+        <button v-for="x in candidatosMvp" :key="x.lado + x.i" class="resultado" :class="{ elegido: s.mvp.sel?.lado === x.lado && s.mvp.sel?.i === x.i }" @click="s.mvp.sel = { lado: x.lado, i: x.i }">
+          <b>{{ x.j.nombre }} <span v-if="esSugerido(x.lado, x.i)" class="pill-sugerido"><i class="fa-solid fa-star"></i> Sugerido</span></b>
+          <span class="faint">{{ x.lado === 'local' ? s.partido.local : s.partido.visitor }}{{ x.j.goles ? ' · ' + x.j.goles + (x.j.goles === 1 ? ' gol' : ' goles') : '' }}</span>
+          <span v-if="!x.j.jugadorId" class="error-txt" style="font-size:11px">Sin vincular: no se le suma el MVP</span>
+        </button>
       </div>
       <p v-if="!presentes('local') && !presentes('visitor')" class="faint" style="font-size:13px">Nadie está marcado como presente.</p>
       <div class="acciones"><button class="btn" @click="s.mvp = null">Cancelar</button><button class="btn primary" @click="finalizar">Guardar y finalizar</button></div>

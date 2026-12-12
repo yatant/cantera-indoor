@@ -77,19 +77,20 @@ export function crearHistoria(c) {
             const n = (cap - 1) * HISTORIA.porCapitulo + k + 1, h = nivelHistoria(n);
             const abierto = nivelAbierto(usr, n), ganado = n <= ganados;
             return `<li><button class="gacha-nivel-historia ${h.jefe ? 'jefe' : ''} ${ganado ? 'ganado' : abierto ? 'siguiente' : 'cerrado'}" data-accion="historia-ver" data-id="${n}" ${abierto ? '' : 'disabled'}>
-              <b>${abierto ? n : '<i class="fa-solid fa-lock"></i>'}</b>${h.jefe ? '<i class="fa-solid fa-skull corona"></i>' : ''}${ganado ? estrellas(estrellasNivel(usr, n)) : ''}</button></li>`;
+              <b>${abierto ? n : '<i class="fa-solid fa-lock"></i>'}</b>${h.jefe ? '<i class="fa-solid fa-skull corona"></i>' : ''}${ganado ? estrellas(estrellasNivel(usr, n)) : ''}</button>
+              ${ganado ? `<button class="gacha-barrido" data-accion="historia-simular" data-id="${n}" data-veces="${SIMULAR_VECES[0]}" title="Simular el nivel ${n} ×${SIMULAR_VECES[0]} (${SIMULAR_VECES[0] * ENERGIA_JUEGO.costo.historia} de energía)" aria-label="Simular el nivel ${n} ${SIMULAR_VECES[0]} veces"><i class="fa-solid fa-forward-fast"></i>×${SIMULAR_VECES[0]}</button>` : ''}</li>`;
         }).join('');
         const h = nivelHistoria(sel);
         const mio = poderMio();
         const motivo = motivoHistoria(usr, h.n, hoy());
         const premio = h.n <= ganados ? HISTORIA.premioRepetir : h.premio;
-        const html = `
-          ${c.secciones.hero({ icono: CAPITULOS[cap - 1].icono, titulo: esc(CAPITULOS[cap - 1].nombre), sub: `Capítulo ${cap} de ${CAPITULOS.length}`, tono: 'especial',
-            dato: `<i class="fa-solid fa-star"></i> ${totalEstrellas(usr)}`, datoSub: `de ${HISTORIA.niveles * 3}`,
-            chips: `<span class="cc-hero-avance"><i class="cc-progreso premio" style="--v:${Math.round(Math.min(HISTORIA.porCapitulo, Math.max(0, ganados - (cap - 1) * HISTORIA.porCapitulo)) / HISTORIA.porCapitulo * 100)}%"></i><small>${Math.min(HISTORIA.porCapitulo, Math.max(0, ganados - (cap - 1) * HISTORIA.porCapitulo))}/${HISTORIA.porCapitulo} niveles</small></span>` })}
-          <div class="gacha-caps">${capitulos}</div>
+        // Pantalla dividida: el mapa de niveles siempre a la vista; el rival (con Jugar) y el capítulo en pestañas
+        const html = c.secciones.dividido({
+            izquierda: `<div class="gacha-caps">${capitulos}</div>
           <ol class="gacha-mapa-historia">${niveles}</ol>
-          <div class="gacha-historia-rival ${h.jefe ? 'jefe' : ''}">
+          ${ganados ? `<p class="nota gacha-barrido-nota"><i class="fa-solid fa-forward-fast"></i> Toca ×${SIMULAR_VECES[0]} debajo de un nivel ganado para simularlo sin abrirlo. ${boton('historia-simular', `Barrer el nivel ${ganados} ×${SIMULAR_VECES[1]} · <i class="fa-solid fa-bolt"></i> ${SIMULAR_VECES[1] * ENERGIA_JUEGO.costo.historia}`, '', `data-id="${ganados}" data-veces="${SIMULAR_VECES[1]}"`, 'ok')}</p>` : ''}`,
+            pestanas: [
+                { id: 'rival', icono: 'fa-futbol', texto: 'Rival y jugar', inicio: true, html: `<div class="gacha-historia-rival ${h.jefe ? 'jefe' : ''}">
             <p><b>Nivel ${h.n}${h.jefe ? ' · ¡Jefe!' : ''}</b> — ${esc(h.rival)}</p>
             <p class="gacha-historia-poder ${claseVentaja(mio, h.poder)}"><i class="fa-solid fa-bolt"></i> Poder del rival <b>${fmt(h.poder)}</b> · el tuyo <b>${fmt(mio)}</b><small>${textoVentaja(mio, h.poder)}</small></p>
             ${h.jefe ? '<p class="nota gacha-jefe-portero"><i class="fa-solid fa-hand"></i> Portero <b>gigante</b>: el doble de grande y más difícil de meterle gol.</p>' : ''}
@@ -98,8 +99,13 @@ export function crearHistoria(c) {
             ${boton('historia-jugar', `<i class="fa-solid fa-futbol"></i> Jugar nivel ${h.n} · <i class="fa-solid fa-bolt"></i> ${ENERGIA_JUEGO.costo.historia}`, motivo, `data-id="${h.n}"`)}
             ${h.n <= ganados ? `<div class="gacha-historia-simular">${SIMULAR_VECES.map(v => boton('historia-simular', `<i class="fa-solid fa-forward-fast"></i> Simular ×${v} · <i class="fa-solid fa-bolt"></i> ${v * ENERGIA_JUEGO.costo.historia}`, '', `data-id="${h.n}" data-veces="${v}"`)).join('')}</div>` : ''}
             <p class="nota"><i class="fa-solid fa-bolt"></i> Energía: <b>${energiaJuego(usr, Date.now()).valor}/${ENERGIA_JUEGO.maxima}</b> (1 cada ${ENERGIA_JUEGO.minutos} min; si no alcanza, se compra con diamantes).</p>
-          </div>
-          <p class="nota"><i class="fa-solid fa-star"></i> 1 estrella al ganar, 2 ganando por 2 o más, 3 sin recibir gol. Niveles nuevos hoy: ${historiaHoy(usr, hoy())}/${HISTORIA.porDia}.</p>`;
+          </div>` },
+                { id: 'capitulo', icono: 'fa-book-open', texto: 'Capítulo y estrellas', html: `${c.secciones.hero({ icono: CAPITULOS[cap - 1].icono, titulo: esc(CAPITULOS[cap - 1].nombre), sub: `Capítulo ${cap} de ${CAPITULOS.length}`, tono: 'especial',
+            dato: `<i class="fa-solid fa-star"></i> ${totalEstrellas(usr)}`, datoSub: `de ${HISTORIA.niveles * 3}`,
+            chips: `<span class="cc-hero-avance"><i class="cc-progreso premio" style="--v:${Math.round(Math.min(HISTORIA.porCapitulo, Math.max(0, ganados - (cap - 1) * HISTORIA.porCapitulo)) / HISTORIA.porCapitulo * 100)}%"></i><small>${Math.min(HISTORIA.porCapitulo, Math.max(0, ganados - (cap - 1) * HISTORIA.porCapitulo))}/${HISTORIA.porCapitulo} niveles</small></span>` })}
+          <p class="nota"><i class="fa-solid fa-star"></i> 1 estrella al ganar, 2 ganando por 2 o más, 3 sin recibir gol. Niveles nuevos hoy: ${historiaHoy(usr, hoy())}/${HISTORIA.porDia}.</p>` },
+            ],
+        });
         return { titulo: 'Modo historia', html };
     }
 
@@ -169,7 +175,7 @@ export function crearHistoria(c) {
 
     async function accion(a, b) {
         if (a === 'historia-cap') { sonar('boton'); secciones.abrir('historia', String((Number(b.dataset.id) - 1) * HISTORIA.porCapitulo + 1)); return true; }
-        if (a === 'historia-ver') { sonar('boton'); secciones.abrir('historia', b.dataset.id); return true; }
+        if (a === 'historia-ver') { sonar('boton'); secciones.elegirPestana('rival'); secciones.abrir('historia', b.dataset.id); return true; }
         if (a === 'historia-jugar') { jugar(Number(b.dataset.id)); return true; }
         if (a === 'historia-simular') { simularVarias(Number(b.dataset.id), Number(b.dataset.veces)); return true; }
         return false;

@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
   <link rel="stylesheet" href="/css/cantera.css">
   <link rel="stylesheet" href="/css/admin.css">
+  <link rel="stylesheet" href="/css/admin-pantallas.css">
   <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
   <script src="/js/tema.js"></script>
 </head>
@@ -29,7 +30,7 @@
           <button class="btn sm" aria-label="Mes siguiente" @click="moverMes(1)"><i class="fa-solid fa-chevron-right"></i></button>
         </div>
         <button class="btn" @click="abrirCuota" title="Cuota de la escuelita"><i class="fa-solid fa-gear"></i> Cuota</button>
-        <button class="btn primary" @click="abrirAlumno()"><i class="fa-solid fa-user-plus"></i> Inscribir</button>
+        <button class="btn primary" @click="abrirAlumno()" data-atajo="n" title="Atajo: N"><i class="fa-solid fa-user-plus"></i> Inscribir</button>
       </div>
     </div>
     <div v-if="s.cargando" class="esqueleto" role="status" aria-label="Cargando…"></div>
@@ -48,13 +49,15 @@
       <div v-if="!lista.length" class="card empty"><i class="fa-solid fa-school"></i><h3>{{ s.alumnos.length ? 'Nadie en esta lista' : 'Aún no hay alumnos' }}</h3></div>
       <div v-else class="card tabla-wrap">
         <table class="tabla">
-          <thead><tr><th>Alumno</th><th class="opc">Tutor</th><th>Estado</th><th class="r opc">Debe</th></tr></thead>
+          <thead><tr><th>Alumno</th><th class="opc">Tutor</th><th>Estado</th><th class="r opc">Debe</th><th><span class="sr">Cobrar</span></th></tr></thead>
           <tbody>
-            <tr v-for="x in lista" :key="x.alumno.id" class="click" @click="s.detalle = x.alumno.id">
+            <tr v-for="x in lista" :key="x.alumno.id" class="click" :class="{ baja: !x.alumno.activo }" @click="s.detalle = x.alumno.id">
               <td><b>{{ x.alumno.nombre }}</b><div class="faint" style="font-size:12px">{{ x.alumno.anioNacimiento }} · {{ anio - x.alumno.anioNacimiento }} años</div></td>
               <td class="opc muted">{{ x.alumno.tutor || '—' }}</td>
               <td><span class="estado-pago" :class="x.estado">{{ { pagado: 'Pagó', pendiente: 'Pendiente', vencido: 'Vencido', noAplica: x.alumno.activo ? 'No inscrito' : 'Baja' }[x.estado] }}</span></td>
               <td class="r opc"><span v-if="x.debe.length" class="bajo">{{ x.debe.length }} {{ x.debe.length === 1 ? 'mes' : 'meses' }}</span></td>
+              <!-- Cobrar con un toque desde la lista (en la app, el botón Cobrar de la fila) -->
+              <td class="r"><button v-if="x.alumno.activo && (x.estado === 'pendiente' || x.estado === 'vencido')" class="btn sm" @click.stop="abrirPago(x.alumno, s.mes)">Cobrar</button></td>
             </tr>
           </tbody>
         </table>
@@ -67,6 +70,7 @@
       <div class="muted" style="margin-top:-8px">{{ detalle.alumno.anioNacimiento }} · {{ anio - detalle.alumno.anioNacimiento }} años<template v-if="detalle.alumno.tutor"> · {{ detalle.alumno.tutor }}</template></div>
       <div class="acciones" style="justify-content:flex-start;margin-top:12px">
         <a v-if="detalle.alumno.telefono" class="btn sm" :href="'tel:' + detalle.alumno.telefono"><i class="fa-solid fa-phone"></i> {{ detalle.alumno.telefono }}</a>
+        <a v-if="whatsTutor(detalle.alumno)" class="btn sm" :href="whatsTutor(detalle.alumno)" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> WhatsApp</a>
         <button class="btn sm" @click="abrirAlumno(detalle.alumno); s.detalle = null"><i class="fa-solid fa-pen"></i> Editar</button>
       </div>
       <h2 class="sec" style="margin:18px 0 8px;text-transform:uppercase">{{ nombreMes(s.mes) }}</h2>
@@ -99,7 +103,7 @@
         <label class="check full"><input type="checkbox" v-model="s.alumno.activo"> Inscrito (si se da de baja ya no se le cobra)</label>
       </div>
       <div v-if="s.alumno.error" class="error">{{ s.alumno.error }}</div>
-      <div class="acciones"><button type="button" class="btn" @click="s.alumno = null">Cancelar</button><button class="btn primary" :disabled="s.alumno.enviando">Guardar</button></div>
+      <div class="acciones"><button type="button" class="btn" @click="s.alumno = null">Cancelar</button><button class="btn primary" :disabled="s.alumno.enviando" :aria-busy="s.alumno.enviando">Guardar</button></div>
     </form>
   </div>
   <div v-if="s.pago" class="modal-bg" @click.self="s.pago = null">
@@ -112,7 +116,7 @@
         <label class="field">Nota (opcional)<input v-model="s.pago.nota" maxlength="120"></label>
       </div>
       <div v-if="s.pago.error" class="error">{{ s.pago.error }}</div>
-      <div class="acciones"><button type="button" class="btn" @click="s.pago = null">Cancelar</button><button class="btn primary" :disabled="s.pago.enviando">Registrar</button></div>
+      <div class="acciones"><button type="button" class="btn" @click="s.pago = null">Cancelar</button><button class="btn primary" :disabled="s.pago.enviando" :aria-busy="s.pago.enviando">Registrar</button></div>
     </form>
   </div>
   <div v-if="s.cuota" class="modal-bg" @click.self="s.cuota = null">
@@ -124,7 +128,7 @@
         <p class="faint" style="margin:-6px 0 0;font-size:12px">Después de este día, quien no ha pagado aparece como vencido.</p>
       </div>
       <div v-if="s.cuota.error" class="error">{{ s.cuota.error }}</div>
-      <div class="acciones"><button type="button" class="btn" @click="s.cuota = null">Cancelar</button><button class="btn primary" :disabled="s.cuota.enviando">Guardar</button></div>
+      <div class="acciones"><button type="button" class="btn" @click="s.cuota = null">Cancelar</button><button class="btn primary" :disabled="s.cuota.enviando" :aria-busy="s.cuota.enviando">Guardar</button></div>
     </form>
   </div>
   <div v-if="s.recibo" class="modal-bg" @click.self="s.recibo = null">

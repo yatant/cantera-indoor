@@ -78,6 +78,14 @@ export function repoD1(db) {
             const r = await db.prepare('SELECT valor FROM meta WHERE clave = ?').bind(clave).first();
             return r ? JSON.parse(r.valor) : null;
         },
+        /** Guarda solo si la versión guardada es `versionAnterior` (null = que no exista o no tenga versión). */
+        async guardarMetaSi(clave, valor, versionAnterior) {
+            const texto = JSON.stringify(valor);
+            const r = versionAnterior === null
+                ? await db.prepare("INSERT INTO meta (clave, valor) VALUES (?, ?) ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor WHERE json_extract(meta.valor, '$.version') IS NULL").bind(clave, texto).run()
+                : await db.prepare("UPDATE meta SET valor = ? WHERE clave = ? AND json_extract(valor, '$.version') = ?").bind(texto, clave, versionAnterior).run();
+            return (r?.meta?.changes || 0) > 0;
+        },
         async guardarMeta(clave, valor) {
             await db.prepare('INSERT INTO meta (clave, valor) VALUES (?, ?) ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor').bind(clave, JSON.stringify(valor)).run();
         },

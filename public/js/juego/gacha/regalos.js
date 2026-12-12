@@ -2,7 +2,7 @@
 // /juego/admin/ → Jugadores; el teléfono lo ve al abrir el gacha y lo cobra; al subir el progreso, el Worker
 // deja pasar exactamente lo cobrado (no cuenta contra los topes por día). Lógica pura, la usan el juego,
 // el panel y el Worker (pruebas en scripts/gacha.test.mjs).
-import { RECURSOS, REGALO_DIARIO, diaDe } from './reglas.js';
+import { RECURSOS, REGALO_DIARIO, RACHA_INGRESO, diaDe } from './reglas.js';
 import { darFragmentos } from './economia.js';
 
 /** Clave de los fragmentos de un jugador en un regalo ({ id: cantidad }); solo la usa el premio de la subasta MVP. */
@@ -69,7 +69,22 @@ export const regaloDiarioPendiente = (u, ahora) => !!u?.jugadoresIniciales?.leng
 /** Cobra el regalo del día: 10,000 monedas y 3,000 diamantes (el Worker los deja pasar con progreso.regalosDiarios). */
 export function cobrarRegaloDiario(u, ahora) {
     if (!regaloDiarioPendiente(u, ahora)) return u;
-    const n = aplicarRegalo(u, REGALO_DIARIO);
-    return { ...n, progreso: { ...n.progreso, regaloDiario: diaDe(ahora), regalosDiarios: (u.progreso?.regalosDiarios || 0) + 1 } };
+    const r = rachaIngreso(u, ahora);
+    let n = aplicarRegalo(u, REGALO_DIARIO);
+    if (r.premio) n = aplicarRegalo(n, RACHA_INGRESO.premio);
+    return { ...n, progreso: { ...n.progreso, regaloDiario: diaDe(ahora), regalosDiarios: (u.progreso?.regalosDiarios || 0) + 1,
+        rachaIngreso: { dia: diaDe(ahora), n: r.premio ? 0 : r.dia }, rachasIngreso: (u.progreso?.rachasIngreso || 0) + (r.premio ? 1 : 0) } };
 }
-export { REGALO_DIARIO };
+
+/**
+ * Racha de ingreso al cobrar hoy: { dia: 1..7 (el que cobra hoy), premio: ¿es el 7.º? }. La racha sigue si
+ * el último regalo fue ayer; si faltó un día, vuelve a empezar.
+ */
+export function rachaIngreso(u, ahora) {
+    const r = u.progreso?.rachaIngreso;
+    const ayer = diaDe(ahora - 86400000), hoy = diaDe(ahora);
+    if (r?.dia === hoy) return { dia: r.n || RACHA_INGRESO.dias, premio: false, cobrado: true };
+    const dia = (r?.dia === ayer ? (r.n || 0) : 0) + 1;
+    return { dia, premio: dia >= RACHA_INGRESO.dias, cobrado: false };
+}
+export { REGALO_DIARIO, RACHA_INGRESO };

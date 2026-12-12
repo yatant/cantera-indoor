@@ -76,5 +76,7 @@ export const MENU_MEJORAS = [
     { id: 'habilidades', icono: 'fa-book', nombre: 'Habilidades', clave: 'habilidades' },
     { id: 'potencial', icono: 'fa-dharmachakra', nombre: 'Potencial', clave: 'potencial' },
     { id: 'botin', icono: 'fa-shield-halved', nombre: 'Botín', clave: 'arma' },
+    { id: 'equipamiento', icono: 'fa-shirt', nombre: 'Equipamiento', clave: 'equipo' },
+    { id: 'artefactos', icono: 'fa-trophy', nombre: 'Artefactos', clave: 'artefactos' },
     { id: 'almas', icono: 'fa-wand-sparkles', nombre: 'Almas', clave: 'almas' },
 ];

@@ -41,6 +41,21 @@ export const ICONOS = {
       <path d="M8 11a9 9 0 0 1 6-4" stroke="#fff" stroke-width="1.7" stroke-linecap="round" fill="none" opacity=".85"/></svg>`,
     energia: `<svg class="ccg-ico" viewBox="0 0 32 32" aria-hidden="true">
       <path d="M18 3L6 18h8l-2 11 13-16h-8z" fill="url(#ccg-ene)" stroke="#fae8ff" stroke-width="1.3" stroke-linejoin="round"/></svg>`,
+    // Arte propio de los recursos que antes usaban iconos genéricos (colores sólidos, sin gradientes compartidos)
+    insignias: `<svg class="ccg-ico" viewBox="0 0 32 32" aria-hidden="true">
+      <path d="M9 2h5l2 7 2-7h5l-4 10H13z" fill="#dc2626" stroke="#fecaca" stroke-width=".8"/>
+      <circle cx="16" cy="20" r="9" fill="#f59e0b" stroke="#fef3c7" stroke-width="1.4"/>
+      <path d="M16 14.5l1.7 3.5 3.8.5-2.8 2.6.7 3.8-3.4-1.9-3.4 1.9.7-3.8-2.8-2.6 3.8-.5z" fill="#fffbeb"/></svg>`,
+    materialAscenso: `<svg class="ccg-ico" viewBox="0 0 32 32" aria-hidden="true">
+      <path d="M16 3l10 9h-6v6h-8v-6H6z" fill="#a855f7" stroke="#f3e8ff" stroke-width="1.3" stroke-linejoin="round"/>
+      <rect x="10" y="21" width="12" height="3" rx="1.5" fill="#c084fc"/><rect x="11" y="26" width="10" height="3" rx="1.5" fill="#7c3aed"/></svg>`,
+    libroHabilidad: `<svg class="ccg-ico" viewBox="0 0 32 32" aria-hidden="true">
+      <path d="M5 6c4-1 8-1 11 2v19c-3-3-7-3-11-2z" fill="#0ea5e9" stroke="#e0f2fe" stroke-width="1.2" stroke-linejoin="round"/>
+      <path d="M27 6c-4-1-8-1-11 2v19c3-3 7-3 11-2z" fill="#0284c7" stroke="#e0f2fe" stroke-width="1.2" stroke-linejoin="round"/>
+      <path d="M20 12l1 2 2 .3-1.5 1.4.4 2-1.9-1-1.9 1 .4-2-1.5-1.4 2-.3z" fill="#fde047"/></svg>`,
+    tokensGuerra: `<svg class="ccg-ico" viewBox="0 0 32 32" aria-hidden="true">
+      <circle cx="16" cy="16" r="13" fill="#7f1d1d" stroke="#fca5a5" stroke-width="1.5"/>
+      <path d="M12 8v16M12 9h10l-3 4 3 4H12" fill="#ef4444" stroke="#fee2e2" stroke-width="1.4" stroke-linejoin="round"/></svg>`,
 };
 
 /** Arte de los sobres (SVG): 'gratis' (verde), 'uno' (azul y morado) y 'diez' (dorado, tres sobres apilados). */
@@ -147,7 +162,7 @@ function sacudir(capa, n) {
 
 /**
  * Apertura de sobre. El sobre (con el arte de su tipo) brilla del color de la mejor carta que trae; se abre
- * deslizando el dedo para rasgarlo (o tocándolo / Enter). Explota en luz y las cartas se voltean una por una:
+ * solo, sin otro toque (brilla un momento). Explota en luz y las cartas se voltean una por una:
  * las épicas o mejores hacen temblar la pantalla con un destello, y las leyendas y MVP tienen su revelación a
  * pantalla completa (silueta negra y luego el jugador). «Saltar» (o tocar) voltea de golpe las comunes pero se
  * detiene en cada leyenda o MVP. Con varias cartas termina en un resumen ordenado por rareza; los fragmentos
@@ -171,12 +186,11 @@ export function revelarSobre(cartas, { nombreDe = (id) => id, sonar = () => {}, 
         capa.innerHTML = `
           <div class="ccg-rayos"></div>
           <div class="ccg-frag-total" hidden><i class="fa-solid fa-puzzle-piece"></i><b data-valor="0">0</b><small>fragmentos</small></div>
-          <button class="ccg-sobre-cerrado brillo-${mejor}" aria-label="Abrir el sobre (desliza o toca)">
+          <button class="ccg-sobre-cerrado brillo-${mejor}" aria-hidden="true" tabindex="-1">
             <span class="ccg-sobre-cuerpo">${sobreArte(tipo)}</span>
             <span class="ccg-tira" aria-hidden="true"></span>
             <span class="ccg-chispas" aria-hidden="true">${Array.from({ length: 8 }, (_, k) => `<i style="--k:${k}"></i>`).join('')}</span>
           </button>
-          <p class="ccg-pista" aria-hidden="true"><i class="fa-solid fa-hand-pointer"></i> Desliza para rasgar</p>
           <div class="ccg-cartas ${cartas.length > 1 ? 'muchas' : ''} ${cartas.length > 12 ? 'montones' : ''}">${cartas.map((c, i) => `
             <div class="ccg-carta rareza-${c.rareza}" style="--i:${i}">
               <div class="ccg-cara atras"><i class="fa-solid fa-futbol"></i></div>${frente(c)}
@@ -290,29 +304,9 @@ export function revelarSobre(cartas, { nombreDe = (id) => id, sonar = () => {}, 
         };
 
         capa.classList.add('fase-sobre');
+        // Se abre solo: el sobre brilla un momento y explota (sin rasgar ni otro toque)
         if (rapido) abrir();
-        else {
-            // Rasgar: deslizar sobre el sobre corta la tira de arriba; al 65 % se abre
-            let x0 = null, ancho = 1, movio = false;
-            sobre.addEventListener('pointerdown', (e) => {
-                x0 = e.clientX; ancho = sobre.getBoundingClientRect().width || 1; movio = false;
-                try { sobre.setPointerCapture(e.pointerId); } catch { /* sin captura */ }
-            });
-            sobre.addEventListener('pointermove', (e) => {
-                if (x0 === null || abierto) return;
-                const k = Math.max(0, Math.min(1, Math.abs(e.clientX - x0) / ancho));
-                if (k > 0.06) movio = true;
-                sobre.style.setProperty('--corte', k.toFixed(3));
-                if (k >= 0.65) { x0 = null; vibrar(30); abrir(); }
-            });
-            const soltar = () => { if (x0 === null) return; x0 = null; if (!abierto) sobre.style.setProperty('--corte', 0); };
-            sobre.addEventListener('pointerup', soltar);
-            sobre.addEventListener('pointercancel', soltar);
-            // Tocar (o Enter con el teclado) también lo abre
-            sobre.addEventListener('click', () => { if (!movio) abrir(); });
-            tiempos.push(setTimeout(() => { if (!abierto) capa.classList.add('con-pista'); }, 900));
-            sobre.focus({ preventScroll: true });
-        }
+        else tiempos.push(setTimeout(() => { if (!abierto) { vibrar(30); abrir(); } }, 450));
 
         capa.addEventListener('click', (e) => {
             if (e.target.closest('.ccg-continuar')) { cerrarTodo(); return; }

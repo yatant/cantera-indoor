@@ -1,6 +1,8 @@
 // Tienda · Caja (admin/tienda/caja): cobrar con turno abierto, salidas de efectivo y corte de caja.
 // Igual que CajaScreen/CajaViewModel de la app. Admin y cajero. Ver POS.md.
 import { crearPagina } from '../comun/marco.js';
+import { confirmar } from '../comun/dialogo.js';
+import { vibrar } from '../comun/gestos.js';
 import { normalizarNombre } from '../comun/nombres.js';
 import {
     escucharProductos, registrarVenta, inicializarVendidos, escucharMiTurno, abrirTurno, escucharSalidas, calcularCorte,
@@ -19,7 +21,7 @@ const SOLO_ADMIN = ['sueldos', 'renta'];
 crearPagina({
     seccion: 'tienda', sub: 'caja',
     setup({ msj, avisar, alEntrar, usuario }) {
-        const s = reactive({
+        const s = reactive({ cantidad: null,
             productos: [], cargando: true, carrito: [], busqueda: '', categoria: null, cobrando: false, cobro: null,
             turno: null, cargandoTurno: true, fondo: '', abriendo: false, salidas: [], salida: null, corte: null,
             turnoCent: 0, turnoTickets: 0, puntosGuardados: [], puntoId: null, catalogo: [], pines: [], cortesia: null,
@@ -77,14 +79,43 @@ crearPagina({
         const unidades = computed(() => s.carrito.reduce((t, x) => t + x.cantidad, 0));
         const salidasCent = computed(() => s.salidas.filter(g => g.estado === 'ok').reduce((t, g) => t + g.montoCent, 0));
 
-        function agregar(p) {
+        function agregar(p, cuantos = 1) {
             const x = s.carrito.find(y => y.producto.id === p.id);
-            if (x) x.cantidad++; else s.carrito.push({ producto: p, cantidad: 1 });
+            if (x) x.cantidad += cuantos; else s.carrito.push({ producto: p, cantidad: cuantos });
+            vibrar('toque');
+            // Con teclado y mouse el cursor regresa al buscador (para el lector de códigos), como en la app
+            if (matchMedia('(pointer: fine)').matches) document.querySelector('.caja-productos input')?.focus({ preventScroll: true });
         }
         function cambiarCantidad(id, n) {
-            if (n <= 0) s.carrito = s.carrito.filter(x => x.producto.id !== id);
-            else { const x = s.carrito.find(y => y.producto.id === id); if (x) x.cantidad = n; }
+            if (n <= 0) {
+                const i = s.carrito.findIndex(x => x.producto.id === id);
+                if (i === -1) return;
+                const [linea] = s.carrito.splice(i, 1);
+                // Quitar se puede deshacer (en la app, el mismo aviso)
+                avisar(`${linea.producto.nombre} quitado del ticket`, { deshacer: () => { if (!s.carrito.some(x => x.producto.id === id)) s.carrito.splice(Math.min(i, s.carrito.length), 0, linea); } });
+            } else { const x = s.carrito.find(y => y.producto.id === id); if (x) x.cantidad = n; }
         }
+        function vaciar() {
+            const antes = s.carrito;
+            s.carrito = [];
+            avisar('Ticket vacío', { deshacer: () => { if (!s.carrito.length) s.carrito = antes; } });
+        }
+        // Mantener presionado un producto (o clic derecho) pide la cantidad
+        let temporizadorLargo = null, largo = false;
+        const presionar = (p) => { largo = false; clearTimeout(temporizadorLargo); temporizadorLargo = setTimeout(() => { largo = true; vibrar('toque'); pedirCantidad(p); }, 500); };
+        const soltar = () => clearTimeout(temporizadorLargo);
+        const tocarProducto = (p) => { if (largo) { largo = false; return; } agregar(p); };
+        const pedirCantidad = (p) => { s.cantidad = { p, n: String(s.carrito.find(x => x.producto.id === p.id)?.cantidad || 1) }; };
+        function aceptarCantidad() {
+            const n = Math.floor(Number(s.cantidad.n));
+            if (!Number.isFinite(n) || n < 0 || n > 999) { avisar('Escribe una cantidad de 0 a 999.', true); return; }
+            const x = s.carrito.find(y => y.producto.id === s.cantidad.p.id);
+            if (x) cambiarCantidad(x.producto.id, n); else if (n > 0) agregar(s.cantidad.p, n);
+            s.cantidad = null;
+        }
+        /** Billetes con los que probablemente paga (igual que billetesSugeridos en CajaScreen.kt). */
+        const billetes = computed(() => [5000, 10000, 20000, 50000].map(b => Math.ceil(total.value / b) * b)
+            .filter((b, i, l) => b > total.value && l.indexOf(b) === i).sort((a, b) => a - b).slice(0, 4));
         /** Enter en el buscador: un lector de código de barras (USB o Bluetooth) escribe el código y manda Enter. */
         function enter() {
             const codigo = s.busqueda.trim(); if (!codigo) return;
@@ -112,7 +143,11 @@ crearPagina({
                 s.ultimoTicket = ticketDeVenta(v, variosPuntos.value ? nombrePuntoTurno.value : '');
                 if (s.ajustesImpresora.alCobrar) imprimirTicket(s.ultimoTicket);
                 const cambioTxt = v.cambioCent > 0 ? ' · Cambio ' + dinero(v.cambioCent) : '';
-                avisar(v.confirmada ? `Venta de ${dinero(v.totalCent)} registrada${cambioTxt}` : `Venta de ${dinero(v.totalCent)} guardada sin conexión; se subirá sola${cambioTxt}`);
+                const ticket = s.ultimoTicket;
+                vibrar('ok');
+                // «Imprimir» en el aviso: si la impresora falló o no se imprime al cobrar, no hay que buscar la venta
+                avisar(v.confirmada ? `Venta de ${dinero(v.totalCent)} registrada${cambioTxt}` : `Venta de ${dinero(v.totalCent)} guardada sin conexión; se subirá sola${cambioTxt}`,
+                    { deshacer: () => imprimirTicket(ticket), accion: s.ajustesImpresora.alCobrar ? 'Reimprimir' : 'Imprimir' });
             } catch (e) { c.error = 'No se pudo registrar la venta: ' + msj(e); }
             finally { s.cobrando = false; }
         }
@@ -208,7 +243,12 @@ crearPagina({
         const sumarPieza = (d, n) => { s.corte.conteo[d] = String(Math.max(0, piezasDe(d) + n)); };
         const verResultado = () => { if (contado.value == null) { avisar('Escribe lo que contaste.', true); return; } s.corte.paso = 'resultado'; };
         async function cerrar() {
-            const c = s.corte; c.enviando = true;
+            const c = s.corte;
+            // Si no cuadra, se confirma antes de cerrar (igual que CajaTurno.kt)
+            const difAntes = contado.value - c.datos.esperadoEfectivoCent;
+            if (difAntes !== 0 && !await confirmar(`${difAntes > 0 ? 'Sobran' : 'Faltan'} ${dinero(Math.abs(difAntes))}. Puedes volver a contar o cerrar así; queda registrado en el corte.`, { titulo: '¿Cerrar el turno sin cuadrar?', boton: 'Cerrar así' })) return;
+            if (s.corte !== c) return;
+            c.enviando = true;
             const conteo = c.porPiezas ? Object.fromEntries(DENOMINACIONES.map(d => [d, Math.max(0, Number(c.conteo[d]) || 0)])) : {};
             try {
                 await cerrarTurno(s.turno, c.datos, contado.value, conteo, c.nota, usuario());
@@ -222,6 +262,7 @@ crearPagina({
 
         return {
             s, TODOS, METODOS, categorias, usaMasVendidos, visibles, total, unidades, salidasCent, agregar, cambiarCantidad, enter,
+            vaciar, presionar, soltar, tocarProducto, pedirCantidad, aceptarCantidad, billetes,
             abrirCobro, cambio, cobrar, abrir, categoriasSalida, abrirSalida, guardarSalida, prepararCorte, leerCorte, contado, piezasDe, sumarPieza, verResultado, cerrar,
             DENOMINACIONES, denom, dinero, horaDe, esAdmin: () => usuario()?.rol === 'admin',
             puntos, variosPuntos, puntoElegido, nombrePuntoTurno, admins, costoCarrito, abrirCortesia, darCortesia,

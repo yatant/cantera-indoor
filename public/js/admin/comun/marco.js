@@ -9,6 +9,9 @@ import { cuantasCaben, cabenSecciones } from './barra-secciones.js';
 import { confirmar } from './dialogo.js';
 import { agrupar } from './grupos.js';
 import { conexion, TEXTO_SIN_CONEXION } from './conexion.js';
+import { registrarVisuales, siguienteTema, nombreTema, iconoTema, colorSeccion } from './visual.js';
+import { registrarIlustraciones } from './ilustraciones.js';
+import { instalarAtajos, instalarEnterSiguiente, guardarScroll, scrollGuardado, restaurarScroll, vibrar } from './gestos.js';
 
 const { createApp, reactive, computed, watch, ref, nextTick, onMounted, onBeforeUnmount } = Vue;
 
@@ -117,7 +120,8 @@ const PLANTILLA = /* html */ `
 
   <div v-else-if="ses.estado === 'login'" class="wrap">
     <div class="card login">
-      <img src="/icons/logo.svg" alt="" width="56" height="56">
+      <ilustracion nombre="cancha"></ilustracion>
+      <img src="/icons/logo.svg" alt="" width="56" height="56" class="login-logo">
       <h1>Panel Cantera</h1>
       <p class="muted" style="margin:0">Torneos, jornada, partidos, tienda, cobros, escuela y jugadores. Entra con tu cuenta.</p>
       <form @submit.prevent="hacerLogin">
@@ -132,14 +136,14 @@ const PLANTILLA = /* html */ `
 
   <div v-else-if="ses.estado === 'sinAcceso'" class="wrap">
     <div class="card login" style="text-align:center">
-      <i class="fa-solid fa-ban" style="font-size:40px;color:var(--live)"></i>
+      <ilustracion nombre="candado"></ilustracion>
       <h1>Sin acceso</h1>
       <p class="faint">{{ ses.usuario?.email }}</p>
       <p class="muted">{{ ses.motivo }}</p>
       <div class="acciones" style="justify-content:center">
         <a v-if="inicio" class="btn primary" :href="inicio">Ir a mi panel</a>
         <button v-else class="btn primary" @click="reintentar">Reintentar</button>
-        <button class="btn" @click="salir">Cerrar sesión</button>
+        <button class="btn" @click="salirSeguro">Cerrar sesión</button>
       </div>
     </div>
   </div>
@@ -150,13 +154,13 @@ const PLANTILLA = /* html */ `
         <a class="brand" href="/admin/"><img src="/icons/logo.svg" alt=""><span class="brand-name">Cantera <span>Panel</span></span></a>
         <div class="hueco-secciones" ref="hueco">
           <nav class="tabs secciones" aria-label="Secciones">
-            <a v-for="x in visibles" :key="x.id" :href="x.url" :class="{ on: x.id === secVista }"><i class="fa-solid" :class="x.icono"></i><span>{{ etiqueta(x) }}</span></a>
+            <a v-for="x in visibles" :key="x.id" :href="x.url" :class="{ on: x.id === secVista }" :style="{ '--ac': colorSeccion(x.id) }"><i class="fa-solid" :class="x.icono"></i><span>{{ etiqueta(x) }}</span></a>
             <div v-if="ocultas.length" class="mas-secciones" ref="masSecciones">
               <button type="button" :class="{ on: menuMas }" aria-haspopup="true" :aria-expanded="menuMas" @click="menuMas = !menuMas">
                 <i class="fa-solid fa-bars"></i><span>Más</span><i class="fa-solid fa-chevron-down flecha"></i>
               </button>
               <div v-if="menuMas" class="menu-secciones card">
-                <a v-for="x in ocultas" :key="x.id" :href="x.url" @click="menuMas = false"><i class="fa-solid" :class="x.icono"></i>{{ etiqueta(x) }}</a>
+                <a v-for="x in ocultas" :key="x.id" :href="x.url" @click="menuMas = false" :style="{ '--ac': colorSeccion(x.id) }"><i class="fa-solid" :class="x.icono"></i>{{ etiqueta(x) }}</a>
               </div>
             </div>
           </nav>
@@ -167,10 +171,24 @@ const PLANTILLA = /* html */ `
           </nav>
         </div>
         <a class="icon-btn" :href="urlPresentacion" target="_blank" rel="noopener" title="Presentación de la app" aria-label="Presentación de la app"><i class="fa-solid fa-person-chalkboard"></i></a>
-        <button class="icon-btn theme" @click="cambiarTema" :title="oscuro ? 'Modo claro' : 'Modo oscuro'" aria-label="Cambiar tema">
-          <i class="fa-solid" :class="oscuro ? 'fa-sun' : 'fa-moon'"></i>
-        </button>
-        <button class="icon-btn" :title="'Cerrar sesión (' + ses.usuario.email + ')'" aria-label="Cerrar sesión" @click="salir"><i class="fa-solid fa-right-from-bracket"></i></button>
+        <!-- Menú de cuenta: avatar, nombre, correo, rol, tema y salir (espejo de AccountMenu en Common.kt) -->
+        <div class="menu-cuenta theme" ref="menuCuentaEl">
+          <button type="button" class="btn-cuenta" :aria-expanded="menuCuenta" aria-haspopup="true" aria-label="Cuenta" @click="menuCuenta = !menuCuenta">
+            <avatar-ini :nombre="nombreUsuario" tam="chico"></avatar-ini>
+          </button>
+          <div v-if="menuCuenta" class="card menu-cuenta-caja" role="menu">
+            <div class="menu-cuenta-yo">
+              <avatar-ini :nombre="nombreUsuario"></avatar-ini>
+              <div style="min-width:0">
+                <b class="truncate" style="display:block">{{ nombreUsuario }}</b>
+                <span class="faint truncate" style="display:block;font-size:12px">{{ ses.usuario.email }}</span>
+                <chip-rol :rol="ses.usuario.rol" style="margin-top:6px"></chip-rol>
+              </div>
+            </div>
+            <button type="button" role="menuitem" @click="cambiarTema"><i class="fa-solid" :class="iconoTema(tema.v)"></i>{{ nombreTema(tema.v) }}</button>
+            <button type="button" role="menuitem" @click="salirSeguro"><i class="fa-solid fa-right-from-bracket"></i>Cerrar sesión</button>
+          </div>
+        </div>
       </div>
       <div v-if="actual && actual.subs.length > 1" class="subnav">
         <div v-if="agrupadas" class="wrap agrupadas">
@@ -191,19 +209,19 @@ const PLANTILLA = /* html */ `
     <main class="wrap"><slot></slot></main>
 
     <nav class="bottom-nav">
-      <a v-for="x in enBarra" :key="x.id" :href="x.url" :class="{ on: x.id === secVista }"><i class="fa-solid" :class="x.icono"></i>{{ etiqueta(x) }}</a>
+      <a v-for="x in enBarra" :key="x.id" :href="x.url" :class="{ on: x.id === secVista }" :style="{ '--ac': colorSeccion(x.id) }"><i class="fa-solid" :class="x.icono"></i>{{ etiqueta(x) }}</a>
       <button v-if="enMas.length" type="button" :class="{ on: enMas.some(x => x.id === secVista) }" @click="mas = !mas">
         <i class="fa-solid fa-ellipsis"></i>{{ enMas.find(x => x.id === secVista) ? etiqueta(enMas.find(x => x.id === secVista)) : 'Más' }}
       </button>
     </nav>
     <div v-if="mas" class="modal-bg" @click.self="mas = false">
       <div class="card modal hoja-mas">
-        <a v-for="x in enMas" :key="x.id" :href="x.url" :class="{ on: x.id === secVista }"><i class="fa-solid" :class="x.icono"></i>{{ etiqueta(x) }}</a>
+        <a v-for="x in enMas" :key="x.id" :href="x.url" :class="{ on: x.id === secVista }" :style="{ '--ac': colorSeccion(x.id) }"><i class="fa-solid" :class="x.icono"></i>{{ etiqueta(x) }}</a>
       </div>
     </div>
   </template>
 
-  <div v-if="ses.aviso" class="toast" :class="{ error: ses.aviso.error }" role="status">{{ ses.aviso.texto }}</div>
+  <div v-if="ses.aviso" :key="ses.aviso.n" class="toast" :class="{ error: ses.aviso.error, 'con-accion': ses.aviso.deshacer }" :role="ses.aviso.error ? 'alert' : 'status'"><i class="fa-solid" :class="ses.aviso.error ? 'fa-circle-exclamation' : 'fa-circle-check'" aria-hidden="true"></i><span>{{ ses.aviso.texto }}</span><button v-if="ses.aviso.deshacer" type="button" class="toast-accion" @click="deshacerAviso">{{ ses.aviso.accion || 'Deshacer' }}</button></div>
   <div v-if="tip.visible" class="tip" :style="{ left: tip.x + 'px', top: tip.y + 'px' }">{{ tip.texto }}</div>
 </div>`;
 
@@ -216,10 +234,24 @@ const ses = reactive({
     destino: null,       // ruta de la página que se está abriendo (el menú la marca al instante)
 });
 let avisoTimer = null;
-export function avisar(texto, error = false) {
-    ses.aviso = { texto, error };
+/**
+ * Aviso abajo de la pantalla (en la app, Snackbar). [opciones]: true (o { error: true }) lo pinta de error;
+ * { deshacer: fn, accion: 'Deshacer' } agrega el botón para revertir lo que se acaba de hacer y dura 5 s
+ * (en lugar de pedir confirmación antes de quitar algo). Los errores vibran en el teléfono.
+ */
+export function avisar(texto, opciones = false) {
+    const o = typeof opciones === 'object' && opciones ? opciones : { error: !!opciones };
+    ses.aviso = { texto, error: !!o.error, deshacer: o.deshacer || null, accion: o.accion || null, n: (ses.aviso?.n || 0) + 1 };
+    if (o.error) vibrar('error');
     clearTimeout(avisoTimer);
-    avisoTimer = setTimeout(() => (ses.aviso = null), 4000);
+    avisoTimer = setTimeout(() => (ses.aviso = null), o.deshacer ? 5000 : o.error ? 6000 : 4000);
+}
+/** Toca «Deshacer» del aviso: corre la función una sola vez y quita el aviso. */
+function deshacerAviso() {
+    const fn = ses.aviso?.deshacer;
+    ses.aviso = null;
+    clearTimeout(avisoTimer);
+    try { fn?.(); } catch (e) { avisar(msj(e), true); }
 }
 
 const MAX_BARRA = 5;
@@ -283,6 +315,11 @@ const precargarMenu = () => (window.requestIdleCallback || setTimeout)(() =>
 
 const hayCambiosSinGuardar = () => !!pagina?.salidas.some(f => { try { return f(); } catch { return false; } });
 addEventListener('beforeunload', (e) => { if (hayCambiosSinGuardar()) { e.preventDefault(); e.returnValue = ''; } });
+/** Cerrar sesión: solo pregunta si hay cambios sin guardar (igual que la app con sus borradores). */
+async function salirSeguro() {
+    if (hayCambiosSinGuardar() && !await confirmar('Tienes cambios sin guardar y se perderán.', { titulo: '¿Cerrar sesión?', boton: 'Cerrar sesión', peligro: true })) return;
+    salir();
+}
 
 /**
  * Abre otra página del panel sin recargar: trae su HTML, toma su #app y su script, monta la nueva app
@@ -307,6 +344,7 @@ async function abrirPagina(url, reemplazar, historial) {
         const script = scriptDe(html, u);
         if (!nuevo || !script) throw new Error('No es una página del panel');
 
+        if (pagina) guardarScroll(pagina.url);  // para volver al mismo lugar con el botón atrás
         if (historial) history[reemplazar ? 'replaceState' : 'pushState'](null, '', u.href);
         const anterior = pagina;
         anterior?.cerrar();  // deja de escuchar Firestore y la sesión de la página anterior
@@ -328,11 +366,14 @@ async function abrirPagina(url, reemplazar, historial) {
             document.title = html.title;
             scrollTo(0, 0);
         };
+        // Con el botón atrás se regresa a donde estabas en esa lista (cuando ya cargó)
+        const volverA = historial ? 0 : scrollGuardado(u.href);
         // Fundido corto entre páginas (las barras se quedan quietas, ver admin.css). Sin soporte o con
         // «reducir movimiento», el cambio es directo.
         if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
             await document.startViewTransition(cambiar).updateCallbackDone;
         } else cambiar();
+        restaurarScroll(volverA);
         ses.destino = null;
         precargarMenu();
     } catch (e) {
@@ -340,6 +381,23 @@ async function abrirPagina(url, reemplazar, historial) {
         location.assign(u.href);
     }
 }
+
+/**
+ * Onda al tocar botones, pestañas y tarjetas que se pueden tocar (en la app la pone Material: ripple).
+ * Con «reducir movimiento» no sale.
+ */
+document.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const el = e.target.closest?.('.btn, .icon-btn, .pestanas a, .tabs a, .chips button, .seg button, .bottom-nav a, .bottom-nav button, .producto, .slots button');
+    if (!el || el.disabled) return;
+    const r = el.getBoundingClientRect();
+    const t = Math.max(r.width, r.height) * 2;
+    const onda = document.createElement('span');
+    onda.className = 'onda';
+    onda.style.cssText = `width:${t}px;height:${t}px;left:${e.clientX - r.left - t / 2}px;top:${e.clientY - r.top - t / 2}px`;
+    el.appendChild(onda);
+    onda.addEventListener('animationend', () => onda.remove(), { once: true });
+}, { passive: true });
 
 /** Enlaces internos del panel (/admin/...): se abren sin recargar. Ctrl/⌘-clic sigue abriendo otra pestaña. */
 document.addEventListener('click', (e) => {
@@ -357,6 +415,10 @@ for (const tipo of ['pointerover', 'touchstart', 'focusin']) {
     document.addEventListener(tipo, (e) => { const a = e.target.closest?.('a[href]'); if (a) precargar(a.href); }, { passive: true });
 }
 addEventListener('popstate', () => navegar(location.href, { historial: false }));
+// Al recargar o salir del panel también se recuerda la posición (la recarga normal vuelve sola)
+addEventListener('pagehide', () => guardarScroll(location.href));
+instalarAtajos();
+instalarEnterSiguiente();
 
 /**
  * Monta la página. [setup](ctx) es como el setup de Vue y regresa lo que usa la plantilla de la página.
@@ -428,11 +490,20 @@ export function crearPagina({ seccion, sub = 'index', setup = () => ({}), rediri
             // Tema claro / oscuro (misma preferencia que la web pública: localStorage 'tema')
             const tema = reactive({ v: guardado('tema', null) });
             const oscuro = computed(() => tema.v ? tema.v === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches);
+            // Automático → oscuro → claro (comun/visual.js · siguienteTema; en la app, PreferenciaTema)
             const cambiarTema = () => {
-                tema.v = oscuro.value ? 'light' : 'dark';
-                guardar('tema', tema.v);
-                document.documentElement.dataset.theme = tema.v;
+                tema.v = siguienteTema(tema.v);
+                try { tema.v ? localStorage.setItem('tema', tema.v) : localStorage.removeItem('tema'); } catch { /* sin almacenamiento */ }
+                if (tema.v) document.documentElement.dataset.theme = tema.v;
+                else delete document.documentElement.dataset.theme;
+                avisar(nombreTema(tema.v));
             };
+            const menuCuenta = ref(false);
+            const menuCuentaEl = ref(null);
+            const nombreUsuario = computed(() => ses.usuario?.nombre || ses.usuario?.email?.split('@')[0] || '');
+            const cerrarMenuCuenta = (e) => { if (menuCuenta.value && !menuCuentaEl.value?.contains(e.target)) menuCuenta.value = false; };
+            onMounted(() => document.addEventListener('click', cerrarMenuCuenta));
+            onBeforeUnmount(() => document.removeEventListener('click', cerrarMenuCuenta));
 
             const mas = ref(false);
 
@@ -465,9 +536,9 @@ export function crearPagina({ seccion, sub = 'index', setup = () => ({}), rediri
             const urlPresentacion = '/presentacion' + (enEmulador ? '?emulador=' + (sessionStorage.getItem('pos-emulador') || '') : '');
             return {
                 ses, login, secciones, actual, agrupadas, secVista, subVista, enBarra, enMas, inicio, etiqueta, seccion, sub, enEmulador,
-                hacerLogin, olvide, salir, tip, mostrarTip, ocultarTip: () => (tip.visible = false), oscuro, cambiarTema,
+                hacerLogin, olvide, salir, salirSeguro, tip, mostrarTip, ocultarTip: () => (tip.visible = false), oscuro, cambiarTema, tema, menuCuenta, menuCuentaEl, nombreUsuario, nombreTema, iconoTema,
                 mas, urlPresentacion, hueco, medir, masSecciones, menuMas, visibles, ocultas, reintentar: () => location.reload(),
-                conexion, TEXTO_SIN_CONEXION,
+                conexion, TEXTO_SIN_CONEXION, colorSeccion, deshacerAviso,
             };
         },
     };
@@ -512,8 +583,14 @@ export function crearPagina({ seccion, sub = 'index', setup = () => ({}), rediri
         }
     });
 
+    // Acento de la sección (comun/visual.js · colorSeccion; en la app, LocalAcento): lo usa admin.css como --acento
+    document.documentElement.style.setProperty('--acento', colorSeccion(seccion));
+    document.documentElement.dataset.seccion = seccion;
+
     const app = createApp({ setup: () => setup(ctx) || {} });
     app.component('pos-marco', Marco);
+    registrarVisuales(app);
+    registrarIlustraciones(app);
     // v-foco: pone el cursor en el campo al abrir un diálogo (autofocus no sirve en elementos que Vue agrega después)
     app.directive('foco', { mounted: (el) => setTimeout(() => { el.focus(); el.select?.(); }, 0) });
     app.mount(montarEn || '#app');

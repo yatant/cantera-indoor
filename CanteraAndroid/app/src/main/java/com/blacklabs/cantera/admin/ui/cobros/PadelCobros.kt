@@ -1,5 +1,6 @@
 package com.blacklabs.cantera.admin.ui.cobros
 
+import androidx.compose.ui.draw.drawBehind
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
@@ -188,7 +189,13 @@ internal fun PadelContenido(
                                         color = col.primaryContainer, shape = RoundedCornerShape(10.dp),
                                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { vm.limpiarError(); ver = a },
                                     ) {
-                                        Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalArrangement = Arrangement.Center) {
+                                        // Franja a la izquierda: del acento, o roja si debe (igual que el panel)
+                                        val franja = if (Padel.falta(a, pagado[a.id] ?: 0) > 0) col.error else col.primary
+                                        Column(
+                                            Modifier.drawBehind { drawRect(franja, size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height)) }
+                                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                                            verticalArrangement = Arrangement.Center,
+                                        ) {
                                             Text(a.nombre, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             val falta = Padel.falta(a, pagado[a.id] ?: 0)
                                             Text(

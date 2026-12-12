@@ -69,19 +69,6 @@ service cloud.firestore {
       allow update: if esAdmin() || (puedeArbitrar() && soloCambia(['partidos']));
     }
 
-    // Equipos de distintas canchas que comparten jugadores: no juegan a la misma hora (ver Jornada).
-    // Los liga el admin; el árbitro los lee para ver los avisos de empalme en la Jornada.
-    match /equipos_ligados/{grupoId} {
-      allow read: if puedeArbitrar();
-      allow delete: if esAdmin();
-      allow create, update: if esAdmin()
-        && request.resource.data.keys().hasOnly(['nombre', 'miembros'])
-        && request.resource.data.nombre is string
-        && request.resource.data.nombre.size() > 0 && request.resource.data.nombre.size() <= 60
-        && request.resource.data.miembros is list
-        && request.resource.data.miembros.size() >= 2 && request.resource.data.miembros.size() <= 10;
-    }
-
     // Fichas y estadísticas acumuladas de los jugadores (año de nacimiento, nunca la fecha completa).
     // Solo las leen administradores y árbitros; la web lee `resumen/jugadores`.
     // El árbitro crea jugadores (refuerzos) y suma estadísticas al finalizar un partido.

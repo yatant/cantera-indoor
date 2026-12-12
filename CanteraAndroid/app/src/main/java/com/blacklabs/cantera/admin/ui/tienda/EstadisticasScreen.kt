@@ -1,5 +1,11 @@
 package com.blacklabs.cantera.admin.ui.tienda
 
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import com.blacklabs.cantera.admin.ui.components.LocalAcento
+import com.blacklabs.cantera.admin.ui.theme.Amber500
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -105,9 +111,9 @@ fun EstadisticasContenido(modifier: Modifier = Modifier, vm: EstadisticasViewMod
                     stats == null -> item(span = { GridItemSpan(maxLineSpan) }) { LoadingBox(Modifier.height(300.dp), "Cargando estadísticas…") }
                     else -> {
                         if (state.cargando) item(span = { GridItemSpan(maxLineSpan) }) { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-                        items(stats.kpis, key = { it.label }) { KpiCard(it, state.periodo.vsTexto) }
+                        itemsIndexed(stats.kpis, key = { _, k -> k.label }) { i, k -> KpiCard(k, state.periodo.vsTexto, i) }
                         state.gastos?.let { g ->
-                            item(key = "gastos") { KpiCard(Kpi("Gastos", dinero(g.totalCent), sinVs = true, nota = "Sueldos, renta, compras…"), state.periodo.vsTexto) }
+                            item(key = "gastos") { KpiCard(Kpi("Gastos", dinero(g.totalCent), sinVs = true, nota = "Sueldos, renta, compras…"), state.periodo.vsTexto, stats.kpis.size) }
                             item(key = "neta") {
                                 KpiCard(
                                     Kpi(
@@ -115,6 +121,7 @@ fun EstadisticasContenido(modifier: Modifier = Modifier, vm: EstadisticasViewMod
                                         nota = if (stats.cortesiasCostoCent > 0) "Ventas − costo − gastos − cortesías" else "Ventas − costo − gastos",
                                     ),
                                     state.periodo.vsTexto,
+                                    stats.kpis.size + 1,
                                 )
                             }
                         }
@@ -187,9 +194,18 @@ private fun SelectorPeriodo(
 }
 
 @Composable
-private fun KpiCard(k: Kpi, vsTexto: String) {
+private fun KpiCard(k: Kpi, vsTexto: String, indice: Int = 0) {
+    // Franja superior y halo de un color distinto por indicador: acento, azul, verde, oro (.kpi::before en la web)
+    val franja = listOf(LocalAcento.current, Color(0xFF0EA5E9), Emerald500, Amber500)[indice % 4]
     ElevatedCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(14.dp)) {
+        Column(
+            Modifier
+                .drawBehind {
+                    drawRect(Brush.horizontalGradient(listOf(franja, franja.copy(alpha = 0.3f))), size = size.copy(height = 3.dp.toPx()))
+                    drawCircle(Brush.radialGradient(listOf(franja.copy(alpha = 0.18f), Color.Transparent), center = Offset(size.width + 15.dp.toPx(), -15.dp.toPx()), radius = 45.dp.toPx()), 45.dp.toPx(), Offset(size.width + 15.dp.toPx(), -15.dp.toPx()))
+                }
+                .padding(14.dp),
+        ) {
             Text(k.label.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             Text(k.valor, style = MaterialTheme.typography.headlineSmall, maxLines = 1, modifier = Modifier.padding(vertical = 4.dp))
             val c = MaterialTheme.colorScheme

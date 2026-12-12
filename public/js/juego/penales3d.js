@@ -2,6 +2,7 @@
 // cámara detrás del tirador viendo la portería de la derecha. penalesVista.js lleva el juego (turnos,
 // controles, mira y letreros) y le pide a esto que pinte el mundo en cada cuadro.
 import { crearModelos } from './modelos3d.js';
+import { baseLista, crearModelosFutbolista } from './personaje3d.js';
 import { crearEstadio } from './estadio3d.js';
 import { X_GOL, DISTANCIA_PENAL, golAMundo, mundoAGol, balonPenal, porteroPenal } from './vista3d.js';
 import { ARCO } from './cancha.js';
@@ -25,7 +26,7 @@ function colores(u, n, portero) {
  * Crea la vista 3D de los penales sobre `canvas` (que queda arriba, transparente, para la mira y
  * los letreros). `T` = Three.js; `clima` = el del partido. Si WebGL falla, lanza un error.
  */
-export function crearPenales3d(canvas, T, { clima = 'despejado', calidad = 'alta' } = {}) {
+export function crearPenales3d(canvas, T, { clima = 'despejado', calidad = 'alta', gacha = false } = {}) {
     const lienzo = document.createElement('canvas');
     lienzo.className = 'cancha-3d';
     lienzo.setAttribute('aria-hidden', 'true');
@@ -45,6 +46,10 @@ export function crearPenales3d(canvas, T, { clima = 'despejado', calidad = 'alta
     const camara = new T.PerspectiveCamera(FOV, 16 / 9, 0.3, 260);
     const modelos = crearModelos(T);
     const estadio = crearEstadio(T, escena, modelos, alta);
+    // En el gacha: los futbolistas de los avatares (si su modelo ya cargó); si no, el muñeco de siempre
+    const bFut = gacha ? baseLista() : null;
+    const futbolistas = bFut ? crearModelosFutbolista(modelos, bFut) : null;
+    const fab = futbolistas || modelos;
     estadio.clima(clima, alta);
 
     const balon = modelos.balon();
@@ -91,15 +96,16 @@ export function crearPenales3d(canvas, T, { clima = 'despejado', calidad = 'alta
         const { dt, reloj, tiraYo, tiro, uniformes, ronda } = e;
         const uT = uniformes[tiraYo ? 0 : 1], uP = uniformes[tiraYo ? 1 : 0];
         const nT = ronda * 2 + (tiraYo ? 0 : 1);
-        tirador = figura(tirador, claveTirador, `${uT.camisa}|${nT}`, () => modelos.jugador(colores(uT, nT, false)));
-        claveTirador = `${uT.camisa}|${nT}`;
-        portero = figura(portero, clavePortero, uP.portero, () => modelos.jugador(colores(uP, tiraYo ? 1 : 0, true)));
-        clavePortero = uP.portero;
+        const kT = `${uT.camisa}|${nT}|${e.idTirador || ''}`, kP = `${uP.portero}|${e.idPortero || ''}`;
+        tirador = figura(tirador, claveTirador, kT, () => fab.jugador({ ...colores(uT, nT, false), id: e.idTirador, numero: '' }));
+        claveTirador = kT;
+        portero = figura(portero, clavePortero, kP, () => fab.jugador({ ...colores(uP, tiraYo ? 1 : 0, true), id: e.idPortero, numero: 1 }));
+        clavePortero = kP;
         const t = tiro ? tiro.t : 0;
         // Tirador: espera atrás del balón, corre dos pasos y patea
         const carrera = Math.min(1, t / 0.12);
         const tx = PUNTO_X - 1.5 + carrera * 1.15, tz = -0.75 + carrera * 0.3;
-        modelos.posar(tirador, {
+        fab.posar(tirador, {
             yaw: Math.PI / 2, inclina: tiro ? 0.12 : 0, ladeo: 0, alzado: 0, escala: 1, escalaY: 1,
             piernas: 'correr', brazos: 'normal', fase: tiro ? t * 18 : reloj * 2, corre: tiro && t < 0.15 ? 1 : 0.06, cara: 'normal',
         });
@@ -115,7 +121,7 @@ export function crearPenales3d(canvas, T, { clima = 'despejado', calidad = 'alta
         // Portero: brinquitos en la línea antes del tiro; luego se lanza
         const pp = porteroPenal(tiro ? tiro.lanzamiento : 0, e.avance);
         if (!tiro) { pp.pose.alzado = Math.abs(Math.sin(reloj * 4)) * 0.06; pp.pose.brazos = 'abiertos'; }
-        modelos.posar(portero, pp.pose);
+        fab.posar(portero, pp.pose);
         const px = X_GOL - 0.3;
         portero.raiz.position.set(px, 0, pp.z);
         portero.sombra.position.set(px, 0.012, pp.z);

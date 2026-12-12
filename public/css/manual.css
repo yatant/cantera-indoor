@@ -84,3 +84,4 @@ details p { margin: 8px 0 0; }
   .layout { grid-template-columns: 1fr; }
   .sec { box-shadow: none; break-inside: avoid-page; }
 }
+.toc a.actual { background: var(--primary-soft); color: var(--text); }

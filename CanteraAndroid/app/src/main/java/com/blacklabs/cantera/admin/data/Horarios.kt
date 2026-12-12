@@ -26,6 +26,20 @@ object Horarios {
     fun diaDe(slotKey: String) = slotKey.substringBefore('-')
     fun horaDe(slotKey: String) = slotKey.substringAfter('-')
 
+    /**
+     * Fecha de [dia] en la semana de [now] (la semana va de domingo a sábado, como el id de semana).
+     * Igual que fechasDeLaSemana() de la web (public-index/utils.js).
+     */
+    fun fechaDe(dia: String, now: ZonedDateTime = ZonedDateTime.now()): java.time.LocalDate {
+        val hoy = now.toLocalDate()
+        val domingo = hoy.minusDays((hoy.dayOfWeek.value % 7).toLong())
+        return domingo.plusDays(dias.indexOf(dia).toLong() + 1)
+    }
+
+    /** "10 dic": fecha corta de [dia] en esta semana, como fechaDia() en la Jornada del panel web. */
+    fun fechaCorta(dia: String, now: ZonedDateTime = ZonedDateTime.now()): String =
+        fechaDe(dia, now).format(java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.forLanguageTag("es-MX"))).replace(".", "")
+
     /** Día de hoy en la lista de [dias] (domingo cae en lunes, igual que la web). */
     fun diaDeHoy(now: ZonedDateTime = ZonedDateTime.now()): String =
         if (now.dayOfWeek == DayOfWeek.SUNDAY) dias.first() else dias[now.dayOfWeek.value - 1]

@@ -71,7 +71,8 @@ fun InventarioContenido(usuario: Usuario, snackbar: SnackbarHostState, modifier:
     var mover by remember { mutableStateOf<Pair<Producto, TipoMovimiento>?>(null) }
     var traspaso by remember { mutableStateOf<Producto?>(null) }
     val lista = remember(state.productos, state.puntoId, state.puntosGuardados, texto, soloBajo) {
-        state.enPunto.filter { (!soloBajo || it.stockBajo) && it.coincide(texto) }
+        // Los de stock bajo van primero (igual que el panel)
+        state.enPunto.filter { (!soloBajo || it.stockBajo) && it.coincide(texto) }.sortedByDescending { it.stockBajo }
     }
     val fmt = remember { SimpleDateFormat("d MMM HH:mm", Locale.forLanguageTag("es-MX")) }
 

@@ -1388,7 +1388,8 @@ test('regalos: el administrador regala, el jugador cobra una vez y el sync lo de
 import { regaloDiarioPendiente, cobrarRegaloDiario } from '../public/js/juego/gacha/regalos.js';
 import { REGALO_DIARIO, RECURSOS, TOPES_RECURSOS_DIA } from '../public/js/juego/gacha/reglas.js';
 import { topeDeBase, dentroDeBase, aceptaGlobales, motivoGlobales, usarGlobales, ASCENSOS as ASC } from '../public/js/juego/gacha/progreso.js';
-import { costoArtefacto, motivoArtefacto, mejorarArtefacto, NIVEL_MAX_ARTEFACTO, articuloVigente, TIENDAS as TIENDAS2, comprar as comprar2 } from '../public/js/juego/gacha/economia.js';
+import { costoArtefacto, motivoArtefacto, mejorarArtefacto, NIVEL_MAX_ARTEFACTO, articuloVigente, TIENDAS as TIENDAS2, comprar as comprar2, mejorarVarias, bonosEquipamiento as bonosEq, costoEquipo as costoEq, motivoEquipo as motivoEq, mejorarEquipo as mejorarEq } from '../public/js/juego/gacha/economia.js';
+import { migrarEquipoPorJugador } from '../public/js/juego/gacha/reglas.js';
 import { probMvpLeyenda } from '../public/js/juego/gacha/mvp.js';
 
 test('regalo diario: 10,000 monedas y 3,000 diamantes una vez por día y el Worker lo deja pasar', () => {
@@ -1413,14 +1414,16 @@ test('base del jugador: C a SSR llegan hasta UR con artefacto; UR llega hasta SS
     assert.equal(topeDeBase('UR'), 'SSS');
     assert.equal(topeDeBase(undefined), 'UR');
     assert.ok(dentroDeBase('UR', 'C') && !dentroDeBase('SP', 'SSR') && dentroDeBase('SSS', 'UR'));
-    // El ascenso a SP lo frena la base; a SS/SSS piden artefacto 15 y 20
+    // El ascenso a SP lo frena la base; a SS/SSS piden artefacto 75 y 100 (del mismo jugador)
     let u = enNivel(40);
-    u = con(u, 'a', { categoria: 'UR', nivel: 80, estrellas: 7, fragmentos: 999 });
-    u = { ...u, recursos: { ...u.recursos, monedas: 1e7, materialAscenso: 999 }, artefactos: { copa: 10 } };
+    u = con(u, 'a', { categoria: 'UR', nivel: 80, estrellas: 7, fragmentos: 999, artefactos: { copa: 50 } });
+    u = { ...u, recursos: { ...u.recursos, monedas: 1e7, materialAscenso: 999 } };
     assert.match(motivoAscenso(u, 'a', 'SR'), /Base SR: llega hasta UR/);
     assert.equal(motivoAscenso(u, 'a', 'UR'), '');
-    assert.deepEqual([ASC.SS.artefacto, ASC.SSS.artefacto], [15, 20]);
-    assert.match(motivoAscenso(con(u, 'a', { categoria: 'SP', nivel: 90 }), 'a', 'UR'), /artefacto nivel 15/);
+    assert.deepEqual([ASC.SS.artefacto, ASC.SSS.artefacto], [75, 100]);
+    assert.match(motivoAscenso(con(u, 'a', { categoria: 'SP', nivel: 90 }), 'a', 'UR'), /artefacto nivel 75/);
+    // El artefacto de otro jugador no sirve
+    assert.match(motivoAscenso(con(u, 'a', { artefactos: {} }), 'a', 'UR'), /artefacto nivel 50/);
     // 7★ SSS llega a nivel 110
     assert.equal(nivelMaximoJugador({ categoria: 'SSS', estrellas: 7 }), 110);
     assert.equal(nivelMaximoJugador({ categoria: 'SS', estrellas: 7 }), 100);
@@ -1452,19 +1455,52 @@ test('fragmentos globales: sirven para base C a SSR (no UR ni MVP) y tienen tope
     assert.ok(TIENDAS2.general.articulos.some(a => a.da.fragmentosGlobales));
 });
 
-test('artefacto: nivel 20, cada nivel pide más diamantes de artefacto', () => {
-    assert.equal(NIVEL_MAX_ARTEFACTO, 20);
-    for (let n = 1; n < 20; n++) assert.ok(costoArtefacto(n).diamantes > costoArtefacto(n - 1).diamantes, `nivel ${n}`);
+test('artefactos y equipamiento: de cada jugador, hasta nivel 100 y solo le suman a él', () => {
+    assert.equal(NIVEL_MAX_ARTEFACTO, 100);
+    for (let n = 1; n < 100; n++) assert.ok(costoArtefacto(n).diamantes >= costoArtefacto(n - 1).diamantes && costoArtefacto(n).monedas > costoArtefacto(n - 1).monedas, `nivel ${n}`);
+    assert.ok(costoArtefacto(99).diamantes > costoArtefacto(0).diamantes * 20);
     let u = enNivel(25);
-    u = { ...u, recursos: { ...u.recursos, monedas: 1e6, diamantesArtefacto: 10 } };
-    assert.match(motivoArtefacto(u, 'copa'), /diamantes de artefacto/);
+    u = { ...u, recursos: { ...u.recursos, monedas: 1e6, diamantesArtefacto: 0 } };
+    assert.match(motivoArtefacto(u, 'a', 'copa'), /diamantes de artefacto/);
     u = { ...u, recursos: { ...u.recursos, diamantesArtefacto: 1000 } };
-    assert.equal(motivoArtefacto(u, 'copa'), '');
-    const n = mejorarArtefacto(u, 'copa');
-    assert.deepEqual([n.artefactos.copa, n.recursos.diamantesArtefacto], [1, 1000 - costoArtefacto(0).diamantes]);
-    assert.equal(motivoArtefacto({ ...u, artefactos: { copa: 20 } }, 'copa'), 'Nivel máximo');
-    assert.ok(validarSync(enNivel(25), { ...enNivel(25), artefactos: { copa: 20 } }, { ahora: T0, referencia: T0 }).ok);
-    assert.equal(validarSync(enNivel(25), { ...enNivel(25), artefactos: { copa: 21 } }, { ahora: T0, referencia: T0 }).ok, false);
+    assert.equal(motivoArtefacto(u, 'a', 'copa'), '');
+    const n = mejorarArtefacto(u, 'a', 'copa');
+    assert.deepEqual([n.jugadores.a.artefactos.copa, n.recursos.diamantesArtefacto], [1, 1000 - costoArtefacto(0).diamantes]);
+    assert.equal(motivoArtefacto(con(u, 'a', { artefactos: { copa: 100 } }), 'a', 'copa'), 'Nivel máximo');
+    // Equipamiento: uniforme, espinilleras y tacos; +10 sube varios niveles mientras alcance
+    let e = { ...enNivel(25), recursos: { ...enNivel(25).recursos, monedas: 1e6 } };
+    const r = mejorarVarias(e, x => motivoEq(x, 'a', 'tacos'), x => mejorarEq(x, 'a', 'tacos'), 10);
+    assert.equal(r.subidos, 10);
+    assert.equal(r.u.jugadores.a.equipamiento.tacos, 10);
+    assert.equal(r.u.recursos.monedas, 1e6 - Array.from({ length: 10 }, (_, k) => costoEq(k)).reduce((t, x) => t + x, 0));
+    // Solo a ese jugador
+    assert.ok(bonosEq(r.u, 'a').mult.tiro > 0);
+    assert.equal(bonosEq(r.u, 'b').mult.tiro || 0, 0);
+    // El Worker: hasta 100, piezas conocidas
+    const base = enNivel(25);
+    assert.ok(validarSync(base, con(base, 'a', { artefactos: { copa: 100 }, equipamiento: { tacos: 100 } }), { ahora: T0, referencia: T0 }).ok);
+    assert.equal(validarSync(base, con(base, 'a', { artefactos: { copa: 101 } }), { ahora: T0, referencia: T0 }).ok, false);
+    assert.equal(validarSync(base, con(base, 'a', { equipamiento: { capa: 1 } }), { ahora: T0, referencia: T0 }).ok, false);
+    assert.match(validarSync(enNivel(5), con(enNivel(5), 'a', { equipamiento: { tacos: 1 } }), { ahora: T0, referencia: T0 }).motivo, /Equipo antes de tiempo/);
+});
+
+test('migración: el equipo y los artefactos de la cuenta pasan a cada jugador con la misma fuerza', () => {
+    const viejo = { ...enNivel(25), artefactos: { copa: 4 }, inventario: { ...enNivel(25).inventario, equipo: { uniforme: { nivel: 3 }, guantes: { nivel: 10 } } } };
+    const m = migrarEquipoPorJugador(viejo);
+    assert.deepEqual(m.artefactos, {});
+    assert.deepEqual(m.inventario.equipo, {});
+    for (const id of Object.keys(viejo.jugadores)) {
+        assert.deepEqual(m.jugadores[id].artefactos, { copa: 20 });
+        assert.deepEqual(m.jugadores[id].equipamiento, { uniforme: 30, tacos: 100 });
+    }
+    // El bono de un jugador queda igual que antes (copa 4 → +4 % de tiro; uniforme 3 → +3 % de velocidad)
+    assert.ok(Math.abs(bonosEq(m, 'a').mult.tiro - 0.04 - 0.1) < 1e-9);
+    assert.ok(Math.abs(bonosEq(m, 'a').mult.velocidad - 0.03) < 1e-9);
+    // El Worker acepta la cuenta ya repartida y la versión vieja sin cambios, pero no que suba lo de la cuenta
+    assert.ok(validarSync(viejo, m, { ahora: T0, referencia: T0 }).ok);
+    assert.ok(validarSync(viejo, viejo, { ahora: T0, referencia: T0 }).ok);
+    assert.match(validarSync(viejo, { ...viejo, artefactos: { copa: 5 } }, { ahora: T0, referencia: T0 }).motivo, /cada jugador/);
+    assert.equal(normalizarUsuario(viejo, T0).jugadores.a.artefactos.copa, 20);
 });
 
 test('fragmentos MVP: SP, SS y SSS cada vez más difíciles y caros', () => {
@@ -1953,4 +1989,14 @@ test('Worker: sobres MVP del evento, la subasta y el reparto de premios al termi
     // A los 7 días ya no se muestra
     reloj.t = EVENTO.fin + 8 * DIA_MS;
     assert.deepEqual((await pedir('GET', '/subasta', null, { token: a })).datos, { evento: null });
+});
+
+test('validar sync: la apariencia del avatar se guarda limpia', () => {
+    const previo = conEquipo();
+    const r = validarSync(previo, { ...previo, apariencia: { peinado: 'largo', pelo: '#b91c1c', script: '<x>' } }, { ahora: T0, referencia: T0 });
+    assert.ok(r.ok, r.motivo);
+    assert.deepEqual(r.datos.apariencia, { pelo: '#b91c1c', peinado: 'largo' });
+    const r2 = validarSync(previo, { ...previo, apariencia: { raro: 1 } }, { ahora: T0, referencia: T0 });
+    assert.ok(r2.ok);
+    assert.equal('apariencia' in r2.datos, false);
 });

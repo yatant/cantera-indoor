@@ -91,7 +91,7 @@ test('páginas privadas o de pantalla llevan noindex', () => {
         assert.match(leer(archivo), /<meta name="robots" content="noindex">/, archivo);
 });
 
-test('ningún HTML tiene <style> ni <script> en línea (salvo JSON-LD)', () => {
+test('ningún HTML tiene <style> ni <script> en línea (salvo JSON-LD e import map)', () => {
     const html = [];
     const recorrer = (dir) => {
         for (const n of readdirSync(dir)) {
@@ -107,6 +107,8 @@ test('ningún HTML tiene <style> ni <script> en línea (salvo JSON-LD)', () => {
         for (const m of h.matchAll(/<script(\s[^>]*)?>([\s\S]*?)<\/script>/g)) {
             const attrs = m[1] || '';
             if (/type="application\/ld\+json"/.test(attrs)) continue;
+            // El import map (solo JSON, no ejecuta código) no puede cargarse desde un archivo: el navegador lo exige en línea
+            if (/type="importmap"/.test(attrs)) continue;
             assert.match(attrs, /\ssrc="/, `${r}: script en línea`);
         }
     }

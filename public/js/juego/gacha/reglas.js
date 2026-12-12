@@ -6,6 +6,7 @@
 import { curvaMotor, statsCombate } from './combate.js';
 import { TOPES_SOCIALES, ARENA, escaleraValida } from './social.js';
 import { HISTORIA } from './historia.js';
+import { limpiarApariencia } from './apariencia.js';
 import { MVP, esIdMvp } from './mvp.js';
 import { migrarAlmasViejas, motivoAlmasSync, ESPACIOS_ALMA } from './almas.js';
 import { motivoEnergiaSync, energiaJuego, ENERGIA_JUEGO } from './energia.js';
@@ -202,6 +203,8 @@ export function nuevoUsuario(uid, llave, ahora) {
 
 /** Regalo de cada día: el primer ingreso después de las 12:00 a. m. (regalos.js → cobrarRegaloDiario). */
 export const REGALO_DIARIO = { monedas: 10000, diamantes: 3000 };
+/** Racha de ingreso: al 7.º día seguido con regalo diario llega un premio mayor (y la racha vuelve a empezar). */
+export const RACHA_INGRESO = { dias: 7, premio: { monedas: 20000, diamantes: 2000 } };
 
 /** Lo del día: misiones y lo ganado hoy (para no pasar los topes que revisa el Worker). */
 export const nuevoDiario = (ahora, nivelCuenta) => ({ fecha: diaDe(ahora), misiones: {}, cobradas: {}, monedas: 0, diamantes: 0, nivelInicio: nivelCuenta });
@@ -228,8 +231,29 @@ export function normalizarUsuario(u, ahora = Date.now()) {
     if (n.diario?.fecha !== diaDe(ahora)) n.diario = nuevoDiario(ahora, n.nivelCuenta || 1);
     else n.diario = { misiones: {}, cobradas: {}, monedas: 0, diamantes: 0, ...n.diario };
     // Almas de leyenda (almas.js): las del sistema anterior se vuelven fragmentos de alma y quedan 4 espacios
-    return migrarAlmasViejas(n);
+    return migrarEquipoPorJugador(migrarAlmasViejas(n));
 }
+
+/**
+ * Equipo (nivel 10) y artefactos (nivel 20) eran de toda la cuenta; ahora cada jugador tiene los suyos
+ * hasta el nivel 100 y solo le suman a él. Lo que ya tenías pasa a cada uno de tus jugadores con la misma
+ * fuerza: equipo ×10 (los guantes pasan a tacos) y artefacto ×5.
+ */
+export function migrarEquipoPorJugador(u) {
+    const art = u?.artefactos || {}, eq = u?.inventario?.equipo || {};
+    if (!Object.values(art).some(n => n > 0) && !Object.values(eq).some(v => v?.nivel > 0)) {
+        return Object.keys(art).length || Object.keys(eq).length ? { ...u, artefactos: {}, inventario: { ...u.inventario, equipo: {} } } : u;
+    }
+    const tope = (n) => Math.max(0, Math.min(100, Math.floor(n) || 0));
+    const piezas = Object.fromEntries([['uniforme', eq.uniforme?.nivel], ['espinilleras', eq.espinilleras?.nivel], ['tacos', eq.guantes?.nivel]]
+        .map(([k, n]) => [k, tope((n || 0) * 10)]).filter(([, n]) => n > 0));
+    const arts = Object.fromEntries(Object.entries(art).map(([k, n]) => [k, tope((n || 0) * 5)]).filter(([, n]) => n > 0));
+    const mayor = (a = {}, b) => { const r = { ...a }; for (const [k, n] of Object.entries(b)) r[k] = Math.max(r[k] || 0, n); return r; };
+    const jugadores = Object.fromEntries(Object.entries(u.jugadores || {}).map(([id, j]) => [id, { ...j, equipamiento: mayor(j.equipamiento, piezas), artefactos: mayor(j.artefactos, arts) }]));
+    return { ...u, jugadores, artefactos: {}, inventario: { ...u.inventario, equipo: {} } };
+}
+const PIEZAS_EQUIPO = new Set(['uniforme', 'espinilleras', 'tacos']);
+const PIEZAS_ARTEFACTO = new Set(['copa', 'silbato', 'guante']);
 
 /** Un jugador recién conseguido: categoría C, nivel 1 y 1★ (pestaña Esquema usuario). */
 export const nuevoJugador = () => ({
@@ -366,6 +390,9 @@ const CAMPOS_SERVIDOR = ['uid', 'version', 'ultimaSync', 'creado', 'claveAcceso'
  */
 export function validarSync(previo, nuevo, { ahora, referencia, sobres = null, club = undefined, mvps = new Map(), regalos = {}, bases = new Map() }) {
     const mal = (motivo) => ({ ok: false, motivo });
+    // Equipo y artefactos por jugador: lo de la cuenta guardada se compara ya repartido a sus jugadores
+    const previoCuenta = previo;
+    previo = migrarEquipoPorJugador(previo || {});
     if (!nuevo || typeof nuevo !== 'object' || Array.isArray(nuevo)) return mal('Datos inválidos');
     let texto;
     try { texto = JSON.stringify(nuevo); } catch { return mal('Datos inválidos'); }
@@ -391,7 +418,11 @@ export function validarSync(previo, nuevo, { ahora, referencia, sobres = null, c
     const diariosAntes = entero(previo.progreso?.regalosDiarios), diarios = nuevo.progreso?.regalosDiarios ?? 0;
     if (!esEntero(diarios) || diarios < diariosAntes) return mal('Los regalos diarios no pueden bajar');
     if (diarios - diariosAntes > dias) return mal('Demasiados regalos diarios');
-    const deDiario = (k) => (diarios - diariosAntes) * (REGALO_DIARIO[k] || 0);
+    // Racha de ingreso: cada premio de racha pide 7 regalos diarios, así que nunca hay más rachas que regalos ÷ 7
+    const rachasAntes = entero(previo.progreso?.rachasIngreso), rachas = nuevo.progreso?.rachasIngreso ?? 0;
+    if (!esEntero(rachas) || rachas < rachasAntes) return mal('Las rachas de ingreso no pueden bajar');
+    if (rachas * RACHA_INGRESO.dias > diarios) return mal('Demasiadas rachas de ingreso');
+    const deDiario = (k) => (diarios - diariosAntes) * (REGALO_DIARIO[k] || 0) + (rachas - rachasAntes) * (RACHA_INGRESO.premio[k] || 0);
     if (rec.monedas - entero(previo.recursos?.monedas) - regalo.monedas - deAdmin('monedas') - deDiario('monedas') > LIMITES_DIA.monedas * dias) return mal('Demasiadas monedas ganadas');
     // Diamantes: lo ganado (lo que subió + lo que se gastó en sobres del Worker) no pasa del tope por día
     const gastado = entero(nuevo.gacha?.gastado), gastadoAntes = entero(previo.gacha?.gastado);
@@ -462,6 +493,14 @@ export function validarSync(previo, nuevo, { ahora, referencia, sobres = null, c
         if (!esEntero(arma.nivel) || arma.nivel < 0 || arma.nivel > 10 || !esEntero(arma.despertar) || arma.despertar < 0 || arma.despertar > 3) return mal(`Botín inválido: ${id}`);
         if (arma.nivel > (a?.arma?.nivel || 0) && (!desbloqueado(nc, 'arma') || cat.orden < ORDEN_CATEGORIAS.indexOf('SR'))) return mal(`Botín antes de tiempo: ${id}`);
         if (arma.despertar > (a?.arma?.despertar || 0) && (!desbloqueado(nc, 'despertarArma') || cat.orden < ORDEN_CATEGORIAS.indexOf('SSR'))) return mal(`Despertar antes de tiempo: ${id}`);
+        for (const [k, n] of Object.entries(j.artefactos || {})) {
+            if (!PIEZAS_ARTEFACTO.has(k) || !esEntero(n) || n < 0 || n > NIVEL_MAX_ARTEFACTO) return mal(`Artefacto inválido: ${id}`);
+            if (n > (a?.artefactos?.[k] || 0) && nc < 25) return mal('Artefactos antes de tiempo');
+        }
+        for (const [k, n] of Object.entries(j.equipamiento || {})) {
+            if (!PIEZAS_EQUIPO.has(k) || !esEntero(n) || n < 0 || n > 100) return mal(`Equipo inválido: ${id}`);
+            if (n > (a?.equipamiento?.[k] || 0) && !desbloqueado(nc, 'equipo')) return mal('Equipo antes de tiempo');
+        }
         if (!esEntero(j.xp) || j.xp < 0) return mal(`XP inválida: ${id}`);
         if (!esEntero(j.estrellas) || j.estrellas < 1 || j.estrellas > ESTRELLAS_MAX) return mal(`Estrellas inválidas: ${id}`);
         if (!esEntero(j.fragmentos) || j.fragmentos < 0) return mal(`Fragmentos inválidos: ${id}`);
@@ -481,13 +520,12 @@ export function validarSync(previo, nuevo, { ahora, referencia, sobres = null, c
     }
 
     // Artefactos, equipo, torre y tiendas (fase 4)
+    // Los de toda la cuenta ya no suben (una versión vieja del juego puede mandar los que tenía)
     for (const [k, n] of Object.entries(nuevo.artefactos || {})) {
-        if (!esEntero(n) || n < 0 || n > NIVEL_MAX_ARTEFACTO) return mal('Artefacto inválido');
-        if (n > (previo.artefactos?.[k] || 0) && nc < 25) return mal('Artefactos antes de tiempo');
+        if (!esEntero(n) || n < 0 || n > (previoCuenta?.artefactos?.[k] || 0)) return mal('Los artefactos ahora son de cada jugador: actualiza el juego');
     }
     for (const [k, v] of Object.entries(nuevo.inventario?.equipo || {})) {
-        if (!esEntero(v?.nivel) || v.nivel < 0 || v.nivel > 10) return mal('Equipo inválido');
-        if (v.nivel > (previo.inventario?.equipo?.[k]?.nivel || 0) && !desbloqueado(nc, 'equipo')) return mal('Equipo antes de tiempo');
+        if (!esEntero(v?.nivel) || v.nivel < 0 || v.nivel > (previoCuenta?.inventario?.equipo?.[k]?.nivel || 0)) return mal('El equipo ahora es de cada jugador: actualiza el juego');
     }
     const piso = entero(nuevo.progreso?.torrePiso), pisoAntes = entero(previo.progreso?.torrePiso);
     if (piso < pisoAntes) return mal('La torre no puede bajar');
@@ -520,6 +558,9 @@ export function validarSync(previo, nuevo, { ahora, referencia, sobres = null, c
     // Los campos del servidor no los puede cambiar el teléfono
     const datos = { ...nuevo };
     for (const c of CAMPOS_SERVIDOR) delete datos[c];
+    // Apariencia del avatar (Perfil → Avatar): solo opciones conocidas
+    const ap = limpiarApariencia(nuevo.apariencia);
+    if (ap) datos.apariencia = ap; else delete datos.apariencia;
     datos.creado = previo.creado;
     datos.claveAcceso = previo.claveAcceso;
     datos.uid = previo.uid;
@@ -542,7 +583,7 @@ export function perfilPublico(datos, ultimaSync) {
         alineacionB: resumen(datos.alineacionB), formacion: datos.formacion,
         poderTotal: Math.max(0, Math.min(1e9, entero(datos.poderTotal))),
         arena: Math.max(1, Math.min(ARENA.inicio, entero(datos.progreso?.arena?.puesto) || ARENA.inicio)), arenaSemana: typeof datos.progreso?.arena?.semana === 'string' ? datos.progreso.arena.semana.slice(0, 10) : null,
-        club: datos.club?.id || null, ultimaSync,
+        club: datos.club?.id || null, ultimaSync, apariencia: limpiarApariencia(datos.apariencia),
     };
 }
 

@@ -297,6 +297,19 @@ export function crearSesion(urlBase) {
         cobrarJefe: () => conToken(tk => servidor.cobrarJefe(tk)),
         guerra: () => conToken(tk => servidor.guerra(tk)),
         combateGuerra: (gano) => conToken(tk => servidor.combateGuerra(tk, gano)),
+        // ---- Guerra de recursos: el mapa vive en el Worker; lo cobrado llega como regalo del buzón
+        guerraRecursos: () => conToken(tk => servidor.guerraRecursos(tk)),
+        atacarPosicion: (posicion, cual) => conToken(tk => servidor.atacarPosicion(tk, posicion, cual)),
+        mejorarStatGuerra: (stat) => conToken(tk => servidor.mejorarStatGuerra(tk, stat)),
+        reforzarPosicion: (posicion, cual) => conToken(tk => servidor.reforzarPosicion(tk, posicion, cual)),
+        comprarGuerra: (articulo, posicion) => conToken(tk => servidor.comprarGuerra(tk, articulo, posicion)),
+        /** Cobra la producción del club: el Worker deja un regalo y aquí se cobra con el buzón (sin topes del /sync). */
+        async cobrarGuerraRecursos() {
+            const r = await conToken(tk => servidor.cobrarGuerraRecursos(tk));
+            if (!r.ok || !r.datos.regalo) return r;
+            const c = await this.cobrarRegalo(r.datos.regalo.id);
+            return c.ok ? { ...r, cobrado: c.recursos } : { ...r, ok: false, status: c.status, datos: { ...r.datos, error: 'Quedó en tu buzón: cóbralo al volver a abrir el gacha' } };
+        },
 
         async cambiarLlave() {
             const r = await servidor.cambiarLlave(await almacen.leer('token'));

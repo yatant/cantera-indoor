@@ -64,6 +64,14 @@ export function repoMemoria() {
         },
         async leerMeta(clave) { return meta.has(clave) ? copia(meta.get(clave)) : null; },
         async guardarMeta(clave, valor) { meta.set(clave, copia(valor)); },
+        /** Guarda solo si la versión guardada es `versionAnterior` (null = que no exista todavía). */
+        async guardarMetaSi(clave, valor, versionAnterior) {
+            const actual = meta.has(clave) ? meta.get(clave) : null;
+            const v = Number.isInteger(actual?.version) ? actual.version : null;
+            if (versionAnterior === null ? actual !== null && v !== null : v !== versionAnterior) return false;
+            meta.set(clave, copia(valor));
+            return true;
+        },
         // Fase 5: clubes
         async crearClub(club, uid, ahora) {
             if (clubes.has(club.id)) return false;

@@ -1,5 +1,7 @@
 package com.blacklabs.cantera.admin.ui.tienda
 
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -158,12 +160,19 @@ internal fun PedidoSugeridoDialog(
                                             Text(detalle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                             Text(dinero(cantidad(r) * r.costoCent), style = MaterialTheme.typography.bodySmall)
                                         }
+                                        // − y + junto a las piezas (igual que el panel)
+                                        androidx.compose.material3.IconButton(onClick = { piezas[r.productoId] = (cantidad(r) - 1).coerceAtLeast(0).toString() }, enabled = elegido) {
+                                            androidx.compose.material3.Icon(Icons.Default.Remove, "Una pieza menos de ${r.nombre}")
+                                        }
                                         OutlinedTextField(
                                             value = piezas[r.productoId] ?: r.cantidad.toString(),
                                             onValueChange = { piezas[r.productoId] = it.filter(Char::isDigit).take(5) },
                                             label = { Text("Piezas") }, singleLine = true, enabled = elegido,
-                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.width(96.dp),
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.width(80.dp),
                                         )
+                                        androidx.compose.material3.IconButton(onClick = { piezas[r.productoId] = (cantidad(r) + 1).toString() }, enabled = elegido) {
+                                            androidx.compose.material3.Icon(Icons.Default.Add, "Una pieza más de ${r.nombre}")
+                                        }
                                     }
                                 }
                             }

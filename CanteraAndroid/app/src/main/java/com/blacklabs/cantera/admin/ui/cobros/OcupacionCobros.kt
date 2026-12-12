@@ -1,5 +1,7 @@
 package com.blacklabs.cantera.admin.ui.cobros
 
+import androidx.compose.ui.graphics.Color
+import com.blacklabs.cantera.admin.ui.components.Visual
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -219,10 +221,12 @@ private fun FilaCancha(c: OcupacionCanchas.Fila) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(c.nombre, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                Text(textoPct(c.pct), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                // Tono ámbar / azul / verde según el porcentaje (igual que .barra-pct.tono-* del panel)
+                val tono = Color(0xFF000000 or Visual.colorTono(Visual.tonoPorcentaje(c.pct)))
+                Text(textoPct(c.pct), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = if (c.pct == null) Color.Unspecified else tono)
             }
-            Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surfaceVariant)) {
-                Box(Modifier.fillMaxWidth(((c.pct ?: 0) / 100f).coerceIn(0f, 1f)).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
+            Box(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+                Box(Modifier.fillMaxWidth(((c.pct ?: 0) / 100f).coerceIn(0f, 1f)).fillMaxHeight().background(Color(0xFF000000 or Visual.colorTono(Visual.tonoPorcentaje(c.pct)))))
             }
             val detalle = buildList {
                 add("${horas(c.ocupadoMin)} de ${horas(c.horarioMin)}")

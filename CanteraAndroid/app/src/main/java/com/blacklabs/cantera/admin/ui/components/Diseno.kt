@@ -1,6 +1,19 @@
 package com.blacklabs.cantera.admin.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
@@ -104,8 +117,12 @@ fun BarraSuperior(
     scrollBehavior: TopAppBarScrollBehavior? = null,
     acciones: @Composable RowScope.() -> Unit = {},
 ) {
+    val colores = MaterialTheme.colorScheme
+    val acento = LocalAcento.current
+    // Fondo con un velo muy suave del acento de la sección (mejora 1 del panel web)
     TopAppBar(
-        modifier = modifier,
+        modifier = modifier.background(Brush.verticalGradient(listOf(colores.surface.mezcla(acento, 0.07f), colores.surface))),
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = colores.surfaceContainer),
         navigationIcon = {
             if (onAtras != null) IconButton(onClick = onAtras) { Icon(Icons.AutoMirrored.Filled.ArrowBack, descripcionAtras) }
         },
@@ -116,6 +133,13 @@ fun BarraSuperior(
                     style = MaterialTheme.typography.titleLarge.merge(TeamNameStyle),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                )
+                // Barrita de color bajo el título que crece al abrir (.page-head h1::after en la web)
+                val crece = remember { Animatable(0f) }
+                LaunchedEffect(titulo) { crece.snapTo(0f); crece.animateTo(1f, tween(500)) }
+                Box(
+                    Modifier.padding(top = 2.dp, bottom = 2.dp).width(28.dp * crece.value).height(3.dp).clip(CircleShape)
+                        .background(Brush.horizontalGradient(listOf(acento, colores.primary))),
                 )
                 if (subtitulo != null) {
                     Text(
@@ -176,7 +200,8 @@ fun <T> ControlSegmentado(
             label = "indicador",
         )
         if (indice >= 0) {
-            Box(Modifier.offset(x = x).width(ancho).fillMaxHeight().clip(CircleShape).background(colores.inverseSurface))
+            // Indicador con sombra que flota (.seg button.on en la web)
+            Box(Modifier.offset(x = x).width(ancho).fillMaxHeight().shadow(4.dp, CircleShape).clip(CircleShape).background(colores.inverseSurface))
         }
         Row(Modifier.fillMaxWidth().fillMaxHeight().selectableGroup()) {
             opciones.forEach { op ->
@@ -235,13 +260,24 @@ fun ChipFiltro(
     val colores = MaterialTheme.colorScheme
     val fondo = colorTorneo?.copy(alpha = 0.18f) ?: colores.inverseSurface
     val texto = if (colorTorneo != null) colores.onSurface else colores.inverseOnSurface
+    // El elegido entra con un rebote y, si no trae icono, con palomita (.chips button.on en la web)
+    val escala = remember { Animatable(1f) }
+    var primera by remember { mutableStateOf(true) }
+    LaunchedEffect(selected) {
+        if (primera) { primera = false; return@LaunchedEffect }
+        if (selected) { escala.snapTo(0.85f); escala.animateTo(1f, resorteRebote()) }
+    }
+    val interaccion = remember { MutableInteractionSource() }
     FilterChip(
         selected = selected,
         onClick = onClick,
         label = label,
-        modifier = modifier.height(36.dp),
+        modifier = modifier.height(36.dp).graphicsLayer { scaleX = escala.value; scaleY = escala.value }.rebote(interaccion),
         enabled = enabled,
-        leadingIcon = leadingIcon,
+        interactionSource = interaccion,
+        leadingIcon = leadingIcon ?: if (selected) {
+            { Icon(Icons.Default.Check, null, Modifier.size(16.dp)) }
+        } else null,
         shape = CircleShape,
         colors = FilterChipDefaults.filterChipColors(
             labelColor = colores.onSurfaceVariant,
@@ -341,13 +377,57 @@ fun BotonFlotante(
     modifier: Modifier = Modifier,
     expanded: Boolean = true,
 ) {
+    // Degradado y sombra de su color, y se hunde al presionar (.btn.primary en la web, mejoras 11 y 14)
+    val p = MaterialTheme.colorScheme.primary
+    val forma = FloatingActionButtonDefaults.extendedFabShape
+    val interaccion = remember { MutableInteractionSource() }
     ExtendedFloatingActionButton(
         onClick = onClick,
         icon = icon,
         text = text,
-        modifier = modifier,
+        modifier = modifier
+            .rebote(interaccion)
+            .shadow(10.dp, forma, ambientColor = p, spotColor = p)
+            .clip(forma)
+            .background(degradadoPrincipal(p)),
         expanded = expanded,
-        containerColor = MaterialTheme.colorScheme.primary,
+        shape = forma,
+        containerColor = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onPrimary,
+        elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp),
+        interactionSource = interaccion,
+    )
+}
+
+/** Degradado del botón principal: el rojo más claro arriba a la izquierda y más oscuro abajo (como .btn.primary). */
+fun degradadoPrincipal(p: Color): Brush = Brush.linearGradient(listOf(p.mezcla(Color.White, 0.12f), p, p.mezcla(Color.Black, 0.2f)))
+
+/**
+ * Botón principal a todo lo ancho con el degradado y la sombra del rojo de marca (inicio de sesión, pies de formulario).
+ * Mismo aspecto que `.btn.primary` del panel web.
+ */
+@Composable
+fun BotonPrincipal(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val p = MaterialTheme.colorScheme.primary
+    val forma = CircleShape
+    val interaccion = remember { MutableInteractionSource() }
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        shape = forma,
+        interactionSource = interaccion,
+        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, disabledContainerColor = Color.Transparent),
+        contentPadding = ButtonDefaults.ContentPadding,
+        modifier = modifier
+            .rebote(interaccion)
+            .shadow(if (enabled) 8.dp else 0.dp, forma, ambientColor = p, spotColor = p)
+            .clip(forma)
+            .background(if (enabled) degradadoPrincipal(p) else Brush.linearGradient(listOf(Color.Gray.copy(alpha = 0.3f), Color.Gray.copy(alpha = 0.3f)))),
+        content = content,
     )
 }

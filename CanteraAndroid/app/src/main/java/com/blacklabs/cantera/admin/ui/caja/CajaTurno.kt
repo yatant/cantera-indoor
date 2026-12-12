@@ -1,5 +1,7 @@
 package com.blacklabs.cantera.admin.ui.caja
 
+import androidx.compose.foundation.background
+import com.blacklabs.cantera.admin.ui.components.ConfirmDialog
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -138,6 +140,7 @@ internal fun CorteDialog(
     var totalManual by rememberSaveable { mutableStateOf("") }
     var nota by rememberSaveable { mutableStateOf("") }
     var verResultado by rememberSaveable { mutableStateOf(false) }
+    var confirmarSinCuadrar by remember { mutableStateOf(false) }
 
     LaunchedEffect(turno.id) { onPreparar() }
     // Al pasar de contar al resultado (o volver), arriba: si no, "Faltan $X" puede quedar fuera de la pantalla.
@@ -198,6 +201,7 @@ internal fun CorteDialog(
                             dif > 0 -> Amber500
                             else -> MaterialTheme.colorScheme.error
                         }
+                        // En una tarjeta del color del resultado (igual que la fila «Diferencia» del panel)
                         Text(
                             when {
                                 dif == 0L -> "La caja cuadra"
@@ -207,7 +211,9 @@ internal fun CorteDialog(
                             style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black),
                             color = color,
                             textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth()
+                                .background(color.copy(alpha = 0.12f), androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+                                .padding(vertical = 10.dp),
                         )
                         Fila("Fondo inicial", dinero(corte.fondoCent))
                         Fila("+ Ventas en efectivo", dinero(corte.efectivoCent))
@@ -243,7 +249,12 @@ internal fun CorteDialog(
                 Button(onClick = { verResultado = true }, enabled = contadoCent != null) { Text("Ver diferencia") }
             } else {
                 Button(
-                    onClick = { contadoCent?.let { onCerrar(it, if (totalManual.isBlank()) piezas else emptyMap(), nota) } },
+                    onClick = {
+                        // Si no cuadra, se confirma antes de cerrar (igual que el panel)
+                        val difCierre = contadoCent?.let { it - (state.corte?.esperadoEfectivoCent ?: it) } ?: 0L
+                        if (difCierre != 0L) confirmarSinCuadrar = true
+                        else contadoCent?.let { onCerrar(it, if (totalManual.isBlank()) piezas else emptyMap(), nota) }
+                    },
                     enabled = state.corte != null && contadoCent != null && !ocupado,
                 ) { Text(if (ocupado) "Cerrando…" else "Cerrar turno") }
             }
@@ -253,6 +264,16 @@ internal fun CorteDialog(
             else TextButton(onClick = onDismiss) { Text("Cancelar") }
         },
     )
+    if (confirmarSinCuadrar) {
+        val difCierre = (contadoCent ?: 0L) - (state.corte?.esperadoEfectivoCent ?: 0L)
+        ConfirmDialog(
+            title = "¿Cerrar el turno sin cuadrar?",
+            text = "${if (difCierre > 0) "Sobran" else "Faltan"} ${dinero(kotlin.math.abs(difCierre))}. Puedes volver a contar o cerrar así; queda registrado en el corte.",
+            confirmLabel = "Cerrar así",
+            onConfirm = { confirmarSinCuadrar = false; contadoCent?.let { onCerrar(it, if (totalManual.isBlank()) piezas else emptyMap(), nota) } },
+            onDismiss = { confirmarSinCuadrar = false },
+        )
+    }
 }
 
 /** "$500", "$1", "50¢" para el conteo del cajón. */

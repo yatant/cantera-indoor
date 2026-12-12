@@ -1,5 +1,6 @@
 // Cobros: lo que comparten Equipos, Rentas, Pádel e Historial: cobrar, recibo y cancelar un cobro.
 import { CONCEPTOS, METODOS_PAGO, folio, deQuien, registrarCobro, cancelarCobro, escucharTurnoAbierto } from './datos.js';
+import { ultimoMetodo, guardarMetodo, vibrar } from '../comun/gestos.js';
 import { horaYCanchaPadel } from './padel-calc.js';
 import { dinero, parseCentavos, centavosATexto } from '../tienda/resumen.js';
 
@@ -32,7 +33,7 @@ export function usarCobros({ msj, avisar, alEntrar, usuario }) {
     function abrirCobro({ titulo, pagador, conceptos, sugeridoCent = 0, saldoTras = null }) {
         c.cobrar = {
             titulo, pagador, conceptos, concepto: conceptos[0], monto: sugeridoCent > 0 ? centavosATexto(sugeridoCent) : '',
-            sugeridoCent, saldoTras, metodo: 'efectivo', nota: '', error: '', enviando: false,
+            sugeridoCent, saldoTras, metodo: ultimoMetodo(), nota: '', error: '', enviando: false,
         };
     }
     async function guardarCobro() {
@@ -44,6 +45,8 @@ export function usarCobros({ msj, avisar, alEntrar, usuario }) {
             const g = await registrarCobro({ pagador: d.pagador, concepto: d.concepto, montoCent, metodo: d.metodo, nota: d.nota, turnoId: c.turno?.id }, usuario(),
                 (e) => avisar('Un cobro guardado sin conexión fue rechazado: ' + msj(e), true));
             avisar(`Cobro de ${dinero(montoCent)} ${g.confirmada ? 'registrado' : 'guardado sin conexión; se subirá solo'}` + (c.turno && d.metodo === 'efectivo' ? '; se suma a tu corte de caja' : ''));
+            guardarMetodo(d.metodo);
+            vibrar('ok');
             c.cobrar = null;
             c.recibo = reciboDe(g, d.saldoTras ? d.saldoTras(montoCent) : null);
         } catch (e) { d.error = msj(e); d.enviando = false; }

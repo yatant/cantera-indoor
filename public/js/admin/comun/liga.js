@@ -3,7 +3,7 @@
 import { db, bitacora, conId } from './firebase.js';
 import {
     collection, doc, getDoc, getDocs, onSnapshot, query, where, runTransaction, writeBatch, setDoc,
-    deleteField, increment, FieldPath, arrayUnion, deleteDoc,
+    deleteField, increment, FieldPath, arrayUnion,
 } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
 
 const torneosRef = collection(db, 'torneos');
@@ -155,7 +155,6 @@ export function escucharTorneosActivos(cb, onError) {
 import { canchaDe, jornadaId } from '../../public-index/canchas.js';
 import { obtenerIdSemana, ordenSemana } from './horarios.js';
 import { mezclarEquipos, renombradorEquipos, estimarTamano } from '../torneos/dominio.js';
-import { renombrar as renombrarLigados } from '../jornada/ligados.js';
 import { serverTimestamp, addDoc } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
 
 export const jornadaRef = (semana, canchaId) => doc(db, 'jornadas_semanales', jornadaId(semana, canchaId));
@@ -181,12 +180,10 @@ export async function crearTorneo(d) {
 export async function actualizarTorneo(id, d, base) {
     const cascada = renombradorEquipos(d.renombres || {});
     const ref = doc(torneosRef, id), semana = obtenerIdSemana();
-    let canchaId = canchaDe(null).id;
     const r = await runTransaction(db, async (tx) => {
         const snap = await tx.get(ref);
         if (!snap.exists()) throw new Error('No se encontró el torneo');
         const datos = snap.data();
-        canchaId = canchaDe(datos.cancha).id;
         const jornada = cascada.vacio ? null : await tx.get(jornadaRef(semana, datos.cancha));
         const mezclados = mezclarEquipos(base, d.equipos, datos.equipos || [], cascada);
         const campos = { ...torneoCampos({ ...d, equipos: mezclados }), cuotas: d.cuotas, limiteRefuerzos: d.limiteRefuerzos || null };
@@ -200,38 +197,8 @@ export async function actualizarTorneo(id, d, base) {
     });
     if (!cascada.vacio) {
         await renombrarEnCobros(id, d.renombres);
-        await renombrarEnLigados(canchaId, d.renombres);
     }
     return r;
-}
-
-// ---------- Equipos ligados entre canchas (equipos_ligados) ----------
-
-const ligadosRef = collection(db, 'equipos_ligados');
-
-/** Grupos de equipos ligados (no juegan a la misma hora en canchas distintas), en tiempo real. */
-export function escucharLigados(cb, onError) {
-    return onSnapshot(ligadosRef, (snap) => cb(conId(snap)
-        .map(g => ({ id: g.id, nombre: g.nombre || '', miembros: (g.miembros || []).filter(m => m?.equipo).map(m => ({ cancha: canchaDe(m.cancha).id, equipo: m.equipo })) }))
-        .sort((a, b) => a.nombre.toLowerCase().localeCompare(b.nombre.toLowerCase(), 'es'))), onError);
-}
-
-/** Crea (sin id) o reemplaza un grupo. Los miembros sin equipo no se guardan. */
-export async function guardarGrupoLigado(g) {
-    const datos = { nombre: g.nombre.trim(), miembros: g.miembros.filter(m => String(m.equipo || '').trim()).map(m => ({ cancha: m.cancha, equipo: m.equipo })) };
-    await setDoc(g.id ? doc(ligadosRef, g.id) : doc(ligadosRef), datos);
-}
-
-export const borrarGrupoLigado = (id) => deleteDoc(doc(ligadosRef, id));
-
-/** La liga de equipos entre canchas sigue al nuevo nombre (igual que renombrarEnLigados de la app). */
-async function renombrarEnLigados(canchaId, renombres) {
-    const grupos = conId(await getDocs(ligadosRef)).map(g => ({ id: g.id, nombre: g.nombre, miembros: (g.miembros || []).map(m => ({ cancha: canchaDe(m.cancha).id, equipo: m.equipo })) }));
-    const cambios = renombrarLigados(grupos, canchaId, renombres);
-    if (!cambios.length) return;
-    const b = writeBatch(db);
-    cambios.forEach(g => b.update(doc(ligadosRef, g.id), { miembros: g.miembros }));
-    await b.commit();
 }
 
 /** Los cobros guardan el nombre del equipo: al renombrarlo se actualizan. */

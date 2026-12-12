@@ -1,5 +1,6 @@
 package com.blacklabs.cantera.admin.ui.cobros
 
+import com.blacklabs.cantera.admin.ui.components.Escudo
 import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -143,6 +144,7 @@ private fun EstadoCuentaCard(
     ElevatedCard(Modifier.widthIn(max = 720.dp).fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.clickable(onClick = onToggle), verticalAlignment = Alignment.CenterVertically) {
+                Escudo(e.equipo, ancho = 34.dp, modifier = Modifier.padding(end = 12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(e.equipo, style = MaterialTheme.typography.titleMedium)
                     Text(

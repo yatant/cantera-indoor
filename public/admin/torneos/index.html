@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
   <link rel="stylesheet" href="/css/cantera.css">
   <link rel="stylesheet" href="/css/admin.css">
+  <link rel="stylesheet" href="/css/admin-pantallas.css">
   <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
   <script src="/js/tema.js"></script>
 </head>
@@ -24,46 +25,58 @@
       <div><h1>Torneos</h1><p>Equipos, plantillas, horarios, cuotas y liguilla de cada torneo.</p></div>
       <div class="toolbar" style="margin:0">
         <div class="seg"><button v-for="c in CANCHAS" :key="c.id" :class="{ on: s.cancha === c.id }" @click="s.cancha = c.id; s.draft = null; s.original = null">{{ c.corto }}</button></div>
-        <button class="btn primary" @click="abrir(null)"><i class="fa-solid fa-plus"></i> Nuevo torneo</button>
+        <button class="btn primary" @click="abrir(null)" data-atajo="n" title="Atajo: N"><i class="fa-solid fa-plus"></i> Nuevo torneo</button>
       </div>
     </div>
     <div class="dos-columnas">
       <aside class="lista-torneos" :class="{ oculta: s.draft }">
         <label class="check" style="margin-bottom:10px"><input type="checkbox" :checked="s.mostrarInactivos" @change="toggleInactivos"> Mostrar inactivos</label>
         <div v-if="s.cargando || s.cargandoInactivos" class="esqueleto" role="status" aria-label="Cargando…"></div>
-        <div v-else-if="!visibles.length" class="card empty"><i class="fa-solid fa-trophy"></i><h3>No hay torneos</h3><p>Pulsa “Nuevo torneo” para crear uno.</p></div>
+        <div v-else-if="!visibles.length" class="card empty con-ilustracion"><ilustracion nombre="trofeo"></ilustracion><h3>No hay torneos</h3><p>Pulsa “Nuevo torneo” para crear uno.</p></div>
         <button v-for="t in visibles" :key="t.id" class="card item-torneo" :class="{ on: s.draft?.id === t.id }" @click="abrir(t)">
           <div style="display:flex;justify-content:space-between;gap:8px"><b class="truncate">{{ t.nombre }}</b><span class="estado-t" :class="t.status">{{ ESTADOS[t.status] }}</span></div>
           <div class="faint" style="font-size:12px">{{ (t.equipos || []).length }} equipos · {{ totalJugadores(t) }} jugadores · {{ (t.games || []).length }} partidos</div>
         </button>
       </aside>
-      <div v-if="!s.draft" class="card empty editor-vacio"><i class="fa-solid fa-trophy"></i><h3>Selecciona un torneo</h3><p>O crea uno nuevo para empezar a editar.</p></div>
+      <div v-if="!s.draft" class="card empty editor-vacio con-ilustracion"><ilustracion nombre="trofeo"></ilustracion><h3>Selecciona un torneo</h3><p>O crea uno nuevo para empezar a editar.</p></div>
       <div v-else class="editor">
         <div class="barra-editor card">
           <button class="btn sm" @click="cerrar"><i class="fa-solid fa-arrow-left"></i> Torneos</button>
           <span class="truncate" style="flex:1;font-weight:800">{{ s.draft.id ? s.draft.nombre || 'Sin nombre' : 'Nuevo torneo' }} <span class="faint">· {{ canchaDe(s.draft.canchaId).nombre }}</span></span>
           <button v-if="hayCambios && s.draft.id" class="btn sm" @click="descartar">Descartar</button>
-          <button class="btn sm primary" :disabled="s.guardando || !hayCambios" @click="guardarDraft">{{ s.guardando ? 'Guardando…' : 'Guardar' }}</button>
+          <button class="btn sm primary" :disabled="s.guardando || !hayCambios" @click="guardarDraft" :aria-busy="s.guardando">{{ s.guardando ? 'Guardando…' : 'Guardar' }}</button>
         </div>
         <div v-if="avisoEspacio" class="card aviso-turno">{{ avisoEspacio }}</div>
+        <!-- Lo que falta para jugar; tocar un pendiente lleva a su sección (igual que la app) -->
+        <div class="card pasos-torneo">
+          <b :class="{ 'ok-txt': pasosListos === pasos.length }">{{ pasosListos === pasos.length ? '¡Listo para jugar!' : `Configuración · ${pasosListos} de ${pasos.length}` }}</b>
+          <span v-for="p in pasos" :key="p.nombre" class="paso" :class="{ ok: p.ok }">
+            <i class="fa-solid" :class="p.ok ? 'fa-circle-check' : 'fa-circle'" aria-hidden="true"></i>
+            <button v-if="!p.ok" type="button" class="enlace" @click="irASeccion(p.id)">{{ p.nombre }}</button><template v-else>{{ p.nombre }}</template>
+          </span>
+        </div>
 
-        <div class="card panel">
+        <div class="card panel" id="t-nombre">
           <h2 class="sec">Nombre y estado</h2>
           <label class="field">Nombre del torneo<input v-model="s.draft.nombre" placeholder="Ej. Liga Infantil 2026" maxlength="80"></label>
           <div v-if="!s.draft.nombre.trim()" class="faint" style="font-size:12px;margin-top:4px">Escribe un nombre para poder guardar.</div>
           <div class="chips" style="margin-top:12px"><button v-for="(n, k) in ESTADOS" :key="k" :class="{ on: s.draft.status === k }" @click="s.draft.status = k">{{ n }}</button></div>
         </div>
 
-        <div class="card panel">
+        <div class="card panel" id="t-equipos">
           <h2 class="sec">Equipos · {{ s.draft.equipos.length }}</h2>
           <form class="toolbar" @submit.prevent="agregarEquipo">
-            <input class="input" style="flex:1 1 200px" v-model="s.nuevoEquipo" placeholder="Nombre del equipo…" maxlength="40">
+            <input class="input" style="flex:1 1 200px" v-model="s.nuevoEquipo" placeholder="Nombre del equipo…" maxlength="40" enterkeyhint="done">
             <button class="btn primary">Agregar</button>
             <button type="button" class="btn" @click="abrirVarios">Agregar varios a la vez</button>
           </form>
           <div class="equipos">
-            <div v-for="(e, i) in s.draft.equipos" :key="e.nombre + i" class="equipo-fila">
+            <div v-for="(e, i) in s.draft.equipos" :key="e.nombre + i" class="equipo-fila" draggable="true"
+                 :class="{ arrastrado: s.arrastraEquipo === i, 'destino-sobre': s.sobreEquipo === i && s.arrastraEquipo !== i }"
+                 @dragstart="s.arrastraEquipo = i" @dragover.prevent="s.sobreEquipo = i" @drop.prevent="soltarEquipo(i)" @dragend="s.arrastraEquipo = s.sobreEquipo = null"
+                 title="Arrastra para cambiar el orden">
               <span class="pos">{{ i + 1 }}</span>
+              <escudo-equipo :nombre="e.nombre" style="width:28px;height:31px;font-size:11px"></escudo-equipo>
               <div style="flex:1;min-width:0"><b class="truncate" style="display:block">{{ e.nombre }}</b>
                 <span class="faint" style="font-size:12px">{{ e.jugadores.length }} jugadores<template v-if="e.jugadores.some(j => !j.jugadorId)"> · {{ e.jugadores.filter(j => !j.jugadorId).length }} sin vincular</template></span></div>
               <button class="btn sm" @click="abrirPlantilla(i)"><i class="fa-solid fa-users"></i><span class="opc-txt">Plantilla</span></button>
@@ -75,7 +88,7 @@
           </div>
         </div>
 
-        <div class="card panel">
+        <div class="card panel" id="t-horarios">
           <h2 class="sec">Horarios permitidos · {{ s.draft.horarios.length }}</h2>
           <div class="chips" style="margin-bottom:12px">
             <button v-for="a in ATAJOS" :key="a[0]" @click="atajo(a[1])">{{ a[0] }}</button>
@@ -189,7 +202,7 @@
       <h3>Iniciar liguilla</h3>
       <p v-if="torneo.equipos.length < MIN_EQUIPOS" class="muted">Se necesitan al menos {{ MIN_EQUIPOS }} equipos.</p>
       <template v-else>
-        <label class="field">Equipos clasificados<input type="number" v-model.number="s.liguilla.cantidad" :min="MIN_EQUIPOS" :max="Math.min(MAX_EQUIPOS, torneo.equipos.length)"></label>
+        <label class="field">Equipos clasificados<input type="number" inputmode="numeric" v-model.number="s.liguilla.cantidad" :min="MIN_EQUIPOS" :max="Math.min(MAX_EQUIPOS, torneo.equipos.length)"></label>
         <p class="muted">{{ descripcionLiguilla(Math.max(MIN_EQUIPOS, Math.min(s.liguilla.cantidad || 0, torneo.equipos.length))) }}</p>
         <div class="faint" style="font-size:13px">Clasifican: {{ tabla.slice(0, s.liguilla.cantidad).map((f, i) => (i + 1) + '. ' + f.nombre).join(' · ') }}</div>
       </template>

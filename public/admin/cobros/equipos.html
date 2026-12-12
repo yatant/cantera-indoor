@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
   <link rel="stylesheet" href="/css/cantera.css">
   <link rel="stylesheet" href="/css/admin.css">
+  <link rel="stylesheet" href="/css/admin-pantallas.css">
   <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
   <script src="/js/tema.js"></script>
 </head>
@@ -39,7 +40,8 @@
         <div class="cuentas">
           <div v-for="e in estados" :key="e.equipo" class="card cuenta">
             <div class="cuenta-top" @click="s.abierto = s.abierto === e.equipo ? null : e.equipo">
-              <div style="min-width:0"><b class="truncate" style="display:block">{{ e.equipo }}</b><span class="faint" style="font-size:12px">{{ e.partidosJugados }} partidos · pagó {{ dinero(e.pagadoCent) }}</span></div>
+              <escudo-equipo :nombre="e.equipo"></escudo-equipo>
+              <div style="min-width:0;flex:1"><b class="truncate" style="display:block">{{ e.equipo }}</b><span class="faint" style="font-size:12px">{{ e.partidosJugados }} partidos · pagó {{ dinero(e.pagadoCent) }}</span></div>
               <div class="r"><b :class="e.saldoCent > 0 ? 'bajo' : 'ok-txt'">{{ e.saldoCent > 0 ? 'Debe ' + dinero(e.saldoCent) : e.saldoCent < 0 ? 'A favor ' + dinero(-e.saldoCent) : 'Al corriente' }}</b></div>
             </div>
             <div v-if="s.abierto === e.equipo" class="cuenta-detalle">
@@ -68,7 +70,7 @@
         <p v-if="c.turno" class="faint" style="margin:0;font-size:12px">Va a tu turno de caja: el efectivo se suma a tu corte.</p>
       </div>
       <div v-if="c.cobrar.error" class="error">{{ c.cobrar.error }}</div>
-      <div class="acciones"><button type="button" class="btn" @click="c.cobrar = null" :disabled="c.cobrar.enviando">Cancelar</button><button class="btn primary" :disabled="c.cobrar.enviando">{{ c.cobrar.enviando ? 'Guardando…' : 'Cobrar' }}</button></div>
+      <div class="acciones"><button type="button" class="btn" @click="c.cobrar = null" :disabled="c.cobrar.enviando">Cancelar</button><button class="btn primary" :disabled="c.cobrar.enviando" :aria-busy="c.cobrar.enviando">{{ c.cobrar.enviando ? 'Guardando…' : 'Cobrar' }}</button></div>
     </form>
   </div>
   <div v-if="c.recibo" class="modal-bg" @click.self="c.recibo = null">
@@ -96,7 +98,7 @@
       <p class="muted" style="margin-top:-6px">{{ CONCEPTOS[c.cancelar.cobro.concepto] }} de {{ deQuien(c.cancelar.cobro) }} por {{ dinero(c.cancelar.cobro.montoCent) }} (folio {{ folio(c.cancelar.cobro) }}). Deja de contar y queda en la bitácora.</p>
       <label class="field">Motivo (opcional)<input v-model="c.cancelar.motivo" maxlength="120"></label>
       <div v-if="c.cancelar.error" class="error">{{ c.cancelar.error }}</div>
-      <div class="acciones"><button type="button" class="btn" @click="c.cancelar = null">Volver</button><button class="btn primary" :disabled="c.cancelar.enviando">Cancelar cobro</button></div>
+      <div class="acciones"><button type="button" class="btn" @click="c.cancelar = null">Volver</button><button class="btn primary" :disabled="c.cancelar.enviando" :aria-busy="c.cancelar.enviando">Cancelar cobro</button></div>
     </form>
   </div>
 </pos-marco>

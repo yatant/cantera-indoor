@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
   <link rel="stylesheet" href="/css/cantera.css">
   <link rel="stylesheet" href="/css/admin.css">
+  <link rel="stylesheet" href="/css/admin-pantallas.css">
   <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
   <script src="/js/tema.js"></script>
 </head>
@@ -24,11 +25,12 @@
     <div class="card panel">
       <h2 class="sec">Mi perfil</h2>
       <div style="display:flex;gap:16px;align-items:center">
-        <div class="avatar">{{ inicial(ses.usuario.nombre) }}</div>
+        <avatar-ini :nombre="ses.usuario.nombre || ses.usuario.email" tam="grande"></avatar-ini>
         <div style="flex:1;min-width:0">
+          <div class="saludo">{{ saludo }}</div>
           <div style="font-size:20px;font-weight:800">{{ ses.usuario.nombre }}</div>
           <div class="muted truncate">{{ ses.usuario.email }}</div>
-          <span class="chip" style="margin-top:6px">{{ ROLES[ses.usuario.rol]?.label }}</span>
+          <chip-rol :rol="ses.usuario.rol" style="margin-top:6px"></chip-rol>
         </div>
         <button class="btn sm" @click="editarNombre"><i class="fa-solid fa-pen"></i> Nombre</button>
       </div>
@@ -73,7 +75,7 @@
       <h3>Tu nombre</h3>
       <label class="field">Nombre<input v-model="s.nombre.valor" maxlength="60" v-foco></label>
       <div v-if="s.nombre.error" class="error">{{ s.nombre.error }}</div>
-      <div class="acciones"><button type="button" class="btn" @click="s.nombre = null">Cancelar</button><button class="btn primary" :disabled="s.nombre.enviando">Guardar</button></div>
+      <div class="acciones"><button type="button" class="btn" @click="s.nombre = null">Cancelar</button><button class="btn primary" :disabled="s.nombre.enviando" :aria-busy="s.nombre.enviando">Guardar</button></div>
     </form>
   </div>
   <div v-if="s.password" class="modal-bg" @click.self="s.password = null">
@@ -85,7 +87,7 @@
         <label class="field">Repite la contraseña nueva<input v-model="s.password.confirmacion" type="password" autocomplete="new-password"></label>
       </div>
       <div v-if="s.password.error" class="error">{{ s.password.error }}</div>
-      <div class="acciones"><button type="button" class="btn" @click="s.password = null">Cancelar</button><button class="btn primary" :disabled="s.password.enviando">{{ s.password.enviando ? 'Guardando…' : 'Cambiar' }}</button></div>
+      <div class="acciones"><button type="button" class="btn" @click="s.password = null">Cancelar</button><button class="btn primary" :disabled="s.password.enviando" :aria-busy="s.password.enviando">{{ s.password.enviando ? 'Guardando…' : 'Cambiar' }}</button></div>
     </form>
   </div>
   <div v-if="s.pin" class="modal-bg" @click.self="s.pin = null">
@@ -97,7 +99,7 @@
         <label class="field">Repite el PIN<input v-model="s.pin.confirmacion" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" pattern="[0-9]*"></label>
       </div>
       <div v-if="s.pin.error" class="error">{{ s.pin.error }}</div>
-      <div class="acciones"><button type="button" class="btn" @click="s.pin = null">Cancelar</button><button class="btn primary" :disabled="s.pin.enviando">{{ s.pin.enviando ? 'Guardando…' : 'Guardar' }}</button></div>
+      <div class="acciones"><button type="button" class="btn" @click="s.pin = null">Cancelar</button><button class="btn primary" :disabled="s.pin.enviando" :aria-busy="s.pin.enviando">{{ s.pin.enviando ? 'Guardando…' : 'Guardar' }}</button></div>
     </form>
   </div>
 </pos-marco>

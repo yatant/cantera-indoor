@@ -1,5 +1,6 @@
 package com.blacklabs.cantera.admin.ui.jornada
 
+import androidx.compose.ui.graphics.compositeOver
 import com.blacklabs.cantera.admin.ui.components.LocalCancha
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
@@ -50,7 +51,7 @@ import com.blacklabs.cantera.admin.data.Horarios
 import com.blacklabs.cantera.admin.data.PartidoSemana
 import com.blacklabs.cantera.admin.data.Renta
 import com.blacklabs.cantera.admin.domain.AgendaRentas
-import com.blacklabs.cantera.admin.domain.EquiposLigados
+import com.blacklabs.cantera.admin.domain.Empalmes
 import com.blacklabs.cantera.admin.data.Torneo
 import com.blacklabs.cantera.admin.ui.components.Enfrentamiento
 import com.blacklabs.cantera.admin.ui.components.FranjaTorneo
@@ -67,40 +68,64 @@ internal fun Tablero(
     cambiados: Set<String>,
     permitidos: Map<String, List<Torneo>>,
     rentas: Map<String, List<Renta>>,
-    empalmes: Map<String, List<EquiposLigados.Empalme>>,
+    empalmes: Map<String, List<Empalmes.Empalme>>,
     filtro: String?,
     diaSeleccionado: String,
     onDiaClick: (String) -> Unit,
     onSlotClick: (String) -> Unit,
+    /** Horarios que llenó el autogenerador y aún no se aplican (van resaltados). */
+    nuevos: Set<String> = emptySet(),
 ) {
     val esquema = LocalCancha.current.esquema
     val colores = MaterialTheme.colorScheme
+    val acento = com.blacklabs.cantera.admin.ui.components.LocalAcento.current
+    val hoy = Horarios.diaDeHoy()
+    // Las 6 columnas llenan el ancho; si no caben a 200 dp, se desplazan de lado (.semana-jornada en la web)
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+    val anchoCol = ((maxWidth - 32.dp - 12.dp * 5) / 6).coerceAtLeast(200.dp)
     Row(
         Modifier.fillMaxSize().horizontalScroll(rememberScrollState()).padding(16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Horarios.dias.forEach { dia ->
             val seleccionado = dia == diaSeleccionado
+            val esHoy = dia == hoy
             val delDia = esquema[dia].orEmpty()
+            val hechos = delDia.count { Horarios.slotKey(dia, it) in partidos }
             Surface(
                 shape = MaterialTheme.shapes.large,
-                color = colores.surfaceContainer,
-                border = if (seleccionado) BorderStroke(2.dp, colores.primary) else null,
-                modifier = Modifier.width(240.dp).fillMaxHeight(),
+                color = if (esHoy) acento.copy(alpha = 0.07f).compositeOver(colores.surfaceContainer) else colores.surfaceContainer,
+                border = if (seleccionado) BorderStroke(2.dp, acento) else if (esHoy) BorderStroke(1.dp, acento.copy(alpha = 0.4f)) else null,
+                modifier = Modifier.width(anchoCol).fillMaxHeight(),
             ) {
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Cabecera del día: nombre, HOY, fecha y avance (.dia-cab en la web)
                     Surface(
                         onClick = { onDiaClick(dia) },
-                        color = if (seleccionado) colores.primary else colores.surfaceContainer,
-                        contentColor = if (seleccionado) colores.onPrimary else colores.onSurface,
-                        shape = MaterialTheme.shapes.small,
+                        color = colores.surface,
+                        shape = MaterialTheme.shapes.medium,
+                        shadowElevation = 2.dp,
                     ) {
-                        Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(dia.uppercase(), style = MaterialTheme.typography.titleMedium.merge(TeamNameStyle))
-                            Text(
-                                "${delDia.count { Horarios.slotKey(dia, it) in partidos }}/${delDia.size}",
-                                style = MaterialTheme.typography.labelMedium,
-                            )
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(dia.uppercase(), style = MaterialTheme.typography.titleMedium.merge(TeamNameStyle), modifier = Modifier.weight(1f))
+                                if (esHoy) {
+                                    Surface(shape = androidx.compose.foundation.shape.CircleShape, color = acento, contentColor = androidx.compose.ui.graphics.Color.White) {
+                                        Text("HOY", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
+                                    }
+                                }
+                            }
+                            Text(Horarios.fechaCorta(dia), style = MaterialTheme.typography.bodySmall, color = colores.onSurfaceVariant)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                androidx.compose.material3.LinearProgressIndicator(
+                                    progress = { if (delDia.isEmpty()) 0f else hechos / delDia.size.toFloat() },
+                                    modifier = Modifier.weight(1f).height(4.dp),
+                                    color = acento,
+                                    trackColor = colores.surfaceContainerHighest,
+                                    drawStopIndicator = {},
+                                )
+                                Text("$hechos/${delDia.size}", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 8.dp))
+                            }
                         }
                     }
                     delDia.forEach { hora ->
@@ -114,6 +139,7 @@ internal fun Tablero(
                             empalmes = empalmes[key].orEmpty(),
                             filtro = filtro,
                             onClick = { onSlotClick(key) },
+                            nuevo = key in nuevos,
                         )
                     }
                     Spacer(Modifier.height(72.dp))
@@ -121,6 +147,7 @@ internal fun Tablero(
             }
         }
     }
+}
 }
 
 @Composable
@@ -134,8 +161,10 @@ internal fun SlotCard(
     modifier: Modifier = Modifier,
     /** Rentas apartadas que caen en este horario. */
     rentas: List<Renta> = emptyList(),
-    /** Equipos de este partido cuyo ligado ya juega a esta hora en otra cancha. */
-    empalmes: List<EquiposLigados.Empalme> = emptyList(),
+    /** Equipos de este partido con jugadores que ya juegan a esta hora en otra cancha. */
+    empalmes: List<Empalmes.Empalme> = emptyList(),
+    /** Lo acaba de poner el autogenerador (vista previa): borde dorado, como .slot2.nuevo en la web. */
+    nuevo: Boolean = false,
 ) {
     val colores = MaterialTheme.colorScheme
     if (partido == null && rentas.isNotEmpty()) {
@@ -206,6 +235,7 @@ internal fun SlotCard(
         colors = CardDefaults.cardColors(containerColor = colores.surfaceContainerLow),
         border = when {
             chocaRenta || seEmpalma -> BorderStroke(2.dp, colores.error)
+            nuevo -> BorderStroke(2.dp, com.blacklabs.cantera.admin.ui.theme.Amber500)
             cambiado -> BorderStroke(1.5.dp, colores.tertiary)
             else -> BorderStroke(1.dp, colores.outlineVariant)
         },

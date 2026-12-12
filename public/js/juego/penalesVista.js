@@ -17,11 +17,11 @@ const PIEL = '#e0ac69';
  * `alTirar(tira, resultado)` suma los puntos; `alTerminar(gano)` al decidirse.
  * `tres` (opcional) = Three.js ya cargado para verla en 3D; `clima` y `calidad` para la vista 3D.
  */
-export function jugarTanda({ canvas, rnd, tiradores, porteros, reflejos, uniformes, alTirar, alCambio, alTerminar, tres = null, clima, calidad }) {
+export function jugarTanda({ canvas, rnd, tiradores, porteros, reflejos, uniformes, alTirar, alCambio, alTerminar, tres = null, clima, calidad, gacha = false }) {
     const ctx = canvas.getContext('2d');
     let vista3d = null;
     if (tres) {
-        try { vista3d = crearPenales3d(canvas, tres, { clima, calidad }); } catch (e) { console.warn('Copa Cantera: penales sin 3D', e); }
+        try { vista3d = crearPenales3d(canvas, tres, { clima, calidad, gacha }); } catch (e) { console.warn('Copa Cantera: penales sin 3D', e); }
     }
     const tanda = crearTanda();
     let ronda = 0;
@@ -219,7 +219,11 @@ export function jugarTanda({ canvas, rnd, tiradores, porteros, reflejos, uniform
         ctx.clearRect(0, 0, ancho, alto);
         const tiraYo = est.tiro ? est.tiro.tiraYo : tira();
         const avance = est.tiro ? Math.min(1, est.tiro.t / est.tiro.dura) : 0;
-        if (vista3d) vista3d.dibujar({ dt, reloj: est.reloj, tiraYo, avance, tiro: est.tiro, uniformes, ronda });
+        if (vista3d) {
+            // Quién tira y quién ataja (en el gacha se ven los futbolistas de sus avatares)
+            const idT = tiradores(tiraYo ? 'mio' : 'suyo', ronda)?.id, idP = (tiraYo ? porteros.suyo : porteros.mio)?.id;
+            vista3d.dibujar({ dt, reloj: est.reloj, tiraYo, avance, tiro: est.tiro, uniformes, ronda, idTirador: idT, idPortero: idP });
+        }
         else {
             dibujarFondo(g);
             dibujarPorteria(g);

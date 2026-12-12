@@ -5,15 +5,14 @@
 // proyectados con la cámara 3D. Solo lee el estado del partido; no lo cambia.
 import { crearDibujo, UNIFORMES } from './dibujo.js';
 import { aMundo, poseJugador, metaCamara, camaraCompleta, pixelesPorMetro } from './vista3d.js';
-import { crearModelos } from './modelos3d.js';
+import { crearModelos, rasgos3d, PIEL, PELO } from './modelos3d.js';
+import { baseLista, crearModelosFutbolista } from './personaje3d.js';
 import { crearEstadio } from './estadio3d.js';
 import { nuevoArbitro, moverArbitro } from './arbitro.js';
 import { SUPER } from './superpoderes.js';
 import { PODERES, ESCALA_GIGANTE } from './poderes.js';
 import { LARGO } from './cancha.js';
 
-const PIEL = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#ffdbac'];
-const PELO = ['#1f1308', '#3b2414', '#5a3a1e', '#111111', '#7a5230'];
 const FOV = 30;
 const ELEVACION = 0.5;            // ángulo de la cámara sobre la cancha (rad): vista desde la tribuna
 const ELEVACION_REPETICION = 0.32;
@@ -26,13 +25,17 @@ function oscurecer(hex, f) {
     return `#${c(n >> 16)}${c((n >> 8) & 255)}${c(n & 255)}`;
 }
 
-/** Colores de un jugador (mismos que la vista clásica: piel, pelo y peinado salen de su lugar). */
+/**
+ * Colores de un jugador. Piel, pelo y peinado salen de su id (`rasgos3d`), así se ve igual que su
+ * avatar del gacha; si no tiene id, de su lugar en el equipo.
+ */
 export function coloresJugador(j, u) {
     const portero = j.rol === 'portero';
     const camisa = portero ? u.portero : u.camisa;
+    const r = j.s?.id ? rasgos3d(j.s.id) : { piel: PIEL[(j.slot + j.eq * 2) % PIEL.length], pelo: PELO[(j.slot * 3 + j.eq) % PELO.length], peinado: (j.slot * 2 + j.eq) % 5 };
     return {
-        piel: PIEL[(j.slot + j.eq * 2) % PIEL.length], pelo: PELO[(j.slot * 3 + j.eq) % PELO.length],
-        peinado: (j.slot * 2 + j.eq) % 5, camisa, short: portero ? oscurecer(camisa, 0.55) : u.short,
+        id: j.s?.id || null, numero: j.dorsal ?? '',
+        piel: r.piel, pelo: r.pelo, peinado: r.peinado, camisa, short: portero ? oscurecer(camisa, 0.55) : u.short,
         medias: portero ? camisa : u.medias, franja: portero ? null : (u.franja || null), guantes: portero,
     };
 }
@@ -91,15 +94,22 @@ export function crearDibujo3d(canvas, T) {
     const balon = modelos.balon();
     escena.add(balon.grupo, balon.sombra);
 
+    // En el gacha juegan los mismos futbolistas de los avatares (personaje3d.js) si su modelo ya cargó;
+    // en el torneo normal (o si todavía no carga) sigue el muñeco de siempre.
+    let futbolistas = null;
+    const fabDe = (m) => (m?.nuevo ? futbolistas : modelos);
     function armar(partido, uniformes) {
         for (const f of figuras) escena.remove(f.raiz, f.sombra);
+        const b = partido.gacha ? baseLista() : null;
+        if (b && !futbolistas) futbolistas = crearModelosFutbolista(modelos, b);
+        const fab = b ? futbolistas : modelos;
         figuras = partido.jugadores.map(j => {
-            const m = modelos.jugador(coloresJugador(j, uniformes[j.eq] || UNIFORMES[0]));
+            const m = fab.jugador(coloresJugador(j, uniformes[j.eq] || UNIFORMES[0]));
             escena.add(m.raiz, m.sombra);
             return m;
         });
         if (!arbitro) {
-            arbitro = modelos.jugador({ piel: PIEL[2], pelo: PELO[3], peinado: 3, camisa: '#ec4899', short: '#111111', medias: '#111111', franja: '#111111', guantes: false });
+            arbitro = fab.jugador({ id: 'arbitro-cantera', arbitro: true, piel: PIEL[2], pelo: PELO[3], peinado: 3, camisa: '#ec4899', short: '#111111', medias: '#111111', franja: '#111111', guantes: false });
             escena.add(arbitro.raiz, arbitro.sombra);
         }
         sombrasReales(alta);
@@ -157,10 +167,10 @@ export function crearDibujo3d(canvas, T) {
         partido.jugadores.forEach((j, i) => {
             const m = figuras[i];
             if (!m) return;
-            modelos.vestir(m, coloresJugador(j, uniformes[j.eq] || UNIFORMES[0]));
+            fabDe(m).vestir(m, coloresJugador(j, uniformes[j.eq] || UNIFORMES[0]));
             const enBanca = j.fuera > 0;
             const pose = poseJugador(j, partido, reloj, est.tGol, enBanca);
-            modelos.posar(m, pose, j.electrocutado > 0 && !enBanca);
+            fabDe(m).posar(m, pose, j.electrocutado > 0 && !enBanca);
             const [X, , Z] = aMundo(j.x, j.y);
             m.raiz.position.set(X, 0, Z);
             m.sombra.position.set(X, 0.012, Z);
@@ -177,7 +187,7 @@ export function crearDibujo3d(canvas, T) {
         const dir = amonestado ? { x: amonestado.x - a.x, y: amonestado.y - a.y } : rapidez > 0.3 ? { x: a.vx, y: a.vy } : { x: partido.balon.x - a.x, y: partido.balon.y - a.y };
         const pose = poseJugador({ ...a, dir, eq: 0, i: -1, rol: 'arbitro', carrera: amonestado ? 0 : a.carrera }, { super: [] }, est.reloj);
         if (amonestado) { pose.corre = 0; pose.brazos = 'normal'; }
-        modelos.posar(arbitro, pose);
+        fabDe(arbitro).posar(arbitro, pose);
         // Levanta la tarjeta con el brazo derecho
         const tarjeta = arbitro.partes.tarjeta;
         tarjeta.visible = !!amonestado;

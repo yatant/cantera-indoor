@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
   <link rel="stylesheet" href="/css/cantera.css">
   <link rel="stylesheet" href="/css/admin.css">
+  <link rel="stylesheet" href="/css/admin-pantallas.css">
   <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
   <script src="/js/tema.js"></script>
 </head>
@@ -43,7 +44,7 @@
         <table class="tabla tabla-padel">
           <thead><tr><th>Hora</th><th v-for="c in CANCHAS_PADEL" :key="c.id"><span class="punto-padel" :class="c.id"></span>{{ c.nombre }}</th></tr></thead>
           <tbody>
-            <tr v-for="r in tabla" :key="r.hora">
+            <tr v-for="r in tabla" :key="r.hora" :class="{ pasada: pasada(r.hora) }">
               <td style="white-space:nowrap"><b>{{ r.hora }}</b><div v-if="r.fuera" class="faint" style="font-size:11px">fuera de horario</div></td>
               <td v-for="x in r.celdas" :key="x.cancha">
                 <button v-if="x.apartado" class="celda-padel ocupada" @click="s.ver = x.apartado">
@@ -69,7 +70,7 @@
         <label class="field">Precio<input v-model="s.apartar.precio" inputmode="decimal"></label>
       </div>
       <div v-if="s.apartar.error" class="error">{{ s.apartar.error }}</div>
-      <div class="acciones"><button type="button" class="btn" @click="s.apartar = null" :disabled="s.apartar.enviando">Cancelar</button><button class="btn primary" :disabled="s.apartar.enviando">{{ s.apartar.enviando ? 'Guardando…' : 'Apartar' }}</button></div>
+      <div class="acciones"><button type="button" class="btn" @click="s.apartar = null" :disabled="s.apartar.enviando">Cancelar</button><button class="btn primary" :disabled="s.apartar.enviando" :aria-busy="s.apartar.enviando">{{ s.apartar.enviando ? 'Guardando…' : 'Apartar' }}</button></div>
     </form>
   </div>
 
@@ -114,7 +115,7 @@
         </div>
       </div>
       <div v-if="s.editarConfig.error" class="error">{{ s.editarConfig.error }}</div>
-      <div class="acciones"><button type="button" class="btn" @click="s.editarConfig = null" :disabled="s.editarConfig.enviando">Cancelar</button><button class="btn primary" :disabled="s.editarConfig.enviando">{{ s.editarConfig.enviando ? 'Guardando…' : 'Guardar' }}</button></div>
+      <div class="acciones"><button type="button" class="btn" @click="s.editarConfig = null" :disabled="s.editarConfig.enviando">Cancelar</button><button class="btn primary" :disabled="s.editarConfig.enviando" :aria-busy="s.editarConfig.enviando">{{ s.editarConfig.enviando ? 'Guardando…' : 'Guardar' }}</button></div>
     </form>
   </div>
   <div v-if="c.cobrar" class="modal-bg" @click.self="c.cobrar = null">
@@ -129,7 +130,7 @@
         <p v-if="c.turno" class="faint" style="margin:0;font-size:12px">Va a tu turno de caja: el efectivo se suma a tu corte.</p>
       </div>
       <div v-if="c.cobrar.error" class="error">{{ c.cobrar.error }}</div>
-      <div class="acciones"><button type="button" class="btn" @click="c.cobrar = null" :disabled="c.cobrar.enviando">Cancelar</button><button class="btn primary" :disabled="c.cobrar.enviando">{{ c.cobrar.enviando ? 'Guardando…' : 'Cobrar' }}</button></div>
+      <div class="acciones"><button type="button" class="btn" @click="c.cobrar = null" :disabled="c.cobrar.enviando">Cancelar</button><button class="btn primary" :disabled="c.cobrar.enviando" :aria-busy="c.cobrar.enviando">{{ c.cobrar.enviando ? 'Guardando…' : 'Cobrar' }}</button></div>
     </form>
   </div>
   <div v-if="c.recibo" class="modal-bg" @click.self="c.recibo = null">

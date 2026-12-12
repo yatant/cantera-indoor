@@ -1,5 +1,7 @@
 package com.blacklabs.cantera.admin.ui.partidos
 
+import com.blacklabs.cantera.admin.ui.components.Vibracion
+import com.blacklabs.cantera.admin.ui.components.rememberVibrar
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -55,6 +57,7 @@ internal fun ListaJugadores(
     onAgregar: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val vibrar = rememberVibrar()
     LazyColumn(
         modifier.fillMaxSize(),
         contentPadding = PaddingValues(12.dp),
@@ -80,8 +83,8 @@ internal fun ListaJugadores(
                     color = colorDe(lado),
                     onAbrir = { onAbrir(i) },
                     onAsistencia = { vm.toggleAsistencia(lado, i) },
-                    onGol = { vm.cambiarStat(lado, i, Stat.Goles, 1) },
-                    onFalta = { vm.cambiarStat(lado, i, Stat.Faltas, 1) },
+                    onGol = { vibrar(Vibracion.OK); vm.cambiarStat(lado, i, Stat.Goles, 1) },
+                    onFalta = { vibrar(Vibracion.TOQUE); vm.cambiarStat(lado, i, Stat.Faltas, 1) },
                     modifier = Modifier.animateItem(),
                 )
             }

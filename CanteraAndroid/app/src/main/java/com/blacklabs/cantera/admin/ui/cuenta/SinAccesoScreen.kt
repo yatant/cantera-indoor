@@ -1,5 +1,8 @@
 package com.blacklabs.cantera.admin.ui.cuenta
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import com.blacklabs.cantera.admin.ui.components.Dibujo
+import com.blacklabs.cantera.admin.ui.components.Ilustracion
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,7 +32,8 @@ fun SinAccesoScreen(sesion: Sesion.SinAcceso, onReintentar: () -> Unit, onLogout
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(Icons.Default.Block, null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.error)
+        // Escudo con candado ilustrado (mismo dibujo que «Sin acceso» en el panel web)
+        Ilustracion(Dibujo.Candado, Modifier.widthIn(max = 170.dp).fillMaxWidth())
         Text("SIN ACCESO", style = MaterialTheme.typography.headlineSmall)
         Text(sesion.email, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(

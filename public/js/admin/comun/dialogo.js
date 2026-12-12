@@ -6,12 +6,14 @@
  * Pregunta y espera la respuesta: true si el usuario confirma, false si cancela (botón, Esc o clic fuera).
  * [peligro]: el botón va en rojo y el foco empieza en «Cancelar», para no borrar algo con un Enter de más.
  */
-export function confirmar(texto, { titulo = '¿Continuar?', boton = 'Aceptar', peligro = false } = {}) {
+export function confirmar(texto, { titulo = '¿Continuar?', boton = 'Aceptar', peligro = false, icono = null } = {}) {
     return new Promise((resolver) => {
         const d = document.createElement('dialog');
         d.className = 'card modal dialogo';
         d.setAttribute('aria-labelledby', 'dialogo-titulo');
-        d.innerHTML = `<h3 id="dialogo-titulo"></h3><p class="dialogo-texto"></p>
+        // Icono en un círculo de color (rojo si borra algo), como ConfirmDialog en la app
+        const ico = icono || (peligro ? 'fa-triangle-exclamation' : null);
+        d.innerHTML = `${ico ? `<span class="dialogo-icono${peligro ? ' peligro' : ''}"><i class="fa-solid ${ico}"></i></span>` : ''}<h3 id="dialogo-titulo"></h3><p class="dialogo-texto"></p>
             <div class="acciones"><button type="button" class="btn" value="no">Cancelar</button>
             <button type="button" class="btn ${peligro ? 'peligro' : 'primary'}" value="si"></button></div>`;
         // textContent: los nombres (equipos, alumnos) nunca se interpretan como HTML

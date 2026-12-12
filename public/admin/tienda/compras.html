@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
   <link rel="stylesheet" href="/css/cantera.css">
   <link rel="stylesheet" href="/css/admin.css">
+  <link rel="stylesheet" href="/css/admin-pantallas.css">
   <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
   <script src="/js/tema.js"></script>
 </head>
@@ -25,7 +26,7 @@
       <div class="toolbar" style="margin:0">
         <label class="field" style="flex:0 0 170px">Mes<input type="month" v-model="s.mes" :max="mesActual"></label>
         <button class="btn" style="align-self:flex-end" @click="abrirPedido"><i class="fa-solid fa-wand-magic-sparkles"></i> Pedido sugerido</button>
-        <button class="btn primary" style="align-self:flex-end" @click="abrirNueva"><i class="fa-solid fa-plus"></i> Nueva compra</button>
+        <button class="btn primary" style="align-self:flex-end" @click="abrirNueva" data-atajo="n" title="Atajo: N"><i class="fa-solid fa-plus"></i> Nueva compra</button>
       </div>
     </div>
 
@@ -116,7 +117,11 @@
               </div></td>
             <td class="r opc">{{ r.stock }}</td>
             <td class="r opc">{{ (r.porDiaDecimas / 10).toFixed(1) }}</td>
-            <td class="num"><input class="input" :value="r.cantidadTxt" @input="cambiarPedido(r, 'cantidad', $event.target.value)" inputmode="numeric" aria-label="Piezas"></td>
+            <td class="num"><div class="cantidad">
+              <button type="button" class="btn sm" :aria-label="'Una pieza menos de ' + r.nombre" @click="cambiarPedido(r, 'cantidad', String(Math.max(0, (Math.floor(Number(r.cantidadTxt)) || 0) - 1)))">−</button>
+              <input class="input" :value="r.cantidadTxt" @input="cambiarPedido(r, 'cantidad', $event.target.value)" inputmode="numeric" aria-label="Piezas" style="width:64px;text-align:center">
+              <button type="button" class="btn sm" :aria-label="'Una pieza más de ' + r.nombre" @click="cambiarPedido(r, 'cantidad', String((Math.floor(Number(r.cantidadTxt)) || 0) + 1))">+</button>
+            </div></td>
             <td class="r opc">{{ dinero((Math.floor(Number(r.cantidadTxt)) || 0) * r.costoCent) }}</td>
           </tr>
         </tbody>
@@ -192,7 +197,7 @@
     <div v-if="s.nueva.error" class="error">{{ s.nueva.error }}</div>
     <div class="acciones">
       <button type="button" class="btn" @click="s.nueva = null">Cancelar</button>
-      <button class="btn primary" :disabled="s.nueva.enviando">{{ s.nueva.enviando ? 'Guardando…' : 'Registrar compra' }}</button>
+      <button class="btn primary" :disabled="s.nueva.enviando" :aria-busy="s.nueva.enviando">{{ s.nueva.enviando ? 'Guardando…' : 'Registrar compra' }}</button>
     </div>
   </form>
 </div>
@@ -215,7 +220,7 @@
     <div v-if="s.abono.error" class="error">{{ s.abono.error }}</div>
     <div class="acciones">
       <button type="button" class="btn" @click="s.abono = null">Cancelar</button>
-      <button class="btn primary" :disabled="s.abono.enviando">{{ s.abono.enviando ? 'Guardando…' : 'Registrar abono' }}</button>
+      <button class="btn primary" :disabled="s.abono.enviando" :aria-busy="s.abono.enviando">{{ s.abono.enviando ? 'Guardando…' : 'Registrar abono' }}</button>
     </div>
   </form>
 </div>
@@ -266,7 +271,7 @@
     <div v-if="s.cancelar.error" class="error">{{ s.cancelar.error }}</div>
     <div class="acciones">
       <button type="button" class="btn" @click="s.cancelar = null">Volver</button>
-      <button class="btn primary" :disabled="s.cancelar.enviando">{{ s.cancelar.enviando ? 'Cancelando…' : (s.cancelar.tipo === 'compra' ? 'Cancelar compra' : 'Cancelar pago') }}</button>
+      <button class="btn primary" :disabled="s.cancelar.enviando" :aria-busy="s.cancelar.enviando">{{ s.cancelar.enviando ? 'Cancelando…' : (s.cancelar.tipo === 'compra' ? 'Cancelar compra' : 'Cancelar pago') }}</button>
     </div>
   </form>
 </div>
