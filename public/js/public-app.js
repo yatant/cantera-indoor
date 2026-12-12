@@ -13,7 +13,7 @@ import { partidosDelEquipo, icsPartidos, nombreArchivoIcs } from './public-index
 import { metaDeVista, aplicarMeta } from './public-index/seo.js';
 import { resultadosOrdenados, paginar, buscarResultado, partidoDeResultado, claveResultado } from './public-index/resultados-torneo.js';
 import { procesarEstadisticas, buscarResultadoPartido, cuadroLiguilla, golesDe, ganadorDe, historialJugador, mvpPorJugador } from './public-index/stats-engine.js';
-import { colorEquipo, proximoPartido, partesCuenta, movimientoTabla, lugaresLiguilla, puntosRadar, podio, agruparPorEstado, franjaPortada } from './public-index/portada.js';
+import { colorEquipo, proximoPartido, partesCuenta, movimientoTabla, lugaresLiguilla, puntosRadar, podio, agruparPorEstado, franjaPortada, enlaceCompartirWhatsApp, textoCompartirPartido, textoCompartirJugador } from './public-index/portada.js';
 import { horariosRenta, mensajeRenta, horarioSemanal } from './public-index/renta.js';
 import { RUTA_CONTACTO, contactoDe, contactoVencido, enlaceWhatsApp, telefonoBonito } from './public-index/contacto.js';
 import { ESQUEMA } from './admin/comun/horarios.js';
@@ -1297,6 +1297,10 @@ createApp({
 
         const compartirPartido = (p) => compartir(`${p.local} vs ${p.visitor} · Cantera Indoor`, {
             detalle: p.esResultado ? { tipo: 'resultado', torneoId: p.torneoId, clave: claveResultado(p.resultado) } : { tipo: 'partido', key: p.key } });
+        // WhatsApp directo con el texto armado (marcador o fecha, y el enlace del partido o del jugador)
+        const whatsPartido = (p) => enlaceCompartirWhatsApp(textoCompartirPartido(p, marcador(p), location.origin + urlDe({
+            detalle: p.esResultado ? { tipo: 'resultado', torneoId: p.torneoId, clave: claveResultado(p.resultado) } : { tipo: 'partido', key: p.key } })));
+        const whatsJugador = (j) => enlaceCompartirWhatsApp(textoCompartirJugador(j, location.origin + urlDe({ detalle: { tipo: 'jugador', id: j.id } })));
         const compartirTorneo = (t) => compartir(`${t.nombre} · Cantera Indoor`, { seccion: 'torneos', torneo: t.id, detalle: null });
 
         /**
@@ -1390,7 +1394,7 @@ createApp({
             whatsapp, MENSAJE_WHATSAPP, telefonoBonito,
             colorTorneo, torneosVisibles, statsPorTorneo,
             vivoActivo, esEnVivo,
-            partidosDelDia, gruposDelDia, franja, cuentaPorDia, estadoPartido, marcador, ganadorPartido, esHoy, fechaCorta, mesDe,
+            partidosDelDia, gruposDelDia, franja, whatsPartido, whatsJugador, cuentaPorDia, estadoPartido, marcador, ganadorPartido, esHoy, fechaCorta, mesDe,
             partidoAbierto, abrirPartido, abrirJugador, abrirVivo, cerrarDetalle,
             jugadoresDelPartido, anotadores, plantilla, historialEntre, posicionEnTabla,
             torneoActual, statsActual, cuadroActual, resultadosTorneo, paginaResultados, irAPaginaResultados, abrirResultado, proximosDelTorneo,

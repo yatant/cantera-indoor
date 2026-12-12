@@ -133,3 +133,28 @@ export function franjaPortada(partidos, hoy, estadoDe, cuantos = 3) {
         .slice(0, cuantos);
     return { hoy: deHoy, recientes };
 }
+
+// ---------- Compartir por WhatsApp (texto armado con lo que ya se ve; sin datos nuevos) ----------
+
+/** Enlace de WhatsApp para elegir a quién mandar [texto] (sin número: lo elige quien comparte). */
+export function enlaceCompartirWhatsApp(texto) {
+    return 'https://wa.me/?text=' + encodeURIComponent(String(texto || ''));
+}
+
+/**
+ * Texto de un partido: «LA PEOPLE 3-2 TIGRES · Final · Libre» si ya tiene marcador, o
+ * «LA PEOPLE vs TIGRES · Sábado 16:50 · Libre» si no. [m] es [goles local, goles visitante] o null.
+ */
+export function textoCompartirPartido(p, m, url) {
+    const cuerpo = m ? `${p.local} ${m[0]}-${m[1]} ${p.visitor} · ${p.finalizado ? 'Final' : 'En juego'}` : `${p.local} vs ${p.visitor} · ${p.dia} ${p.hora}`;
+    return [cuerpo + (p.torneo ? ` · ${p.torneo}` : ''), url].filter(Boolean).join('\n');
+}
+
+/** Texto de un jugador: «JUAN PÉREZ · 12 goles en 20 partidos · 3 veces jugador del partido · 1 campeonato». */
+export function textoCompartirJugador(j, url) {
+    const n = (v) => Number(v) || 0;
+    const partes = [j.nombre, `${n(j.goles)} ${n(j.goles) === 1 ? 'gol' : 'goles'} en ${n(j.partidos)} ${n(j.partidos) === 1 ? 'partido' : 'partidos'}`];
+    if (n(j.mvp)) partes.push(`${n(j.mvp)} ${n(j.mvp) === 1 ? 'vez' : 'veces'} jugador del partido`);
+    if (n(j.campeonatos)) partes.push(`${n(j.campeonatos)} ${n(j.campeonatos) === 1 ? 'campeonato' : 'campeonatos'}`);
+    return [partes.join(' · ') + ' · Cantera Indoor', url].filter(Boolean).join('\n');
+}

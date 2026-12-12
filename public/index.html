@@ -940,6 +940,7 @@
             <button v-if="partidoAbierto.resultado" v-rebote class="share-btn img-btn" :disabled="generandoImagen" @click="compartirImagen(partidoAbierto)">
               <i class="fa-solid" :class="generandoImagen ? 'fa-spinner fa-spin' : 'fa-image'"></i> Compartir imagen del resultado
             </button>
+            <a v-rebote class="share-btn img-btn btn-whats" :href="whatsPartido(partidoAbierto)" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Mandar por WhatsApp</a>
             <component :is="partidoAbierto.resultado.mvp.jugadorId && jugadores[partidoAbierto.resultado.mvp.jugadorId] ? 'button' : 'div'"
                        v-if="partidoAbierto.resultado?.mvp?.nombre" class="mvp-card" style="text-align: left; width: 100%" @click="abrirJugador(partidoAbierto.resultado.mvp.jugadorId)">
               <svg class="ilu mvp-ilu" aria-hidden="true"><use href="#ilu-estrella"/></svg>
@@ -1091,7 +1092,10 @@
         <div class="sheet-body">
 
           <template v-if="pestanaJugador === 'resumen'">
-            <button v-rebote class="share-btn img-btn" @click="abrirComparar(jugadorAbierto.id)"><i class="fa-solid fa-scale-balanced"></i> Comparar con otro jugador</button>
+            <div class="acciones-ficha">
+              <button v-rebote class="share-btn img-btn" @click="abrirComparar(jugadorAbierto.id)"><i class="fa-solid fa-scale-balanced"></i> Comparar</button>
+              <a v-rebote class="share-btn img-btn btn-whats" :href="whatsJugador(jugadorAbierto)" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> WhatsApp</a>
+            </div>
             <div v-if="cartaAbierta" class="carta" :class="cartaAbierta.nivel">
               <div class="carta-izq">
                 <div class="carta-media"><b v-contar="cartaAbierta.media"></b><span>Media</span></div>

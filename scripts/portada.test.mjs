@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
     colorEquipo, PALETA_EQUIPOS, fechaDePartido, proximoPartido, partesCuenta, movimientoTabla, lugaresLiguilla, puntosRadar, podio,
-    agruparPorEstado, franjaPortada,
+    agruparPorEstado, franjaPortada, enlaceCompartirWhatsApp, textoCompartirPartido, textoCompartirJugador,
 } from '../public/js/public-index/portada.js';
 import { horariosRenta, mensajeRenta, horarioSemanal } from '../public/js/public-index/renta.js';
 import { fechasDeLaSemana } from '../public/js/public-index/utils.js';
@@ -122,4 +122,14 @@ test('franja de la portada: hoy (en vivo primero) y resultados recientes de día
     assert.deepEqual(franjaPortada([], 'Lunes', p => p.e), { hoy: [], recientes: [] });
     // Domingo (sin partidos en DIAS): no hay de hoy y los recientes salen de toda la semana
     assert.equal(franjaPortada(partidos, 'Domingo', p => p.e).recientes.length, 3);
+});
+
+test('compartir por WhatsApp: enlace sin número y textos de partido y jugador', () => {
+    assert.equal(enlaceCompartirWhatsApp('A & B\nhttps://x'), 'https://wa.me/?text=A%20%26%20B%0Ahttps%3A%2F%2Fx');
+    const p = { local: 'TIGRES', visitor: 'LOBOS', dia: 'Sábado', hora: '16:50', torneo: 'Libre', finalizado: true };
+    assert.equal(textoCompartirPartido(p, [3, 2], 'https://c/?p=1'), 'TIGRES 3-2 LOBOS · Final · Libre\nhttps://c/?p=1');
+    assert.equal(textoCompartirPartido({ ...p, finalizado: false }, null, ''), 'TIGRES vs LOBOS · Sábado 16:50 · Libre');
+    assert.equal(textoCompartirJugador({ nombre: 'ANA', goles: 1, partidos: 1 }, ''), 'ANA · 1 gol en 1 partido · Cantera Indoor');
+    assert.equal(textoCompartirJugador({ nombre: 'ANA', goles: 12, partidos: 20, mvp: 3, campeonatos: 1 }, 'u'),
+        'ANA · 12 goles en 20 partidos · 3 veces jugador del partido · 1 campeonato · Cantera Indoor\nu');
 });
