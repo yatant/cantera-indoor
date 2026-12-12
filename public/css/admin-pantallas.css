@@ -277,3 +277,14 @@ a.card.kpi:hover::after, a.card.kpi:focus-visible::after { opacity: 1; transform
 @media (prefers-reduced-motion: reduce) {
   .btn-magia::after, .previa-jornada, .carrito .linea, .en-vivo::before, .saludo::after { animation: none; }
 }
+
+/* ---------- Marcador con una mano (UX_AUDITORIA.md · espejo de BotonSumar en MatchJugadores.kt) ---------- */
+/* En teléfono los contadores de gol y falta crecen a 64×60 y la asistencia a 48 px: se tocan sin mirar */
+@media (pointer: coarse), (max-width: 640px) {
+  .jugador-partido { grid-template-columns: 48px minmax(0, 1fr) 64px 64px; }
+  .jugador-partido .asistencia { width: 48px; height: 48px; }
+  .contador { height: 60px; }
+  .contador b { font-size: 22px; }
+}
+/* La asistencia dice su estado con icono además del color */
+.jugador-partido .asistencia[aria-pressed="false"] { border-style: dashed; }

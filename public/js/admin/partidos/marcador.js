@@ -14,6 +14,7 @@ import { guardarResultado, PartidoYaFinalizado, localEnVivo, publicarEnVivo, fin
 import { conexion, esSinConexion, alVolverConexion } from '../comun/conexion.js';
 import { mantenerPantalla, vibrar } from '../comun/gestos.js';
 import { sugerirMvp, ladoGanador } from './mvp.js';
+import { etiquetaSumar, textoTarjetas } from '../comun/interaccion.js';
 
 const { reactive, computed } = Vue;
 const ESPERA_TV_MS = 1200;
@@ -255,7 +256,7 @@ crearPagina({
             s, canchaId, goles, faltas, presentes, cambiarStat, agregarTarjeta, quitarTarjeta, toggleAsistencia, deshacer,
             abrirRefuerzo, resultados, ocupados, agregarRefuerzo, crearRefuerzo, forzarRefuerzo, forzarSuspendido, esAdmin, iniciarTV,
             empezarFinalizar, elegirDesempate, empatarDesempate, enLiguilla, finalizar, abrirJugador, jugadorAbierto, desempateTexto, canchaDe,
-            candidatosMvp, esSugerido, textoFinalizar,
+            candidatosMvp, esSugerido, textoFinalizar, etiquetaSumar, textoTarjetas,
         };
     },
 });

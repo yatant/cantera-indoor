@@ -1332,3 +1332,5 @@ main#contenido:focus { outline: none; }
 }
 .icon-btn.peligro-icono { color: var(--live); }
 .icon-btn.peligro-icono:hover { background: var(--live-soft); }
+/* Texto solo para lectores de pantalla (lo que la vista dice con color o dibujo) */
+.solo-lector { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
