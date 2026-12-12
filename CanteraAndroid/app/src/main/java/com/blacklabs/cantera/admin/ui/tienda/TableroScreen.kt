@@ -1,5 +1,6 @@
 package com.blacklabs.cantera.admin.ui.tienda
 
+import com.blacklabs.cantera.admin.ui.components.EstadoError
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -154,7 +155,7 @@ fun TableroContenido(modifier: Modifier = Modifier, vm: TableroViewModel = viewM
             }
             val t = state.tablero
             when {
-                state.error != null -> item { EmptyState(Icons.Default.ErrorOutline, "No se pudo calcular", subtitle = state.error) }
+                state.error != null -> item { EstadoError("No se pudo calcular", state.error, onReintentar = { vm.cargar() }, reintentando = state.cargando) }
                 t == null -> item { LoadingBox(Modifier.padding(32.dp), "Sumando el mes…") }
                 else -> {
                     val anterior = nombreMes(YearMonth.parse(t.mes).minusMonths(1).toString())

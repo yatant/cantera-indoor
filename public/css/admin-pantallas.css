@@ -301,3 +301,8 @@ a.card.kpi:hover::after, a.card.kpi:focus-visible::after { opacity: 1; transform
 .btn-cobrar { min-width: 50%; height: 48px; font-size: 16px; }
 /* − y + del ticket a 40 px en pantalla táctil */
 @media (pointer: coarse) { .carrito .cantidad .btn.sm { min-width: 40px; } }
+
+/* ---------- Tablero: estado de «Actualizando» y barras que no dependen solo del color ---------- */
+.actualizando { display: inline-flex; gap: 8px; align-items: center; margin: 0 0 10px; padding: 6px 12px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); font-size: 13px; font-weight: 700; }
+/* El mes anterior va con rayas (y en la leyenda), no solo en gris */
+.fuente-barras .antes, .punto-fuente.antes { background: repeating-linear-gradient(135deg, var(--border) 0 4px, color-mix(in srgb, var(--text-3) 45%, var(--border)) 4px 6px); }

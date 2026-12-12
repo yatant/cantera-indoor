@@ -31,7 +31,8 @@
     <div v-if="s.error" class="card empty estado-error" role="alert"><i class="fa-solid fa-circle-exclamation"></i><h3>No se pudo calcular</h3><p>{{ s.error }}</p><button class="btn" @click="cargar()">Reintentar</button></div>
     <div v-else-if="!t" class="esqueleto" role="status" aria-label="Cargando…"></div>
     <template v-else>
-      <div class="kpis" :style="{ opacity: s.cargando ? .5 : 1 }">
+      <p v-if="s.cargando" class="actualizando" role="status"><i class="fa-solid fa-rotate fa-spin" aria-hidden="true"></i> Actualizando…</p>
+      <div class="kpis" :style="{ opacity: s.cargando ? .5 : 1 }" :aria-busy="s.cargando">
         <a class="card kpi tocable" href="/admin/tienda/resultados.html" title="Ver resultados del mes">
           <div class="label">Ingresos del mes</div>
           <div class="valor">{{ dinero(t.ingresosCent) }}</div>
@@ -61,15 +62,15 @@
           <div class="vs">{{ t.hoyPorFuente.map(f => f.etiqueta + ' ' + dinero(f.cent)).join(' · ') || 'Aún no entra nada' }}</div>
         </a>
       </div>
-      <div class="grid2" :style="{ opacity: s.cargando ? .5 : 1 }">
+      <div class="grid2" :style="{ opacity: s.cargando ? .5 : 1 }" :aria-busy="s.cargando">
         <div class="card panel">
           <h2 class="sec">De dónde entra el dinero</h2>
           <div class="fuentes">
             <div v-for="f in t.fuentes" :key="f.etiqueta" class="fuente">
               <div class="fuente-tit"><span>{{ f.etiqueta }}</span><b>{{ dinero(f.cent) }}</b></div>
               <div class="fuente-barras">
-                <div class="b ahora" :style="{ width: (f.mismoDiaCent * 100 / maxFuente) + '%' }"></div>
-                <div class="b antes" :style="{ width: (f.anteriorMismoDiaCent * 100 / maxFuente) + '%' }"></div>
+                <div class="b ahora" :style="{ width: (f.mismoDiaCent * 100 / maxFuente) + '%' }" role="img" :aria-label="'Este mes ' + dinero(f.mismoDiaCent)"></div>
+                <div class="b antes" :style="{ width: (f.anteriorMismoDiaCent * 100 / maxFuente) + '%' }" role="img" :aria-label="'Mes anterior ' + dinero(f.anteriorMismoDiaCent)"></div>
               </div>
               <div class="faint" style="font-size:12px">Al día {{ t.diaCorte }}: {{ dinero(f.mismoDiaCent) }} vs. {{ dinero(f.anteriorMismoDiaCent) }}
                 <span v-if="f.variacionPct != null" :class="f.variacionPct >= 0 ? 'ok-txt' : 'bajo'">({{ pct(f.variacionPct) }})</span></div>
