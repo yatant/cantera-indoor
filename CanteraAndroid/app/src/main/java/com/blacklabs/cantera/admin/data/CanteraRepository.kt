@@ -73,26 +73,83 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
 
     private fun escucharTorneos(): Flow<List<Torneo>> = callbackFlow {
         val activos = listOf(TorneoStatus.Activo.value, TorneoStatus.Liguilla.value)
-        val registration = torneosRef.whereIn("status", activos).addSnapshotListener { snap, error ->
+        var enviado = false
+        // Con MetadataChanges.INCLUDE llega también el aviso de "ya vino del servidor" aunque los datos sean
+        // iguales a la copia local; sin él activosDelServidor podría quedarse en null (ver torneosActivosCrudos)
+        val registration = torneosRef.whereIn("status", activos).addSnapshotListener(MetadataChanges.INCLUDE) { snap, error ->
             MedidorLecturas.contar("liga", snap)
             if (error != null) {
+                activosDelServidor = null
                 close(error)
                 return@addSnapshotListener
             }
+            // Solo se reutiliza lo que ya confirmó el servidor (la copia local podría no traer un torneo nuevo)
+            activosDelServidor = if (snap == null || snap.metadata.isFromCache) null
+            else snap.documents.map { it.id to it.data.orEmpty() }
+            // Un aviso que solo cambia metadatos (copia local → servidor) no trae torneos distintos
+            if (enviado && snap != null && snap.documentChanges.isEmpty()) return@addSnapshotListener
+            enviado = true
             val lista = snap?.documents.orEmpty()
                 .map { torneoFrom(it.id, it.data.orEmpty()) }
                 .sortedBy { it.nombre.lowercase() }
             trySend(lista)
         }
-        awaitClose { registration.remove() }
+        awaitClose {
+            registration.remove()
+            activosDelServidor = null
+        }
     }
 
-    /** Torneos inactivos de una cancha (una sola lectura, al pulsar "Mostrar inactivos"). */
-    suspend fun torneosInactivos(cancha: Cancha): List<Torneo> =
-        torneosRef.whereEqualTo("status", TorneoStatus.Inactivo.value).get().await().documents
-            .map { torneoFrom(it.id, it.data.orEmpty()) }
+    /**
+     * Torneos activos y en liguilla tal como los mandó el servidor a la escucha compartida (id → datos),
+     * o null si la escucha está cerrada o solo tiene la copia local.
+     */
+    @Volatile private var activosDelServidor: List<Pair<String, Map<String, Any?>>>? = null
+
+    /**
+     * Torneos activos y en liguilla (id → datos). Si la escucha compartida está abierta (la barra la
+     * mantiene mientras se ve la liga) no cuesta lecturas; si no, una consulta de los activos.
+     * Las transacciones vuelven a leer los torneos que les importan, así que esto solo elige cuáles.
+     */
+    private suspend fun torneosActivosCrudos(): List<Pair<String, Map<String, Any?>>> =
+        activosDelServidor ?: torneosRef.whereIn("status", listOf(TorneoStatus.Activo.value, TorneoStatus.Liguilla.value))
+            .get().await()
+            .also { MedidorLecturas.contarGet("liga", it.metadata.isFromCache, it.size()) }
+            .documents.map { it.id to it.data.orEmpty() }
+
+    /**
+     * Torneos inactivos de una cancha (al pulsar "Mostrar inactivos"). Solo descarga los de esa cancha
+     * (`status == inactivo` y `cancha == id`). Los torneos de fútbol rápido más viejos no tienen campo
+     * `cancha`: la primera vez que este dispositivo pide los de fútbol rápido descarga todos los inactivos,
+     * les pone `cancha: "rapido"` a los que no lo tienen y lo recuerda; desde ahí también filtra.
+     * Espejo de liga.js · torneosInactivos.
+     */
+    suspend fun torneosInactivos(cancha: Cancha): List<Torneo> {
+        val inactivos = torneosRef.whereEqualTo("status", TorneoStatus.Inactivo.value)
+        val docs = if (cancha.id != Cancha.RAPIDO || preferencias()?.getBoolean(INACTIVOS_CON_CANCHA, false) == true) {
+            inactivos.whereEqualTo("cancha", cancha.id).get().await()
+                .also { MedidorLecturas.contarGet("liga", it.metadata.isFromCache, it.size()) }.documents
+        } else {
+            val snap = inactivos.get().await()
+            MedidorLecturas.contarGet("liga", snap.metadata.isFromCache, snap.size())
+            if (!snap.metadata.isFromCache) runCatching {
+                val sinCancha = snap.documents.filter { it.getString("cancha") == null }
+                sinCancha.chunked(400).forEach { grupo ->
+                    db.runBatch { b -> grupo.forEach { b.update(it.reference, "cancha", Cancha.RAPIDO) } }.await()
+                }
+                preferencias()?.edit()?.putBoolean(INACTIVOS_CON_CANCHA, true)?.apply()
+            }
+            snap.documents
+        }
+        return docs.map { torneoFrom(it.id, it.data.orEmpty()) }
             .filter { it.canchaId == cancha.id }
             .sortedBy { it.nombre.lowercase() }
+    }
+
+    private fun preferencias(): android.content.SharedPreferences? = runCatching {
+        com.google.firebase.FirebaseApp.getInstance().applicationContext
+            .getSharedPreferences("cantera_lecturas", android.content.Context.MODE_PRIVATE)
+    }.getOrNull()
 
     suspend fun obtenerTorneo(id: String): Torneo? {
         val snap = torneosRef.document(id).get().await()
@@ -150,6 +207,8 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
             val campos = torneoCampos(nombre, status, mezclados, horarios).toMutableMap<String, Any?>()
             campos["cuotas"] = cuotas.toMap()
             campos["limiteRefuerzos"] = limiteRefuerzos
+            // Siempre con su cancha (los de fútbol rápido viejos no la traían): así "Mostrar inactivos" la filtra
+            campos["cancha"] = torneo.cancha.id
             if (!cascada.vacio) {
                 torneoSnap.get("games")?.let { campos["games"] = cascada.games(it) }
                 torneoSnap.get("configLiguilla")?.let { campos["configLiguilla"] = cascada.configLiguilla(it) }
@@ -230,6 +289,7 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
                 torneoDoc,
                 mapOf(
                     "status" to TorneoStatus.Inactivo.value,
+                    "cancha" to t.cancha.id,
                     "horariosPermitidos" to FieldValue.delete(),
                     "limiteRefuerzos" to FieldValue.delete(),
                     "configLiguilla.equiposEnJuego" to FieldValue.delete(),
@@ -249,13 +309,20 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
      * Borra las jornadas de [cancha] de hace más de [SEMANAS_JORNADA] semanas en las que ningún
      * partido es de un torneo activo o en liguilla. Sus resultados ya viven en `torneos/{id}.games`,
      * así que solo dejan de verse esas semanas viejas en "semanas anteriores" de la web.
+     *
+     * No descarga toda la colección: solo las jornadas publicadas por última vez hace más de
+     * [SEMANAS_JORNADA] semanas (`ultimaActualizacion`, que escriben la app y el panel al publicar).
+     * Una jornada vieja vuelta a publicar hace poco se queda hasta la siguiente limpieza.
+     * Espejo de liga.js · limpiarJornadasViejas.
      */
     suspend fun limpiarJornadasViejas(cancha: Cancha): Int {
-        val activos = torneosRef.whereIn("status", listOf(TorneoStatus.Activo.value, TorneoStatus.Liguilla.value))
-            .get().await().documents.map { it.id }.toSet()
+        val activos = torneosActivosCrudos().map { it.first }.toSet()
         val limite = Horarios.ordenSemana(Horarios.semanaId(java.time.ZonedDateTime.now().minusWeeks(SEMANAS_JORNADA)))
             ?: return 0
-        val viejas = db.collection("jornadas_semanales").get().await().documents.filter { d ->
+        val publicadaAntesDe = Instant.now().minus(java.time.Duration.ofDays(7 * SEMANAS_JORNADA)).toString()
+        val snap = db.collection("jornadas_semanales").whereLessThan("ultimaActualizacion", publicadaAntesDe).get().await()
+        MedidorLecturas.contarGet("liga", snap.metadata.isFromCache, snap.size())
+        val viejas = snap.documents.filter { d ->
             val semana = Horarios.semanaDeJornada(d.id, cancha) ?: return@filter false
             val orden = Horarios.ordenSemana(semana) ?: return@filter false
             orden < limite && partidosSemanaFrom(d.data).values.none { it.torneoId in activos }
@@ -392,13 +459,11 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
      */
     suspend fun unificarJugadores(quedaId: String, quitaId: String, usuario: Usuario?): Int {
         require(quedaId.isNotEmpty() && quitaId.isNotEmpty() && quedaId != quitaId) { "Elige dos jugadores distintos" }
-        val activos = torneosRef.whereIn("status", listOf(TorneoStatus.Activo.value, TorneoStatus.Liguilla.value)).get().await()
-            .also { MedidorLecturas.contarGet("liga", it.metadata.isFromCache, it.size()) }
-            .documents.filter { d ->
-                (d.get("equipos") as? List<*>).orEmpty().any { e ->
-                    ((e as? Map<*, *>)?.get("jugadores") as? List<*>).orEmpty().any { (it as? Map<*, *>)?.get("jugadorId") == quitaId }
-                }
-            }.map { it.id }
+        val activos = torneosActivosCrudos().filter { (_, d) ->
+            (d["equipos"] as? List<*>).orEmpty().any { e ->
+                ((e as? Map<*, *>)?.get("jugadores") as? List<*>).orEmpty().any { (it as? Map<*, *>)?.get("jugadorId") == quitaId }
+            }
+        }.map { it.first }
         val cerrados = (historialRef(quitaId).get().await()
             .also { MedidorLecturas.contarGet("liga", it.metadata.isFromCache, 1) }
             .get("torneos") as? Map<*, *>).orEmpty().keys.map { it as String }
@@ -452,11 +517,12 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
             throw JugadorDuplicado(limpio)
         }
         val renombra = limpio != jugador.nombre
-        // Fuera de la transacción solo se buscan los torneos donde está; dentro se vuelven a leer
+        // Fuera de la transacción solo se eligen los torneos donde está (de la escucha compartida si está
+        // abierta, sin lecturas); dentro se vuelven a leer
         val torneosConEl = if (!renombra) emptyList() else
-            torneosRef.whereIn("status", listOf(TorneoStatus.Activo.value, TorneoStatus.Liguilla.value)).get().await().documents
-                .filter { RenombrarJugador(jugador.id, jugador.nombre, limpio).equiposDelJugador(it.get("equipos")).isNotEmpty() }
-                .map { it.reference }
+            torneosActivosCrudos()
+                .filter { RenombrarJugador(jugador.id, jugador.nombre, limpio).equiposDelJugador(it.second["equipos"]).isNotEmpty() }
+                .map { torneosRef.document(it.first) }
         val ref = jugadoresRef.document(jugador.id)
         db.runTransaction { tx ->
             val jugadorSnap = tx.get(ref)
@@ -494,22 +560,44 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
     /** Cada cuánto se compara el resumen de jugadores contra la colección completa. */
     private val revisionResumen = java.time.Duration.ofDays(7)
 
+    /** Mientras un dispositivo revisa el resumen, los demás no empiezan otra revisión. */
+    private val tomaRevision = java.time.Duration.ofMinutes(10)
+
     /**
      * Si el resumen no se ha revisado en una semana (o está vacío), lee la colección `jugadores`
      * completa, corrige el resumen si se desfasó y borra fechas de nacimiento completas del formato
      * anterior. La marca de revisión (`actualizado`) vive en el propio resumen, así que basta con que
      * un teléfono lo haga por semana. Devuelve true si tuvo que reescribir el resumen.
+     *
+     * Antes de leer la colección, una transacción "toma" la revisión poniendo `actualizado` en ahora; si
+     * otro dispositivo ya la tomó (o la hizo) no se lee nada. Así dos teléfonos que abren Jugadores a la
+     * vez no descargan los dos la colección completa ni reescriben el resumen dos veces.
      */
     suspend fun revisarResumenSiToca(lista: ListaJugadores): Boolean {
         val ultima = lista.actualizado?.let { runCatching { Instant.parse(it) }.getOrNull() }
         val toca = lista.jugadores.isEmpty() || ultima == null || ultima.plus(revisionResumen).isBefore(Instant.now())
         if (!toca) return false
-        val todos = jugadoresRef.get().await().documents.map { jugadorFrom(it.id, it.data.orEmpty()) }
-        val reescrito = sincronizarResumenJugadores(todos)
-        if (!reescrito) resumenJugadoresRef.update("actualizado", Instant.now().toString()).await()
+        val tomada = db.runTransaction<ResumenTomado?> { tx ->
+            val s = tx.get(resumenJugadoresRef)
+            val ahora = Instant.now()
+            val marca = s.getString("actualizado")?.let { runCatching { Instant.parse(it) }.getOrNull() }
+            val hayJugadores = (s.get("jugadores") as? Map<*, *>).orEmpty().isNotEmpty()
+            val yaHecha = marca != null && (marca.plus(tomaRevision).isAfter(ahora) || (hayJugadores && marca.plus(revisionResumen).isAfter(ahora)))
+            if (yaHecha) return@runTransaction null
+            if (s.exists()) tx.update(resumenJugadoresRef, "actualizado", ahora.toString())
+            else tx.set(resumenJugadoresRef, mapOf("jugadores" to emptyMap<String, Any?>(), "actualizado" to ahora.toString()))
+            ResumenTomado(s.get("jugadores"))
+        }.await() ?: return false
+        val todos = jugadoresRef.get().await()
+            .also { MedidorLecturas.contarGet("liga", it.metadata.isFromCache, it.size()) }
+            .documents.map { jugadorFrom(it.id, it.data.orEmpty()) }
+        val reescrito = sincronizarResumenJugadores(todos, tomada.jugadores)
         quitarFechasCompletas(todos)
         return reescrito
     }
+
+    /** Lo que tenía el resumen al tomar la revisión (para no volver a leerlo). */
+    private class ResumenTomado(val jugadores: Any?)
 
     suspend fun crearJugador(nombre: String, anioNacimiento: Int): Jugador {
         val ref = jugadoresRef.document()
@@ -554,9 +642,9 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
      * leídos) y, si no, lo vuelve a escribir completo. Cuesta 1 lectura; la escritura solo si hace
      * falta (la primera vez, o si algo se desfasó). Devuelve true si tuvo que reescribirlo.
      */
-    suspend fun sincronizarResumenJugadores(jugadores: List<Jugador>): Boolean {
+    suspend fun sincronizarResumenJugadores(jugadores: List<Jugador>, leido: Any? = SIN_LEER): Boolean {
         val esperado = jugadores.associate { it.id to it.resumenWeb() }
-        val actual = resumenJugadoresRef.get().await().get("jugadores")
+        val actual = if (leido !== SIN_LEER) leido else resumenJugadoresRef.get().await().get("jugadores")
         if (actual == esperado) return false
         resumenJugadoresRef.set(
             mapOf("jugadores" to esperado, "actualizado" to Instant.now().toString())
@@ -675,5 +763,10 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
 
         /** Semanas de jornada que se conservan siempre al archivar un torneo. */
         const val SEMANAS_JORNADA = 8L
+
+        /** Preferencia: los torneos inactivos de este proyecto ya tienen todos su campo `cancha`. */
+        private const val INACTIVOS_CON_CANCHA = "inactivosConCancha"
+
+        private val SIN_LEER = Any()
     }
 }

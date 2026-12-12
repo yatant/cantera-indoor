@@ -112,8 +112,9 @@ export async function editarJugador(jugador, nombre, anioNacimiento, otros, usua
     if (!limpio) throw new Error('El jugador necesita un nombre');
     if (esDuplicado(otros, limpio, anioNacimiento, jugador.id)) throw new Error(`Ya existe otro jugador ${limpio} con ese año de nacimiento`);
     const renombra = limpio !== jugador.nombre;
-    const conEl = !renombra ? [] : (await getDocs(query(torneosRef, where('status', 'in', ACTIVOS)))).docs
-        .filter(d => renombrador(jugador.id, jugador.nombre, limpio).equiposDelJugador(d.get('equipos')).size).map(d => d.ref);
+    // Fuera de la transacción solo se eligen los torneos donde está (de la escucha abierta si la hay); dentro se releen
+    const conEl = !renombra ? [] : (await torneosActivosCrudos())
+        .filter(t => renombrador(jugador.id, jugador.nombre, limpio).equiposDelJugador(t.datos.equipos).size).map(t => doc(torneosRef, t.id));
     const ref = doc(jugadoresRef, jugador.id);
     await runTransaction(db, async (tx) => {
         const js = await tx.get(ref);
@@ -145,8 +146,8 @@ export async function editarJugador(jugador, nombre, anioNacimiento, otros, usua
 export async function unificarJugadores(quedaId, quitaId, usuario) {
     if (!quedaId || !quitaId || quedaId === quitaId) throw new Error('Elige dos jugadores distintos');
     // Fuera de la transacción solo se buscan los torneos donde está quien se quita; dentro se vuelven a leer
-    const activos = (await getDocs(query(torneosRef, where('status', 'in', ACTIVOS)))).docs
-        .filter(d => (d.get('equipos') || []).some(e => (e?.jugadores || []).some(j => j?.jugadorId === quitaId))).map(d => d.id);
+    const activos = (await torneosActivosCrudos())
+        .filter(t => (t.datos.equipos || []).some(e => (e?.jugadores || []).some(j => j?.jugadorId === quitaId))).map(t => t.id);
     const cerrados = Object.keys((await getDoc(historialRef(quitaId))).get('torneos') || {});
     const refs = [...new Set([...activos, ...cerrados])].map(id => doc(torneosRef, id));
     return runTransaction(db, async (tx) => {
@@ -200,23 +201,72 @@ export { torneosRef, jugadoresRef, resumenJugadoresRef, ACTIVOS, conId, getDoc, 
 
 // ---------- Torneos ----------
 
+/**
+ * Torneos activos y en liguilla tal como los mandó el servidor a la escucha de esta página
+ * ([{ id, datos }]), o null si no hay escucha abierta o solo trae la copia local. Igual que
+ * activosDelServidor de CanteraRepository.kt.
+ */
+let activosDelServidor = null;
+
 /** Torneos activos y en liguilla, en vivo, ordenados por nombre (los inactivos se piden aparte). */
 export function escucharTorneosActivos(cb, onError) {
-    return onSnapshot(query(torneosRef, where('status', 'in', ACTIVOS)),
-        (snap) => cb(conId(snap).sort((a, b) => (a.nombre || '').toLowerCase().localeCompare((b.nombre || '').toLowerCase(), 'es'))), onError);
+    let enviado = false;
+    const quitar = onSnapshot(query(torneosRef, where('status', 'in', ACTIVOS)), { includeMetadataChanges: true },
+        (snap) => {
+            activosDelServidor = snap.metadata.fromCache ? null : snap.docs.map(d => ({ id: d.id, datos: d.data() }));
+            // Un aviso que solo cambia metadatos (copia local → servidor) no trae torneos distintos
+            if (enviado && !snap.docChanges().length) return;
+            enviado = true;
+            cb(conId(snap).sort((a, b) => (a.nombre || '').toLowerCase().localeCompare((b.nombre || '').toLowerCase(), 'es')));
+        },
+        (e) => { activosDelServidor = null; onError?.(e); });
+    return () => { activosDelServidor = null; quitar(); };
 }
 
-import { canchaDe, jornadaId } from '../../public-index/canchas.js';
+/**
+ * Torneos activos y en liguilla ([{ id, datos }]): de la escucha de esta página si está abierta (sin
+ * lecturas) o con una consulta. Las transacciones releen los que les importan; esto solo elige cuáles.
+ */
+async function torneosActivosCrudos() {
+    return activosDelServidor ?? (await getDocs(query(torneosRef, where('status', 'in', ACTIVOS)))).docs.map(d => ({ id: d.id, datos: d.data() }));
+}
+
+import { canchaDe, jornadaId, RAPIDO } from '../../public-index/canchas.js';
 import { obtenerIdSemana, ordenSemana } from './horarios.js';
 import { mezclarEquipos, renombradorEquipos, estimarTamano } from '../torneos/dominio.js';
 import { serverTimestamp, addDoc } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
 
 export const jornadaRef = (semana, canchaId) => doc(db, 'jornadas_semanales', jornadaId(semana, canchaId));
 
-/** Torneos inactivos de una cancha (una lectura, al pedir "Mostrar inactivos"). */
+const INACTIVOS_CON_CANCHA = 'inactivos-con-cancha';
+const leerMarca = () => { try { return localStorage.getItem(INACTIVOS_CON_CANCHA) === '1'; } catch { return false; } };
+const ponerMarca = () => { try { localStorage.setItem(INACTIVOS_CON_CANCHA, '1'); } catch { /* sin almacenamiento */ } };
+
+/**
+ * Torneos inactivos de una cancha (al pedir "Mostrar inactivos"). Solo descarga los de esa cancha
+ * (status == inactivo y cancha == id). Los de fútbol rápido más viejos no tienen campo `cancha`: la primera
+ * vez que este navegador pide los de fútbol rápido descarga todos los inactivos, les pone `cancha: 'rapido'`
+ * a los que no lo tienen y lo recuerda; desde ahí también filtra. Igual que CanteraRepository.torneosInactivos.
+ */
 export async function torneosInactivos(canchaId) {
-    return conId(await getDocs(query(torneosRef, where('status', '==', 'inactivo'))))
-        .filter(t => canchaDe(t.cancha).id === canchaId).sort((a, b) => (a.nombre || '').toLowerCase().localeCompare((b.nombre || '').toLowerCase(), 'es'));
+    const inactivos = [where('status', '==', 'inactivo')];
+    let snap;
+    if (canchaId !== RAPIDO || leerMarca()) {
+        snap = await getDocs(query(torneosRef, ...inactivos, where('cancha', '==', canchaId)));
+    } else {
+        snap = await getDocs(query(torneosRef, ...inactivos));
+        if (!snap.metadata.fromCache) try {
+            const sinCancha = snap.docs.filter(d => typeof d.get('cancha') !== 'string');
+            for (let i = 0; i < sinCancha.length; i += 400) {
+                const b = writeBatch(db);
+                sinCancha.slice(i, i + 400).forEach(d => b.update(d.ref, { cancha: RAPIDO }));
+                await b.commit();
+            }
+            ponerMarca();
+        } catch { /* se intenta otra vez la próxima */ }
+    }
+    return conId(snap).filter(t => canchaDe(t.cancha).id === canchaId)
+        .sort((a, b) => (a.nombre || '').toLowerCase().localeCompare((b.nombre || '').toLowerCase(), 'es'));
 }
 
 const torneoCampos = (d) => ({ nombre: d.nombre, status: d.status, equipos: d.equipos, horariosPermitidos: d.horarios });
@@ -240,7 +290,8 @@ export async function actualizarTorneo(id, d, base) {
         const datos = snap.data();
         const jornada = cascada.vacio ? null : await tx.get(jornadaRef(semana, datos.cancha));
         const mezclados = mezclarEquipos(base, d.equipos, datos.equipos || [], cascada);
-        const campos = { ...torneoCampos({ ...d, equipos: mezclados }), cuotas: d.cuotas, limiteRefuerzos: d.limiteRefuerzos || null };
+        // Siempre con su cancha (los de fútbol rápido viejos no la traían): así "Mostrar inactivos" la filtra
+        const campos = { ...torneoCampos({ ...d, equipos: mezclados }), cuotas: d.cuotas, limiteRefuerzos: d.limiteRefuerzos || null, cancha: canchaDe(datos.cancha).id };
         if (!cascada.vacio) {
             if (datos.games) campos.games = cascada.games(datos.games);
             if (datos.configLiguilla) campos.configLiguilla = cascada.configLiguilla(datos.configLiguilla);
@@ -362,7 +413,7 @@ export async function archivarTorneo(id, usuario) {
         const d = s.data();
         if (!d.configLiguilla?.campeon) throw new Error('Solo se archiva un torneo con campeón');
         tx.update(ref, {
-            status: 'inactivo', horariosPermitidos: deleteField(), limiteRefuerzos: deleteField(),
+            status: 'inactivo', cancha: canchaDe(d.cancha).id, horariosPermitidos: deleteField(), limiteRefuerzos: deleteField(),
             'configLiguilla.equiposEnJuego': deleteField(), 'configLiguilla.equiposClasificados': deleteField(), archivado: new Date().toISOString(),
         });
         bitacora(tx, usuario, 'torneo_archivado', `${d.nombre} (campeón: ${d.configLiguilla.campeon})`, `torneos/${id}`);
@@ -371,11 +422,16 @@ export async function archivarTorneo(id, usuario) {
     try { return await limpiarJornadasViejas(canchaDe(t.cancha).id); } catch { return 0; }
 }
 
+/**
+ * Borra las jornadas de esa cancha de hace más de SEMANAS_JORNADA semanas sin partidos de torneos activos.
+ * No descarga toda la colección: solo las publicadas por última vez hace más de SEMANAS_JORNADA semanas
+ * (`ultimaActualizacion`). Igual que CanteraRepository.limpiarJornadasViejas.
+ */
 export async function limpiarJornadasViejas(canchaId) {
-    const activos = new Set((await getDocs(query(torneosRef, where('status', 'in', ACTIVOS)))).docs.map(d => d.id));
+    const activos = new Set((await torneosActivosCrudos()).map(t => t.id));
     const hace = new Date(); hace.setDate(hace.getDate() - 7 * SEMANAS_JORNADA);
     const limite = ordenSemana(obtenerIdSemana(hace));
-    const viejas = (await getDocs(collection(db, 'jornadas_semanales'))).docs.filter(d => {
+    const viejas = (await getDocs(query(collection(db, 'jornadas_semanales'), where('ultimaActualizacion', '<', hace.toISOString())))).docs.filter(d => {
         const semana = d.id.split('_')[0], orden = ordenSemana(semana);
         if (orden == null || jornadaId(semana, canchaId) !== d.id) return false;
         return orden < limite && !Object.values(d.get('partidos') || {}).some(p => activos.has(p?.torneoId));
