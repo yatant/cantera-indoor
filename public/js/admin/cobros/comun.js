@@ -33,11 +33,13 @@ export function usarCobros({ msj, avisar, alEntrar, usuario }) {
     function abrirCobro({ titulo, pagador, conceptos, sugeridoCent = 0, saldoTras = null }) {
         c.cobrar = {
             titulo, pagador, conceptos, concepto: conceptos[0], monto: sugeridoCent > 0 ? centavosATexto(sugeridoCent) : '',
-            sugeridoCent, saldoTras, metodo: ultimoMetodo(), nota: '', error: '', enviando: false,
+            sugeridoCent, saldoTras, metodo: ultimoMetodo(), nota: '', error: '', campoMonto: false, enviando: false,
         };
     }
     async function guardarCobro() {
         const d = c.cobrar, montoCent = parseCentavos(d.monto);
+        // «Escribe el monto» va junto al campo; lo demás (turno, red) al pie del diálogo
+        d.campoMonto = !montoCent;
         d.error = !montoCent ? 'Escribe el monto.' : !puedeCobrar() ? 'Abre tu turno en Caja para poder cobrar.' : '';
         if (d.error) return;
         d.enviando = true;
