@@ -101,3 +101,35 @@ export function enRango(dia, rango, hoy) {
     }
     return true;
 }
+
+// ---------- Accesibilidad (espejo de Interaccion.kt) ----------
+
+/**
+ * A qué elemento pasa el foco con Tab dentro de un diálogo de [n] elementos, si ahora está en [i] (-1: en
+ * ninguno). Da la vuelta en las orillas para que el foco no se escape al fondo. Shift+Tab ([atras]) va al revés.
+ * En la app no hace falta (AlertDialog lo hace solo); la regla vive aquí para probarla.
+ */
+export function focoCiclico(i, n, atras = false) {
+    if (n <= 0) return -1;
+    if (i < 0 || i >= n) return atras ? n - 1 : 0;
+    return atras ? (i - 1 + n) % n : (i + 1) % n;
+}
+
+/**
+ * Lo que dice el lector de pantalla en un botón que suma 1 (gol o falta del marcador):
+ * «Sumar gol a JUAN. Lleva 2». Espejo de Interaccion.etiquetaSumar.
+ */
+export function etiquetaSumar(que, nombre, lleva) {
+    return `Sumar ${que} a ${String(nombre ?? '').trim() || 'jugador'}. Lleva ${lleva ?? 0}`;
+}
+
+/**
+ * Tarjetas de un jugador en palabras, para no depender del color: «1 amarilla», «2 amarillas y roja», «roja».
+ * Vacío si no tiene. Espejo de Interaccion.textoTarjetas.
+ */
+export function textoTarjetas(amarillas = 0, rojas = 0) {
+    const partes = [];
+    if (amarillas > 0) partes.push(`${amarillas} ${amarillas === 1 ? 'amarilla' : 'amarillas'}`);
+    if (rojas > 0) partes.push('roja');
+    return partes.join(' y ');
+}

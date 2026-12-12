@@ -187,7 +187,7 @@ fun PatrocinadoresDialog(usuario: Usuario, onDismiss: () -> Unit, vm: Patrocinad
             title = { Text("Quitar patrocinador") },
             text = { Text("¿Quitar a ${p.nombre}? Su logo deja de salir en la TV y la web. Si solo es por un tiempo, mejor ocúltalo.") },
             confirmButton = {
-                TextButton(onClick = { vm.guardar(lista.orEmpty().filter { it.id != p.id }, usuario, "${p.nombre} quitado") { quitar = null } }, enabled = !guardando) { Text("Quitar") }
+                TextButton(onClick = { vm.guardar(lista.orEmpty().filter { it.id != p.id }, usuario, "${p.nombre} quitado") { quitar = null } }, enabled = !guardando) { Text("Quitar", color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton(onClick = { quitar = null }) { Text("Volver") } },
         )

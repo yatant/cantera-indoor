@@ -1,7 +1,7 @@
 // Espejo de InteraccionTest.kt (app): mismos casos.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { tramosCoincidencia, diaRelativo, faltaPara, mostrarCarga, repetidos, nombresPegados, enRango } from '../public/js/admin/comun/interaccion.js';
+import { tramosCoincidencia, diaRelativo, faltaPara, mostrarCarga, repetidos, nombresPegados, enRango, focoCiclico, etiquetaSumar, textoTarjetas } from '../public/js/admin/comun/interaccion.js';
 
 test('resaltar búsqueda sin importar acentos ni mayúsculas', () => {
     assert.deepEqual(tramosCoincidencia('Íker Ramírez', 'ram'), [{ t: 'Íker ', si: false }, { t: 'Ram', si: true }, { t: 'írez', si: false }]);
@@ -59,4 +59,23 @@ test('atajos de fecha', () => {
     assert.equal(enRango('2026-12-06', 'semana', '2026-12-11'), false);
     assert.equal(enRango('2026-12-01', 'mes', '2026-12-11'), true);
     assert.equal(enRango('', 'mes', '2026-12-11'), false);
+});
+
+test('foco cíclico dentro de un diálogo', () => {
+    assert.equal(focoCiclico(0, 3), 1);
+    assert.equal(focoCiclico(2, 3), 0);
+    assert.equal(focoCiclico(0, 3, true), 2);
+    assert.equal(focoCiclico(-1, 3), 0);
+    assert.equal(focoCiclico(-1, 3, true), 2);
+    assert.equal(focoCiclico(0, 1), 0);
+    assert.equal(focoCiclico(0, 0), -1);
+});
+
+test('etiqueta de sumar y tarjetas en palabras', () => {
+    assert.equal(etiquetaSumar('gol', 'JUAN PÉREZ', 2), 'Sumar gol a JUAN PÉREZ. Lleva 2');
+    assert.equal(etiquetaSumar('falta', '  ', 0), 'Sumar falta a jugador. Lleva 0');
+    assert.equal(textoTarjetas(0, 0), '');
+    assert.equal(textoTarjetas(1, 0), '1 amarilla');
+    assert.equal(textoTarjetas(2, 1), '2 amarillas y roja');
+    assert.equal(textoTarjetas(0, 1), 'roja');
 });

@@ -11,6 +11,7 @@ import { agrupar } from './grupos.js';
 import { conexion, TEXTO_SIN_CONEXION } from './conexion.js';
 import { registrarVisuales, siguienteTema, nombreTema, iconoTema, colorSeccion } from './visual.js';
 import { registrarIlustraciones } from './ilustraciones.js';
+import { instalarAccesibilidad } from './accesibilidad.js';
 import { instalarAtajos, instalarEnterSiguiente, guardarScroll, scrollGuardado, restaurarScroll, vibrar } from './gestos.js';
 
 const { createApp, reactive, computed, watch, ref, nextTick, onMounted, onBeforeUnmount } = Vue;
@@ -160,6 +161,7 @@ const PLANTILLA = /* html */ `
   </div>
 
   <template v-else>
+    <a class="saltar-contenido" href="#contenido">Saltar al contenido</a>
     <header class="topbar">
       <div class="wrap">
         <a class="brand" href="/admin/"><img src="/icons/logo.svg" alt=""><span class="brand-name">Cantera <span>Panel</span></span></a>
@@ -219,7 +221,7 @@ const PLANTILLA = /* html */ `
     </header>
 
     <div v-if="!conexion.enLinea" class="sin-conexion" role="status"><i class="fa-solid fa-wifi"></i> {{ TEXTO_SIN_CONEXION }}</div>
-    <main class="wrap"><slot></slot></main>
+    <main id="contenido" class="wrap" tabindex="-1"><slot></slot></main>
 
     <nav class="bottom-nav">
       <a v-for="x in enBarra" :key="x.id" :href="x.url" :class="{ on: x.id === secVista }" :style="{ '--ac': colorSeccion(x.id) }"><i class="fa-solid" :class="x.icono"></i>{{ etiqueta(x) }}</a>
@@ -432,6 +434,7 @@ addEventListener('popstate', () => navegar(location.href, { historial: false }))
 addEventListener('pagehide', () => guardarScroll(location.href));
 instalarAtajos();
 instalarEnterSiguiente();
+instalarAccesibilidad();
 
 /**
  * Monta la página. [setup](ctx) es como el setup de Vue y regresa lo que usa la plantilla de la página.

@@ -29,7 +29,7 @@
         <button class="btn" style="align-self:flex-end" :disabled="!s.datos || s.exportando" @click="exportar"><i class="fa-solid fa-file-arrow-down"></i> {{ s.exportando ? 'Preparando…' : 'Exportar libro del mes (CSV)' }}</button>
       </div>
     </div>
-    <div v-if="s.error" class="card empty"><i class="fa-solid fa-circle-exclamation"></i><h3>No se pudo calcular</h3><p>{{ s.error }}</p><button class="btn" @click="cargar()">Reintentar</button></div>
+    <div v-if="s.error" class="card empty estado-error" role="alert"><i class="fa-solid fa-circle-exclamation"></i><h3>No se pudo calcular</h3><p>{{ s.error }}</p><button class="btn" @click="cargar()">Reintentar</button></div>
     <div v-else-if="!r" class="esqueleto" role="status" aria-label="Cargando…"></div>
     <div v-else class="grid2" style="margin-top:0">
       <div class="card panel full">

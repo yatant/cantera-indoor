@@ -4,6 +4,8 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FloatingActionButtonDefaults
@@ -84,6 +86,7 @@ import androidx.compose.runtime.getValue
  *  - Atajos dentro de una tarjeta ...... ChipAccion
  *  - Mes / semana / día anterior-sig. .. NavegadorPeriodo
  *  - Crear algo nuevo en una lista ..... BotonFlotante
+ *  - Quitar o borrar algo fuera de un ConfirmDialog .. BotonPeligro (rojo de error con icono; nunca el rojo de marca)
  *  - Botones: Button = acción principal, FilledTonalButton = acción dentro de tarjeta,
  *    OutlinedButton = secundaria, TextButton = terciaria y diálogos. Los botones de ancho
  *    completo al pie de un formulario u hoja miden AltoBotonGrande.
@@ -95,8 +98,8 @@ import androidx.compose.runtime.getValue
 /** Alto de los botones principales a todo lo ancho (pie de formularios, hojas y caja). */
 val AltoBotonGrande = 56.dp
 
-/** Alto de pestañas, segmentos y chips. */
-private val AltoSelector = 40.dp
+/** Alto de los segmentos: 48 dp, el mínimo cómodo para el pulgar (UX_AUDITORIA.md). En la web, .seg en pantalla táctil. */
+private val AltoSelector = 48.dp
 
 // ---------------------------------------------------------------------------------------------
 // Barra superior
@@ -430,4 +433,31 @@ fun BotonPrincipal(
             .background(if (enabled) degradadoPrincipal(p) else Brush.linearGradient(listOf(Color.Gray.copy(alpha = 0.3f), Color.Gray.copy(alpha = 0.3f)))),
         content = content,
     )
+}
+
+/**
+ * Acción que quita o borra fuera de un [ConfirmDialog] (quitar PIN, quitar patrocinador, eliminar torneo): siempre
+ * en el rojo de error y con icono, para que no se confunda con una acción normal ni con el rojo de marca.
+ * Mide al menos 48 dp. Espejo de `.btn.peligro-suave` en el panel web.
+ */
+@Composable
+fun BotonPeligro(
+    texto: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    icono: ImageVector = Icons.Default.DeleteOutline,
+) {
+    val error = MaterialTheme.colorScheme.error
+    androidx.compose.material3.OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.heightIn(min = 48.dp),
+        border = BorderStroke(1.dp, error.copy(alpha = if (enabled) 0.6f else 0.2f)),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = error),
+    ) {
+        Icon(icono, null, Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(texto)
+    }
 }

@@ -25,7 +25,7 @@
       <a class="btn sm" href="/admin/partidos"><i class="fa-solid fa-arrow-left"></i> Partidos</a>
     </div>
     <div v-if="s.cargando" class="esqueleto" role="status" aria-label="Cargando…"></div>
-    <div v-else-if="s.error" class="card empty"><i class="fa-solid fa-triangle-exclamation"></i><h3>No se pudo abrir el partido</h3><p>{{ s.error }}</p><a class="btn" href="/admin/partidos">Volver</a></div>
+    <div v-else-if="s.error" class="card empty estado-error" role="alert"><i class="fa-solid fa-triangle-exclamation"></i><h3>No se pudo abrir el partido</h3><p>{{ s.error }}</p><a class="btn" href="/admin/partidos">Volver</a></div>
     <template v-else>
       <div class="marcador">
         <div class="marcador-info">{{ s.partido.key.replace('-', ' · ') }} · {{ s.partido.nombreTorneo }} · {{ canchaDe(canchaId).corto }}<span v-if="s.enVivo && !s.terminado" class="en-vivo"><i class="fa-solid fa-circle"></i> EN VIVO EN TV</span></div>
