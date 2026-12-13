@@ -21,6 +21,7 @@ import { faltaPara } from './admin/comun/interaccion.js';
 import { leerRutaEquipo, rutaEquipo, resumenEquipo } from './public-index/equipo.js';
 import { leerRutaComparar, rutaComparar, compararJugadores, marcadorComparacion, frenteAFrente } from './public-index/comparar.js';
 import { buscarTodo, MIN_LETRAS } from './public-index/buscador.js';
+import { vivoVigente, canchasEnVivo as canchasConVivo } from './public-index/en-vivo.js';
 import { crearEscuchas, crearMedidor, lecturasDe, textoActualizado } from './public-index/escuchas.js';
 import { idsPartes, unir } from './public-index/partes-jugadores.js';
 import { salonDesdeResumen, historialDesdeResumen, frenteDesdeHistoriales, torneosDelResumen } from './public-index/resumenes-torneo.js';
@@ -50,9 +51,6 @@ function conTransicion(cambiar) {
 
 /** Jugadores que se muestran en la sección Jugadores (al azar sin búsqueda, los más cercanos con búsqueda). */
 const MAX_JUGADORES = 5;
-
-/** Un marcador en vivo sin actualizarse en tantas horas se considera abandonado. */
-const VIVO_CADUCA_MS = 3 * 60 * 60 * 1000;
 
 /**
  * Cada cuánto se vuelven a pedir al servidor los resúmenes de torneos cerrados (resumen/salon,
@@ -145,7 +143,7 @@ createApp({
             historiales: {},         // historial_jugadores/{id} (1 lectura por jugador): ficha y comparar
             torneosSueltos: {},      // torneo archivado abierto suelto (página de equipo o resultado viejo): 1 lectura
             jugadores: {},
-            vivo: null,
+            vivos: {},               // marcador en vivo de cada cancha: { [cancha]: en_vivo/… }
             torneoSel: null,
             detalle: null,                // { tipo: 'partido', key } | { tipo: 'resultado', torneoId, clave } | { tipo: 'jugador', id } | { tipo: 'vivo' } | { tipo: 'miEquipo' }
                                           // | { tipo: 'equipo', torneoId, equipo } | { tipo: 'comparar', a, b } | { tipo: 'buscar' } | { tipo: 'quiniela' }
@@ -185,6 +183,8 @@ createApp({
         });
         const esEstaSemana = computed(() => state.semanaOffset === 0);
         const semana = computed(() => obtenerIdSemana(referencia.value));
+        /** Semana de hoy (el pie la muestra aunque se esté viendo otra). */
+        const semanaActual = computed(() => obtenerIdSemana(new Date(state.ahora)));
         const fechas = computed(() => fechasDeLaSemana(referencia.value));
         const desde = computed(() => inicioDeSemana(referencia.value));
         const hasta = computed(() => { const d = new Date(desde.value); d.setDate(d.getDate() + 7); return d; });
@@ -248,16 +248,17 @@ createApp({
             }), e => { console.error(e); state.cargandoJornada = false; }));
         }
 
-        let dejarDeEscucharVivo = null;
-        function escucharVivo(cancha) {
-            dejarDeEscucharVivo?.();
-            state.cargandoVivo = true;
-            state.vivo = null;
-            // Realtime Database (no cobra por lectura); devuelve la función para dejar de escuchar
-            dejarDeEscucharVivo = onValue(ref(rtdb, `en_vivo/${enVivoId(cancha)}`), snap => {
-                state.vivo = snap.val() || null;
-                state.cargandoVivo = false;
-            }, e => { console.error(e); state.cargandoVivo = false; });
+        /**
+         * Escucha el marcador de las tres canchas (Realtime Database no cobra por lectura; como la TV
+         * con OTRAS_CANCHAS): así cada botón de cancha marca «En vivo» aunque no sea la elegida.
+         */
+        function escucharVivos() {
+            const respondieron = new Set();
+            const listo = (id) => { respondieron.add(id); if (respondieron.size === CANCHAS.length) state.cargandoVivo = false; };
+            CANCHAS.forEach(c => onValue(ref(rtdb, `en_vivo/${enVivoId(c.id)}`), snap => {
+                state.vivos = { ...state.vivos, [c.id]: snap.val() || null };
+                listo(c.id);
+            }, e => { console.error(e); listo(c.id); }));
         }
 
         // Con la pestaña oculta se cierra la conexión al marcador (el plan gratuito admite 100 a la vez)
@@ -273,13 +274,13 @@ createApp({
         const canchaActual = computed(() => canchaDe(state.cancha));
         watch(() => state.cancha, (c) => { try { localStorage.setItem('cancha', c); } catch { /* sin almacenamiento */ } });
         /** "shootouts" o "penales", según la cancha del torneo. */
-        const desempate = (torneoId) => canchaDe(state.torneos[torneoId]?.cancha).desempate;
+        const desempate = (torneoId) => canchaDe(torneoPorId(torneoId)?.cancha).desempate;
 
         // ---------- Datos en tiempo real ----------
 
         onMounted(() => {
             watch(() => [semana.value, state.cancha], escucharJornada, { immediate: true });
-            watch(() => state.cancha, escucharVivo, { immediate: true });
+            escucharVivos();
 
             // Solo torneos activos y en liguilla: los de temporadas pasadas no gastan lecturas en cada visita
             escuchas.escuchar('torneos', () => onSnapshot(query(collection(db, "torneos"), where("status", "in", ["activo", "liguilla"])), { includeMetadataChanges: true }, contando('torneos', snap => {
@@ -427,6 +428,15 @@ createApp({
             Object.values(state.torneos).forEach(t => { r[t.id] = procesarEstadisticas(t.games || [], t.equipos || []); });
             return r;
         });
+        /** Estadísticas de los torneos archivados abiertos sueltos (resultado o página de equipo). */
+        const statsSueltos = computed(() => {
+            const r = {};
+            Object.values(state.torneosSueltos).forEach(t => { r[t.id] = procesarEstadisticas(t.games || [], t.equipos || []); });
+            return r;
+        });
+        const SIN_STATS = { tabla: [], topGoleadores: [], juegoLimpio: [] };
+        /** Estadísticas de un torneo activo o de uno archivado ya leído suelto. */
+        const statsDe = (torneoId) => statsPorTorneo.value[torneoId] || statsSueltos.value[torneoId] || SIN_STATS;
 
         const torneosVisibles = computed(() =>
             Object.values(state.torneos)
@@ -440,12 +450,10 @@ createApp({
 
         // ---------- En vivo ----------
 
-        const vivoActivo = computed(() => {
-            const v = state.vivo;
-            if (!v || v.status !== 'live') return null;
-            if (v.actualizado && Date.now() - new Date(v.actualizado) > VIVO_CADUCA_MS) return null;
-            return v;
-        });
+        /** Partido en vivo de la cancha elegida (null si no hay o caducó). */
+        const vivoActivo = computed(() => vivoVigente(state.vivos[state.cancha], state.ahora));
+        /** { [cancha]: true } de las canchas con partido en vivo (aviso en sus botones). */
+        const canchasEnVivo = computed(() => canchasConVivo(state.vivos, state.ahora));
 
         const anuncioVivo = refVue('');
         // «¡GOL!» en el banner cuando sube el marcador del mismo partido
@@ -615,10 +623,10 @@ createApp({
 
         /** Plantilla del equipo con los goles que lleva cada jugador en el torneo y su ficha. */
         const plantilla = (torneoId, equipoNombre) => {
-            const t = state.torneos[torneoId];
+            const t = torneoPorId(torneoId);
             const eq = (t?.equipos || []).find(e => normalizar(e.nombre) === normalizar(equipoNombre));
             if (!eq) return [];
-            const goleadores = statsPorTorneo.value[torneoId]?.topGoleadores || [];
+            const goleadores = statsDe(torneoId).topGoleadores;
             return (eq.jugadores || []).map(j => {
                 const id = idDe(j);
                 const nombre = nombreDe(j);
@@ -933,6 +941,7 @@ createApp({
                     porDesempate: !!ultimoJuego.ganadorShootouts,
                     empateDesempate: !!ultimoJuego.empateDesempate,
                     fecha: fechaLarga(ultimoJuego.timestamp),
+                    juego: ultimoJuego,   // tocarlo abre ese resultado
                 };
             }
 
@@ -1285,6 +1294,7 @@ createApp({
             const apilar = detalle && (!antes || antes.tipo === 'buscar'
                 || (['jugador', 'equipo'].includes(antes.tipo) && detalle.tipo === 'resultado')
                 || (antes.tipo === 'equipo' && detalle.tipo === 'jugador')
+                || (antes.tipo === 'jugador' && detalle.tipo === 'equipo')
                 || (antes.tipo === 'comparar' && !antes.b && detalle.tipo === 'comparar' && detalle.b));
             if (apilar) history.pushState({ detalle: true }, '', url);
             else history.replaceState(history.state, '', url);
@@ -1409,13 +1419,13 @@ createApp({
         return {
             ...toRefs(state),
             SECCIONES, CANCHAS, canchaActual, desempate,
-            DIAS, semana, iniciales, esEstaSemana, rangoSemana, cambiarSemana, irAEstaSemana, edad, golesDe, ganadorDe, normalizar,
+            DIAS, semana, semanaActual, iniciales, esEstaSemana, rangoSemana, cambiarSemana, irAEstaSemana, edad, golesDe, ganadorDe, normalizar,
             cambiarTema, oscuroActivo, iconoTema, nombreTema, irA, elegirCancha, elegirDia, elegirTorneo,
             colorEquipo, proximo, cuandoEs, verJornada, abrirProximo, movimiento, hayMovimiento, zonaLiguilla, podioActual, subsecciones, irASub,
             cartaAbierta, ejesRadar, anillosRadar, colorMiEquipo, rentaSemana, linkRenta, horario, diaHoyNombre,
             whatsapp, MENSAJE_WHATSAPP, telefonoBonito,
-            colorTorneo, torneosVisibles, statsPorTorneo,
-            vivoActivo, esEnVivo, portadaVisible, cifras, resumenPortada,
+            colorTorneo, torneosVisibles, statsPorTorneo, statsDe, torneoPorId, lugaresLiguilla,
+            vivoActivo, canchasEnVivo, esEnVivo, portadaVisible, cifras, resumenPortada,
             partidosDelDia, cuentaPorDia, estadoPartido, marcador, ganadorPartido, esHoy, fechaCorta, mesDe,
             partidoAbierto, abrirPartido, abrirJugador, abrirVivo, cerrarDetalle,
             jugadoresDelPartido, anotadores, plantilla, historialEntre, posicionEnTabla,

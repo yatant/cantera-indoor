@@ -221,7 +221,7 @@
       <button v-for="c in CANCHAS" :key="c.id" :class="{ on: cancha === c.id }" :aria-pressed="cancha === c.id" @click="elegirCancha(c.id)">
         <span class="piso" :class="'piso-' + c.id" aria-hidden="true"></span>
         <span class="lg">{{ c.nombre }}</span><span class="sm">{{ c.corto }}</span>
-        <span v-if="cancha === c.id && vivoActivo" class="cancha-vivo"><span class="live-dot"></span><span class="lg">En vivo</span></span>
+        <span v-if="canchasEnVivo[c.id]" class="cancha-vivo"><span class="live-dot"></span><span class="lg">En vivo</span></span>
       </button>
     </nav>
 
@@ -374,7 +374,7 @@
               <div class="grow"><div class="lbl">Calendario</div><div>Agregar sus partidos a mi calendario</div></div>
               <i class="fa-solid fa-download faint"></i>
             </button>
-            <button v-if="miEquipoInfo.ultimo" class="me-row" @click="irATorneo(miEquipoInfo.torneoId)">
+            <button v-if="miEquipoInfo.ultimo" class="me-row" @click="abrirResultado(miEquipoInfo.ultimo.juego, miEquipoInfo.torneoId)">
               <span class="me-res" :class="miEquipoInfo.ultimo.res">{{ miEquipoInfo.ultimo.pro }}–{{ miEquipoInfo.ultimo.contra }}</span>
               <div class="grow">
                 <div class="lbl">Último · {{ miEquipoInfo.ultimo.fecha }}</div>
@@ -652,12 +652,12 @@
             <div v-if="resultadosTorneo.length === 0" class="note">Aún no se han jugado partidos.</div>
             <button v-for="g in paginaResultados.items" :key="g.timestamp + g.local.nombre" class="res-row res-btn" @click="abrirResultado(g)"
                     :aria-label="`Ver ${g.local.nombre} ${golesDe(g.local)} – ${golesDe(g.visitor)} ${g.visitor.nombre}`">
-              <span class="res-eq r" :class="{ dim: ganadorDe(g) && ganadorDe(g) !== g.local.nombre }"><span class="team truncate">{{ g.local.nombre }}</span><span class="escudo chico" :style="{ '--eq': colorEquipo(g.local.nombre) }">{{ iniciales(g.local.nombre) }}</span></span>
+              <span class="res-eq r" :class="{ dim: ganadorDe(g) && normalizar(ganadorDe(g)) !== normalizar(g.local.nombre) }"><span class="team truncate">{{ g.local.nombre }}</span><span class="escudo chico" :style="{ '--eq': colorEquipo(g.local.nombre) }">{{ iniciales(g.local.nombre) }}</span></span>
               <span style="text-align: center">
                 <span class="sc">{{ golesDe(g.local) }} – {{ golesDe(g.visitor) }}</span>
                 <div class="faint" style="font-size: 11px; margin-top: 4px">{{ fechaPartido(g.timestamp) }}</div>
               </span>
-              <span class="res-eq" :class="{ dim: ganadorDe(g) && ganadorDe(g) !== g.visitor.nombre }"><span class="escudo chico" :style="{ '--eq': colorEquipo(g.visitor.nombre) }">{{ iniciales(g.visitor.nombre) }}</span><span class="team truncate">{{ g.visitor.nombre }}</span></span>
+              <span class="res-eq" :class="{ dim: ganadorDe(g) && normalizar(ganadorDe(g)) !== normalizar(g.visitor.nombre) }"><span class="escudo chico" :style="{ '--eq': colorEquipo(g.visitor.nombre) }">{{ iniciales(g.visitor.nombre) }}</span><span class="team truncate">{{ g.visitor.nombre }}</span></span>
             </button>
             <nav v-if="paginaResultados.total > 1" class="paginador" aria-label="Páginas de resultados">
               <button :disabled="paginaResultados.pagina === 1" @click="irAPaginaResultados(paginaResultados.pagina - 1)" aria-label="Página anterior"><i class="fa-solid fa-chevron-left"></i></button>
@@ -927,7 +927,7 @@
         </a>
       </div>
       <div class="pie-legal">
-        Cantera Indoor · Semana {{ semana.split('-W')[1] }} · <a :href="'/tv?cancha=' + cancha" target="_blank" rel="noopener"><i class="fa-solid fa-tv"></i> Modo TV<template v-if="cancha !== 'rapido'"> · {{ canchaActual.corto }}</template></a> · <a href="/privacidad">Privacidad</a>
+        Cantera Indoor · Semana {{ semanaActual.split('-W')[1] }} · <a :href="'/tv?cancha=' + cancha" target="_blank" rel="noopener"><i class="fa-solid fa-tv"></i> Modo TV<template v-if="cancha !== 'rapido'"> · {{ canchaActual.corto }}</template></a> · <a href="/privacidad">Privacidad</a>
       </div>
     </footer>
   </main>
@@ -1063,8 +1063,8 @@
               <table class="standings">
                 <thead><tr><th>#</th><th class="col-eq">Equipo</th><th>PJ</th><th>DG</th><th>PTS</th></tr></thead>
                 <tbody>
-                  <tr v-for="(e, i) in statsPorTorneo[partidoAbierto.torneoId]?.tabla || []" :key="e.nombre"
-                      :class="{ top: i < 4, hl: [normalizar(partidoAbierto.local), normalizar(partidoAbierto.visitor)].includes(normalizar(e.nombre)) }">
+                  <tr v-for="(e, i) in statsDe(partidoAbierto.torneoId).tabla" :key="e.nombre"
+                      :class="{ top: i < lugaresLiguilla(torneoPorId(partidoAbierto.torneoId)), hl: [normalizar(partidoAbierto.local), normalizar(partidoAbierto.visitor)].includes(normalizar(e.nombre)) }">
                     <td class="pos">{{ i + 1 }}</td><td class="name"><span class="team">{{ e.nombre }}</span></td>
                     <td>{{ e.pj }}</td><td>{{ e.dg > 0 ? '+' + e.dg : e.dg }}</td><td class="pts">{{ e.pts }}</td>
                   </tr>
@@ -1079,12 +1079,12 @@
           <div v-if="pestanaDetalle === 'historial'" class="card">
             <div v-if="historialEntre(partidoAbierto.local, partidoAbierto.visitor).length === 0" class="note">Es la primera vez que se enfrentan.</div>
             <div v-for="(g, i) in historialEntre(partidoAbierto.local, partidoAbierto.visitor)" :key="i" class="res-row">
-              <span class="team truncate r" :class="{ dim: ganadorDe(g) && ganadorDe(g) !== g.local.nombre }">{{ g.local.nombre }}</span>
+              <span class="team truncate r" :class="{ dim: ganadorDe(g) && normalizar(ganadorDe(g)) !== normalizar(g.local.nombre) }">{{ g.local.nombre }}</span>
               <span style="text-align: center">
                 <span class="sc">{{ golesDe(g.local) }} – {{ golesDe(g.visitor) }}</span>
                 <div class="faint" style="font-size: 11px; margin-top: 4px">{{ fechaPartido(g.timestamp) }}</div>
               </span>
-              <span class="team truncate" :class="{ dim: ganadorDe(g) && ganadorDe(g) !== g.visitor.nombre }">{{ g.visitor.nombre }}</span>
+              <span class="team truncate" :class="{ dim: ganadorDe(g) && normalizar(ganadorDe(g)) !== normalizar(g.visitor.nombre) }">{{ g.visitor.nombre }}</span>
             </div>
           </div>
         </div>
@@ -1195,7 +1195,7 @@
 
           <div v-if="pestanaJugador === 'torneos'" class="card">
             <div v-if="historialAbierto.porTorneo.length === 0" class="note">No está inscrito en ningún torneo.</div>
-            <button v-for="t in historialAbierto.porTorneo" :key="t.torneoId" class="hist-row" @click="irATorneo(t.torneoId)" :disabled="t.status === 'inactivo'">
+            <button v-for="t in historialAbierto.porTorneo" :key="t.torneoId" class="hist-row" @click="t.status === 'inactivo' ? abrirEquipo(t.torneoId, t.equipo) : irATorneo(t.torneoId)">
               <span class="chip" :style="{ color: colorTorneo(t.torneoId) }"><span class="dot"></span></span>
               <div class="grow">
                 <div class="team truncate">{{ t.equipo }}</div>
