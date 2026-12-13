@@ -423,3 +423,21 @@ button.list-row:hover { background: color-mix(in srgb, var(--primary) 4%, var(--
   .hero-vivo, .accesos button, .goleador-portada, .piso { transition: none; }
   .hero-vivo.gol { animation: none; }
 }
+
+/* ---------- Portada: el fondo de la cancha llena desde el header (sin franja blanca) ---------- */
+/* El selector de canchas tiene alto fijo por tamaño y el fondo sube exactamente eso más su margen */
+main { --alto-canchas: 48px; }
+@media (max-width: 860px) { .canchas .lg { display: none; } .canchas .sm { display: inline; } }
+@media (max-width: 520px) { main { --alto-canchas: 64px; } }
+main:has(> .hero.ancha) .canchas { height: var(--alto-canchas); box-sizing: border-box; }
+.hero.ancha { margin-top: calc(-16px - var(--alto-canchas)); padding-top: calc(16px + var(--alto-canchas) + 28px); }
+@media (max-width: 520px) { .hero.ancha { padding-top: calc(16px + var(--alto-canchas) + 20px); } }
+
+/* Botones del hero: en teléfono, tres columnas iguales y sin «Ver», para que ninguno quede cortado */
+.solo-movil { display: none; }
+@media (max-width: 520px) {
+  .hero-acciones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; margin-inline: 0; padding: 0; }
+  .hero-acciones .btn-hero { justify-content: center; padding-inline: 8px; gap: 6px; min-width: 0; }
+  .solo-ancho { display: none; }
+  .solo-movil { display: inline; }
+}
