@@ -1599,29 +1599,39 @@
           </div>
         </div>
         <div class="sheet-body">
-          <p class="quiniela-ayuda">Elige quién gana cada partido: <b>L</b> local, <b>E</b> empate (en el tiempo de juego), <b>V</b> visitante. Puedes cambiarlo hasta que empiece el partido. Se guarda solo en este teléfono o computadora.</p>
+          <p class="quiniela-ayuda">Toca el equipo que crees que gana, o <b>Empate</b> en medio (empate en el tiempo de juego). Puedes cambiarlo hasta que empiece el partido. Se guarda solo en este teléfono o computadora.</p>
           <div v-if="cargandoJornada" class="card esq-card" role="status" aria-label="Cargando partidos…"><div v-for="n in 3" :key="n" class="esq esq-fila"></div></div>
           <div v-else-if="!partidosQuiniela.length" class="empty vacio-ilustrado">
             <svg class="vacio-ilu" viewBox="0 0 120 90" aria-hidden="true"><use href="#ilu-vacio"/></svg>
             <h3>Sin partidos esta semana</h3><p>Cuando se publique la jornada de {{ canchaActual.nombre }} podrás pronosticar aquí.</p>
           </div>
-          <div v-else class="card list">
-            <div v-for="q in partidosQuiniela" :key="q.clave" class="quiniela-fila" :class="quiniela.detalle[q.clave]">
-              <div class="quiniela-cuando"><b>{{ q.p.hora }}</b><span>{{ esHoy(q.p.dia) ? 'Hoy' : q.p.dia.slice(0, 3) }}</span></div>
-              <div class="grow quiniela-equipos">
-                <span class="truncate"><span class="escudo chico" :style="{ '--eq': colorEquipo(q.p.local) }">{{ iniciales(q.p.local) }}</span> <span class="team">{{ q.p.local }}</span><b v-if="q.marcador" class="quiniela-goles">{{ q.marcador[0] }}</b></span>
-                <span class="truncate"><span class="escudo chico" :style="{ '--eq': colorEquipo(q.p.visitor) }">{{ iniciales(q.p.visitor) }}</span> <span class="team">{{ q.p.visitor }}</span><b v-if="q.marcador" class="quiniela-goles">{{ q.marcador[1] }}</b></span>
+          <div v-else class="qn-lista">
+            <div v-for="q in partidosQuiniela" :key="q.clave" class="qn-partido" :class="[quiniela.detalle[q.clave], { cerrado: q.cerrado }]" :style="{ '--tc': colorTorneo(q.p.torneoId) }">
+              <div class="qn-top">
+                <span class="qn-cuando"><i class="fa-regular fa-clock" aria-hidden="true"></i> {{ esHoy(q.p.dia) ? 'Hoy' : q.p.dia }} · {{ q.p.hora }}</span>
+                <span class="qn-torneo truncate">{{ q.p.torneo }}</span>
+                <span class="qn-estado">
+                  <template v-if="quiniela.detalle[q.clave] === 'ok'"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Acertaste</template>
+                  <template v-else-if="quiniela.detalle[q.clave] === 'mal'"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i> Fallaste</template>
+                  <template v-else-if="esEnVivo(q.p)"><span class="live-dot"></span> En vivo</template>
+                  <template v-else-if="q.cerrado"><i class="fa-solid fa-lock" aria-hidden="true"></i> Cerrado</template>
+                </span>
               </div>
-              <div class="quiniela-signos" role="group" :aria-label="'Pronóstico de ' + q.p.local + ' contra ' + q.p.visitor">
-                <button v-for="sg in SIGNOS" :key="sg" :class="{ on: pronosticos[q.clave] === sg, real: q.real === sg }" :disabled="q.cerrado" :aria-pressed="pronosticos[q.clave] === sg"
-                        :title="{ L: 'Gana ' + q.p.local, E: 'Empate', V: 'Gana ' + q.p.visitor }[sg]" @click="pronosticar(q, sg)">{{ sg }}</button>
+              <div class="qn-opciones" role="group" :aria-label="'Pronóstico de ' + q.p.local + ' contra ' + q.p.visitor">
+                <button v-for="sg in SIGNOS" :key="sg" class="qn-op" :class="['qn-' + sg, { on: pronosticos[q.clave] === sg, real: q.real === sg }]" :disabled="q.cerrado" :aria-pressed="pronosticos[q.clave] === sg"
+                        :aria-label="{ L: 'Gana ' + q.p.local, E: 'Empate', V: 'Gana ' + q.p.visitor }[sg]" @click="pronosticar(q, sg)">
+                  <template v-if="sg === 'E'">
+                    <span class="qn-empate-ico" aria-hidden="true">=</span>
+                    <span class="qn-nombre">Empate</span>
+                  </template>
+                  <template v-else>
+                    <span class="escudo" :style="{ '--eq': colorEquipo(sg === 'L' ? q.p.local : q.p.visitor) }">{{ iniciales(sg === 'L' ? q.p.local : q.p.visitor) }}</span>
+                    <span class="qn-nombre team">{{ sg === 'L' ? q.p.local : q.p.visitor }}</span>
+                    <b v-if="q.marcador" class="qn-goles">{{ q.marcador[sg === 'L' ? 0 : 1] }}</b>
+                  </template>
+                  <i v-if="pronosticos[q.clave] === sg" class="fa-solid fa-check qn-check" aria-hidden="true"></i>
+                </button>
               </div>
-              <span class="quiniela-marca" aria-hidden="true">
-                <i v-if="quiniela.detalle[q.clave] === 'ok'" class="fa-solid fa-circle-check"></i>
-                <i v-else-if="quiniela.detalle[q.clave] === 'mal'" class="fa-solid fa-circle-xmark"></i>
-                <span v-else-if="esEnVivo(q.p)" class="live-dot"></span>
-                <i v-else-if="q.cerrado" class="fa-solid fa-lock"></i>
-              </span>
             </div>
           </div>
           <p class="faint" style="font-size: 12px; text-align: center; margin: 0">Cambia de cancha en la portada para hacer la quiniela de sus partidos.</p>

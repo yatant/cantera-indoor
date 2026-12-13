@@ -441,3 +441,36 @@ main:has(> .hero.ancha) .canchas { height: var(--alto-canchas); box-sizing: bord
   .solo-ancho { display: none; }
   .solo-movil { display: inline; }
 }
+
+/* ---------- Quiniela: se toca el equipo que gana, con el empate en medio ---------- */
+.qn-lista { display: flex; flex-direction: column; gap: 10px; }
+.qn-partido { position: relative; overflow: hidden; padding: 12px 12px 12px 16px; border-radius: 18px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--rd-sombra); }
+.qn-partido::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--tc); }
+.qn-partido.ok { border-color: color-mix(in srgb, var(--win) 45%, var(--border)); background: color-mix(in srgb, var(--win) 6%, var(--surface)); }
+.qn-partido.mal { border-color: color-mix(in srgb, var(--red-card) 35%, var(--border)); background: color-mix(in srgb, var(--red-card) 4%, var(--surface)); }
+.qn-top { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 12px; font-weight: 700; color: var(--text-3); }
+.qn-cuando { flex: none; color: var(--text-2); }
+.qn-torneo { padding: 2px 9px; border-radius: 999px; font-weight: 800; color: color-mix(in srgb, var(--tc) 75%, var(--text)); background: color-mix(in srgb, var(--tc) 12%, transparent); min-width: 0; }
+.qn-estado { margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: 5px; }
+.qn-partido.ok .qn-estado { color: var(--win); }
+.qn-partido.mal .qn-estado { color: var(--red-card); }
+.qn-opciones { display: grid; grid-template-columns: minmax(0, 1fr) 76px minmax(0, 1fr); gap: 8px; }
+.qn-op { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 96px; padding: 10px 8px; border-radius: 14px; text-align: center; background: var(--surface-2); border: 2px solid transparent; transition: transform .2s var(--resorte, ease), border-color .2s, background .2s, box-shadow .2s; }
+.qn-op:not(:disabled):hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--primary) 35%, transparent); }
+.qn-op:not(:disabled):active { transform: scale(.97); }
+.qn-op .escudo { width: 38px; height: 43px; font-size: 14px; }
+.qn-nombre { font-size: 15px; line-height: 1.05; max-width: 100%; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.qn-E .qn-nombre { font-family: var(--font); font-style: normal; font-weight: 800; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--text-2); }
+.qn-empate-ico { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-family: var(--display); font-weight: 900; font-size: 24px; color: var(--text-2); background: var(--surface); border: 1px solid var(--border); }
+.qn-op.on { background: color-mix(in srgb, var(--primary) 12%, var(--surface)); border-color: var(--primary); box-shadow: 0 8px 18px color-mix(in srgb, var(--primary) 22%, transparent); }
+.qn-op.on .qn-nombre { color: var(--text); }
+.qn-op.on .qn-empate-ico { background: var(--primary); color: #fff; border-color: var(--primary); }
+.qn-check { position: absolute; top: 6px; right: 6px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; color: #fff; background: var(--primary); animation: qn-pop .3s var(--resorte, ease); }
+@keyframes qn-pop { from { transform: scale(0); } }
+.qn-op.real { box-shadow: inset 0 -4px 0 var(--win); }
+.qn-goles { font-family: var(--display); font-weight: 900; font-size: 22px; line-height: 1; }
+.qn-op:disabled { cursor: default; }
+.qn-op:disabled:not(.on) { opacity: .5; }
+.qn-op:disabled:not(.on) .escudo { filter: grayscale(.6); }
+@media (max-width: 400px) { .qn-opciones { grid-template-columns: minmax(0, 1fr) 62px minmax(0, 1fr); gap: 6px; } .qn-nombre { font-size: 14px; } .qn-op { min-height: 88px; } }
+@media (prefers-reduced-motion: reduce) { .qn-check { animation: none; } .qn-op { transition: none; } }
