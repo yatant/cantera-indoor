@@ -16,7 +16,9 @@
   <link rel="stylesheet" href="css/tv.css">
 </head>
 <body>
-<div id="app" v-cloak :class="{ dormida: nocturno }" @dblclick="pantallaCompleta">
+<div id="app" v-cloak>
+<!-- Vue no lee los atributos del propio #app (solo compila lo de adentro): las clases y eventos van en .tv -->
+<div class="tv" :class="{ dormida: nocturno }" @dblclick="pantallaCompleta">
   <div class="bg" :class="'cancha-' + cancha.id"></div>
 
   <!-- Modo nocturno: fuera del horario de la cancha solo reloj y logo, cambiando de lugar -->
@@ -328,6 +330,7 @@
   <div v-if="sinConexion" class="offline"><i class="fa-solid fa-wifi"></i> Sin conexión con el marcador · reintentando…</div>
   <button v-if="!sonido && !nocturno" class="sound-btn" @click.stop="activarSonido"><i class="fa-solid fa-volume-xmark"></i> Activar sonido de goles</button>
   <div class="fs-hint" v-if="!esPantallaCompleta && !nocturno">Doble clic para pantalla completa</div>
+</div>
 </div>
 <script type="module" src="js/tv.js"></script>
 </body>

@@ -2,7 +2,8 @@
 /* Todo se mide en vw/vh para verse igual en cualquier pantalla */
 html, body { height: 100%; overflow: hidden; }
 body { background: #080808; color: #fff; }
-#app { position: fixed; inset: 0; display: flex; flex-direction: column; }
+#app { position: fixed; inset: 0; }
+.tv { position: absolute; inset: 0; display: flex; flex-direction: column; }
 
 /* ---------- Fondo con movimiento lento (solo transform: barato para la TV) ---------- */
 .bg { position: absolute; inset: 0; z-index: -1; overflow: hidden; background: #080808; }

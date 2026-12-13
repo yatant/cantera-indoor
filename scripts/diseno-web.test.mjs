@@ -48,3 +48,13 @@ test('las hojas de detalle no fijan el rojo: siguen el color de la cancha', () =
 test('el service worker guarda sitio.css', () => {
     assert.match(leer('sw.js'), /'\/css\/sitio\.css'/);
 });
+
+test('el #app de las páginas no lleva enlaces de Vue (Vue no los lee)', () => {
+    for (const pagina of ['index.html', 'tv.html', 'juego.html']) {
+        const html = leer(pagina);
+        const app = html.match(/<div id="app"[^>]*>/);
+        if (!app) continue;
+        assert.doesNotMatch(app[0], /\s(:|@|v-(?!cloak))/, pagina);
+    }
+    assert.match(leer('tv.html'), /class="tv" :class="\{ dormida: nocturno \}" @dblclick="pantallaCompleta"/);
+});
