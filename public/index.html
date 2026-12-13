@@ -242,8 +242,8 @@
           </div>
           <p v-if="!proximo && !vivoActivo && !cargandoJornada" class="hero-nada">Ya no quedan partidos esta semana en {{ canchaActual.nombre }}.</p>
           <div class="hero-acciones">
-            <button class="btn-hero" @click="verJornada"><svg class="ilu" aria-hidden="true"><use href="#ilu-calendario"/></svg> <span><span class="solo-ancho">Ver j</span><span class="solo-movil">J</span>ornada</span></button>
-            <button class="btn-hero sec" @click="irA('torneos')"><svg class="ilu" aria-hidden="true"><use href="#ilu-trofeo"/></svg> <span><span class="solo-ancho">Ver t</span><span class="solo-movil">T</span>orneos</span></button>
+            <button class="btn-hero" @click="verJornada" aria-label="Ver jornada"><svg class="ilu" aria-hidden="true"><use href="#ilu-calendario"/></svg> <span><span class="solo-ancho">Ver j</span><span class="solo-movil">J</span>ornada</span></button>
+            <button class="btn-hero sec" @click="irA('torneos')" aria-label="Ver torneos"><svg class="ilu" aria-hidden="true"><use href="#ilu-trofeo"/></svg> <span><span class="solo-ancho">Ver t</span><span class="solo-movil">T</span>orneos</span></button>
             <button class="btn-hero sec" @click="abrirQuiniela"><i class="fa-solid fa-list-check"></i> Quiniela<span v-if="pendientesQuiniela" class="hero-insignia">{{ pendientesQuiniela }}</span></button>
             <!-- Renta oculta por ahora: <button class="btn-hero sec" @click="irA('renta')"><i class="fa-solid fa-key"></i> Renta tu cancha</button> -->
           </div>
