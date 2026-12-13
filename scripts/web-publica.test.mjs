@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { rutaEquipo, leerRutaEquipo, resumenEquipo } from '../public/js/public-index/equipo.js';
 import { rutaComparar, leerRutaComparar, compararJugadores, marcadorComparacion, frenteAFrente } from '../public/js/public-index/comparar.js';
-import { buscarTodo } from '../public/js/public-index/buscador.js';
+import { buscarTodo, partesResaltadas, agregarReciente, punterosDeTorneos } from '../public/js/public-index/buscador.js';
 import { campeones, equiposMasGanadores, recordsHistoricos } from '../public/js/public-index/salon.js';
 import { clavePronostico, signoDe, cerrado, calificar, limpiar, textoQuiniela } from '../public/js/public-index/quiniela.js';
 import {
@@ -120,6 +120,26 @@ test('buscador: jugadores, equipos y torneos; nada con una letra', () => {
     assert.deepEqual(buscarTodo('ana', { jugadores, torneos: [] }).jugadores.map(x => x.id), ['a']);
     assert.deepEqual(buscarTodo('liga', { jugadores, torneos: [viejo, torneo] }).torneos.map(x => x.id), ['liga1', 'v']);
     assert.equal(buscarTodo('carlso', { jugadores, torneos: [] }).jugadores[0]?.id, 'c', 'aguanta una letra cambiada');
+});
+
+test('buscador: resalta lo que coincide sin importar acentos', () => {
+    assert.deepEqual(partesResaltadas('Atlético Centro', 'atle'), [{ t: 'Atlé', m: true }, { t: 'tico Centro', m: false }]);
+    assert.deepEqual(partesResaltadas('José Pérez', 'jose perez').filter(p => p.m).map(p => p.t), ['José', 'Pérez']);
+    assert.deepEqual(partesResaltadas('Tigres', ''), [{ t: 'Tigres', m: false }]);
+    assert.deepEqual(partesResaltadas('Tigres', 'xyz'), [{ t: 'Tigres', m: false }]);
+});
+
+test('buscador: búsquedas recientes sin repetir y con tope', () => {
+    assert.deepEqual(agregarReciente(['tigres', 'Ana'], 'ana'), ['ana', 'tigres']);
+    assert.deepEqual(agregarReciente([], 'a'), [], 'una letra no se guarda');
+    assert.equal(agregarReciente(['a1', 'a2', 'a3'], 'nuevo', 3).length, 3);
+    assert.deepEqual(agregarReciente(null, '  Liga   Libre '), ['Liga Libre']);
+});
+
+test('buscador: líderes de cada torneo con partidos jugados', () => {
+    const torneos = [{ id: 'a', nombre: 'Libre' }, { id: 'b', nombre: 'Primera' }, { id: 'c', nombre: 'Nuevo' }];
+    const stats = { a: { tabla: [{ nombre: 'Tigres', pts: 9, pj: 3 }] }, b: { tabla: [{ nombre: 'Pumas', pts: 0, pj: 0 }] } };
+    assert.deepEqual(punterosDeTorneos(torneos, stats), [{ equipo: 'Tigres', pts: 9, pj: 3, torneoId: 'a', torneo: 'Libre' }]);
 });
 
 // ---------- Salón de la fama ----------

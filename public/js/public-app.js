@@ -20,7 +20,7 @@ import { ESQUEMA } from './admin/comun/horarios.js';
 import { faltaPara, textoTarjetas } from './admin/comun/interaccion.js';
 import { leerRutaEquipo, rutaEquipo, resumenEquipo } from './public-index/equipo.js';
 import { leerRutaComparar, rutaComparar, compararJugadores, marcadorComparacion, frenteAFrente } from './public-index/comparar.js';
-import { buscarTodo, MIN_LETRAS } from './public-index/buscador.js';
+import { buscarTodo, MIN_LETRAS, partesResaltadas, agregarReciente, punterosDeTorneos } from './public-index/buscador.js';
 import { crearEscuchas, crearMedidor, lecturasDe, textoActualizado } from './public-index/escuchas.js';
 import { salonDesdeResumen, historialDesdeResumen, frenteDesdeHistoriales, torneosDelResumen } from './public-index/resumenes-torneo.js';
 import { CLAVE_QUINIELA, SIGNOS, clavePronostico, signoDe, cerrado as quinielaCerrada, calificar, limpiar as limpiarQuiniela, textoQuiniela } from './public-index/quiniela.js';
@@ -44,7 +44,9 @@ const sinMovimiento = () => matchMedia('(prefers-reduced-motion: reduce)').match
  */
 function conTransicion(cambiar) {
     if (!document.startViewTransition || sinMovimiento()) { cambiar(); return; }
-    document.startViewTransition(async () => { cambiar(); await nextTick(); });
+    // Si otra transición empieza antes de terminar, el navegador salta esta: no es un error
+    const t = document.startViewTransition(async () => { cambiar(); await nextTick(); });
+    [t.ready, t.finished, t.updateCallbackDone].forEach(pr => pr?.catch(() => {}));
 }
 
 /** Jugadores que se muestran en la sección Jugadores (al azar sin búsqueda, los más cercanos con búsqueda). */
@@ -159,6 +161,7 @@ createApp({
             sueltosListos: {},            // ya se intentó leer ese torneo archivado (exista o no)
             pestanaEquipo: 'resumen',     // resumen | plantilla | partidos
             busquedaGlobal: '',
+            recientesBusqueda: (() => { const v = leerGuardado('busquedasRecientes'); return Array.isArray(v) ? v : []; })(),
             busquedaRival: '',            // elegir con quién comparar
             pronosticos: limpiarQuiniela(leerGuardado(CLAVE_QUINIELA) || {}),
             votos: {},                    // votos del MVP de la afición del partido abierto (Realtime Database)
@@ -1056,6 +1059,24 @@ createApp({
             const torneos = r.torneos.filter(t => state.torneos[t.id]);
             return { ...r, torneos, total: r.jugadores.length + r.equipos.length + torneos.length };
         });
+        // Sin texto todavía: sugerencias con lo que ya está cargado (torneos, goleadores, líderes) y búsquedas recientes
+        const sugerenciasBuscador = computed(() => {
+            if (state.detalle?.tipo !== 'buscar') return null;
+            const orden = (t) => CANCHAS.findIndex(c => c.id === canchaDeTorneo(t));
+            const torneos = Object.values(state.torneos).filter(t => t.status !== 'inactivo')
+                .sort((a, b) => orden(a) - orden(b) || (a.nombre || '').localeCompare(b.nombre || ''))
+                .map(t => ({ id: t.id, nombre: t.nombre, cancha: canchaDe(canchaDeTorneo(t)) }));
+            const goleadores = (lideres.value.find(l => l.campo === 'goles')?.lista || [])
+                .map(j => ({ ...j, equipo: equiposDeJugador(j.id)[0]?.equipo || '' }));
+            return { torneos, goleadores, punteros: punterosDeTorneos(torneos, statsPorTorneo.value) };
+        });
+        const resaltar = (texto) => partesResaltadas(texto, state.busquedaGlobal);
+        /** Guarda lo escrito al abrir un resultado (solo en este navegador). */
+        const recordarBusqueda = () => {
+            state.recientesBusqueda = agregarReciente(state.recientesBusqueda, state.busquedaGlobal);
+            guardar('busquedasRecientes', state.recientesBusqueda);
+        };
+        const borrarRecientes = () => { state.recientesBusqueda = []; guardar('busquedasRecientes', []); };
         const abrirBuscador = () => {
             pedirSalon();
             state.detalle = { tipo: 'buscar' };
@@ -1401,7 +1422,7 @@ createApp({
 
         return {
             ...toRefs(state),
-            SECCIONES, CANCHAS, canchaActual, desempate, textoTarjetas,
+            SECCIONES, CANCHAS, canchaDeTorneo, canchaActual, desempate, textoTarjetas,
             DIAS, semana, iniciales, esEstaSemana, rangoSemana, cambiarSemana, irAEstaSemana, edad, golesDe, ganadorDe, normalizar,
             cambiarTema, oscuroActivo, iconoTema, nombreTema, irA, elegirCancha, elegirDia, elegirTorneo,
             colorEquipo, proximo, cuandoEs, verJornada, abrirProximo, movimiento, hayMovimiento, zonaLiguilla, podioActual, subsecciones, irASub,
@@ -1420,7 +1441,7 @@ createApp({
             inicioToque, finToque, faltaTexto, enLinea, actualizadoTexto, verPartidosDe, anuncioVivo,
             equipoAbierto, abrirEquipo, canchaDeEquipo, equipoEstaSemana, plantillaEquipo, compartirEquipo, verSemanaDe,
             comparacion, abrirComparar, elegirRival, cambiarRival, rivalesSugeridos, compartirComparacion, anillosComparar: anillosRadar,
-            resultadosBusqueda, abrirBuscador, MIN_LETRAS,
+            resultadosBusqueda, abrirBuscador, MIN_LETRAS, sugerenciasBuscador, resaltar, recordarBusqueda, borrarRecientes,
             SIGNOS, partidosQuiniela, quiniela, pendientesQuiniela, pronosticar, abrirQuiniela, compartirQuiniela,
             votacion, votarMvp, votacionesPendientes, minutosVoto, VOTO_HORAS,
             salon, temporadas, campeonesVisibles, fasesActual, abrirResultadoDe: (r) => abrirResultado({ timestamp: r.timestamp }, r.torneoId),

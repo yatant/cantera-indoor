@@ -39,3 +39,48 @@ export function buscarTodo(q, { jugadores = [], torneos = [] } = {}, max = 6) {
     r.total = r.jugadores.length + r.equipos.length + r.torneos.length;
     return r;
 }
+
+/**
+ * Parte [texto] en trozos para resaltar lo que coincide con [q] (sin importar acentos ni mayúsculas).
+ * Regresa [{ t, m }]: m = true en los trozos que coinciden con alguna palabra buscada.
+ */
+export function partesResaltadas(texto, q) {
+    const t = String(texto || '');
+    const palabras = normalizar(q).split(' ').filter(Boolean);
+    if (!t || !palabras.length) return [{ t, m: false }];
+    let plano = '';
+    const origen = [];
+    for (let i = 0; i < t.length; i++) {
+        for (const c of t[i].normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()) { plano += c; origen.push(i); }
+    }
+    const marca = new Array(t.length).fill(false);
+    palabras.forEach(p => {
+        for (let k = plano.indexOf(p); k >= 0; k = plano.indexOf(p, k + p.length)) {
+            for (let j = k; j < k + p.length; j++) marca[origen[j]] = true;
+        }
+    });
+    const partes = [];
+    for (let i = 0; i < t.length; i++) {
+        const ult = partes[partes.length - 1];
+        if (ult && ult.m === marca[i]) ult.t += t[i]; else partes.push({ t: t[i], m: marca[i] });
+    }
+    return partes;
+}
+
+/** Agrega [q] al inicio de las búsquedas recientes, sin repetir (sin importar acentos) y con un tope de [max]. */
+export function agregarReciente(lista, q, max = 6) {
+    const texto = (q || '').trim().replace(/\s+/g, ' ');
+    if (normalizar(texto).replace(/\s/g, '').length < MIN_LETRAS) return lista || [];
+    return [texto, ...(lista || []).filter(x => normalizar(x) !== normalizar(texto))].slice(0, max);
+}
+
+/**
+ * El primer lugar de cada torneo que ya tiene partidos jugados, para sugerirlo en el buscador.
+ * [statsPorId]: { [torneoId]: { tabla } } (stats-engine). Salen en el orden de [torneos].
+ */
+export function punterosDeTorneos(torneos, statsPorId) {
+    return (torneos || []).map(t => {
+        const f = statsPorId?.[t.id]?.tabla?.[0];
+        return f && f.pj > 0 ? { equipo: f.nombre, pts: f.pts, pj: f.pj, torneoId: t.id, torneo: t.nombre || '' } : null;
+    }).filter(Boolean);
+}
