@@ -12,6 +12,7 @@ import {
     rutaVotos, nuevoVotante, candidatosDe, votacionAbierta, minutosRestantes, contarVotos,
     FORMATO_TORNEO, FORMATO_PARTIDO, FORMATO_VOTANTE,
 } from '../public/js/public-index/votos-mvp.js';
+import { resumenCaraACara, zonaDeEquipo, resumenDeSemana, serieDeGoles, puntajeQuiniela, fotoVivo, avisosDeVivo } from '../public/js/public-index/aficion.js';
 
 const j = (nombre, goles = 0, extra = {}) => ({ nombre, goles, faltas: 0, ...extra });
 const partido = (ts, local, jl, visitor, jv, extra = {}) => ({ timestamp: ts, local: { nombre: local, jugadores: jl }, visitor: { nombre: visitor, jugadores: jv }, ...extra });
@@ -279,4 +280,93 @@ test('votos: las reglas de Realtime Database piden los mismos formatos', () => {
     assert.equal(FORMATO_TORNEO.source, '^[A-Za-z0-9_-]{1,60}$');
     assert.equal(FORMATO_PARTIDO.source, '^[a-z0-9]{6,12}$');
     assert.equal(FORMATO_VOTANTE.source, '^[a-z0-9]{16,24}$');
+});
+
+// ---------- Afición: cara a cara, zona, semana, goles, quiniela y avisos ----------
+
+test('cara a cara: cuenta victorias, empates y goles desde el punto de vista del primero', () => {
+    const h = [
+        partido('2026-11-01', 'Tigres', [j('A', 3)], 'Pumas', [j('B', 1)]),
+        partido('2026-11-08', 'Pumas', [j('B', 2)], 'Tigres', [j('A', 2)], { ganadorShootouts: 'Pumas' }),
+        partido('2026-11-15', 'Pumas', [j('B', 0)], 'Tigres', [j('A', 0)], { empateDesempate: true }),
+    ];
+    const r = resumenCaraACara(h, 'tigres');
+    assert.equal(r.partidos, 3);
+    assert.equal(r.ganaA, 1);
+    assert.equal(r.ganaB, 1);
+    assert.equal(r.empates, 1);
+    assert.equal(r.golesA, 5);
+    assert.equal(r.golesB, 3);
+    assert.deepEqual(resumenCaraACara([], 'x'), { partidos: 0, ganaA: 0, ganaB: 0, empates: 0, golesA: 0, golesB: 0 });
+});
+
+test('zona de liguilla: ventaja dentro y puntos que faltan fuera', () => {
+    const tabla = [['A', 12], ['B', 10], ['C', 9], ['D', 7], ['E', 5], ['F', 7]].map(([nombre, pts]) => ({ nombre, pts, pj: 4 }));
+    assert.deepEqual(zonaDeEquipo(tabla, 4, 'b'), { posicion: 2, dentro: true, ventaja: 5, texto: 'En zona de liguilla · 5 pts sobre el 5º' });
+    assert.equal(zonaDeEquipo(tabla, 4, 'D').texto, 'En zona de liguilla · 2 pts sobre el 5º');
+    assert.deepEqual(zonaDeEquipo(tabla, 4, 'E'), { posicion: 5, dentro: false, faltan: 2, texto: 'A 2 pts de la zona de liguilla' });
+    assert.equal(zonaDeEquipo(tabla, 4, 'F').texto, 'Empatado en puntos con el último lugar de la zona');
+    assert.equal(zonaDeEquipo(tabla, 4, 'Z'), null);
+    assert.equal(zonaDeEquipo(tabla.map(f => ({ ...f, pj: 0 })), 4, 'A'), null);
+    assert.equal(zonaDeEquipo(tabla.slice(0, 4), 4, 'A'), null, 'si todos clasifican no hay zona que pelear');
+});
+
+test('resumen de la semana: más goles, goleada y figura', () => {
+    const ps = [
+        { key: 'a', finalizado: true, m: [5, 4], g: [{ nombre: 'Ana', jugadorId: 'j1', goles: 3, equipo: 'X' }] },
+        { key: 'b', finalizado: true, m: [6, 0], g: [{ nombre: 'Ana', jugadorId: 'j1', goles: 1, equipo: 'X' }, { nombre: 'Beto', goles: 2, equipo: 'Y' }] },
+        { key: 'c', finalizado: false, m: null, g: [] },
+    ];
+    const r = resumenDeSemana(ps, p => p.m, p => p.g);
+    assert.equal(r.jugados, 2);
+    assert.equal(r.goles, 15);
+    assert.equal(r.promedio, 7.5);
+    assert.equal(r.masGoles.p.key, 'a');
+    assert.equal(r.goleada.p.key, 'b');
+    assert.equal(r.goleada.diferencia, 6);
+    assert.equal(r.figura.nombre, 'Ana');
+    assert.equal(r.figura.goles, 4);
+    assert.equal(resumenDeSemana([ps[2]], p => p.m, p => p.g), null);
+    // La goleada no repite el partido con más goles
+    assert.equal(resumenDeSemana([ps[1]], p => p.m, p => p.g).goleada, null);
+});
+
+test('serie de goles del jugador: del más viejo al más reciente', () => {
+    const ps = [{ goles: 0, rival: 'C' }, { goles: 3, rival: 'B', mvp: true }, { goles: 1, rival: 'A' }];
+    const s = serieDeGoles(ps);
+    assert.deepEqual(s.barras.map(b => b.rival), ['A', 'B', 'C']);
+    assert.deepEqual(s.barras.map(b => b.alto), [33, 100, 0]);
+    assert.equal(s.conGol, 2);
+    assert.equal(s.mejor.rival, 'B');
+    assert.equal(serieDeGoles([]).mejor, null);
+});
+
+test('puntaje de la quiniela: total, porcentaje, mejor semana y racha', () => {
+    const hist = [
+        { semana: 'W50', aciertos: 4, calificados: 8 },
+        { semana: 'W49', aciertos: 1, calificados: 6 },
+        { semana: 'W48', aciertos: 5, calificados: 6 },
+        { semana: 'W47', aciertos: 0, calificados: 0 },
+    ];
+    const r = puntajeQuiniela(hist, { aciertos: 2, calificados: 3 });
+    assert.equal(r.semanas, 4);
+    assert.equal(r.aciertos, 12);
+    assert.equal(r.calificados, 23);
+    assert.equal(r.porcentaje, 52);
+    assert.equal(r.mejor.semana, 'W48');
+    assert.equal(r.racha, 2, 'esta semana y la W50; la W49 la corta');
+    assert.equal(puntajeQuiniela([], null), null);
+});
+
+test('avisos de Mi equipo: empezó, gol a favor, gol en contra y terminó', () => {
+    const v = (lg, vg, status = 'live') => fotoVivo({ partidoKey: 'Lunes-19:00', status, local: { nombre: 'Tigres', goles: lg }, visitor: { nombre: 'Pumas', goles: vg } });
+    assert.deepEqual(avisosDeVivo(null, v(0, 0), 'Tigres').map(a => a.tipo), ['inicio']);
+    assert.deepEqual(avisosDeVivo(v(0, 0), v(1, 0), 'tigres').map(a => a.tipo), ['gol']);
+    assert.equal(avisosDeVivo(v(0, 0), v(1, 0), 'Tigres')[0].texto, '¡Gol de Tigres! Tigres 1–0 Pumas');
+    assert.deepEqual(avisosDeVivo(v(1, 0), v(1, 1), 'Tigres').map(a => a.tipo), ['golContra']);
+    assert.deepEqual(avisosDeVivo(v(1, 0), v(1, 1), 'Pumas').map(a => a.tipo), ['gol']);
+    assert.deepEqual(avisosDeVivo(v(2, 1), v(2, 1, 'finished'), 'Tigres').map(a => a.tipo), ['final']);
+    assert.deepEqual(avisosDeVivo(v(2, 1), null, 'Tigres').map(a => a.tipo), ['final']);
+    assert.deepEqual(avisosDeVivo(v(0, 0), v(1, 0), 'Rayados'), [], 'otro equipo no avisa');
+    assert.deepEqual(avisosDeVivo(v(1, 0), v(1, 0), 'Tigres'), []);
 });

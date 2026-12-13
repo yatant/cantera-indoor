@@ -28,8 +28,9 @@ import {
     VOTO_HORAS, CLAVE_VOTANTE, CLAVE_MIS_VOTOS, FORMATO_VOTANTE, rutaVotos, nuevoVotante, candidatosDe,
     votacionAbierta, minutosRestantes, contarVotos,
 } from './public-index/votos-mvp.js';
+import { resumenCaraACara, zonaDeEquipo, resumenDeSemana, serieDeGoles, puntajeQuiniela, fotoVivo, avisosDeVivo } from './public-index/aficion.js';
 
-const { createApp, reactive, computed, watch, watchEffect, onMounted, onUnmounted, nextTick, ref: refVue, toRefs } = Vue;
+const { createApp, reactive, computed, watch, watchEffect, onMounted, onUnmounted, nextTick, ref: refVue, toRefs, markRaw } = Vue;
 
 /** Secciones de la web (la URL las lleva en ?s=…). */
 // 'renta' está oculta por ahora (aún no se decide si se implementa); /?s=renta abre Partidos.
@@ -283,8 +284,14 @@ createApp({
                 marcarFrescura(snap);
                 // Solo cambió de dónde vienen (copia local → servidor): no hay que recalcular tablas
                 if (!state.cargandoTorneos && !snap.docChanges().length) return;
+                // Los torneos son grandes (todos sus partidos): van sin proxies de Vue (markRaw) y los que no
+                // cambiaron conservan su objeto, así sus tablas no se recalculan (ver statsPorTorneo).
+                const cambiados = new Set(snap.docChanges().map(c => c.doc.id));
                 const t = {};
-                snap.forEach(d => { t[d.id] = { id: d.id, ...d.data() }; });
+                snap.forEach(d => {
+                    const antes = state.torneos[d.id];
+                    t[d.id] = antes && !cambiados.has(d.id) ? antes : markRaw({ id: d.id, ...d.data() });
+                });
                 // Un enlace a un torneo abre la cancha de ese torneo
                 if (state.cargandoTorneos && t[state.torneoSel]) state.cancha = canchaDeTorneo(t[state.torneoSel]);
                 state.torneos = t;
@@ -296,7 +303,7 @@ createApp({
             escuchas.escuchar('jugadores', () => onSnapshot(doc(db, "resumen", "jugadores"), { includeMetadataChanges: true }, contando('jugadores', snap => {
                 const j = {};
                 Object.entries(snap.data()?.jugadores || {}).forEach(([id, datos]) => {
-                    if (datos?.nombre) j[id] = { id, ...datos };
+                    if (datos?.nombre) j[id] = markRaw({ id, ...datos });
                 });
                 state.jugadores = j;
                 state.cargandoJugadores = false;
@@ -428,9 +435,15 @@ createApp({
         const colores = computed(() => coloresDeTorneos(Object.keys(state.torneos)));
         const colorTorneo = (id) => colores.value[id] || '#737373';
 
+        // Tabla de cada torneo, guardada por objeto: solo se recalcula el torneo que cambió
+        const statsCache = new WeakMap();
+        const statsDe = (t) => {
+            if (!statsCache.has(t)) statsCache.set(t, procesarEstadisticas(t.games || [], t.equipos || []));
+            return statsCache.get(t);
+        };
         const statsPorTorneo = computed(() => {
             const r = {};
-            Object.values(state.torneos).forEach(t => { r[t.id] = procesarEstadisticas(t.games || [], t.equipos || []); });
+            Object.values(state.torneos).forEach(t => { r[t.id] = statsDe(t); });
             return r;
         });
 
@@ -546,6 +559,12 @@ createApp({
             return { torneo: t, tabla: st.tabla.slice(0, 5), total: st.tabla.length, zona: lugaresLiguilla(t), goleador: st.topGoleadores[0] || null };
         });
 
+        /** Lo mejor de la semana (portada): sale de los partidos con resultado que ya están cargados. */
+        const resumenSemana = computed(() => portadaVisible.value && !state.cargandoJornada
+            ? resumenDeSemana(partidos.value, marcador, (p) => ['local', 'visitor'].flatMap(lado =>
+                jugadoresDelPartido(p, lado).map(j => ({ ...j, equipo: lado === 'local' ? p.local : p.visitor }))))
+            : null);
+
         const ganadorPartido = (p) => p.resultado ? ganadorDe(p.resultado) : null;
         const esHoy = (dia) => esEstaSemana.value && dia === diaDeHoy() && new Date().getDay() !== 0;
         // Lista del día partida por estado (En vivo · Por jugar · Finalizados); con búsqueda va en una sola lista
@@ -651,6 +670,14 @@ createApp({
                 })
                 .sort((x, y) => new Date(y.timestamp || 0) - new Date(x.timestamp || 0))
                 .slice(0, 8);
+
+        /** Cara a cara del partido abierto: se calcula una vez (no en cada repintado). */
+        const caraACara = computed(() => {
+            const p = partidoAbierto.value;
+            if (!p) return null;
+            const lista = historialEntre(p.local, p.visitor);
+            return { lista, ...resumenCaraACara(lista, p.local) };
+        });
 
         const posicionEnTabla = (torneoId, equipo) => {
             const tabla = statsPorTorneo.value[torneoId]?.tabla || [];
@@ -795,21 +822,21 @@ createApp({
             if (pedidos.has('salon')) return;
             pedidos.add('salon');
             leerResumen(doc(db, 'resumen', 'salon'), 'salon', 'salon')
-                .then(snap => { state.salonResumen = snap.exists() ? snap.data() : { torneos: {} }; })
+                .then(snap => { state.salonResumen = markRaw(snap.exists() ? snap.data() : { torneos: {} }); })
                 .catch(e => { console.error(e); pedidos.delete('salon'); state.salonResumen = { torneos: {} }; });
         }
         function pedirHistorial(id) {
             if (!id || pedidos.has('h:' + id)) return;
             pedidos.add('h:' + id);
             leerResumen(doc(db, 'historial_jugadores', id), 'h:' + id, 'historial')
-                .then(snap => { state.historiales[id] = snap.exists() ? snap.data() : { torneos: {} }; })
+                .then(snap => { state.historiales[id] = markRaw(snap.exists() ? snap.data() : { torneos: {} }); })
                 .catch(e => { console.error(e); pedidos.delete('h:' + id); state.historiales[id] = { torneos: {} }; });
         }
         function pedirTorneo(id) {
             if (!id || state.torneos[id] || pedidos.has('t:' + id)) return;
             pedidos.add('t:' + id);
             leerResumen(doc(db, 'torneos', id), 't:' + id, 'historial')
-                .then(snap => { if (snap.exists()) state.torneosSueltos[id] = { id, ...snap.data() }; })
+                .then(snap => { if (snap.exists()) state.torneosSueltos[id] = markRaw({ id, ...snap.data() }); })
                 .catch(e => { console.error(e); pedidos.delete('t:' + id); })
                 .finally(() => { state.sueltosListos[id] = true; });
         }
@@ -835,6 +862,9 @@ createApp({
             if (!j) return { porTorneo: [], partidos: [] };
             return historialDesdeResumen(state.historiales[j.id], activos.value, historialJugador(j.id, activos.value));
         });
+
+        /** Goles en sus últimos 10 partidos (minigráfica de la ficha). */
+        const serieJugador = computed(() => jugadorAbierto.value ? serieDeGoles(historialAbierto.value.partidos) : null);
 
         /** "lun 2 nov 2025" (con año solo si no es este año). */
         const fechaLarga = (ts) => {
@@ -927,6 +957,7 @@ createApp({
 
             const campeon = t.configLiguilla?.campeon;
             return {
+                zona: t.status === 'activo' ? zonaDeEquipo(tabla, lugaresLiguilla(t), eq.nombre) : null,
                 torneoId: t.id, torneo: t.nombre, equipo: eq.nombre, cancha: canchaDe(cancha),
                 otraCancha: cancha !== state.cancha,
                 posicion: i < 0 ? null : i + 1, total: tabla.length, fila,
@@ -987,6 +1018,11 @@ createApp({
             return partidos.value
                 .filter(p => p.torneoId === e.torneoId && [normalizar(p.local), normalizar(p.visitor)].includes(normalizar(e.equipo)))
                 .sort((a, b) => DIAS.indexOf(a.dia) - DIAS.indexOf(b.dia) || a.hora.localeCompare(b.hora));
+        });
+        /** Qué tan cerca está de la zona de liguilla (solo en temporada regular). */
+        const zonaEquipo = computed(() => {
+            const e = equipoAbierto.value, t = e && state.torneos[e.torneoId];
+            return t?.status === 'activo' ? zonaDeEquipo(statsDe(t).tabla, lugaresLiguilla(t), e.equipo) : null;
         });
         /** Plantilla con los goles de cada quien en el torneo y su ficha. */
         const plantillaEquipo = computed(() => {
@@ -1145,6 +1181,7 @@ createApp({
                 return { ...h, rango, canchaInfo: canchaDe(h.cancha) };
             })
             : []);
+        const puntajeQ = computed(() => state.detalle?.tipo === 'quiniela' ? puntajeQuiniela(historialQ.value, quiniela.value) : null);
         const abrirQuiniela = () => { if (!esEstaSemana.value) irAEstaSemana(); state.detalle = { tipo: 'quiniela' }; };
         async function compartirQuiniela() {
             const url = location.origin + '/?quiniela' + (state.cancha !== RAPIDO ? '&c=' + state.cancha : '');
@@ -1219,6 +1256,39 @@ createApp({
             .slice(0, 2));
         const minutosVoto = (p) => minutosRestantes(p.resultado, state.ahora);
 
+        // ---------- Avisos de Mi equipo (con la página abierta, del marcador en vivo que ya se escucha) ----------
+
+        const avisoEquipo = refVue(null);   // { tipo, texto } del último aviso (banner arriba)
+        let temporizadorAvisoEquipo = null;
+        // Solo cambios mientras la página está abierta: al cargar o al cambiar de cancha no se avisa nada
+        watch(() => ({ foto: fotoVivo(state.vivo), listo: !state.cargandoVivo, cancha: state.cancha }), (n, o) => {
+            const equipo = state.miEquipo?.equipo;
+            if (!equipo || !n.listo || !o?.listo || n.cancha !== o.cancha) return;
+            const avisos = avisosDeVivo(o.foto, n.foto, equipo);
+            if (!avisos.length) return;
+            const a = avisos[avisos.length - 1];
+            avisoEquipo.value = a;
+            anuncioVivo.value = a.texto;
+            if (a.tipo === 'gol' && !sinMovimiento()) navigator.vibrate?.([120, 60, 120]);
+            clearTimeout(temporizadorAvisoEquipo);
+            temporizadorAvisoEquipo = setTimeout(() => { avisoEquipo.value = null; }, 7000);
+        });
+        const cerrarAvisoEquipo = () => { clearTimeout(temporizadorAvisoEquipo); avisoEquipo.value = null; };
+
+        /** .ics de un solo partido programado (hoja del partido): sale de la jornada cargada, sin lecturas. */
+        function calendarioDePartido(p) {
+            const f = fechas.value[p.dia];
+            const [h, m] = (p.hora || '').split(':').map(Number);
+            if (!f || !Number.isFinite(h)) return;
+            const inicio = new Date(f.getFullYear(), f.getMonth(), f.getDate(), h, m || 0);
+            const ics = icsPartidos({ partidos: [{ key: p.key, semana: semana.value, inicio, local: p.local, visitor: p.visitor, torneo: p.torneo }], equipo: p.local, cancha: canchaActual.value, ahora: new Date() });
+            const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
+            const a = Object.assign(document.createElement('a'), { href: url, download: nombreArchivoIcs(`${p.local} vs ${p.visitor}`) });
+            document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            avisar('Abre el archivo para agregar el partido a tu calendario');
+        }
+
         // ---------- Salón de la fama (?s=salon) ----------
 
         // 1 lectura (resumen/salon) más los torneos activos que ya están cargados, haya 10 o 1,000 torneos
@@ -1248,7 +1318,7 @@ createApp({
         /** Solo se muestra la hoja cuando su contenido ya cargó (un enlace puede llegar antes que los datos). */
         const detalleVisible = computed(() => !!(partidoAbierto.value || jugadorAbierto.value || equipoAbierto.value || comparacion.value
             || (state.detalle?.tipo === 'vivo' && vivoActivo.value) || ['miEquipo', 'buscar', 'quiniela'].includes(state.detalle?.tipo)));
-        watch(detalleVisible, (v) => { document.body.style.overflow = v ? 'hidden' : ''; });
+        watch(detalleVisible, (v) => { document.body.style.overflow = v ? 'hidden' : ''; document.body.classList.toggle('con-hoja', v); });
 
         function leerURL() {
             const q = new URLSearchParams(location.search);
@@ -1478,6 +1548,7 @@ createApp({
             resultadosBusqueda, abrirBuscador, MIN_LETRAS, sugerenciasBuscador, resaltar, recordarBusqueda, borrarRecientes,
             SIGNOS, partidosQuiniela, quiniela, pendientesQuiniela, pronosticar, abrirQuiniela, compartirQuiniela, historialQ,
             votacion, votarMvp, votacionesPendientes, minutosVoto, VOTO_HORAS,
+            caraACara, zonaEquipo, resumenSemana, serieJugador, puntajeQ, avisoEquipo, cerrarAvisoEquipo, calendarioDePartido,
             salon, temporadas, campeonesVisibles, fasesActual, abrirResultadoDe: (r) => abrirResultado({ timestamp: r.timestamp }, r.torneoId),
         };
     }

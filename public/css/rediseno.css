@@ -521,3 +521,100 @@ main:has(> .hero.ancha) .canchas { height: var(--alto-canchas); box-sizing: bord
 .qn-sem-lista .fa-circle-check { color: var(--win); }
 .qn-sem-lista .fa-circle-xmark { color: var(--red-card); }
 .qn-sem-nota { margin: 0; padding: 0 14px 12px; font-size: 11.5px; color: var(--text-3); }
+
+/* =========================================================
+   Afición: zona de liguilla, lo mejor de la semana, cara a cara,
+   goles por partido, puntaje de la quiniela y avisos de Mi equipo
+   ========================================================= */
+
+/* ---------- Zona de liguilla (Mi equipo y página del equipo) ---------- */
+.zona-nota { display: flex; align-items: center; gap: 8px; padding: 9px 14px; font-size: 13px; font-weight: 600; border-top: 1px solid var(--border); }
+.zona-nota.dentro { color: var(--win, #16a34a); background: color-mix(in srgb, var(--win, #16a34a) 8%, transparent); }
+.zona-nota.fuera { color: var(--text-2); background: color-mix(in srgb, var(--gold) 9%, transparent); }
+.zona-nota.fuera i { color: var(--gold); }
+.sheet-body > .zona-nota { border: 1px solid var(--border); border-radius: var(--rd-radio-sm); }
+
+/* ---------- Lo mejor de la semana (portada) ---------- */
+.semana-top { margin-top: 22px; }
+.semana-top .sec-titulo { justify-content: space-between; flex-wrap: wrap; }
+.semana-prom { font-size: 13px; }
+.st-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 10px; }
+.st-card { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 14px 16px 14px 62px; text-align: left; border-radius: var(--rd-radio); background: var(--surface); border: 1px solid var(--border); box-shadow: var(--rd-sombra); color: var(--text); font: inherit; }
+.st-card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--tc, var(--primary)); }
+button.st-card { cursor: pointer; transition: transform .15s, box-shadow .2s; }
+button.st-card:hover { transform: translateY(-2px); box-shadow: var(--rd-sombra-alta); }
+.st-card small { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-2); }
+.st-card b { font-size: 17px; min-width: 0; }
+.st-card .faint { font-size: 12.5px; min-width: 0; }
+.st-ico { position: absolute; left: 14px; top: 50%; translate: 0 -50%; width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; color: #fff; background: var(--tc, var(--primary)); font-size: 15px; }
+.st-figura { --tc: var(--gold); }
+
+/* ---------- Cara a cara (hoja del partido) ---------- */
+.cara-a-cara { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 6px 10px; padding: 14px 16px; border-radius: var(--rd-radio); background: var(--surface); border: 1px solid var(--border); box-shadow: var(--rd-sombra); }
+.cac-lado, .cac-centro { display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center; }
+.cac-lado b, .cac-centro b { font-family: var(--display); font-style: italic; font-weight: 900; font-size: 34px; line-height: 1; }
+.cac-lado span, .cac-centro span { font-size: 12px; color: var(--text-2); max-width: 100%; }
+.cac-centro b { color: var(--text-2); font-size: 26px; }
+.cac-barra { grid-column: 1 / -1; display: flex; gap: 3px; height: 8px; margin-top: 6px; }
+.cac-barra i { flex-basis: 0; min-width: 0; border-radius: 4px; }
+.cac-barra .a { background: var(--tc, var(--primary)); }
+.cac-barra .e { background: var(--border); }
+.cac-barra .b { background: color-mix(in srgb, var(--text) 55%, transparent); }
+.cac-goles { grid-column: 1 / -1; text-align: center; font-size: 12.5px; }
+
+/* ---------- Goles en sus últimos partidos (ficha del jugador) ---------- */
+.serie-goles { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.sg-head { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
+.sg-head .faint { font-size: 12.5px; }
+.sg-barras { display: flex; align-items: flex-end; gap: 5px; height: 84px; }
+.sg-barra { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 3px; min-width: 0; }
+.sg-barra i { display: block; width: 100%; max-width: 26px; border-radius: 6px 6px 3px 3px; background: var(--acento, var(--primary)); transform-origin: bottom; animation: sg-crece .5s var(--suave, ease) both; }
+.sg-barra.cero i { background: var(--border); }
+.sg-barra.mvp i { background: linear-gradient(180deg, var(--gold), var(--acento, var(--primary))); }
+.sg-num { font-size: 11px; font-weight: 800; color: var(--text-2); min-height: 14px; }
+.sg-mejor { font-size: 12.5px; }
+.sg-mejor i { color: var(--gold); }
+@keyframes sg-crece { from { transform: scaleY(0); } }
+
+/* ---------- Puntaje de la quiniela ---------- */
+.qn-puntaje { display: flex; align-items: center; gap: 16px; padding: 14px 16px; border-radius: var(--rd-radio); background: var(--surface); border: 1px solid var(--border); box-shadow: var(--rd-sombra); }
+.qp-anillo { flex: none; width: 96px; height: 96px; border-radius: 50%; display: grid; place-content: center; text-align: center; background: radial-gradient(closest-side, var(--surface) 78%, transparent 80% 100%), conic-gradient(var(--primary) calc(var(--pct) * 1%), var(--border) 0); }
+.qp-anillo b { font-family: var(--display); font-style: italic; font-weight: 900; font-size: 26px; line-height: 1; }
+.qp-anillo span { font-size: 10.5px; color: var(--text-2); }
+.qp-datos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; min-width: 0; }
+.qp-datos div { display: flex; flex-direction: column; min-width: 0; }
+.qp-datos b { font-family: var(--display); font-weight: 800; font-size: 19px; }
+.qp-datos b i { color: #f97316; font-size: 15px; }
+.qp-datos span { font-size: 11.5px; color: var(--text-2); line-height: 1.25; }
+@media (max-width: 400px) { .qn-puntaje { flex-direction: column; align-items: stretch; } .qp-anillo { margin: 0 auto; } }
+
+/* ---------- Aviso de Mi equipo (gol, empezó, terminó) ---------- */
+.aviso-equipo { position: fixed; z-index: 85; left: 50%; top: calc(74px + env(safe-area-inset-top)); translate: -50% 0; width: min(440px, calc(100% - 24px)); display: flex; align-items: center; border-radius: 16px; color: #fff; background: linear-gradient(135deg, #1f1f1f, #0a0a0a); border-left: 5px solid var(--mi-c, var(--primary)); box-shadow: 0 18px 40px rgba(0, 0, 0, .3); }
+.aviso-equipo.es-gol { background: linear-gradient(135deg, color-mix(in srgb, var(--mi-c, var(--primary)) 70%, #000), #0a0a0a); }
+.ae-abrir { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 12px 6px 12px 14px; color: inherit; background: none; border: 0; text-align: left; font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; }
+.ae-cerrar { flex: none; width: 44px; height: 44px; color: rgba(255, 255, 255, .7); background: none; border: 0; cursor: pointer; }
+.aviso-eq-enter-active, .aviso-eq-leave-active { transition: translate .35s cubic-bezier(.2, .8, .2, 1), opacity .25s; }
+.aviso-eq-enter-from, .aviso-eq-leave-to { translate: -50% -24px; opacity: 0; }
+
+/* =========================================================
+   Fluidez: menos trabajo para el teléfono al desplazarse
+   ========================================================= */
+
+/* Lo que está fuera de la pantalla no se pinta hasta acercarse (patrocinadores, pie, listas largas) */
+.patrocinadores, .pie-legal, .qn-historial, .semana-top, .leaders { content-visibility: auto; contain-intrinsic-size: auto 480px; }
+
+/* En teléfonos el desenfoque de la barra superior se recalcula en cada cuadro al desplazarse:
+   se cambia por un fondo casi sólido del mismo color */
+@media (hover: none) and (max-width: 720px) {
+  .topbar { backdrop-filter: none; -webkit-backdrop-filter: none; background: color-mix(in srgb, var(--bg) 96%, transparent); }
+  .scrim { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(0, 0, 0, .6); }
+}
+
+/* Con la pestaña o la hoja de detalle encima, las animaciones de fondo se detienen */
+.con-hoja .hero-cancha, .con-hoja .salon-rayos, .con-hoja .logos.carrusel .logos-pista,
+.con-hoja .campeon-card, .con-hoja .live-banner, .con-hoja .match.is-live { animation-play-state: paused; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sg-barra i { animation: none; }
+  .aviso-eq-enter-active, .aviso-eq-leave-active { transition: none; }
+}
