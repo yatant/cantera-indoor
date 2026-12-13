@@ -13,7 +13,7 @@ import { partidosDelEquipo, icsPartidos, nombreArchivoIcs } from './public-index
 import { metaDeVista, aplicarMeta } from './public-index/seo.js';
 import { resultadosOrdenados, paginar, buscarResultado, partidoDeResultado, claveResultado } from './public-index/resultados-torneo.js';
 import { procesarEstadisticas, buscarResultadoPartido, cuadroLiguilla, golesDe, ganadorDe, historialJugador, mvpPorJugador } from './public-index/stats-engine.js';
-import { colorEquipo, proximoPartido, partesCuenta, movimientoTabla, lugaresLiguilla, puntosRadar, podio } from './public-index/portada.js';
+import { colorEquipo, proximoPartido, partesCuenta, movimientoTabla, lugaresLiguilla, puntosRadar, podio, torneoDePortada, cifrasSemana } from './public-index/portada.js';
 import { horariosRenta, mensajeRenta, horarioSemanal } from './public-index/renta.js';
 import { RUTA_CONTACTO, contactoDe, contactoVencido, enlaceWhatsApp, telefonoBonito } from './public-index/contacto.js';
 import { ESQUEMA } from './admin/comun/horarios.js';
@@ -530,6 +530,16 @@ createApp({
                 ? [golesDe(g.local), golesDe(g.visitor)]
                 : [golesDe(g.visitor), golesDe(g.local)];
         };
+
+        // ---------- Portada: cifras, tabla corta y goleador (de los torneos ya cargados, sin lecturas nuevas) ----------
+        const portadaVisible = computed(() => state.seccion === 'partidos' && esEstaSemana.value && !state.busqueda);
+        const cifras = computed(() => cifrasSemana(partidos.value, marcador));
+        const resumenPortada = computed(() => {
+            const t = torneoDePortada(torneosVisibles.value, state.miEquipo?.torneoId);
+            if (!t) return null;
+            const st = statsPorTorneo.value[t.id] || { tabla: [], topGoleadores: [] };
+            return { torneo: t, tabla: st.tabla.slice(0, 5), total: st.tabla.length, zona: lugaresLiguilla(t), goleador: st.topGoleadores[0] || null };
+        });
 
         const ganadorPartido = (p) => p.resultado ? ganadorDe(p.resultado) : null;
         const esHoy = (dia) => esEstaSemana.value && dia === diaDeHoy() && new Date().getDay() !== 0;
@@ -1381,7 +1391,7 @@ createApp({
             cartaAbierta, ejesRadar, anillosRadar, colorMiEquipo, rentaSemana, linkRenta, horario, diaHoyNombre,
             whatsapp, MENSAJE_WHATSAPP, telefonoBonito,
             colorTorneo, torneosVisibles, statsPorTorneo,
-            vivoActivo, esEnVivo,
+            vivoActivo, esEnVivo, portadaVisible, cifras, resumenPortada,
             partidosDelDia, cuentaPorDia, estadoPartido, marcador, ganadorPartido, esHoy, fechaCorta, mesDe,
             partidoAbierto, abrirPartido, abrirJugador, abrirVivo, cerrarDetalle,
             jugadoresDelPartido, anotadores, plantilla, historialEntre, posicionEnTabla,
