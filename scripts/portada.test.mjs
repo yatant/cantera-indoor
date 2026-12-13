@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    colorEquipo, PALETA_EQUIPOS, fechaDePartido, proximoPartido, partesCuenta, movimientoTabla, lugaresLiguilla, puntosRadar, podio,
+    colorEquipo, PALETA_EQUIPOS, fechaDePartido, proximoPartido, partesCuenta, movimientoTabla, lugaresLiguilla, puntosRadar, podio, torneoDePortada, cifrasSemana,
     agruparPorEstado, franjaPortada, enlaceCompartirWhatsApp, textoCompartirPartido, textoCompartirJugador,
     fasesTorneo, temporadasSalon, campeonesDeTemporada,
 } from '../public/js/public-index/portada.js';
@@ -152,4 +152,18 @@ test('temporadas del salón por año y filtro de campeones', () => {
     assert.deepEqual(campeonesDeTemporada(c, 2026).map(x => x.campeon), ['B', 'D']);
     assert.equal(campeonesDeTemporada(c, null).length, 4);
     assert.deepEqual(temporadasSalon([]), []);
+});
+
+test('torneo que resume la portada: el de mi equipo, luego temporada regular, luego liguilla', () => {
+    const l = [{ id: 'a', status: 'liguilla' }, { id: 'b', status: 'activo' }, { id: 'c', status: 'activo' }];
+    assert.equal(torneoDePortada(l, 'c').id, 'c');
+    assert.equal(torneoDePortada(l, 'otro').id, 'b');
+    assert.equal(torneoDePortada([l[0]], null).id, 'a');
+    assert.equal(torneoDePortada([], 'a'), null);
+});
+
+test('cifras de la semana: partidos, jugados y goles', () => {
+    const ps = [{ finalizado: true, m: [3, 2] }, { finalizado: false, m: [1, 0] }, { finalizado: false, m: null }];
+    assert.deepEqual(cifrasSemana(ps, p => p.m), { partidos: 3, jugados: 1, goles: 6 });
+    assert.deepEqual(cifrasSemana([], () => null), { partidos: 0, jugados: 0, goles: 0 });
 });

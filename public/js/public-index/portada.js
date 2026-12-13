@@ -94,6 +94,27 @@ export function podio(goleadores) {
     return { top, resto: l.slice(3) };
 }
 
+/**
+ * Torneo que resume la portada (tabla corta y goleador): el de Mi equipo si juega en esta cancha;
+ * si no, el primero en temporada regular y, al final, el primero en liguilla.
+ * Sale de los torneos que ya están cargados: no lee nada nuevo.
+ */
+export function torneoDePortada(torneos, miTorneoId) {
+    const l = torneos || [];
+    return l.find(t => t.id === miTorneoId) || l.find(t => t.status === 'activo') || l[0] || null;
+}
+
+/** Cifras de la semana para la portada: partidos programados, ya jugados y goles de los que tienen marcador. */
+export function cifrasSemana(partidos, marcadorDe) {
+    let jugados = 0, goles = 0;
+    (partidos || []).forEach(p => {
+        const m = marcadorDe(p);
+        if (p.finalizado) jugados++;
+        if (m) goles += (Number(m[0]) || 0) + (Number(m[1]) || 0);
+    });
+    return { partidos: (partidos || []).length, jugados, goles };
+}
+
 /** Índice del día de hoy dentro de DIAS (domingo cuenta como -1: ya no queda nada de la semana pasada). */
 export const indiceHoy = (ahora) => new Date(ahora).getDay() - 1;
 export { DIAS };
