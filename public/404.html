@@ -10,21 +10,39 @@
   <link rel="preload" href="/fonts/saira.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/saira-italica.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/fuentes.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
   <link rel="stylesheet" href="/css/cantera.css">
+  <link rel="stylesheet" href="/css/sitio.css">
   <link rel="stylesheet" href="/css/404.css">
   <script src="/js/tema.js"></script>
 </head>
 <body>
-<main class="no-encontrada">
-  <img src="/icons/logo.svg" alt="La Cantera Indoor" width="96" height="96">
-  <h1>Fuera de lugar</h1>
-  <p>Esta página no existe o cambió de dirección.</p>
-  <nav aria-label="Ir a">
-    <a class="boton" href="/">Ver los partidos</a>
-    <a href="/?s=torneos">Torneos</a>
-    <a href="/?s=jugadores">Jugadores</a>
-    <a href="/juego">Copa Cantera</a>
-  </nav>
+<header class="topbar">
+  <div class="wrap">
+    <a class="brand" href="/">
+      <img class="brand-mark" src="/icons/logo.svg" alt="La Cantera Indoor" width="44" height="44">
+      <span class="brand-name">Cantera <span>Indoor</span></span>
+    </a>
+  </div>
+</header>
+
+<main class="wrap no-encontrada">
+  <div class="card">
+    <img src="/icons/logo.svg" alt="" width="88" height="88">
+    <h1>Fuera de lugar</h1>
+    <p>Esta página no existe o cambió de dirección.</p>
+    <a class="boton" href="/"><i class="fa-solid fa-calendar-days"></i> Ver los partidos</a>
+    <nav class="accesos-404" aria-label="Ir a">
+      <a class="boton sec" href="/?s=torneos"><i class="fa-solid fa-trophy"></i> Torneos</a>
+      <a class="boton sec" href="/?s=jugadores"><i class="fa-solid fa-users"></i> Jugadores</a>
+      <a class="boton sec" href="/?s=salon"><i class="fa-solid fa-medal"></i> Salón de la fama</a>
+      <a class="boton sec" href="/juego"><i class="fa-solid fa-gamepad"></i> Copa Cantera</a>
+    </nav>
+  </div>
 </main>
+
+<footer class="footer wrap">
+  <div class="pie-legal">Cantera Indoor · Abedul no. 1, Hidalgo del Parral, Chih. · <a href="/privacidad">Aviso de privacidad</a></div>
+</footer>
 </body>
 </html>

@@ -1,3 +1,6 @@
+/* El panel conserva sus medidas de siempre; la web pública usa las de cantera.css. */
+body { --radius: 18px; --radius-sm: 12px; --shadow-lg: 0 12px 40px rgba(0, 0, 0, .18); }
+
 .wrap { max-width: 1180px; margin: 0 auto; padding: 0 16px; }
 main.wrap { padding-bottom: 110px; }
 

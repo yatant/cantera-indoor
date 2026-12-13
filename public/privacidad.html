@@ -29,26 +29,30 @@
   <link rel="stylesheet" href="/css/fuentes.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
   <link rel="stylesheet" href="/css/cantera.css">
+  <link rel="stylesheet" href="/css/sitio.css">
   <link rel="stylesheet" href="/css/privacidad.css">
+  <script src="/js/tema.js"></script>
 </head>
 <body>
 
 <header class="topbar">
   <div class="wrap">
     <a class="brand" href="/">
-      <img src="/icons/logo.svg" alt="">
+      <img class="brand-mark" src="/icons/logo.svg" alt="La Cantera Indoor" width="44" height="44">
       <span class="brand-name">Cantera <span>Indoor</span></span>
     </a>
-    <button class="btn no-print" onclick="document.body.classList.add('solo-hoja'); addEventListener('afterprint', () => document.body.classList.remove('solo-hoja'), { once: true }); window.print();"><i class="fa-solid fa-print"></i> Imprimir hoja<span class="largo"> de inscripción</span></button>
+    <button class="boton sec no-print" onclick="document.body.classList.add('solo-hoja'); addEventListener('afterprint', () => document.body.classList.remove('solo-hoja'), { once: true }); window.print();"><i class="fa-solid fa-print"></i> Imprimir hoja<span class="largo"> de inscripción</span></button>
   </div>
 </header>
 
-<main class="wrap">
+<main class="wrap texto">
   <div class="contenido">
-    <div class="hero">
+    <div class="page-head">
+      <div>
       <h1>Aviso de privacidad</h1>
       <p>En La Cantera Indoor cuidamos los datos de jugadores, alumnos de la escuelita y sus familias. Aquí te explicamos, en palabras sencillas, qué guardamos, para qué y cómo puedes pedir cambios.</p>
       <p class="fecha">Última actualización: 6 de noviembre de 2026</p>
+      </div>
     </div>
 
     <div class="resumen">
@@ -59,8 +63,8 @@
 
     <section class="card sec">
       <h2><span class="n">1</span> Quién es responsable de tus datos</h2>
-      <p><b>La Cantera Indoor</b>, con domicilio en <b>Abedul no. 1, C.P. 33870, Hidalgo del Parral, Chihuahua, México</b> (<a href="https://www.google.com/maps/search/?api=1&query=26.919299,-105.679007" target="_blank" rel="noopener" style="color:var(--primary);font-weight:700">ver en el mapa</a>), es responsable de tus datos personales.</p>
-      <p>Contacto para cualquier tema de privacidad: mensaje en nuestra <a href="https://www.facebook.com/profile.php?id=100057419080349" target="_blank" rel="noopener" style="color:var(--primary);font-weight:700">página de Facebook</a> o en persona en la cancha.</p>
+      <p><b>La Cantera Indoor</b>, con domicilio en <b>Abedul no. 1, C.P. 33870, Hidalgo del Parral, Chihuahua, México</b> (<a href="https://www.google.com/maps/search/?api=1&query=26.919299,-105.679007" target="_blank" rel="noopener" class="enlace">ver en el mapa</a>), es responsable de tus datos personales.</p>
+      <p>Contacto para cualquier tema de privacidad: mensaje en nuestra <a href="https://www.facebook.com/profile.php?id=100057419080349" target="_blank" rel="noopener" class="enlace">página de Facebook</a> o en persona en la cancha.</p>
     </section>
 
     <section class="card sec">
@@ -122,7 +126,7 @@
         <li><b>Cancelación:</b> borrar los datos. Los resultados de partidos ya jugados se conservan con el nombre abreviado.</li>
         <li><b>Oposición:</b> que dejemos de usar un dato, por ejemplo que no aparezca en la web.</li>
       </ul>
-      <p>Escríbenos por <a href="https://www.facebook.com/profile.php?id=100057419080349" target="_blank" rel="noopener" style="color:var(--primary);font-weight:700">Facebook</a> o pídelo en persona en la cancha, con tu nombre y qué necesitas. Te respondemos en un máximo de 20 días hábiles.</p>
+      <p>Escríbenos por <a href="https://www.facebook.com/profile.php?id=100057419080349" target="_blank" rel="noopener" class="enlace">Facebook</a> o pídelo en persona en la cancha, con tu nombre y qué necesitas. Te respondemos en un máximo de 20 días hábiles.</p>
     </section>
 
     <section class="card sec">
@@ -150,7 +154,7 @@
       <div class="campo">Fecha</div>
     </div>
 
-    <p style="font-size:14px;color:var(--text-2);line-height:1.6">Declaro que soy la mamá, el papá o el tutor del menor y que leí el aviso de privacidad de La Cantera Indoor (cantera-indoor.web.app/privacidad). Autorizo:</p>
+    <p class="hoja-texto">Declaro que soy la mamá, el papá o el tutor del menor y que leí el aviso de privacidad de La Cantera Indoor (cantera-indoor.web.app/privacidad). Autorizo:</p>
     <div class="opcion"><span class="caja"></span><span>Que se guarden sus datos para organizar torneos, la escuelita y los cobros.</span></div>
     <div class="opcion"><span class="caja"></span><span>Que su <b>nombre, año de nacimiento, equipo y estadísticas</b> aparezcan en la web y en la pantalla de la cancha.</span></div>
     <div class="opcion"><span class="caja"></span><span>Prefiero que en la web aparezca <b>solo su nombre y primer apellido</b>.</span></div>
@@ -163,6 +167,35 @@
   </section>
 </main>
 
-<div class="footer"><a href="/">Ir a la web</a> · <a href="https://www.facebook.com/profile.php?id=100057419080349" target="_blank" rel="noopener"><i class="fa-brands fa-facebook"></i> Facebook</a></div>
+<footer class="footer wrap">
+  <div class="pie-grid corto">
+    <div class="pie-marca">
+      <img src="/icons/logo.svg" alt="" width="56" height="56" loading="lazy" decoding="async">
+      <div>
+        <b class="brand-name">Cantera <span>Indoor</span></b>
+        <p>Fútbol rápido, minifútbol 6 vs 6 y fútbol 7. Torneos y escuelita.</p>
+        <p class="faint">Abedul no. 1, Hidalgo del Parral, Chih.</p>
+      </div>
+    </div>
+    <div>
+      <h3>En la web</h3>
+      <ul class="pie-enlaces">
+        <li><a href="/">Partidos</a></li>
+        <li><a href="/?s=torneos">Torneos</a></li>
+        <li><a href="/?s=jugadores">Jugadores</a></li>
+        <li><a href="/?s=salon">Salón de la fama</a></li>
+      </ul>
+    </div>
+    <div>
+      <h3>Contacto</h3>
+      <ul class="pie-enlaces">
+        <li><a href="https://www.facebook.com/profile.php?id=100057419080349" target="_blank" rel="noopener"><i class="fa-brands fa-facebook"></i> Facebook</a></li>
+        <li><a href="https://www.google.com/maps/search/?api=1&amp;query=26.919299,-105.679007" target="_blank" rel="noopener"><i class="fa-solid fa-diamond-turn-right"></i> Cómo llegar</a></li>
+        <li><a href="/juego"><i class="fa-solid fa-gamepad"></i> Copa Cantera</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="pie-legal">Cantera Indoor · <a href="/privacidad">Aviso de privacidad</a></div>
+</footer>
 </body>
 </html>
