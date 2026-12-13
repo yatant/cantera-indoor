@@ -495,3 +495,29 @@ main:has(> .hero.ancha) .canchas { height: var(--alto-canchas); box-sizing: bord
 @media (max-width: 400px) { .qn-opciones { grid-template-columns: minmax(0, 1fr) 46px minmax(0, 1fr); gap: 5px; } .qn-op .qn-nombre { font-size: 13.5px; } .qn-op { min-height: 50px; padding-inline: 6px; gap: 6px; } .qn-op .escudo { width: 24px; height: 28px; font-size: 10px; } }
 .qn-E .qn-nombre { white-space: nowrap; display: block; overflow: visible; letter-spacing: 0; font-size: 9px; }
 @media (max-width: 400px) { .qn-opciones { grid-template-columns: minmax(0, 1fr) 52px minmax(0, 1fr); } }
+
+/* ---------- Quiniela: mis semanas anteriores ---------- */
+.qn-historial { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.qn-semana { border-radius: 16px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--rd-sombra); overflow: hidden; }
+.qn-semana summary { list-style: none; display: flex; align-items: center; gap: 12px; padding: 12px 14px; cursor: pointer; }
+.qn-semana summary::-webkit-details-marker { display: none; }
+.qn-sem-txt { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.qn-sem-txt b { font-family: var(--display); font-style: italic; font-weight: 900; text-transform: uppercase; font-size: 16px; }
+.qn-sem-txt small { font-size: 12px; color: var(--text-3); font-weight: 600; }
+.qn-barra { display: block; height: 5px; margin-top: 4px; border-radius: 999px; background: var(--surface-2); overflow: hidden; max-width: 180px; }
+.qn-barra span { display: block; height: 100%; border-radius: inherit; background: var(--win); }
+.qn-sem-cifra { flex: none; text-align: center; font-weight: 800; color: var(--text-3); font-size: 14px; line-height: 1; }
+.qn-sem-cifra b { font-family: var(--display); font-size: 26px; color: var(--text); }
+.qn-sem-cifra small { display: block; margin-top: 3px; font-size: 9.5px; letter-spacing: .06em; text-transform: uppercase; }
+.qn-flecha { color: var(--text-3); font-size: 12px; transition: transform .2s; }
+.qn-semana[open] .qn-flecha { transform: rotate(180deg); }
+.qn-sem-lista { list-style: none; margin: 0; padding: 0 14px 6px; border-top: 1px solid var(--border); }
+.qn-sem-lista li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 13.5px; }
+.qn-sem-lista li:last-child { border-bottom: 0; }
+.qn-sem-hora { width: 66px; flex: none; font-size: 12px; font-weight: 700; color: var(--text-3); }
+.qn-sem-lista .elegido { font-weight: 800; text-decoration: underline 2px var(--primary); text-underline-offset: 3px; }
+.qn-sem-lista .elegido-e { flex: none; font-style: normal; font-size: 11px; font-weight: 800; padding: 1px 6px; border-radius: 6px; background: color-mix(in srgb, var(--primary) 14%, transparent); }
+.qn-sem-marcador { margin: 0 6px; font-family: var(--display); }
+.qn-sem-lista .fa-circle-check { color: var(--win); }
+.qn-sem-lista .fa-circle-xmark { color: var(--red-card); }
+.qn-sem-nota { margin: 0; padding: 0 14px 12px; font-size: 11.5px; color: var(--text-3); }

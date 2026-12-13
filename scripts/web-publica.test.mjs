@@ -7,7 +7,7 @@ import { rutaEquipo, leerRutaEquipo, resumenEquipo } from '../public/js/public-i
 import { rutaComparar, leerRutaComparar, compararJugadores, marcadorComparacion, frenteAFrente } from '../public/js/public-index/comparar.js';
 import { buscarTodo, partesResaltadas, agregarReciente, punterosDeTorneos } from '../public/js/public-index/buscador.js';
 import { campeones, equiposMasGanadores, recordsHistoricos } from '../public/js/public-index/salon.js';
-import { clavePronostico, signoDe, cerrado, calificar, limpiar, textoQuiniela } from '../public/js/public-index/quiniela.js';
+import { clavePronostico, signoDe, cerrado, calificar, limpiar, textoQuiniela, fichaPartido, limpiarFichas, historialQuiniela } from '../public/js/public-index/quiniela.js';
 import {
     rutaVotos, nuevoVotante, candidatosDe, votacionAbierta, minutosRestantes, contarVotos,
     FORMATO_TORNEO, FORMATO_PARTIDO, FORMATO_VOTANTE,
@@ -140,6 +140,28 @@ test('buscador: líderes de cada torneo con partidos jugados', () => {
     const torneos = [{ id: 'a', nombre: 'Libre' }, { id: 'b', nombre: 'Primera' }, { id: 'c', nombre: 'Nuevo' }];
     const stats = { a: { tabla: [{ nombre: 'Tigres', pts: 9, pj: 3 }] }, b: { tabla: [{ nombre: 'Pumas', pts: 0, pj: 0 }] } };
     assert.deepEqual(punterosDeTorneos(torneos, stats), [{ equipo: 'Tigres', pts: 9, pj: 3, torneoId: 'a', torneo: 'Libre' }]);
+});
+
+test('quiniela: ficha del partido y limpieza', () => {
+    const f = fichaPartido({ local: 'Tigres', visitor: 'Pumas', torneoId: 't1', torneo: 'Libre', dia: 'Lunes', hora: '19:00' }, new Date(2026, 11, 6));
+    assert.deepEqual(f, { l: 'Tigres', v: 'Pumas', t: 't1', n: 'Libre', d: 'Lunes', h: '19:00', s: '2026-12-06' });
+    assert.deepEqual(Object.keys(limpiarFichas({ a: f, b: f, c: { l: '' } }, { a: 'L', c: 'E' })), ['a'], 'sin pronóstico o sin equipos se quita');
+});
+
+test('quiniela: historial de semanas pasadas, calificado con lo cargado', () => {
+    const f = (l, v, h) => ({ l, v, t: 't1', n: 'Libre', d: 'Lunes', h, s: '2026-12-06' });
+    const pron = {
+        '2026-W50|rapido|Lunes-20:00': 'L', '2026-W50|rapido|Lunes-19:00': 'V',
+        '2026-W50|rapido|Lunes-21:00': 'E', '2026-W49|rapido|Lunes-19:00': 'L', '2026-W51|rapido|Lunes-19:00': 'L',
+    };
+    const fichas = { '2026-W50|rapido|Lunes-20:00': f('A', 'B', '20:00'), '2026-W50|rapido|Lunes-19:00': f('C', 'D', '19:00'), '2026-W50|rapido|Lunes-21:00': f('E', 'F', '21:00') };
+    const res = { A: [3, 1], C: [2, 2] };
+    const h = historialQuiniela(pron, fichas, fi => res[fi.l] || null, '2026-W51');
+    assert.deepEqual(h.map(s => s.semana), ['2026-W50', '2026-W49'], 'sin la semana actual, de la más reciente a la más vieja');
+    assert.deepEqual(h[0].partidos.map(p => [p.key, p.estado]), [['Lunes-19:00', 'mal'], ['Lunes-20:00', 'ok'], ['Lunes-21:00', 'pendiente']]);
+    assert.equal(h[0].aciertos, 1); assert.equal(h[0].calificados, 2); assert.equal(h[0].total, 3);
+    assert.equal(h[0].inicio.getDate(), 6);
+    assert.equal(h[1].partidos[0].estado, 'sinDatos', 'pronóstico de antes del historial');
 });
 
 // ---------- Salón de la fama ----------

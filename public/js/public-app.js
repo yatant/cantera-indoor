@@ -23,7 +23,7 @@ import { leerRutaComparar, rutaComparar, compararJugadores, marcadorComparacion,
 import { buscarTodo, MIN_LETRAS, partesResaltadas, agregarReciente, punterosDeTorneos } from './public-index/buscador.js';
 import { crearEscuchas, crearMedidor, lecturasDe, textoActualizado } from './public-index/escuchas.js';
 import { salonDesdeResumen, historialDesdeResumen, frenteDesdeHistoriales, torneosDelResumen } from './public-index/resumenes-torneo.js';
-import { CLAVE_QUINIELA, SIGNOS, clavePronostico, signoDe, cerrado as quinielaCerrada, calificar, limpiar as limpiarQuiniela, textoQuiniela } from './public-index/quiniela.js';
+import { CLAVE_QUINIELA, SIGNOS, clavePronostico, signoDe, cerrado as quinielaCerrada, calificar, limpiar as limpiarQuiniela, textoQuiniela, CLAVE_FICHAS_QUINIELA, fichaPartido, limpiarFichas, historialQuiniela } from './public-index/quiniela.js';
 import {
     VOTO_HORAS, CLAVE_VOTANTE, CLAVE_MIS_VOTOS, FORMATO_VOTANTE, rutaVotos, nuevoVotante, candidatosDe,
     votacionAbierta, minutosRestantes, contarVotos,
@@ -164,6 +164,7 @@ createApp({
             recientesBusqueda: (() => { const v = leerGuardado('busquedasRecientes'); return Array.isArray(v) ? v : []; })(),
             busquedaRival: '',            // elegir con quién comparar
             pronosticos: limpiarQuiniela(leerGuardado(CLAVE_QUINIELA) || {}),
+            fichasQuiniela: leerGuardado(CLAVE_FICHAS_QUINIELA) || {},
             votos: {},                    // votos del MVP de la afición del partido abierto (Realtime Database)
             cargandoVotos: false,
             misVotos: leerGuardado(CLAVE_MIS_VOTOS) || {},   // { ruta: clave del jugador votado }
@@ -1111,6 +1112,39 @@ createApp({
             if (nuevo[q.clave] === signo) delete nuevo[q.clave]; else nuevo[q.clave] = signo;
             state.pronosticos = nuevo;
         };
+        // Equipos de cada partido pronosticado de esta semana: con eso se califican las semanas pasadas
+        // usando los torneos que ya se escuchan (0 lecturas). Solo se guarda cuando algo cambia.
+        watch([partidosQuiniela, () => state.pronosticos], () => {
+            const nuevas = limpiarFichas(state.fichasQuiniela, state.pronosticos);
+            partidosQuiniela.value.forEach(q => { if (state.pronosticos[q.clave]) nuevas[q.clave] = fichaPartido(q.p, desde.value); });
+            if (JSON.stringify(nuevas) !== JSON.stringify(state.fichasQuiniela)) {
+                state.fichasQuiniela = nuevas;
+                guardar(CLAVE_FICHAS_QUINIELA, nuevas);
+            }
+        });
+        /** Marcador [local, visitante] de un partido guardado, con los juegos del torneo ya cargado. */
+        const resultadoDeFicha = (f) => {
+            const t = state.torneos[f.t];
+            if (!t || !f.s) return null;
+            const [a, m, d] = f.s.split('-').map(Number);
+            const ini = new Date(a, m - 1, d), fin = new Date(a, m - 1, d + 7);
+            const g = buscarResultadoPartido(t.games, f.l, f.v, ini, fin);
+            if (!g) return null;
+            return normalizar(g.local.nombre) === normalizar(f.l) ? [golesDe(g.local), golesDe(g.visitor)] : [golesDe(g.visitor), golesDe(g.local)];
+        };
+        const historialQ = computed(() => state.detalle?.tipo === 'quiniela'
+            ? historialQuiniela(state.pronosticos, state.fichasQuiniela, resultadoDeFicha, semana.value).map(h => {
+                // "7 – 12 dic": lunes a sábado, igual que el selector de semana
+                let rango = null;
+                if (h.inicio) {
+                    const ini = new Date(h.inicio), fin = new Date(h.inicio);
+                    ini.setDate(ini.getDate() + 1); fin.setDate(fin.getDate() + 6);
+                    const mes = (d) => d.toLocaleDateString('es-MX', { month: 'short' }).replace('.', '');
+                    rango = ini.getMonth() === fin.getMonth() ? `${ini.getDate()} – ${fin.getDate()} ${mes(fin)}` : `${ini.getDate()} ${mes(ini)} – ${fin.getDate()} ${mes(fin)}`;
+                }
+                return { ...h, rango, canchaInfo: canchaDe(h.cancha) };
+            })
+            : []);
         const abrirQuiniela = () => { if (!esEstaSemana.value) irAEstaSemana(); state.detalle = { tipo: 'quiniela' }; };
         async function compartirQuiniela() {
             const url = location.origin + '/?quiniela' + (state.cancha !== RAPIDO ? '&c=' + state.cancha : '');
@@ -1442,7 +1476,7 @@ createApp({
             equipoAbierto, abrirEquipo, canchaDeEquipo, equipoEstaSemana, plantillaEquipo, compartirEquipo, verSemanaDe,
             comparacion, abrirComparar, elegirRival, cambiarRival, rivalesSugeridos, compartirComparacion, anillosComparar: anillosRadar,
             resultadosBusqueda, abrirBuscador, MIN_LETRAS, sugerenciasBuscador, resaltar, recordarBusqueda, borrarRecientes,
-            SIGNOS, partidosQuiniela, quiniela, pendientesQuiniela, pronosticar, abrirQuiniela, compartirQuiniela,
+            SIGNOS, partidosQuiniela, quiniela, pendientesQuiniela, pronosticar, abrirQuiniela, compartirQuiniela, historialQ,
             votacion, votarMvp, votacionesPendientes, minutosVoto, VOTO_HORAS,
             salon, temporadas, campeonesVisibles, fasesActual, abrirResultadoDe: (r) => abrirResultado({ timestamp: r.timestamp }, r.torneoId),
         };

@@ -1635,6 +1635,39 @@
             </div>
           </div>
           <p class="faint" style="font-size: 12px; text-align: center; margin: 0">Cambia de cancha en la portada para hacer la quiniela de sus partidos.</p>
+
+          <!-- Semanas anteriores: lo guardado en este teléfono, calificado con los torneos ya cargados -->
+          <section v-if="historialQ.length" class="qn-historial" aria-labelledby="qn-hist-titulo">
+            <h3 id="qn-hist-titulo" class="sec-titulo"><span>Mis semanas anteriores</span></h3>
+            <details v-for="h in historialQ" :key="h.semana + h.cancha" class="qn-semana">
+              <summary>
+                <span class="piso" :class="'piso-' + h.canchaInfo.id" aria-hidden="true"></span>
+                <span class="grow qn-sem-txt">
+                  <b>{{ h.rango ? 'Semana del ' + h.rango : 'Semana ' + h.semana.split('-W')[1] }}</b>
+                  <small>{{ h.canchaInfo.nombre }} · {{ h.total }} {{ h.total === 1 ? 'pronóstico' : 'pronósticos' }}</small>
+                  <span v-if="h.calificados" class="qn-barra" aria-hidden="true"><span :style="{ width: (h.aciertos / h.calificados * 100) + '%' }"></span></span>
+                </span>
+                <span class="qn-sem-cifra" :aria-label="h.aciertos + ' de ' + h.calificados + ' aciertos'"><b>{{ h.aciertos }}</b>/{{ h.calificados }}<small>aciertos</small></span>
+                <i class="fa-solid fa-chevron-down qn-flecha" aria-hidden="true"></i>
+              </summary>
+              <ul class="qn-sem-lista">
+                <li v-for="x in h.partidos" :key="x.clave" :class="'qe-' + x.estado">
+                  <span class="qn-sem-hora">{{ x.ficha ? x.ficha.d.slice(0, 3) + ' ' + x.ficha.h : x.key.replace('-', ' ') }}</span>
+                  <span v-if="x.ficha" class="grow truncate">
+                    <span :class="{ elegido: x.elegido === 'L' }">{{ x.ficha.l }}</span>
+                    <b class="qn-sem-marcador">{{ x.marcador ? x.marcador[0] + '-' + x.marcador[1] : 'vs' }}</b>
+                    <span :class="{ elegido: x.elegido === 'V' }">{{ x.ficha.v }}</span>
+                  </span>
+                  <span v-else class="grow faint">Elegiste {{ { L: 'al local', E: 'empate', V: 'al visitante' }[x.elegido] }}</span>
+                  <em v-if="x.ficha && x.elegido === 'E'" class="elegido-e">Empate</em>
+                  <i v-if="x.estado === 'ok'" class="fa-solid fa-circle-check" aria-label="Acertaste"></i>
+                  <i v-else-if="x.estado === 'mal'" class="fa-solid fa-circle-xmark" aria-label="Fallaste"></i>
+                  <i v-else class="fa-regular fa-circle-question faint" :aria-label="x.estado === 'sinDatos' ? 'Sin datos para calificar' : 'Sin resultado'"></i>
+                </li>
+              </ul>
+              <p v-if="h.partidos.some(x => x.estado !== 'ok' && x.estado !== 'mal')" class="qn-sem-nota"><i class="fa-regular fa-circle-question" aria-hidden="true"></i> Sin calificar: el partido no tiene resultado, su torneo ya terminó o el pronóstico es de antes de que existiera el historial.</p>
+            </details>
+          </section>
         </div>
       </div>
 
