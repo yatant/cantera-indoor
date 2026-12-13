@@ -22,11 +22,6 @@
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://cantera-indoor.web.app/?s=renta</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
     <loc>https://cantera-indoor.web.app/juego</loc>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
