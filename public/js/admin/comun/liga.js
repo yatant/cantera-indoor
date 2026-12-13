@@ -2,16 +2,23 @@
 // Mismo formato y mismas transacciones que CanteraRepository.kt de la app Android.
 import { db, bitacora, conId } from './firebase.js';
 import {
-    collection, doc, query, where, runTransaction, writeBatch, setDoc, deleteField, increment, FieldPath, arrayUnion,
+    collection, doc, query, where, runTransaction, writeBatch, setDoc, deleteDoc, deleteField, increment, FieldPath, arrayUnion,
 } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
 // Lecturas medidas por módulo (?medir → lecturasPanel() en la consola)
 import { onSnapshot, getDoc, getDocs } from './lecturas.js';
 import { entradaSalon, historialesDeTorneo, tamanoAprox, LIMITE_SALON_BYTES } from '../../public-index/resumenes-torneo.js';
 import { sumarFichas, unificarEnTorneo, unificarHistoriales, unificarSalon } from '../jugadores/unificar-calc.js';
+import { PARTES_JUGADORES, parteJugador, idParte, idsPartes, repartir, unir } from '../../public-index/partes-jugadores.js';
 
 const torneosRef = collection(db, 'torneos');
 const jugadoresRef = collection(db, 'jugadores');
-const resumenJugadoresRef = doc(db, 'resumen', 'jugadores');
+// Lo que la web muestra de los jugadores, repartido en resumen/jugadores_0..3 por la primera letra del id
+// (public-index/partes-jugadores.js ↔ PartesJugadores.kt)
+const resumenParteRef = (n) => doc(db, 'resumen', idParte(n));
+const resumenDe = (jugadorId) => resumenParteRef(parteJugador(jugadorId));
+const resumenPartesRefs = idsPartes().map(id => doc(db, 'resumen', id));
+// Documento único de antes de repartir (se reparte y se borra una vez, ver repartirResumenViejo)
+const resumenViejoRef = doc(db, 'resumen', 'jugadores');
 // Resúmenes de torneos cerrados para la web pública (ver public-index/resumenes-torneo.js)
 const resumenSalonRef = doc(db, 'resumen', 'salon');
 const historialRef = (jugadorId) => doc(db, 'historial_jugadores', jugadorId);
@@ -32,20 +39,51 @@ function jugadorDe(id, d) {
     };
 }
 
-/** Lo que la web pública muestra de un jugador (resumen/jugadores). */
+/** Lo que la web pública muestra de un jugador (su parte de resumen/jugadores_0..3). */
 const resumenWeb = (j) => ({
     nombre: j.nombre, ...(j.anioNacimiento ? { anioNacimiento: j.anioNacimiento } : {}),
     partidos: j.partidos, goles: j.goles, faltas: j.faltas, torneos: j.torneos,
     campeonatos: j.campeonatos, campeonGoleador: j.campeonGoleador, mvp: j.mvp,
 });
 
-/** Todos los jugadores (de `resumen/jugadores`: 1 lectura con todos), ordenados por nombre. */
+/**
+ * Todos los jugadores (de resumen/jugadores_0..3: 1 lectura por parte), ordenados por nombre.
+ * La lista sale cuando ya llegaron todas las partes. Igual que CanteraRepository.jugadores().
+ */
 export function escucharJugadores(cb, onError) {
-    return onSnapshot(resumenJugadoresRef, (snap) => {
-        const mapa = snap.get('jugadores') || {};
+    const partes = new Array(PARTES_JUGADORES).fill(null);   // { mapa, servidor } de cada parte
+    let revisado = false;
+    const quitar = resumenPartesRefs.map((ref, n) => onSnapshot(ref, (snap) => {
+        partes[n] = { mapa: snap.get('jugadores') || {}, servidor: !snap.metadata?.fromCache };
+        if (partes.some(p => !p)) return;
+        const mapa = unir(partes.map(p => p.mapa));
+        // Todas vacías y del servidor: quizá falta repartir el documento único de antes (una sola vez)
+        if (!revisado && !Object.keys(mapa).length && partes.every(p => p.servidor)) {
+            revisado = true;
+            repartirResumenViejo().catch(e => console.warn('Resumen de jugadores:', e));
+        }
         cb(Object.entries(mapa).filter(([, d]) => d?.nombre).map(([id, d]) => jugadorDe(id, d))
             .sort((a, b) => normalizarNombre(a.nombre).localeCompare(normalizarNombre(b.nombre))));
-    }, onError);
+    }, onError));
+    return () => quitar.forEach(f => f());
+}
+
+/**
+ * Si existe el documento único de antes (resumen/jugadores), copia sus jugadores a las partes y lo borra.
+ * Cuesta 1 lectura y solo corre cuando todas las partes llegaron vacías. La app Android hace lo mismo en
+ * su revisión semanal (que además las compara contra la colección `jugadores`).
+ */
+async function repartirResumenViejo() {
+    const viejo = await getDoc(resumenViejoRef);
+    const mapa = viejo.get('jugadores') || {};
+    if (!Object.keys(mapa).length) return;
+    const b = writeBatch(db);
+    repartir(mapa).forEach((parte, n) => {
+        if (Object.keys(parte).length) b.set(resumenParteRef(n), { jugadores: parte }, { merge: true });
+    });
+    await b.commit();
+    // Solo el admin puede borrarlo; si no, se queda (ya nadie lo lee)
+    try { await deleteDoc(resumenViejoRef); } catch { /* sin permiso */ }
 }
 
 export const esDuplicado = (lista, nombre, anio, salvoId = null) =>
@@ -62,7 +100,7 @@ export async function crearJugador(nombre, anioNacimiento) {
         partidos: 0, goles: 0, faltas: 0, torneos: 0, campeonatos: 0, campeonGoleador: 0, mvp: 0,
         creado: new Date().toISOString(),
     });
-    b.set(resumenJugadoresRef, { jugadores: { [ref.id]: resumenWeb(j) } }, { merge: true });
+    b.set(resumenDe(ref.id), { jugadores: { [ref.id]: resumenWeb(j) } }, { merge: true });
     await b.commit();
     return j;
 }
@@ -130,7 +168,7 @@ export async function editarJugador(jugador, nombre, anioNacimiento, otros, usua
             tx.update(s.ref, campos);
         }
         tx.update(ref, { nombre: limpio, nombreBusqueda: normalizarNombre(limpio), anioNacimiento, fechaNacimiento: deleteField() });
-        tx.update(resumenJugadoresRef, new FieldPath('jugadores', jugador.id, 'nombre'), limpio,
+        tx.update(resumenDe(jugador.id), new FieldPath('jugadores', jugador.id, 'nombre'), limpio,
             new FieldPath('jugadores', jugador.id, 'anioNacimiento'), anioNacimiento);
         const antes = `${viejo} (${js.get('anioNacimiento') ?? 'sin año'})`;
         bitacora(tx, usuario, 'jugador_editado', `${antes} → ${limpio} (${anioNacimiento})`, `jugadores/${jugador.id}`);
@@ -171,7 +209,14 @@ export async function unificarJugadores(quedaId, quitaId, usuario) {
         const ficha = sumarFichas(qs.data(), xs.data());
         tx.update(qs.ref, ficha);
         tx.delete(xs.ref);
-        tx.set(resumenJugadoresRef, { jugadores: { [quedaId]: resumenWeb({ ...ficha, nombre: queda.nombre }), [quitaId]: deleteField() } }, { merge: true });
+        // Pueden vivir en partes distintas del resumen
+        const web = resumenWeb({ ...ficha, nombre: queda.nombre });
+        if (parteJugador(quedaId) === parteJugador(quitaId)) {
+            tx.set(resumenDe(quedaId), { jugadores: { [quedaId]: web, [quitaId]: deleteField() } }, { merge: true });
+        } else {
+            tx.set(resumenDe(quedaId), { jugadores: { [quedaId]: web } }, { merge: true });
+            tx.set(resumenDe(quitaId), { jugadores: { [quitaId]: deleteField() } }, { merge: true });
+        }
         if (hx.exists()) {
             tx.set(historialRef(quedaId), unificarHistoriales(hq.data(), hx.data()));
             tx.delete(hx.ref);
@@ -194,10 +239,13 @@ export function sumarStats(tx, stats) {
         tx.set(doc(jugadoresRef, id), inc, { merge: true });
         resumen[id] = inc;
     }
-    if (Object.keys(resumen).length) tx.set(resumenJugadoresRef, { jugadores: resumen }, { merge: true });
+    // Una escritura por parte del resumen que tenga a alguno de estos jugadores
+    repartir(resumen).forEach((parte, n) => {
+        if (Object.keys(parte).length) tx.set(resumenParteRef(n), { jugadores: parte }, { merge: true });
+    });
 }
 
-export { torneosRef, jugadoresRef, resumenJugadoresRef, ACTIVOS, conId, getDoc, getDocs, onSnapshot, query, where, runTransaction, writeBatch, setDoc, deleteField, arrayUnion, doc, collection, FieldPath };
+export { torneosRef, jugadoresRef, ACTIVOS, conId, getDoc, getDocs, onSnapshot, query, where, runTransaction, writeBatch, setDoc, deleteField, arrayUnion, doc, collection, FieldPath };
 
 // ---------- Torneos ----------
 

@@ -17,7 +17,7 @@ Convenciones del proyecto y reglas para no romper datos, permisos ni costos. Si 
 ## 2. Firestore: modelo de datos
 
 ### Diseño
-- **Agrega cuando se lee junto.** Un torneo guarda sus partidos; `resumen/jugadores` junta a todos los jugadores; los pagos de la escuelita van en un documento por mes. Antes de crear una colección nueva, pregúntate cuántas lecturas cuesta la pantalla que la usa.
+- **Agrega cuando se lee junto.** Un torneo guarda sus partidos; `resumen/jugadores_0..3` junta a todos los jugadores (en 4 partes, porque un documento solo admite 1 MiB); los pagos de la escuelita van en un documento por mes. Antes de crear una colección nueva, pregúntate cuántas lecturas cuesta la pantalla que la usa.
 - **Vigila el límite de 1 MiB por documento.** Para documentos que crecen (torneos, resúmenes) ten un aviso o una forma de partirlos (`domain/TamanoTorneo.kt`).
 - **Dinero siempre en centavos enteros** (`precioCent`, `totalCent`). Nunca `Double` ni `float` para importes. Formatea solo al mostrar.
 - **Fechas:** usa `request.time` / `FieldValue.serverTimestamp()` para cuándo pasó algo. Guarda además claves de texto ordenables (`dia: "2026-11-06"`, `mes: "2026-11"`, `2026-W45`) para agrupar y como id de documento.
@@ -37,7 +37,7 @@ Convenciones del proyecto y reglas para no romper datos, permisos ni costos. Si 
 - En la web pública abre las escuchas con `escuchas.escuchar(clave, () => onSnapshot(…))` (`public-index/escuchas.js`), no con `onSnapshot` suelto: evita duplicadas, se pausan con la pestaña oculta y cuentan lecturas (envuelve la respuesta con `contando('seccion', …)`). Mide con `?medir` antes y después de un cambio.
 - Un campo nuevo que sea mapa o lista grande y no se consulte va a `fieldOverrides` sin índices.
 - En el panel, importa `onSnapshot`, `getDoc` y `getDocs` de `admin/comun/lecturas.js` (no del CDN de Firebase) para que cuenten por módulo; en la app, toda escucha nueva llama primero a `MedidorLecturas.contar("<módulo>", snap)`. Mide (`?medir` / `adb logcat -s Lecturas`) antes y después de optimizar.
-- **Buscadores sin consultas.** Todo buscador (web, panel y app) filtra en memoria lo que ya se descargó (`resumen/jugadores`, `resumen/salon`): nunca una consulta por letra ni por búsqueda. Lo que se abre desde un resultado (ficha, comparar, equipo) cuesta a lo más 1 lectura por elemento (`historial_jugadores/{id}`); nunca descarga torneos archivados.
+- **Buscadores sin consultas.** Todo buscador (web, panel y app) filtra en memoria lo que ya se descargó (`resumen/jugadores_0..3`, `resumen/salon`): nunca una consulta por letra ni por búsqueda. Lo que se abre desde un resultado (ficha, comparar, equipo) cuesta a lo más 1 lectura por elemento (`historial_jugadores/{id}`); nunca descarga torneos archivados.
 - **Torneos archivados solo como resumen.** La web pública no lee torneos con `status == 'inactivo'`: usa `resumen/salon` (una entrada por torneo cerrado, ~0.65 KB; caben ~1,400 antes del aviso de 900 KB) e `historial_jugadores/{id}`. Los escriben el panel y la app al cerrar la final (`resumenes-torneo.js` ↔ `ResumenesTorneo.kt`), y «Recalcular resúmenes» los rehace desde los torneos.
 - Un historial que crece (bitácora, movimientos) se pagina con cursor (`startAfter`), nunca subiendo el `limit` de una escucha: eso vuelve a leer todo. Usa `paginas.js` ↔ `Paginas.kt`.
 - Una escucha que usan varias pantallas de la app se comparte en el repositorio con `shareIn(…, WhileSubscribed(5_000))`, no se abre una por ViewModel.

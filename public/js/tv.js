@@ -1,6 +1,7 @@
 import { db, rtdb } from './firebase-config.js';
 import { collection, doc, getDoc, getDocs, onSnapshot, query, where, orderBy, limit } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 import { ref, onValue } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-database.js";
+import { idParteDe, unir } from './public-index/partes-jugadores.js';
 import { obtenerIdSemana, diaDeHoy, iniciales, DIAS } from './public-index/utils.js';
 import { ESQUEMA } from './admin/comun/horarios.js';
 import { golesDe, ganadorDe } from './public-index/stats-engine.js';
@@ -152,8 +153,10 @@ createApp({
                     const goles = gol.get('goles') || {};
                     let nombres = {};
                     if (Object.keys(goles).length) {
-                        const res = await getDoc(doc(db, 'resumen', 'jugadores'));
-                        nombres = Object.fromEntries(Object.entries(res.get('jugadores') || {}).map(([id, j]) => [id, j?.nombre]).filter(([, n]) => n));
+                        // Solo las partes del resumen donde viven los goleadores (resumen/jugadores_0..3)
+                        const partes = [...new Set(Object.keys(goles).map(idParteDe))];
+                        const mapas = await Promise.all(partes.map(async (id) => (await getDoc(doc(db, 'resumen', id))).get('jugadores') || {}));
+                        nombres = Object.fromEntries(Object.entries(unir(mapas)).map(([id, j]) => [id, j?.nombre]).filter(([, n]) => n));
                     }
                     state.copa = copaParaTV(top.docs.map(d => d.data()), goles, nombres);
                 } catch (e) { console.warn('Copa Cantera:', e); }

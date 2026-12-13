@@ -2,6 +2,7 @@ package com.blacklabs.cantera.admin.ui.jugadores
 
 import com.blacklabs.cantera.admin.ui.components.TextoResaltado
 import com.blacklabs.cantera.admin.ui.components.Avatar
+import com.blacklabs.cantera.admin.domain.PartesJugadores
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,6 +42,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -177,6 +179,9 @@ fun JugadoresScreen(onLogout: () -> Unit, usuario: Usuario? = null, vm: Jugadore
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
+                    if (texto.isBlank()) {
+                        item(span = { GridItemSpan(maxLineSpan) }) { ContadorJugadores(state.jugadores) }
+                    }
                     if (texto.isBlank() && state.jugadores.isNotEmpty()) {
                         item(span = { GridItemSpan(maxLineSpan) }) { Lideres(state.jugadores, onElegir = { editandoId = it.id }) }
                     }
@@ -243,6 +248,42 @@ fun JugadoresScreen(onLogout: () -> Unit, usuario: Usuario? = null, vm: Jugadore
                 onCrear = { nombre, anio -> vm.editar(j, nombre, anio, usuario) { editandoId = null } },
                 onDismiss = { editandoId = null },
             )
+        }
+    }
+}
+
+// ---------- Contador ----------
+
+/**
+ * Jugadores registrados y qué tan lleno está el resumen de la web (la parte más llena, ver
+ * [PartesJugadores]). Espejo del contador del panel (admin/jugadores).
+ */
+@Composable
+private fun ContadorJugadores(jugadores: List<Jugador>) {
+    val colores = MaterialTheme.colorScheme
+    val o = remember(jugadores) { PartesJugadores.ocupacion(jugadores.map { it.id }) }
+    val lleno = o.porcentaje >= PartesJugadores.AVISO_OCUPACION
+    Card(colors = CardDefaults.cardColors(containerColor = colores.surfaceContainerHigh), modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Icon(Icons.Default.Groups, null, tint = colores.primary, modifier = Modifier.size(32.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("JUGADORES REGISTRADOS", style = MaterialTheme.typography.labelSmall, color = colores.onSurfaceVariant)
+                Text(
+                    String.format(java.util.Locale.US, "%,d", o.total),
+                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black),
+                )
+                LinearProgressIndicator(
+                    progress = { (o.porcentaje / 100f).coerceIn(0f, 1f) },
+                    color = if (lleno) Rojo600 else Emerald500,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    PartesJugadores.textoOcupacion(o),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (lleno) Rojo600 else colores.onSurfaceVariant,
+                    fontWeight = if (lleno) FontWeight.Bold else null,
+                )
+            }
         }
     }
 }

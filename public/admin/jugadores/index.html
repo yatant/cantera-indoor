@@ -22,8 +22,18 @@
 <pos-marco>
   <section>
     <div class="page-head">
-      <div><h1>Jugadores</h1><p>{{ s.lista.length }} jugadores. Las estadísticas se suman solas al finalizar partidos y torneos.</p></div>
+      <div><h1>Jugadores</h1><p>Las estadísticas se suman solas al finalizar partidos y torneos.</p></div>
       <button class="btn primary" @click="abrir()" data-atajo="n" title="Atajo: N"><i class="fa-solid fa-user-plus"></i> Nuevo jugador</button>
+    </div>
+    <!-- Contador: jugadores registrados y espacio del resumen de la web (public-index/partes-jugadores.js) -->
+    <div v-if="!s.cargando" class="card contador-jugadores" :class="{ lleno: ocupacion.porcentaje >= AVISO_OCUPACION }" role="status">
+      <i class="fa-solid fa-users"></i>
+      <div class="grow">
+        <span class="label">Jugadores registrados</span>
+        <b class="contador-num">{{ ocupacion.total.toLocaleString('es-MX') }}</b>
+        <span class="contador-barra" aria-hidden="true"><i :style="{ width: Math.min(100, ocupacion.porcentaje) + '%' }"></i></span>
+        <small class="muted">{{ textoOcupacion(ocupacion) }}</small>
+      </div>
     </div>
     <template v-if="lideres.length && !s.busqueda">
       <h2 class="sec">Líderes</h2>

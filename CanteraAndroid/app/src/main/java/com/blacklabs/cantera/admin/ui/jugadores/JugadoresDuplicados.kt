@@ -54,7 +54,7 @@ import com.blacklabs.cantera.admin.ui.theme.Rojo600
 
 /**
  * Jugadores · Posibles duplicados: parejas que pueden ser la misma persona. Sale de la lista que ya se
- * descargó (resumen/jugadores): no cuesta lecturas extra. Tocar un jugador abre su edición; «Unificar»
+ * descargó (resumen/jugadores_0..3): no cuesta lecturas extra. Tocar un jugador abre su edición; «Unificar»
  * junta las dos fichas en una ([onUnificar] recibe la que se queda y la que se quita).
  * Espejo de admin/jugadores/duplicados (panel).
  */

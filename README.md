@@ -114,7 +114,7 @@ Otras cien, pantalla por pantalla, en `public/css/admin-pantallas.css` (Jornada,
 - **SEO** (`public-index/seo.js`, solo web): título, descripción, canónica y Open Graph cambian con la sección, el torneo, el partido o la ficha abierta. `index.html`, `juego.html` y `privacidad.html` traen canónica, Open Graph/Twitter (imagen `icons/compartir.jpg`, 1200 × 630) y datos estructurados JSON-LD (`SportsActivityLocation` con dirección y `WebSite`; `VideoGame` en el juego). `robots.txt` bloquea `/admin`; `/tv`, `/manual`, `/presentacion` y `404.html` llevan `noindex`. `sitemap.xml` lista las páginas públicas: si agregas una, súmala ahí. Los HTML no llevan `<style>` ni `<script>` en línea (salvo el JSON-LD); cada página tiene su CSS en `public/css/` y el tema guardado se aplica con `js/tema.js`. Lo revisa `scripts/seo.test.mjs`. Verificación de Search Console: `google0699edb109ee356f.html`.
 
 ### Copa Cantera (`/juego`, solo web pública)
-Juego de fútbol arcade para celular (en horizontal) con los jugadores reales de `resumen/jugadores`. Sin espejo en la app Android: es para el público, no para administrar. Código en `public/js/juego/`, pruebas en `scripts/juego.test.mjs`.
+Juego de fútbol arcade para celular (en horizontal) con los jugadores reales de `resumen/jugadores_0..3`. Sin espejo en la app Android: es para el público, no para administrar. Código en `public/js/juego/`, pruebas en `scripts/juego.test.mjs`.
 - **Estadísticas** (`estadisticas.js`): tiro, velocidad, pase, defensa, control y portería (1–99) salen de los registros de cada jugador comparados contra todos (percentiles): goles por partido, partidos y torneos, faltas por partido, MVP, campeonatos, títulos de goleador y edad. Los promedios se suavizan para que 1 partido con 1 gol no supere a un goleador constante.
 - **Torneo**: el participante elige 6 (1 portero) y juega 5 partidos de 2 min contra rivales armados con jugadores reales, cada vez de mejor media y con más inteligencia (`DIFICULTAD`: reacción, velocidad, precisión, presión, entradas, reflejos del portero y lectura del juego). El 5.º es contra las **Leyendas**: los 6 de mejor media que no eligió. Empate: gol de oro (45 s) y penales (`penales.js`). Si pierde, termina.
 - **Motor** (`motor.js`, `ia.js`, `cancha.js`): cancha indoor de 30 × 48 m con paredes (el balón rebota) y travesaño a 2.1 m, física arcade, pases (el que recibe se queda quieto hasta tener el balón), **pase al hueco** (mantener Pase: el balón va adelante y el compañero corre), **centros** desde la banda que se rematan de **cabeza**, tiros cargados, **vaselina** (joystick hacia atrás al tirar: globo por encima del portero adelantado), entradas y barridas (también de la máquina) con un árbitro que marca fácil, y porteros que se lanzan a los tiros (estirada). **Correr** con energía por jugador (se gasta al correr y se recupera sola; cansado corre menos; la máquina también se cansa).
@@ -263,7 +263,7 @@ Los roles viven en `usuarios/{uid}` (`rol` y `activo`). Las reglas están en [`f
 
 | Acción | Público | Árbitro | Cajero | Admin |
 |---|:-:|:-:|:-:|:-:|
-| Ver torneos, jornadas, marcador, `resumen/jugadores` | ✅ | ✅ | ✅ | ✅ |
+| Ver torneos, jornadas, marcador, `resumen/jugadores_0..3` | ✅ | ✅ | ✅ | ✅ |
 | Ver fichas de `jugadores` | — | ✅ | — | ✅ |
 | Llevar el marcador y finalizar partidos | — | ✅ | — | ✅ |
 | Crear/editar torneos y jornada | — | — | — | ✅ |
@@ -293,7 +293,7 @@ Detalles importantes:
 | `jornadas_semanales/{semana[_cancha]}` | Partidos programados de la semana | Pública |
 | `en_vivo/{partido\|mini6\|f7}` (**Realtime Database**) | Marcador en vivo | Pública |
 | `jugadores/{id}` | Nombre, año de nacimiento, estadísticas acumuladas (incluye `mvp`) | Admin, árbitro |
-| `resumen/jugadores` | Todos los jugadores en 1 documento | Pública |
+| `resumen/jugadores_0..3` | Todos los jugadores repartidos en 4 documentos por la primera letra del id (`public-index/partes-jugadores.js` ↔ `PartesJugadores.kt`; las reglas calculan la misma parte). Caben ~18,000; el contador de Jugadores avisa al 80 % | Pública |
 | `juego/elecciones` | Copa Cantera: veces que se eligió a cada jugador (`veces.{jugadorId}`) y el último equipo (`ultimos`); solo se suma 1 a jugadores que existen | Pública (cualquiera suma 1, sin sesión) |
 | `juego/goleadores` | Copa Cantera: goles en el juego de cada jugador real (`goles.{jugadorId}`) y los que anotaron en la última escritura (`ultimos`); de 1 a 60 por jugador y escritura, solo a jugadores que existen | Pública (cualquiera suma, sin sesión) |
 | `juego_reto/{id}` | Copa Cantera: reto del día (`nombre`, `puntos`, `goles`, `marcador`, `dia` AAAAMMDD en UTC, `fecha`); solo se crean, del día de hoy y con tope de puntos | Pública (se crean sin sesión; borra el admin) |
@@ -310,7 +310,7 @@ Detalles importantes:
 | `bitacora` | Acciones sensibles: quién, qué y cuándo ([COBROS.md](COBROS.md)) | Admin |
 
 Decisiones de diseño:
-- **Documentos agregados** (torneo completo, `resumen/jugadores`, pagos por mes, resúmenes POS) para que cada pantalla cueste pocas lecturas.
+- **Documentos agregados** (torneo completo, `resumen/jugadores_0..3`, pagos por mes, resúmenes POS) para que cada pantalla cueste pocas lecturas.
 - **Dinero en centavos** (enteros).
 - **Lógica duplicada a propósito** entre Kotlin y JS donde web y app calculan lo mismo (canchas, resúmenes POS, estadísticas). Si cambias una, cambia la otra.
 
@@ -459,7 +459,7 @@ Luego abre un Pull Request hacia `main`. Convenciones en [`BEST_PRACTICES.md`](B
   - La página de un equipo o un resultado de un torneo archivado lee solo ese torneo (1 lectura).
   - Los resúmenes se reutilizan 1 día desde la copia del navegador (0 lecturas). **Torneos → Recalcular resúmenes** (panel y app, admin) los rehace desde los torneos: hazlo una vez tras actualizar y si algo quedó mal (1 lectura por torneo).
 - **«Mostrar inactivos»** descarga solo los torneos inactivos de la cancha elegida (`status == inactivo` y `cancha == id`). Los de fútbol rápido más viejos no traían `cancha`: la primera vez que un teléfono o navegador pide los de fútbol rápido lee todos los inactivos y les pone `cancha: "rapido"` (una vez por torneo, sin cambiar nada más); guardar o archivar un torneo también la escribe.
-- La app lee la lista de jugadores de `resumen/jugadores` (1 lectura); la colección completa solo se lee para revisar el resumen una vez por semana (marca `actualizado`, compartida entre teléfonos). Antes de leerla, una transacción «toma» la revisión: si dos teléfonos abren Jugadores a la vez, solo uno descarga la colección.
+- La app y el panel leen la lista de jugadores de `resumen/jugadores_0..3` (1 lectura por parte). La web pública no la escucha en vivo: la lee y la guarda (hasta 1 h al abrir, 5 min en Jugadores, una ficha, comparar o el buscador). El documento único de antes (`resumen/jugadores`) ya no se escribe: el panel lo reparte en las partes la primera vez que las encuentra vacías y la revisión semanal de la app las rehace desde la colección; la colección completa solo se lee para revisar el resumen una vez por semana (marca `actualizado`, compartida entre teléfonos). Antes de leerla, una transacción «toma» la revisión: si dos teléfonos abren Jugadores a la vez, solo uno descarga la colección.
 - Renombrar o unificar jugadores y archivar un torneo eligen los torneos activos de la escucha ya abierta (si el servidor la confirmó), sin volver a consultarlos; las transacciones releen solo los que cambian.
 - El marcador en vivo está en **Realtime Database**: no cobra por lectura sino por datos descargados (10 GB/mes gratis; un cambio pesa unos KB). Su límite gratuito son **100 conexiones simultáneas**; la web cierra la suya cuando la pestaña queda oculta. La app además junta los cambios seguidos en una sola escritura.
 - Las reglas de Realtime Database van en `database.rules.json` y se despliegan con `firebase deploy --only database`. **No uses el "modo de prueba" de la consola**: sus reglas vencen a los 30 días y la base queda bloqueada.

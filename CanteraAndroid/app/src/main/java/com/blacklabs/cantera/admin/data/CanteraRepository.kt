@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
 import com.blacklabs.cantera.admin.domain.MezclarEquipos
+import com.blacklabs.cantera.admin.domain.PartesJugadores
 import com.blacklabs.cantera.admin.domain.RenombrarEquipos
 import com.blacklabs.cantera.admin.domain.RenombrarJugador
 import com.blacklabs.cantera.admin.domain.TamanoTorneo
@@ -30,7 +31,7 @@ import java.time.Instant
 
 /**
  * Torneos, jugadores, jornada semanal y resultados. Las colecciones y rutas son las mismas que usa
- * la web: `torneos`, `jornadas_semanales`, `jugadores` y `resumen/jugadores`. Cada cancha tiene su
+ * la web: `torneos`, `jornadas_semanales`, `jugadores` y `resumen/jugadores_0..3`. Cada cancha tiene su
  * propio documento de jornada (ver [Cancha]).
  *
  * Sesión y usuarios están en [CuentasRepository]; el marcador de la TV, en [EnVivoRepository].
@@ -39,8 +40,17 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
     private val torneosRef get() = db.collection("torneos")
     private val jugadoresRef get() = db.collection("jugadores")
 
-    /** Un solo documento con lo que la web muestra de todos los jugadores (ver [Jugador.resumenWeb]). */
-    private val resumenJugadoresRef get() = db.collection("resumen").document("jugadores")
+    /**
+     * Lo que la web muestra de los jugadores (ver [Jugador.resumenWeb]), repartido en
+     * [PartesJugadores.PARTES] documentos según la primera letra del id (ver [PartesJugadores]).
+     * La marca de revisión (`actualizado`) vive en la parte 0.
+     */
+    private fun resumenParteRef(n: Int) = db.collection("resumen").document(PartesJugadores.idParte(n))
+    private fun resumenDe(jugadorId: String) = resumenParteRef(PartesJugadores.parte(jugadorId))
+    private val resumenPartesRefs get() = (0 until PartesJugadores.PARTES).map(::resumenParteRef)
+    private val resumenMarcaRef get() = resumenParteRef(0)
+    /** Documento único de antes de repartir; se borra al repartir (solo el admin puede). */
+    private val resumenViejoRef get() = db.collection("resumen").document("jugadores")
     // Resúmenes de torneos cerrados para la web pública (ver domain/ResumenesTorneo)
     private val resumenSalonRef get() = db.collection("resumen").document("salon")
     private fun historialRef(jugadorId: String) = db.collection("historial_jugadores").document(jugadorId)
@@ -413,8 +423,9 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
      * Todos los jugadores, ordenados por nombre. La búsqueda tipo LIKE se hace sobre esta lista
      * (Firestore no la soporta).
      *
-     * Se leen de `resumen/jugadores` (1 lectura, un solo documento con todos) y no de la colección
-     * `jugadores` (1 lectura por jugador cada vez que se abre la app). El resumen trae los mismos
+     * Se leen de `resumen/jugadores_0..3` (1 lectura por parte) y no de la colección
+     * `jugadores` (1 lectura por jugador cada vez que se abre la app). La lista sale cuando ya llegaron
+     * todas las partes. El resumen trae los mismos
      * campos que la app usa y se escribe en la misma transacción que la colección (ver [sumarStats] y
      * [crearJugador]); [revisarResumenSiToca] lo compara contra la colección una vez por semana.
      *
@@ -424,22 +435,28 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
     data class ListaJugadores(val jugadores: List<Jugador>, val delServidor: Boolean, val actualizado: String? = null)
 
     fun jugadores(): Flow<ListaJugadores> = callbackFlow {
+        // Lo último de cada parte: (mapa `jugadores`, vino del servidor, `actualizado`)
+        val partes = arrayOfNulls<Triple<Any?, Boolean, String?>>(PartesJugadores.PARTES)
         // Con MetadataChanges.INCLUDE también llega el aviso de "ya vino del servidor" aunque los datos
         // sean iguales a la copia local (sin esto, delServidor podría no llegar nunca a true).
-        val registration = resumenJugadoresRef.addSnapshotListener(MetadataChanges.INCLUDE) { snap, error ->
-            MedidorLecturas.contar("liga", snap)
-            if (error != null) {
-                close(error)
-                return@addSnapshotListener
+        val registros = resumenPartesRefs.mapIndexed { n, ref ->
+            ref.addSnapshotListener(MetadataChanges.INCLUDE) { snap, error ->
+                MedidorLecturas.contar("liga", snap)
+                if (error != null) {
+                    close(error)
+                    return@addSnapshotListener
+                }
+                partes[n] = Triple(snap?.get("jugadores"), snap?.metadata?.isFromCache == false, snap?.getString("actualizado"))
+                if (partes.any { it == null }) return@addSnapshotListener
+                val lista = PartesJugadores.unir(partes.map { it!!.first }).mapNotNull { (id, datos) ->
+                    @Suppress("UNCHECKED_CAST")
+                    val m = datos as? Map<String, Any?> ?: return@mapNotNull null
+                    if ((m["nombre"] as? String).isNullOrBlank()) null else jugadorFrom(id, m)
+                }.sortedBy { it.busqueda }
+                trySend(ListaJugadores(lista, delServidor = partes.all { it!!.second }, actualizado = partes[0]!!.third))
             }
-            val lista = (snap?.get("jugadores") as? Map<*, *>).orEmpty().mapNotNull { (id, datos) ->
-                @Suppress("UNCHECKED_CAST")
-                val m = datos as? Map<String, Any?> ?: return@mapNotNull null
-                if (id !is String || (m["nombre"] as? String).isNullOrBlank()) null else jugadorFrom(id, m)
-            }.sortedBy { it.busqueda }
-            trySend(ListaJugadores(lista, delServidor = snap?.metadata?.isFromCache == false, actualizado = snap?.getString("actualizado")))
         }
-        awaitClose { registration.remove() }
+        awaitClose { registros.forEach { it.remove() } }
     }
 
     /** Ya hay otro jugador con ese nombre y año de nacimiento. */
@@ -493,7 +510,13 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
             val web = linkedMapOf<String, Any?>("nombre" to queda.nombre)
             ficha["anioNacimiento"]?.let { web["anioNacimiento"] = it }
             UnificarJugadores.CAMPOS_STATS.forEach { web[it] = ficha[it] }
-            tx.set(resumenJugadoresRef, mapOf("jugadores" to mapOf(quedaId to web, quitaId to FieldValue.delete())), SetOptions.merge())
+            // Pueden vivir en partes distintas del resumen
+            if (PartesJugadores.parte(quedaId) == PartesJugadores.parte(quitaId)) {
+                tx.set(resumenDe(quedaId), mapOf("jugadores" to mapOf(quedaId to web, quitaId to FieldValue.delete())), SetOptions.merge())
+            } else {
+                tx.set(resumenDe(quedaId), mapOf("jugadores" to mapOf(quedaId to web)), SetOptions.merge())
+                tx.set(resumenDe(quitaId), mapOf("jugadores" to mapOf(quitaId to FieldValue.delete())), SetOptions.merge())
+            }
             if (hx.exists()) {
                 tx.set(historialRef(quedaId), UnificarJugadores.historiales(hq.data, hx.data))
                 tx.delete(hx.reference)
@@ -546,7 +569,7 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
                 ),
             )
             tx.update(
-                resumenJugadoresRef,
+                resumenDe(jugador.id),
                 FieldPath.of("jugadores", jugador.id, "nombre"), limpio,
                 FieldPath.of("jugadores", jugador.id, "anioNacimiento"), anioNacimiento.toLong(),
             )
@@ -578,15 +601,16 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
         val toca = lista.jugadores.isEmpty() || ultima == null || ultima.plus(revisionResumen).isBefore(Instant.now())
         if (!toca) return false
         val tomada = db.runTransaction<ResumenTomado?> { tx ->
-            val s = tx.get(resumenJugadoresRef)
+            val partes = resumenPartesRefs.map { tx.get(it) }
+            val s = partes[0]
             val ahora = Instant.now()
             val marca = s.getString("actualizado")?.let { runCatching { Instant.parse(it) }.getOrNull() }
-            val hayJugadores = (s.get("jugadores") as? Map<*, *>).orEmpty().isNotEmpty()
-            val yaHecha = marca != null && (marca.plus(tomaRevision).isAfter(ahora) || (hayJugadores && marca.plus(revisionResumen).isAfter(ahora)))
+            val jugadores = PartesJugadores.unir(partes.map { it.get("jugadores") })
+            val yaHecha = marca != null && (marca.plus(tomaRevision).isAfter(ahora) || (jugadores.isNotEmpty() && marca.plus(revisionResumen).isAfter(ahora)))
             if (yaHecha) return@runTransaction null
-            if (s.exists()) tx.update(resumenJugadoresRef, "actualizado", ahora.toString())
-            else tx.set(resumenJugadoresRef, mapOf("jugadores" to emptyMap<String, Any?>(), "actualizado" to ahora.toString()))
-            ResumenTomado(s.get("jugadores"))
+            if (s.exists()) tx.update(resumenMarcaRef, "actualizado", ahora.toString())
+            else tx.set(resumenMarcaRef, mapOf("jugadores" to emptyMap<String, Any?>(), "actualizado" to ahora.toString()))
+            ResumenTomado(partes.map { it.get("jugadores") })
         }.await() ?: return false
         val todos = jugadoresRef.get().await()
             .also { MedidorLecturas.contarGet("liga", it.metadata.isFromCache, it.size()) }
@@ -596,8 +620,8 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
         return reescrito
     }
 
-    /** Lo que tenía el resumen al tomar la revisión (para no volver a leerlo). */
-    private class ResumenTomado(val jugadores: Any?)
+    /** Lo que tenía cada parte del resumen al tomar la revisión (para no volver a leerlas). */
+    private class ResumenTomado(val jugadores: List<Any?>)
 
     suspend fun crearJugador(nombre: String, anioNacimiento: Int): Jugador {
         val ref = jugadoresRef.document()
@@ -614,7 +638,7 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
                     "creado" to Instant.now().toString(),
                 )
             )
-            batch.set(resumenJugadoresRef, mapOf("jugadores" to mapOf(ref.id to jugador.resumenWeb())), SetOptions.merge())
+            batch.set(resumenDe(ref.id), mapOf("jugadores" to mapOf(ref.id to jugador.resumenWeb())), SetOptions.merge())
         }.await()
         return jugador
     }
@@ -632,24 +656,30 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
                 resumen[jugadorId] = incrementos
             }
         }
-        if (resumen.isNotEmpty()) {
-            tx.set(resumenJugadoresRef, mapOf("jugadores" to resumen), SetOptions.merge())
+        // Una escritura por parte del resumen que tenga a alguno de estos jugadores
+        PartesJugadores.repartir(resumen).forEachIndexed { n, parte ->
+            if (parte.isNotEmpty()) tx.set(resumenParteRef(n), mapOf("jugadores" to parte), SetOptions.merge())
         }
     }
 
     /**
      * Revisa que el resumen de la web coincida con la colección de jugadores ([jugadores] recién
-     * leídos) y, si no, lo vuelve a escribir completo. Cuesta 1 lectura; la escritura solo si hace
-     * falta (la primera vez, o si algo se desfasó). Devuelve true si tuvo que reescribirlo.
+     * leídos) y reescribe completa cada parte que no coincida. Cuesta 1 lectura por parte (0 si ya se
+     * leyeron, [leido]); las escrituras solo si hace falta (la primera vez, al repartir el documento
+     * único de antes, o si algo se desfasó). Devuelve true si tuvo que reescribir alguna parte.
      */
-    suspend fun sincronizarResumenJugadores(jugadores: List<Jugador>, leido: Any? = SIN_LEER): Boolean {
-        val esperado = jugadores.associate { it.id to it.resumenWeb() }
-        val actual = if (leido !== SIN_LEER) leido else resumenJugadoresRef.get().await().get("jugadores")
-        if (actual == esperado) return false
-        resumenJugadoresRef.set(
-            mapOf("jugadores" to esperado, "actualizado" to Instant.now().toString())
-        ).await()
-        return true
+    suspend fun sincronizarResumenJugadores(jugadores: List<Jugador>, leido: List<Any?>? = null): Boolean {
+        val esperado = PartesJugadores.repartir(jugadores.associate { it.id to it.resumenWeb() })
+        val actual = leido ?: resumenPartesRefs.map { it.get().await().get("jugadores") }
+        var reescrito = false
+        esperado.forEachIndexed { n, parte ->
+            if (actual.getOrNull(n) == parte) return@forEachIndexed
+            resumenParteRef(n).set(mapOf("jugadores" to parte, "actualizado" to Instant.now().toString())).await()
+            reescrito = true
+        }
+        // El documento único de antes ya no lo lee nadie: se borra si quien revisa es admin
+        runCatching { resumenViejoRef.delete().await() }
+        return reescrito
     }
 
     /**
@@ -766,7 +796,5 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
 
         /** Preferencia: los torneos inactivos de este proyecto ya tienen todos su campo `cancha`. */
         private const val INACTIVOS_CON_CANCHA = "inactivosConCancha"
-
-        private val SIN_LEER = Any()
     }
 }

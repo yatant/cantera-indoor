@@ -41,7 +41,7 @@ private data class FilaEdad(val clave: String, val titulo: String, val g: Edades
 
 /**
  * Jugadores · Por edad: jugadores y estadísticas por año de nacimiento y rango de edad. Sale de la lista
- * que ya se descargó (resumen/jugadores): no cuesta lecturas extra. Espejo de admin/jugadores/edades (panel).
+ * que ya se descargó (resumen/jugadores_0..3): no cuesta lecturas extra. Espejo de admin/jugadores/edades (panel).
  */
 @Composable
 fun JugadoresEdades(jugadores: List<Jugador>, modifier: Modifier = Modifier) {

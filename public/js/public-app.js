@@ -22,6 +22,7 @@ import { leerRutaEquipo, rutaEquipo, resumenEquipo } from './public-index/equipo
 import { leerRutaComparar, rutaComparar, compararJugadores, marcadorComparacion, frenteAFrente } from './public-index/comparar.js';
 import { buscarTodo, MIN_LETRAS } from './public-index/buscador.js';
 import { crearEscuchas, crearMedidor, lecturasDe, textoActualizado } from './public-index/escuchas.js';
+import { idsPartes, unir } from './public-index/partes-jugadores.js';
 import { salonDesdeResumen, historialDesdeResumen, frenteDesdeHistoriales, torneosDelResumen } from './public-index/resumenes-torneo.js';
 import { CLAVE_QUINIELA, SIGNOS, clavePronostico, signoDe, cerrado as quinielaCerrada, calificar, limpiar as limpiarQuiniela, textoQuiniela } from './public-index/quiniela.js';
 import {
@@ -59,6 +60,13 @@ const VIVO_CADUCA_MS = 3 * 60 * 60 * 1000;
  * se usan de la copia local (0 lecturas).
  */
 const RESUMENES_VIGENCIA_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Resumen de jugadores (resumen/jugadores_0..3): no se escucha en vivo, se lee y se guarda. Al abrir la
+ * web sirve la copia de hasta 1 h; en Jugadores, una ficha, comparar o el buscador, la de hasta 5 min.
+ */
+const JUGADORES_VIGENCIA_MS = 60 * 60 * 1000;
+const JUGADORES_FRESCOS_MS = 5 * 60 * 1000;
 const CLAVE_RESUMENES_LEIDOS = 'resumenesLeidos';
 
 /**
@@ -286,16 +294,7 @@ createApp({
                 state.cargandoTorneos = false;
             }), e => { console.error(e); state.cargandoTorneos = false; }));
 
-            // Un solo documento con todos los jugadores (1 lectura en vez de una por jugador).
-            // Lo mantiene la app; solo trae el año de nacimiento, no la fecha completa.
-            escuchas.escuchar('jugadores', () => onSnapshot(doc(db, "resumen", "jugadores"), { includeMetadataChanges: true }, contando('jugadores', snap => {
-                const j = {};
-                Object.entries(snap.data()?.jugadores || {}).forEach(([id, datos]) => {
-                    if (datos?.nombre) j[id] = { id, ...datos };
-                });
-                state.jugadores = j;
-                state.cargandoJugadores = false;
-            }), e => { console.error(e); state.cargandoJugadores = false; }));
+            cargarJugadores();
 
             cargarPatrocinadores();
             cargarContacto();
@@ -764,7 +763,7 @@ createApp({
         // resumen/salon (Salón de la fama y buscador), historial_jugadores/{id} (ficha y comparar) y, solo
         // al abrir la página de un equipo o un resultado de un torneo archivado, ese torneo suelto.
         /** Lee un documento una vez; si se leyó del servidor hace menos de RESUMENES_VIGENCIA_MS, de la copia local. */
-        function leerResumen(ref, clave, seccion) {
+        function leerResumen(ref, clave, seccion, vigencia = RESUMENES_VIGENCIA_MS) {
             let leidos = {};
             try { leidos = JSON.parse(localStorage.getItem(CLAVE_RESUMENES_LEIDOS) || '{}'); } catch { /* sin almacenamiento */ }
             const delServidor = () => getDoc(ref).then(snap => {
@@ -775,8 +774,33 @@ createApp({
                 try { localStorage.setItem(CLAVE_RESUMENES_LEIDOS, JSON.stringify(Object.fromEntries(recientes))); } catch { /* sin almacenamiento */ }
                 return snap;
             });
-            return Date.now() - (leidos[clave] || 0) < RESUMENES_VIGENCIA_MS ? getDocFromCache(ref).catch(delServidor) : delServidor();
+            return Date.now() - (leidos[clave] || 0) < vigencia ? getDocFromCache(ref).catch(delServidor) : delServidor();
         }
+
+        /**
+         * Todos los jugadores, de las partes del resumen (1 lectura por parte, 0 si la copia guardada tiene
+         * menos de [vigencia]). Los mantiene la app; solo traen el año de nacimiento, no la fecha completa.
+         */
+        let leyendoJugadores = null;
+        function cargarJugadores(vigencia = JUGADORES_VIGENCIA_MS) {
+            if (leyendoJugadores) return leyendoJugadores;
+            const parte = (id) => leerResumen(doc(db, 'resumen', id), 'r:' + id, 'jugadores', vigencia)
+                .then(snap => snap.get('jugadores') || {})
+                .catch(e => { console.error('Jugadores:', e); return {}; });
+            leyendoJugadores = Promise.all(idsPartes().map(parte))
+                // Mientras no se reparta el documento único de antes (lo hace el panel o la app), se usa ese
+                .then(async (mapas) => { const m = unir(mapas); return Object.keys(m).length ? m : parte('jugadores'); })
+                .then(mapa => {
+                    const j = {};
+                    Object.entries(mapa).forEach(([id, datos]) => { if (datos?.nombre) j[id] = { id, ...datos }; });
+                    state.jugadores = j;
+                })
+                .finally(() => { state.cargandoJugadores = false; leyendoJugadores = null; });
+            return leyendoJugadores;
+        }
+        // Donde se ven estadísticas de jugadores se piden más frescas
+        watch(() => state.seccion === 'jugadores' || ['jugador', 'comparar', 'buscar'].includes(state.detalle?.tipo),
+            (fresco) => { if (fresco) cargarJugadores(JUGADORES_FRESCOS_MS); });
         const pedidos = new Set();
         function pedirSalon() {
             if (pedidos.has('salon')) return;
