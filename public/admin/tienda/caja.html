@@ -7,33 +7,37 @@
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#000000">
   <link rel="icon" href="/icons/icono.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="preload" href="/fonts/saira.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/saira-italica.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/fuentes.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
   <link rel="stylesheet" href="/css/cantera.css">
   <link rel="stylesheet" href="/css/admin.css">
+  <link rel="stylesheet" href="/css/admin-pantallas.css">
   <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
-  <script>try { var t = localStorage.getItem('tema'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+  <script src="/js/tema.js"></script>
 </head>
 <body>
 <div id="app" v-cloak>
 <pos-marco>
   <section>
-    <div v-if="s.cargandoTurno || s.cargando" class="spinner"></div>
+    <div v-if="s.cargandoTurno || s.cargando" class="esqueleto" role="status" aria-label="Cargando…"></div>
     <div v-else-if="!s.turno" class="card login" style="text-align:center">
       <i class="fa-solid fa-cash-register" style="font-size:40px;color:var(--primary)"></i>
       <h1>Abre tu turno</h1>
       <p class="muted">Escribe el fondo inicial: el efectivo con el que empieza la caja para dar cambio.</p>
       <form @submit.prevent="abrir" style="display:grid;gap:12px;margin-top:12px">
+        <div v-if="puntos.length > 1" class="field" style="text-align:left">¿En qué punto de venta estás?
+          <div class="chips"><button type="button" v-for="p in puntos" :key="p.id" :class="{ on: puntoElegido?.id === p.id }" @click="s.puntoId = p.id">{{ p.nombre }}</button></div>
+        </div>
         <label class="field">Fondo inicial<input v-model="s.fondo" inputmode="decimal" placeholder="$500.00" v-foco></label>
-        <button class="btn primary" :disabled="s.abriendo">{{ s.abriendo ? 'Abriendo…' : 'Abrir turno' }}</button>
+        <button class="btn primary" :disabled="s.abriendo || !puntoElegido">{{ s.abriendo ? 'Abriendo…' : !puntoElegido ? 'Elige el punto de venta' : puntos.length > 1 ? 'Abrir turno en ' + puntoElegido.nombre : 'Abrir turno' }}</button>
       </form>
     </div>
     <template v-else>
       <div class="turno-barra card">
-        <span><b>Turno</b> desde {{ horaDe(s.turno.aperturaLocal) }} · fondo {{ dinero(s.turno.fondoCent) }}<template v-if="s.turnoTickets"> · {{ s.turnoTickets }} ventas aquí ({{ dinero(s.turnoCent) }})</template><template v-if="salidasCent"> · salidas {{ dinero(salidasCent) }}</template></span>
-        <span style="display:flex;gap:6px"><button class="btn sm" @click="abrirSalida"><i class="fa-solid fa-arrow-right-from-bracket"></i> Salida</button><button class="btn sm" @click="prepararCorte"><i class="fa-solid fa-calculator"></i> Corte</button></span>
+        <span><template v-if="variosPuntos"><b>{{ nombrePuntoTurno }}</b> · </template><b>Turno</b> desde {{ horaDe(s.turno.aperturaLocal) }} · fondo {{ dinero(s.turno.fondoCent) }}<template v-if="s.turnoTickets"> · {{ s.turnoTickets }} ventas aquí ({{ dinero(s.turnoCent) }})</template><template v-if="salidasCent"> · salidas {{ dinero(salidasCent) }}</template></span>
+        <span style="display:flex;gap:6px"><button class="btn sm" @click="s.impresora = true"><i class="fa-solid fa-print"></i> Impresora</button><button class="btn sm" @click="abrirSalida"><i class="fa-solid fa-arrow-right-from-bracket"></i> Salida</button><button class="btn sm" @click="prepararCorte"><i class="fa-solid fa-calculator"></i> Corte</button></span>
       </div>
       <div class="caja">
         <div class="caja-productos">
@@ -46,7 +50,7 @@
           <div v-if="!s.productos.length" class="card empty"><i class="fa-solid fa-tags"></i><h3>No hay productos</h3><p>El admin los da de alta en Tienda → Catálogo.</p></div>
           <div v-else-if="!visibles.length" class="card empty"><h3>Sin resultados</h3></div>
           <div class="productos-grid">
-            <button v-for="p in visibles" :key="p.id" class="card producto" @click="agregar(p)">
+            <button v-for="p in visibles" :key="p.id" class="card producto" @click="tocarProducto(p)" @pointerdown="presionar(p)" @pointerup="soltar" @pointerleave="soltar" @contextmenu.prevent="soltar(); pedirCantidad(p)" title="Mantén presionado para escribir la cantidad">
               <span class="producto-cab"><b>{{ p.nombre }}</b><span v-if="p.imagenUrl" class="foto-prod"><img :src="p.imagenUrl" alt="" loading="lazy" referrerpolicy="no-referrer" @error="$event.target.parentNode.remove()"></span></span>
               <span class="precio">{{ dinero(p.precioCent) }}</span>
               <span class="faint" :class="{ bajo: (p.stock || 0) <= (p.stockMinimo || 0) }" style="font-size:12px">{{ p.stock || 0 }} en stock</span>
@@ -54,11 +58,11 @@
           </div>
         </div>
         <aside class="card carrito">
-          <h2 class="sec" style="justify-content:space-between">Ticket <button v-if="s.carrito.length" class="btn sm" @click="s.carrito = []">Vaciar</button></h2>
+          <h2 class="sec" style="justify-content:space-between">Ticket <span v-if="s.carrito.length" style="display:flex;gap:6px"><button class="btn sm" title="Sale sin cobrarse con el PIN de un admin" @click="abrirCortesia"><i class="fa-solid fa-gift"></i> Cortesía</button><button class="btn sm" @click="vaciar">Vaciar</button></span></h2>
           <div v-if="!s.carrito.length" class="faint" style="padding:20px 0;text-align:center">Toca un producto o escanéalo.</div>
           <div v-for="x in s.carrito" :key="x.producto.id" class="linea">
             <div style="min-width:0"><b class="truncate" style="display:block">{{ x.producto.nombre }}</b><span class="faint" style="font-size:12px">{{ dinero(x.producto.precioCent) }} c/u</span></div>
-            <div class="cantidad"><button class="btn sm" @click="cambiarCantidad(x.producto.id, x.cantidad - 1)">−</button><b>{{ x.cantidad }}</b><button class="btn sm" @click="cambiarCantidad(x.producto.id, x.cantidad + 1)">+</button></div>
+            <div class="cantidad"><button class="btn sm" @click="cambiarCantidad(x.producto.id, x.cantidad - 1)" :aria-label="'Quitar uno de ' + x.producto.nombre">−</button><b aria-live="polite">{{ x.cantidad }}</b><button class="btn sm" @click="cambiarCantidad(x.producto.id, x.cantidad + 1)" :aria-label="'Agregar uno de ' + x.producto.nombre">+</button></div>
             <b class="r">{{ dinero(x.producto.precioCent * x.cantidad) }}</b>
           </div>
           <div class="total-ticket"><span>{{ unidades }} piezas</span><b>{{ dinero(total) }}</b></div>
@@ -70,15 +74,62 @@
 
   <div v-if="s.cobro" class="modal-bg" @click.self="s.cobro = null">
     <form class="card modal" @submit.prevent="cobrar">
-      <h3>Cobrar {{ dinero(total) }}</h3>
+      <h3>Cobrar</h3>
       <div class="chips" style="margin-bottom:14px"><button type="button" v-for="(n, k) in METODOS" :key="k" :class="{ on: s.cobro.metodo === k }" @click="s.cobro.metodo = k">{{ n }}</button></div>
+      <!-- Total · Recibido · Cambio de un vistazo (ResumenCobro en CajaScreen.kt) -->
+      <div class="cobro-resumen" :class="{ efectivo: s.cobro.metodo === 'efectivo', falta: s.cobro.metodo === 'efectivo' && estado.faltaCent > 0 }" aria-live="polite">
+        <div><span class="label">Total</span><b>{{ dinero(total) }}</b></div>
+        <template v-if="s.cobro.metodo === 'efectivo'">
+          <div><span class="label">Recibido</span><b>{{ estado.recibidoCent != null ? dinero(estado.recibidoCent) : '—' }}</b></div>
+          <div class="cambio"><span class="label">{{ estado.faltaCent > 0 ? 'Falta' : 'Cambio' }}</span><b class="cambio-grande" :class="{ falta: estado.faltaCent > 0 }">{{ estado.faltaCent > 0 ? dinero(estado.faltaCent) : estado.cambioCent != null ? dinero(estado.cambioCent) : '—' }}</b></div>
+        </template>
+      </div>
       <template v-if="s.cobro.metodo === 'efectivo'">
-        <label class="field">Pagó con (opcional)<input v-model="s.cobro.pagoCon" inputmode="decimal" placeholder="$0.00" v-foco></label>
-        <div v-if="cambio != null" class="cambio" :class="{ bajo: cambio < 0 }">{{ cambio < 0 ? 'Falta ' + dinero(-cambio) : 'Cambio ' + dinero(cambio) }}</div>
+        <label class="field">Pagó con<input v-model="s.cobro.pagoCon" inputmode="decimal" :placeholder="dinero(total)" v-foco :aria-invalid="!!estado.error" aria-describedby="ayuda-pago">
+          <span v-if="estado.error" id="ayuda-pago" class="error-campo">{{ estado.error }}</span><span v-else id="ayuda-pago" class="faint" style="font-weight:500;font-size:12px">Vacío = pago exacto</span></label>
+        <div class="chips" style="margin:8px 0 0"><button type="button" @click="s.cobro.pagoCon = ''">Exacto</button><button type="button" v-for="b in billetes" :key="b" @click="s.cobro.pagoCon = String(b / 100)">{{ dinero(b) }}</button></div>
       </template>
       <div v-if="s.cobro.error" class="error">{{ s.cobro.error }}</div>
-      <div class="acciones"><button type="button" class="btn" @click="s.cobro = null">Cancelar</button><button class="btn primary" :disabled="s.cobrando">{{ s.cobrando ? 'Cobrando…' : 'Cobrar' }}</button></div>
+      <div class="acciones"><button type="button" class="btn" @click="s.cobro = null">Cancelar</button><button class="btn primary btn-cobrar" :disabled="s.cobrando || (s.cobro.metodo === 'efectivo' && !!estado.error)" :aria-busy="s.cobrando">{{ s.cobrando ? 'Cobrando…' : 'Cobrar ' + dinero(total) }}</button></div>
     </form>
+  </div>
+
+  <div v-if="s.cantidad" class="modal-bg" @click.self="s.cantidad = null">
+    <form class="card modal" @submit.prevent="aceptarCantidad">
+      <h3>{{ s.cantidad.p.nombre }}</h3>
+      <label class="field">Cantidad en el ticket<input v-model="s.cantidad.n" type="number" inputmode="numeric" min="0" max="999" v-foco></label>
+      <p class="faint" style="font-size:12px;margin:6px 0 0">0 lo quita del ticket.</p>
+      <div class="acciones"><button type="button" class="btn" @click="s.cantidad = null">Cancelar</button><button class="btn primary">Listo</button></div>
+    </form>
+  </div>
+
+  <div v-if="s.cortesia" class="modal-bg" @click.self="s.cortesia.enviando || (s.cortesia = null)">
+    <form class="card modal" @submit.prevent="darCortesia">
+      <h3>Cortesía · {{ unidades }} piezas</h3>
+      <p class="muted" style="margin-top:-6px">Sale sin cobrarse: baja del inventario, no cuenta en tu efectivo y queda registrada con quién la autorizó. Valor {{ dinero(total) }} · costo {{ dinero(costoCarrito) }}.</p>
+      <div v-if="!admins.length" class="error">Ningún administrador tiene PIN. Cada admin lo crea en Cuenta → PIN de cortesías.</div>
+      <div v-else style="display:grid;gap:14px">
+        <div class="field">¿Quién autoriza?<div class="chips"><button type="button" v-for="a in admins" :key="a.id" :class="{ on: s.cortesia.autorizoId === a.id }" @click="s.cortesia.autorizoId = a.id">{{ a.nombre }}</button></div></div>
+        <label class="field">PIN del administrador<input v-model="s.cortesia.pin" type="password" inputmode="numeric" autocomplete="off" maxlength="6" pattern="[0-9]*" v-foco></label>
+        <label class="field">Motivo (opcional)<input v-model="s.cortesia.motivo" maxlength="120" placeholder="Consumo del jefe, premio al árbitro…"></label>
+      </div>
+      <div v-if="s.cortesia.error" class="error">{{ s.cortesia.error }}</div>
+      <div class="acciones"><button type="button" class="btn" :disabled="s.cortesia.enviando" @click="s.cortesia = null">Cancelar</button><button class="btn primary" :disabled="s.cortesia.enviando || !admins.length" :aria-busy="s.cortesia.enviando">{{ s.cortesia.enviando ? 'Revisando…' : 'Registrar cortesía' }}</button></div>
+    </form>
+  </div>
+
+  <div v-if="s.impresora" class="modal-bg" @click.self="s.impresora = false">
+    <div class="card modal">
+      <h3>Impresora de tickets</h3>
+      <p class="muted" style="margin-top:-6px">Conecta la impresora térmica por USB e instala su driver. El ticket se manda a la impresora del sistema: la primera vez elígela en el cuadro de impresión y quita márgenes, encabezados y pies de página. En la app se usa por Bluetooth.</p>
+      <div style="display:grid;gap:14px">
+        <div class="field">Papel<div class="seg"><button type="button" v-for="w in [80, 58]" :key="w" :class="{ on: s.ajustesImpresora.anchoMm === w }" @click="s.ajustesImpresora.anchoMm = w">{{ w }} mm</button></div></div>
+        <label class="check"><input type="checkbox" v-model="s.ajustesImpresora.alCobrar"> Imprimir al cobrar</label>
+        <button type="button" class="btn" @click="imprimirPrueba"><i class="fa-solid fa-print"></i> Imprimir prueba</button>
+        <button type="button" class="btn" :disabled="!s.ultimoTicket" @click="imprimirTicket(s.ultimoTicket)"><i class="fa-solid fa-receipt"></i> Reimprimir último ticket</button>
+      </div>
+      <div class="acciones"><button type="button" class="btn primary" @click="s.impresora = false">Listo</button></div>
+    </div>
   </div>
 
   <div v-if="s.salida" class="modal-bg" @click.self="s.salida = null">
@@ -91,7 +142,7 @@
         <label class="field">¿En qué se gastó?<input v-model="s.salida.descripcion" maxlength="120"></label>
       </div>
       <div v-if="s.salida.error" class="error">{{ s.salida.error }}</div>
-      <div class="acciones"><button type="button" class="btn" @click="s.salida = null">Cancelar</button><button class="btn primary" :disabled="s.salida.enviando">Registrar</button></div>
+      <div class="acciones"><button type="button" class="btn" @click="s.salida = null">Cancelar</button><button class="btn primary" :disabled="s.salida.enviando" :aria-busy="s.salida.enviando">Registrar</button></div>
     </form>
   </div>
 
@@ -120,7 +171,7 @@
           <div class="error" style="margin:0 0 6px">{{ s.corte.errorLectura }}</div>
           <p class="muted" style="margin:0">Revisa tu conexión a internet y vuelve a intentar. Lo que contaste no se pierde.</p>
         </template>
-        <div v-else class="spinner"></div>
+        <div v-else class="esqueleto" role="status" aria-label="Cargando…"></div>
         <div class="acciones"><button class="btn" @click="s.corte.paso = 'contar'">Volver a contar</button><button class="btn primary" :disabled="s.corte.leyendo" @click="leerCorte">{{ s.corte.leyendo ? 'Leyendo…' : 'Reintentar' }}</button></div>
       </template>
       <template v-else>
@@ -136,9 +187,10 @@
           <div><span>Tarjeta</span><b>{{ dinero(s.corte.datos.tarjetaCent) }}</b></div>
           <div><span>Transferencia</span><b>{{ dinero(s.corte.datos.transferenciaCent) }}</b></div>
           <div v-if="s.corte.datos.canceladas"><span>Canceladas ({{ s.corte.datos.canceladas }})</span><b>{{ dinero(s.corte.datos.canceladasCent) }}</b></div>
+          <div v-if="s.corte.datos.cortesias"><span>Cortesías ({{ s.corte.datos.cortesias }}, {{ s.corte.datos.cortesiasUnidades }} pzas, no cuentan)</span><b>costo {{ dinero(s.corte.datos.cortesiasCostoCent) }}</b></div>
         </div>
         <label class="field" style="margin-top:12px">Nota (opcional)<input v-model="s.corte.nota" maxlength="200"></label>
-        <div class="acciones"><button class="btn" @click="s.corte.paso = 'contar'">Volver a contar</button><button class="btn primary" :disabled="s.corte.enviando" @click="cerrar">{{ s.corte.enviando ? 'Cerrando…' : 'Cerrar turno' }}</button></div>
+        <div class="acciones"><button class="btn" @click="s.corte.paso = 'contar'">Volver a contar</button><button class="btn primary" :disabled="s.corte.enviando" @click="cerrar" :aria-busy="s.corte.enviando">{{ s.corte.enviando ? 'Cerrando…' : 'Cerrar turno' }}</button></div>
       </template>
     </div>
   </div>

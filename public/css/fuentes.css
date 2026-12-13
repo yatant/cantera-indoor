@@ -1,0 +1,46 @@
+/* =========================================================
+   Tipografía de Cantera: Saira (variable, alojada en /fonts).
+   Misma letra que la app Android (res/font).
+
+   - 'Saira': texto normal (ancho 100 %).
+   - 'Saira Condensed': títulos, marcadores y nombres de equipo.
+     Es la misma fuente con el ancho fijado al 75 %, así sirve
+     igual en CSS que en los dibujos de <canvas> (ctx.font).
+   Subconjunto latino de Google Fonts (licencia OFL).
+   ========================================================= */
+
+@font-face {
+  font-family: 'Saira';
+  src: url('/fonts/saira.woff2') format('woff2');
+  font-weight: 100 900;
+  font-stretch: 50% 125%;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Saira';
+  src: url('/fonts/saira-italica.woff2') format('woff2');
+  font-weight: 100 900;
+  font-stretch: 50% 125%;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Saira Condensed';
+  src: url('/fonts/saira.woff2') format('woff2');
+  font-weight: 100 900;
+  font-stretch: 75%;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Saira Condensed';
+  src: url('/fonts/saira-italica.woff2') format('woff2');
+  font-weight: 100 900;
+  font-stretch: 75%;
+  font-style: italic;
+  font-display: swap;
+}

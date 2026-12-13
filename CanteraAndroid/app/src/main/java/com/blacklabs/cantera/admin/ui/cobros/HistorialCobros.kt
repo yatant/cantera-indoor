@@ -1,6 +1,9 @@
 package com.blacklabs.cantera.admin.ui.cobros
 
+import com.blacklabs.cantera.admin.ui.components.ChipFiltro
+import com.blacklabs.cantera.admin.domain.Interaccion
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,9 +35,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 
 /** Todos los cobros del mes (equipos y rentas), con totales por concepto. El admin puede cancelar. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun HistorialContenido(state: CobrosUiState, vm: CobrosViewModel, usuario: Usuario, modifier: Modifier) {
     var cancelar by remember { mutableStateOf<Cobro?>(null) }
+    // Atajos Hoy / Esta semana: solo en el mes actual (igual que el panel)
+    var rango by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("mes") }
+    val esActual = state.mes == YearMonth.now()
+    val hoy = java.time.LocalDate.now().toString()
     LazyColumn(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -52,10 +60,19 @@ internal fun HistorialContenido(state: CobrosUiState, vm: CobrosViewModel, usuar
                 modifier = Modifier.widthIn(max = 720.dp),
             )
         }
-        val lista = state.cobrosMes
+        if (esActual) item {
+            androidx.compose.foundation.layout.FlowRow(Modifier.widthIn(max = 720.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("mes" to "Todo el mes", "semana" to "Esta semana", "hoy" to "Hoy").forEach { (k, n) ->
+                    ChipFiltro(selected = rango == k, onClick = { rango = k }, label = { Text(n) })
+                }
+            }
+        }
+        val lista = state.cobrosMes?.filter { !esActual || Interaccion.enRango(it.dia, rango, hoy) }
         when {
             lista == null -> item { LoadingBox(Modifier.padding(32.dp), "Cargando cobros…") }
-            lista.isEmpty() -> item { EmptyState(Icons.Default.History, "Sin cobros este mes") }
+            lista.isEmpty() -> item {
+                EmptyState(Icons.Default.History, when { !esActual -> "Sin cobros este mes"; rango == "hoy" -> "Sin cobros hoy"; rango == "semana" -> "Sin cobros esta semana"; else -> "Sin cobros este mes" })
+            }
             else -> {
                 item {
                     val ok = lista.filterNot { it.cancelado }
@@ -70,11 +87,11 @@ internal fun HistorialContenido(state: CobrosUiState, vm: CobrosViewModel, usuar
                         }
                     }
                 }
-                items(lista, key = { it.id }) { c ->
+                items(lista, key = { it.id }) { c -> Box(Modifier.animateItem()) {
                     androidx.compose.foundation.layout.Box(Modifier.widthIn(max = 720.dp)) {
                         CobroCard(c, usuario.esAdmin, onCancelar = { vm.limpiarError(); cancelar = c })
                     }
-                }
+                } }
             }
         }
     }

@@ -5,8 +5,8 @@
 
 const ANCHO = 1080;
 const ALTO = 1350;
-const DISPLAY = '"Barlow Condensed", "Arial Narrow", sans-serif';
-const TEXTO = 'Inter, system-ui, sans-serif';
+const DISPLAY = '"Saira Condensed", "Arial Narrow", sans-serif';
+const TEXTO = 'Saira, system-ui, sans-serif';
 
 /**
  * @param {object} d
@@ -25,9 +25,9 @@ const TEXTO = 'Inter, system-ui, sans-serif';
  */
 export async function imagenResultado(d) {
     await Promise.all([
-        document.fonts.load(`900 italic 100px "Barlow Condensed"`),
-        document.fonts.load(`800 100px "Barlow Condensed"`),
-        document.fonts.load(`700 40px Inter`),
+        document.fonts.load(`900 italic 100px "Saira Condensed"`),
+        document.fonts.load(`800 100px "Saira Condensed"`),
+        document.fonts.load(`700 40px Saira`),
     ]).catch(() => { /* sin fuentes: se usan las del sistema */ });
 
     const c = document.createElement('canvas');

@@ -1,371 +1,388 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es-MX">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Cantera Indoor</title>
-  <meta name="description" content="Partidos de la semana, resultados, tablas y estadísticas de jugadores de Cantera Indoor.">
+  <title>Cantera Indoor · Partidos, resultados y tablas de fútbol</title>
+  <meta name="description" content="Partidos de la semana, resultados, tablas, goleadores y estadísticas de los torneos de fútbol de Cantera Indoor en Hidalgo del Parral, Chihuahua.">
+  <link rel="canonical" href="https://cantera-indoor.web.app/">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Cantera Indoor">
+  <meta property="og:locale" content="es_MX">
+  <meta property="og:title" content="Cantera Indoor · Partidos, resultados y tablas de fútbol">
+  <meta property="og:description" content="Partidos de la semana, resultados, tablas, goleadores y estadísticas de los torneos de fútbol de Cantera Indoor en Hidalgo del Parral, Chihuahua.">
+  <meta property="og:url" content="https://cantera-indoor.web.app/">
+  <meta property="og:image" content="https://cantera-indoor.web.app/icons/compartir.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Logo de La Cantera Indoor">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Cantera Indoor · Partidos, resultados y tablas de fútbol">
+  <meta name="twitter:description" content="Partidos de la semana, resultados, tablas, goleadores y estadísticas de los torneos de fútbol de Cantera Indoor en Hidalgo del Parral, Chihuahua.">
+  <meta name="twitter:image" content="https://cantera-indoor.web.app/icons/compartir.jpg">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "SportsActivityLocation",
+        "@id": "https://cantera-indoor.web.app/#organizacion",
+        "name": "La Cantera Indoor",
+        "alternateName": "Cantera Indoor",
+        "description": "Canchas de fútbol rápido, minifútbol 6vs6 y fútbol 7vs7 con torneos y escuelita en Hidalgo del Parral, Chihuahua.",
+        "url": "https://cantera-indoor.web.app/",
+        "logo": "https://cantera-indoor.web.app/icons/icono-512.png",
+        "image": "https://cantera-indoor.web.app/icons/compartir.jpg",
+        "address": {
+          "@type": "PostalAddress",
+          "streetAddress": "Abedul no. 1",
+          "postalCode": "33870",
+          "addressLocality": "Hidalgo del Parral",
+          "addressRegion": "Chihuahua",
+          "addressCountry": "MX"
+        },
+        "geo": { "@type": "GeoCoordinates", "latitude": 26.919299, "longitude": -105.679007 },
+        "hasMap": "https://www.google.com/maps/search/?api=1&query=26.919299,-105.679007",
+        "sameAs": ["https://www.facebook.com/profile.php?id=100057419080349"]
+      },
+      {
+        "@type": "WebSite",
+        "@id": "https://cantera-indoor.web.app/#sitio",
+        "name": "Cantera Indoor",
+        "url": "https://cantera-indoor.web.app/",
+        "inLanguage": "es-MX",
+        "publisher": { "@id": "https://cantera-indoor.web.app/#organizacion" }
+      }
+    ]
+  }
+  </script>
   <meta name="theme-color" content="#000000">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/icons/icono.svg" type="image/svg+xml">
   <link rel="icon" href="/icons/icono-192.png" type="image/png" sizes="192x192">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-title" content="Cantera">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
+  <!-- Conexiones que la página usa de inmediato: se abren mientras se lee el HTML -->
+  <link rel="preconnect" href="https://unpkg.com" crossorigin>
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+  <link rel="preconnect" href="https://cantera-indoor-default-rtdb.firebaseio.com" crossorigin>
+  <!-- Módulos de la app y de Firebase: se piden juntos en vez de uno tras otro -->
+  <link rel="modulepreload" href="/js/public-app.js">
+  <link rel="modulepreload" href="/js/firebase-config.js">
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js" crossorigin>
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js" crossorigin>
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.19.0/firebase-database.js" crossorigin>
+  <link rel="preload" href="/fonts/saira.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/saira-italica.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/fuentes.css">
+  <!-- Íconos: no detienen el primer pintado (se aplican en cuanto llegan) -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous"></noscript>
   <link rel="stylesheet" href="/css/cantera.css">
-  <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
-  <style>
-    /* ---------- Estructura ---------- */
-    .wrap { max-width: 1100px; margin: 0 auto; padding: 0 16px; }
-    main.wrap { padding-bottom: 110px; }
-
-    .topbar { position: sticky; top: 0; z-index: 40; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--border); }
-    .topbar .wrap { display: flex; align-items: center; gap: 16px; height: 64px; }
-    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: inherit; }
-    .brand-mark { width: 44px; height: 44px; flex: none; display: block; object-fit: contain; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .25)); }
-    .brand-name { font-family: var(--display); font-weight: 900; font-style: italic; font-size: 24px; letter-spacing: .02em; text-transform: uppercase; line-height: 1; }
-    .brand-name span { color: var(--primary); }
-
-    .tabs { display: flex; gap: 4px; margin-left: auto; background: var(--surface-2); padding: 4px; border-radius: 14px; }
-    .tabs button { padding: 8px 16px; border-radius: 10px; font-weight: 700; font-size: 14px; color: var(--text-2); display: flex; gap: 8px; align-items: center; transition: background .2s, color .2s; }
-    .tabs button.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
-    .icon-btn { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: var(--text-2); }
-    .icon-btn:hover { background: var(--surface-2); }
-
-    .canchas { display: flex; gap: 4px; margin: 16px 0 0; background: var(--surface-2); padding: 4px; border-radius: 14px; }
-    .canchas button { flex: 1; padding: 9px 8px; border-radius: 10px; font-weight: 700; font-size: 14px; color: var(--text-2); transition: background .2s, color .2s; }
-    .canchas button.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
-    .canchas .sm { display: none; }
-    @media (max-width: 520px) { .canchas .lg { display: none; } .canchas .sm { display: inline; } }
-    .bottom-nav { display: none; }
-    @media (max-width: 720px) {
-      .topbar .tabs { display: none; }
-      .topbar .theme { margin-left: auto; }
-      .bottom-nav { display: flex; position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 45; background: var(--surface); border: 1px solid var(--border); border-radius: 20px; box-shadow: var(--shadow-lg); padding: 6px; }
-      .bottom-nav button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 4px; border-radius: 14px; font-size: 11px; font-weight: 700; color: var(--text-3); }
-      .bottom-nav button i { font-size: 18px; }
-      .bottom-nav button.on { color: var(--primary); background: var(--primary-soft); }
-    }
-
-    .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin: 28px 0 18px; }
-    .page-head h1 { margin: 0; font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: clamp(30px, 6vw, 44px); line-height: .95; }
-    .page-head p { margin: 6px 0 0; color: var(--text-2); }
-
-    .search { position: relative; flex: 1 1 280px; max-width: 380px; }
-    .search input { width: 100%; height: 46px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); padding: 0 40px 0 42px; outline: none; transition: border-color .2s, box-shadow .2s; }
-    .search input:focus { border-color: var(--primary); box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 18%, transparent); }
-    .search > i { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: var(--text-3); }
-    .search button { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; border-radius: 10px; color: var(--text-3); }
-
-    h2.sec { font-size: 13px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); margin: 32px 0 12px; display: flex; align-items: center; gap: 10px; }
-    h2.sec::after { content: ""; flex: 1; height: 1px; background: var(--border); }
-
-    /* ---------- Banner en vivo ---------- */
-    .live-banner { margin-top: 18px; width: 100%; text-align: left; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 16px 20px; border-radius: var(--radius); color: #fff; background: radial-gradient(120% 140% at 0% 0%, #c0262a 0%, #3a0c0e 55%, #0a0a0a 100%); box-shadow: 0 12px 32px rgba(58, 12, 14, .35); position: relative; overflow: hidden; }
-    .live-banner .lb-top { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: #fecaca; }
-    .live-banner .badge-live { background: rgba(244, 63, 94, .18); color: #fda4af; }
-    .live-banner .badge-live .live-dot { background: #fb7185; }
-    .live-banner .team { font-size: clamp(18px, 4vw, 30px); }
-    .live-banner .lb-score { font-family: var(--display); font-weight: 900; font-size: clamp(36px, 8vw, 56px); display: flex; gap: 10px; align-items: center; line-height: 1; }
-    .live-banner .lb-score span.sep { opacity: .35; font-size: .6em; }
-    .live-banner .right { text-align: right; }
-
-    /* ---------- Selector de días ---------- */
-    .week-nav { display: flex; align-items: center; gap: 6px; margin-top: 12px; font-weight: 700; font-size: 14px; color: var(--text-2); }
-    .week-nav button { width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text-2); }
-    .week-nav button:disabled { opacity: .35; cursor: default; }
-    .week-nav span { min-width: 118px; text-align: center; font-variant-numeric: tabular-nums; }
-    .week-nav .week-today { width: auto; padding: 0 12px; color: var(--primary); }
-    .days { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
-    .day { padding: 10px 4px 9px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); display: flex; flex-direction: column; align-items: center; gap: 2px; transition: transform .15s, background .2s, border-color .2s; position: relative; }
-    .day:hover { transform: translateY(-1px); }
-    .day .d-name { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); }
-    .day .d-num { font-family: var(--display); font-weight: 800; font-size: 26px; line-height: 1; }
-    .day .d-count { font-size: 11px; color: var(--text-3); font-weight: 600; }
-    .day.today .d-name { color: var(--primary); }
-    .day.on { background: var(--primary); border-color: var(--primary); color: var(--on-primary); box-shadow: 0 8px 20px color-mix(in srgb, var(--primary) 35%, transparent); }
-    .day.on .d-name, .day.on .d-count { color: color-mix(in srgb, var(--on-primary) 80%, transparent); }
-
-    /* ---------- Tarjeta de partido ---------- */
-    .matches { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 12px; margin-top: 18px; }
-    .match { text-align: left; padding: 16px 18px; display: flex; flex-direction: column; gap: 14px; transition: transform .15s, box-shadow .2s, border-color .2s; border-left: 4px solid var(--tc); }
-    .match:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
-    .match.is-live { border-color: var(--live); border-left-color: var(--live); }
-    .match-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    .match-time { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 15px; }
-    .match-time .when { font-size: 12px; font-weight: 600; color: var(--text-3); }
-    .row-team { display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 12px; }
-    .avatar { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-family: var(--display); font-weight: 800; font-size: 15px; background: color-mix(in srgb, var(--tc) 14%, var(--surface)); color: var(--tc); }
-    .row-team .team { font-size: 21px; }
-    .row-team .goals { font-family: var(--display); font-weight: 900; font-size: 28px; min-width: 24px; text-align: right; }
-    .row-team.lost { opacity: .5; }
-    .row-team .win-mark { color: var(--win); font-size: 12px; margin-left: 6px; }
-    .match-teams { display: flex; flex-direction: column; gap: 10px; }
-    .status-final { font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); }
-    .status-prog { font-size: 12px; font-weight: 700; color: var(--primary); }
-
-    /* ---------- Torneos ---------- */
-    .chips-scroll { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px 0 6px; }
-    .chips-scroll::-webkit-scrollbar { display: none; }
-    .t-chip { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); font-weight: 700; color: var(--text-2); }
-    .t-chip .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--tc); }
-    .t-chip.on { background: var(--tc); border-color: var(--tc); color: #fff; }
-    .t-chip.on .dot { background: #fff; }
-
-    .t-hero { margin-top: 16px; padding: 22px; border-radius: var(--radius); color: #fff; background: linear-gradient(135deg, var(--tc), color-mix(in srgb, var(--tc) 55%, #0a0a0a)); display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
-    .t-hero h2 { margin: 0; font-family: var(--display); font-style: italic; font-weight: 900; font-size: clamp(28px, 6vw, 40px); text-transform: uppercase; line-height: .95; }
-    .t-hero .stats { display: flex; gap: 22px; }
-    .t-hero .stats div { text-align: center; }
-    .t-hero .stats b { display: block; font-family: var(--display); font-size: 30px; line-height: 1; }
-    .t-hero .stats span { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; opacity: .8; }
-    .pill-white { background: rgba(255, 255, 255, .2); color: #fff; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
-
-    .champ { margin-top: 12px; display: flex; align-items: center; gap: 16px; padding: 18px 20px; background: var(--gold-soft); color: var(--gold); border-radius: var(--radius); border: 1px solid color-mix(in srgb, var(--gold) 30%, transparent); }
-    .champ i { font-size: 34px; }
-    .champ .team { font-size: 30px; color: var(--text); }
-
-    .grid-2 { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; align-items: start; }
-    @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
-
-    .table-wrap { overflow-x: auto; }
-    table.standings { width: 100%; border-collapse: collapse; font-size: 14px; }
-    .standings th { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); font-weight: 800; padding: 12px 8px; text-align: center; border-bottom: 1px solid var(--border); white-space: nowrap; }
-    .standings th:nth-child(2) { text-align: left; }
-    .standings td { padding: 11px 8px; text-align: center; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
-    .standings tr:last-child td { border-bottom: 0; }
-    .standings td.pos { width: 40px; font-weight: 800; color: var(--text-3); }
-    .standings tr.top td.pos { color: var(--primary); }
-    .standings td.name { text-align: left; }
-    .standings td.name .team { font-size: 18px; }
-    .standings td.pts { font-family: var(--display); font-weight: 900; font-size: 20px; }
-    .standings tr.hl td { background: var(--primary-soft); }
-    .form { display: inline-flex; gap: 3px; }
-    .form span { width: 20px; height: 20px; border-radius: 6px; font-size: 10px; font-weight: 800; display: grid; place-items: center; color: #fff; }
-    .form .G { background: var(--win); } .form .GS { background: color-mix(in srgb, var(--win) 60%, #a3a3a3); }
-    .form .ES { background: #a3a3a3; } .form .PS { background: color-mix(in srgb, var(--red-card) 55%, #a3a3a3); } .form .P { background: var(--red-card); }
-    .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 12px 16px; font-size: 12px; color: var(--text-3); border-top: 1px solid var(--border); }
-    .legend b { color: var(--text-2); }
-    @media (max-width: 600px) { .hide-sm { display: none; } }
-
-    .list { display: flex; flex-direction: column; }
-    .list-row { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--border); text-align: left; width: 100%; }
-    .list-row:last-child { border-bottom: 0; }
-    button.list-row:hover { background: var(--surface-2); }
-    .rank { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; font-weight: 800; font-size: 13px; background: var(--surface-2); color: var(--text-2); flex: none; }
-    .rank.r1 { background: var(--gold-soft); color: var(--gold); }
-    .list-row .grow { flex: 1; min-width: 0; }
-    .list-row .big { font-family: var(--display); font-weight: 900; font-size: 24px; }
-
-    .bracket { display: flex; gap: 14px; overflow-x: auto; padding-bottom: 6px; }
-    .round { flex: 0 0 230px; display: flex; flex-direction: column; gap: 10px; }
-    .round h3 { margin: 0; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); display: flex; align-items: center; gap: 8px; }
-    .round.now h3 { color: var(--primary); }
-    .tie { padding: 4px 0; }
-    .tie-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 14px; }
-    .tie-row .team { font-size: 17px; }
-    .tie-row.w .team { color: var(--win); }
-    .tie-row.l { opacity: .5; }
-    .tie-row b { font-family: var(--display); font-size: 20px; }
-    .bye { font-size: 13px; color: var(--text-3); padding: 10px 14px; }
-
-    .res-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
-    .res-row:last-child { border-bottom: 0; }
-    .res-row .team { font-size: 17px; }
-    .res-row .r { text-align: right; }
-    .res-row .sc { font-family: var(--display); font-weight: 900; font-size: 22px; padding: 2px 10px; border-radius: 8px; background: var(--surface-2); white-space: nowrap; }
-    .res-row .dim { opacity: .5; }
-
-    /* ---------- Jugadores ---------- */
-    .leaders { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 12px; }
-    .leaders .card h3 { margin: 0; padding: 14px 16px 6px; font-size: 13px; font-weight: 800; display: flex; gap: 8px; align-items: center; }
-    .leaders .card h3 i { color: var(--primary); }
-    .players { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; }
-    .player { padding: 16px; text-align: left; display: flex; flex-direction: column; gap: 14px; transition: transform .15s, box-shadow .2s; }
-    .player:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
-    .player-head { display: flex; align-items: center; gap: 12px; }
-    .p-avatar { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; font-family: var(--display); font-weight: 800; font-size: 18px; background: var(--primary-soft); color: var(--primary); flex: none; }
-    .player-head .team { font-size: 20px; }
-    .p-stats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
-    .p-stats .p-stat { grid-column: span 2; }
-    .p-stats .p-stat.prom { grid-column: span 3; }
-    .p-stat { background: var(--surface-2); border-radius: 12px; padding: 8px; text-align: center; }
-    .p-stat b { display: block; font-family: var(--display); font-weight: 900; font-size: 22px; line-height: 1.05; }
-    .p-stat span { font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); }
-    .trophies { display: flex; gap: 8px; flex-wrap: wrap; }
-    .trophy { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--gold-soft); color: var(--gold); }
-
-    /* ---------- Hoja de detalle ---------- */
-    .scrim { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, .55); backdrop-filter: blur(3px); display: flex; align-items: center; justify-content: center; padding: 20px; }
-    .sheet { width: 100%; max-width: 760px; max-height: min(92vh, 900px); background: var(--bg); border-radius: 24px; overflow: hidden; display: flex; flex-direction: column; box-shadow: var(--shadow-lg); }
-    @media (max-width: 720px) {
-      .scrim { align-items: flex-end; padding: 0; }
-      .sheet { max-height: 94vh; border-radius: 24px 24px 0 0; }
-    }
-    .sheet-head { position: relative; padding: 18px 20px 20px; color: #fff; background: linear-gradient(135deg, var(--tc), color-mix(in srgb, var(--tc) 45%, #0a0a0a)); }
-    /* z-index: .meta tiene opacity (crea su propia capa) y sin esto se dibujaba encima de los botones y les robaba el clic */
-    .sheet-head .close, .sheet-head .share { position: absolute; top: 10px; z-index: 2; width: 44px; height: 44px; border-radius: 12px; background: rgba(255, 255, 255, .16); color: #fff; display: grid; place-items: center; font-size: 17px; }
-    .sheet-head .close { right: 10px; }
-    .sheet-head .share { right: 60px; }
-    .sheet-head .close:hover, .sheet-head .share:hover { background: rgba(255, 255, 255, .26); }
-    .sheet-head .close:active, .sheet-head .share:active { transform: scale(.94); }
-    .sheet-head .close i, .sheet-head .share i { pointer-events: none; }
-    .sheet-head .meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; font-weight: 600; opacity: .9; padding-right: 108px; }
-    .share-btn { display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text-2); font-weight: 700; font-size: 14px; }
-    .img-btn { justify-content: center; width: 100%; padding: 12px 14px; color: var(--primary); }
-    .aviso { position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 80; padding: 10px 16px; border-radius: 12px; background: #121212; color: #fff; font-weight: 700; font-size: 14px; box-shadow: var(--shadow-lg); }
-    .score-line { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; margin-top: 18px; }
-    .score-line .team { font-size: clamp(20px, 5vw, 32px); }
-    .score-line .r { text-align: right; }
-    .score-line .sc { font-family: var(--display); font-weight: 900; font-size: clamp(44px, 10vw, 64px); line-height: 1; display: flex; gap: 10px; align-items: center; }
-    .score-line .sc .sep { opacity: .4; font-size: .5em; }
-    .score-line .pos { font-size: 12px; font-weight: 600; opacity: .8; margin-top: 6px; }
-    .sheet-tabs { display: flex; gap: 4px; padding: 10px 16px 0; background: var(--surface); border-bottom: 1px solid var(--border); overflow-x: auto; }
-    .sheet-tabs button { padding: 10px 14px; font-weight: 700; font-size: 14px; color: var(--text-3); border-bottom: 3px solid transparent; white-space: nowrap; }
-    .sheet-tabs button.on { color: var(--primary); border-bottom-color: var(--primary); }
-    .sheet-body { overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
-
-    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-    @media (max-width: 560px) { .two-col { grid-template-columns: 1fr; } }
-    .side-title { padding: 12px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px; }
-    .side-title .team { font-size: 18px; }
-    .pl-row { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--border); text-align: left; width: 100%; }
-    .pl-row:last-child { border-bottom: 0; }
-    button.pl-row:hover { background: var(--surface-2); }
-    .pl-row .grow { flex: 1; min-width: 0; font-weight: 600; }
-    .pl-row small { display: block; color: var(--text-3); font-weight: 500; font-size: 12px; }
-    .goal-icons { color: var(--text); display: flex; gap: 3px; align-items: center; font-weight: 800; }
-
-    .note { font-size: 13px; color: var(--text-3); text-align: center; padding: 18px; }
-
-    .big-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-    .big-stats .p-stat { background: var(--surface); border: 1px solid var(--border); padding: 14px 8px; }
-    .big-stats .p-stat b { font-size: 32px; }
-
-    .fade-enter-active, .fade-leave-active { transition: opacity .2s; }
-    .fade-enter-active .sheet, .fade-leave-active .sheet { transition: transform .25s cubic-bezier(.2, .8, .2, 1); }
-    .fade-enter-from, .fade-leave-to { opacity: 0; }
-    .fade-enter-from .sheet, .fade-leave-to .sheet { transform: translateY(24px); }
-
-    /* ---------- Mi equipo ---------- */
-    .mi-equipo { margin-top: 18px; padding: 0; overflow: hidden; border-left: 4px solid var(--tc); }
-    .me-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
-    .me-head .avatar { width: 44px; height: 44px; border-radius: 14px; font-size: 18px; }
-    .me-head .grow { flex: 1; min-width: 0; }
-    .me-head .team { font-size: 24px; display: block; }
-    .me-head small { color: var(--text-3); font-size: 12px; font-weight: 600; }
-    .me-edit { width: 40px; height: 40px; border-radius: 12px; color: var(--text-3); flex: none; }
-    .me-edit:hover { background: var(--surface-2); }
-    .me-pos { text-align: center; flex: none; padding: 0 4px; }
-    .me-pos b { display: block; font-family: var(--display); font-weight: 900; font-size: 30px; line-height: 1; }
-    .me-pos span { font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); }
-    .me-rows { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); border-top: 1px solid var(--border); }
-    .me-row { display: flex; align-items: center; gap: 12px; padding: 12px 16px; text-align: left; width: 100%; border-bottom: 1px solid var(--border); }
-    button.me-row:hover { background: var(--surface-2); }
-    .me-row .grow { flex: 1; min-width: 0; }
-    .me-row .lbl { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); }
-    .me-row .team { font-size: 18px; }
-    .me-res { font-family: var(--display); font-weight: 900; font-size: 22px; padding: 2px 10px; border-radius: 8px; background: var(--surface-2); white-space: nowrap; }
-    .me-res.G { background: color-mix(in srgb, var(--win) 18%, var(--surface)); color: var(--win); }
-    .me-res.P { background: color-mix(in srgb, var(--red-card) 14%, var(--surface)); color: var(--red-card); }
-    .me-cta { margin-top: 18px; width: 100%; display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: var(--radius); border: 1px dashed var(--border); color: var(--text-2); font-weight: 700; text-align: left; }
-    .me-cta i { color: var(--gold); font-size: 18px; }
-    .me-cta:hover { background: var(--surface); }
-    .pick-row.on { background: var(--primary-soft); }
-    .pick-row.on .team { color: var(--primary); }
-
-    /* ---------- MVP ---------- */
-    .mvp-card { display: flex; align-items: center; gap: 14px; padding: 14px 16px; background: var(--gold-soft); border: 1px solid color-mix(in srgb, var(--gold) 30%, transparent); border-radius: var(--radius); }
-    .mvp-card > i { color: var(--gold); font-size: 26px; }
-    .mvp-card .lbl { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--gold); }
-    .mvp-card .team { font-size: 22px; display: block; }
-    .mvp-star { color: var(--gold); font-size: 12px; }
-    .juego-limpio { color: var(--win); font-size: 12px; margin-left: 6px; }
-
-    /* ---------- Historial del jugador ---------- */
-    .hist-row { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--border); text-align: left; width: 100%; }
-    .hist-row:last-child { border-bottom: 0; }
-    button.hist-row:hover { background: var(--surface-2); }
-    .hist-row .grow { flex: 1; min-width: 0; }
-    .hist-row .team { font-size: 17px; }
-    .hist-nums { display: flex; gap: 12px; font-variant-numeric: tabular-nums; text-align: center; flex: none; }
-    .hist-nums b { display: block; font-family: var(--display); font-weight: 900; font-size: 20px; line-height: 1; }
-    .hist-nums span { font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
-    .res-chip { width: 26px; height: 26px; border-radius: 8px; font-size: 11px; font-weight: 800; display: grid; place-items: center; color: #fff; flex: none; }
-    .res-chip.G { background: var(--win); } .res-chip.GS { background: color-mix(in srgb, var(--win) 60%, #a3a3a3); }
-    .res-chip.ES { background: #a3a3a3; } .res-chip.PS { background: color-mix(in srgb, var(--red-card) 55%, #a3a3a3); } .res-chip.P { background: var(--red-card); }
-
-    .footer { text-align: center; color: var(--text-3); font-size: 13px; padding: 30px 0 10px; }
-    .footer a { color: var(--primary); font-weight: 700; text-decoration: none; }
-  </style>
+  <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous" defer></script>
+  <link rel="stylesheet" href="/css/index.css">
+  <link rel="stylesheet" href="/css/rediseno.css">
+  <link rel="stylesheet" href="/css/splash.css">
+  <script src="/js/tema.js"></script>
 </head>
 <body>
+<a class="saltar" href="#contenido">Saltar al contenido</a>
+
+<!-- ===== Splash de entrada (css/splash.css, js/splash.js) ===== -->
+<div id="splash" class="splash" role="presentation" aria-hidden="true">
+  <svg class="splash-cancha" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet">
+    <line class="trazo" pathLength="1" x1="500" y1="-20" x2="500" y2="620"/>
+    <circle class="trazo" pathLength="1" cx="500" cy="300" r="120"/>
+    <circle class="punto" cx="500" cy="300" r="6"/>
+  </svg>
+  <div class="splash-centro">
+    <div class="splash-zona">
+      <div class="splash-sombra"></div>
+      <div class="splash-onda"></div>
+      <div class="splash-balon">
+        <svg viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="47" fill="#fff" stroke="#111" stroke-width="3"/>
+          <polygon points="50,33 66,45 60,64 40,64 34,45" fill="#111"/>
+          <path d="M50 33V18M66 45l14-5M60 64l9 12M40 64l-9 12M34 45l-14-5" stroke="#111" stroke-width="3" fill="none"/>
+          <path d="M38 6 50 14 62 6A47 47 0 0 0 38 6Z" fill="#111"/>
+          <path d="M84 24 81 38 92 48A47 47 0 0 0 84 24Z" fill="#111"/>
+          <path d="M8 48 19 38 16 24A47 47 0 0 0 8 48Z" fill="#111"/>
+          <path d="M22 85 30 77 26 90Z M74 90 70 77 78 85Z" fill="#111"/>
+          <path d="M26 90A47 47 0 0 0 74 90L66 82H34Z" fill="#111"/>
+          <circle cx="36" cy="30" r="9" fill="#fff" opacity=".35"/>
+        </svg>
+      </div>
+      <img class="splash-logo" src="/icons/logo.svg" alt="" width="140" height="140">
+    </div>
+    <p class="splash-titulo">La Cantera <span>Indoor</span></p>
+    <p class="splash-lema">Fútbol rápido · Parral</p>
+  </div>
+</div>
+<script src="/js/splash.js"></script>
+
+<!-- ===== Ilustraciones a dos tonos (usan currentColor; --ilu-acento da el tercer color) ===== -->
+<svg width="0" height="0" style="position: absolute" aria-hidden="true" focusable="false">
+  <symbol id="ilu-calendario" viewBox="0 0 48 48">
+    <rect x="6" y="10" width="36" height="32" rx="7" fill="currentColor" opacity=".22"/>
+    <path d="M6 17a7 7 0 0 1 7-7h22a7 7 0 0 1 7 7v3H6z" fill="currentColor"/>
+    <rect x="14" y="5" width="4" height="10" rx="2" fill="currentColor"/><rect x="30" y="5" width="4" height="10" rx="2" fill="currentColor"/>
+    <rect x="12" y="25" width="6" height="5" rx="1.5" fill="currentColor" opacity=".55"/><rect x="21" y="25" width="6" height="5" rx="1.5" fill="currentColor" opacity=".55"/>
+    <rect x="12" y="33" width="6" height="5" rx="1.5" fill="currentColor" opacity=".55"/>
+    <circle cx="31" cy="33" r="6" style="fill: var(--ilu-acento, currentColor)"/>
+  </symbol>
+  <symbol id="ilu-trofeo" viewBox="0 0 48 48">
+    <path d="M14 10H9a6 6 0 0 0 5 10M34 10h5a6 6 0 0 1-5 10" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" opacity=".45"/>
+    <path d="M14 6h20v12a10 10 0 0 1-20 0z" fill="currentColor"/>
+    <rect x="21" y="27" width="6" height="7" fill="currentColor" opacity=".6"/>
+    <rect x="13" y="34" width="22" height="8" rx="3" fill="currentColor" opacity=".35"/>
+    <path d="M19 10v7a5 5 0 0 0 3 4.5" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" opacity=".55"/>
+    <circle cx="24" cy="38" r="2" style="fill: var(--ilu-acento, currentColor)"/>
+  </symbol>
+  <symbol id="ilu-jugadores" viewBox="0 0 48 48">
+    <circle cx="32" cy="15" r="6.5" fill="currentColor" opacity=".4"/><path d="M21 40a11 11 0 0 1 22 0z" fill="currentColor" opacity=".4"/>
+    <circle cx="19" cy="17" r="7.5" fill="currentColor"/><path d="M5 42a14 14 0 0 1 28 0z" fill="currentColor"/>
+    <rect x="15" y="34" width="8" height="3" rx="1.5" style="fill: var(--ilu-acento, #fff)" opacity=".85"/>
+  </symbol>
+  <symbol id="ilu-balon" viewBox="0 0 48 48">
+    <circle cx="24" cy="24" r="19" fill="currentColor" opacity=".2"/>
+    <circle cx="24" cy="24" r="19" fill="none" stroke="currentColor" stroke-width="3"/>
+    <path d="M24 15l8 6-3 9H19l-3-9z" fill="currentColor"/>
+    <path d="M24 15V7M32 21l7-3M29 30l5 6M19 30l-5 6M16 21l-7-3" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="ilu-mando" viewBox="0 0 48 48">
+    <path d="M14 13h20c6 0 9 5 10 12l1 8c.6 4-4 6.5-7 3.5L33 32H15l-5 4.5c-3 3-7.6.5-7-3.5l1-8c1-7 4-12 10-12z" fill="currentColor"/>
+    <path d="M13 20v9M8.5 24.5h9" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="33" cy="21.5" r="2.6" style="fill: var(--ilu-acento, #fff)"/><circle cx="37.5" cy="26.5" r="2.6" fill="#fff" opacity=".7"/>
+    <path d="M17 16.5h14" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".3"/>
+  </symbol>
+  <symbol id="ilu-estrella" viewBox="0 0 48 48">
+    <path d="M24 4l6 12.5 13.5 2-9.8 9.5 2.3 13.5L24 35l-12 6.5 2.3-13.5-9.8-9.5 13.5-2z" fill="currentColor"/>
+    <path d="M24 12l3.6 7.5 8.2 1.2" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" opacity=".5"/>
+  </symbol>
+  <symbol id="ilu-medalla" viewBox="0 0 48 48">
+    <path d="M13 4h8l6 14h-8zM35 4h-8l-6 14h8z" fill="currentColor" opacity=".45"/>
+    <circle cx="24" cy="30" r="13" fill="currentColor"/>
+    <circle cx="24" cy="30" r="8.5" fill="none" stroke="#fff" stroke-width="2" opacity=".55"/>
+    <path d="M24 25l1.8 3.7 4 .6-2.9 2.8.7 4-3.6-1.9-3.6 1.9.7-4-2.9-2.8 4-.6z" fill="#fff"/>
+  </symbol>
+  <symbol id="ilu-cronometro" viewBox="0 0 48 48">
+    <rect x="20" y="3" width="8" height="5" rx="2" fill="currentColor"/>
+    <circle cx="24" cy="27" r="17" fill="currentColor" opacity=".22"/>
+    <circle cx="24" cy="27" r="17" fill="none" stroke="currentColor" stroke-width="3.5"/>
+    <path d="M24 27V17M37 11l3 3" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/>
+    <circle cx="24" cy="27" r="3.2" style="fill: var(--ilu-acento, currentColor)"/>
+  </symbol>
+  <symbol id="ilu-reloj" viewBox="0 0 48 48">
+    <circle cx="24" cy="24" r="19" fill="currentColor" opacity=".22"/>
+    <circle cx="24" cy="24" r="19" fill="none" stroke="currentColor" stroke-width="3.5"/>
+    <path d="M24 13v11l7 5" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="ilu-ubicacion" viewBox="0 0 48 48">
+    <ellipse cx="24" cy="42" rx="10" ry="3" fill="currentColor" opacity=".3"/>
+    <path d="M24 4a14 14 0 0 1 14 14c0 10-14 23-14 23S10 28 10 18A14 14 0 0 1 24 4z" fill="currentColor"/>
+    <circle cx="24" cy="18" r="5.5" fill="#fff" opacity=".9"/>
+  </symbol>
+  <symbol id="ilu-vacio" viewBox="0 0 120 90">
+    <ellipse cx="60" cy="82" rx="48" ry="5" fill="currentColor" opacity=".12"/>
+    <rect x="14" y="32" width="92" height="44" rx="8" fill="currentColor" opacity=".12"/>
+    <g fill="none" stroke="currentColor" stroke-width="2" opacity=".45"><rect x="14" y="32" width="92" height="44" rx="8"/><path d="M60 32v44"/><circle cx="60" cy="54" r="9"/><rect x="9" y="46" width="6" height="16" rx="2"/><rect x="105" y="46" width="6" height="16" rx="2"/></g>
+    <circle cx="40" cy="62" r="8" fill="#fff" stroke="currentColor" stroke-width="2"/>
+    <path d="M40 58l3.5 2.5-1.3 4h-4.4l-1.3-4z" fill="currentColor"/>
+    <rect x="76" y="6" width="30" height="26" rx="6" fill="currentColor"/>
+    <rect x="76" y="6" width="30" height="8" rx="4" fill="currentColor" opacity=".7"/>
+    <path d="M86 18l10 8M96 18l-10 8" stroke="#fff" stroke-width="2.8" stroke-linecap="round"/>
+    <path d="M22 10v8M18 14h8M104 40v6M101 43h6" stroke-width="2.5" stroke-linecap="round" style="stroke: var(--ilu-acento, currentColor)"/>
+  </symbol>
+</svg>
 
 <div id="app" v-cloak>
 
   <!-- ===== Barra superior ===== -->
   <header class="topbar">
     <div class="wrap">
-      <a class="brand" href="/" @click.prevent="seccion = 'partidos'">
-        <img class="brand-mark" src="/icons/logo.svg" alt="La Cantera Indoor" width="44" height="44">
+      <a class="brand" href="/" @click.prevent="irA('partidos')">
+        <img class="brand-mark" src="/icons/logo.svg" alt="La Cantera Indoor" width="44" height="44" fetchpriority="high">
         <div class="brand-name">Cantera <span>Indoor</span></div>
       </a>
-      <nav class="tabs" aria-label="Secciones">
-        <button :class="{ on: seccion === 'partidos' }" @click="seccion = 'partidos'"><i class="fa-regular fa-calendar"></i> Partidos</button>
-        <button :class="{ on: seccion === 'torneos' }" @click="seccion = 'torneos'"><i class="fa-solid fa-trophy"></i> Torneos</button>
-        <button :class="{ on: seccion === 'jugadores' }" @click="seccion = 'jugadores'"><i class="fa-solid fa-users"></i> Jugadores</button>
+      <nav class="tabs" aria-label="Secciones" :style="{ '--i': Math.max(0, SECCIONES.indexOf(seccion)), '--n': SECCIONES.length }">
+        <span class="pildora" aria-hidden="true"></span>
+        <button :class="{ on: seccion === 'partidos' }" :aria-current="seccion === 'partidos' ? 'page' : null" @click="irA('partidos')"><svg class="ilu" aria-hidden="true"><use href="#ilu-calendario"/></svg> Partidos</button>
+        <button :class="{ on: seccion === 'torneos' }" :aria-current="seccion === 'torneos' ? 'page' : null" @click="irA('torneos')"><svg class="ilu" aria-hidden="true"><use href="#ilu-trofeo"/></svg> Torneos</button>
+        <button :class="{ on: seccion === 'jugadores' }" :aria-current="seccion === 'jugadores' ? 'page' : null" @click="irA('jugadores')"><svg class="ilu" aria-hidden="true"><use href="#ilu-jugadores"/></svg> Jugadores</button>
+        <button :class="{ on: seccion === 'salon' }" :aria-current="seccion === 'salon' ? 'page' : null" @click="irA('salon')"><svg class="ilu" aria-hidden="true"><use href="#ilu-medalla"/></svg> Salón</button>
+        <!-- Renta oculta por ahora (aún no se decide si se implementa)
+        <button :class="{ on: seccion === 'renta' }" :aria-current="seccion === 'renta' ? 'page' : null" @click="irA('renta')"><i class="fa-solid fa-key"></i> Renta</button>
+        -->
       </nav>
-      <button class="icon-btn theme" @click="cambiarTema" :title="oscuroActivo() ? 'Modo claro' : 'Modo oscuro'" aria-label="Cambiar tema">
-        <i class="fa-solid" :class="tema === 'dark' || (!tema && oscuroActivo()) ? 'fa-sun' : 'fa-moon'"></i>
+      <button class="icon-btn buscar-btn" @click="abrirBuscador" title="Buscar jugador, equipo o torneo ( / )" aria-label="Buscar jugador, equipo o torneo"><i class="fa-solid fa-magnifying-glass"></i></button>
+      <a class="icon-btn juego" href="/juego" title="Copa Cantera: juego de fútbol" aria-label="Jugar Copa Cantera"><svg class="ilu" aria-hidden="true"><use href="#ilu-mando"/></svg></a>
+      <button class="icon-btn theme" @click="cambiarTema" :title="nombreTema + ' · toca para cambiar'" :aria-label="nombreTema + '. Cambiar tema'">
+        <i class="fa-solid" :class="iconoTema"></i>
       </button>
     </div>
   </header>
 
-  <main class="wrap">
+  <div v-if="!enLinea" class="sin-conexion" role="status"><i class="fa-solid fa-wifi"></i> Sin conexión. Ves lo último que se cargó<template v-if="actualizadoTexto"> ({{ actualizadoTexto.toLowerCase() }})</template>; se actualiza solo al volver internet.</div>
+  <div class="sr" aria-live="polite">{{ anuncioVivo }}</div>
+  <main class="wrap" id="contenido" tabindex="-1">
 
     <!-- ===== Cancha (cada una tiene sus torneos, partidos y marcador en vivo) ===== -->
-    <nav v-if="seccion !== 'jugadores'" class="canchas" aria-label="Cancha">
-      <button v-for="c in CANCHAS" :key="c.id" :class="{ on: cancha === c.id }" :aria-pressed="cancha === c.id" @click="cancha = c.id">
+    <nav v-if="seccion !== 'jugadores' && seccion !== 'salon'" class="canchas" aria-label="Cancha" :style="{ '--i': Math.max(0, CANCHAS.findIndex(c => c.id === cancha)), '--n': CANCHAS.length }">
+      <span class="pildora" aria-hidden="true"></span>
+      <button v-for="c in CANCHAS" :key="c.id" :class="{ on: cancha === c.id }" :aria-pressed="cancha === c.id" @click="elegirCancha(c.id)">
+        <span class="piso" :class="'piso-' + c.id" aria-hidden="true"></span>
         <span class="lg">{{ c.nombre }}</span><span class="sm">{{ c.corto }}</span>
+        <span v-if="cancha === c.id && vivoActivo" class="cancha-vivo"><span class="live-dot"></span><span class="lg">En vivo</span></span>
       </button>
     </nav>
 
+      <!-- Portada: siguiente partido con cuenta regresiva. A todo lo ancho, desde el header y detrás de las pestañas de cancha -->
+      <div v-if="seccion === 'partidos' && esEstaSemana && !busqueda" class="hero ancha">
+        <svg class="hero-cancha" viewBox="0 0 600 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <rect x="20" y="20" width="560" height="260" rx="14"/><line x1="300" y1="20" x2="300" y2="280"/><circle cx="300" cy="150" r="52"/>
+          <rect x="20" y="85" width="70" height="130"/><rect x="510" y="85" width="70" height="130"/><circle cx="300" cy="150" r="4" class="punto"/>
+        </svg>
+        <div class="hero-grid">
+        <div class="hero-txt">
+          <span class="hero-eyebrow"><svg class="ilu" aria-hidden="true"><use href="#ilu-ubicacion"/></svg> {{ canchaActual.nombre }} · Hidalgo del Parral</span>
+          <p class="hero-titulo">La Cantera <span>Indoor</span></p>
+          <div v-if="cifras.partidos" class="hero-cifras">
+            <div><b>{{ cifras.partidos }}</b><small>{{ cifras.partidos === 1 ? 'Partido' : 'Partidos' }} esta semana</small></div>
+            <div><b>{{ cifras.jugados }}</b><small>{{ cifras.jugados === 1 ? 'Jugado' : 'Jugados' }}</small></div>
+            <div><b>{{ cifras.goles }}</b><small>Goles</small></div>
+          </div>
+          <p v-if="!proximo && !vivoActivo && !cargandoJornada" class="hero-nada">Ya no quedan partidos esta semana en {{ canchaActual.nombre }}.</p>
+          <div class="hero-acciones">
+            <button class="btn-hero" @click="verJornada" aria-label="Ver jornada"><svg class="ilu" aria-hidden="true"><use href="#ilu-calendario"/></svg> <span><span class="solo-ancho">Ver j</span><span class="solo-movil">J</span>ornada</span></button>
+            <button class="btn-hero sec" @click="irA('torneos')" aria-label="Ver torneos"><svg class="ilu" aria-hidden="true"><use href="#ilu-trofeo"/></svg> <span><span class="solo-ancho">Ver t</span><span class="solo-movil">T</span>orneos</span></button>
+            <button class="btn-hero sec" @click="abrirQuiniela"><i class="fa-solid fa-list-check"></i> Quiniela<span v-if="pendientesQuiniela" class="hero-insignia">{{ pendientesQuiniela }}</span></button>
+            <!-- Renta oculta por ahora: <button class="btn-hero sec" @click="irA('renta')"><i class="fa-solid fa-key"></i> Renta tu cancha</button> -->
+          </div>
+        </div>
+        <div v-if="vivoActivo || proximo" class="hero-panel">
+          <!-- En vivo: el marcador es lo primero que se ve -->
+          <button v-if="vivoActivo" class="hero-vivo" :class="{ gol: golFlash }" @click="abrirVivo" :aria-label="'En vivo: ' + vivoActivo.local?.nombre + ' ' + (vivoActivo.local?.goles || 0) + ' a ' + (vivoActivo.visitor?.goles || 0) + ' ' + vivoActivo.visitor?.nombre + '. Ver jugadas'">
+            <span class="hv-top"><span class="badge-live"><span class="live-dot"></span> En vivo</span><span class="truncate">{{ vivoActivo.torneo }}</span></span>
+            <span class="hv-marcador">
+              <span class="hv-eq"><span class="escudo grande claro" :style="{ '--eq': colorEquipo(vivoActivo.local?.nombre) }">{{ iniciales(vivoActivo.local?.nombre) }}</span><span class="team">{{ vivoActivo.local?.nombre }}</span></span>
+              <span class="hv-goles"><span :key="'l' + (vivoActivo.local?.goles || 0)" class="lb-n">{{ vivoActivo.local?.goles || 0 }}</span><span class="sep">:</span><span :key="'v' + (vivoActivo.visitor?.goles || 0)" class="lb-n">{{ vivoActivo.visitor?.goles || 0 }}</span></span>
+              <span class="hv-eq"><span class="escudo grande claro" :style="{ '--eq': colorEquipo(vivoActivo.visitor?.nombre) }">{{ iniciales(vivoActivo.visitor?.nombre) }}</span><span class="team">{{ vivoActivo.visitor?.nombre }}</span></span>
+            </span>
+            <span class="hv-ver">Ver jugadas <i class="fa-solid fa-chevron-right"></i></span>
+            <span v-if="golFlash" class="lb-gol" aria-hidden="true">¡GOL!</span>
+          </button>
+          <button v-if="proximo" class="hero-prox" :class="{ compacto: vivoActivo }" @click="abrirProximo">
+            <span class="hero-lbl"><svg class="ilu" aria-hidden="true"><use href="#ilu-reloj"/></svg> Siguiente partido · {{ cuandoEs(proximo) }}</span>
+            <span class="hero-vs">
+              <span class="escudo" :style="{ '--eq': colorEquipo(proximo.local) }">{{ iniciales(proximo.local) }}</span>
+              <span class="team truncate">{{ proximo.local }}</span>
+              <small>vs</small>
+              <span class="team truncate">{{ proximo.visitor }}</span>
+              <span class="escudo" :style="{ '--eq': colorEquipo(proximo.visitor) }">{{ iniciales(proximo.visitor) }}</span>
+            </span>
+            <cuenta-regresiva v-if="!vivoActivo" :destino="proximo.fecha"></cuenta-regresiva>
+          </button>
+        </div>
+        </div>
+      </div>
+
+      <!-- Accesos rápidos de la portada -->
+      <nav v-if="portadaVisible" class="accesos" aria-label="Accesos rápidos">
+        <button @click="verJornada"><span class="acc-ico"><svg class="ilu" aria-hidden="true"><use href="#ilu-calendario"/></svg></span><span class="grow"><b>Jornada</b><small>{{ cifras.partidos ? cifras.partidos + (cifras.partidos === 1 ? ' partido' : ' partidos') + ' esta semana' : 'Partidos de la semana' }}</small></span><i class="fa-solid fa-chevron-right"></i></button>
+        <button @click="irA('torneos')"><span class="acc-ico"><svg class="ilu" aria-hidden="true"><use href="#ilu-trofeo"/></svg></span><span class="grow"><b>Torneos</b><small>{{ torneosVisibles.length ? torneosVisibles.length + (torneosVisibles.length === 1 ? ' torneo activo' : ' torneos activos') : 'Tablas y liguillas' }}</small></span><i class="fa-solid fa-chevron-right"></i></button>
+        <button @click="irA('jugadores')"><span class="acc-ico"><svg class="ilu" aria-hidden="true"><use href="#ilu-jugadores"/></svg></span><span class="grow"><b>Jugadores</b><small>Goleadores y estadísticas</small></span><i class="fa-solid fa-chevron-right"></i></button>
+        <button class="acc-mi" :style="colorMiEquipo ? { '--mi-c': colorMiEquipo } : null" @click="miEquipoInfo && !miEquipoInfo.perdido ? abrirEquipo(miEquipoInfo.torneoId, miEquipoInfo.equipo) : abrirElegirEquipo()">
+          <span class="acc-ico"><span v-if="miEquipoInfo && !miEquipoInfo.perdido" class="escudo chico claro" :style="{ '--eq': colorMiEquipo }">{{ iniciales(miEquipoInfo.equipo) }}</span><svg v-else class="ilu" aria-hidden="true"><use href="#ilu-estrella"/></svg></span>
+          <span class="grow"><b>Mi equipo</b><small class="truncate">{{ miEquipoInfo && !miEquipoInfo.perdido ? miEquipoInfo.equipo + (miEquipoInfo.posicion ? ' · ' + miEquipoInfo.posicion + 'º lugar' : '') : 'Elige tu equipo' }}</small></span><i class="fa-solid fa-chevron-right"></i>
+        </button>
+      </nav>
+
+    <!-- ===== Hoy en La Cantera: los partidos de hoy (en vivo primero) y los últimos resultados ===== -->
+    <section v-if="seccion === 'partidos' && esEstaSemana && !busqueda && (franja.hoy.length || franja.recientes.length)" class="hoy-cantera" aria-labelledby="hoy-titulo">
+      <h2 id="hoy-titulo" class="hoy-titulo">{{ franja.hoy.length ? 'Hoy en La Cantera' : 'Resultados recientes' }}<span v-if="franja.hoy.length" class="hoy-cuenta">{{ franja.hoy.length }} {{ franja.hoy.length === 1 ? 'partido' : 'partidos' }}</span></h2>
+      <div class="hoy-carril">
+        <button v-for="p in (franja.hoy.length ? franja.hoy : franja.recientes)" :key="'h' + p.key" class="mini-partido" :class="'es-' + estadoPartido(p)" :style="{ '--tc': colorTorneo(p.torneoId) }" @click="abrirPartido(p)"
+                :aria-label="p.local + (marcador(p) ? ' ' + marcador(p)[0] + ' a ' + marcador(p)[1] + ' ' : ' contra ') + p.visitor + '. ' + (estadoPartido(p) === 'vivo' ? 'En vivo' : estadoPartido(p) === 'final' ? 'Final' : 'A las ' + p.hora)">
+          <span class="mp-estado">
+            <template v-if="estadoPartido(p) === 'vivo'"><span class="live-dot"></span> En vivo</template>
+            <template v-else-if="estadoPartido(p) === 'final'"><i class="fa-solid fa-flag-checkered" aria-hidden="true"></i> Final<template v-if="!franja.hoy.length"> · {{ p.dia.slice(0, 3) }}</template></template>
+            <template v-else><i class="fa-regular fa-clock" aria-hidden="true"></i> {{ p.hora }}</template>
+          </span>
+          <span v-for="(eq, i) in [p.local, p.visitor]" :key="i" class="mp-eq" :class="{ perdio: estadoPartido(p) === 'final' && ganadorPartido(p) && normalizar(ganadorPartido(p)) !== normalizar(eq) }">
+            <span class="escudo chico" :style="{ '--eq': colorEquipo(eq) }">{{ iniciales(eq) }}</span>
+            <span class="team truncate">{{ eq }}</span>
+            <b v-if="marcador(p)">{{ marcador(p)[i] }}</b>
+          </span>
+          <span class="mp-torneo truncate">{{ p.torneo }}</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ===== Cuándo llegaron los datos (o «Cargando…» si se ve la copia guardada) ===== -->
+    <!-- Arriba solo se avisa cuando se ve lo guardado mientras llega lo nuevo; la hora de actualización va en el pie -->
+    <p v-if="enLinea && (seccion === 'partidos' || seccion === 'torneos') && desdeCache" class="frescura guardado" role="status">
+      <i class="fa-solid fa-rotate fa-spin" aria-hidden="true"></i> Mostrando lo último guardado · actualizando…
+    </p>
+
     <!-- ===== Partido en vivo ===== -->
-    <button v-if="vivoActivo" class="live-banner" @click="abrirVivo">
+    <button v-if="vivoActivo && !portadaVisible" class="live-banner" :class="{ gol: golFlash }" @click="abrirVivo" :aria-label="'En vivo: ' + vivoActivo.local?.nombre + ' ' + (vivoActivo.local?.goles || 0) + ' a ' + (vivoActivo.visitor?.goles || 0) + ' ' + vivoActivo.visitor?.nombre + '. Ver jugadas'">
       <div class="lb-top">
         <span class="badge-live"><span class="live-dot"></span> En vivo</span>
         <span class="truncate">{{ vivoActivo.torneo }}</span>
-        <span>Ver jugadas <i class="fa-solid fa-chevron-right"></i></span>
+        <span class="lb-ver">Ver jugadas <i class="fa-solid fa-chevron-right"></i></span>
       </div>
-      <div class="team truncate">{{ vivoActivo.local?.nombre }}</div>
-      <div class="lb-score">{{ vivoActivo.local?.goles || 0 }}<span class="sep">–</span>{{ vivoActivo.visitor?.goles || 0 }}</div>
-      <div class="team truncate right">{{ vivoActivo.visitor?.nombre }}</div>
+      <div class="lb-team">
+        <span class="escudo" :style="{ '--eq': colorEquipo(vivoActivo.local?.nombre) }">{{ iniciales(vivoActivo.local?.nombre) }}</span>
+        <span class="team truncate">{{ vivoActivo.local?.nombre }}</span>
+      </div>
+      <div class="lb-score"><span :key="'l' + (vivoActivo.local?.goles || 0)" class="lb-n">{{ vivoActivo.local?.goles || 0 }}</span><span class="sep">–</span><span :key="'v' + (vivoActivo.visitor?.goles || 0)" class="lb-n">{{ vivoActivo.visitor?.goles || 0 }}</span></div>
+      <div class="lb-team right">
+        <span class="team truncate">{{ vivoActivo.visitor?.nombre }}</span>
+        <span class="escudo" :style="{ '--eq': colorEquipo(vivoActivo.visitor?.nombre) }">{{ iniciales(vivoActivo.visitor?.nombre) }}</span>
+      </div>
+      <span v-if="golFlash" class="lb-gol" aria-hidden="true">¡GOL!</span>
     </button>
 
     <!-- =========================== PARTIDOS =========================== -->
     <section v-if="seccion === 'partidos'">
+      <!-- MVP de la afición: partidos recién terminados con la votación abierta -->
+      <button v-for="p in votacionesPendientes" :key="'voto-' + p.key" class="voto-cta" @click="abrirPartido(p)">
+        <svg class="ilu" aria-hidden="true"><use href="#ilu-estrella"/></svg>
+        <span class="grow">
+          <b>Vota por el MVP de la afición</b>
+          <span class="truncate">{{ p.local }} {{ marcador(p)?.[0] }}–{{ marcador(p)?.[1] }} {{ p.visitor }} · {{ minutosVoto(p) >= 60 ? 'queda más de 1 h' : 'quedan ' + minutosVoto(p) + ' min' }}</span>
+        </span>
+        <i class="fa-solid fa-chevron-right"></i>
+      </button>
+
       <!-- Mi equipo: el equipo que sigue esta persona, primero -->
       <template v-if="miEquipoInfo">
         <button v-if="miEquipoInfo.perdido" class="me-cta" @click="abrirElegirEquipo">
-          <i class="fa-solid fa-star"></i>
+          <svg class="ilu" aria-hidden="true"><use href="#ilu-estrella"/></svg>
           <span class="grow">{{ miEquipoInfo.equipo }} ya no está en un torneo activo. Elige otro equipo.</span>
           <i class="fa-solid fa-chevron-right faint" style="color: var(--text-3); font-size: 14px"></i>
         </button>
-        <div v-else class="card mi-equipo" :style="{ '--tc': colorTorneo(miEquipoInfo.torneoId) }">
+        <div v-else class="card mi-equipo" :style="{ '--tc': colorMiEquipo }">
           <div class="me-head">
-            <div class="avatar">{{ iniciales(miEquipoInfo.equipo) }}</div>
-            <div class="grow">
-              <small><i class="fa-solid fa-star" style="color: var(--gold)"></i> Mi equipo · {{ miEquipoInfo.torneo }}</small>
-              <span class="team truncate">{{ miEquipoInfo.equipo }}</span>
-            </div>
+            <button class="me-abrir" @click="abrirEquipo(miEquipoInfo.torneoId, miEquipoInfo.equipo)" :aria-label="'Ver la página de ' + miEquipoInfo.equipo">
+              <div class="escudo grande" :style="{ '--eq': colorMiEquipo }">{{ iniciales(miEquipoInfo.equipo) }}</div>
+              <div class="grow">
+                <small><i class="fa-solid fa-star" style="color: var(--gold)"></i> Mi equipo · {{ miEquipoInfo.torneo }}</small>
+                <span class="team truncate">{{ miEquipoInfo.equipo }}</span>
+              </div>
+            </button>
             <div v-if="miEquipoInfo.campeon" class="me-pos" style="color: var(--gold)"><b><i class="fa-solid fa-trophy"></i></b><span>Campeón</span></div>
             <template v-else-if="miEquipoInfo.posicion">
               <div class="me-pos"><b>{{ miEquipoInfo.posicion }}º</b><span>de {{ miEquipoInfo.total }}</span></div>
               <div class="me-pos hide-sm"><b>{{ miEquipoInfo.fila.pts }}</b><span>Pts</span></div>
             </template>
             <button class="me-edit" @click="abrirElegirEquipo" aria-label="Cambiar mi equipo" title="Cambiar mi equipo"><i class="fa-solid fa-pen"></i></button>
+          </div>
+          <div v-if="miEquipoInfo.zona" class="zona-nota" :class="miEquipoInfo.zona.dentro ? 'dentro' : 'fuera'">
+            <i class="fa-solid" :class="miEquipoInfo.zona.dentro ? 'fa-circle-check' : 'fa-arrow-trend-up'" aria-hidden="true"></i> {{ miEquipoInfo.zona.texto }}
           </div>
           <div class="me-rows">
             <button v-if="miEquipoInfo.otraCancha" class="me-row" @click="cancha = miEquipoInfo.cancha.id">
@@ -390,6 +407,11 @@
               <i class="fa-regular fa-calendar faint"></i>
               <div class="grow"><div class="lbl">Próximo partido</div><div class="faint">{{ cargandoJornada ? 'Cargando…' : 'Sin partido pendiente esta semana' }}</div></div>
             </div>
+            <button class="me-row" @click="descargarCalendario">
+              <i class="fa-regular fa-calendar-plus faint"></i>
+              <div class="grow"><div class="lbl">Calendario</div><div>Agregar sus partidos a mi calendario</div></div>
+              <i class="fa-solid fa-download faint"></i>
+            </button>
             <button v-if="miEquipoInfo.ultimo" class="me-row" @click="irATorneo(miEquipoInfo.torneoId)">
               <span class="me-res" :class="miEquipoInfo.ultimo.res">{{ miEquipoInfo.ultimo.pro }}–{{ miEquipoInfo.ultimo.contra }}</span>
               <div class="grow">
@@ -402,12 +424,14 @@
         </div>
       </template>
       <button v-else-if="!miEquipo && !cargandoTorneos && torneosParaElegir.length" class="me-cta" @click="abrirElegirEquipo">
-        <i class="fa-regular fa-star"></i>
+        <svg class="ilu" aria-hidden="true"><use href="#ilu-estrella"/></svg>
         <span class="grow">Elige tu equipo para ver primero su próximo partido y su lugar en la tabla</span>
         <i class="fa-solid fa-chevron-right faint" style="color: var(--text-3); font-size: 14px"></i>
       </button>
 
-      <div class="page-head">
+      <div class="portada-cols" :class="{ 'con-lado': portadaVisible && resumenPortada }">
+      <div class="portada-main">
+      <div class="page-head" id="jornada">
         <div>
           <h1>{{ esEstaSemana ? 'Partidos de la semana' : 'Semana del ' + rangoSemana }}</h1>
           <p>Toca un partido para ver goles, plantillas y la tabla del torneo.</p>
@@ -426,48 +450,120 @@
       </div>
 
       <div v-if="!busqueda" class="days" role="tablist">
-        <button v-for="d in DIAS" :key="d" class="day" :class="{ on: dia === d, today: esHoy(d) }" @click="dia = d" role="tab" :aria-selected="dia === d">
+        <button v-for="d in DIAS" :key="d" class="day" :class="{ on: dia === d, today: esHoy(d), vacio: !cuentaPorDia[d] }" @click="elegirDia(d)" role="tab" :aria-selected="dia === d">
           <span class="d-name">{{ esHoy(d) ? 'Hoy' : d.slice(0, 3) }}</span>
           <span class="d-num">{{ fechaCorta(d) }}</span>
-          <span class="d-count">{{ cuentaPorDia[d] ? cuentaPorDia[d] + (cuentaPorDia[d] === 1 ? ' partido' : ' partidos') : '—' }}</span>
+          <span class="d-count">{{ cuentaPorDia[d] ? cuentaPorDia[d] + (cuentaPorDia[d] === 1 ? ' partido' : ' partidos') : 'Sin partidos' }}</span>
+          <span class="d-puntos" aria-hidden="true"><i v-for="k in Math.min(cuentaPorDia[d] || 0, 5)" :key="k"></i></span>
         </button>
       </div>
       <p v-else class="muted" style="margin: 0">Resultados de {{ esEstaSemana ? 'toda la semana' : 'la semana del ' + rangoSemana }} para “{{ busqueda }}”</p>
 
-      <div v-if="cargandoJornada" class="spinner"></div>
-      <div v-else-if="partidosDelDia.length === 0" class="empty">
-        <div><i class="fa-regular fa-calendar-xmark"></i></div>
-        <h3>{{ busqueda ? 'Sin coincidencias' : 'No hay partidos este día' }}</h3>
-        <p>{{ busqueda ? 'Prueba con otro nombre de equipo o torneo.' : 'Elige otro día de la semana.' }}</p>
+      <div v-if="cargandoJornada" class="matches" role="status" aria-label="Cargando partidos…">
+        <div v-for="n in 3" :key="n" class="card match esq-card"><div class="esq esq-linea corta"></div><div class="esq esq-fila"></div><div class="esq esq-fila"></div><div class="esq esq-linea"></div></div>
+      </div>
+      <div v-else-if="partidosDelDia.length === 0" class="empty vacio-ilustrado">
+        <svg class="vacio-ilu" viewBox="0 0 120 90" aria-hidden="true"><use href="#ilu-vacio"/></svg>
+        <h3>{{ busqueda ? 'Sin coincidencias' : DIAS.some(d => cuentaPorDia[d]) ? 'No hay partidos este día' : 'Aún no se publica la jornada' }}</h3>
+        <p>{{ busqueda ? 'Prueba con otro nombre de equipo o torneo.' : DIAS.some(d => cuentaPorDia[d]) ? 'Elige otro día de la semana.' : 'En cuanto se programen los partidos de ' + canchaActual.nombre + ' aparecerán aquí.' }}</p>
+        <div v-if="!busqueda" class="vacio-acciones">
+          <button v-if="DIAS.find(d => cuentaPorDia[d] && DIAS.indexOf(d) > DIAS.indexOf(dia)) || DIAS.find(d => cuentaPorDia[d])" class="btn-vacio" @click="elegirDia(DIAS.find(d => cuentaPorDia[d] && DIAS.indexOf(d) > DIAS.indexOf(dia)) || DIAS.find(d => cuentaPorDia[d]))">
+            <i class="fa-solid fa-calendar-day" aria-hidden="true"></i> Ver el {{ (DIAS.find(d => cuentaPorDia[d] && DIAS.indexOf(d) > DIAS.indexOf(dia)) || DIAS.find(d => cuentaPorDia[d])).toLowerCase() }}
+          </button>
+          <button v-else class="btn-vacio" @click="cambiarSemana(-1)"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> Ver la semana pasada</button>
+        </div>
+        <button v-else class="btn-vacio sec" @click="busqueda = ''"><i class="fa-solid fa-xmark" aria-hidden="true"></i> Borrar búsqueda</button>
       </div>
 
-      <div v-else class="matches">
-        <button v-for="p in partidosDelDia" :key="p.key" class="card match" :class="{ 'is-live': estadoPartido(p) === 'vivo' }"
-                :style="{ '--tc': colorTorneo(p.torneoId) }" @click="abrirPartido(p)">
-          <div class="match-top">
-            <div class="match-time">
-              <i class="fa-regular fa-clock faint"></i> {{ p.hora }}
-              <span v-if="busqueda" class="when">· {{ p.dia }}</span>
+      <div v-else class="matches entrada" @touchstart.passive="inicioToque" @touchend.passive="finToque">
+        <template v-for="g in gruposDelDia" :key="g.id">
+          <h3 v-if="g.titulo" class="grupo-estado" :class="'g-' + g.id">
+            <span v-if="g.id === 'vivo'" class="live-dot"></span><i v-else class="fa-solid" :class="g.id === 'final' ? 'fa-flag-checkered' : 'fa-clock'" aria-hidden="true"></i>
+            {{ g.titulo }} <small>{{ g.partidos.length }}</small>
+          </h3>
+          <button v-for="(p, n) in g.partidos" :key="p.key" :style="{ '--tc': colorTorneo(p.torneoId), '--n': n }" class="card match" :class="['es-' + estadoPartido(p), 'est-' + estadoPartido(p), { 'is-live': estadoPartido(p) === 'vivo' }]"
+                  @click="abrirPartido(p)">
+            <div class="match-top">
+              <!-- Estado con icono y palabra (no solo color): reloj + hora, punto + En vivo, bandera + Final -->
+              <span v-if="estadoPartido(p) === 'vivo'" class="badge-live"><span class="live-dot"></span> En vivo</span>
+              <span v-else-if="estadoPartido(p) === 'final'" class="status-final"><i class="fa-solid fa-flag-checkered" aria-hidden="true"></i> Final<template v-if="p.resultado?.ganadorShootouts"> · ganó {{ p.resultado.ganadorShootouts }} en {{ desempate(p.torneoId) }}</template><template v-else-if="p.resultado?.empateDesempate"> · empate tras {{ desempate(p.torneoId) }}</template></span>
+              <span v-else class="match-time"><i class="fa-regular fa-clock" aria-hidden="true"></i> {{ p.hora }}<span v-if="busqueda" class="when">· {{ p.dia }}</span><span v-else-if="faltaTexto(p)" class="falta">{{ faltaTexto(p) }}</span></span>
+              <span class="chip" :style="{ color: colorTorneo(p.torneoId) }"><span class="dot"></span><span class="truncate" style="max-width: 150px">{{ p.torneo }}</span></span>
             </div>
-            <span class="chip" :style="{ color: colorTorneo(p.torneoId) }"><span class="dot"></span><span class="truncate" style="max-width: 170px">{{ p.torneo }}</span></span>
-          </div>
-          <div class="match-teams">
-            <div v-for="(eq, i) in [p.local, p.visitor]" :key="i" class="row-team"
-                 :class="{ lost: estadoPartido(p) === 'final' && ganadorPartido(p) && normalizar(ganadorPartido(p)) !== normalizar(eq) }">
-              <div class="avatar">{{ iniciales(eq) }}</div>
-              <div class="team truncate">{{ eq }}<i v-if="estadoPartido(p) === 'final' && normalizar(ganadorPartido(p)) === normalizar(eq)" class="fa-solid fa-caret-left win-mark"></i></div>
-              <div class="goals">{{ marcador(p) ? marcador(p)[i] : '' }}</div>
+            <!-- Local · marcador · visitante (el que perdió se ve apagado) -->
+            <div class="match-vs">
+              <div v-for="(eq, i) in [p.local, p.visitor]" :key="i" class="mv-eq" :class="['mv-' + (i ? 'visita' : 'local'), {
+                     lost: estadoPartido(p) === 'final' && ganadorPartido(p) && normalizar(ganadorPartido(p)) !== normalizar(eq),
+                     win: estadoPartido(p) === 'final' && ganadorPartido(p) && normalizar(ganadorPartido(p)) === normalizar(eq) }]">
+                <div class="escudo" :style="{ '--eq': colorEquipo(eq) }">{{ iniciales(eq) }}</div>
+                <div class="team"><i v-if="i && estadoPartido(p) === 'final' && ganadorPartido(p) && normalizar(ganadorPartido(p)) === normalizar(eq)" class="fa-solid fa-circle-check win-mark" aria-label="Ganó"></i>{{ eq }}<i v-if="!i && estadoPartido(p) === 'final' && ganadorPartido(p) && normalizar(ganadorPartido(p)) === normalizar(eq)" class="fa-solid fa-circle-check win-mark" aria-label="Ganó"></i></div>
+              </div>
+              <div class="mv-marcador" :class="{ vacio: !marcador(p) }">
+                <template v-if="marcador(p)"><span class="goals">{{ marcador(p)[0] }}</span><span class="sep">-</span><span class="goals">{{ marcador(p)[1] }}</span></template>
+                <template v-else>vs</template>
+              </div>
             </div>
-          </div>
-          <div class="match-top">
-            <span v-if="estadoPartido(p) === 'vivo'" class="badge-live"><span class="live-dot"></span> En vivo</span>
-            <span v-else-if="estadoPartido(p) === 'final'" class="status-final">
-              Final<template v-if="p.resultado?.ganadorShootouts"> · ganó {{ p.resultado.ganadorShootouts }} en {{ desempate(p.torneoId) }}</template><template v-else-if="p.resultado?.empateDesempate"> · empate tras {{ desempate(p.torneoId) }}</template>
-            </span>
-            <span v-else class="status-prog">Programado</span>
-            <i class="fa-solid fa-chevron-right faint"></i>
-          </div>
-        </button>
+          </button>
+        </template>
+      </div>
+      </div>
+
+      <!-- Resumen del torneo de la cancha: sale de los torneos ya cargados (sin lecturas nuevas) -->
+      <aside v-if="portadaVisible && resumenPortada" class="portada-lado" aria-label="Resumen del torneo">
+        <div class="sec-titulo"><h2>Tabla · <span class="truncate">{{ resumenPortada.torneo.nombre }}</span></h2><button class="sec-mas" @click="irATorneo(resumenPortada.torneo.id)">Completa <i class="fa-solid fa-arrow-right"></i></button></div>
+        <div class="card mini-tabla" :style="{ '--tc': colorTorneo(resumenPortada.torneo.id) }">
+          <div v-if="!resumenPortada.tabla.length" class="note">Todavía no hay partidos jugados.</div>
+          <table v-else class="standings compacta">
+            <thead><tr><th>#</th><th class="col-eq">Equipo</th><th>PJ</th><th>DG</th><th class="hide-xs">Racha</th><th>Pts</th></tr></thead>
+            <tbody>
+              <tr v-for="(e, i) in resumenPortada.tabla" :key="e.nombre" class="tocable" :class="{ top: i < resumenPortada.zona, lider: i === 0 && e.pj > 0, hl: esMiEquipo(resumenPortada.torneo.id, e.nombre) }" @click="abrirEquipo(resumenPortada.torneo.id, e.nombre)">
+                <td class="pos">{{ i + 1 }}</td>
+                <td class="name"><span class="escudo chico" :style="{ '--eq': colorEquipo(e.nombre) }">{{ iniciales(e.nombre) }}</span><span class="team truncate">{{ e.nombre }}</span></td>
+                <td>{{ e.pj }}</td>
+                <td>{{ e.dg > 0 ? '+' + e.dg : e.dg }}</td>
+                <td class="hide-xs"><span class="form"><span v-for="(r, k) in (e.racha || []).slice(-5)" :key="k" :class="r.res" :title="r.rival + ' ' + r.marcador">{{ r.res }}</span></span></td>
+                <td class="pts">{{ e.pts }}</td>
+              </tr>
+            </tbody>
+          </table>
+          <div v-if="resumenPortada.tabla.length" class="legend"><span><i class="zona-marca"></i> Zona de liguilla</span><span v-if="resumenPortada.total > 5">{{ resumenPortada.total - 5 }} equipos más en la tabla completa</span></div>
+        </div>
+        <component :is="resumenPortada.goleador?.jugadorId && jugadores[resumenPortada.goleador.jugadorId] ? 'button' : 'div'" v-if="resumenPortada.goleador"
+                   class="goleador-portada" @click="abrirJugador(resumenPortada.goleador.jugadorId)">
+          <span class="gp-avatar" :style="{ '--eq': colorEquipo(resumenPortada.goleador.equipo) }">{{ iniciales(resumenPortada.goleador.nombre) }}<i class="fa-solid fa-crown"></i></span>
+          <span class="grow">
+            <small>Goleador · {{ resumenPortada.torneo.nombre }}</small>
+            <b class="team truncate">{{ resumenPortada.goleador.nombre }}</b>
+            <span class="truncate">{{ resumenPortada.goleador.equipo }}</span>
+          </span>
+          <span class="gp-goles"><b>{{ resumenPortada.goleador.goles }}</b><small>{{ resumenPortada.goleador.goles === 1 ? 'gol' : 'goles' }}</small></span>
+        </component>
+      </aside>
+      </div>
+
+      <!-- Lo mejor de la semana: sale de los partidos con resultado que ya están cargados -->
+      <div v-if="resumenSemana && (resumenSemana.masGoles || resumenSemana.goleada || resumenSemana.figura)" class="semana-top">
+        <div class="sec-titulo"><h2>Lo mejor de la semana</h2><span class="faint semana-prom">{{ resumenSemana.promedio }} goles por partido</span></div>
+        <div class="st-grid">
+          <button v-if="resumenSemana.masGoles" class="st-card" :style="{ '--tc': colorTorneo(resumenSemana.masGoles.p.torneoId) }" @click="abrirPartido(resumenSemana.masGoles.p)">
+            <span class="st-ico"><i class="fa-solid fa-fire" aria-hidden="true"></i></span>
+            <small>Partido con más goles</small>
+            <b class="team truncate">{{ resumenSemana.masGoles.p.local }} {{ resumenSemana.masGoles.m[0] }}–{{ resumenSemana.masGoles.m[1] }} {{ resumenSemana.masGoles.p.visitor }}</b>
+            <span class="faint">{{ resumenSemana.masGoles.goles }} goles · {{ resumenSemana.masGoles.p.dia }}</span>
+          </button>
+          <button v-if="resumenSemana.goleada" class="st-card" :style="{ '--tc': colorTorneo(resumenSemana.goleada.p.torneoId) }" @click="abrirPartido(resumenSemana.goleada.p)">
+            <span class="st-ico"><i class="fa-solid fa-bolt" aria-hidden="true"></i></span>
+            <small>La goleada</small>
+            <b class="team truncate">{{ resumenSemana.goleada.p.local }} {{ resumenSemana.goleada.m[0] }}–{{ resumenSemana.goleada.m[1] }} {{ resumenSemana.goleada.p.visitor }}</b>
+            <span class="faint">Por {{ resumenSemana.goleada.diferencia }} goles · {{ resumenSemana.goleada.p.dia }}</span>
+          </button>
+          <component :is="resumenSemana.figura?.jugadorId && jugadores[resumenSemana.figura.jugadorId] ? 'button' : 'div'" v-if="resumenSemana.figura" class="st-card st-figura" @click="abrirJugador(resumenSemana.figura.jugadorId)">
+            <span class="st-ico"><i class="fa-solid fa-crown" aria-hidden="true"></i></span>
+            <small>Figura de la semana</small>
+            <b class="team truncate">{{ resumenSemana.figura.nombre }}</b>
+            <span class="faint truncate">{{ resumenSemana.figura.goles }} goles · {{ resumenSemana.figura.equipo }}</span>
+          </component>
+        </div>
       </div>
     </section>
 
@@ -478,92 +574,136 @@
           <h1>Torneos</h1>
           <p>Tabla de posiciones, goleadores, liguilla y resultados.</p>
         </div>
-        <button v-if="torneoActual" class="share-btn" @click="compartirTorneo(torneoActual)"><i class="fa-solid fa-share-nodes"></i> Compartir</button>
+        <button v-if="torneoActual" v-rebote class="share-btn" @click="compartirTorneo(torneoActual)"><i class="fa-solid fa-share-nodes"></i> Compartir</button>
       </div>
 
-      <div v-if="cargandoTorneos" class="spinner"></div>
+      <div v-if="cargandoTorneos" role="status" aria-label="Cargando torneos…">
+        <div class="esq esq-hero"></div>
+        <div class="card esq-tabla"><div v-for="n in 6" :key="n" class="esq esq-fila"></div></div>
+      </div>
       <div v-else-if="torneosVisibles.length === 0" class="empty">
-        <div><i class="fa-solid fa-trophy"></i></div><h3>No hay torneos activos</h3>
+        <svg class="ilu ilu-vacia" aria-hidden="true"><use href="#ilu-trofeo"/></svg><h3>No hay torneos activos</h3>
+        <p>{{ canchaActual.nombre }} no tiene torneos en juego por ahora.</p>
+        <div class="vacio-acciones">
+          <button v-for="c in CANCHAS.filter(c => c.id !== cancha && Object.values(torneos).some(t => t.status !== 'inactivo' && canchaDeTorneo(t) === c.id))" :key="c.id" class="btn-vacio sec" @click="elegirCancha(c.id)">
+            <span class="piso" :class="'piso-' + c.id" aria-hidden="true"></span> Ver {{ c.nombre }}
+          </button>
+        </div>
       </div>
 
       <template v-else>
         <div class="chips-scroll">
-          <button v-for="t in torneosVisibles" :key="t.id" class="t-chip" :class="{ on: torneoSel === t.id }" :style="{ '--tc': colorTorneo(t.id) }" @click="torneoSel = t.id">
+          <button v-for="t in torneosVisibles" :key="t.id" class="t-chip" :class="{ on: torneoSel === t.id }" :style="{ '--tc': colorTorneo(t.id) }" @click="elegirTorneo(t.id)">
             <span class="dot"></span>{{ t.nombre }}
           </button>
         </div>
 
         <template v-if="torneoActual">
           <div class="t-hero" :style="{ '--tc': colorTorneo(torneoActual.id) }">
+            <svg class="t-hero-cancha" viewBox="0 0 600 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <rect x="10" y="10" width="580" height="180" rx="12"/><line x1="300" y1="10" x2="300" y2="190"/><circle cx="300" cy="100" r="40"/><rect x="10" y="55" width="54" height="90"/><rect x="536" y="55" width="54" height="90"/>
+            </svg>
             <div>
               <span class="pill-white">{{ torneoActual.status === 'liguilla' ? (torneoActual.configLiguilla?.campeon ? 'Finalizado' : 'Liguilla') : 'Temporada regular' }}</span>
               <h2 style="margin-top: 10px">{{ torneoActual.nombre }}</h2>
             </div>
             <div class="stats">
-              <div><b>{{ (torneoActual.equipos || []).length }}</b><span>Equipos</span></div>
-              <div><b>{{ (torneoActual.games || []).length }}</b><span>Jugados</span></div>
-              <div><b>{{ (torneoActual.games || []).reduce((s, g) => s + golesDe(g.local) + golesDe(g.visitor), 0) }}</b><span>Goles</span></div>
+              <div><b v-contar="(torneoActual.equipos || []).length"></b><span>Equipos</span></div>
+              <div><b v-contar="(torneoActual.games || []).length"></b><span>Jugados</span></div>
+              <div><b v-contar="(torneoActual.games || []).reduce((s, g) => s + golesDe(g.local) + golesDe(g.visitor), 0)"></b><span>Goles</span></div>
             </div>
           </div>
 
-          <div v-if="torneoActual.configLiguilla?.campeon" class="champ">
-            <i class="fa-solid fa-trophy"></i>
+          <ol v-if="fasesActual.length > 1" class="fases" aria-label="Fases del torneo">
+            <li v-for="f in fasesActual" :key="f.id" :class="'f-' + f.estado" :aria-current="f.estado === 'actual' ? 'step' : null">
+              <i class="fa-solid" :class="f.estado === 'hecha' ? (f.id === 'campeon' ? 'fa-trophy' : 'fa-circle-check') : f.estado === 'actual' ? 'fa-circle-play' : 'fa-circle'" aria-hidden="true"></i>
+              <span class="truncate">{{ f.titulo }}</span>
+              <small class="sr">{{ f.estado === 'hecha' ? '(terminada)' : f.estado === 'actual' ? '(en curso)' : '(por jugarse)' }}</small>
+            </li>
+          </ol>
+
+          <div v-if="torneoActual.configLiguilla?.campeon" class="champ" :key="'campeon-' + torneoActual.id">
+            <div class="confeti" aria-hidden="true"><i v-for="n in 28" :key="n" :style="{ '--i': n }"></i></div>
+            <svg class="ilu champ-ilu" aria-hidden="true"><use href="#ilu-trofeo"/></svg>
             <div>
               <div class="label" style="color: inherit">Campeón</div>
               <div class="team">{{ torneoActual.configLiguilla.campeon }}</div>
             </div>
           </div>
 
+          <!-- Pestañas fijas: saltan a cada parte del torneo -->
+          <nav class="subnav" aria-label="Partes del torneo">
+            <button v-for="[id, nombre] in subsecciones" :key="id" :class="{ on: subActiva === id }" :aria-current="subActiva === id ? 'true' : null" @click="irASub(id)">{{ nombre }}</button>
+          </nav>
+
           <!-- Liguilla -->
           <template v-if="cuadroActual.length">
-            <h2 class="sec">Liguilla</h2>
-            <div class="bracket">
-              <div v-for="r in cuadroActual" :key="r.nombre" class="round" :class="{ now: r.actual }">
+            <h2 class="sec ancla" id="t-liguilla">Liguilla<span class="fase-tabla fase-elim"><i class="fa-solid fa-bolt" aria-hidden="true"></i> Eliminatorias</span></h2>
+            <div class="bracket bracket-marco">
+              <div v-for="(r, ri) in cuadroActual" :key="r.nombre" class="round" :class="{ now: r.actual, ultima: ri === cuadroActual.length - 1 && !torneoActual.configLiguilla?.campeon }">
                 <h3><span v-if="r.actual" class="live-dot" style="background: var(--primary)"></span>{{ r.nombre }}</h3>
-                <div v-for="(c, i) in r.cruces" :key="i" class="card tie">
-                  <div v-for="(eq, k) in [c.local, c.visitante]" :key="k" class="tie-row" :class="{ w: c.ganador && c.ganador === eq, l: c.ganador && c.ganador !== eq }">
-                    <span class="team truncate">{{ eq }}</span>
-                    <b>{{ c.marcador ? c.marcador[k] : '' }}</b>
+                <div class="round-cruces">
+                  <div v-for="(c, i) in r.cruces" :key="i" class="card tie">
+                    <div v-for="(eq, k) in [c.local, c.visitante]" :key="k" class="tie-row" :class="{ w: c.ganador && c.ganador === eq, l: c.ganador && c.ganador !== eq }">
+                      <span class="escudo chico" :style="{ '--eq': colorEquipo(eq) }">{{ iniciales(eq) }}</span>
+                      <span class="team truncate">{{ eq }}</span>
+                      <b>{{ c.marcador ? c.marcador[k] : '' }}</b>
+                    </div>
                   </div>
+                  <div v-for="eq in r.equiposEsperando" :key="eq" class="card bye"><b class="team" style="font-size: 16px">{{ eq }}</b> · espera rival</div>
                 </div>
-                <div v-for="eq in r.equiposEsperando" :key="eq" class="card bye"><b class="team" style="font-size: 16px">{{ eq }}</b> · espera rival</div>
+              </div>
+              <div v-if="torneoActual.configLiguilla?.campeon" class="round campeon-col">
+                <h3><i class="fa-solid fa-trophy" style="color: var(--gold)"></i> Campeón</h3>
+                <div class="round-cruces"><div class="card tie campeon-card"><svg class="ilu campeon-ilu" aria-hidden="true"><use href="#ilu-trofeo"/></svg><span class="team">{{ torneoActual.configLiguilla.campeon }}</span></div></div>
               </div>
             </div>
           </template>
 
           <div class="grid-2">
             <div>
-              <h2 class="sec">Tabla de posiciones</h2>
+              <h2 class="sec ancla" id="t-tabla">Tabla de posiciones<span v-if="torneoActual.configLiguilla" class="fase-tabla">Fase regular</span></h2>
               <div class="card">
                 <div class="table-wrap">
                   <table class="standings">
-                    <thead><tr><th>#</th><th>Equipo</th><th>PJ</th><th class="hide-sm">G</th><th class="hide-sm">GS</th><th class="hide-sm" title="Empate después del desempate (2 puntos)">ES</th><th class="hide-sm">PS</th><th class="hide-sm">P</th><th>DG</th><th>PTS</th><th class="hide-sm">Racha</th></tr></thead>
+                    <thead><tr><th>#</th><th v-if="hayMovimiento"><span class="sr">Movimiento</span></th><th class="col-eq">Equipo</th><th>PJ</th><th class="hide-sm">G</th><th class="hide-sm">GS</th><th class="hide-sm" title="Empate después del desempate (2 puntos)">ES</th><th class="hide-sm">PS</th><th class="hide-sm">P</th><th>DG</th><th>PTS</th><th>Racha</th></tr></thead>
                     <tbody>
-                      <tr v-for="(e, i) in statsActual.tabla" :key="e.nombre" :class="{ top: i < 4, hl: esMiEquipo(torneoActual.id, e.nombre) }">
+                      <tr v-for="(e, i) in statsActual.tabla" :key="e.nombre" :class="{ top: i < zonaLiguilla, corte: i === zonaLiguilla - 1 && i < statsActual.tabla.length - 1, hl: esMiEquipo(torneoActual.id, e.nombre) }" class="tocable" tabindex="0" :title="'Ver la página de ' + e.nombre" @click="abrirEquipo(torneoActual.id, e.nombre)" @keydown.enter="abrirEquipo(torneoActual.id, e.nombre)">
                         <td class="pos">{{ i + 1 }}</td>
-                        <td class="name"><span class="team">{{ e.nombre }}</span><i v-if="esMiEquipo(torneoActual.id, e.nombre)" class="fa-solid fa-star mvp-star" style="margin-left: 6px" title="Mi equipo"></i><i v-if="statsActual.juegoLimpio.includes(e.nombre)" class="fa-solid fa-handshake juego-limpio" title="Mejor juego limpio"></i></td>
+                        <td v-if="hayMovimiento" class="mov"><span v-if="movimiento(e.nombre) > 0" class="sube" :title="'Subió ' + movimiento(e.nombre)"><i class="fa-solid fa-caret-up"></i>{{ movimiento(e.nombre) }}</span><span v-else-if="movimiento(e.nombre) < 0" class="baja" :title="'Bajó ' + -movimiento(e.nombre)"><i class="fa-solid fa-caret-down"></i>{{ -movimiento(e.nombre) }}</span><span v-else class="igual" title="Sin cambio">–</span></td>
+                        <td class="name"><span class="escudo chico" :style="{ '--eq': colorEquipo(e.nombre) }">{{ iniciales(e.nombre) }}</span><span class="team">{{ e.nombre }}</span><i v-if="esMiEquipo(torneoActual.id, e.nombre)" class="fa-solid fa-star mvp-star" style="margin-left: 6px" title="Mi equipo"></i><i v-if="statsActual.juegoLimpio.includes(e.nombre)" class="fa-solid fa-handshake juego-limpio" title="Mejor juego limpio"></i></td>
                         <td>{{ e.pj }}</td>
                         <td class="hide-sm">{{ e.pg }}</td><td class="hide-sm">{{ e.pgs }}</td><td class="hide-sm">{{ e.pes }}</td><td class="hide-sm">{{ e.pps }}</td><td class="hide-sm">{{ e.pp }}</td>
                         <td>{{ e.dg > 0 ? '+' + e.dg : e.dg }}</td>
                         <td class="pts">{{ e.pts }}</td>
-                        <td class="hide-sm"><span class="form"><span v-for="(r, k) in e.racha" :key="k" :class="r.res" :title="r.rival + ' ' + r.marcador">{{ r.res }}</span></span></td>
+                        <td><span class="form"><span v-for="(r, k) in e.racha" :key="k" :class="r.res" :title="r.rival + ' ' + r.marcador">{{ r.res }}</span></span></td>
                       </tr>
                     </tbody>
                   </table>
                 </div>
                 <div class="legend">
+                  <span><i class="zona-marca"></i> Zona de liguilla</span><span v-if="hayMovimiento"><i class="fa-solid fa-caret-up" style="color: var(--win)"></i><i class="fa-solid fa-caret-down" style="color: var(--red-card)"></i> Lugares con la última fecha</span>
                   <span><b>G</b> Ganado · 3 pts</span><span><b>GS</b> Ganado en {{ desempate(torneoActual.id) }} · 2</span><span><b>PS</b> Perdido en {{ desempate(torneoActual.id) }} · 1</span><span><b>P</b> Perdido · 0</span><span><b>DG</b> Diferencia de goles</span><span v-if="statsActual.juegoLimpio.length"><i class="fa-solid fa-handshake juego-limpio" style="margin: 0 2px 0 0"></i> Mejor juego limpio (menos tarjetas y faltas por partido)</span>
                 </div>
               </div>
             </div>
 
             <div>
-              <h2 class="sec">Goleadores</h2>
+              <h2 class="sec ancla" id="t-goleadores">Goleadores</h2>
+              <div v-if="podioActual.top.length" class="podio" :style="{ '--cols': podioActual.top.length }">
+                <component :is="g.jugadorId && jugadores[g.jugadorId] ? 'button' : 'div'" v-for="g in podioActual.top" :key="g.key"
+                           class="podio-lugar" :class="'l' + g.lugar" @click="abrirJugador(g.jugadorId)">
+                  <span class="podio-avatar" :style="{ '--eq': colorEquipo(g.equipo) }">{{ iniciales(g.nombre) }}<i v-if="g.lugar === 1" class="fa-solid fa-crown"></i></span>
+                  <span class="podio-nombre truncate">{{ g.nombre }}</span>
+                  <span class="podio-equipo truncate">{{ g.equipo }}</span>
+                  <span class="podio-base"><b v-contar="g.goles"></b><small>{{ g.goles === 1 ? 'gol' : 'goles' }}</small><em>{{ g.lugar }}º</em></span>
+                </component>
+              </div>
               <div class="card list">
                 <div v-if="statsActual.topGoleadores.length === 0" class="note">Todavía no hay goles registrados.</div>
-                <component :is="g.jugadorId && jugadores[g.jugadorId] ? 'button' : 'div'" v-for="(g, i) in statsActual.topGoleadores.slice(0, 10)" :key="g.key"
+                <component :is="g.jugadorId && jugadores[g.jugadorId] ? 'button' : 'div'" v-for="(g, i) in podioActual.resto" :key="g.key"
                            class="list-row" @click="abrirJugador(g.jugadorId)">
-                  <span class="rank" :class="{ r1: i === 0 }">{{ i + 1 }}</span>
+                  <span class="rank">{{ i + 4 }}</span>
                   <div class="grow">
                     <div class="truncate" style="font-weight: 700">{{ g.nombre }}</div>
                     <div class="faint truncate" style="font-size: 12px">{{ g.equipo }}</div>
@@ -588,14 +728,23 @@
             </div>
           </div>
 
-          <h2 class="sec">Últimos resultados</h2>
+          <h2 class="sec ancla" id="t-resultados">Resultados<span v-if="resultadosTorneo.length" class="faint sec-cuenta">{{ resultadosTorneo.length }} {{ resultadosTorneo.length === 1 ? 'partido' : 'partidos' }}</span></h2>
           <div class="card">
-            <div v-if="resultadosRecientes.length === 0" class="note">Aún no se han jugado partidos.</div>
-            <div v-for="(g, i) in resultadosRecientes" :key="i" class="res-row">
-              <span class="team truncate r" :class="{ dim: ganadorDe(g) && ganadorDe(g) !== g.local.nombre }">{{ g.local.nombre }}</span>
-              <span class="sc">{{ golesDe(g.local) }} – {{ golesDe(g.visitor) }}</span>
-              <span class="team truncate" :class="{ dim: ganadorDe(g) && ganadorDe(g) !== g.visitor.nombre }">{{ g.visitor.nombre }}</span>
-            </div>
+            <div v-if="resultadosTorneo.length === 0" class="note">Aún no se han jugado partidos.</div>
+            <button v-for="g in paginaResultados.items" :key="g.timestamp + g.local.nombre" class="res-row res-btn" @click="abrirResultado(g)"
+                    :aria-label="`Ver ${g.local.nombre} ${golesDe(g.local)} – ${golesDe(g.visitor)} ${g.visitor.nombre}`">
+              <span class="res-eq r" :class="{ dim: ganadorDe(g) && ganadorDe(g) !== g.local.nombre }"><span class="team truncate">{{ g.local.nombre }}</span><span class="escudo chico" :style="{ '--eq': colorEquipo(g.local.nombre) }">{{ iniciales(g.local.nombre) }}</span></span>
+              <span style="text-align: center">
+                <span class="sc">{{ golesDe(g.local) }} – {{ golesDe(g.visitor) }}</span>
+                <div class="faint" style="font-size: 11px; margin-top: 4px">{{ fechaPartido(g.timestamp) }}</div>
+              </span>
+              <span class="res-eq" :class="{ dim: ganadorDe(g) && ganadorDe(g) !== g.visitor.nombre }"><span class="escudo chico" :style="{ '--eq': colorEquipo(g.visitor.nombre) }">{{ iniciales(g.visitor.nombre) }}</span><span class="team truncate">{{ g.visitor.nombre }}</span></span>
+            </button>
+            <nav v-if="paginaResultados.total > 1" class="paginador" aria-label="Páginas de resultados">
+              <button :disabled="paginaResultados.pagina === 1" @click="irAPaginaResultados(paginaResultados.pagina - 1)" aria-label="Página anterior"><i class="fa-solid fa-chevron-left"></i></button>
+              <span>{{ paginaResultados.desde }}–{{ paginaResultados.hasta }} de {{ resultadosTorneo.length }}</span>
+              <button :disabled="paginaResultados.pagina === paginaResultados.total" @click="irAPaginaResultados(paginaResultados.pagina + 1)" aria-label="Página siguiente"><i class="fa-solid fa-chevron-right"></i></button>
+            </nav>
           </div>
         </template>
       </template>
@@ -615,9 +764,17 @@
         </label>
       </div>
 
-      <div v-if="cargandoJugadores" class="spinner"></div>
+      <a class="promo-juego" href="/juego">
+        <svg class="ilu promo-ilu" aria-hidden="true"><use href="#ilu-mando"/></svg>
+        <span class="grow"><b>Copa Cantera</b> · Arma tu equipo con estos jugadores, gana 5 partidos y vence a las Leyendas.</span>
+        <i class="fa-solid fa-chevron-right"></i>
+      </a>
+
+      <div v-if="cargandoJugadores" class="leaders" role="status" aria-label="Cargando jugadores…">
+        <div v-for="n in 3" :key="n" class="card esq-card"><div class="esq esq-linea corta"></div><div v-for="k in 4" :key="k" class="esq esq-fila"></div></div>
+      </div>
       <div v-else-if="listaJugadores.length === 0" class="empty">
-        <div><i class="fa-solid fa-users"></i></div>
+        <svg class="ilu ilu-vacia" aria-hidden="true"><use href="#ilu-jugadores"/></svg>
         <h3>Aún no hay jugadores registrados</h3>
         <p>Aparecerán aquí en cuanto se agreguen a las plantillas.</p>
       </div>
@@ -627,10 +784,10 @@
           <h2 class="sec" style="margin-top: 8px">Líderes</h2>
           <div class="leaders">
             <div v-for="l in lideres" :key="l.campo" class="card">
-              <h3><i class="fa-solid" :class="l.icono"></i> {{ l.titulo }}</h3>
+              <h3><span class="lider-ilu"><svg class="ilu" aria-hidden="true"><use :href="'#ilu-' + l.ilu"/></svg></span> {{ l.titulo }}</h3>
               <div class="list">
                 <button v-for="(j, i) in l.lista" :key="j.id" class="list-row" style="padding: 9px 16px" @click="abrirJugador(j.id)">
-                  <span class="rank" :class="{ r1: i === 0 }">{{ i + 1 }}</span>
+                  <span class="rank" :class="'r' + (i + 1)">{{ i + 1 }}</span>
                   <span class="grow truncate" style="font-weight: 600">{{ j.nombre }}</span>
                   <b class="num" style="font-size: 20px">{{ j[l.campo] }}</b>
                 </button>
@@ -641,10 +798,10 @@
 
         <h2 class="sec">{{ busquedaJugador ? 'Más parecidos' : 'Al azar · ' + jugadoresFiltrados.length + ' de ' + listaJugadores.length }}</h2>
         <div v-if="jugadoresFiltrados.length === 0" class="empty" style="padding-top: 20px">
-          <div><i class="fa-solid fa-user-slash"></i></div><h3>Sin coincidencias</h3><p>{{ busquedaJugador ? 'Revisa cómo está escrito el nombre.' : 'Todavía no hay jugadores registrados.' }}</p>
+          <svg class="vacio-ilu" viewBox="0 0 120 90" aria-hidden="true"><use href="#ilu-vacio"/></svg><h3>Sin coincidencias</h3><button v-if="busquedaJugador" class="btn-vacio sec" style="margin-top: 14px" @click="busquedaJugador = ''"><i class="fa-solid fa-xmark" aria-hidden="true"></i> Borrar búsqueda</button><p>{{ busquedaJugador ? 'Revisa cómo está escrito el nombre.' : 'Todavía no hay jugadores registrados.' }}</p>
         </div>
         <div class="players">
-          <button v-for="j in jugadoresFiltrados" :key="j.id" class="card player" @click="abrirJugador(j.id)">
+          <button v-for="j in jugadoresFiltrados" :key="j.id" class="card player" :style="{ '--eq': colorEquipo(equiposDeJugador(j.id)[0]?.equipo) }" @click="abrirJugador(j.id)">
             <div class="player-head">
               <div class="p-avatar">{{ iniciales(j.nombre) }}</div>
               <div style="min-width: 0">
@@ -669,16 +826,244 @@
       </template>
     </section>
 
+    <!-- =========================== SALÓN DE LA FAMA =========================== -->
+    <section v-if="seccion === 'salon'" class="salon">
+      <!-- Portada del salón: dorada, con cifras de lo que ya está cargado -->
+      <div class="salon-hero">
+        <svg class="salon-rayos" viewBox="0 0 400 400" aria-hidden="true"><g><path v-for="k in 12" :key="k" :transform="'rotate(' + k * 30 + ' 200 200)'" d="M200 200 L188 0 L212 0 Z"/></g></svg>
+        <div class="salon-hero-txt">
+          <span class="salon-eyebrow"><i class="fa-solid fa-star" aria-hidden="true"></i> La Cantera Indoor · Historia</span>
+          <h1>Salón de la <span>fama</span></h1>
+          <p>Campeones de cada torneo, los equipos con más títulos y los récords de todos los tiempos.</p>
+          <div v-if="salon" class="salon-cifras">
+            <div><b>{{ salon.campeones.length }}</b><small>{{ salon.campeones.length === 1 ? 'Campeón' : 'Campeones' }}</small></div>
+            <div><b>{{ salon.equipos.length }}</b><small>Equipos con título</small></div>
+            <div><b>{{ salon.records.hatTricks.reduce((n, h) => n + h.veces, 0) }}</b><small>Hat-tricks</small></div>
+          </div>
+        </div>
+        <div class="salon-copa" aria-hidden="true"><svg class="ilu"><use href="#ilu-trofeo"/></svg><span class="salon-pedestal"></span></div>
+      </div>
+
+      <div v-if="cargandoTorneos || !salonResumen" class="leaders" role="status" aria-label="Cargando campeones…">
+        <div v-for="n in 3" :key="n" class="card esq-card"><div class="esq esq-linea corta"></div><div v-for="k in 3" :key="k" class="esq esq-fila"></div></div>
+      </div>
+      <template v-else-if="salon">
+        <div v-if="!salon.campeones.length && !salon.records.mayorGoleada" class="empty vacio-ilustrado">
+          <svg class="ilu ilu-vacia" aria-hidden="true"><use href="#ilu-trofeo"/></svg>
+          <h3>Todavía no hay campeones</h3>
+          <p>Aquí saldrá cada campeón en cuanto termine la liguilla de un torneo.</p>
+        </div>
+
+        <template v-if="salon.campeones.length">
+          <h2 class="sec">Campeones<span class="faint sec-cuenta">{{ salon.campeones.length }} {{ salon.campeones.length === 1 ? 'torneo' : 'torneos' }}</span></h2>
+          <div v-if="temporadas.length > 1" class="chips-scroll temporadas" role="group" aria-label="Temporada">
+            <button class="t-chip" :class="{ on: anioSalon === null }" :aria-pressed="anioSalon === null" @click="anioSalon = null">Todas</button>
+            <button v-for="a in temporadas" :key="a" class="t-chip" :class="{ on: anioSalon === a }" :aria-pressed="anioSalon === a" @click="anioSalon = a">Temporada {{ a }}</button>
+          </div>
+          <div class="salon-campeones entrada">
+            <button v-for="(c, n) in campeonesVisibles" :key="c.torneoId" class="card salon-campeon" :style="{ '--eq': colorEquipo(c.campeon), '--n': n }" @click="abrirEquipo(c.torneoId, c.campeon)">
+              <span class="salon-trofeo"><svg class="ilu" aria-hidden="true"><use href="#ilu-trofeo"/></svg></span>
+              <span class="grow">
+                <span class="salon-torneo truncate">{{ c.torneo }}<template v-if="c.fecha"> · {{ new Date(c.fecha).getFullYear() }}</template></span>
+                <span class="team truncate">{{ c.campeon }}</span>
+                <span v-if="c.subcampeon" class="faint truncate salon-sub">Final contra {{ c.subcampeon }}</span>
+                <span v-if="c.goleadores.length" class="trophies" style="margin-top: 6px">
+                  <span class="trophy"><i class="fa-solid fa-medal"></i> {{ c.goleadores.map(g => g.nombre).join(' y ') }} · {{ c.goleadores[0].goles }} goles</span>
+                </span>
+              </span>
+              <i class="fa-solid fa-chevron-right faint"></i>
+            </button>
+          </div>
+        </template>
+        <div v-else-if="salon.records.mayorGoleada" class="salon-vitrina">
+          <span v-for="k in 3" :key="k" class="sv-hueco" aria-hidden="true"><svg class="ilu"><use href="#ilu-trofeo"/></svg></span>
+          <p><b>La vitrina espera a su primer campeón</b>Aquí saldrá cada campeón en cuanto termine la liguilla de un torneo.</p>
+        </div>
+
+        <template v-if="lideres[0]?.lista.length >= 3">
+          <h2 class="sec">Leyendas del gol<span class="faint sec-cuenta">de todos los tiempos</span></h2>
+          <div class="salon-podio">
+            <component :is="jugadores[j.id] ? 'button' : 'div'" v-for="(j, i) in [lideres[0].lista[1], lideres[0].lista[0], lideres[0].lista[2]]" :key="j.id" class="sp-lugar" :class="'sp-' + [2, 1, 3][i]" :style="{ '--eq': colorEquipo(equiposDeJugador(j.id)[0]?.equipo) }" @click="abrirJugador(j.id)">
+              <span class="sp-avatar">{{ iniciales(j.nombre) }}<i v-if="i === 1" class="fa-solid fa-crown" aria-hidden="true"></i></span>
+              <b class="truncate">{{ j.nombre }}</b>
+              <small class="truncate">{{ equiposDeJugador(j.id)[0]?.equipo || '' }}</small>
+              <span class="sp-bloque"><span class="sp-n">{{ [2, 1, 3][i] }}</span><span class="sp-goles"><b>{{ j.goles }}</b> goles</span></span>
+            </component>
+          </div>
+        </template>
+
+        <template v-if="salon.records.mayorGoleada">
+          <h2 class="sec">Récords</h2>
+          <div class="salon-records">
+            <button class="card salon-record" @click="abrirResultadoDe(salon.records.mayorGoleada)">
+              <i class="fa-solid fa-bolt"></i>
+              <span class="grow"><span class="lbl">Mayor goleada</span><span class="truncate"><span class="team">{{ salon.records.mayorGoleada.local }}</span> <b>{{ salon.records.mayorGoleada.marcador[0] }}–{{ salon.records.mayorGoleada.marcador[1] }}</b> <span class="team">{{ salon.records.mayorGoleada.visitor }}</span></span><small class="faint">{{ salon.records.mayorGoleada.torneo }} · {{ fechaLarga(salon.records.mayorGoleada.timestamp) }}</small></span>
+            </button>
+            <button v-if="salon.records.masGoles" class="card salon-record" @click="abrirResultadoDe(salon.records.masGoles)">
+              <i class="fa-solid fa-futbol"></i>
+              <span class="grow"><span class="lbl">Partido con más goles · {{ salon.records.masGoles.total }}</span><span class="truncate"><span class="team">{{ salon.records.masGoles.local }}</span> <b>{{ salon.records.masGoles.marcador[0] }}–{{ salon.records.masGoles.marcador[1] }}</b> <span class="team">{{ salon.records.masGoles.visitor }}</span></span><small class="faint">{{ salon.records.masGoles.torneo }} · {{ fechaLarga(salon.records.masGoles.timestamp) }}</small></span>
+            </button>
+            <button v-if="salon.records.masGolesJugador" class="card salon-record" @click="abrirResultadoDe(salon.records.masGolesJugador)">
+              <i class="fa-solid fa-fire"></i>
+              <span class="grow"><span class="lbl">Más goles en un partido · {{ salon.records.masGolesJugador.goles }}</span><span class="truncate"><b>{{ salon.records.masGolesJugador.nombre }}</b> ({{ salon.records.masGolesJugador.equipo }}) contra {{ salon.records.masGolesJugador.rival }}</span><small class="faint">{{ salon.records.masGolesJugador.torneo }} · {{ fechaLarga(salon.records.masGolesJugador.timestamp) }}</small></span>
+            </button>
+          </div>
+        </template>
+
+        <div class="grid-2 salon-grid">
+          <div v-if="salon.records.hatTricks.length">
+            <h2 class="sec">Más hat-tricks</h2>
+            <div class="card list">
+              <component :is="h.jugadorId && jugadores[h.jugadorId] ? 'button' : 'div'" v-for="(h, i) in salon.records.hatTricks" :key="h.key" class="list-row" style="padding: 9px 16px" @click="abrirJugador(h.jugadorId)">
+                <span class="rank" :class="'r' + (i + 1)">{{ i + 1 }}</span>
+                <span class="grow truncate" style="font-weight: 600">{{ h.nombre }}</span>
+                <b class="num" style="font-size: 20px">{{ h.veces }}</b>
+              </component>
+            </div>
+          </div>
+          <div v-if="salon.equipos.length">
+            <h2 class="sec">Equipos con más títulos</h2>
+            <div class="card list">
+              <div v-for="(e, i) in salon.equipos.slice(0, 10)" :key="e.equipo" class="list-row" style="padding: 10px 16px">
+                <span class="rank" :class="'r' + (i + 1)">{{ i + 1 }}</span>
+                <span class="escudo chico" :style="{ '--eq': colorEquipo(e.equipo) }">{{ iniciales(e.equipo) }}</span>
+                <span class="grow truncate"><span class="team" style="font-size: 17px">{{ e.equipo }}</span><small class="faint salon-sub">{{ e.finales }} {{ e.finales === 1 ? 'final' : 'finales' }}</small></span>
+                <b class="num" style="font-size: 20px"><i class="fa-solid fa-trophy" style="color: var(--gold); font-size: 14px"></i> {{ e.titulos }}</b>
+              </div>
+            </div>
+          </div>
+          <!-- Sin campeones todavía: los que más partidos llevan (ya cargados en resumen/jugadores) -->
+          <div v-else-if="lideres[1]?.lista.length">
+            <h2 class="sec">Más partidos jugados</h2>
+            <div class="card list">
+              <component :is="jugadores[j.id] ? 'button' : 'div'" v-for="(j, i) in lideres[1].lista" :key="j.id" class="list-row" style="padding: 9px 16px" @click="abrirJugador(j.id)">
+                <span class="rank" :class="'r' + (i + 1)">{{ i + 1 }}</span>
+                <span class="grow truncate" style="font-weight: 600">{{ j.nombre }}</span>
+                <b class="num" style="font-size: 20px">{{ j.partidos }}</b>
+              </component>
+            </div>
+          </div>
+        </div>
+
+        <button class="me-cta" @click="irA('jugadores')">
+          <svg class="ilu" aria-hidden="true"><use href="#ilu-jugadores"/></svg>
+          <span class="grow">Goleadores, campeones y MVP de todos los tiempos: ve los líderes en Jugadores</span>
+          <i class="fa-solid fa-chevron-right faint"></i>
+        </button>
+      </template>
+    </section>
+
+    <!-- =========================== RENTA TU CANCHA (oculta) ===========================
+    Oculta por ahora: aún no se decide si se implementa. Para volver a mostrarla quita este
+    comentario, cambia «<!~~ ~~>» por comentarios normales y agrega 'renta' a SECCIONES en js/public-app.js.
+    <!~~ =========================== RENTA TU CANCHA =========================== ~~>
+    <section v-if="seccion === 'renta'">
+      <div class="page-head">
+        <div>
+          <h1>Renta tu cancha</h1>
+          <p>Horarios de esta semana en {{ canchaActual.nombre }}. Los que tienen partido ya están ocupados; para los demás, pregúntanos.</p>
+        </div>
+        <a v-if="contacto.whatsapp" class="btn-wa" :href="whatsapp('Hola, quiero rentar una cancha en La Cantera Indoor.')" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> Pregunta por WhatsApp</a>
+      </div>
+      <div class="renta-leyenda">
+        <span><i class="slot-marca libre"></i> Pregunta disponibilidad</span>
+        <span><i class="slot-marca ocupado"></i> Con partido</span>
+        <span><i class="slot-marca paso"></i> Ya pasó</span>
+      </div>
+      <div v-if="cargandoJornada" class="renta-dias" role="status" aria-label="Cargando horarios…">
+        <div v-for="n in 3" :key="n" class="card esq-card"><div class="esq esq-linea corta"></div><div class="esq esq-fila"></div><div class="esq esq-fila"></div></div>
+      </div>
+      <div v-else class="renta-dias entrada">
+        <div v-for="(d, n) in rentaSemana" :key="d.dia" class="card renta-dia" :class="{ hoy: esHoy(d.dia) }" :style="{ '--n': n }">
+          <div class="renta-head">
+            <b>{{ esHoy(d.dia) ? 'Hoy' : d.dia }}</b><span>{{ d.fecha ? d.fecha.getDate() + ' ' + mesDe(d.dia) : '' }}</span>
+            <small v-if="d.horas.some(h => h.estado === 'libre')">{{ d.horas.filter(h => h.estado === 'libre').length }} sin partido</small>
+            <small v-else-if="d.horas.length && d.horas.every(h => h.estado !== 'libre')" class="faint">{{ d.horas.some(h => h.estado === 'ocupado') && !d.horas.every(h => h.estado === 'paso') ? 'Lleno' : 'Ya pasó' }}</small>
+          </div>
+          <div class="slots">
+            <template v-for="h in d.horas" :key="h.hora">
+              <a v-if="h.estado === 'libre' && contacto.whatsapp" class="slot libre" :href="linkRenta(d, h)" target="_blank" rel="noopener" :title="'Preguntar por las ' + h.hora">{{ h.hora }}<i class="fa-brands fa-whatsapp"></i></a>
+              <span v-else class="slot" :class="h.estado" :title="h.estado === 'ocupado' ? h.partido.local + ' vs ' + h.partido.visitor : h.estado === 'paso' ? 'Ya pasó' : 'Sin partido'">{{ h.hora }}</span>
+            </template>
+            <span v-if="!d.horas.length" class="faint" style="font-size: 13px">Sin horarios este día</span>
+          </div>
+        </div>
+      </div>
+      <div class="card renta-info">
+        <i class="fa-solid fa-circle-info"></i>
+        <p>Cada horario es de unos 50 minutos. Las rentas ya apartadas no salen aquí: confirma siempre antes de venir.<template v-if="contacto.whatsapp"> Toca una hora para preguntarnos por WhatsApp al {{ telefonoBonito(contacto.whatsapp) }}.</template><template v-else> Escríbenos por <a href="https://www.facebook.com/profile.php?id=100057419080349" target="_blank" rel="noopener">Facebook</a> o visítanos.</template></p>
+      </div>
+    </section>
+    -->
+
+    <section v-if="patrocinadores.length" class="patrocinadores" aria-label="Patrocinadores">
+      <h2>Nuestros patrocinadores</h2>
+      <p class="patro-gracias">Gracias a quienes hacen posible la liga cada semana.</p>
+      <div class="logos" :class="{ carrusel: patrocinadores.length >= 4 }">
+        <div class="logos-pista">
+          <component :is="p.enlace ? 'a' : 'div'" v-for="p in patrocinadores" :key="p.id" class="logo" :href="p.enlace || undefined" :target="p.enlace ? '_blank' : undefined" :rel="p.enlace ? 'noopener sponsored' : undefined" :title="p.nombre">
+            <img :src="p.imagenUrl" :alt="p.nombre" width="112" height="52" loading="lazy" decoding="async" referrerpolicy="no-referrer" @load="$event.target.classList.add('cargada')" @error="ocultarPatrocinador(p.id)">
+          </component>
+          <!-- Copia para que el carrusel dé la vuelta sin saltos (los lectores de pantalla no la leen) -->
+          <template v-if="patrocinadores.length >= 4">
+            <component :is="p.enlace ? 'a' : 'div'" v-for="p in patrocinadores" :key="'copia-' + p.id" class="logo" aria-hidden="true" tabindex="-1" :href="p.enlace || undefined" :target="p.enlace ? '_blank' : undefined" :rel="p.enlace ? 'noopener sponsored' : undefined">
+              <img :src="p.imagenUrl" alt="" width="112" height="52" loading="lazy" decoding="async" referrerpolicy="no-referrer" @load="$event.target.classList.add('cargada')">
+            </component>
+          </template>
+        </div>
+      </div>
+    </section>
+
     <footer class="footer">
-      Cantera Indoor · Semana {{ semana.split('-W')[1] }} · <a :href="'/tv?cancha=' + cancha" target="_blank" rel="noopener"><i class="fa-solid fa-tv"></i> Modo TV<template v-if="cancha !== 'rapido'"> · {{ canchaActual.corto }}</template></a> · <a href="https://www.facebook.com/profile.php?id=100057419080349" target="_blank" rel="noopener"><i class="fa-brands fa-facebook"></i> Facebook</a> · <a href="https://www.google.com/maps/search/?api=1&amp;query=26.919299,-105.679007" target="_blank" rel="noopener"><i class="fa-solid fa-location-dot"></i> Cómo llegar</a> · <a href="/privacidad">Privacidad</a>
+      <div class="pie-grid">
+        <div class="pie-marca">
+          <img src="/icons/logo.svg" alt="" width="56" height="56" loading="lazy" decoding="async">
+          <div>
+            <b class="brand-name">Cantera <span>Indoor</span></b>
+            <p>Fútbol rápido, minifútbol 6 vs 6 y fútbol 7. Torneos y escuelita.</p>
+            <p class="faint">Abedul no. 1, Hidalgo del Parral, Chih.</p>
+          </div>
+        </div>
+        <div>
+          <h3>Horario</h3>
+          <ul class="pie-horario">
+            <li v-for="h in horario" :key="h.dia" :class="{ hoy: h.dia === diaHoyNombre }"><span>{{ h.dia }}</span><span>{{ h.abre ? h.abre + ' – ' + h.cierra : 'Cerrado' }}</span></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Contacto</h3>
+          <ul class="pie-enlaces">
+            <li v-if="contacto.whatsapp"><a :href="whatsapp(MENSAJE_WHATSAPP)" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> {{ telefonoBonito(contacto.whatsapp) }}</a></li>
+            <li><a href="https://www.facebook.com/profile.php?id=100057419080349" target="_blank" rel="noopener"><i class="fa-brands fa-facebook"></i> Facebook</a></li>
+            <li><a href="https://www.google.com/maps/search/?api=1&amp;query=26.919299,-105.679007" target="_blank" rel="noopener"><i class="fa-solid fa-diamond-turn-right"></i> Cómo llegar</a></li>
+            <!-- Renta oculta por ahora: <li><a href="/?s=renta" @click.prevent="irA('renta')"><i class="fa-solid fa-key"></i> Renta tu cancha</a></li> -->
+            <li><a href="/juego"><i class="fa-solid fa-gamepad"></i> Copa Cantera</a></li>
+          </ul>
+        </div>
+        <a class="pie-mapa" href="https://www.google.com/maps/search/?api=1&amp;query=26.919299,-105.679007" target="_blank" rel="noopener" aria-label="Ver La Cantera Indoor en el mapa">
+          <iframe title="Mapa de La Cantera Indoor" src="https://www.openstreetmap.org/export/embed.html?bbox=-105.6830%2C26.9168%2C-105.6750%2C26.9218&amp;layer=mapnik&amp;marker=26.919299%2C-105.679007" loading="lazy" referrerpolicy="no-referrer" tabindex="-1"></iframe>
+          <span><i class="fa-solid fa-location-dot"></i> Abrir en el mapa</span>
+        </a>
+      </div>
+      <div class="pie-legal">
+        Cantera Indoor · Semana {{ semana.split('-W')[1] }} · <template v-if="enLinea && actualizadoTexto && !desdeCache"><span class="pie-frescura"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> {{ actualizadoTexto }}</span> · </template><a :href="'/tv?cancha=' + cancha" target="_blank" rel="noopener"><i class="fa-solid fa-tv"></i> Modo TV<template v-if="cancha !== 'rapido'"> · {{ canchaActual.corto }}</template></a> · <a href="/privacidad">Privacidad</a>
+      </div>
     </footer>
   </main>
 
+  <!-- WhatsApp del negocio (lo escribe el admin en Cuenta) -->
+  <transition name="fade">
+    <a v-if="contacto.whatsapp && !detalleVisible" class="wa-flotante" :href="whatsapp(MENSAJE_WHATSAPP)" target="_blank" rel="noopener" aria-label="Escríbenos por WhatsApp" title="Escríbenos por WhatsApp"><i class="fa-brands fa-whatsapp"></i></a>
+  </transition>
+
   <!-- Navegación inferior en teléfonos -->
-  <nav class="bottom-nav" aria-label="Secciones">
-    <button :class="{ on: seccion === 'partidos' }" @click="seccion = 'partidos'"><i class="fa-regular fa-calendar"></i>Partidos</button>
-    <button :class="{ on: seccion === 'torneos' }" @click="seccion = 'torneos'"><i class="fa-solid fa-trophy"></i>Torneos</button>
-    <button :class="{ on: seccion === 'jugadores' }" @click="seccion = 'jugadores'"><i class="fa-solid fa-users"></i>Jugadores</button>
+  <nav class="bottom-nav" aria-label="Secciones" :style="{ '--i': Math.max(0, SECCIONES.indexOf(seccion)), '--n': SECCIONES.length }">
+    <span class="pildora" aria-hidden="true"></span>
+    <button :class="{ on: seccion === 'partidos' }" :aria-current="seccion === 'partidos' ? 'page' : null" @click="irA('partidos')"><svg class="ilu" aria-hidden="true"><use href="#ilu-calendario"/></svg>Partidos</button>
+    <button :class="{ on: seccion === 'torneos' }" :aria-current="seccion === 'torneos' ? 'page' : null" @click="irA('torneos')"><svg class="ilu" aria-hidden="true"><use href="#ilu-trofeo"/></svg>Torneos</button>
+    <button :class="{ on: seccion === 'jugadores' }" :aria-current="seccion === 'jugadores' ? 'page' : null" @click="irA('jugadores')"><svg class="ilu" aria-hidden="true"><use href="#ilu-jugadores"/></svg>Jugadores</button>
+    <button :class="{ on: seccion === 'salon' }" :aria-current="seccion === 'salon' ? 'page' : null" @click="irA('salon')"><svg class="ilu" aria-hidden="true"><use href="#ilu-medalla"/></svg>Salón</button>
+    <!-- Renta oculta por ahora: <button :class="{ on: seccion === 'renta' }" :aria-current="seccion === 'renta' ? 'page' : null" @click="irA('renta')"><i class="fa-solid fa-key"></i>Renta</button> -->
   </nav>
 
   <!-- =========================== DETALLE =========================== -->
@@ -688,21 +1073,23 @@
       <!-- Partido de la jornada -->
       <div v-if="partidoAbierto" class="sheet" role="dialog" aria-modal="true" :style="{ '--tc': colorTorneo(partidoAbierto.torneoId) }">
         <div class="sheet-head">
-          <button class="share" @click="compartirPartido(partidoAbierto)" aria-label="Compartir partido"><i class="fa-solid fa-share-nodes"></i></button>
+          <button class="share" v-rebote @click="compartirPartido(partidoAbierto)" aria-label="Compartir partido"><i class="fa-solid fa-share-nodes"></i></button>
           <button class="close" @click="cerrarDetalle" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button>
           <div class="meta">
             <span v-if="esEnVivo(partidoAbierto)" class="badge-live" style="background: rgba(255,255,255,.18); color: #fff"><span class="live-dot" style="background: #fff"></span> En vivo</span>
-            <span>{{ partidoAbierto.torneo }}</span><span>·</span><span>{{ partidoAbierto.dia }} {{ partidoAbierto.hora }}</span>
+            <span>{{ partidoAbierto.torneo }}</span><span>·</span><span>{{ partidoAbierto.fechaTexto || partidoAbierto.dia + ' ' + partidoAbierto.hora }}</span>
           </div>
           <div class="score-line">
             <div class="r">
-              <div class="team">{{ partidoAbierto.local }}</div>
+              <span class="escudo grande claro" :style="{ '--eq': colorEquipo(partidoAbierto.local) }">{{ iniciales(partidoAbierto.local) }}</span>
+              <button class="team eq-link" @click="abrirEquipo(partidoAbierto.torneoId, partidoAbierto.local)" :title="'Ver la página de ' + partidoAbierto.local">{{ partidoAbierto.local }}</button>
               <div class="pos" v-if="posicionEnTabla(partidoAbierto.torneoId, partidoAbierto.local)">{{ posicionEnTabla(partidoAbierto.torneoId, partidoAbierto.local) }}º en la tabla</div>
             </div>
             <div class="sc" v-if="marcador(partidoAbierto)">{{ marcador(partidoAbierto)[0] }}<span class="sep">–</span>{{ marcador(partidoAbierto)[1] }}</div>
             <div class="sc" v-else style="font-size: 26px; opacity: .8">VS</div>
             <div>
-              <div class="team">{{ partidoAbierto.visitor }}</div>
+              <span class="escudo grande claro" :style="{ '--eq': colorEquipo(partidoAbierto.visitor) }">{{ iniciales(partidoAbierto.visitor) }}</span>
+              <button class="team eq-link" @click="abrirEquipo(partidoAbierto.torneoId, partidoAbierto.visitor)" :title="'Ver la página de ' + partidoAbierto.visitor">{{ partidoAbierto.visitor }}</button>
               <div class="pos" v-if="posicionEnTabla(partidoAbierto.torneoId, partidoAbierto.visitor)">{{ posicionEnTabla(partidoAbierto.torneoId, partidoAbierto.visitor) }}º en la tabla</div>
             </div>
           </div>
@@ -723,28 +1110,59 @@
 
           <template v-if="pestanaDetalle === 'resumen'">
             <div v-if="!marcador(partidoAbierto)" class="card note">
-              <i class="fa-regular fa-clock" style="font-size: 24px; display: block; margin-bottom: 8px"></i>
+              <svg class="ilu nota-ilu" aria-hidden="true"><use href="#ilu-reloj"/></svg>
               Este partido aún no se juega. Aquí verás los goles en cuanto empiece.
             </div>
-            <button v-if="partidoAbierto.resultado" class="share-btn img-btn" :disabled="generandoImagen" @click="compartirImagen(partidoAbierto)">
+            <button v-if="!marcador(partidoAbierto) && !partidoAbierto.esResultado && esEstaSemana" v-rebote class="share-btn img-btn" @click="calendarioDePartido(partidoAbierto)">
+              <i class="fa-regular fa-calendar-plus"></i> Agregar a mi calendario
+            </button>
+            <button v-if="partidoAbierto.resultado" v-rebote class="share-btn img-btn" :disabled="generandoImagen" @click="compartirImagen(partidoAbierto)">
               <i class="fa-solid" :class="generandoImagen ? 'fa-spinner fa-spin' : 'fa-image'"></i> Compartir imagen del resultado
             </button>
+            <a v-rebote class="share-btn img-btn btn-whats" :href="whatsPartido(partidoAbierto)" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Mandar por WhatsApp</a>
             <component :is="partidoAbierto.resultado.mvp.jugadorId && jugadores[partidoAbierto.resultado.mvp.jugadorId] ? 'button' : 'div'"
                        v-if="partidoAbierto.resultado?.mvp?.nombre" class="mvp-card" style="text-align: left; width: 100%" @click="abrirJugador(partidoAbierto.resultado.mvp.jugadorId)">
-              <i class="fa-solid fa-star"></i>
+              <svg class="ilu mvp-ilu" aria-hidden="true"><use href="#ilu-estrella"/></svg>
               <div class="grow" style="min-width: 0">
                 <div class="lbl">Jugador del partido</div>
                 <span class="team truncate">{{ partidoAbierto.resultado.mvp.nombre }}</span>
                 <span class="faint" style="font-size: 13px">{{ partidoAbierto.resultado.mvp.equipo }}</span>
               </div>
             </component>
+            <div v-if="votacion && (votacion.abierta || votacion.total)" class="card voto">
+              <div class="voto-head">
+                <svg class="ilu" aria-hidden="true"><use href="#ilu-estrella"/></svg>
+                <div class="grow">
+                  <div class="lbl">MVP de la afición</div>
+                  <div class="faint">
+                    <template v-if="votacion.abierta && !votacion.miVoto">Toca a quien creas que fue el mejor · {{ votacion.minutos >= 60 ? 'queda más de 1 h' : 'quedan ' + votacion.minutos + ' min' }}</template>
+                    <template v-else-if="votacion.abierta">Ya votaste · {{ votacion.total }} {{ votacion.total === 1 ? 'voto' : 'votos' }} hasta ahora</template>
+                    <template v-else>Votación cerrada · {{ votacion.total }} {{ votacion.total === 1 ? 'voto' : 'votos' }}</template>
+                  </div>
+                </div>
+              </div>
+              <div class="voto-lista">
+                <component :is="votacion.abierta && !votacion.miVoto ? 'button' : 'div'"
+                           v-for="c in (votacion.abierta && !votacion.miVoto ? votacion.lista : votacion.lista.filter(x => x.votos).slice(0, 5))" :key="c.clave"
+                           class="voto-fila" :class="{ mio: votacion.miVoto === c.clave, gana: votacion.ganadores.includes(c.clave) && (!votacion.abierta || votacion.miVoto) }"
+                           :disabled="votando || undefined" @click="votacion.abierta && !votacion.miVoto && votarMvp(c.clave)">
+                  <span class="voto-barra" :style="{ width: (votacion.abierta && !votacion.miVoto ? 0 : c.pct) + '%' }" aria-hidden="true"></span>
+                  <span class="escudo chico" :style="{ '--eq': colorEquipo(c.equipo) }">{{ iniciales(c.equipo) }}</span>
+                  <span class="grow truncate">{{ c.nombre }}<small>{{ c.equipo }}</small></span>
+                  <i v-if="votacion.miVoto === c.clave" class="fa-solid fa-check" title="Tu voto"></i>
+                  <b v-if="!votacion.abierta || votacion.miVoto">{{ c.pct }}%</b>
+                </component>
+              </div>
+              <p class="voto-nota">Un voto por teléfono. Se puede votar {{ VOTO_HORAS }} horas después de que termina el partido.</p>
+            </div>
             <div v-if="marcador(partidoAbierto)" class="two-col">
               <div v-for="lado in ['local', 'visitor']" :key="lado" class="card">
                 <div class="side-title"><span class="team">{{ partidoAbierto[lado] }}</span></div>
                 <component :is="j.jugadorId && jugadores[j.jugadorId] ? 'button' : 'div'" v-for="j in jugadoresDelPartido(partidoAbierto, lado)" :key="j.nombre" class="pl-row" @click="abrirJugador(j.jugadorId)">
                   <span class="grow truncate">{{ j.nombre }}<i v-if="j.mvp" class="fa-solid fa-star mvp-star" style="margin-left: 6px" title="Jugador del partido"></i></span>
-                  <span v-for="n in (j.amarillas || 0)" :key="'y' + n" class="card-y"></span>
-                  <span v-if="j.rojas" class="card-r"></span>
+                  <span v-for="n in (j.amarillas || 0)" :key="'y' + n" class="card-y" aria-hidden="true"></span>
+                  <span v-if="j.rojas" class="card-r" aria-hidden="true"></span>
+                  <span v-if="j.amarillas || j.rojas" class="sr">{{ textoTarjetas(j.amarillas || 0, j.rojas || 0) }}</span>
                   <span v-if="j.faltas" class="faint" style="font-size: 12px">{{ j.faltas }} F</span>
                   <span v-if="j.goles" class="goal-icons"><i class="fa-solid fa-futbol"></i> {{ j.goles }}</span>
                 </component>
@@ -767,7 +1185,7 @@
           <div v-if="pestanaDetalle === 'tabla'" class="card">
             <div class="table-wrap">
               <table class="standings">
-                <thead><tr><th>#</th><th>Equipo</th><th>PJ</th><th>DG</th><th>PTS</th></tr></thead>
+                <thead><tr><th>#</th><th class="col-eq">Equipo</th><th>PJ</th><th>DG</th><th>PTS</th></tr></thead>
                 <tbody>
                   <tr v-for="(e, i) in statsPorTorneo[partidoAbierto.torneoId]?.tabla || []" :key="e.nombre"
                       :class="{ top: i < 4, hl: [normalizar(partidoAbierto.local), normalizar(partidoAbierto.visitor)].includes(normalizar(e.nombre)) }">
@@ -777,14 +1195,23 @@
                 </tbody>
               </table>
             </div>
-            <button class="list-row" style="justify-content: center; color: var(--primary); font-weight: 700; border-top: 1px solid var(--border)" @click="irATorneo(partidoAbierto.torneoId)">
+            <button v-if="torneos[partidoAbierto.torneoId]" class="list-row" style="justify-content: center; color: var(--primary); font-weight: 700; border-top: 1px solid var(--border)" @click="irATorneo(partidoAbierto.torneoId)">
               Ver torneo completo <i class="fa-solid fa-arrow-right"></i>
             </button>
           </div>
 
+          <div v-if="pestanaDetalle === 'historial' && caraACara?.partidos" class="cara-a-cara" :aria-label="'Cara a cara: ' + partidoAbierto.local + ' ' + caraACara.ganaA + ', empates ' + caraACara.empates + ', ' + partidoAbierto.visitor + ' ' + caraACara.ganaB">
+            <div class="cac-lado"><b>{{ caraACara.ganaA }}</b><span class="truncate">{{ partidoAbierto.local }}</span></div>
+            <div class="cac-centro"><b>{{ caraACara.empates }}</b><span>Empates</span></div>
+            <div class="cac-lado"><b>{{ caraACara.ganaB }}</b><span class="truncate">{{ partidoAbierto.visitor }}</span></div>
+            <div class="cac-barra" aria-hidden="true">
+              <i class="a" :style="{ flexGrow: caraACara.ganaA }"></i><i class="e" :style="{ flexGrow: caraACara.empates }"></i><i class="b" :style="{ flexGrow: caraACara.ganaB }"></i>
+            </div>
+            <div class="cac-goles faint">Goles: {{ caraACara.golesA }} – {{ caraACara.golesB }} en {{ caraACara.partidos }} {{ caraACara.partidos === 1 ? 'partido' : 'partidos' }}</div>
+          </div>
           <div v-if="pestanaDetalle === 'historial'" class="card">
-            <div v-if="historialEntre(partidoAbierto.local, partidoAbierto.visitor).length === 0" class="note">Es la primera vez que se enfrentan.</div>
-            <div v-for="(g, i) in historialEntre(partidoAbierto.local, partidoAbierto.visitor)" :key="i" class="res-row">
+            <div v-if="!caraACara?.lista.length" class="note">Es la primera vez que se enfrentan.</div>
+            <div v-for="(g, i) in caraACara?.lista || []" :key="i" class="res-row">
               <span class="team truncate r" :class="{ dim: ganadorDe(g) && ganadorDe(g) !== g.local.nombre }">{{ g.local.nombre }}</span>
               <span style="text-align: center">
                 <span class="sc">{{ golesDe(g.local) }} – {{ golesDe(g.visitor) }}</span>
@@ -814,8 +1241,9 @@
                 <span class="faint" style="margin-left: auto; font-size: 12px">{{ (vivoActivo[lado]?.jugadores || []).reduce((s, j) => s + (j.faltas || 0), 0) }} faltas</span></div>
               <component :is="j.jugadorId && jugadores[j.jugadorId] ? 'button' : 'div'" v-for="j in vivoActivo[lado]?.jugadores || []" :key="j.nombre" class="pl-row" @click="abrirJugador(j.jugadorId)">
                 <span class="grow truncate">{{ j.nombre }}</span>
-                <span v-for="n in (j.amarillas || 0)" :key="'y' + n" class="card-y"></span>
-                <span v-if="j.rojas" class="card-r"></span>
+                <span v-for="n in (j.amarillas || 0)" :key="'y' + n" class="card-y" aria-hidden="true"></span>
+                <span v-if="j.rojas" class="card-r" aria-hidden="true"></span>
+                <span v-if="j.amarillas || j.rojas" class="sr">{{ textoTarjetas(j.amarillas || 0, j.rojas || 0) }}</span>
                 <span v-if="j.faltas" class="faint" style="font-size: 12px">{{ j.faltas }} F</span>
                 <span v-if="j.goles" class="goal-icons"><i class="fa-solid fa-futbol"></i> {{ j.goles }}</span>
               </component>
@@ -827,7 +1255,7 @@
       <!-- Ficha de jugador (/jugador/{id}) -->
       <div v-else-if="jugadorAbierto" class="sheet" role="dialog" aria-modal="true" style="--tc: #d22a2d">
         <div class="sheet-head">
-          <button class="share" @click="compartirJugador(jugadorAbierto)" :disabled="generandoImagen" aria-label="Compartir imagen del jugador"><i class="fa-solid" :class="generandoImagen ? 'fa-spinner fa-spin' : 'fa-share-nodes'"></i></button>
+          <button class="share" v-rebote @click="compartirJugador(jugadorAbierto)" :disabled="generandoImagen" aria-label="Compartir imagen del jugador"><i class="fa-solid" :class="generandoImagen ? 'fa-spinner fa-spin' : 'fa-share-nodes'"></i></button>
           <button class="close" @click="cerrarDetalle" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button>
           <div style="display: flex; align-items: center; gap: 14px; padding-right: 96px">
             <div class="p-avatar" style="width: 60px; height: 60px; font-size: 24px; background: rgba(255,255,255,.18); color: #fff">{{ iniciales(jugadorAbierto.nombre) }}</div>
@@ -852,13 +1280,43 @@
         <div class="sheet-body">
 
           <template v-if="pestanaJugador === 'resumen'">
+            <div class="acciones-ficha">
+              <button v-rebote class="share-btn img-btn" @click="abrirComparar(jugadorAbierto.id)"><i class="fa-solid fa-scale-balanced"></i> Comparar</button>
+              <a v-rebote class="share-btn img-btn btn-whats" :href="whatsJugador(jugadorAbierto)" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> WhatsApp</a>
+            </div>
+            <div v-if="cartaAbierta" class="carta" :class="cartaAbierta.nivel">
+              <div class="carta-izq">
+                <div class="carta-media"><b v-contar="cartaAbierta.media"></b><span>Media</span></div>
+                <div class="carta-nombre team">{{ jugadorAbierto.nombre }}</div>
+                <div class="carta-attrs">
+                  <div v-for="a in cartaAbierta.atributos" :key="a.k"><b v-contar="a.valor"></b><span>{{ a.corto }}</span></div>
+                </div>
+                <a class="carta-jugar" href="/juego"><i class="fa-solid fa-gamepad"></i> Juégalo en Copa Cantera</a>
+              </div>
+              <svg class="radar" viewBox="0 0 200 200" role="img" :aria-label="'Estadísticas de Copa Cantera: ' + cartaAbierta.atributos.map(a => a.corto + ' ' + a.valor).join(', ')">
+                <polygon v-for="(r, i) in anillosRadar" :key="i" :points="r" class="radar-anillo"/>
+                <line v-for="(e, i) in ejesRadar" :key="'e' + i" x1="100" y1="100" :x2="e.x" :y2="e.y" class="radar-eje"/>
+                <polygon :points="cartaAbierta.radar" class="radar-area"/>
+                <text v-for="(e, i) in ejesRadar" :key="'t' + i" :x="e.tx" :y="e.ty" class="radar-txt">{{ cartaAbierta.atributos[i].corto }}</text>
+              </svg>
+            </div>
             <div class="big-stats">
-              <div class="p-stat"><b>{{ jugadorAbierto.partidos || 0 }}</b><span>Partidos</span></div>
-              <div class="p-stat"><b>{{ jugadorAbierto.goles || 0 }}</b><span>Goles</span></div>
-              <div class="p-stat"><b>{{ promedioGoles(jugadorAbierto) }}</b><span>Goles / partido</span></div>
-              <div class="p-stat"><b>{{ jugadorAbierto.torneos || 0 }}</b><span>Torneos</span></div>
-              <div class="p-stat"><b>{{ jugadorAbierto.campeonatos || 0 }}</b><span>Campeonatos</span></div>
-              <div class="p-stat"><b>{{ jugadorAbierto.campeonGoleador || 0 }}</b><span>Campeón goleador</span></div>
+              <div class="p-stat"><b v-contar="jugadorAbierto.partidos || 0"></b><span>Partidos</span></div>
+              <div class="p-stat"><b v-contar="jugadorAbierto.goles || 0"></b><span>Goles</span></div>
+              <div class="p-stat"><b v-contar="promedioGoles(jugadorAbierto)"></b><span>Goles / partido</span></div>
+              <div class="p-stat"><b v-contar="jugadorAbierto.torneos || 0"></b><span>Torneos</span></div>
+              <div class="p-stat"><b v-contar="jugadorAbierto.campeonatos || 0"></b><span>Campeonatos</span></div>
+              <div class="p-stat"><b v-contar="jugadorAbierto.campeonGoleador || 0"></b><span>Campeón goleador</span></div>
+            </div>
+            <div v-if="serieJugador?.barras.length > 1" class="card serie-goles">
+              <div class="sg-head"><b>Goles en sus últimos {{ serieJugador.barras.length }} partidos</b><span class="faint">Anotó en {{ serieJugador.conGol }}</span></div>
+              <div class="sg-barras" role="img" :aria-label="'Goles por partido, del más viejo al más reciente: ' + serieJugador.barras.map(b => b.goles).join(', ')">
+                <div v-for="(b, i) in serieJugador.barras" :key="i" class="sg-barra" :class="{ cero: !b.goles, mvp: b.mvp }" :title="b.goles + ' vs ' + b.rival">
+                  <span class="sg-num">{{ b.goles || '' }}</span>
+                  <i :style="{ height: Math.max(b.alto, 6) + '%' }"></i>
+                </div>
+              </div>
+              <div v-if="serieJugador.mejor" class="sg-mejor faint"><i class="fa-solid fa-medal" aria-hidden="true"></i> Su mejor partido: {{ serieJugador.mejor.goles }} {{ serieJugador.mejor.goles === 1 ? 'gol' : 'goles' }} vs <span class="team">{{ serieJugador.mejor.rival }}</span><template v-if="serieJugador.mejor.timestamp"> · {{ fechaLarga(serieJugador.mejor.timestamp) }}</template></div>
             </div>
             <div class="card list">
               <div class="list-row"><i class="fa-solid fa-star mvp-star" style="font-size: 14px"></i><span class="grow">Jugador del partido</span><b>{{ jugadorAbierto.mvp || 0 }}</b></div>
@@ -868,7 +1326,7 @@
             <template v-if="historialAbierto.partidos.length">
               <h2 class="sec" style="margin: 6px 0 0">Últimos partidos</h2>
               <div class="card">
-                <button v-for="(m, i) in historialAbierto.partidos.slice(0, 5)" :key="i" class="hist-row" @click="irATorneo(m.torneoId)">
+                <button v-for="(m, i) in historialAbierto.partidos.slice(0, 5)" :key="i" class="hist-row" @click="abrirResultado(m, m.torneoId)">
                   <span class="res-chip" :class="m.resultado">{{ m.resultado }}</span>
                   <div class="grow">
                     <div class="truncate"><b>{{ m.pro }}–{{ m.contra }}</b> vs <span class="team">{{ m.rival }}</span></div>
@@ -904,7 +1362,7 @@
 
           <div v-if="pestanaJugador === 'partidos'" class="card">
             <div v-if="historialAbierto.partidos.length === 0" class="note">Todavía no tiene partidos registrados.</div>
-            <button v-for="(m, i) in historialAbierto.partidos" :key="i" class="hist-row" @click="irATorneo(m.torneoId)">
+            <button v-for="(m, i) in historialAbierto.partidos" :key="i" class="hist-row" @click="abrirResultado(m, m.torneoId)">
               <span class="res-chip" :class="m.resultado">{{ m.resultado }}</span>
               <div class="grow">
                 <div class="truncate"><b>{{ m.pro }}–{{ m.contra }}</b> vs <span class="team">{{ m.rival }}</span></div>
@@ -916,6 +1374,377 @@
             </button>
           </div>
           <p class="faint" style="font-size: 12px; text-align: center; margin: 0">G ganado · GS ganado en desempate · PS perdido en desempate · P perdido</p>
+        </div>
+      </div>
+
+      <!-- Página de un equipo (/equipo/{torneo}/{nombre}) -->
+      <div v-else-if="equipoAbierto" class="sheet" role="dialog" aria-modal="true" :aria-label="equipoAbierto.equipo" :style="{ '--tc': colorEquipo(equipoAbierto.equipo) }">
+        <div class="sheet-head">
+          <button class="share" v-rebote @click="compartirEquipo(equipoAbierto)" aria-label="Compartir equipo"><i class="fa-solid fa-share-nodes"></i></button>
+          <button class="close" @click="cerrarDetalle" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button>
+          <div class="eq-head">
+            <span class="escudo grande claro" :style="{ '--eq': colorEquipo(equipoAbierto.equipo) }">{{ iniciales(equipoAbierto.equipo) }}</span>
+            <div style="min-width: 0">
+              <div class="team" style="font-size: clamp(24px, 6vw, 34px)">{{ equipoAbierto.equipo }}</div>
+              <div style="opacity: .85; font-size: 14px; margin-top: 4px">{{ equipoAbierto.torneo }}<template v-if="canchaDeEquipo"> · {{ canchaDeEquipo.nombre }}</template><template v-if="equipoAbierto.status === 'inactivo'"> · finalizado</template></div>
+            </div>
+          </div>
+          <div class="eq-cifras">
+            <div v-if="equipoAbierto.campeon"><b><i class="fa-solid fa-trophy"></i></b><span>Campeón</span></div>
+            <div v-if="equipoAbierto.posicion"><b>{{ equipoAbierto.posicion }}º</b><span>de {{ equipoAbierto.total }}</span></div>
+            <div><b>{{ equipoAbierto.fila?.pts || 0 }}</b><span>Puntos</span></div>
+            <div><b>{{ equipoAbierto.fila?.pj || 0 }}</b><span>Jugados</span></div>
+            <div><b>{{ (equipoAbierto.fila?.dg || 0) > 0 ? '+' + equipoAbierto.fila.dg : (equipoAbierto.fila?.dg || 0) }}</b><span>Dif. goles</span></div>
+          </div>
+        </div>
+        <div class="sheet-tabs">
+          <button :class="{ on: pestanaEquipo === 'resumen' }" @click="pestanaEquipo = 'resumen'">Resumen</button>
+          <button :class="{ on: pestanaEquipo === 'plantilla' }" @click="pestanaEquipo = 'plantilla'">Plantilla</button>
+          <button :class="{ on: pestanaEquipo === 'partidos' }" @click="pestanaEquipo = 'partidos'">Partidos<span v-if="equipoAbierto.partidos.length" class="faint"> · {{ equipoAbierto.partidos.length }}</span></button>
+        </div>
+        <div class="sheet-body">
+          <template v-if="pestanaEquipo === 'resumen'">
+            <div class="eq-acciones">
+              <button v-if="torneos[equipoAbierto.torneoId]" v-rebote class="share-btn" :class="{ on: esMiEquipo(equipoAbierto.torneoId, equipoAbierto.equipo) }" @click="elegirMiEquipo(equipoAbierto.torneoId, equipoAbierto.equipo)">
+                <i :class="esMiEquipo(equipoAbierto.torneoId, equipoAbierto.equipo) ? 'fa-solid fa-star' : 'fa-regular fa-star'"></i> {{ esMiEquipo(equipoAbierto.torneoId, equipoAbierto.equipo) ? 'Es mi equipo' : 'Seguir a este equipo' }}
+              </button>
+              <button v-if="torneos[equipoAbierto.torneoId]" class="share-btn" @click="irATorneo(equipoAbierto.torneoId)"><i class="fa-solid fa-table-list"></i> Ver la tabla</button>
+            </div>
+            <div v-if="zonaEquipo" class="zona-nota" :class="zonaEquipo.dentro ? 'dentro' : 'fuera'">
+              <i class="fa-solid" :class="zonaEquipo.dentro ? 'fa-circle-check' : 'fa-arrow-trend-up'" aria-hidden="true"></i> {{ zonaEquipo.texto }}
+            </div>
+            <template v-if="equipoEstaSemana.length">
+              <h2 class="sec" style="margin: 4px 0 0">Esta semana</h2>
+              <div class="card list">
+                <button v-for="p in equipoEstaSemana" :key="p.key" class="list-row" @click="abrirPartido(p)">
+                  <div style="width: 58px; flex: none"><div style="font-weight: 800">{{ p.hora }}</div><div class="faint" style="font-size: 12px">{{ esHoy(p.dia) ? 'Hoy' : p.dia.slice(0, 3) }}</div></div>
+                  <div class="grow truncate">vs <span class="team" style="font-size: 16px">{{ normalizar(p.local) === normalizar(equipoAbierto.equipo) ? p.visitor : p.local }}</span></div>
+                  <span v-if="esEnVivo(p)" class="badge-live"><span class="live-dot"></span> En vivo</span>
+                  <b v-else-if="marcador(p)">{{ marcador(p)[normalizar(p.local) === normalizar(equipoAbierto.equipo) ? 0 : 1] }}–{{ marcador(p)[normalizar(p.local) === normalizar(equipoAbierto.equipo) ? 1 : 0] }}</b>
+                  <i v-else class="fa-solid fa-chevron-right faint"></i>
+                </button>
+              </div>
+            </template>
+            <button v-else-if="canchaDeEquipo && torneos[equipoAbierto.torneoId]" class="share-btn img-btn" @click="verSemanaDe(equipoAbierto)"><i class="fa-regular fa-calendar"></i> Ver sus partidos de esta semana</button>
+
+            <div class="big-stats">
+              <div class="p-stat"><b v-contar="equipoAbierto.fila?.pg + equipoAbierto.fila?.pgs || 0"></b><span>Ganados</span></div>
+              <div class="p-stat"><b v-contar="equipoAbierto.fila?.pp + equipoAbierto.fila?.pps || 0"></b><span>Perdidos</span></div>
+              <div class="p-stat"><b v-contar="equipoAbierto.fila?.pes || 0"></b><span>Empates</span></div>
+              <div class="p-stat"><b v-contar="equipoAbierto.fila?.gf || 0"></b><span>Goles a favor</span></div>
+              <div class="p-stat"><b v-contar="equipoAbierto.fila?.gc || 0"></b><span>Goles en contra</span></div>
+              <div class="p-stat"><b v-contar="equipoAbierto.fila?.pj ? (equipoAbierto.fila.gf / equipoAbierto.fila.pj).toFixed(2) : '0.00'"></b><span>Goles / partido</span></div>
+            </div>
+            <div v-if="equipoAbierto.fila?.racha?.length" class="card list">
+              <div class="list-row"><span class="grow">Últimos partidos</span><span class="form"><span v-for="(r, k) in equipoAbierto.fila.racha" :key="k" :class="r.res" :title="r.rival + ' ' + r.marcador">{{ r.res }}</span></span></div>
+              <button v-if="equipoAbierto.mayorVictoria" class="list-row" @click="abrirResultado(equipoAbierto.mayorVictoria, equipoAbierto.torneoId)"><i class="fa-solid fa-bolt faint"></i><span class="grow">Mayor victoria</span><b>{{ equipoAbierto.mayorVictoria.pro }}–{{ equipoAbierto.mayorVictoria.contra }} vs {{ equipoAbierto.mayorVictoria.rival }}</b></button>
+            </div>
+            <template v-if="equipoAbierto.goleadores.length">
+              <h2 class="sec" style="margin: 4px 0 0">Goleadores del equipo</h2>
+              <div class="card list">
+                <component :is="g.jugadorId && jugadores[g.jugadorId] ? 'button' : 'div'" v-for="(g, i) in equipoAbierto.goleadores.slice(0, 5)" :key="g.key" class="list-row" style="padding: 9px 16px" @click="abrirJugador(g.jugadorId)">
+                  <span class="rank" :class="'r' + (i + 1)">{{ i + 1 }}</span>
+                  <span class="grow truncate" style="font-weight: 600">{{ g.nombre }}</span>
+                  <b class="num" style="font-size: 20px">{{ g.goles }}</b>
+                </component>
+              </div>
+            </template>
+            <component :is="equipoAbierto.mvps[0].jugadorId && jugadores[equipoAbierto.mvps[0].jugadorId] ? 'button' : 'div'" v-if="equipoAbierto.mvps.length" class="mvp-card" style="text-align: left; width: 100%" @click="abrirJugador(equipoAbierto.mvps[0].jugadorId)">
+              <svg class="ilu mvp-ilu" aria-hidden="true"><use href="#ilu-estrella"/></svg>
+              <div class="grow" style="min-width: 0">
+                <div class="lbl">Más veces jugador del partido</div>
+                <span class="team truncate">{{ equipoAbierto.mvps[0].nombre }}</span>
+                <span class="faint" style="font-size: 13px">{{ equipoAbierto.mvps[0].veces }}× MVP</span>
+              </div>
+            </component>
+          </template>
+
+          <div v-if="pestanaEquipo === 'plantilla'" class="card">
+            <div class="side-title"><span class="team">Plantilla</span><span class="faint" style="margin-left: auto; font-size: 12px">Goles en el torneo</span></div>
+            <component :is="j.ficha ? 'button' : 'div'" v-for="j in plantillaEquipo" :key="j.nombre" class="pl-row" @click="abrirJugador(j.id)">
+              <span class="grow truncate">{{ j.nombre }}<small v-if="j.ficha">{{ j.edad != null ? j.edad + ' años · ' : '' }}{{ j.ficha.goles || 0 }} goles en su carrera</small></span>
+              <span v-if="j.goles" class="goal-icons"><i class="fa-solid fa-futbol"></i> {{ j.goles }}</span>
+            </component>
+            <div v-if="!plantillaEquipo.length" class="note">Plantilla sin registrar.</div>
+          </div>
+
+          <div v-if="pestanaEquipo === 'partidos'" class="card">
+            <div v-if="!equipoAbierto.partidos.length" class="note">Todavía no juega ningún partido en este torneo.</div>
+            <button v-for="m in equipoAbierto.partidos" :key="m.clave || m.timestamp" class="hist-row" @click="abrirResultado(m, equipoAbierto.torneoId)">
+              <span class="res-chip" :class="m.resultado">{{ m.resultado }}</span>
+              <div class="grow">
+                <div class="truncate"><b>{{ m.pro }}–{{ m.contra }}</b> vs <span class="team">{{ m.rival }}</span></div>
+                <div class="faint truncate" style="font-size: 12px">{{ fechaLarga(m.timestamp) }}<template v-if="m.mvp"> · MVP {{ m.mvp }}</template></div>
+              </div>
+              <i class="fa-solid fa-chevron-right faint"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Comparar dos jugadores (/jugador/{a}/vs/{b}) -->
+      <div v-else-if="comparacion" class="sheet" role="dialog" aria-modal="true" aria-label="Comparar jugadores" style="--tc: #d22a2d">
+        <div class="sheet-head">
+          <button v-if="comparacion.b" class="share" v-rebote @click="compartirComparacion(comparacion)" aria-label="Compartir comparación"><i class="fa-solid fa-share-nodes"></i></button>
+          <button class="close" @click="cerrarDetalle" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button>
+          <div class="cmp-head">
+            <button class="cmp-lado" @click="abrirJugador(comparacion.a.id)">
+              <span class="p-avatar cmp-avatar a">{{ iniciales(comparacion.a.nombre) }}</span>
+              <span class="team truncate">{{ comparacion.a.nombre }}</span>
+              <b v-if="comparacion.marcador" class="cmp-gana">{{ comparacion.marcador.a }}</b>
+            </button>
+            <span class="cmp-vs">VS</span>
+            <button v-if="comparacion.b" class="cmp-lado" @click="cambiarRival" title="Cambiar de jugador">
+              <span class="p-avatar cmp-avatar b">{{ iniciales(comparacion.b.nombre) }}</span>
+              <span class="team truncate">{{ comparacion.b.nombre }}</span>
+              <b class="cmp-gana">{{ comparacion.marcador.b }}</b>
+            </button>
+            <div v-else class="cmp-lado"><span class="p-avatar cmp-avatar vacio"><i class="fa-solid fa-question"></i></span><span class="team">Elige rival</span></div>
+          </div>
+        </div>
+        <div class="sheet-body">
+          <template v-if="!comparacion.b">
+            <label class="search" style="max-width: none">
+              <i class="fa-solid fa-magnifying-glass"></i>
+              <input v-model="busquedaRival" type="search" placeholder="Buscar jugador para comparar" aria-label="Buscar jugador para comparar">
+            </label>
+            <h2 class="sec" style="margin: 0">{{ busquedaRival ? 'Más parecidos' : 'Goleadores' }}</h2>
+            <div class="card list">
+              <button v-for="j in rivalesSugeridos" :key="j.id" class="list-row" @click="elegirRival(j.id)">
+                <span class="p-avatar" style="width: 36px; height: 36px; font-size: 15px">{{ iniciales(j.nombre) }}</span>
+                <span class="grow truncate" style="font-weight: 600">{{ j.nombre }}<small class="faint" style="display: block; font-weight: 500; font-size: 12px">{{ j.goles || 0 }} goles · {{ j.partidos || 0 }} partidos</small></span>
+                <i class="fa-solid fa-scale-balanced faint"></i>
+              </button>
+              <div v-if="!rivalesSugeridos.length" class="note">Sin coincidencias.</div>
+            </div>
+          </template>
+          <template v-else>
+            <svg v-if="comparacion.cartaA && comparacion.cartaB" class="radar cmp-radar" viewBox="0 0 200 200" role="img"
+                 :aria-label="'Copa Cantera. ' + comparacion.a.nombre + ': media ' + comparacion.cartaA.media + '. ' + comparacion.b.nombre + ': media ' + comparacion.cartaB.media">
+              <polygon v-for="(r, i) in anillosComparar" :key="i" :points="r" class="radar-anillo"/>
+              <line v-for="(e, i) in ejesRadar" :key="'e' + i" x1="100" y1="100" :x2="e.x" :y2="e.y" class="radar-eje"/>
+              <polygon :points="comparacion.cartaA.radar" class="radar-area cmp-a"/>
+              <polygon :points="comparacion.cartaB.radar" class="radar-area cmp-b"/>
+              <text v-for="(e, i) in ejesRadar" :key="'t' + i" :x="e.tx" :y="e.ty" class="radar-txt">{{ comparacion.cartaA.atributos[i].corto }}</text>
+            </svg>
+            <div v-if="comparacion.cartaA && comparacion.cartaB" class="cmp-medias">
+              <span class="a"><b>{{ comparacion.cartaA.media }}</b> media</span>
+              <span class="faint">Copa Cantera</span>
+              <span class="b"><b>{{ comparacion.cartaB.media }}</b> media</span>
+            </div>
+            <div class="card cmp-filas">
+              <div v-for="f in comparacion.filas" :key="f.clave" class="cmp-fila">
+                <b class="a" :class="{ gana: f.gana === 'a' }">{{ f.a }}</b>
+                <div class="cmp-centro">
+                  <span class="cmp-titulo">{{ f.titulo }}</span>
+                  <span class="cmp-barras" aria-hidden="true"><i class="a" :style="{ width: (f.pa * 100) + '%' }"></i><i class="b" :style="{ width: (f.pb * 100) + '%' }"></i></span>
+                </div>
+                <b class="b" :class="{ gana: f.gana === 'b' }">{{ f.b }}</b>
+              </div>
+            </div>
+            <h2 class="sec" style="margin: 4px 0 0">Frente a frente</h2>
+            <div class="card">
+              <div v-if="!comparacion.frente.partidos.length" class="note">Nunca se han enfrentado en un partido registrado.</div>
+              <template v-else>
+                <div class="cmp-frente"><span class="a"><b>{{ comparacion.frente.ganaA }}</b> ganados</span><span><b>{{ comparacion.frente.empates }}</b> empates</span><span class="b"><b>{{ comparacion.frente.ganaB }}</b> ganados</span></div>
+                <button v-for="(m, i) in comparacion.frente.partidos.slice(0, 6)" :key="i" class="hist-row" @click="abrirResultado(m, m.torneoId)">
+                  <div class="grow">
+                    <div class="truncate"><span class="team">{{ m.equipoA }}</span> <b>{{ m.golesEquipoA }}–{{ m.golesEquipoB }}</b> <span class="team">{{ m.equipoB }}</span></div>
+                    <div class="faint truncate" style="font-size: 12px">{{ fechaLarga(m.timestamp) }} · {{ m.torneo }} · goles: {{ m.golesA }} y {{ m.golesB }}</div>
+                  </div>
+                  <i class="fa-solid fa-chevron-right faint"></i>
+                </button>
+              </template>
+            </div>
+            <button class="share-btn img-btn" @click="cambiarRival"><i class="fa-solid fa-arrows-rotate"></i> Comparar con otro jugador</button>
+          </template>
+        </div>
+      </div>
+
+      <!-- Buscador de toda la web -->
+      <div v-else-if="detalle?.tipo === 'buscar'" class="sheet" role="dialog" aria-modal="true" aria-label="Buscar" style="--tc: #d22a2d">
+        <div class="sheet-head buscar-head">
+          <svg class="buscar-cancha" viewBox="0 0 600 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect x="10" y="10" width="580" height="100" rx="10"/><line x1="300" y1="10" x2="300" y2="110"/><circle cx="300" cy="60" r="30"/></svg>
+          <button class="close" @click="cerrarDetalle" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button>
+          <label class="search" style="max-width: none; margin-right: 56px">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input id="buscar-todo" v-model="busquedaGlobal" type="search" placeholder="Jugador, equipo o torneo" aria-label="Buscar jugador, equipo o torneo" autocomplete="off">
+            <button v-if="busquedaGlobal" @click.prevent="busquedaGlobal = ''" aria-label="Borrar búsqueda"><i class="fa-solid fa-xmark"></i></button>
+          </label>
+        </div>
+        <div class="sheet-body">
+          <!-- Sin texto: sugerencias con lo que ya está cargado (0 lecturas) -->
+          <template v-if="busquedaGlobal.trim().length < MIN_LETRAS">
+            <p class="bs-ayuda"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Escribe al menos {{ MIN_LETRAS }} letras o toca una sugerencia.</p>
+            <section v-if="recientesBusqueda.length" class="bs-bloque" aria-label="Búsquedas recientes">
+              <div class="bs-titulo"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> Recientes <button class="bs-borrar" @click="borrarRecientes">Borrar</button></div>
+              <div class="bs-chips">
+                <button v-for="q in recientesBusqueda" :key="q" class="bs-chip" @click="busquedaGlobal = q"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> {{ q }}</button>
+              </div>
+            </section>
+            <section v-if="sugerenciasBuscador?.torneos.length" class="bs-bloque" aria-label="Torneos activos">
+              <div class="bs-titulo"><svg class="ilu" aria-hidden="true"><use href="#ilu-trofeo"/></svg> Torneos activos</div>
+              <div class="bs-chips">
+                <button v-for="t in sugerenciasBuscador.torneos" :key="t.id" class="bs-torneo" :style="{ '--tc': colorTorneo(t.id) }" @click="irATorneo(t.id)">
+                  <span class="piso" :class="'piso-' + t.cancha.id" aria-hidden="true"></span>
+                  <span class="grow"><b class="truncate">{{ t.nombre }}</b><small>{{ t.cancha.corto }}</small></span>
+                </button>
+              </div>
+            </section>
+            <section v-if="sugerenciasBuscador?.goleadores.length" class="bs-bloque" aria-label="Goleadores de la liga">
+              <div class="bs-titulo"><svg class="ilu" aria-hidden="true"><use href="#ilu-balon"/></svg> Goleadores de la liga</div>
+              <div class="bs-carril">
+                <button v-for="(j, i) in sugerenciasBuscador.goleadores" :key="j.id" class="bs-jugador" :style="{ '--eq': colorEquipo(j.equipo) }" @click="abrirJugador(j.id)">
+                  <span class="bs-avatar">{{ iniciales(j.nombre) }}<em :class="'r' + (i + 1)">{{ i + 1 }}</em></span>
+                  <b class="truncate">{{ j.nombre }}</b>
+                  <small class="truncate">{{ j.equipo || 'Sin equipo' }}</small>
+                  <span class="bs-goles"><b>{{ j.goles }}</b> goles</span>
+                </button>
+              </div>
+            </section>
+            <section v-if="sugerenciasBuscador?.punteros.length" class="bs-bloque" aria-label="Líderes de cada torneo">
+              <div class="bs-titulo"><i class="fa-solid fa-crown" aria-hidden="true"></i> Líderes de cada torneo</div>
+              <div class="card list">
+                <button v-for="e in sugerenciasBuscador.punteros" :key="e.torneoId" class="list-row" @click="abrirEquipo(e.torneoId, e.equipo)">
+                  <span class="escudo" :style="{ '--eq': colorEquipo(e.equipo) }">{{ iniciales(e.equipo) }}</span>
+                  <span class="grow truncate"><span class="team" style="font-size: 18px">{{ e.equipo }}</span><small class="faint" style="display: block; font-size: 12px">1.º en {{ e.torneo }} · {{ e.pj }} PJ</small></span>
+                  <span class="bs-pts"><b>{{ e.pts }}</b>pts</span>
+                </button>
+              </div>
+            </section>
+            <p class="bs-tip"><kbd>/</kbd> abre el buscador desde cualquier sección · <kbd>Esc</kbd> lo cierra</p>
+          </template>
+          <div v-else-if="!resultadosBusqueda.total" class="empty" style="padding-top: 10px">
+            <svg class="vacio-ilu" viewBox="0 0 120 90" aria-hidden="true"><use href="#ilu-vacio"/></svg><h3>Sin coincidencias</h3><p>Revisa cómo está escrito.</p>
+          </div>
+          <template v-else>
+            <template v-if="resultadosBusqueda.jugadores.length">
+              <h2 class="sec" style="margin: 0">Jugadores <span class="bs-cuenta">{{ resultadosBusqueda.jugadores.length }}</span></h2>
+              <div class="card list">
+                <button v-for="j in resultadosBusqueda.jugadores" :key="j.id" class="list-row" @click="recordarBusqueda(); abrirJugador(j.id)">
+                  <span class="p-avatar" :style="{ '--eq': colorEquipo(equiposDeJugador(j.id)[0]?.equipo), width: '38px', height: '38px', fontSize: '15px' }">{{ iniciales(j.nombre) }}</span>
+                  <span class="grow truncate" style="font-weight: 700"><template v-for="(pt, k) in resaltar(j.nombre)" :key="k"><mark v-if="pt.m">{{ pt.t }}</mark><template v-else>{{ pt.t }}</template></template><small class="faint" style="display: block; font-weight: 500; font-size: 12px">{{ equiposDeJugador(j.id)[0] ? equiposDeJugador(j.id)[0].equipo + ' · ' : '' }}{{ j.goles || 0 }} goles · {{ j.partidos || 0 }} partidos</small></span>
+                  <i class="fa-solid fa-chevron-right faint"></i>
+                </button>
+              </div>
+            </template>
+            <template v-if="resultadosBusqueda.equipos.length">
+              <h2 class="sec" style="margin: 0">Equipos <span class="bs-cuenta">{{ resultadosBusqueda.equipos.length }}</span></h2>
+              <div class="card list">
+                <button v-for="e in resultadosBusqueda.equipos" :key="e.torneoId + e.nombre" class="list-row" @click="recordarBusqueda(); abrirEquipo(e.torneoId, e.nombre)">
+                  <span class="escudo" :style="{ '--eq': colorEquipo(e.nombre) }">{{ iniciales(e.nombre) }}</span>
+                  <span class="grow truncate"><span class="team" style="font-size: 18px"><template v-for="(pt, k) in resaltar(e.nombre)" :key="k"><mark v-if="pt.m">{{ pt.t }}</mark><template v-else>{{ pt.t }}</template></template></span><small class="faint" style="display: block; font-size: 12px">{{ e.torneo }}{{ e.activo ? '' : ' · finalizado' }}</small></span>
+                  <i class="fa-solid fa-chevron-right faint"></i>
+                </button>
+              </div>
+            </template>
+            <template v-if="resultadosBusqueda.torneos.length">
+              <h2 class="sec" style="margin: 0">Torneos <span class="bs-cuenta">{{ resultadosBusqueda.torneos.length }}</span></h2>
+              <div class="card list">
+                <button v-for="t in resultadosBusqueda.torneos" :key="t.id" class="list-row" @click="recordarBusqueda(); irATorneo(t.id)">
+                  <span class="bs-trofeo" :style="{ '--tc': colorTorneo(t.id) }"><svg class="ilu" aria-hidden="true"><use href="#ilu-trofeo"/></svg></span>
+                  <span class="grow truncate" style="font-weight: 700"><template v-for="(pt, k) in resaltar(t.nombre)" :key="k"><mark v-if="pt.m">{{ pt.t }}</mark><template v-else>{{ pt.t }}</template></template></span>
+                  <i class="fa-solid fa-chevron-right faint"></i>
+                </button>
+              </div>
+            </template>
+          </template>
+        </div>
+      </div>
+
+      <!-- Quiniela de la semana (se guarda solo en este navegador) -->
+      <div v-else-if="detalle?.tipo === 'quiniela'" class="sheet" role="dialog" aria-modal="true" aria-label="Quiniela" style="--tc: #d22a2d">
+        <div class="sheet-head">
+          <button class="share" v-rebote @click="compartirQuiniela" aria-label="Compartir mi quiniela"><i class="fa-solid fa-share-nodes"></i></button>
+          <button class="close" @click="cerrarDetalle" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button>
+          <div class="team" style="font-size: clamp(24px, 6vw, 32px); padding-right: 108px"><i class="fa-solid fa-list-check"></i> Quiniela</div>
+          <div style="opacity: .85; font-size: 14px; margin-top: 6px; padding-right: 56px">{{ canchaActual.nombre }} · semana del {{ rangoSemana }}</div>
+          <div class="eq-cifras">
+            <div><b>{{ quiniela.aciertos }}</b><span>Aciertos</span></div>
+            <div><b>{{ quiniela.calificados }}</b><span>Calificados</span></div>
+            <div><b>{{ quiniela.pronosticados }}/{{ quiniela.total }}</b><span>Pronósticos</span></div>
+          </div>
+        </div>
+        <div class="sheet-body">
+          <p class="quiniela-ayuda">Toca el equipo que crees que gana, o <b>Empate</b> en medio (empate en el tiempo de juego). Puedes cambiarlo hasta que empiece el partido. Se guarda solo en este teléfono o computadora.</p>
+          <div v-if="cargandoJornada" class="card esq-card" role="status" aria-label="Cargando partidos…"><div v-for="n in 3" :key="n" class="esq esq-fila"></div></div>
+          <div v-else-if="!partidosQuiniela.length" class="empty vacio-ilustrado">
+            <svg class="vacio-ilu" viewBox="0 0 120 90" aria-hidden="true"><use href="#ilu-vacio"/></svg>
+            <h3>Sin partidos esta semana</h3><p>Cuando se publique la jornada de {{ canchaActual.nombre }} podrás pronosticar aquí.</p>
+          </div>
+          <div v-else class="qn-lista">
+            <div v-for="q in partidosQuiniela" :key="q.clave" class="qn-partido" :class="[quiniela.detalle[q.clave], { cerrado: q.cerrado }]" :style="{ '--tc': colorTorneo(q.p.torneoId) }">
+              <div class="qn-top">
+                <span class="qn-cuando"><i class="fa-regular fa-clock" aria-hidden="true"></i> {{ esHoy(q.p.dia) ? 'Hoy' : q.p.dia }} · {{ q.p.hora }}</span>
+                <span class="qn-torneo truncate">{{ q.p.torneo }}</span>
+                <span class="qn-estado">
+                  <template v-if="quiniela.detalle[q.clave] === 'ok'"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Acertaste</template>
+                  <template v-else-if="quiniela.detalle[q.clave] === 'mal'"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i> Fallaste</template>
+                  <template v-else-if="esEnVivo(q.p)"><span class="live-dot"></span> En vivo</template>
+                  <template v-else-if="q.cerrado"><i class="fa-solid fa-lock" aria-hidden="true"></i> Cerrado</template>
+                </span>
+              </div>
+              <div class="qn-opciones" role="group" :aria-label="'Pronóstico de ' + q.p.local + ' contra ' + q.p.visitor">
+                <button v-for="sg in SIGNOS" :key="sg" class="qn-op" :class="['qn-' + sg, { on: pronosticos[q.clave] === sg, real: q.real === sg }]" :disabled="q.cerrado" :aria-pressed="pronosticos[q.clave] === sg"
+                        :aria-label="{ L: 'Gana ' + q.p.local, E: 'Empate', V: 'Gana ' + q.p.visitor }[sg]" @click="pronosticar(q, sg)">
+                  <template v-if="sg === 'E'">
+                    <span class="qn-empate-ico" aria-hidden="true">=</span>
+                    <span class="qn-nombre">Empate</span>
+                  </template>
+                  <template v-else>
+                    <span class="escudo" :style="{ '--eq': colorEquipo(sg === 'L' ? q.p.local : q.p.visitor) }">{{ iniciales(sg === 'L' ? q.p.local : q.p.visitor) }}</span>
+                    <span class="qn-nombre team">{{ sg === 'L' ? q.p.local : q.p.visitor }}</span>
+                    <b v-if="q.marcador" class="qn-goles">{{ q.marcador[sg === 'L' ? 0 : 1] }}</b>
+                  </template>
+                  <i v-if="pronosticos[q.clave] === sg" class="fa-solid fa-check qn-check" aria-hidden="true"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+          <p class="faint" style="font-size: 12px; text-align: center; margin: 0">Cambia de cancha en la portada para hacer la quiniela de sus partidos.</p>
+
+          <!-- Semanas anteriores: lo guardado en este teléfono, calificado con los torneos ya cargados -->
+          <section v-if="puntajeQ && puntajeQ.semanas > 1" class="qn-puntaje" aria-label="Mi puntaje en la quiniela">
+            <div class="qp-anillo" :style="{ '--pct': puntajeQ.porcentaje }"><b>{{ puntajeQ.porcentaje }}%</b><span>de acierto</span></div>
+            <div class="qp-datos">
+              <div><b>{{ puntajeQ.aciertos }}</b><span>aciertos de {{ puntajeQ.calificados }}</span></div>
+              <div><b>{{ puntajeQ.semanas }}</b><span>semanas jugadas</span></div>
+              <div v-if="puntajeQ.racha > 1"><b><i class="fa-solid fa-fire" aria-hidden="true"></i> {{ puntajeQ.racha }}</b><span>semanas seguidas con la mitad o más</span></div>
+              <div v-if="puntajeQ.mejor"><b>{{ puntajeQ.mejor.aciertos }}/{{ puntajeQ.mejor.calificados }}</b><span>mejor semana</span></div>
+            </div>
+          </section>
+
+          <section v-if="historialQ.length" class="qn-historial" aria-labelledby="qn-hist-titulo">
+            <h3 id="qn-hist-titulo" class="sec-titulo"><span>Mis semanas anteriores</span></h3>
+            <details v-for="h in historialQ" :key="h.semana + h.cancha" class="qn-semana">
+              <summary>
+                <span class="piso" :class="'piso-' + h.canchaInfo.id" aria-hidden="true"></span>
+                <span class="grow qn-sem-txt">
+                  <b>{{ h.rango ? 'Semana del ' + h.rango : 'Semana ' + h.semana.split('-W')[1] }}</b>
+                  <small>{{ h.canchaInfo.nombre }} · {{ h.total }} {{ h.total === 1 ? 'pronóstico' : 'pronósticos' }}</small>
+                  <span v-if="h.calificados" class="qn-barra" aria-hidden="true"><span :style="{ width: (h.aciertos / h.calificados * 100) + '%' }"></span></span>
+                </span>
+                <span class="qn-sem-cifra" :aria-label="h.aciertos + ' de ' + h.calificados + ' aciertos'"><b>{{ h.aciertos }}</b>/{{ h.calificados }}<small>aciertos</small></span>
+                <i class="fa-solid fa-chevron-down qn-flecha" aria-hidden="true"></i>
+              </summary>
+              <ul class="qn-sem-lista">
+                <li v-for="x in h.partidos" :key="x.clave" :class="'qe-' + x.estado">
+                  <span class="qn-sem-hora">{{ x.ficha ? x.ficha.d.slice(0, 3) + ' ' + x.ficha.h : x.key.replace('-', ' ') }}</span>
+                  <span v-if="x.ficha" class="grow truncate">
+                    <span :class="{ elegido: x.elegido === 'L' }">{{ x.ficha.l }}</span>
+                    <b class="qn-sem-marcador">{{ x.marcador ? x.marcador[0] + '-' + x.marcador[1] : 'vs' }}</b>
+                    <span :class="{ elegido: x.elegido === 'V' }">{{ x.ficha.v }}</span>
+                  </span>
+                  <span v-else class="grow faint">Elegiste {{ { L: 'al local', E: 'empate', V: 'al visitante' }[x.elegido] }}</span>
+                  <em v-if="x.ficha && x.elegido === 'E'" class="elegido-e">Empate</em>
+                  <i v-if="x.estado === 'ok'" class="fa-solid fa-circle-check" aria-label="Acertaste"></i>
+                  <i v-else-if="x.estado === 'mal'" class="fa-solid fa-circle-xmark" aria-label="Fallaste"></i>
+                  <i v-else class="fa-regular fa-circle-question faint" :aria-label="x.estado === 'sinDatos' ? 'Sin datos para calificar' : 'Sin resultado'"></i>
+                </li>
+              </ul>
+              <p v-if="h.partidos.some(x => x.estado !== 'ok' && x.estado !== 'mal')" class="qn-sem-nota"><i class="fa-regular fa-circle-question" aria-hidden="true"></i> Sin calificar: el partido no tiene resultado, su torneo ya terminó o el pronóstico es de antes de que existiera el historial.</p>
+            </details>
+          </section>
         </div>
       </div>
 
@@ -944,7 +1773,31 @@
   </transition>
 
   <transition name="fade"><div v-if="aviso" class="aviso">{{ aviso }}</div></transition>
+  <transition name="aviso-eq">
+    <div v-if="avisoEquipo" class="aviso-equipo" :class="'es-' + avisoEquipo.tipo" :style="{ '--mi-c': colorMiEquipo }">
+      <button class="ae-abrir" @click="vivoActivo ? abrirVivo() : null; cerrarAvisoEquipo()">
+        <span class="escudo chico claro" :style="{ '--eq': colorMiEquipo }">{{ iniciales(miEquipo?.equipo || '') }}</span>
+        <span class="grow">{{ avisoEquipo.texto }}</span>
+      </button>
+      <button class="ae-cerrar" @click="cerrarAvisoEquipo" aria-label="Cerrar aviso"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+  </transition>
 </div>
+
+<noscript>
+  <main class="wrap sin-js">
+    <h1>Cantera Indoor</h1>
+    <p>Partidos de la semana, resultados, tablas, goleadores y estadísticas de los torneos de fútbol de Cantera Indoor en Hidalgo del Parral, Chihuahua. Activa JavaScript para verlos.</p>
+    <ul>
+      <li><a href="/?s=torneos">Torneos: tablas y goleadores</a></li>
+      <li><a href="/?s=jugadores">Jugadores y estadísticas</a></li>
+      <li><a href="/?s=salon">Salón de la fama: campeones y récords</a></li>
+      <li><a href="/juego">Copa Cantera, el juego de fútbol</a></li>
+      <li><a href="/privacidad">Aviso de privacidad</a></li>
+      <li><a href="https://www.facebook.com/profile.php?id=100057419080349">Facebook</a></li>
+    </ul>
+  </main>
+</noscript>
 
 <script type="module" src="/js/public-app.js"></script>
 </body>

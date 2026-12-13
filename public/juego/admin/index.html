@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Administrador · Copa Cantera</title>
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="/icons/icono.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
+  <link rel="stylesheet" href="/css/juego-admin.css">
+</head>
+<body>
+  <!-- Entrada -->
+  <main id="entrada" class="ja-entrada">
+    <form id="form-entrar" class="ja-caja" autocomplete="on">
+      <h1><i class="fa-solid fa-shield-halved"></i> Copa Cantera</h1>
+      <p class="ja-sub">Administrador del juego</p>
+      <label>Usuario <input id="usuario" name="username" autocomplete="username" required maxlength="40" autocapitalize="none" spellcheck="false"></label>
+      <label>Contraseña <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="200"></label>
+      <button class="ja-btn primario" type="submit"><i class="fa-solid fa-right-to-bracket"></i> Entrar</button>
+      <p id="error-entrar" class="ja-error" role="alert"></p>
+    </form>
+  </main>
+
+  <!-- Panel -->
+  <div id="panel" class="ja-panel" hidden>
+    <header class="ja-top">
+      <b><i class="fa-solid fa-shield-halved"></i> Administrador · Copa Cantera</b>
+      <nav class="ja-tabs" role="tablist">
+        <button class="ja-tab activa" data-tab="estado" role="tab"><i class="fa-solid fa-chart-simple"></i> Estado</button>
+        <button class="ja-tab" data-tab="usuarios" role="tab"><i class="fa-solid fa-users"></i> Jugadores</button>
+        <button class="ja-tab" data-tab="clubes" role="tab"><i class="fa-solid fa-flag"></i> Clubes</button>
+        <button class="ja-tab" data-tab="catalogo" role="tab"><i class="fa-solid fa-id-card"></i> Catálogo</button>
+        <button class="ja-tab" data-tab="eventos" role="tab"><i class="fa-solid fa-crown"></i> Eventos MVP</button>
+        <button class="ja-tab" data-tab="registro" role="tab"><i class="fa-solid fa-clock-rotate-left"></i> Registro</button>
+      </nav>
+      <span class="ja-yo"><span id="yo"></span> <button id="btn-salir" class="ja-btn chico"><i class="fa-solid fa-right-from-bracket"></i> Salir</button></span>
+    </header>
+
+    <section id="tab-estado" class="ja-seccion">
+      <div id="tarjetas" class="ja-tarjetas"></div>
+      <div class="ja-caja ancha">
+        <h2>Resumen diario de perfiles</h2>
+        <p id="resumen-texto" class="ja-sub"></p>
+        <button id="btn-resumen" class="ja-btn"><i class="fa-solid fa-rotate"></i> Armar resumen ahora</button>
+      </div>
+    </section>
+
+    <section id="tab-usuarios" class="ja-seccion" hidden>
+      <form id="form-buscar" class="ja-buscar">
+        <input id="buscar" placeholder="Nombre, uid o llave" maxlength="60" autocomplete="off">
+        <button class="ja-btn primario" type="submit"><i class="fa-solid fa-magnifying-glass"></i> Buscar</button>
+      </form>
+      <div class="ja-tabla-caja"><table class="ja-tabla">
+        <thead><tr><th>Nombre</th><th>Nivel</th><th>Monedas</th><th>Diamantes</th><th>Última subida</th><th>Estado</th></tr></thead>
+        <tbody id="lista-usuarios"></tbody>
+      </table></div>
+      <div id="detalle" class="ja-caja ancha" hidden></div>
+    </section>
+
+    <section id="tab-clubes" class="ja-seccion" hidden>
+      <div class="ja-tabla-caja"><table class="ja-tabla">
+        <thead><tr><th>Código</th><th>Nombre</th><th>Miembros</th><th>Líder</th><th>Creado</th><th></th></tr></thead>
+        <tbody id="lista-clubes"></tbody>
+      </table></div>
+    </section>
+
+    <section id="tab-catalogo" class="ja-seccion" hidden>
+      <div class="ja-caja">
+        <h2>Jugadores del juego gacha en Cloudflare</h2>
+        <p class="ja-sub">El juego baja los jugadores de aquí y ya no los lee de Firebase. Los datos salen de los registros reales de Firebase (lo lee esta página, no el juego) y se calculan igual que en el juego. Mientras Cloudflare no tenga jugadores, el gacha sigue usando los de Firebase. La <b>base</b> marca hasta dónde asciende cada jugador con artefacto: C a SSR llegan hasta UR; UR llega hasta SSS.</p>
+        <p id="catalogo-estado" class="ja-sub"></p>
+        <div class="ja-acciones">
+          <button id="btn-cat-nuevos" class="ja-btn primario" disabled><i class="fa-solid fa-user-plus"></i> Guardar nuevos</button>
+          <button id="btn-cat-todos" class="ja-btn" disabled><i class="fa-solid fa-cloud-arrow-up"></i> Guardar todos (actualiza estadísticas)</button>
+        </div>
+        <p id="catalogo-progreso" class="ja-sub" role="status"></p>
+      </div>
+      <div class="ja-tabla-caja ja-margen"><table class="ja-tabla">
+        <thead><tr><th>Jugador</th><th>Media</th><th>Estilo</th><th>Base</th><th>Estado</th></tr></thead>
+        <tbody id="lista-catalogo"></tbody>
+      </table></div>
+    </section>
+
+    <section id="tab-eventos" class="ja-seccion" hidden>
+      <form id="form-evento" class="ja-caja ja-form">
+        <h2>Evento MVP</h2>
+        <p class="ja-sub">Toma a un jugador del catálogo y crea su versión MVP. Cuesta más subirlo de nivel, pero cada nivel le da muchas más estadísticas y su súper es un poder MVP. Se consigue con fragmentos de la tienda del evento y de cartas leyenda de los sobres mientras dure.</p>
+        <label>Código <input id="ev-id" required maxlength="24" pattern="[a-z0-9]{3,24}" placeholder="p. ej. navidad26" autocomplete="off"></label>
+        <label>Nombre del evento <input id="ev-nombre" required maxlength="40" placeholder="p. ej. Navidad MVP"></label>
+        <label>Jugador <select id="ev-jugador" required></select></label>
+        <fieldset class="ja-cats"><legend>Categoría</legend>
+          <label><input type="radio" name="ev-cat" value="SP" checked> SP <small>1 poder</small></label>
+          <label><input type="radio" name="ev-cat" value="SS"> SS <small>2 poderes</small></label>
+          <label><input type="radio" name="ev-cat" value="SSS"> SSS <small>3 poderes</small></label>
+        </fieldset>
+        <p id="ev-reglas" class="ja-sub"></p>
+        <fieldset id="ev-poderes" class="ja-poderes"><legend>Poderes</legend></fieldset>
+        <div class="ja-fechas">
+          <label>Empieza <input id="ev-inicio" type="datetime-local" required></label>
+          <label>Termina <input id="ev-fin" type="datetime-local" required></label>
+        </div>
+        <div class="ja-acciones">
+          <button class="ja-btn primario" type="submit"><i class="fa-solid fa-crown"></i> Guardar evento</button>
+          <button class="ja-btn" type="reset" id="ev-limpiar">Limpiar</button>
+        </div>
+      </form>
+      <div class="ja-tabla-caja ja-margen"><table class="ja-tabla">
+        <thead><tr><th>Evento</th><th>MVP</th><th>Poderes</th><th>Fechas</th><th>Estado</th><th></th></tr></thead>
+        <tbody id="lista-eventos"></tbody>
+      </table></div>
+    </section>
+
+    <section id="tab-registro" class="ja-seccion" hidden>
+      <div class="ja-tabla-caja"><table class="ja-tabla">
+        <thead><tr><th>Cuándo</th><th>Quién</th><th>Acción</th><th>Detalle</th></tr></thead>
+        <tbody id="lista-registro"></tbody>
+      </table></div>
+    </section>
+  </div>
+  <p id="aviso" class="ja-aviso" role="status" hidden></p>
+  <script type="module" src="/js/juego/admin/admin.js"></script>
+</body>
+</html>

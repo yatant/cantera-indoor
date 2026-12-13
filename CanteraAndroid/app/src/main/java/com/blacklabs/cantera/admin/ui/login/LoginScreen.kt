@@ -1,5 +1,15 @@
 package com.blacklabs.cantera.admin.ui.login
 
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import com.blacklabs.cantera.admin.ui.components.BotonPrincipal
+import com.blacklabs.cantera.admin.ui.components.BotonTema
+import com.blacklabs.cantera.admin.ui.components.Dibujo
+import com.blacklabs.cantera.admin.ui.components.Ilustracion
+import com.blacklabs.cantera.admin.ui.theme.Amber500
+import com.blacklabs.cantera.admin.ui.theme.Emerald500
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -97,17 +107,21 @@ fun LoginScreen(vm: LoginViewModel = viewModel()) {
                 BrandPanel(Modifier.weight(1f).fillMaxHeight())
                 Box(Modifier.weight(1f).fillMaxHeight().safeDrawingPadding(), contentAlignment = Alignment.Center) {
                     LoginForm(state, onSubmit = vm::entrar)
+                    // Tema a la vista (espejo de .boton-tema en el inicio de sesión del panel web)
+                    BotonTema(Modifier.align(Alignment.TopEnd).padding(8.dp))
                 }
             }
         } else {
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding(),
             ) {
-                BrandPanel(Modifier.fillMaxWidth().height(260.dp))
+                BrandPanel(Modifier.fillMaxWidth().height(340.dp))
                 Box(Modifier.fillMaxWidth().padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
                     LoginForm(state, onSubmit = vm::entrar)
                 }
             }
+            // Sobre el panel de marca (siempre oscuro): icono blanco
+            BotonTema(Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(8.dp), color = Color.White)
         }
     }
 }
@@ -119,10 +133,12 @@ private fun BrandPanel(modifier: Modifier) {
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
+            // Cancha ilustrada con el balón (misma ilustración que el inicio de sesión del panel web)
+            Ilustracion(Dibujo.Cancha, Modifier.widthIn(max = 300.dp).fillMaxWidth())
             Image(
                 painterResource(R.drawable.logo_cantera),
                 contentDescription = "La Cantera Indoor",
-                modifier = Modifier.size(104.dp),
+                modifier = Modifier.offset(y = (-30).dp).size(84.dp),
             )
             Text(
                 buildAnnotatedString {
@@ -131,13 +147,13 @@ private fun BrandPanel(modifier: Modifier) {
                 },
                 style = MaterialTheme.typography.displaySmall,
                 color = androidx.compose.ui.graphics.Color.White,
-                modifier = Modifier.padding(top = 12.dp),
+                modifier = Modifier.offset(y = (-24).dp),
             )
             Text(
                 "PANEL DE CONTROL · CANTERA INDOOR",
                 style = MaterialTheme.typography.labelSmall,
                 color = Neutral400,
-                modifier = Modifier.padding(top = 4.dp),
+                modifier = Modifier.offset(y = (-20).dp),
             )
         }
     }
@@ -155,6 +171,11 @@ private fun LoginForm(state: LoginUiState, onSubmit: (String, String) -> Unit) {
         Modifier.widthIn(max = 420.dp).fillMaxWidth().padding(horizontal = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        // Franja con los colores de la marca (.login::before en la web)
+        Box(
+            Modifier.fillMaxWidth().height(6.dp).clip(CircleShape)
+                .background(Brush.horizontalGradient(listOf(MaterialTheme.colorScheme.primary, Amber500, Emerald500, Color(0xFF0EA5E9)))),
+        )
         Text("Iniciar sesión", style = MaterialTheme.typography.headlineMedium)
         Text(
             "Si no tienes cuenta, pídela a un administrador.",
@@ -189,7 +210,7 @@ private fun LoginForm(state: LoginUiState, onSubmit: (String, String) -> Unit) {
         if (state.error != null) {
             Text(state.error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
         }
-        Button(
+        BotonPrincipal(
             onClick = submit,
             enabled = !state.cargando,
             modifier = Modifier.fillMaxWidth().height(AltoBotonGrande),

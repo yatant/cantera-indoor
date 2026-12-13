@@ -1,5 +1,8 @@
 package com.blacklabs.cantera.admin.ui.torneos
 
+import com.blacklabs.cantera.admin.ui.components.ChipAccion
+import androidx.compose.material.icons.filled.Refresh
+import com.blacklabs.cantera.admin.ui.components.Dibujo
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -142,6 +145,7 @@ fun TorneosScreen(
                             }
                         },
                         onToggleInactivos = vm::toggleInactivos,
+                        onRecalcular = vm::recalcularResumenes,
                         onLogout = onLogout,
                         programadosPorTorneo = programadosPorTorneo,
                         onVerJornada = onVerJornada,
@@ -156,6 +160,7 @@ fun TorneosScreen(
                             icon = Icons.Default.TouchApp,
                             title = "Selecciona un torneo",
                             subtitle = "O crea uno nuevo para empezar a editar.",
+                            ilustracion = Dibujo.Trofeo,
                         )
                     } else {
                         BackHandler(enabled = state.hayCambios) {
@@ -198,6 +203,7 @@ private fun TorneosList(
     onOpen: (String) -> Unit,
     onNew: () -> Unit,
     onToggleInactivos: () -> Unit,
+    onRecalcular: () -> Unit,
     onLogout: () -> Unit,
     programadosPorTorneo: Map<String, Int>,
     onVerJornada: (String) -> Unit,
@@ -241,14 +247,29 @@ private fun TorneosList(
                             label = { Text("Mostrar inactivos") },
                             leadingIcon = { Icon(Icons.Default.VisibilityOff, null, Modifier.size(18.dp)) },
                         )
+                        // Rehace el Salón de la fama y el historial de jugadores de la web (como el panel)
+                        var confirmar by remember { mutableStateOf(false) }
+                        ChipAccion(
+                            onClick = { if (!state.recalculando) confirmar = true },
+                            label = { Text(if (state.recalculando) "Recalculando…" else "Recalcular resúmenes") },
+                            leadingIcon = { Icon(Icons.Default.Refresh, null, Modifier.size(18.dp)) },
+                        )
+                        if (confirmar) ConfirmDialog(
+                            title = "¿Recalcular resúmenes?",
+                            text = "Lee una vez todos los torneos con campeón (1 lectura por torneo) y rehace el Salón de la fama y el historial de los jugadores que usa la web pública.",
+                            confirmLabel = "Recalcular",
+                            onConfirm = { confirmar = false; onRecalcular() },
+                            onDismiss = { confirmar = false },
+                            icon = Icons.Default.Refresh,
+                        )
                     }
                 }
                 if (state.visibles.isEmpty()) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
-                        EmptyState(Icons.Default.EmojiEvents, "No hay torneos", subtitle = "Pulsa “Nuevo torneo” para crear el primero.")
+                        EmptyState(Icons.Default.EmojiEvents, "No hay torneos", subtitle = "Pulsa “Nuevo torneo” para crear el primero.", ilustracion = Dibujo.Trofeo)
                     }
                 }
-                items(state.visibles, key = { it.id }) { torneo ->
+                items(state.visibles, key = { it.id }) { torneo -> Box(Modifier.animateItem()) {
                     TorneoCard(
                         torneo,
                         seleccionado = torneo.id == seleccion,
@@ -256,7 +277,7 @@ private fun TorneosList(
                         onClick = { onOpen(torneo.id) },
                         onVerJornada = { onVerJornada(torneo.id) },
                     )
-                }
+                } }
             }
         }
     }

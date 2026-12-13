@@ -7,14 +7,15 @@
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#000000">
   <link rel="icon" href="/icons/icono.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="preload" href="/fonts/saira.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/saira-italica.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/fuentes.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
   <link rel="stylesheet" href="/css/cantera.css">
   <link rel="stylesheet" href="/css/admin.css">
+  <link rel="stylesheet" href="/css/admin-pantallas.css">
   <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
-  <script>try { var t = localStorage.getItem('tema'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+  <script src="/js/tema.js"></script>
 </head>
 <body>
 <div id="app" v-cloak>
@@ -22,14 +23,14 @@
   <section>
     <div class="page-head">
       <div><h1>Proveedores</h1><p>Quién surte la tienda, sus datos de contacto y cuánto se le debe.</p></div>
-      <button class="btn primary" @click="editar()"><i class="fa-solid fa-plus"></i> Nuevo proveedor</button>
+      <button class="btn primary" @click="editar()" data-atajo="n" title="Atajo: N"><i class="fa-solid fa-plus"></i> Nuevo proveedor</button>
     </div>
     <div class="toolbar">
       <div class="search"><i class="fa-solid fa-magnifying-glass"></i><input class="input" v-model="s.busqueda" placeholder="Buscar por nombre, contacto o RFC…"></div>
       <label class="check"><input type="checkbox" v-model="s.verInactivos"> Ver inactivos</label>
     </div>
     <div class="card tabla-wrap">
-      <div v-if="s.lista === null" class="spinner"></div>
+      <div v-if="s.lista === null" class="esqueleto" role="status" aria-label="Cargando…"></div>
       <div v-else-if="!filtrados.length" class="empty"><i class="fa-solid fa-truck"></i><h3>{{ s.lista.length ? 'Ningún proveedor coincide' : 'Aún no hay proveedores' }}</h3><p v-if="!s.lista.length">Da de alta al refresquero, al de las botanas, al de los dulces…</p></div>
       <table v-else class="tabla">
         <thead><tr><th>Proveedor</th><th class="opc">Contacto</th><th class="r opc">Crédito</th><th class="r">Se le debe</th></tr></thead>
@@ -64,7 +65,7 @@
     <div v-if="s.editar.error" class="error">{{ s.editar.error }}</div>
     <div class="acciones">
       <button type="button" class="btn" @click="s.editar = null">Cancelar</button>
-      <button class="btn primary" :disabled="s.editar.enviando">{{ s.editar.enviando ? 'Guardando…' : 'Guardar' }}</button>
+      <button class="btn primary" :disabled="s.editar.enviando" :aria-busy="s.editar.enviando">{{ s.editar.enviando ? 'Guardando…' : 'Guardar' }}</button>
     </div>
   </form>
 </div>

@@ -7,14 +7,15 @@
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#000000">
   <link rel="icon" href="/icons/icono.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="preload" href="/fonts/saira.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/saira-italica.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/fuentes.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
   <link rel="stylesheet" href="/css/cantera.css">
   <link rel="stylesheet" href="/css/admin.css">
+  <link rel="stylesheet" href="/css/admin-pantallas.css">
   <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
-  <script>try { var t = localStorage.getItem('tema'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+  <script src="/js/tema.js"></script>
 </head>
 <body>
 <div id="app" v-cloak>
@@ -22,7 +23,7 @@
   <section>
     <div class="page-head">
       <div><h1>Jugadores</h1><p>{{ s.lista.length }} jugadores. Las estadísticas se suman solas al finalizar partidos y torneos.</p></div>
-      <button class="btn primary" @click="abrir()"><i class="fa-solid fa-user-plus"></i> Nuevo jugador</button>
+      <button class="btn primary" @click="abrir()" data-atajo="n" title="Atajo: N"><i class="fa-solid fa-user-plus"></i> Nuevo jugador</button>
     </div>
     <template v-if="lideres.length && !s.busqueda">
       <h2 class="sec">Líderes</h2>
@@ -35,20 +36,21 @@
       </div>
     </template>
     <div class="toolbar" style="margin-top:18px">
-      <div class="search"><i class="fa-solid fa-magnifying-glass"></i><input class="input" v-model="s.busqueda" placeholder="Buscar jugador…" @input="s.limite = 100"></div>
+      <div class="search"><i class="fa-solid fa-magnifying-glass"></i><input class="input" type="search" v-model="s.busqueda" placeholder="Buscar jugador…  ( / )" @input="s.limite = 100"></div>
       <div class="seg"><button v-for="(n, k) in ORDENES" :key="k" :class="{ on: s.orden === k }" @click="s.orden = k">{{ n }}</button></div>
     </div>
-    <div v-if="s.cargando" class="spinner"></div>
+    <div v-if="s.cargando" class="esqueleto" role="status" aria-label="Cargando…"></div>
     <div v-else-if="!filtrados.length" class="card empty">
       <i class="fa-solid fa-users"></i><h3>{{ s.busqueda ? 'No existe en la base de jugadores' : 'Aún no hay jugadores' }}</h3>
-      <button v-if="s.busqueda" class="btn primary" @click="abrir()">Crear “{{ s.busqueda.trim().toUpperCase() }}”</button>
+      <p v-if="s.busqueda" class="muted" style="margin:0 0 12px">Revisa cómo se escribe, borra la búsqueda o créalo.</p>
+      <div v-if="s.busqueda" class="acciones" style="justify-content:center"><button class="btn" @click="s.busqueda = ''">Limpiar búsqueda</button><button class="btn primary" @click="abrir()">Crear “{{ s.busqueda.trim().toUpperCase() }}”</button></div>
     </div>
     <div v-else class="card tabla-wrap">
       <table class="tabla">
         <thead><tr><th>Jugador</th><th class="r opc">Edad</th><th class="r">PJ</th><th class="r">Goles</th><th class="r opc">Faltas</th><th class="r">MVP</th><th class="r opc">Títulos</th></tr></thead>
         <tbody>
           <tr v-for="j in visibles" :key="j.id" class="click" @click="abrir(j)">
-            <td><b>{{ j.nombre }}</b></td>
+            <td><span class="con-avatar"><avatar-ini :nombre="j.nombre" tam="chico"></avatar-ini><b><resaltado :texto="j.nombre" :busqueda="s.busqueda"></resaltado></b></span></td>
             <td class="r opc">{{ edad(j) ?? '—' }}</td>
             <td class="r">{{ j.partidos }}</td>
             <td class="r"><b>{{ j.goles }}</b></td>
@@ -65,17 +67,17 @@
     <form class="card modal" @submit.prevent="guardar">
       <h3>{{ s.dialogo.j ? 'Editar jugador' : 'Nuevo jugador' }}</h3>
       <div style="display:grid;gap:14px">
-        <label class="field">Nombre completo<input v-model="s.dialogo.nombre" maxlength="60" style="text-transform:uppercase"></label>
+        <label class="field">Nombre completo<input v-model="s.dialogo.nombre" maxlength="60" style="text-transform:uppercase" :aria-invalid="s.dialogo.campo === 'nombre'" aria-describedby="error-nombre" @input="s.dialogo.campo === 'nombre' && (s.dialogo.campo = '')"><span v-if="s.dialogo.campo === 'nombre'" id="error-nombre" class="error-campo" role="alert">{{ s.dialogo.error }}</span></label>
         <p v-if="s.dialogo.j" class="faint" style="margin:-6px 0 0;font-size:12px">Si cambias el nombre, también cambia en las plantillas y partidos de los torneos activos.</p>
-        <label class="field">Año de nacimiento<input v-model="s.dialogo.anio" inputmode="numeric" maxlength="4" placeholder="Por ejemplo 2012"></label>
-        <p class="faint" style="margin:-6px 0 0;font-size:12px">Solo el año: no guardamos la fecha completa.</p>
+        <label class="field">Año de nacimiento<input v-model="s.dialogo.anio" inputmode="numeric" maxlength="4" placeholder="Por ejemplo 2012" :aria-invalid="s.dialogo.campo === 'anio'" aria-describedby="error-anio" @input="s.dialogo.campo === 'anio' && (s.dialogo.campo = '')"><span v-if="s.dialogo.campo === 'anio'" id="error-anio" class="error-campo" role="alert">{{ s.dialogo.error }}</span></label>
+        <p v-if="s.dialogo.campo !== 'anio'" class="faint" style="margin:-6px 0 0;font-size:12px">Solo el año: no guardamos la fecha completa.</p>
         <div v-if="s.dialogo.j" class="stats-jugador">
           <span><b>{{ s.dialogo.j.partidos }}</b> PJ</span><span><b>{{ s.dialogo.j.goles }}</b> goles</span><span><b>{{ s.dialogo.j.faltas }}</b> faltas</span>
           <span><b>{{ s.dialogo.j.mvp }}</b> MVP</span><span><b>{{ s.dialogo.j.torneos }}</b> torneos</span><span><b>{{ s.dialogo.j.campeonatos }}</b> títulos</span><span><b>{{ s.dialogo.j.campeonGoleador }}</b> goleo</span>
         </div>
       </div>
-      <div v-if="s.dialogo.error" class="error">{{ s.dialogo.error }}</div>
-      <div class="acciones"><button type="button" class="btn" @click="s.dialogo = null">Cancelar</button><button class="btn primary" :disabled="s.dialogo.enviando">{{ s.dialogo.enviando ? 'Guardando…' : 'Guardar' }}</button></div>
+      <div v-if="s.dialogo.error && !s.dialogo.campo" class="error">{{ s.dialogo.error }}</div>
+      <div class="acciones"><button type="button" class="btn" @click="s.dialogo = null">Cancelar</button><button class="btn primary" :disabled="s.dialogo.enviando" :aria-busy="s.dialogo.enviando">{{ s.dialogo.enviando ? 'Guardando…' : 'Guardar' }}</button></div>
     </form>
   </div>
 </pos-marco>

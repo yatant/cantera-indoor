@@ -127,10 +127,10 @@ class JornadaGeneratorTest {
         assertEquals(21, cruces(t).size)
     }
 
-    // ---- Regla 8: equipos ligados con otra cancha (mismos casos que scripts/jornada.test.mjs) ----
+    // ---- Regla 8: jugadores que juegan en otra cancha (mismos casos que scripts/jornada.test.mjs) ----
 
     @Test
-    fun `nunca pone a un equipo a la hora en que su ligado juega en otra cancha`() {
+    fun `nunca pone a un equipo a la hora en que alguno de sus jugadores juega en otra cancha`() {
         // A no puede en los dos primeros horarios; B tampoco en el primero
         val ocupados = mapOf(lunes[0] to setOf("A", "B"), lunes[1] to setOf("A"))
         val r = JornadaGenerator.generar(listOf(torneo(listOf("A", "B", "C", "D"))), emptyMap(), ocupadosEquipo = ocupados)

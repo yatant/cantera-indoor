@@ -17,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.LocalShipping
@@ -79,6 +80,9 @@ fun ComprasContenido(
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     var nueva by remember { mutableStateOf(false) }
+    var pedido by remember { mutableStateOf(false) }
+    // Lo que manda el pedido sugerido a la nueva compra
+    var dePedido by remember { mutableStateOf<Pair<com.blacklabs.cantera.admin.data.Proveedor?, List<Pair<com.blacklabs.cantera.admin.data.Producto, Long>>>?>(null) }
     var detalleId by remember { mutableStateOf<String?>(null) }
     var abonar by remember { mutableStateOf<Compra?>(null) }
 
@@ -91,6 +95,15 @@ fun ComprasContenido(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.fillMaxSize(),
         ) {
+            item {
+                androidx.compose.material3.OutlinedButton(
+                    onClick = { vm.cargarVentasPedido(); pedido = true },
+                    modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth(),
+                ) {
+                    Icon(Icons.Default.AutoAwesome, null)
+                    Text("  Pedido sugerido")
+                }
+            }
             item { PorPagar(state, onAbrir = { detalleId = it.id; vm.cargarPagos(it.id) }, onAbonar = { vm.limpiarError(); abonar = it }) }
             item {
                 NavegadorPeriodo(
@@ -122,19 +135,31 @@ fun ComprasContenido(
                             modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth(),
                         )
                     }
-                    items(lista, key = { it.id }) { c -> CompraCard(c, onClick = { detalleId = c.id; vm.cargarPagos(c.id) }) }
+                    items(lista, key = { it.id }) { c -> Box(Modifier.animateItem()) { CompraCard(c, onClick = { detalleId = c.id; vm.cargarPagos(c.id) }) } }
                 }
             }
         }
         BotonFlotante(
-            onClick = { vm.limpiarError(); nueva = true },
+            onClick = { vm.limpiarError(); dePedido = null; nueva = true },
             icon = { Icon(Icons.Default.Add, null) },
             text = { Text("Nueva compra") },
             modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
         )
     }
 
-    if (nueva) NuevaCompraDialog(state, onRegistrar = { vm.registrarCompra(it) { nueva = false } }, onDismiss = { nueva = false })
+    if (pedido) PedidoSugeridoDialog(
+        state,
+        onReintentar = { vm.cargarVentasPedido() },
+        onCrear = { prov, items -> vm.limpiarError(); dePedido = prov to items; pedido = false; nueva = true },
+        onDismiss = { pedido = false },
+    )
+    if (nueva) NuevaCompraDialog(
+        state,
+        onRegistrar = { vm.registrarCompra(it) { nueva = false; dePedido = null } },
+        onDismiss = { nueva = false; dePedido = null },
+        proveedorInicial = dePedido?.first,
+        inicial = dePedido?.second.orEmpty(),
+    )
     abonar?.let { c ->
         AbonoDialog(state.compraActual(c.id) ?: c, state, onAbonar = { m, p, t -> vm.abonar(c, m, p, t) { abonar = null } }, onDismiss = { abonar = null })
     }
@@ -298,6 +323,7 @@ private fun DetalleCompraDialog(
                 Text(
                     listOfNotNull(
                         fechaCompra(c.dia), c.folio.takeIf { it.isNotBlank() }?.let { "folio $it" }, c.proveedorRfc.takeIf { it.isNotBlank() }?.let { "RFC $it" },
+                        c.puntoNombre.takeIf { it.isNotBlank() }?.let { "entró a $it" },
                         if (c.credito) "a crédito, vence ${fechaCompra(c.vence)}" else "de contado", "registró ${c.registradoNombre}",
                     ).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall, color = col.onSurfaceVariant,

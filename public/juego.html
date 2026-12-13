@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+  <!-- Three.js y sus complementos (GLTFLoader, SkeletonUtils, meshopt) desde el mismo CDN y versión que tres.js -->
+  <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/" } }</script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+  <title>Copa Cantera · Juego de fútbol de Cantera Indoor</title>
+  <meta name="description" content="Arma tu equipo con los jugadores reales de Cantera Indoor y gana la Copa Cantera: 5 partidos, el último contra las Leyendas.">
+  <link rel="canonical" href="https://cantera-indoor.web.app/juego">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Cantera Indoor">
+  <meta property="og:locale" content="es_MX">
+  <meta property="og:title" content="Copa Cantera · Juego de fútbol de Cantera Indoor">
+  <meta property="og:description" content="Arma tu equipo con los jugadores reales de Cantera Indoor y gana la Copa Cantera: 5 partidos, el último contra las Leyendas.">
+  <meta property="og:url" content="https://cantera-indoor.web.app/juego">
+  <meta property="og:image" content="https://cantera-indoor.web.app/icons/compartir.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Logo de La Cantera Indoor">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Copa Cantera · Juego de fútbol de Cantera Indoor">
+  <meta name="twitter:description" content="Arma tu equipo con los jugadores reales de Cantera Indoor y gana la Copa Cantera: 5 partidos, el último contra las Leyendas.">
+  <meta name="twitter:image" content="https://cantera-indoor.web.app/icons/compartir.jpg">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "VideoGame",
+    "name": "Copa Cantera",
+    "url": "https://cantera-indoor.web.app/juego",
+    "description": "Juego de fútbol en el navegador con los jugadores reales de Cantera Indoor.",
+    "genre": "Deportes",
+    "gamePlatform": "Navegador web",
+    "applicationCategory": "Game",
+    "operatingSystem": "Cualquiera",
+    "inLanguage": "es-MX",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "MXN" },
+    "publisher": { "@type": "SportsOrganization", "name": "La Cantera Indoor", "url": "https://cantera-indoor.web.app/" }
+  }
+  </script>
+  <meta name="theme-color" content="#0b0d12">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/icono.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="preload" href="/fonts/saira.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/saira-italica.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/fuentes.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
+  <link rel="stylesheet" href="/css/juego-sistema.css">
+  <link rel="stylesheet" href="/css/juego.css">
+</head>
+<body>
+
+<!-- =========================== INICIO =========================== -->
+<section id="p-inicio" class="pantalla activa">
+  <div class="inicio">
+    <img class="logo" src="/icons/logo.svg" alt="La Cantera Indoor" width="96" height="96">
+    <h1 class="titulo">Copa <span>Cantera</span></h1>
+    <p class="sub">Arma tu equipo con los jugadores reales de la cancha. Gana 5 partidos y vence a las Leyendas.</p>
+    <p id="estado-carga" class="estado" role="status">Cargando jugadores…</p>
+    <div class="continuar" id="continuar" hidden>
+      <p><b>Tienes un torneo a medias</b><span id="continuar-detalle"></span></p>
+      <div class="botones fila">
+        <button class="btn fantasma" id="btn-descartar-torneo"><i class="fa-solid fa-trash"></i> Descartar</button>
+        <button class="btn primario" id="btn-continuar-torneo"><i class="fa-solid fa-play"></i> Continuar</button>
+      </div>
+    </div>
+    <button class="btn fantasma" id="btn-reintentar" hidden><i class="fa-solid fa-rotate-right"></i> Reintentar</button>
+    <div class="botones">
+      <button class="btn grande primario" id="btn-jugar" disabled><i class="fa-solid fa-futbol"></i> Jugar</button>
+      <button class="btn gacha" id="btn-gacha-desde-inicio" hidden><i class="fa-solid fa-dice"></i> Juego gacha</button>
+      <button class="btn reto" data-ir="reto"><i class="fa-solid fa-calendar-day"></i> Reto del día</button>
+      <button class="btn" data-ir="top"><i class="fa-solid fa-ranking-star"></i> Mejores 10</button>
+      <button class="btn" data-ir="estadisticas"><i class="fa-solid fa-chart-column"></i> Estadísticas</button>
+      <button class="btn" data-ir="logros" id="btn-logros"><i class="fa-solid fa-medal"></i> <span>Logros</span></button>
+      <button class="btn" data-ir="vestidor"><i class="fa-solid fa-shirt"></i> Vestidor</button>
+      <button class="btn amigo" data-ir="amigo"><i class="fa-solid fa-mobile-screen-button"></i> Contra un amigo</button>
+      <button class="btn" id="btn-dos" hidden><i class="fa-solid fa-keyboard"></i> 2 jugadores</button>
+      <button class="btn" data-ir="ayuda"><i class="fa-solid fa-circle-question"></i> Cómo se juega</button>
+      <a class="btn fantasma" href="/"><i class="fa-solid fa-arrow-left"></i> Volver a la web</a>
+    </div>
+    <button class="icono musica-inicio" id="btn-musica-inicio" aria-label="Música y público"><i class="fa-solid fa-music"></i></button>
+  </div>
+</section>
+
+<!-- =========================== ENTRADA (solo si el juego gacha está conectado) =========================== -->
+<section id="p-entrada" class="pantalla">
+  <div class="inicio">
+    <img class="logo" src="/icons/logo.svg" alt="La Cantera Indoor" width="96" height="96">
+    <h1 class="titulo">Copa <span>Cantera</span></h1>
+    <p class="sub">¿Cómo quieres jugar?</p>
+    <div class="botones">
+      <button class="btn grande primario" data-ir="inicio"><i class="fa-solid fa-trophy"></i> Torneo actual</button>
+      <button class="btn grande gacha" id="btn-entrar-gacha"><i class="fa-solid fa-dice"></i> Juego gacha</button>
+      <p class="nota">Juego gacha: tu propio equipo de 6 que sube de nivel con cada partido. Tu progreso se guarda con una llave de acceso.</p>
+      <a class="btn fantasma" href="/"><i class="fa-solid fa-arrow-left"></i> Volver a la web</a>
+    </div>
+  </div>
+</section>
+
+<!-- =========================== GACHA: LLAVE DE ACCESO =========================== -->
+<section id="p-gacha-llave" class="pantalla">
+  <header class="barra">
+    <button class="icono" data-ir="entrada" aria-label="Volver"><i class="fa-solid fa-arrow-left"></i></button>
+    <div class="barra-titulo">Juego gacha</div>
+  </header>
+  <div class="contenido gacha-centro">
+    <div id="gacha-pregunta" class="botones">
+      <h2 class="gacha-h2">¿Ya tienes llave de acceso?</h2>
+      <p class="sub">La llave son 10 letras y números. Con ella juegas con tu mismo equipo en cualquier teléfono.</p>
+      <button class="btn grande primario" id="btn-gacha-si"><i class="fa-solid fa-key"></i> Sí, tengo llave</button>
+      <button class="btn grande" id="btn-gacha-no"><i class="fa-solid fa-user-plus"></i> No, crear cuenta</button>
+    </div>
+    <form id="form-gacha-llave" class="form-nombre gacha-form" hidden>
+      <h2 class="gacha-h2">Escribe tu llave</h2>
+      <input id="input-gacha-llave" class="gacha-llave-input" maxlength="10" placeholder="KXRTM48217" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" aria-label="Llave de acceso" required>
+      <button class="btn primario" id="btn-gacha-entrar" type="submit"><i class="fa-solid fa-right-to-bracket"></i> Entrar</button>
+    </form>
+    <p id="gacha-llave-estado" class="estado" role="status"></p>
+  </div>
+</section>
+
+<!-- =========================== GACHA: CUENTA NUEVA =========================== -->
+<section id="p-gacha-nueva" class="pantalla">
+  <div class="contenido gacha-centro">
+    <p class="nivel">Tu llave de acceso</p>
+    <p class="gacha-llave" id="gacha-nueva-llave"></p>
+    <p class="sub"><b>Guarda tu llave:</b> la necesitas para jugar en otro teléfono. Si la pierdes, no se puede recuperar tu progreso.</p>
+    <div class="botones">
+      <button class="btn" id="btn-gacha-copiar-nueva"><i class="fa-solid fa-copy"></i> Copiar</button>
+      <button class="btn grande primario" id="btn-gacha-guardada"><i class="fa-solid fa-check"></i> Ya la guardé</button>
+    </div>
+    <p id="gacha-nueva-estado" class="estado" role="status"></p>
+  </div>
+</section>
+
+<!-- =========================== GACHA: EQUIPO INICIAL =========================== -->
+<section id="p-gacha-elegir" class="pantalla">
+  <header class="barra">
+    <div class="barra-titulo">Tu equipo inicial <small id="gacha-contador">0 de 6</small></div>
+  </header>
+  <div class="filtros">
+    <label class="buscar"><i class="fa-solid fa-magnifying-glass"></i><input id="gacha-buscar" type="search" placeholder="Buscar jugador" autocomplete="off"></label>
+  </div>
+  <div id="gacha-lista" class="lista"></div>
+  <footer class="elegidos-barra">
+    <div id="gacha-elegidos" class="elegidos"></div>
+    <p class="nota">Empiezan en categoría C, nivel 1 y 1★. Toca <i class="fa-solid fa-hand"></i> para el portero.</p>
+    <button id="btn-gacha-confirmar" class="btn primario" disabled>Confirmar equipo <i class="fa-solid fa-arrow-right"></i></button>
+  </footer>
+</section>
+
+<!-- =========================== GACHA: MENÚ =========================== -->
+<section id="p-gacha-menu" class="pantalla gacha-home">
+  <!-- Estadio de noche en capas (paralaje con el puntero o la inclinación): público, reflectores que barren, luz y pasto -->
+  <div class="gh-fondo" aria-hidden="true"><i class="gh-publico"></i><i class="gh-reflector izq"></i><i class="gh-reflector der"></i><i class="gh-luz"></i><i class="gh-piso"></i></div>
+  <header class="gh-top">
+    <button class="icono gh-volver" data-ir="entrada" aria-label="Volver"><i class="fa-solid fa-arrow-left"></i></button>
+    <button class="gh-perfil" data-ir="gacha-perfil" aria-label="Perfil">
+      <span class="gh-avatar" id="gacha-avatar"></span>
+      <span class="gh-perfil-datos">
+        <b id="gacha-nombre"></b>
+        <span class="gh-poder"><span class="ccg-ico-lugar" data-icono="energia"></span><b id="gacha-poder">0</b></span>
+        <span class="gh-xp"><span id="gacha-nivel" class="gacha-nivel"></span><i class="gacha-barra" id="gacha-xp"></i></span>
+        <small class="gh-xp-texto" id="gacha-xp-texto"></small>
+      </span>
+    </button>
+    <div class="gh-recursos ccg-barra-recursos">
+      <button class="ccg-pildora cc-energia" id="gacha-energia-caja" title="Energía de juego: historia 1, Copa 3. Toca para comprar con diamantes (máximo 50 por día)"><span class="ccg-ico-lugar" data-icono="rayo"></span><b id="gacha-energia">30/30</b><small id="gacha-energia-reloj"></small><span class="cc-mas" aria-hidden="true"><i class="fa-solid fa-plus"></i></span></button>
+      <span class="ccg-pildora" id="gacha-monedas-caja" title="Monedas"><span class="ccg-ico-lugar" data-icono="monedas"></span><b id="gacha-monedas">0</b></span>
+      <span class="ccg-pildora" id="gacha-diamantes-caja" title="Diamantes" hidden><span class="ccg-ico-lugar" data-icono="diamantes"></span><b id="gacha-diamantes">0</b></span>
+    </div>
+  </header>
+  <nav class="gh-lado" id="gacha-lado" aria-label="Accesos"></nav>
+  <div class="gh-escenario" id="gacha-equipo" aria-label="Tus titulares"></div>
+  <div class="gh-tarjetas">
+    <!-- Recuadro del evento MVP (subasta): solo mientras corre un evento o se ven sus resultados -->
+    <button class="gh-evento-mvp" id="gacha-evento-mvp" data-gacha-seccion="subasta" hidden></button>
+    <button class="gh-tarjeta gh-copa" id="btn-gacha-copa">
+      <span class="gh-tarjeta-arte"><i class="fa-solid fa-trophy"></i></span>
+      <span class="gh-tarjeta-texto"><b>Jugar la Copa</b><small><i class="fa-solid fa-bolt"></i> 3 · premios ×3 · 5 partidos</small></span>
+    </button>
+    <div class="gh-tarjetas-grid" id="gacha-opciones"></div>
+  </div>
+  <nav class="gh-dock" id="gacha-dock" aria-label="Menú"></nav>
+  <p class="gh-nube" id="gacha-nube"></p>
+  <!-- «Hoy te falta»: botón flotante con campana y número de pendientes; se despliega al tocarlo -->
+  <div class="gh-hoy" id="gacha-hoy" hidden>
+    <div class="gh-resumen" id="gacha-resumen" role="dialog" aria-label="Hoy te falta" hidden></div>
+    <button class="gh-hoy-btn" id="gacha-hoy-btn" aria-expanded="false" aria-controls="gacha-resumen" aria-label="Hoy te falta"><i class="fa-solid fa-bell"></i><b class="gh-hoy-num" id="gacha-hoy-num">0</b></button>
+  </div>
+</section>
+
+<!-- =========================== GACHA: PERFIL =========================== -->
+<section id="p-gacha-perfil" class="pantalla">
+  <header class="barra cc-barra">
+    <button class="icono" data-ir="gacha-menu" aria-label="Volver"><i class="fa-solid fa-arrow-left"></i></button>
+    <div class="barra-titulo">Perfil y ajustes</div>
+  </header>
+  <!-- Pantalla dividida (como las secciones): tu futbolista a la izquierda; Avatar, Récords, Cuenta y Ajustes en pestañas -->
+  <div class="contenido gacha-perfil">
+    <div class="cc-dividido cc-perfil-div">
+      <div class="cc-div-izq cc-perfil-izq">
+        <div class="cc-perfil-escenario">
+          <div class="cc-perfil-figura" id="gacha-perfil-figura"></div>
+          <span class="cc-perfil-nivel" id="gacha-perfil-nivel"></span>
+        </div>
+        <label class="cc-perfil-etiqueta" for="input-gacha-nombre">Tu nombre</label>
+        <input id="input-gacha-nombre" class="gacha-input cc-perfil-nombre" maxlength="20" placeholder="Tu nombre o apodo" autocomplete="nickname">
+      </div>
+      <div class="cc-div-lado">
+        <div class="cc-pestanas cc-div-pestanas" role="tablist" id="gacha-perfil-pestanas">
+          <button class="cc-pestana on" role="tab" data-perfil-pestana="avatar" aria-selected="true" title="Avatar" aria-label="Avatar"><i class="fa-solid fa-user-pen"></i></button>
+          <button class="cc-pestana" role="tab" data-perfil-pestana="records" aria-selected="false" title="Récords personales" aria-label="Récords personales"><i class="fa-solid fa-medal"></i></button>
+          <button class="cc-pestana" role="tab" data-perfil-pestana="cuenta" aria-selected="false" title="Cuenta y nube" aria-label="Cuenta y nube"><i class="fa-solid fa-key"></i></button>
+          <button class="cc-pestana" role="tab" data-perfil-pestana="ajustes" aria-selected="false" title="Ajustes" aria-label="Ajustes"><i class="fa-solid fa-gear"></i></button>
+        </div>
+        <div class="cc-div-panel">
+          <section class="cc-perfil-bloque" data-perfil-panel="avatar" aria-labelledby="t-perfil-avatar">
+            <h3 class="titulo-top" id="t-perfil-avatar"><i class="fa-solid fa-user-pen"></i> Tu avatar</h3>
+            <div id="gacha-perfil-avatar"></div>
+          </section>
+          <section class="cc-perfil-bloque" data-perfil-panel="records" aria-labelledby="t-perfil-records" hidden>
+            <h3 class="titulo-top" id="t-perfil-records"><i class="fa-solid fa-medal"></i> Récords personales</h3>
+            <div class="cc-records" id="gacha-perfil-records"></div>
+          </section>
+          <section class="cc-perfil-bloque" data-perfil-panel="cuenta" aria-labelledby="t-perfil-cuenta" hidden>
+            <h3 class="titulo-top" id="t-perfil-cuenta"><i class="fa-solid fa-key"></i> Llave de acceso</h3>
+            <div class="cc-perfil-llave">
+              <p class="gacha-llave chica" id="gacha-perfil-llave"></p>
+              <button class="btn" id="btn-gacha-ver-llave"></button>
+              <button class="btn" id="btn-gacha-copiar-llave"><i class="fa-solid fa-copy"></i> Copiar</button>
+            </div>
+            <p id="gacha-perfil-estado" class="estado" role="status"></p>
+            <h3 class="titulo-top"><i class="fa-solid fa-cloud"></i> Nube</h3>
+            <p class="nota" id="gacha-nube-perfil"></p>
+            <div class="cc-perfil-nube">
+              <button class="btn primario" id="btn-gacha-subir"><i class="fa-solid fa-cloud-arrow-up"></i> Guardar en la nube</button>
+              <button class="btn" id="btn-gacha-bajar" hidden><i class="fa-solid fa-cloud-arrow-down"></i> Usar lo de la nube</button>
+              <small class="nota" id="gacha-subir-nota"></small>
+            </div>
+            <div class="cc-perfil-peligro">
+              <button class="btn fantasma" id="btn-gacha-nueva-llave"><i class="fa-solid fa-rotate"></i> Nueva llave</button>
+              <button class="btn fantasma" id="btn-gacha-salir"><i class="fa-solid fa-right-from-bracket"></i> Salir en este teléfono</button>
+            </div>
+          </section>
+          <!-- Ajustes: los mismos del menú de pausa (juego.js), aquí también fuera del partido -->
+          <section class="cc-perfil-bloque" data-perfil-panel="ajustes" aria-labelledby="t-perfil-ajustes" hidden>
+            <h3 class="titulo-top" id="t-perfil-ajustes"><i class="fa-solid fa-gear"></i> Ajustes</h3>
+            <div class="cc-ajustes">
+              <button class="cc-ajuste" id="btn-ajuste-sonido"><i class="fa-solid fa-volume-high"></i><span></span></button>
+              <button class="cc-ajuste" id="btn-ajuste-voz"><i class="fa-solid fa-microphone"></i><span></span></button>
+              <button class="cc-ajuste" id="btn-ajuste-musica"><i class="fa-solid fa-music"></i><span></span></button>
+              <button class="cc-ajuste" id="btn-ajuste-graficos"><i class="fa-solid fa-display"></i><span></span></button>
+              <button class="cc-ajuste" id="btn-ajuste-camara"><i class="fa-solid fa-video"></i><span></span></button>
+              <button class="cc-ajuste" id="btn-ajuste-vista"><i class="fa-solid fa-cube"></i><span></span></button>
+            </div>
+            <p class="nota">Se guardan en este teléfono y valen en todos los partidos.</p>
+          </section>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =========================== GACHA: FIN DE LA COPA =========================== -->
+<!-- Juego gacha (fases 3 y 4): una sola pantalla para equipo, ficha, sobres, tiendas, misiones, taller, torre, reto y evento -->
+<section id="p-gacha-seccion" class="pantalla">
+  <header class="barra cc-barra">
+    <button class="icono" id="btn-gacha-seccion-volver" aria-label="Volver"><i class="fa-solid fa-arrow-left"></i></button>
+    <div class="barra-titulo" id="gacha-seccion-titulo"></div>
+    <span id="gacha-seccion-cuenta"></span>
+    <div class="ccg-barra-recursos" id="gacha-seccion-recursos"></div>
+  </header>
+  <div class="contenido gacha-seccion">
+    <div id="gacha-seccion-cuerpo"></div>
+  </div>
+</section>
+
+<section id="p-gacha-fin" class="pantalla">
+  <div class="confeti" id="gacha-fin-confeti" aria-hidden="true"></div>
+  <div class="fin">
+    <div class="ccg-festejo" id="gacha-fin-festejo" aria-hidden="true"></div>
+    <div class="trofeo" id="gacha-fin-icono"><i class="fa-solid fa-trophy"></i></div>
+    <div class="ccg-estrellas-resultado" id="gacha-fin-estrellas" role="img" hidden></div>
+    <h2 id="gacha-fin-titulo"></h2>
+    <p id="gacha-fin-detalle" class="sub"></p>
+    <ul class="desglose" id="gacha-fin-premios"></ul>
+    <div class="botones fila">
+      <button class="btn" data-ir="gacha-menu"><i class="fa-solid fa-house"></i> Menú del gacha</button>
+      <button class="btn primario" id="btn-gacha-otra"><i class="fa-solid fa-rotate-right"></i> Jugar otra vez</button>
+      <button class="btn primario" id="btn-gacha-fin-volver" hidden><i class="fa-solid fa-arrow-right"></i> Continuar</button>
+    </div>
+  </div>
+</section>
+
+<!-- =========================== SELECCIÓN =========================== -->
+<section id="p-seleccion" class="pantalla">
+  <header class="barra">
+    <button class="icono" data-ir="inicio" aria-label="Volver"><i class="fa-solid fa-arrow-left"></i></button>
+    <div class="barra-titulo">Elige a tus 6 <small id="contador">0 de 6</small></div>
+  </header>
+  <div class="filtros">
+    <label class="buscar"><i class="fa-solid fa-magnifying-glass"></i><input id="buscar" type="search" placeholder="Buscar jugador" autocomplete="off"></label>
+    <div class="chips" role="group" aria-label="Ordenar">
+      <button class="chip on" data-orden="media">Media</button>
+      <button class="chip" data-orden="veces">Más elegidos</button>
+      <button class="chip" data-orden="goles">Goles</button>
+      <button class="chip" data-orden="copa">Goles en la Copa</button>
+      <button class="chip" data-orden="nombre">Nombre</button>
+    </div>
+  </div>
+  <div id="lista-jugadores" class="lista"></div>
+  <footer class="elegidos-barra">
+    <div id="elegidos" class="elegidos"></div>
+    <p class="nota">Toca <i class="fa-solid fa-hand"></i> para elegir al portero.</p>
+    <button id="btn-empezar" class="btn primario" disabled>Empezar torneo <i class="fa-solid fa-arrow-right"></i></button>
+  </footer>
+</section>
+
+<!-- =========================== LLAVES (animación antes de cada partido) =========================== -->
+<section id="p-llaves" class="pantalla animacion">
+  <div class="llaves-caja">
+    <p class="nivel">Copa Cantera · Eliminación directa</p>
+    <h2 class="llaves-titulo" id="llaves-titulo"></h2>
+    <div class="llaves" id="llaves"></div>
+    <p class="toca">Toca para continuar</p>
+  </div>
+</section>
+
+<!-- =========================== LA GRAN FINAL =========================== -->
+<section id="p-final" class="pantalla animacion">
+  <div class="rayos"></div>
+  <div class="final-caja">
+    <div class="final-copa"><i class="fa-solid fa-trophy"></i></div>
+    <p class="final-sub">Llegaste a</p>
+    <h2 class="final-titulo">La gran final</h2>
+    <p class="final-vs">Tú <span>vs</span> Leyendas</p>
+    <ul class="final-leyendas" id="final-leyendas"></ul>
+    <p class="toca">Toca para continuar</p>
+  </div>
+</section>
+
+<!-- =========================== CAMPEÓN =========================== -->
+<section id="p-campeon" class="pantalla animacion">
+  <div class="rayos oro"></div>
+  <div class="confeti" id="confeti"></div>
+  <div class="final-caja">
+    <div class="final-copa grande"><i class="fa-solid fa-trophy"></i></div>
+    <h2 class="final-titulo">¡Ganaste la final!</h2>
+    <p class="final-sub">Campeón de la Copa Cantera</p>
+    <p class="final-vs" id="campeon-marcador"></p>
+    <p class="toca">Toca para ver tus puntos</p>
+  </div>
+</section>
+
+<!-- =========================== PREVIA =========================== -->
+<section id="p-previa" class="pantalla">
+  <div class="previa">
+    <div class="etapas" id="etapas"></div>
+    <p class="nivel" id="previa-nivel"></p>
+    <h2 class="rival-nombre" id="previa-rival"></h2>
+    <p class="lema" id="previa-lema"></p>
+    <div class="dificultad" id="previa-dificultad"></div>
+    <p class="clima" id="previa-clima"></p>
+    <div class="formacion"><span class="nota">Tu formación</span><div class="chips" id="formaciones" role="group" aria-label="Formación"></div><small class="nota" id="formacion-rival"></small></div>
+    <div class="formacion" id="canchas-gacha" hidden><span class="nota">Cancha</span><div class="chips" id="canchas" role="group" aria-label="Cancha"></div><small class="nota" id="cancha-nota"></small></div>
+    <div class="versus">
+      <div class="plantilla mia"><h3>Tu equipo <b id="media-mia"></b></h3><ol id="plantilla-mia"></ol></div>
+      <div class="plantilla suya"><h3><span id="nombre-suyo"></span> <b id="media-suya"></b></h3><ol id="plantilla-suya"></ol></div>
+    </div>
+    <div class="botones fila">
+      <button class="btn fantasma" id="btn-abandonar-previa"><i class="fa-solid fa-xmark"></i> Salir</button>
+      <button class="btn grande" id="btn-simular-partido" hidden title="La máquina juega el partido por los dos y en 1 segundo sale el ganador"><i class="fa-solid fa-forward-fast"></i> Simular resultado</button>
+      <button class="btn grande primario" id="btn-jugar-partido"><i class="fa-solid fa-play"></i> ¡A jugar!</button>
+    </div>
+  </div>
+</section>
+
+<!-- =========================== PARTIDO =========================== -->
+<section id="p-partido" class="pantalla">
+  <canvas id="cancha"></canvas>
+  <div class="hud">
+    <button class="icono pausa" id="btn-pausa" aria-label="Pausa"><i class="fa-solid fa-pause"></i></button>
+    <div class="marcador">
+      <img class="hud-logo" src="/icons/logo.svg" alt="La Cantera Indoor" width="28" height="28">
+      <span class="eq mio" id="hud-mio">TÚ</span>
+      <b id="hud-goles">0 – 0</b>
+      <span class="eq suyo" id="hud-suyo">RIVAL</span>
+      <span class="hud-refuerzo" id="hud-refuerzo" title="El rival se pone más difícil" hidden></span>
+      <span class="hud-super" aria-label="Barras de súper"><i id="super-mio"></i><i id="super-suyo"></i></span>
+      <span class="hud-energia" id="hud-energia" aria-label="Energía de los equipos" hidden>
+        <i class="fa-solid fa-bolt"></i><b id="energia-mia">3</b><span class="barra-energia" id="energia-barra"></span><small id="energia-suya" title="Energía del rival">3</small>
+      </span>
+    </div>
+    <span class="hud-racha" id="hud-racha" hidden></span>
+    <div class="reloj" id="hud-reloj">2:00</div>
+    <div class="hud-puntos"><span id="hud-puntos">0</span> pts</div>
+    <div class="control-gacha" id="control-gacha" hidden>
+      <button class="btn-gacha-auto" id="btn-auto" aria-pressed="false" title="Simular el partido solo"><i class="fa-solid fa-robot"></i> AUTO</button>
+      <button class="btn-gacha-vel" id="btn-velocidad" title="Velocidad del partido">x1</button>
+    </div>
+    <div class="reloj-tiro" id="reloj-tiro" hidden><i></i></div>
+  </div>
+  <div class="mensaje" id="mensaje"></div>
+  <div class="narrador" id="narrador" role="status" aria-live="polite"></div>
+  <div class="practica-paso" id="practica-paso">
+    <small id="practica-num"></small>
+    <p id="practica-texto"></p>
+    <button class="btn fantasma" id="btn-terminar-practica">Terminar práctica</button>
+  </div>
+  <div class="zona-joystick" id="zona-joystick">
+    <div class="joystick" id="joystick-base"><div class="palanca" id="joystick-palanca"></div></div>
+    <span class="pista">Desliza para moverte</span>
+  </div>
+  <div class="jugadas-gacha" id="jugadas-gacha" hidden>
+    <button class="jugada-gacha" data-jugada="1"><b>1</b><span>Jugada</span></button>
+    <button class="jugada-gacha" data-jugada="2"><b>2</b><span>Jugada</span></button>
+    <button class="jugada-gacha" data-jugada="3"><b>3</b><span>Jugada</span></button>
+  </div>
+  <div class="jugadas-gacha pases-turnos" id="pases-turnos" hidden></div>
+  <div class="botones-juego">
+    <button class="boton-juego b" id="boton-b"><span id="etiqueta-b">Tiro</span></button>
+    <button class="boton-juego a" id="boton-a"><span id="etiqueta-a">Pase</span></button>
+    <button class="boton-juego c" id="boton-c"><span>Correr</span></button>
+    <button class="boton-juego d" id="boton-d" aria-label="Súper"><i class="fa-solid fa-star" id="icono-super"></i><span>Súper</span></button>
+  </div>
+</section>
+
+<!-- =========================== PENALES =========================== -->
+<section id="p-penales" class="pantalla">
+  <canvas id="canvas-penal"></canvas>
+  <div class="penales-hud">
+    <h2>Penales</h2>
+    <div class="tanda"><div id="tanda-mia" class="tiros"></div><b id="tanda-marcador">0 – 0</b><div id="tanda-suya" class="tiros"></div></div>
+    <p class="instruccion" id="penal-instruccion"></p>
+  </div>
+</section>
+
+<!-- =========================== RESULTADO =========================== -->
+<section id="p-resultado" class="pantalla">
+  <div class="tarjeta-resultado">
+    <p class="nivel" id="res-nivel"></p>
+    <h2 id="res-titulo"></h2>
+    <div class="res-marcador" id="res-marcador"></div>
+    <ul class="desglose" id="res-desglose"></ul>
+    <div class="res-total">Partido <b id="res-total"></b></div>
+    <div class="res-acumulado">Torneo <b id="res-acumulado"></b></div>
+    <div class="premios-gacha" id="res-gacha" hidden></div>
+    <div class="resumen-partido" id="res-resumen" hidden></div>
+    <button class="btn grande primario" id="btn-continuar"></button>
+  </div>
+</section>
+
+<!-- =========================== FIN DEL TORNEO =========================== -->
+<section id="p-fin" class="pantalla">
+  <div class="fin">
+    <div class="trofeo" id="fin-icono"><i class="fa-solid fa-trophy"></i></div>
+    <h2 id="fin-titulo"></h2>
+    <p id="fin-detalle" class="sub"></p>
+    <div class="fin-puntos"><b id="fin-puntos">0</b> puntos</div>
+    <form id="form-nombre" class="form-nombre" hidden>
+      <p id="fin-lugar"></p>
+      <input id="input-nombre" maxlength="16" placeholder="Tu nombre o apodo" autocomplete="nickname" required>
+      <button class="btn primario" id="btn-guardar" type="submit"><i class="fa-solid fa-floppy-disk"></i> Guardar</button>
+    </form>
+    <p id="fin-aviso" class="estado" role="status"></p>
+    <button class="btn compartir" id="btn-compartir" hidden><i class="fa-solid fa-share-nodes"></i> Compartir resultado</button>
+    <ol id="fin-top" class="top"></ol>
+    <div class="botones fila">
+      <button class="btn" data-ir="inicio"><i class="fa-solid fa-house"></i> Menú</button>
+      <button class="btn primario" data-ir="seleccion"><i class="fa-solid fa-rotate-right"></i> Jugar otra vez</button>
+    </div>
+  </div>
+</section>
+
+<!-- =========================== TOP 10 =========================== -->
+<section id="p-top" class="pantalla">
+  <header class="barra">
+    <button class="icono" data-ir="inicio" aria-label="Volver"><i class="fa-solid fa-arrow-left"></i></button>
+    <div class="barra-titulo">Mejores 10</div>
+  </header>
+  <div class="contenido">
+    <div class="chips pestanas-top" role="group" aria-label="Ver">
+      <button class="chip on" data-top="puntos"><i class="fa-solid fa-ranking-star"></i> Puntuaciones</button>
+      <button class="chip" data-top="goleadores"><i class="fa-solid fa-futbol"></i> Goleadores de la Copa</button>
+    </div>
+    <p id="top-estado" class="estado" role="status">Cargando…</p>
+    <ol id="top-lista" class="top"></ol>
+  </div>
+</section>
+
+<!-- =========================== RETO DEL DÍA =========================== -->
+<section id="p-reto" class="pantalla">
+  <header class="barra">
+    <button class="icono" data-ir="inicio" aria-label="Volver"><i class="fa-solid fa-arrow-left"></i></button>
+    <div class="barra-titulo">Reto del día</div>
+  </header>
+  <div class="contenido">
+    <p class="nivel" id="reto-dia"></p>
+    <p class="sub">El mismo partido para todos hoy: tu equipo y el rival ya están armados. Un partido de 2 minutos; tus puntos entran a la tabla del día.</p>
+    <div class="dificultad" id="reto-dificultad"></div>
+    <div class="reto-resultado" id="reto-resultado" hidden>
+      <h3 id="reto-res-titulo"></h3>
+      <p id="reto-res-detalle"></p>
+      <div class="resumen-partido" id="reto-resumen" hidden></div>
+      <form id="form-reto" class="form-nombre" hidden>
+        <p id="reto-lugar"></p>
+        <input id="input-reto" maxlength="16" placeholder="Tu nombre o apodo" autocomplete="nickname" required>
+        <button class="btn primario" id="btn-guardar-reto" type="submit"><i class="fa-solid fa-floppy-disk"></i> Guardar</button>
+      </form>
+    </div>
+    <div class="versus">
+      <div class="plantilla mia"><h3>Tu equipo de hoy</h3><ol id="reto-mio"></ol></div>
+      <div class="plantilla suya"><h3>Rival del día</h3><ol id="reto-suyo"></ol></div>
+    </div>
+    <p class="nota" id="reto-mejor"></p>
+    <button class="btn grande primario" id="btn-jugar-reto"><i class="fa-solid fa-play"></i> Jugar el reto</button>
+    <h3 class="titulo-top">Los 10 mejores de hoy</h3>
+    <p id="reto-estado" class="estado" role="status"></p>
+    <ol id="reto-top" class="top"></ol>
+  </div>
+</section>
+
+<!-- =========================== CONTRA UN AMIGO (otro teléfono) =========================== -->
+<section id="p-amigo" class="pantalla">
+  <header class="barra">
+    <button class="icono" data-ir="inicio" aria-label="Volver"><i class="fa-solid fa-arrow-left"></i></button>
+    <div class="barra-titulo">Contra un amigo</div>
+  </header>
+  <div class="contenido amigo">
+    <p class="sub">Juega contra un amigo, cada quien en su teléfono. Los dos teléfonos se conectan directo (en la misma Wi-Fi, con hotspot o con datos), sin pasar por nuestro servidor: solo intercambien un código por WhatsApp o como quieran.</p>
+    <div id="amigo-inicio" class="botones">
+      <button class="btn grande primario" id="btn-crear-partida"><i class="fa-solid fa-tower-broadcast"></i> Crear partida</button>
+      <button class="btn grande" id="btn-unirme"><i class="fa-solid fa-right-to-bracket"></i> Unirme a una partida</button>
+    </div>
+    <div id="amigo-crear" class="amigo-pasos" hidden>
+      <p><b>1.</b> Manda este código a tu amigo:</p>
+      <textarea id="codigo-mio" readonly rows="3" aria-label="Tu código"></textarea>
+      <div class="botones fila">
+        <button class="btn" data-compartir="codigo-mio"><i class="fa-solid fa-share-nodes"></i> Compartir</button>
+        <button class="btn" data-copiar="codigo-mio"><i class="fa-solid fa-copy"></i> Copiar</button>
+      </div>
+      <p><b>2.</b> Pega aquí el código que te regrese:</p>
+      <textarea id="codigo-respuesta" rows="3" placeholder="CC2.…" aria-label="Código de tu amigo"></textarea>
+      <button class="btn primario" id="btn-conectar"><i class="fa-solid fa-link"></i> Conectar</button>
+    </div>
+    <div id="amigo-unirme" class="amigo-pasos" hidden>
+      <p><b>1.</b> Pega el código que te mandó tu amigo:</p>
+      <textarea id="codigo-anfitrion" rows="3" placeholder="CC2.…" aria-label="Código de tu amigo"></textarea>
+      <button class="btn primario" id="btn-generar-respuesta"><i class="fa-solid fa-key"></i> Generar mi código</button>
+      <div id="amigo-respuesta" hidden>
+        <p><b>2.</b> Mándale este código de regreso:</p>
+        <textarea id="codigo-invitado" readonly rows="3" aria-label="Tu código de respuesta"></textarea>
+        <div class="botones fila">
+          <button class="btn" data-compartir="codigo-invitado"><i class="fa-solid fa-share-nodes"></i> Compartir</button>
+          <button class="btn" data-copiar="codigo-invitado"><i class="fa-solid fa-copy"></i> Copiar</button>
+        </div>
+      </div>
+    </div>
+    <p id="amigo-estado" class="estado" role="status"></p>
+    <button class="btn grande primario" id="btn-empezar-amigo" hidden><i class="fa-solid fa-play"></i> Empezar partido</button>
+    <button class="btn fantasma" id="btn-cancelar-amigo" hidden><i class="fa-solid fa-xmark"></i> Cancelar</button>
+  </div>
+</section>
+
+<!-- =========================== ESTADÍSTICAS =========================== -->
+<section id="p-estadisticas" class="pantalla">
+  <header class="barra">
+    <button class="icono" data-ir="inicio" aria-label="Volver"><i class="fa-solid fa-arrow-left"></i></button>
+    <div class="barra-titulo">Estadísticas</div>
+  </header>
+  <div class="contenido">
+    <p class="nota" id="estad-resumen"></p>
+    <h3 class="titulo-top">De la Copa</h3>
+    <div class="chips" role="group" aria-label="De la Copa">
+      <button class="chip on" data-estad="copa"><i class="fa-solid fa-futbol"></i> Goleadores</button>
+      <button class="chip" data-estad="elegidos"><i class="fa-solid fa-users"></i> Más elegidos</button>
+    </div>
+    <h3 class="titulo-top">En tus partidos</h3>
+    <div class="chips" role="group" aria-label="En tus partidos">
+      <button class="chip" data-estad="goles"><i class="fa-solid fa-futbol"></i> Goleadores</button>
+      <button class="chip" data-estad="asistencias"><i class="fa-solid fa-shoe-prints"></i> Asistencias</button>
+      <button class="chip" data-estad="faltistas"><i class="fa-solid fa-square" style="color:#facc15"></i> Faltistas</button>
+      <button class="chip" data-estad="atajadas"><i class="fa-solid fa-hand"></i> Atajadas</button>
+      <button class="chip" data-estad="robos"><i class="fa-solid fa-shield-halved"></i> Robos</button>
+      <button class="chip" data-estad="supers"><i class="fa-solid fa-star"></i> Súper</button>
+      <button class="chip" data-estad="misElegidos"><i class="fa-solid fa-heart"></i> Tus elegidos</button>
+    </div>
+    <p class="nota" id="estad-nota"></p>
+    <ol id="estad-lista" class="top"></ol>
+  </div>
+</section>
+
+<!-- =========================== LOGROS =========================== -->
+<section id="p-logros" class="pantalla">
+  <header class="barra">
+    <button class="icono" data-ir="inicio" aria-label="Volver"><i class="fa-solid fa-arrow-left"></i></button>
+    <div class="barra-titulo">Logros <small id="logros-cuenta"></small></div>
+  </header>
+  <div class="contenido">
+    <ul class="logros" id="lista-logros"></ul>
+  </div>
+</section>
+
+<!-- =========================== VESTIDOR =========================== -->
+<section id="p-vestidor" class="pantalla">
+  <header class="barra">
+    <button class="icono" data-ir="inicio" aria-label="Volver"><i class="fa-solid fa-arrow-left"></i></button>
+    <div class="barra-titulo">Vestidor</div>
+  </header>
+  <div class="contenido">
+    <p class="vestidor-puntos"><b id="vestidor-puntos"></b><span class="nota" id="vestidor-siguiente"></span></p>
+    <p class="nota">Juntas puntos con cada torneo y cada reto. Con más puntos se desbloquean uniformes y balones.</p>
+    <h3 class="titulo-top">Uniformes</h3>
+    <div class="prendas" id="lista-uniformes"></div>
+    <h3 class="titulo-top">Balones</h3>
+    <div class="prendas" id="lista-balones"></div>
+  </div>
+</section>
+
+<!-- =========================== AYUDA =========================== -->
+<section id="p-ayuda" class="pantalla">
+  <header class="barra">
+    <button class="icono" data-ir="inicio" aria-label="Volver"><i class="fa-solid fa-arrow-left"></i></button>
+    <div class="barra-titulo">Cómo se juega</div>
+  </header>
+  <div class="contenido ayuda">
+    <h3>El torneo</h3>
+    <p>Elige 6 jugadores (1 portero y 5 de campo). Juegas 5 partidos de 2 minutos contra rivales cada vez más fuertes y listos; el último es contra las <b>Leyendas</b>: los 6 jugadores con mejores estadísticas de la cancha. Si pierdes, se acaba el torneo. Si empatas hay gol de oro y luego penales.</p>
+    <h3>Controles</h3>
+    <ul>
+      <li><b>Mitad izquierda:</b> desliza el dedo para mover a tu jugador (el del anillo amarillo). Si se sale de la pantalla, una flecha amarilla en la orilla dice dónde está.</li>
+      <li><b>Correr:</b> mantenlo mientras te mueves para ir más rápido. Gasta energía (la barrita bajo tu jugador y el botón); se recupera sola. Cansado corres más lento.</li>
+      <li><b>Pase:</b> toca para pasar al pie del compañero que marca la flecha amarilla (tu compañero se queda quieto esperando). <b>Mantén y suelta</b> para el <b>pase al hueco</b> (flecha azul): el balón va adelante de él y corre a alcanzarlo.</li>
+      <li><b>Centro y cabezazo:</b> si pasas desde la banda, cerca del área, a un compañero en medio del área, el balón va por el aire y remata de cabeza.</li>
+      <li><b>Tiro:</b> mantén para cargar y suelta. Apunta arriba o abajo para tirar a un poste. Al máximo se activa el poder del jugador. Apunta <b>hacia atrás</b> (a la izquierda) al soltar para la <b>vaselina</b>: un globo por encima del portero si salió de su portería.</li>
+      <li><b>Pared (1-2):</b> pasa y, mientras va el balón, vuelve a tocar <b>Pase</b>: tu compañero te la regresa de primera al hueco.</li>
+      <li><b>Sin el balón:</b> <b>Cambiar</b> de jugador y <b>Entrada</b>: pegado al rival, entrada; más lejos, barrida. Por detrás casi siempre es falta. <b>Mantén Entrada</b> y suelta con la barra llena para el <b>poder defensivo</b>.</li>
+      <li><b>Formación:</b> antes de cada partido elige 2-1-2 (equilibrada), 3-1-1 (defensiva), 1-3-1 (rombo) o 1-2-2 (ofensiva).</li>
+      <li><b>Penales:</b> toca donde quieres tirar dentro de la portería, mantén para cargar (la barra sube y baja) y suelta. Para atajar, toca hacia dónde se lanza tu portero.</li>
+      <li><b>Súper:</b> cuando su barra se llena, el botón con estrella brilla; tócalo para el súper del jugador que controlas (ver «Súper poderes»).</li>
+      <li>En computadora: flechas o WASD, J = pase/cambiar (mantén para el hueco), K = tiro/entrada, L o Shift = correr, I o V = súper.</li>
+    </ul>
+    <h3>Faltas y tarjetas</h3>
+    <ul>
+      <li>Una falta cerca del área es <b>tiro libre</b>: 2 rivales hacen barrera y todos esperan a que cobres (Tiro o Pase; se cobra solo a los 8 s). Si fue dentro del área, se cobra en la orilla del área.</li>
+      <li>El árbitro saca <b>amarilla</b>, sobre todo en barridas por detrás. La segunda es <b>roja</b>: ese jugador se va <b>30 segundos</b> a la banca y juegan con uno menos.</li>
+    </ul>
+    <h3>El rival no se rinde</h3>
+    <ul>
+      <li>Si vas ganando por 3 o más goles, cada gol que le metes pone al rival más rápido y preciso (sale un <i class="fa-solid fa-fire"></i> junto a su nombre).</li>
+    </ul>
+    <h3>Más</h3>
+    <ul>
+      <li>Cada gol tiene <b>repetición</b> en cámara lenta; toca la pantalla para saltarla.</li>
+      <li>Un <b>narrador</b> cuenta las jugadas abajo; en la pausa puedes activar su voz.</li>
+      <li>Si cierras el juego a medio torneo, al volver puedes <b>continuarlo</b> (si cerraste a media partida, ese partido se vuelve a jugar).</li>
+      <li>Al terminar puedes <b>compartir</b> tu resultado como imagen. Los goles que metas cuentan para <b>Goleadores de la Copa</b> (se mandan al terminar el torneo).</li>
+      <li>Si cierras el juego a media partida después del primer minuto, al volver <b>cuenta como derrota</b>.</li>
+      <li><b>Reto del día:</b> el mismo partido para todos cada día, con su propia tabla de los 10 mejores.</li>
+      <li><b>Logros:</b> medallas por jugadas y hazañas (vaselina, triplete, remontada, campeón…).</li>
+      <li><b>Vestidor:</b> con los puntos que juntas se desbloquean uniformes y balones.</li>
+      <li><b>Contra un amigo:</b> cada quien en su teléfono. Uno toca <b>Crear partida</b> y le manda su código al otro; el otro toca <b>Unirme</b>, pega el código y le regresa el suyo. Se conectan directo (Wi-Fi, hotspot o datos).</li>
+      <li><b>Clima:</b> cada partido tiene el suyo (sale antes de jugar): con lluvia el balón resbala y rueda más; con nieve se frena y todos van un poco más lento; también hay atardecer.</li>
+      <li><b>Mira y racha:</b> al cargar el tiro, una mira marca a dónde va. Cada 5 pases seguidos sin que la toque el rival ganas puntos y más súper.</li>
+      <li><b>Final de partido:</b> en los últimos 15 segundos el reloj se pone rojo; un tiro a portería en los últimos 10 segundos o en el gol de oro se ve en cámara lenta.</li>
+      <li><b>Resumen:</b> al terminar sale el jugador del partido, las estadísticas de los dos equipos y el mapa de tus tiros. En la pausa eliges la cámara (normal, cerca o lejos).</li>
+      <li><b>Estadísticas:</b> goleadores y más elegidos de la Copa, y de tus partidos (guardado en tu teléfono): goleadores, asistencias, faltistas, atajadas, robos, súper y tus más elegidos.</li>
+      <li><b>Nivel de los jugadores:</b> mientras más gente elige a un jugador, sube de nivel (del 1 al 10) y gana +1 en todas sus estadísticas por nivel. Sale en su carta.</li>
+      <li><b>2 jugadores</b> (en computadora): el Jugador 1 usa WASD + J (pase), K (tiro), L (correr), I (súper); el Jugador 2, las flechas + 1, 2, 3, 4 (o coma, punto, guion y M).</li>
+      <li>En la pausa puedes quitar la <b>música y el público</b> y elegir los <b>gráficos</b>: automáticos (se aligeran solos si el teléfono va lento), altos o ligeros.</li>
+    </ul>
+    <h3>Poderes</h3>
+    <p>Cada jugador tiene su poder (sale en su carta). Carga el tiro hasta el máximo y se activa:</p>
+    <ul id="lista-poderes"></ul>
+    <p>Cada jugador también tiene un <b>poder defensivo</b> (sale en su carta). Sin el balón, <b>mantén Entrada</b> hasta que se llene la barra y suelta. Después tu equipo espera <span id="espera-defensa">15</span> segundos para usar otro (el botón brilla cuando ya se puede). El rival también los usa.</p>
+    <ul id="lista-poderes-defensa"></ul>
+    <h3>Súper poderes</h3>
+    <p>Cada jugador tiene además un <b>súper</b> (sale en su carta). La barra <b>Súper</b> (el botón con estrella y la barrita amarilla junto al marcador) se llena sola en unos <span id="carga-super">70 s</span> y más rápido con pases, robos, tiros, atajadas y cuando te meten gol. Llena, el botón brilla: tócalo y se activa el súper del jugador que controlas. En computadora: I o V. El rival también tiene su barra (la roja) y los usa.</p>
+    <ul id="lista-super"></ul>
+    <h3>Estadísticas</h3>
+    <p>Salen de los registros reales de cada jugador: goles por partido (tiro y velocidad), partidos y torneos (pase, control y defensa), pocas faltas (defensa y control), MVP y campeonatos (velocidad y portería) y la edad (velocidad).</p>
+    <h3>Puntos</h3>
+    <table class="tabla-puntos" id="tabla-puntos"></table>
+    <p class="nota">Al terminar cada partido todo se multiplica por el nivel: ×1 en el primero hasta ×2 contra las Leyendas. Si tu puntuación entra en las 10 mejores, guárdala con tu nombre.</p>
+  </div>
+</section>
+
+<!-- Pausa -->
+<div class="modal" id="modal-pausa" hidden>
+  <div class="caja">
+    <h2>Pausa</h2>
+    <button class="btn primario" id="btn-reanudar"><i class="fa-solid fa-play"></i> Seguir</button>
+    <button class="btn" id="btn-sonido"><i class="fa-solid fa-volume-high"></i> <span>Sonido</span></button>
+    <button class="btn" id="btn-voz"><i class="fa-solid fa-microphone"></i> <span>Voz del narrador</span></button>
+    <button class="btn" id="btn-musica"><i class="fa-solid fa-music"></i> <span>Música y público</span></button>
+    <button class="btn" id="btn-graficos"><i class="fa-solid fa-display"></i> <span>Gráficos</span></button>
+    <button class="btn" id="btn-camara"><i class="fa-solid fa-video"></i> <span>Cámara</span></button>
+    <button class="btn" id="btn-vista"><i class="fa-solid fa-cube"></i> <span>Vista</span></button>
+    <button class="btn fantasma" id="btn-abandonar"><i class="fa-solid fa-flag"></i> <span>Abandonar torneo</span></button>
+  </div>
+</div>
+
+<!-- Práctica (solo se ofrece la primera vez) -->
+<div class="modal" id="modal-practica" hidden>
+  <div class="caja">
+    <h2>¿Primera vez?</h2>
+    <p class="sub">Juega un partido de práctica contra un rival fácil para aprender los controles paso a paso. No cuenta para el torneo ni para los puntos.</p>
+    <button class="btn primario" id="btn-practicar"><i class="fa-solid fa-graduation-cap"></i> Practicar</button>
+    <button class="btn fantasma" id="btn-sin-practica">Ya sé jugar: ir al torneo</button>
+  </div>
+</div>
+
+<!-- Resultado del partido de 2 jugadores -->
+<div class="modal" id="modal-dos" hidden>
+  <div class="caja">
+    <h2 id="dos-titulo"></h2>
+    <p class="sub" id="dos-marcador"></p>
+    <div class="resumen-partido" id="dos-resumen" hidden></div>
+    <button class="btn primario" id="btn-revancha"><i class="fa-solid fa-rotate-right"></i> Revancha</button>
+    <button class="btn fantasma" id="btn-dos-menu"><i class="fa-solid fa-house"></i> Menú</button>
+  </div>
+</div>
+
+<!-- Juego gacha: conflicto con otro teléfono -->
+<div class="modal" id="modal-gacha-conflicto" hidden>
+  <div class="caja">
+    <h2>Hay progreso en otro teléfono</h2>
+    <p class="sub" id="gacha-conflicto-detalle"></p>
+    <p class="nota">Elige con cuál te quedas. El otro se pierde.</p>
+    <button class="btn primario" id="btn-gacha-usar-nube"><i class="fa-solid fa-cloud"></i> Usar el de la nube</button>
+    <button class="btn" id="btn-gacha-usar-local"><i class="fa-solid fa-mobile-screen-button"></i> Quedarme con el de este teléfono</button>
+  </div>
+</div>
+
+<!-- Juego gacha: confirmar -->
+<div class="modal" id="modal-gacha-confirmar" hidden>
+  <div class="caja">
+    <h2 id="gacha-confirmar-titulo"></h2>
+    <p class="sub" id="gacha-confirmar-texto"></p>
+    <button class="btn primario" id="btn-gacha-confirmar-si"></button>
+    <button class="btn fantasma" id="btn-gacha-confirmar-no">Cancelar</button>
+  </div>
+</div>
+
+<!-- Aviso de logros y desbloqueos -->
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<!-- En vertical durante el partido (y en todo el juego gacha en teléfonos) -->
+<div class="girar" id="girar">
+  <i class="fa-solid fa-mobile-screen-button"></i>
+  <p>Gira tu teléfono para jugar</p>
+  <small class="girar-nota">El juego gacha se juega con el teléfono acostado</small>
+</div>
+
+<script type="module" src="/js/juego/juego.js"></script>
+</body>
+</html>

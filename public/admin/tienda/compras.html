@@ -7,14 +7,15 @@
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#000000">
   <link rel="icon" href="/icons/icono.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="preload" href="/fonts/saira.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/saira-italica.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/fuentes.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
   <link rel="stylesheet" href="/css/cantera.css">
   <link rel="stylesheet" href="/css/admin.css">
+  <link rel="stylesheet" href="/css/admin-pantallas.css">
   <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
-  <script>try { var t = localStorage.getItem('tema'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+  <script src="/js/tema.js"></script>
 </head>
 <body>
 <div id="app" v-cloak>
@@ -24,7 +25,8 @@
       <div><h1>Compras</h1><p>Mercancía que se compra a los proveedores. Al registrarla sube el stock y se actualiza el costo de cada producto.</p></div>
       <div class="toolbar" style="margin:0">
         <label class="field" style="flex:0 0 170px">Mes<input type="month" v-model="s.mes" :max="mesActual"></label>
-        <button class="btn primary" style="align-self:flex-end" @click="abrirNueva"><i class="fa-solid fa-plus"></i> Nueva compra</button>
+        <button class="btn" style="align-self:flex-end" @click="abrirPedido"><i class="fa-solid fa-wand-magic-sparkles"></i> Pedido sugerido</button>
+        <button class="btn primary" style="align-self:flex-end" @click="abrirNueva" data-atajo="n" title="Atajo: N"><i class="fa-solid fa-plus"></i> Nueva compra</button>
       </div>
     </div>
 
@@ -64,7 +66,7 @@
 
     <h2 class="sec" style="margin-top:28px">Compras del mes</h2>
     <div class="card tabla-wrap">
-      <div v-if="s.lista === null" class="spinner"></div>
+      <div v-if="s.lista === null" class="esqueleto" role="status" aria-label="Cargando…"></div>
       <div v-else-if="!s.lista.length" class="empty"><i class="fa-solid fa-truck-ramp-box"></i><h3>Sin compras este mes</h3>
         <p v-if="!proveedoresActivos.length">Primero da de alta a tus proveedores en la pestaña Proveedores.</p>
         <p v-else>Registra lo que te surten los proveedores con «Nueva compra».</p></div>
@@ -84,6 +86,54 @@
   </section>
 
 <!-- Nueva compra -->
+<div v-if="s.pedido" class="modal-bg" @click.self="s.pedido = null">
+  <div class="card modal ancho">
+    <h3>Pedido sugerido</h3>
+    <p class="muted" style="margin-top:-6px">Lo que conviene comprar para aguantar los días que pongas, según lo que se vendió el mes pasado y este, más el stock mínimo de cada punto de venta. Palomea lo que vas a pedir y ajusta las piezas.</p>
+    <div class="form">
+      <label class="field">Proveedor
+        <select v-model="s.pedido.proveedorId">
+          <option value="">Todos</option>
+          <option v-for="p in proveedoresActivos" :key="p.id" :value="p.id">{{ p.nombre }}</option>
+        </select>
+      </label>
+      <label class="field">Días que debe alcanzar<input type="number" min="1" max="90" v-model="s.pedido.cobertura" inputmode="numeric"></label>
+      <p v-if="puntos.length > 1" class="faint full" style="margin:0;font-size:13px">Se calcula con el stock de todos los puntos. La compra entra al punto que elijas; después puedes traspasar en Inventario.</p>
+    </div>
+    <div v-if="s.pedido.cargando" class="esqueleto" role="status" aria-label="Cargando…"></div>
+    <div v-else-if="s.pedido.error" class="error">{{ s.pedido.error }}</div>
+    <div v-else-if="!sugerido.length" class="empty"><i class="fa-solid fa-circle-check"></i><h3>No hace falta comprar nada</h3><p>Con lo que hay alcanza para esos días y nada está bajo su mínimo.</p></div>
+    <div v-else class="tabla-wrap">
+      <table class="renglones">
+        <thead><tr><th></th><th>Producto</th><th class="r opc">Stock</th><th class="r opc">Vende al día</th><th>Piezas</th><th class="r opc">Subtotal</th></tr></thead>
+        <tbody>
+          <tr v-for="r in sugerido" :key="r.productoId" :class="{ faint: !r.elegido }">
+            <td><input type="checkbox" :checked="r.elegido" @change="cambiarPedido(r, 'elegido', $event.target.checked)" :aria-label="'Pedir ' + r.nombre"></td>
+            <td>{{ r.nombre }}
+              <div class="faint" style="font-size:12px">
+                <template v-if="r.alcanzaDias != null">alcanza {{ r.alcanzaDias }} {{ r.alcanzaDias === 1 ? 'día' : 'días' }}</template><template v-else>no se ha vendido</template>
+                <template v-if="r.minimo"> · mínimo {{ r.minimo }}</template>
+                <template v-if="r.proveedorId && r.proveedorId !== s.pedido.proveedorId"> · la última vez a {{ nombreProveedor(r.proveedorId) }}</template>
+              </div></td>
+            <td class="r opc">{{ r.stock }}</td>
+            <td class="r opc">{{ (r.porDiaDecimas / 10).toFixed(1) }}</td>
+            <td class="num"><div class="cantidad">
+              <button type="button" class="btn sm" :aria-label="'Una pieza menos de ' + r.nombre" @click="cambiarPedido(r, 'cantidad', String(Math.max(0, (Math.floor(Number(r.cantidadTxt)) || 0) - 1)))">−</button>
+              <input class="input" :value="r.cantidadTxt" @input="cambiarPedido(r, 'cantidad', $event.target.value)" inputmode="numeric" aria-label="Piezas" style="width:64px;text-align:center">
+              <button type="button" class="btn sm" :aria-label="'Una pieza más de ' + r.nombre" @click="cambiarPedido(r, 'cantidad', String((Math.floor(Number(r.cantidadTxt)) || 0) + 1))">+</button>
+            </div></td>
+            <td class="r opc">{{ dinero((Math.floor(Number(r.cantidadTxt)) || 0) * r.costoCent) }}</td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="total-compra"><span>{{ elegidosPedido.length }} {{ elegidosPedido.length === 1 ? 'producto' : 'productos' }} · total</span><b>{{ dinero(totalSugerido) }}</b></div>
+    </div>
+    <div class="acciones">
+      <button type="button" class="btn" @click="s.pedido = null">Cerrar</button>
+      <button type="button" class="btn primary" :disabled="!elegidosPedido.length" @click="crearCompraDePedido"><i class="fa-solid fa-cart-plus"></i> Crear compra con esto</button>
+    </div>
+  </div>
+</div>
 <div v-if="s.nueva" class="modal-bg" @click.self="s.nueva = null">
   <form class="card modal ancho" @submit.prevent="guardarNueva">
     <h3>Nueva compra</h3>
@@ -97,19 +147,22 @@
       <label class="field">Fecha<input type="date" v-model="s.nueva.dia" :max="hoy" required></label>
       <div v-if="!proveedoresActivos.length" class="error full" style="margin:0">No hay proveedores. Dalos de alta en la pestaña Proveedores.</div>
       <label class="field full">Folio de la nota o factura<input v-model="s.nueva.folio" maxlength="60" placeholder="Opcional. Ej. A-1234 o el folio fiscal (UUID)"></label>
+      <div v-if="puntos.length > 1" class="field full">¿A qué punto de venta entra?
+        <div class="chips"><button type="button" v-for="p in puntos" :key="p.id" :class="{ on: puntoNueva.id === p.id }" @click="s.nueva.puntoId = p.id">{{ p.nombre }}</button></div>
+      </div>
 
       <div class="field full">Productos
         <div class="search"><i class="fa-solid fa-magnifying-glass"></i>
           <input class="input" v-model="s.nueva.busqueda" @keydown.enter.prevent="enterBusqueda" placeholder="Buscar o escanear código de barras…" autocomplete="off"></div>
         <div v-if="sugerencias.length" class="sugerencias">
           <button type="button" v-for="p in sugerencias" :key="p.id" @click="agregarProducto(p)">
-            <span>{{ p.nombre }}</span><span class="faint">stock {{ p.stock ?? 0 }} · costo {{ dinero(p.costoCent) }}</span></button>
+            <span>{{ p.nombre }}</span><span class="faint">stock {{ stockEn(p.id) }} · costo {{ dinero(p.costoCent) }}</span></button>
         </div>
         <table v-if="s.nueva.renglones.length" class="renglones">
           <thead><tr><th>Producto</th><th>Piezas</th><th>Costo c/u</th><th class="r opc">Subtotal</th><th></th></tr></thead>
           <tbody>
             <tr v-for="(r, k) in s.nueva.renglones" :key="r.productoId">
-              <td>{{ r.nombre }}<div class="faint" style="font-size:12px">stock {{ r.stock }} → {{ r.stock + (Number(r.cantidad) || 0) }}<template v-if="costoCambia(r)"> · antes {{ dinero(r.costoAntes) }}</template></div></td>
+              <td>{{ r.nombre }}<div class="faint" style="font-size:12px">stock {{ stockEn(r.productoId) }} → {{ stockEn(r.productoId) + (Number(r.cantidad) || 0) }}<template v-if="costoCambia(r)"> · antes {{ dinero(r.costoAntes) }}</template></div></td>
               <td class="num"><input class="input" v-model="r.cantidad" inputmode="numeric" aria-label="Piezas"></td>
               <td class="num"><input class="input" v-model="r.costo" inputmode="decimal" aria-label="Costo por pieza"></td>
               <td class="r opc">{{ dinero(subtotal(r)) }}</td>
@@ -136,7 +189,7 @@
         </div>
         <div v-if="s.nueva.pago === 'caja'" class="field full">¿De qué caja? Se resta en el corte de ese turno.
           <div v-if="!s.abiertos.length" class="error" style="margin:0">No hay ningún turno de caja abierto.</div>
-          <div class="chips"><button type="button" v-for="t in s.abiertos" :key="t.id" :class="{ on: s.nueva.turnoId === t.id }" @click="s.nueva.turnoId = t.id">{{ t.cajeroNombre }} · desde {{ horaDe(t.aperturaLocal) }}</button></div>
+          <div class="chips"><button type="button" v-for="t in s.abiertos" :key="t.id" :class="{ on: s.nueva.turnoId === t.id }" @click="s.nueva.turnoId = t.id">{{ etiquetaTurno(t) }}</button></div>
         </div>
       </template>
       <label class="field full">Nota<input v-model="s.nueva.nota" maxlength="200" placeholder="Opcional"></label>
@@ -144,7 +197,7 @@
     <div v-if="s.nueva.error" class="error">{{ s.nueva.error }}</div>
     <div class="acciones">
       <button type="button" class="btn" @click="s.nueva = null">Cancelar</button>
-      <button class="btn primary" :disabled="s.nueva.enviando">{{ s.nueva.enviando ? 'Guardando…' : 'Registrar compra' }}</button>
+      <button class="btn primary" :disabled="s.nueva.enviando" :aria-busy="s.nueva.enviando">{{ s.nueva.enviando ? 'Guardando…' : 'Registrar compra' }}</button>
     </div>
   </form>
 </div>
@@ -161,13 +214,13 @@
       </div>
       <div v-if="s.abono.pago === 'caja'" class="field full">¿De qué caja? Se resta en el corte de ese turno.
         <div v-if="!s.abiertos.length" class="error" style="margin:0">No hay ningún turno de caja abierto.</div>
-        <div class="chips"><button type="button" v-for="t in s.abiertos" :key="t.id" :class="{ on: s.abono.turnoId === t.id }" @click="s.abono.turnoId = t.id">{{ t.cajeroNombre }} · desde {{ horaDe(t.aperturaLocal) }}</button></div>
+        <div class="chips"><button type="button" v-for="t in s.abiertos" :key="t.id" :class="{ on: s.abono.turnoId === t.id }" @click="s.abono.turnoId = t.id">{{ etiquetaTurno(t) }}</button></div>
       </div>
     </div>
     <div v-if="s.abono.error" class="error">{{ s.abono.error }}</div>
     <div class="acciones">
       <button type="button" class="btn" @click="s.abono = null">Cancelar</button>
-      <button class="btn primary" :disabled="s.abono.enviando">{{ s.abono.enviando ? 'Guardando…' : 'Registrar abono' }}</button>
+      <button class="btn primary" :disabled="s.abono.enviando" :aria-busy="s.abono.enviando">{{ s.abono.enviando ? 'Guardando…' : 'Registrar abono' }}</button>
     </div>
   </form>
 </div>
@@ -176,7 +229,7 @@
 <div v-if="s.detalle && !s.abono && !s.cancelar" class="modal-bg" @click.self="s.detalle = null">
   <div class="card modal ancho">
     <h3>Compra</h3>
-    <p class="muted" style="margin-top:-6px"><b>{{ s.detalle.compra.proveedorNombre }}</b><template v-if="s.detalle.compra.proveedorRfc"> · RFC {{ s.detalle.compra.proveedorRfc }}</template> · {{ fecha(s.detalle.compra.dia) }}<template v-if="s.detalle.compra.folio"> · folio {{ s.detalle.compra.folio }}</template><br>
+    <p class="muted" style="margin-top:-6px"><b>{{ s.detalle.compra.proveedorNombre }}</b><template v-if="s.detalle.compra.proveedorRfc"> · RFC {{ s.detalle.compra.proveedorRfc }}</template> · {{ fecha(s.detalle.compra.dia) }}<template v-if="s.detalle.compra.folio"> · folio {{ s.detalle.compra.folio }}</template><template v-if="s.detalle.compra.puntoNombre"> · entró a {{ s.detalle.compra.puntoNombre }}</template><br>
       {{ s.detalle.compra.credito ? 'A crédito, vence ' + fecha(s.detalle.compra.vence) : 'De contado' }} · registró {{ s.detalle.compra.registradoNombre }}
       <template v-if="s.detalle.compra.nota"><br>“{{ s.detalle.compra.nota }}”</template>
       <template v-if="s.detalle.compra.estado === 'cancelada'"><br><b>Cancelada</b>{{ s.detalle.compra.motivoCancelacion ? ': ' + s.detalle.compra.motivoCancelacion : '' }}</template></p>
@@ -188,7 +241,7 @@
       </tbody>
     </table>
     <h2 class="sec" style="margin-top:20px">Pagos</h2>
-    <div v-if="s.detalle.pagos === null" class="spinner"></div>
+    <div v-if="s.detalle.pagos === null" class="esqueleto" role="status" aria-label="Cargando…"></div>
     <p v-else-if="!s.detalle.pagos.length" class="faint" style="margin:0">Aún no hay pagos.</p>
     <table v-else class="tabla">
       <tbody>
@@ -218,7 +271,7 @@
     <div v-if="s.cancelar.error" class="error">{{ s.cancelar.error }}</div>
     <div class="acciones">
       <button type="button" class="btn" @click="s.cancelar = null">Volver</button>
-      <button class="btn primary" :disabled="s.cancelar.enviando">{{ s.cancelar.enviando ? 'Cancelando…' : (s.cancelar.tipo === 'compra' ? 'Cancelar compra' : 'Cancelar pago') }}</button>
+      <button class="btn primary" :disabled="s.cancelar.enviando" :aria-busy="s.cancelar.enviando">{{ s.cancelar.enviando ? 'Cancelando…' : (s.cancelar.tipo === 'compra' ? 'Cancelar compra' : 'Cancelar pago') }}</button>
     </div>
   </form>
 </div>

@@ -1,4 +1,8 @@
 // Escuela (admin/escuela): alumnos de la escuelita y pagos de la inscripción mensual. Solo admin.
+import { validarAlumno, validarPago, validarCuota } from './validar.js';
+import { confirmar } from '../comun/dialogo.js';
+import { ultimoMetodo, guardarMetodo } from '../comun/gestos.js';
+import { enlaceWhatsApp } from '../../public-index/contacto.js';
 import { crearPagina } from '../comun/marco.js';
 import { normalizarNombre } from '../comun/liga.js';
 import { dinero, parseCentavos, centavosATexto, isoDia } from '../tienda/resumen.js';
@@ -18,7 +22,7 @@ crearPagina({
         const hoy = new Date(), anio = hoy.getFullYear();
         const meses12 = ventana(hoy);
         const s = reactive({
-            cargando: true, alumnos: [], config: { cuotaCent: 0, diaLimite: 10 }, mes: mesDe(hoy), pagosVentana: {}, pagosFuera: null,
+            cargando: true, errorCarga: '', alumnos: [], config: { cuotaCent: 0, diaLimite: 10 }, mes: mesDe(hoy), pagosVentana: {}, pagosFuera: null,
             filtro: 'faltan', busqueda: '', detalle: null, alumno: null, pago: null, cuota: null, recibo: null,
         });
         let quitarFuera = null, activa = false;
@@ -26,7 +30,7 @@ crearPagina({
         alEntrar(() => {
             activa = true;
             return [
-                escucharAlumnos((l) => { s.alumnos = l; s.cargando = false; }, (e) => { s.cargando = false; avisar('No se pudo cargar la escuelita: ' + msj(e), true); }),
+                escucharAlumnos((l) => { s.alumnos = l; s.cargando = false; }, (e) => { s.cargando = false; s.errorCarga = msj(e); }),
                 escucharConfig((c) => (s.config = c), () => {}),
                 escucharPagos(meses12[0], meses12.at(-1), (p) => (s.pagosVentana = p), (e) => avisar(msj(e), true)),
                 () => { activa = false; quitarFuera?.(); },
@@ -68,28 +72,33 @@ crearPagina({
         });
         async function guardarAlumnoDlg() {
             const d = s.alumno, n = Number(d.anio);
-            d.error = !d.nombre.trim() ? 'Escribe el nombre.' : !Number.isInteger(n) || n < anio - 25 || n > anio ? 'Escribe un año de nacimiento válido (por ejemplo 2016).' : '';
-            if (d.error) return;
+            const mal = validarAlumno(d.nombre, n, anio);
+            d.error = mal?.error || ''; d.campo = mal?.campo || '';
+            if (mal) return;
             d.enviando = true;
             try {
                 await guardarAlumno({ id: d.id, nombre: d.nombre, anioNacimiento: n, mesAlta: d.mesAlta, tutor: d.tutor, telefono: d.telefono, activo: d.activo });
                 avisar(d.id ? 'Cambios guardados' : `${d.nombre.trim()} inscrito`); s.alumno = null;
-            } catch (e) { d.error = msj(e); d.enviando = false; }
+            } catch (e) { d.error = msj(e); d.campo = ''; d.enviando = false; }
         }
 
         // ----- Pagos -----
-        const abrirPago = (a, mes) => (s.pago = { a, mes, monto: s.config.cuotaCent ? centavosATexto(s.config.cuotaCent) : '', metodo: 'efectivo', nota: '', error: '', enviando: false });
+        /** Enlace de WhatsApp al tutor (mismo número que «Llamar»); vacío si no hay teléfono válido. */
+        const whatsTutor = (a) => enlaceWhatsApp(a.telefono || '', `Hola${a.tutor ? ' ' + a.tutor.split(' ')[0] : ''}, le escribimos de la escuelita de La Cantera sobre ${a.nombre}.`);
+        const abrirPago = (a, mes) => (s.pago = { a, mes, monto: s.config.cuotaCent ? centavosATexto(s.config.cuotaCent) : '', metodo: ultimoMetodo(), nota: '', error: '', enviando: false });
         async function guardarPago() {
             const d = s.pago, montoCent = parseCentavos(d.monto);
-            if (!montoCent) { d.error = 'Escribe el monto pagado.'; return; }
+            const mal = validarPago(montoCent);
+            if (mal) { d.error = mal.error; d.campo = mal.campo; return; }
             d.enviando = true;
             try {
                 await registrarPago(d.mes, d.a.id, { montoCent, metodo: d.metodo, fecha: isoDia(new Date()), nota: d.nota.trim(), registradoPor: usuario().nombre });
+                guardarMetodo(d.metodo);
                 avisar(`Pago de ${d.a.nombre} registrado (${nombreMes(d.mes)})`); s.pago = null;
-            } catch (e) { d.error = msj(e); d.enviando = false; }
+            } catch (e) { d.error = msj(e); d.campo = ''; d.enviando = false; }
         }
         async function quitar(sit) {
-            if (!confirm(`¿Quitar el pago de ${sit.alumno.nombre} de ${nombreMes(s.mes)}? Queda en la bitácora.`)) return;
+            if (!await confirmar('Queda en la bitácora.', { titulo: `¿Quitar el pago de ${sit.alumno.nombre} de ${nombreMes(s.mes)}?`, boton: 'Quitar', peligro: true })) return;
             try { await quitarPago(s.mes, sit.alumno, sit.pago, usuario()); avisar(`Se quitó el pago de ${sit.alumno.nombre} (${nombreMes(s.mes)})`); }
             catch (e) { avisar(msj(e), true); }
         }
@@ -115,16 +124,19 @@ crearPagina({
         const abrirCuota = () => (s.cuota = { monto: centavosATexto(s.config.cuotaCent), dia: String(s.config.diaLimite), error: '', enviando: false });
         async function guardarCuota() {
             const d = s.cuota, c = parseCentavos(d.monto), dia = Number(d.dia);
-            d.error = c == null ? 'Escribe la cuota mensual.' : !Number.isInteger(dia) || dia < 1 || dia > 28 ? 'El día límite debe ser del 1 al 28.' : '';
-            if (d.error) return;
+            const mal = validarCuota(c, dia);
+            d.error = mal?.error || ''; d.campo = mal?.campo || '';
+            if (mal) return;
             d.enviando = true;
             try { await guardarConfig(c, dia); avisar('Cuota guardada'); s.cuota = null; }
-            catch (e) { d.error = msj(e); d.enviando = false; }
+            catch (e) { d.error = msj(e); d.campo = ''; d.enviando = false; }
         }
 
-        return {
+        // Reintentar tras un error de carga: recarga la página (vuelve a abrir las escuchas)
+        const recargar = () => location.reload();
+        return { recargar,
             s, FILTROS, METODOS, anio, conteos, recaudado, mesVencido, lista, detalle, inscritos, faltan, moverMes, nombreMes,
-            abrirAlumno, guardarAlumnoDlg, abrirPago, guardarPago, quitar, verRecibo, compartirRecibo, compartirPendientes,
+            whatsTutor, abrirAlumno, guardarAlumnoDlg, abrirPago, guardarPago, quitar, verRecibo, compartirRecibo, compartirPendientes,
             abrirCuota, guardarCuota, dinero, mesActual: mesDe(hoy), imprimirRecibo: () => window.print(),
         };
     },

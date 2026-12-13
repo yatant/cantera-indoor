@@ -81,9 +81,13 @@ internal fun JugadorSheet(
                     Column(Modifier.weight(1f)) {
                         Text("Vino al partido", style = MaterialTheme.typography.titleSmall)
                         Text(
-                            if (jugador.asistencia) "Aparece en la TV y en el resultado" else "No aparece en la TV ni en el resultado",
+                            when {
+                                jugador.asistencia -> "Aparece en la TV y en el resultado"
+                                jugador.suspension != null -> "${jugador.suspension}. No puede jugar este partido."
+                                else -> "No aparece en la TV ni en el resultado"
+                            },
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (!jugador.asistencia && jugador.suspendido) Red500 else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     Switch(checked = jugador.asistencia, onCheckedChange = { onAsistencia() })

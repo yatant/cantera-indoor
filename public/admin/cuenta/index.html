@@ -7,14 +7,15 @@
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#000000">
   <link rel="icon" href="/icons/icono.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="preload" href="/fonts/saira.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/saira-italica.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/fuentes.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
   <link rel="stylesheet" href="/css/cantera.css">
   <link rel="stylesheet" href="/css/admin.css">
+  <link rel="stylesheet" href="/css/admin-pantallas.css">
   <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
-  <script>try { var t = localStorage.getItem('tema'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+  <script src="/js/tema.js"></script>
 </head>
 <body>
 <div id="app" v-cloak>
@@ -24,11 +25,12 @@
     <div class="card panel">
       <h2 class="sec">Mi perfil</h2>
       <div style="display:flex;gap:16px;align-items:center">
-        <div class="avatar">{{ inicial(ses.usuario.nombre) }}</div>
+        <avatar-ini :nombre="ses.usuario.nombre || ses.usuario.email" tam="grande"></avatar-ini>
         <div style="flex:1;min-width:0">
+          <div class="saludo">{{ saludo }}</div>
           <div style="font-size:20px;font-weight:800">{{ ses.usuario.nombre }}</div>
           <div class="muted truncate">{{ ses.usuario.email }}</div>
-          <span class="chip" style="margin-top:6px">{{ ROLES[ses.usuario.rol]?.label }}</span>
+          <chip-rol :rol="ses.usuario.rol" style="margin-top:6px"></chip-rol>
         </div>
         <button class="btn sm" @click="editarNombre"><i class="fa-solid fa-pen"></i> Nombre</button>
       </div>
@@ -42,13 +44,38 @@
         <button class="btn" @click="salir"><i class="fa-solid fa-right-from-bracket"></i> Cerrar sesión</button>
       </div>
     </div>
+    <div v-if="esAdmin" class="card panel" style="margin-top:16px">
+      <h2 class="sec">PIN de cortesías</h2>
+      <p class="muted" style="margin-top:0">Con tu PIN autorizas en la caja que un producto salga sin cobrarse (por ejemplo, lo que tomas tú). Baja del inventario, no le descuadra el corte al cajero y queda en la bitácora con tu nombre. No se lo des a nadie.</p>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <span class="chip" :class="{ on: miPin }">{{ miPin ? 'Tienes PIN' : 'Sin PIN' }}</span>
+        <button class="btn primary" @click="abrirPin"><i class="fa-solid fa-lock"></i> {{ miPin ? 'Cambiar PIN' : 'Crear PIN' }}</button>
+        <button v-if="miPin" class="btn peligro-suave" @click="quitar(miPin)"><i class="fa-solid fa-trash"></i> Quitar</button>
+      </div>
+      <template v-if="otrosPines.length">
+        <p class="faint" style="font-size:13px;margin:14px 0 6px">Otros administradores con PIN (si alguien olvida el suyo, quítalo y que cree otro):</p>
+        <div v-for="p in otrosPines" :key="p.id" style="display:flex;justify-content:space-between;align-items:center;padding:4px 0">
+          <span>{{ p.nombre }}</span><button class="btn sm peligro-suave" @click="quitar(p)"><i class="fa-solid fa-trash"></i> Quitar</button>
+        </div>
+      </template>
+    </div>
+    <div v-if="esAdmin" class="card panel" style="margin-top:16px">
+      <h2 class="sec">WhatsApp del negocio</h2>
+      <p class="muted" style="margin-top:0">Sale en el botón verde de la web pública, en el pie de página y en «Renta tu cancha». Déjalo vacío para quitarlo.</p>
+      <form style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap" @submit.prevent="guardarContacto">
+        <label class="field" style="flex:1 1 220px">Número a 10 dígitos<input v-model="s.contacto.texto" type="tel" inputmode="tel" maxlength="20" placeholder="627 123 4567" autocomplete="off" :disabled="s.contacto.cargando"></label>
+        <button class="btn primary" :disabled="s.contacto.cargando || s.contacto.enviando"><i class="fa-solid fa-phone"></i> {{ s.contacto.enviando ? 'Guardando…' : 'Guardar' }}</button>
+      </form>
+      <div v-if="s.contacto.error" class="error">{{ s.contacto.error }}</div>
+      <p class="faint" style="font-size:13px;margin:10px 0 0">{{ s.contacto.whatsapp ? 'Ahora la web muestra ' + telefonoBonito(s.contacto.whatsapp) + '.' : 'Ahora la web no muestra WhatsApp.' }}</p>
+    </div>
   </section>
   <div v-if="s.nombre" class="modal-bg" @click.self="s.nombre = null">
     <form class="card modal" @submit.prevent="guardarNombre">
       <h3>Tu nombre</h3>
       <label class="field">Nombre<input v-model="s.nombre.valor" maxlength="60" v-foco></label>
       <div v-if="s.nombre.error" class="error">{{ s.nombre.error }}</div>
-      <div class="acciones"><button type="button" class="btn" @click="s.nombre = null">Cancelar</button><button class="btn primary" :disabled="s.nombre.enviando">Guardar</button></div>
+      <div class="acciones"><button type="button" class="btn" @click="s.nombre = null">Cancelar</button><button class="btn primary" :disabled="s.nombre.enviando" :aria-busy="s.nombre.enviando">Guardar</button></div>
     </form>
   </div>
   <div v-if="s.password" class="modal-bg" @click.self="s.password = null">
@@ -60,7 +87,19 @@
         <label class="field">Repite la contraseña nueva<input v-model="s.password.confirmacion" type="password" autocomplete="new-password"></label>
       </div>
       <div v-if="s.password.error" class="error">{{ s.password.error }}</div>
-      <div class="acciones"><button type="button" class="btn" @click="s.password = null">Cancelar</button><button class="btn primary" :disabled="s.password.enviando">{{ s.password.enviando ? 'Guardando…' : 'Cambiar' }}</button></div>
+      <div class="acciones"><button type="button" class="btn" @click="s.password = null">Cancelar</button><button class="btn primary" :disabled="s.password.enviando" :aria-busy="s.password.enviando">{{ s.password.enviando ? 'Guardando…' : 'Cambiar' }}</button></div>
+    </form>
+  </div>
+  <div v-if="s.pin" class="modal-bg" @click.self="s.pin = null">
+    <form class="card modal" @submit.prevent="guardarMiPin">
+      <h3>{{ miPin ? 'Cambiar PIN de cortesías' : 'Crear PIN de cortesías' }}</h3>
+      <p class="muted" style="margin-top:-6px">De 4 a 6 números. Evita 1234, 0000 o tu fecha de nacimiento.</p>
+      <div style="display:grid;gap:14px">
+        <label class="field">PIN nuevo<input v-model="s.pin.pin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" pattern="[0-9]*" v-foco></label>
+        <label class="field">Repite el PIN<input v-model="s.pin.confirmacion" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" pattern="[0-9]*"></label>
+      </div>
+      <div v-if="s.pin.error" class="error">{{ s.pin.error }}</div>
+      <div class="acciones"><button type="button" class="btn" @click="s.pin = null">Cancelar</button><button class="btn primary" :disabled="s.pin.enviando" :aria-busy="s.pin.enviando">{{ s.pin.enviando ? 'Guardando…' : 'Guardar' }}</button></div>
     </form>
   </div>
 </pos-marco>

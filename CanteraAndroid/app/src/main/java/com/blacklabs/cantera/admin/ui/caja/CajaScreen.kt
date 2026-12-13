@@ -1,6 +1,23 @@
 package com.blacklabs.cantera.admin.ui.caja
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import com.blacklabs.cantera.admin.data.estadoCobro
+import com.blacklabs.cantera.admin.data.EstadoCobro
+import com.blacklabs.cantera.admin.ui.theme.Emerald500
+import androidx.compose.material3.CardDefaults
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.combinedClickable
+import kotlinx.coroutines.launch
+import com.blacklabs.cantera.admin.ui.components.avisarConDeshacer
+import com.blacklabs.cantera.admin.ui.components.Vibracion
+import com.blacklabs.cantera.admin.ui.components.rememberVibrar
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -26,8 +43,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Remove
@@ -103,9 +120,30 @@ fun CajaContenido(
     var verCarrito by remember { mutableStateOf(false) }
     var corte by remember { mutableStateOf(false) }
     var salida by remember { mutableStateOf(false) }
+    var cortesia by remember { mutableStateOf(false) }
+    var impresora by remember { mutableStateOf(false) }
+    val control = rememberControlImpresora(snackbar)
     val buscador = remember { FocusRequester() }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var cantidadDe by remember { mutableStateOf<Producto?>(null) }
+    val vibrar = rememberVibrar()
+    // Quitar un producto o vaciar el ticket se puede deshacer (igual que el panel)
+    val cambiarCantidad: (String, Long) -> Unit = { id, n ->
+        val i = state.carrito.indexOfFirst { it.producto.id == id }
+        val linea = state.carrito.getOrNull(i)
+        vm.cambiarCantidad(id, n)
+        if (n <= 0 && linea != null) scope.launch {
+            snackbar.avisarConDeshacer("${linea.producto.nombre} quitado del ticket") { vm.restaurarLinea(linea, i) }
+        }
+    }
+    val vaciar: () -> Unit = {
+        val antes = state.carrito
+        vm.vaciar()
+        scope.launch { snackbar.avisarConDeshacer("Ticket vacío") { vm.restaurarCarrito(antes) } }
+    }
 
     LaunchedEffect(Unit) { vm.mensajes.collect { snackbar.showSnackbar(it) } }
+    LaunchedEffect(Unit) { vm.imprimir.collect { control.alCobrar(it) } }
 
     BoxWithConstraints(modifier.fillMaxSize()) {
         val ancho = widthClassOf(maxWidth) != WidthClass.Compact
@@ -118,24 +156,27 @@ fun CajaContenido(
                 categoria = categoria,
                 onCategoria = { categoria = it },
                 onEnter = { if (vm.enter(texto, categoria)) texto = "" },
-                onAgregar = vm::agregar,
+                onAgregar = { vibrar(Vibracion.TOQUE); vm.agregar(it) },
+                onCantidad = { vibrar(Vibracion.TOQUE); cantidadDe = it },
                 onCorte = { corte = true },
                 onSalida = { salida = true },
+                onImpresora = { impresora = true },
                 buscador = buscador,
                 modifier = mod,
             )
         }
         when {
             state.cargando || state.cargandoTurno -> LoadingBox(message = "Cargando caja…")
-            state.turno == null -> AbrirTurnoPanel(state.abriendoTurno, onAbrir = vm::abrirTurno)
+            state.turno == null -> AbrirTurnoPanel(state.abriendoTurno, state.puntos, onAbrir = vm::abrirTurno)
             ancho -> Row(Modifier.fillMaxSize()) {
                 catalogo(Modifier.weight(1f).fillMaxHeight())
                 VerticalDivider()
                 PanelCarrito(
                     state = state,
-                    onCantidad = vm::cambiarCantidad,
-                    onVaciar = vm::vaciar,
+                    onCantidad = cambiarCantidad,
+                    onVaciar = vaciar,
                     onCobrar = { cobrar = true },
+                    onCortesia = { vm.limpiarErrorCortesia(); cortesia = true },
                     modifier = Modifier.width(panelAncho).fillMaxHeight(),
                 )
             }
@@ -151,13 +192,22 @@ fun CajaContenido(
         if (!state.cargando && !cobrar) runCatching { buscador.requestFocus() }
     }
 
+    cantidadDe?.let { p ->
+        CantidadDialog(
+            p, actual = state.carrito.firstOrNull { it.producto.id == p.id }?.cantidad ?: 1L,
+            onListo = { n -> cantidadDe = null; if (n <= 0) cambiarCantidad(p.id, 0) else vm.ponerCantidad(p, n) },
+            onCancelar = { cantidadDe = null },
+        )
+    }
+
     if (verCarrito) {
         ModalBottomSheet(onDismissRequest = { verCarrito = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
             PanelCarrito(
                 state = state,
-                onCantidad = vm::cambiarCantidad,
-                onVaciar = { vm.vaciar(); verCarrito = false },
+                onCantidad = cambiarCantidad,
+                onVaciar = { vaciar(); verCarrito = false },
                 onCobrar = { verCarrito = false; cobrar = true },
+                onCortesia = { verCarrito = false; vm.limpiarErrorCortesia(); cortesia = true },
                 modifier = Modifier.fillMaxWidth().height(520.dp).navigationBarsPadding(),
             )
         }
@@ -180,6 +230,21 @@ fun CajaContenido(
         )
     }
 
+    if (cortesia && state.carrito.isNotEmpty()) {
+        CortesiaDialog(
+            unidades = state.unidades,
+            valorCent = state.totalCent,
+            costoCent = state.costoCarritoCent,
+            autorizadores = state.autorizadores,
+            enviando = state.dandoCortesia,
+            error = state.errorCortesia,
+            onRegistrar = { admin, pin, motivo -> vm.darCortesia(admin, pin, motivo) { cortesia = false } },
+            onDismiss = { cortesia = false },
+        )
+    }
+
+    if (impresora) ImpresoraDialog(control, state.ultimoTicket, onDismiss = { impresora = false })
+
     if (cobrar && state.carrito.isNotEmpty()) {
         CobrarDialog(
             totalCent = state.totalCent,
@@ -199,8 +264,10 @@ private fun Catalogo(
     onCategoria: (String?) -> Unit,
     onEnter: () -> Unit,
     onAgregar: (Producto) -> Unit,
+    onCantidad: (Producto) -> Unit = {},
     onCorte: () -> Unit,
     onSalida: () -> Unit,
+    onImpresora: () -> Unit,
     buscador: FocusRequester,
     modifier: Modifier = Modifier,
 ) {
@@ -209,7 +276,8 @@ private fun Catalogo(
         state.turno?.let { t ->
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "TURNO DESDE ${t.horaApertura}" +
+                    (if (state.variosPuntos) "${state.nombrePunto.uppercase()} · " else "") +
+                        "TURNO DESDE ${t.horaApertura}" +
                         (if (state.turnoTickets > 0) " · ${state.turnoTickets} VENTAS · ${dinero(state.turnoCent)}" else "") +
                         (if (state.salidasCent > 0) " · SALIDAS ${dinero(state.salidasCent)}" else ""),
                     style = MaterialTheme.typography.labelSmall,
@@ -217,23 +285,12 @@ private fun Catalogo(
                     maxLines = 2,
                     modifier = Modifier.weight(1f),
                 )
+                TextButton(onClick = onImpresora) { Text("Impresora") }
                 TextButton(onClick = onSalida) { Text("Salida") }
                 TextButton(onClick = onCorte) { Text("Corte") }
             }
         }
-        if (state.sinConexion) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (state.sinConexion) {
-                    Icon(Icons.Default.CloudOff, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error)
-                    Text(
-                        "SIN CONEXIÓN · LAS VENTAS SE SUBEN SOLAS",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(start = 6.dp).weight(1f),
-                    )
-                }
-            }
-        }
+        // Sin internet lo avisa la franja «Sin conexión» de toda la app (AvisoSinConexion), igual que el panel web
         OutlinedTextField(
             value = texto,
             onValueChange = onTexto,
@@ -271,7 +328,7 @@ private fun Catalogo(
                 } else {
                     item { ChipFiltro(selected = categoria == null, onClick = { onCategoria(null) }, label = { Text("Todos") }) }
                 }
-                items(state.categorias) { c ->
+                items(state.categorias, key = { it }) { c ->
                     ChipFiltro(selected = categoria == c, onClick = { onCategoria(if (categoria == c) null else c) }, label = { Text(c) })
                 }
             }
@@ -290,15 +347,17 @@ private fun Catalogo(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
-                items(lista, key = { it.id }) { p -> ProductoCard(p, onClick = { onAgregar(p) }) }
+                items(lista, key = { it.id }) { p -> Box(Modifier.animateItem()) { ProductoCard(p, onClick = { onAgregar(p) }, onLargo = { onCantidad(p) }) } }
             }
         }
     }
 }
 
 @Composable
-private fun ProductoCard(p: Producto, onClick: () -> Unit) {
-    ElevatedCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private fun ProductoCard(p: Producto, onClick: () -> Unit, onLargo: () -> Unit = {}) {
+    // Mantener presionado pide la cantidad (en el panel: mantener presionado o clic derecho)
+    ElevatedCard(modifier = Modifier.fillMaxWidth().clip(CardDefaults.elevatedShape).combinedClickable(onClick = onClick, onLongClick = onLargo, onLongClickLabel = "Escribir cantidad")) {
         Column(Modifier.padding(14.dp).height(92.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Row {
                 Text(p.nombre, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
@@ -326,12 +385,19 @@ private fun PanelCarrito(
     onCantidad: (String, Long) -> Unit,
     onVaciar: () -> Unit,
     onCobrar: () -> Unit,
+    onCortesia: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("TICKET", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
             if (state.carrito.isNotEmpty()) {
+                // Sale sin cobrarse con el PIN de un admin
+                TextButton(onClick = onCortesia, enabled = !state.cobrando && !state.dandoCortesia) {
+                    Icon(Icons.Default.CardGiftcard, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Cortesía")
+                }
                 TextButton(onClick = onVaciar) {
                     Icon(Icons.Outlined.DeleteSweep, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
@@ -343,17 +409,17 @@ private fun PanelCarrito(
             EmptyState(Icons.Default.ShoppingCart, "Ticket vacío", Modifier.weight(1f), subtitle = "Toca un producto o escanea su código.")
         } else {
             LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(vertical = 4.dp)) {
-                items(state.carrito, key = { it.producto.id }) { l ->
+                items(state.carrito, key = { it.producto.id }) { l -> Box(Modifier.animateItem()) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(l.producto.nombre, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text("${dinero(l.producto.precioCent)} c/u", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        FilledTonalIconButton(onClick = { onCantidad(l.producto.id, l.cantidad - 1) }, modifier = Modifier.size(36.dp)) {
+                        FilledTonalIconButton(onClick = { onCantidad(l.producto.id, l.cantidad - 1) }, modifier = Modifier.size(48.dp)) {
                             Icon(Icons.Default.Remove, "Quitar uno")
                         }
                         Text("${l.cantidad}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.width(36.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                        FilledTonalIconButton(onClick = { onCantidad(l.producto.id, l.cantidad + 1) }, modifier = Modifier.size(36.dp)) {
+                        FilledTonalIconButton(onClick = { onCantidad(l.producto.id, l.cantidad + 1) }, modifier = Modifier.size(48.dp)) {
                             Icon(Icons.Default.Add, "Agregar uno")
                         }
                         Text(
@@ -363,7 +429,7 @@ private fun PanelCarrito(
                             modifier = Modifier.width(88.dp),
                         )
                     }
-                }
+                } }
             }
         }
         HorizontalDivider()
@@ -383,13 +449,18 @@ private fun PanelCarrito(
 private fun BarraCarrito(state: CajaUiState, onVer: () -> Unit, onCobrar: () -> Unit) {
     Surface(tonalElevation = 3.dp, shadowElevation = 6.dp) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = onVer, enabled = state.carrito.isNotEmpty()) {
+            OutlinedButton(onClick = onVer, enabled = state.carrito.isNotEmpty(), modifier = Modifier.height(AltoBotonGrande)) {
                 Icon(Icons.Default.ShoppingCart, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text("${state.unidades}")
             }
-            Text(dinero(state.totalCent), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).padding(horizontal = 16.dp))
-            Button(onClick = onCobrar, enabled = state.carrito.isNotEmpty() && !state.cobrando) { Text("COBRAR") }
+            Spacer(Modifier.width(12.dp))
+            // Botón grande de 56 dp con el total dentro: se toca con el pulgar y no hay que buscar cuánto es
+            Button(
+                onClick = onCobrar,
+                enabled = state.carrito.isNotEmpty() && !state.cobrando,
+                modifier = Modifier.weight(1f).height(AltoBotonGrande),
+            ) { Text("Cobrar ${dinero(state.totalCent)}", style = MaterialTheme.typography.titleMedium) }
         }
     }
 }
@@ -404,18 +475,21 @@ internal fun CobrarDialog(
 ) {
     var metodo by rememberSaveable { mutableStateOf(MetodoPago.Efectivo) }
     var pagoCon by rememberSaveable { mutableStateOf("") }
-    val pagoCent = parseCentavos(pagoCon)
     val efectivo = metodo == MetodoPago.Efectivo
-    // En efectivo, sin escribir nada se toma como pago exacto
-    val pagoFinal = if (efectivo) pagoCent ?: totalCent else null
-    val falta = efectivo && pagoCent != null && pagoCent < totalCent
+    // Total, recibido y cambio (o cuánto falta) salen de la función espejo de la web (data/Pos.kt · estadoCobro)
+    val estado = estadoCobro(totalCent, pagoCon)
+    val falta = efectivo && estado.faltaCent > 0
+    val pagoFinal = if (efectivo) estado.recibidoCent else null
 
     AlertDialog(
         onDismissRequest = { if (!cobrando) onDismiss() },
-        title = { Text("Cobrar ${dinero(totalCent)}") },
+        title = { Text("Cobrar") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            // Desplazable: en teléfonos bajos (o con letra grande) los billetes no se aplastan, se llega a ellos
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 ControlSegmentado(MetodoPago.entries, metodo, { metodo = it }, { it.label })
+                // Lo que importa a la vista y en grande: total, lo recibido y el cambio (igual que .cobro-resumen del panel)
+                ResumenCobro(totalCent, if (efectivo) estado else null)
                 if (efectivo) {
                     OutlinedTextField(
                         value = pagoCon,
@@ -423,39 +497,76 @@ internal fun CobrarDialog(
                         label = { Text("Pagó con") },
                         placeholder = { Text(dinero(totalCent)) },
                         singleLine = true,
-                        isError = falta || (pagoCon.isNotBlank() && pagoCent == null),
+                        isError = estado.error != null,
+                        // El error va junto al campo; sin error, recuerda que vacío es pago exacto
+                        supportingText = { Text(estado.error ?: "Vacío = pago exacto") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { pagoCon = "" }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Exacto") }
                         billetesSugeridos(totalCent).forEach { b ->
-                            OutlinedButton(onClick = { pagoCon = (b / 100).toString() }) { Text(dinero(b)) }
+                            OutlinedButton(onClick = { pagoCon = (b / 100).toString() }, modifier = Modifier.heightIn(min = 48.dp)) { Text(dinero(b)) }
                         }
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("CAMBIO", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                        Text(
-                            if (falta) "Falta ${dinero(totalCent - pagoCent)}" else dinero((pagoFinal ?: totalCent) - totalCent),
-                            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Black),
-                            color = if (falta) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
                 }
-                Text(
-                    "Impresión de ticket: pendiente de configurar la impresora.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
         },
         confirmButton = {
             Button(
                 onClick = { onCobrar(metodo, pagoFinal) },
-                enabled = !cobrando && !falta && (!efectivo || pagoCon.isBlank() || pagoCent != null),
-            ) { Text(if (cobrando) "Registrando…" else "Confirmar") }
+                enabled = !cobrando && !falta && (!efectivo || estado.error == null),
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text(if (cobrando) "Registrando…" else "Cobrar ${dinero(totalCent)}") }
         },
         dismissButton = { TextButton(onClick = onDismiss, enabled = !cobrando) { Text("Cancelar") } },
     )
+}
+
+/**
+ * Total · Recibido · Cambio en una franja: el cambio grande y en verde (en rojo y con la palabra FALTA si no
+ * alcanza), para leerlo de un vistazo con el cliente enfrente. Sin [estado] (tarjeta o transferencia), solo el total.
+ */
+@Composable
+private fun ResumenCobro(totalCent: Long, estado: EstadoCobro?) {
+    val falta = estado != null && estado.faltaCent > 0
+    Surface(
+        color = when {
+            falta -> MaterialTheme.colorScheme.errorContainer
+            estado != null -> Emerald500.copy(alpha = 0.14f)
+            else -> MaterialTheme.colorScheme.surfaceContainerHigh
+        },
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+    ) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.Bottom) {
+            DatoCobro("TOTAL", dinero(totalCent), Modifier.weight(1f))
+            if (estado != null) {
+                DatoCobro("RECIBIDO", estado.recibidoCent?.let(::dinero) ?: "—", Modifier.weight(1f))
+                Column(Modifier.weight(1.3f), horizontalAlignment = Alignment.End) {
+                    Text(if (falta) "FALTA" else "CAMBIO", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        when {
+                            falta -> dinero(estado.faltaCent)
+                            estado.cambioCent != null -> dinero(estado.cambioCent)
+                            else -> "—"
+                        },
+                        style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black),
+                        color = if (falta) MaterialTheme.colorScheme.error else Emerald500,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DatoCobro(etiqueta: String, valor: String, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(etiqueta, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(valor, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), maxLines = 1)
+    }
 }
 
 /** Billetes con los que probablemente pague: los siguientes múltiplos de 50, 100, 200 y 500 por encima del total. */

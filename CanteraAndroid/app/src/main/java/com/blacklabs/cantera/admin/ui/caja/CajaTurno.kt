@@ -1,5 +1,7 @@
 package com.blacklabs.cantera.admin.ui.caja
 
+import androidx.compose.foundation.background
+import com.blacklabs.cantera.admin.ui.components.ConfirmDialog
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,6 +49,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.blacklabs.cantera.admin.data.CategoriaGasto
 import com.blacklabs.cantera.admin.data.CorteCaja
+import com.blacklabs.cantera.admin.data.PuntoVenta
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import com.blacklabs.cantera.admin.data.dinero
 import com.blacklabs.cantera.admin.data.parseCentavos
 import com.blacklabs.cantera.admin.ui.theme.Emerald500
@@ -56,10 +61,21 @@ import com.blacklabs.cantera.admin.ui.theme.Amber500
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 
-/** Sin turno abierto no se cobra: el cajero lo abre con el efectivo con que empieza la caja. */
+/**
+ * Sin turno abierto no se cobra: el cajero elige en qué punto de venta está (si hay más de uno) y abre el
+ * turno con el efectivo con que empieza la caja. Las ventas del turno bajan el stock de ese punto.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun AbrirTurnoPanel(abriendo: Boolean, onAbrir: (Long) -> Unit, modifier: Modifier = Modifier) {
+internal fun AbrirTurnoPanel(
+    abriendo: Boolean,
+    puntos: List<PuntoVenta>,
+    onAbrir: (Long, PuntoVenta) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     var fondo by rememberSaveable { mutableStateOf("") }
+    var puntoId by rememberSaveable { mutableStateOf<String?>(null) }
+    val punto = puntos.singleOrNull() ?: puntos.firstOrNull { it.id == puntoId }
     val fondoCent = if (fondo.isBlank()) 0L else parseCentavos(fondo)
     Box(modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
         ElevatedCard(Modifier.widthIn(max = 420.dp).fillMaxWidth()) {
@@ -71,6 +87,12 @@ internal fun AbrirTurnoPanel(abriendo: Boolean, onAbrir: (Long) -> Unit, modifie
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (puntos.size > 1) {
+                    Text("¿En qué punto de venta estás?", style = MaterialTheme.typography.titleSmall)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        puntos.forEach { p -> ChipFiltro(selected = p.id == punto?.id, onClick = { puntoId = p.id }, label = { Text(p.nombre) }) }
+                    }
+                }
                 OutlinedTextField(
                     value = fondo,
                     onValueChange = { fondo = it },
@@ -83,10 +105,19 @@ internal fun AbrirTurnoPanel(abriendo: Boolean, onAbrir: (Long) -> Unit, modifie
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Button(
-                    onClick = { fondoCent?.let(onAbrir) },
-                    enabled = fondoCent != null && !abriendo,
+                    onClick = { if (fondoCent != null && punto != null) onAbrir(fondoCent, punto) },
+                    enabled = fondoCent != null && punto != null && !abriendo,
                     modifier = Modifier.fillMaxWidth().height(AltoBotonGrande),
-                ) { Text(if (abriendo) "Abriendo…" else "Abrir turno con ${dinero(fondoCent ?: 0)}") }
+                ) {
+                    Text(
+                        when {
+                            abriendo -> "Abriendo…"
+                            punto == null -> "Elige el punto de venta"
+                            puntos.size > 1 -> "Abrir turno en ${punto.nombre}"
+                            else -> "Abrir turno con ${dinero(fondoCent ?: 0)}"
+                        }
+                    )
+                }
             }
         }
     }
@@ -109,6 +140,7 @@ internal fun CorteDialog(
     var totalManual by rememberSaveable { mutableStateOf("") }
     var nota by rememberSaveable { mutableStateOf("") }
     var verResultado by rememberSaveable { mutableStateOf(false) }
+    var confirmarSinCuadrar by remember { mutableStateOf(false) }
 
     LaunchedEffect(turno.id) { onPreparar() }
     // Al pasar de contar al resultado (o volver), arriba: si no, "Faltan $X" puede quedar fuera de la pantalla.
@@ -169,6 +201,7 @@ internal fun CorteDialog(
                             dif > 0 -> Amber500
                             else -> MaterialTheme.colorScheme.error
                         }
+                        // En una tarjeta del color del resultado (igual que la fila «Diferencia» del panel)
                         Text(
                             when {
                                 dif == 0L -> "La caja cuadra"
@@ -178,7 +211,9 @@ internal fun CorteDialog(
                             style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black),
                             color = color,
                             textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth()
+                                .background(color.copy(alpha = 0.12f), androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+                                .padding(vertical = 10.dp),
                         )
                         Fila("Fondo inicial", dinero(corte.fondoCent))
                         Fila("+ Ventas en efectivo", dinero(corte.efectivoCent))
@@ -193,6 +228,7 @@ internal fun CorteDialog(
                         Fila("Transferencia", dinero(corte.transferenciaCent))
                         if (corte.canceladas > 0) Fila("Canceladas (${corte.canceladas}, no cuentan)", dinero(corte.canceladasCent))
                         if (corte.cobros > 0) Fila("Cuotas y rentas (${corte.cobros}, todas las formas)", dinero(corte.cobrosCent))
+                        if (corte.cortesias > 0) Fila("Cortesías (${corte.cortesias}, ${corte.cortesiasUnidades} pzas, no cuentan)", "costo ${dinero(corte.cortesiasCostoCent)}")
                         OutlinedTextField(
                             value = nota,
                             onValueChange = { nota = it.take(300) },
@@ -213,7 +249,12 @@ internal fun CorteDialog(
                 Button(onClick = { verResultado = true }, enabled = contadoCent != null) { Text("Ver diferencia") }
             } else {
                 Button(
-                    onClick = { contadoCent?.let { onCerrar(it, if (totalManual.isBlank()) piezas else emptyMap(), nota) } },
+                    onClick = {
+                        // Si no cuadra, se confirma antes de cerrar (igual que el panel)
+                        val difCierre = contadoCent?.let { it - (state.corte?.esperadoEfectivoCent ?: it) } ?: 0L
+                        if (difCierre != 0L) confirmarSinCuadrar = true
+                        else contadoCent?.let { onCerrar(it, if (totalManual.isBlank()) piezas else emptyMap(), nota) }
+                    },
                     enabled = state.corte != null && contadoCent != null && !ocupado,
                 ) { Text(if (ocupado) "Cerrando…" else "Cerrar turno") }
             }
@@ -223,6 +264,16 @@ internal fun CorteDialog(
             else TextButton(onClick = onDismiss) { Text("Cancelar") }
         },
     )
+    if (confirmarSinCuadrar) {
+        val difCierre = (contadoCent ?: 0L) - (state.corte?.esperadoEfectivoCent ?: 0L)
+        ConfirmDialog(
+            title = "¿Cerrar el turno sin cuadrar?",
+            text = "${if (difCierre > 0) "Sobran" else "Faltan"} ${dinero(kotlin.math.abs(difCierre))}. Puedes volver a contar o cerrar así; queda registrado en el corte.",
+            confirmLabel = "Cerrar así",
+            onConfirm = { confirmarSinCuadrar = false; contadoCent?.let { onCerrar(it, if (totalManual.isBlank()) piezas else emptyMap(), nota) } },
+            onDismiss = { confirmarSinCuadrar = false },
+        )
+    }
 }
 
 /** "$500", "$1", "50¢" para el conteo del cajón. */

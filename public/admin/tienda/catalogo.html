@@ -7,14 +7,15 @@
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#000000">
   <link rel="icon" href="/icons/icono.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="preload" href="/fonts/saira.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/saira-italica.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/fuentes.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
   <link rel="stylesheet" href="/css/cantera.css">
   <link rel="stylesheet" href="/css/admin.css">
+  <link rel="stylesheet" href="/css/admin-pantallas.css">
   <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
-  <script>try { var t = localStorage.getItem('tema'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+  <script src="/js/tema.js"></script>
 </head>
 <body>
 <div id="app" v-cloak>
@@ -22,17 +23,20 @@
   <section>
     <div class="page-head">
       <div><h1>Catálogo</h1><p>{{ s.productos.filter(p => p.activo !== false).length }} productos activos. Los cambios llegan a la caja al momento.</p></div>
-      <button class="btn primary" @click="abrirEditor()"><i class="fa-solid fa-plus"></i> Nuevo producto</button>
+      <span style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn" @click="abrirCategorias"><i class="fa-solid fa-layer-group"></i> Categorías</button>
+        <button class="btn primary" @click="abrirEditor()" data-atajo="n" title="Atajo: N"><i class="fa-solid fa-plus"></i> Nuevo producto</button>
+      </span>
     </div>
     <div class="toolbar">
       <div class="search"><i class="fa-solid fa-magnifying-glass"></i><input class="input" v-model="s.catalogo.busqueda" placeholder="Buscar por nombre, código o categoría…"></div>
       <label class="check"><input type="checkbox" v-model="s.catalogo.inactivos"> Mostrar inactivos</label>
     </div>
     <div class="card tabla-wrap">
-      <div v-if="s.cargandoProductos" class="spinner"></div>
+      <div v-if="s.cargandoProductos" class="esqueleto" role="status" aria-label="Cargando…"></div>
       <div v-else-if="!productosFiltrados.length" class="empty"><i class="fa-solid fa-tags"></i><h3>{{ s.productos.length ? 'Sin coincidencias' : 'Aún no hay productos' }}</h3><p v-if="!s.productos.length">Da de alta el primero con "Nuevo producto".</p></div>
       <table v-else class="tabla">
-        <thead><tr><th>Producto</th><th class="opc">Código</th><th class="opc">Categoría</th><th class="r">Precio</th><th class="r opc">Costo</th><th class="r">Stock</th></tr></thead>
+        <thead><tr><th>Producto</th><th class="opc">Código</th><th class="opc">Categoría</th><th class="r">Precio</th><th class="r opc">Costo</th><th class="r">{{ variosPuntos ? 'Stock total' : 'Stock' }}</th></tr></thead>
         <tbody>
           <tr v-for="p in productosFiltrados" :key="p.id" class="click" :class="{ cancelada: p.activo === false }" @click="abrirEditor(p)">
             <td><div class="prod-nombre"><span class="foto-prod"><img v-if="p.imagenUrl" :src="p.imagenUrl" alt="" loading="lazy" referrerpolicy="no-referrer" @error="$event.target.remove()"><i class="fa-solid fa-box"></i></span><b>{{ p.nombre }}</b><span v-if="p.activo === false" class="chip">Inactivo</span></div></td>
@@ -40,7 +44,7 @@
             <td class="opc">{{ p.categoria }}</td>
             <td class="r">{{ dinero(p.precioCent) }}</td>
             <td class="r opc faint">{{ dinero(p.costoCent) }}</td>
-            <td class="r" :class="{ bajo: (p.stock || 0) <= (p.stockMinimo || 0) }">{{ p.stock ?? 0 }}</td>
+            <td class="r" :class="{ bajo: existenciaTotal(p) <= (p.stockMinimo || 0) }" :title="variosPuntos ? stockPorPunto(p) : null">{{ existenciaTotal(p) }}</td>
           </tr>
         </tbody>
       </table>
@@ -58,7 +62,8 @@
         </span>
         <small v-if="s.catalogo.editor.avisoOff" class="faint">{{ s.catalogo.editor.avisoOff }}</small>
       </label>
-      <label class="field">Categoría<input v-model="s.catalogo.editor.categoria" list="categorias" placeholder="Bebidas, Botanas…"></label>
+      <label class="field">Categoría<input v-model="s.catalogo.editor.categoria" list="categorias" placeholder="Elige o escribe una nueva">
+        <small v-if="categoriaEsNueva" class="faint">«{{ categoriaFinal }}» es nueva: se agregará al catálogo de categorías.</small></label>
       <datalist id="categorias"><option v-for="c in categoriasCatalogo" :key="c" :value="c"></option></datalist>
       <label class="field">Precio de venta<input v-model="s.catalogo.editor.precio" inputmode="decimal" placeholder="0.00" required></label>
       <label class="field">Costo<input v-model="s.catalogo.editor.costo" inputmode="decimal" placeholder="0.00"></label>
@@ -72,19 +77,39 @@
         </label>
       </div>
       <label v-if="!s.catalogo.editor.id" class="field">Stock inicial<input v-model="s.catalogo.editor.stock" inputmode="numeric"></label>
+      <label v-if="!s.catalogo.editor.id && puntos.length > 1" class="field">El stock inicial entra a
+        <select v-model="s.catalogo.editor.puntoId"><option v-for="p in puntos" :key="p.id" :value="p.id">{{ p.nombre }}</option></select></label>
       <label class="field">Stock mínimo (alerta)<input v-model="s.catalogo.editor.stockMinimo" inputmode="numeric"></label>
       <label v-if="s.catalogo.editor.id" class="check full"><input type="checkbox" v-model="s.catalogo.editor.activo"> Activo (se vende en la caja)</label>
     </div>
-    <p v-if="s.catalogo.editor.id" class="faint" style="font-size:13px;margin:14px 0 0">El stock se cambia desde Inventario (entradas, mermas y ajustes) para que quede en el historial.</p>
+    <p v-if="s.catalogo.editor.id && variosPuntos" class="faint" style="font-size:13px;margin:14px 0 0">Stock por punto: {{ stockPorPunto(s.productos.find(p => p.id === s.catalogo.editor.id) || {}) }}</p>
+    <p v-if="s.catalogo.editor.id" class="faint" style="font-size:13px;margin:14px 0 0">El stock se cambia desde Inventario (entradas, mermas, ajustes y traspasos) para que quede en el historial.</p>
     <div v-if="s.catalogo.editor.error" class="error">{{ s.catalogo.editor.error }}</div>
     <div class="acciones">
       <button type="button" class="btn" @click="s.catalogo.editor = null">Cancelar</button>
-      <button class="btn primary" :disabled="s.catalogo.editor.enviando">{{ s.catalogo.editor.enviando ? 'Guardando…' : 'Guardar' }}</button>
+      <button class="btn primary" :disabled="s.catalogo.editor.enviando" :aria-busy="s.catalogo.editor.enviando">{{ s.catalogo.editor.enviando ? 'Guardando…' : 'Guardar' }}</button>
     </div>
   </form>
 </div>
 
-<!-- Movimiento de inventario -->
+<div v-if="s.categorias" class="modal-bg" @click.self="s.categorias = null">
+  <form class="card modal" @submit.prevent="agregarCat">
+    <h3>Categorías</h3>
+    <p class="muted" style="margin-top:-6px">Las que se eligen al dar de alta un producto. Si escribes una que no está, se agrega sola.</p>
+    <div class="lista-cats">
+      <div v-for="c in categoriasCatalogo" :key="c" class="linea" style="grid-template-columns:1fr auto">
+        <div><b>{{ c }}</b><div class="faint" style="font-size:12px">{{ uso(c) ? uso(c) + (uso(c) === 1 ? ' producto' : ' productos') : 'Sin productos' }}</div></div>
+        <button v-if="!uso(c)" type="button" class="icon-btn" :aria-label="'Quitar ' + c" :disabled="s.categorias.enviando" @click="quitarCat(c)"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+    </div>
+    <label class="field" style="margin-top:12px">Nueva categoría<input v-model="s.categorias.nueva" maxlength="40"></label>
+    <div v-if="s.categorias.error" class="error">{{ s.categorias.error }}</div>
+    <div class="acciones">
+      <button type="button" class="btn" @click="s.categorias = null">Cerrar</button>
+      <button class="btn primary" :disabled="s.categorias.enviando || !s.categorias.nueva.trim()" :aria-busy="s.categorias.enviando">Agregar</button>
+    </div>
+  </form>
+</div>
 </pos-marco>
 </div>
 <script type="module" src="/js/admin/tienda/catalogo.js"></script>

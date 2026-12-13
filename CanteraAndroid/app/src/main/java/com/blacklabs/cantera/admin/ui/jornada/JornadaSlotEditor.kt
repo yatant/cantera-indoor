@@ -59,7 +59,7 @@ import com.blacklabs.cantera.admin.data.Horarios
 import com.blacklabs.cantera.admin.data.PartidoSemana
 import com.blacklabs.cantera.admin.data.Renta
 import com.blacklabs.cantera.admin.domain.AgendaRentas
-import com.blacklabs.cantera.admin.domain.EquiposLigados
+import com.blacklabs.cantera.admin.domain.Empalmes
 import com.blacklabs.cantera.admin.domain.JornadaGenerator
 import com.blacklabs.cantera.admin.data.Torneo
 import com.blacklabs.cantera.admin.ui.components.Pill
@@ -82,8 +82,8 @@ internal fun SlotEditorSheet(
     equipos: List<EquipoJornada>,
     ocupados: Set<String>,
     rentasPorSlot: Map<String, List<Renta>>,
-    /** Por horario, equipos de esta cancha cuyo ligado ya juega a esa hora en otra cancha. */
-    ocupadosLigados: Map<String, List<EquiposLigados.Empalme>>,
+    /** Por horario, equipos de esta cancha con jugadores que ya juegan a esa hora en otra cancha. */
+    empalmesOtras: Map<String, List<Empalmes.Empalme>>,
     torneoInicial: String?,
     puedeAbrirMarcador: Boolean,
     onSave: (destino: String, Torneo, String, String?) -> Unit,
@@ -109,8 +109,8 @@ internal fun SlotEditorSheet(
     var lado by remember(slotKey) { mutableStateOf(if (actual?.local == null) LadoSlot.Local else LadoSlot.Visitante) }
     val torneo = torneos.firstOrNull { it.id == torneoId }
     val horarioValido = torneo != null && JornadaGenerator.horarioPermitido(torneo, destino, actual, slotKey)
-    val empalmes = EquiposLigados.empalmesDe(destino, local, visitor, ocupadosLigados)
-    val ligadosOcupados = ocupadosLigados[destino].orEmpty()
+    val empalmes = Empalmes.empalmesDe(destino, local, visitor, empalmesOtras)
+    val ocupadosAqui = empalmesOtras[destino].orEmpty()
 
     // Partidos de cada equipo esta semana sin contar este horario
     val juegosSemana = remember(equipos, actual) {
@@ -185,7 +185,7 @@ internal fun SlotEditorSheet(
                     }
                 }
 
-                // ---- Equipo ligado que ya juega a esta hora en otra cancha ----
+                // ---- Jugadores que ya juegan a esta hora en otra cancha ----
                 if (empalmes.isNotEmpty() && actual?.finalizado != true) {
                     Surface(
                         color = MaterialTheme.colorScheme.errorContainer,
@@ -301,7 +301,7 @@ internal fun SlotEditorSheet(
                                         juegos = juegosSemana[torneo.id to eq.nombre] ?: 0,
                                         seleccionado = eq.nombre == seleccionado,
                                         bloqueado = eq.nombre == otroLado,
-                                        empalme = ligadosOcupados.firstOrNull { EquiposLigados.clave(it.equipo) == EquiposLigados.clave(eq.nombre) }
+                                        empalme = ocupadosAqui.firstOrNull { Empalmes.clave(it.equipo) == Empalmes.clave(eq.nombre) }
                                             ?.let { "Juega en ${Canchas.de(it.canchaId).corto} a esta hora" },
                                         modifier = Modifier.weight(1f),
                                         onClick = {
@@ -484,7 +484,7 @@ internal fun EquipoOpcion(
     seleccionado: Boolean,
     bloqueado: Boolean,
     modifier: Modifier = Modifier,
-    /** Aviso si su equipo ligado ya juega a esta hora en otra cancha. */
+    /** Aviso si alguno de sus jugadores ya juega a esta hora en otra cancha. */
     empalme: String? = null,
     onClick: () -> Unit,
 ) {

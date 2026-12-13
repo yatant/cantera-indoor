@@ -1,5 +1,8 @@
 package com.blacklabs.cantera.admin.domain
 
+import com.blacklabs.cantera.admin.data.Cobro
+import com.blacklabs.cantera.admin.data.ConceptoCobro
+import com.blacklabs.cantera.admin.data.TipoCobro
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -81,6 +84,9 @@ class PadelTest {
         assertEquals("Escribe un teléfono de 10 dígitos.", Padel.errorApartado("Ana", "55 1234"))
         assertNull(Padel.errorApartado("Ana", "55 1234 5678"))
         assertNull(Padel.errorApartado("Ana", "+52 55 1234 5678"))
+        assertEquals("nombre", Padel.campoApartado(" ", "5512345678"))
+        assertEquals("telefono", Padel.campoApartado("Ana", "55 1234"))
+        assertNull(Padel.campoApartado("Ana", "55 1234 5678"))
     }
 
     @Test
@@ -106,5 +112,49 @@ class PadelTest {
         assertEquals(listOf("Ana", "Beto"), t[2].celdas.map { it.apartado?.nombre })
         assertEquals(listOf(null, null), t[1].celdas.map { it.apartado })
         assertEquals(0, Padel.apartados(null).size)
+    }
+
+    @Test
+    fun `hora y cancha a partir del id del apartado`() {
+        assertEquals("18:00 cancha Negra", Padel.horaYCancha("2026-11-14_1800_negra"))
+        assertEquals("09:00 cancha Azul", Padel.horaYCancha("2026-11-14_0900_azul"))
+        assertEquals("", Padel.horaYCancha("raro"))
+        assertEquals("", Padel.horaYCancha(null))
+    }
+
+    @Test
+    fun `pagado por apartado sin cancelados y solo de la misma clave`() {
+        val apartados = Padel.apartados(
+            mapOf(
+                "apartados" to mapOf(
+                    "2026-11-14_1800_negra" to mapOf("cancha" to "negra", "fecha" to "2026-11-14", "inicio" to "18:00", "nombre" to "Ana", "precioCent" to 30000L, "clave" to "nueva"),
+                    "2026-11-14_1900_azul" to mapOf("cancha" to "azul", "fecha" to "2026-11-14", "inicio" to "19:00", "nombre" to "Beto", "precioCent" to 30000L),
+                ),
+            ),
+        )
+        fun c(padelId: String, monto: Long, clave: String = "", estado: String = "ok", tipo: TipoCobro = TipoCobro.Padel) = Cobro(
+            id = "c$padelId$monto$clave$estado", tipo = tipo, concepto = ConceptoCobro.Padel, montoCent = monto, metodo = "efectivo",
+            dia = "2026-11-14", fechaLocal = "", registradoNombre = "", estado = estado, padelId = padelId, padelClave = clave,
+        )
+        val cobros = listOf(
+            c("2026-11-14_1800_negra", 10000, "nueva"),
+            c("2026-11-14_1800_negra", 5000, "nueva", estado = "cancelado"),
+            c("2026-11-14_1800_negra", 30000, "vieja"), // de un apartado anterior ya liberado
+            c("2026-11-14_1900_azul", 30000),
+            c("2026-11-14_1900_azul", 999, tipo = TipoCobro.Renta),
+        )
+        val p = Padel.pagadoPorApartado(apartados, cobros)
+        assertEquals(mapOf("2026-11-14_1800_negra" to 10000L, "2026-11-14_1900_azul" to 30000L), p)
+        assertEquals(20000L, Padel.falta(apartados[0], p[apartados[0].id] ?: 0))
+        assertEquals(0L, Padel.falta(apartados[1], p[apartados[1].id] ?: 0))
+        assertEquals("nueva", apartados[0].clave)
+        assertEquals("", apartados[1].clave)
+    }
+
+    @Test
+    fun `la clave nueva tiene 8 caracteres y cambia cada vez`() {
+        val a = Padel.nuevaClave()
+        assertEquals(8, a.length)
+        assertTrue(a != Padel.nuevaClave())
     }
 }

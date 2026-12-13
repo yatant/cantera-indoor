@@ -10,15 +10,15 @@
   --border: #e7e4e2;
   --text: #121212;
   --text-2: #4a4a4a;
-  --text-3: #8c8a88;
+  --text-3: #6b6966;
   --primary: #d22a2d;
   --primary-soft: #fdecec;
   --on-primary: #ffffff;
   --live: #e5172f;
   --live-soft: #ffe4ea;
-  --win: #059669;
+  --win: #047857;
   --win-soft: #dcfce7;
-  --gold: #d97706;
+  --gold: #b45309;
   --gold-soft: #fef3c7;
   --yellow-card: #facc15;
   --red-card: #ef4444;
@@ -28,8 +28,8 @@
   --shadow-lg: 0 12px 40px rgba(0, 0, 0, .18);
   --radius: 18px;
   --radius-sm: 12px;
-  --font: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --display: 'Barlow Condensed', 'Inter', sans-serif;
+  --font: 'Saira', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --display: 'Saira Condensed', 'Saira', sans-serif;
   color-scheme: light;
 }
 
@@ -41,7 +41,7 @@
     --border: #2b2b2b;
     --text: #f5f5f4;
     --text-2: #b5b3b1;
-    --text-3: #7c7a78;
+    --text-3: #8f8d8b;
     --primary: #f0484c;
     --primary-soft: #3a1315;
     --on-primary: #ffffff;
@@ -63,7 +63,7 @@
   --border: #2b2b2b;
   --text: #f5f5f4;
   --text-2: #b5b3b1;
-  --text-3: #7c7a78;
+  --text-3: #8f8d8b;
   --primary: #f0484c;
   --primary-soft: #3a1315;
   --on-primary: #ffffff;

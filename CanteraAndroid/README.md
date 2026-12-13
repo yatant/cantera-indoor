@@ -52,13 +52,20 @@ app/src/main/java/com/blacklabs/cantera/admin/
     ├── jornada/               ← programación semanal
     ├── partidos/              ← partidos del día y marcador en vivo (TV)
     ├── caja/                  ← caja del punto de venta (cobrar); ver POS.md en la raíz
-    ├── tienda/                ← sección Tienda: caja, estadísticas, ventas, catálogo e inventario
+    ├── tienda/                ← sección Tienda: caja, estadísticas, ventas, catálogo, inventario por punto y puntos de venta
     ├── escuela/               ← escuelita: alumnos y pagos mensuales (ver ESCUELA.md en la raíz)
     ├── cobros/                ← cuotas de equipos, rentas e historial de cobros (ver COBROS.md en la raíz)
     └── jugadores/             ← colección de jugadores, buscador y alta con año de nacimiento
 ```
 
 Cada pantalla tiene su `ViewModel` (estado + acciones) y su `Screen` (solo UI). Los textos están directamente en los composables para encontrarlos fácil.
+
+## Fluidez
+
+- **Perfil de arranque** (`app/src/main/baseline-prof.txt` + `androidx.profileinstaller`): Android compila por adelantado el código de la app al instalarla, aunque el APK no venga de Play. Las reglas usan comodines por paquete. Para un perfil medido en un teléfono real habría que agregar un módulo `:baselineprofile` con Macrobenchmark y correrlo en un dispositivo; por ahora no hace falta.
+- **Listas:** todo `items(...)` lleva `key` y, si los elementos cambian (carrito, catálogo, cobros…), `Modifier.animateItem()` para que entren y salgan con animación.
+- **Cargas:** `LoadingBox` muestra un esqueleto (tarjetas que laten) en vez de la ruedita; `esqueleto = false` para cargas que no son una lista (la sesión).
+- **Deslizar para refrescar:** `RefrescarAlDeslizar` (`ui/components/Refrescar.kt`) solo en pantallas que leen una vez (Estadísticas, Ventas, Resultados, Ocupación). Las que escuchan Firestore en vivo no lo necesitan. En la web es el botón «Actualizar» de esas páginas.
 
 ## Firebase
 
@@ -68,7 +75,7 @@ La app está registrada en Firebase como app Android (**Cantera Admin**, `1:6717
 
 ### App Check
 
-La app no usa App Check: todo lo que hace exige sesión y lo protegen las reglas (`firestore.rules`). Solo la web pública lo usa (ver `BEST_PRACTICES.md` → App Check), así que en la consola App Check debe quedarse en modo de monitoreo, nunca «Aplicar».
+La app no usa App Check: todo lo que hace exige sesión y lo protegen las reglas (`firestore.rules`). La web tampoco lo usa (ver `BEST_PRACTICES.md` → App Check), así que en la consola App Check nunca debe pasar a «Aplicar».
 
 ### Crashlytics
 
@@ -82,7 +89,7 @@ Si la app se cierra sola, el reporte llega a **Firebase Console → Crashlytics*
 
 ## Punto de venta
 
-La sección **Tienda** tiene la caja para cobrar y, para administradores, estadísticas, ventas, catálogo e inventario (lo mismo que la web `/admin/tienda`). El rol `cajero` solo ve la caja y Cuenta. Detalles, colecciones y resúmenes en [`POS.md`](../POS.md).
+La sección **Tienda** tiene la caja para cobrar y, para administradores, estadísticas, ventas, catálogo (con catálogo de categorías), inventario por punto de venta con traspasos y la pestaña **Puntos** (lo mismo que la web `/admin/tienda`). Puntos, existencias y categorías: `data/Puntos.kt` (espejo de `public/js/admin/tienda/puntos-calc.js`, pruebas `PuntosTest`); pantallas `ui/tienda/InventarioScreen.kt` y `PuntosScreen.kt`. La caja imprime el ticket en una impresora térmica ESC/POS por Bluetooth (Caja → Impresora): `data/Ticket.kt` (espejo de `ticket-calc.js`, pruebas `TicketTest`), `data/ImpresoraBluetooth.kt` y `ui/caja/ImpresoraTicket.kt`; ver [`POS.md`](../POS.md#ticket-impreso). El rol `cajero` solo ve la caja y Cuenta. Detalles, colecciones y resúmenes en [`POS.md`](../POS.md).
 
 ## Cobros, rentas y bitácora
 

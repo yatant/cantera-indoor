@@ -64,4 +64,14 @@ class HorariosTest {
         assertEquals("2026-W45", Horarios.semanaDeJornada("2026-W45_f7", f7))
         org.junit.Assert.assertNull(Horarios.semanaDeJornada("2026-W45", f7))
     }
+
+    @Test fun `fecha de cada dia de la semana, de domingo a sabado`() {
+        val jueves = java.time.ZonedDateTime.of(2026, 12, 10, 12, 0, 0, 0, java.time.ZoneId.of("America/Chihuahua"))
+        org.junit.Assert.assertEquals(java.time.LocalDate.of(2026, 12, 7), Horarios.fechaDe("Lunes", jueves))
+        org.junit.Assert.assertEquals(java.time.LocalDate.of(2026, 12, 12), Horarios.fechaDe("Sábado", jueves))
+        // El domingo ya cuenta para la semana que empieza
+        val domingo = java.time.ZonedDateTime.of(2026, 12, 13, 12, 0, 0, 0, java.time.ZoneId.of("America/Chihuahua"))
+        org.junit.Assert.assertEquals(java.time.LocalDate.of(2026, 12, 14), Horarios.fechaDe("Lunes", domingo))
+        org.junit.Assert.assertEquals("7 dic", Horarios.fechaCorta("Lunes", jueves))
+    }
 }

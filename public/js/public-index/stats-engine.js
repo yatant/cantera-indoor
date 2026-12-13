@@ -159,7 +159,7 @@ export function cuadroLiguilla(torneo) {
 // ---------- Historial de un jugador ----------
 
 /** "G", "GS", "ES", "PS" o "P" desde el punto de vista de [equipo] (mismas letras que la racha de la tabla). */
-function resultadoPara(g, equipo) {
+export function resultadoPara(g, equipo) {
     const esLocal = norm(g.local.nombre) === norm(equipo);
     const pro = golesDe(esLocal ? g.local : g.visitor), contra = golesDe(esLocal ? g.visitor : g.local);
     if (pro > contra) return 'G';

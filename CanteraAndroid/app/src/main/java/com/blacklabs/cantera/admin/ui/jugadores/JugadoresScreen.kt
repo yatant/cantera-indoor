@@ -1,5 +1,7 @@
 package com.blacklabs.cantera.admin.ui.jugadores
 
+import com.blacklabs.cantera.admin.ui.components.TextoResaltado
+import com.blacklabs.cantera.admin.ui.components.Avatar
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,7 +25,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Cake
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.EmojiEvents
@@ -73,6 +77,8 @@ import com.blacklabs.cantera.admin.ui.components.ControlSegmentado
 import com.blacklabs.cantera.admin.ui.components.EmptyState
 import com.blacklabs.cantera.admin.ui.components.LoadingBox
 import com.blacklabs.cantera.admin.ui.components.MaxWidth
+import com.blacklabs.cantera.admin.ui.components.PestanasPildora
+import com.blacklabs.cantera.admin.ui.components.SeparadorBarra
 import com.blacklabs.cantera.admin.ui.theme.Amber400
 import com.blacklabs.cantera.admin.ui.theme.Amber500
 import com.blacklabs.cantera.admin.ui.theme.Emerald500
@@ -80,6 +86,13 @@ import com.blacklabs.cantera.admin.ui.theme.Neutral300
 import com.blacklabs.cantera.admin.ui.theme.Neutral900
 import com.blacklabs.cantera.admin.ui.theme.Rojo600
 import com.blacklabs.cantera.admin.ui.theme.TeamNameStyle
+
+/** Pestañas de Jugadores (mismas que el panel: marco.js · jugadores; las revisa scripts/paridad.test.mjs). */
+enum class PestanaJugadores(val label: String, val icon: ImageVector) {
+    Lista("Lista", Icons.Default.Groups),
+    Edades("Por edad", Icons.Default.Cake),
+    Duplicados("Posibles duplicados", Icons.Default.ContentCopy),
+}
 
 /** Cómo se ordena la lista de jugadores. */
 private enum class OrdenJugadores(val etiqueta: String, val valor: ((Jugador) -> Int)?) {
@@ -94,7 +107,7 @@ private fun List<Jugador>.ordenados(orden: OrdenJugadores): List<Jugador> {
     return sortedWith(compareByDescending<Jugador>(valor).thenBy { it.busqueda })
 }
 
-/** Base de jugadores con sus estadísticas acumuladas. Tocar un jugador lo edita. */
+/** Base de jugadores con sus estadísticas acumuladas (Lista), resumen por edad y posibles duplicados. Tocar un jugador lo edita. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun JugadoresScreen(onLogout: () -> Unit, usuario: Usuario? = null, vm: JugadoresViewModel = viewModel()) {
@@ -103,6 +116,7 @@ fun JugadoresScreen(onLogout: () -> Unit, usuario: Usuario? = null, vm: Jugadore
     var texto by rememberSaveable { mutableStateOf("") }
     var orden by rememberSaveable { mutableStateOf(OrdenJugadores.Nombre) }
     var crear by remember { mutableStateOf(false) }
+    var pestana by rememberSaveable { mutableStateOf(PestanaJugadores.Lista) }
     // Id del jugador que se está editando (sobrevive a la rotación)
     var editandoId by rememberSaveable { mutableStateOf<String?>(null) }
     val lista = remember(state.jugadores, texto, orden) { state.buscar(texto).ordenados(orden) }
@@ -112,10 +126,20 @@ fun JugadoresScreen(onLogout: () -> Unit, usuario: Usuario? = null, vm: Jugadore
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            BarraSuperior(titulo = "Jugadores") { AccountMenu(onLogout) }
+            Column {
+                BarraSuperior(titulo = "Jugadores") { AccountMenu(onLogout) }
+                PestanasPildora(
+                    opciones = PestanaJugadores.entries,
+                    seleccionada = pestana,
+                    onSelect = { pestana = it },
+                    etiqueta = { it.label },
+                    icono = { it.icon },
+                )
+                SeparadorBarra()
+            }
         },
         floatingActionButton = {
-            BotonFlotante(
+            if (pestana == PestanaJugadores.Lista) BotonFlotante(
                 onClick = { crear = true },
                 icon = { Icon(Icons.Default.PersonAdd, null) },
                 text = { Text("Nuevo") },
@@ -125,6 +149,12 @@ fun JugadoresScreen(onLogout: () -> Unit, usuario: Usuario? = null, vm: Jugadore
         MaxWidth(max = 1100.dp, modifier = Modifier.padding(padding)) {
             when {
                 state.cargando -> LoadingBox(message = "Cargando jugadores…")
+                pestana == PestanaJugadores.Edades -> JugadoresEdades(state.jugadores, Modifier.fillMaxSize())
+                pestana == PestanaJugadores.Duplicados -> JugadoresDuplicados(
+                    state.jugadores, onEditar = { editandoId = it.id }, Modifier.fillMaxSize(),
+                    unificando = state.creando,
+                    onUnificar = { queda, quita, listo -> vm.unificar(queda, quita, usuario, listo) },
+                )
                 else -> LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = 330.dp),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
@@ -168,21 +198,27 @@ fun JugadoresScreen(onLogout: () -> Unit, usuario: Usuario? = null, vm: Jugadore
                     }
                     if (lista.isEmpty()) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
-                            EmptyState(
-                                Icons.Default.Groups,
-                                if (texto.isBlank()) "Aún no hay jugadores" else "Sin coincidencias",
-                                subtitle = "Se agregan desde las plantillas de los equipos, el marcador o el botón Nuevo.",
-                            )
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                EmptyState(
+                                    Icons.Default.Groups,
+                                    if (texto.isBlank()) "Aún no hay jugadores" else "Sin coincidencias",
+                                    subtitle = if (texto.isBlank()) "Se agregan desde las plantillas de los equipos, el marcador o el botón Nuevo."
+                                    else "Revisa cómo se escribe, borra la búsqueda o créalo con el botón Nuevo.",
+                                )
+                                // Igual que el panel: «Limpiar búsqueda» cuando no hay resultados
+                                if (texto.isNotBlank()) androidx.compose.material3.OutlinedButton(onClick = { texto = "" }) { Text("Limpiar búsqueda") }
+                            }
                         }
                     }
-                    itemsIndexed(lista, key = { _, j -> j.id }) { i, j ->
+                    itemsIndexed(lista, key = { _, j -> j.id }) { i, j -> Box(Modifier.animateItem()) {
                         JugadorCard(
                             j,
                             // El lugar solo tiene sentido al ordenar por una estadística
                             lugar = if (orden.valor != null && orden.valor!!(j) > 0) i + 1 else null,
                             onEditar = { editandoId = j.id },
+                            busqueda = texto,
                         )
-                    }
+                    } }
                 }
             }
         }
@@ -263,21 +299,22 @@ private fun Lideres(jugadores: List<Jugador>, onElegir: (Jugador) -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun JugadorCard(j: Jugador, lugar: Int?, onEditar: () -> Unit) {
+private fun JugadorCard(j: Jugador, lugar: Int?, onEditar: () -> Unit, busqueda: String = "") {
     val colores = MaterialTheme.colorScheme
     ElevatedCard(onClick = onEditar, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box {
-                    Avatar(j.nombre, Modifier.size(48.dp))
+                    Avatar(j.nombre, tamano = 48.dp)
                     if (lugar != null) Lugar(lugar, Modifier.align(Alignment.TopStart).offset(x = (-6).dp, y = (-6).dp))
                 }
                 Column(Modifier.weight(1f)) {
-                    Text(
+                    // Lo que coincide con la búsqueda va resaltado (<resaltado> en el panel)
+                    TextoResaltado(
                         j.nombre,
+                        busqueda,
                         style = MaterialTheme.typography.titleMedium.merge(TeamNameStyle),
                         maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
                     )
                     val sub = listOfNotNull(
                         j.textoNacimiento().takeIf { it.isNotEmpty() },
@@ -305,20 +342,6 @@ private fun JugadorCard(j: Jugador, lugar: Int?, onEditar: () -> Unit) {
                     Stat("${j.faltas}", "Faltas")
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun Avatar(nombre: String, modifier: Modifier = Modifier) {
-    val iniciales = nombre.split(' ').filter { it.isNotBlank() }.take(2).joinToString("") { it.first().uppercase() }
-    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, modifier = modifier) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(
-                iniciales.ifBlank { "?" },
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black),
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-            )
         }
     }
 }

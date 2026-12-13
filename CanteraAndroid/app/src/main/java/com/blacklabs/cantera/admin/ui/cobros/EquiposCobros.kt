@@ -1,9 +1,11 @@
 package com.blacklabs.cantera.admin.ui.cobros
 
+import com.blacklabs.cantera.admin.ui.components.Escudo
 import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -99,14 +101,14 @@ internal fun EquiposContenido(state: CobrosUiState, vm: CobrosViewModel, usuario
                         )
                     }
                 }
-                items(estados, key = { it.equipo }) { e ->
+                items(estados, key = { it.equipo }) { e -> Box(Modifier.animateItem()) {
                     EstadoCuentaCard(
                         e, abierto = abierto == e.equipo, esAdmin = usuario.esAdmin, puedeCobrar = vm.puedeCobrar,
                         onToggle = { abierto = if (abierto == e.equipo) null else e.equipo },
                         onCobrar = { vm.limpiarError(); cobrarA = e },
                         onCancelar = { vm.limpiarError(); cancelar = it },
                     )
-                }
+                } }
             }
         }
     }
@@ -142,6 +144,7 @@ private fun EstadoCuentaCard(
     ElevatedCard(Modifier.widthIn(max = 720.dp).fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.clickable(onClick = onToggle), verticalAlignment = Alignment.CenterVertically) {
+                Escudo(e.equipo, ancho = 34.dp, modifier = Modifier.padding(end = 12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(e.equipo, style = MaterialTheme.typography.titleMedium)
                     Text(

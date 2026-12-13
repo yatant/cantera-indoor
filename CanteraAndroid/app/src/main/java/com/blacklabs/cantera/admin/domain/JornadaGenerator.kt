@@ -18,8 +18,8 @@ import com.blacklabs.cantera.admin.data.TorneoStatus
  * 6. Que jueguen la mayor cantidad de equipos, de preferencia una sola vez por semana.
  * 7. Si un equipo se quedaría sin jugar (número impar de equipos), se le da un partido extra contra
  *    un rival que ya juega, siempre que sobre horario. Nadie juega más de 2 veces por semana.
- * 8. Un equipo nunca juega a la hora en que su equipo ligado juega en otra cancha ([ocupadosEquipo],
- *    ver [EquiposLigados]). Si un cruce no cabe por eso, se vuelve a intentar con los que quedaron libres.
+ * 8. Un equipo nunca juega a la hora en que alguno de sus jugadores juega en otra cancha ([ocupadosEquipo],
+ *    ver [Empalmes]). Si un cruce no cabe por eso, se vuelve a intentar con los que quedaron libres.
  *
  * En liguilla solo se programan los cruces pendientes de la ronda actual.
  */
@@ -219,7 +219,7 @@ object JornadaGenerator {
 
     /**
      * Pone cada cruce en uno de los [slots] (primero los del torneo, luego libres) sin que un equipo
-     * juegue donde su ligado ya juega en otra cancha (regla 8). Los cruces van en orden de prioridad y
+     * juegue donde alguno de sus jugadores ya juega en otra cancha (regla 8). Los cruces van en orden de prioridad y
      * toman el primer horario posible de la lista; sin empalmes queda igual que emparejarlos en orden.
      * Regresa los pares (horario, cruce); los cruces que no caben se quedan fuera.
      */
@@ -230,7 +230,7 @@ object JornadaGenerator {
     ): List<Pair<String, Pair<String, String>>> {
         fun cabe(slot: String, c: Pair<String, String>): Boolean {
             val o = ocupadosEquipo[slot] ?: return true
-            return EquiposLigados.clave(c.first) !in o && EquiposLigados.clave(c.second) !in o
+            return Empalmes.clave(c.first) !in o && Empalmes.clave(c.second) !in o
         }
         val duenoDelSlot = mutableMapOf<String, Int>()
         fun intentar(i: Int, visitados: MutableSet<String>): Boolean {

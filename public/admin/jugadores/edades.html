@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Jugadores por edad · Cantera Panel</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="/icons/icono.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/saira.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/saira-italica.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/fuentes.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
+  <link rel="stylesheet" href="/css/cantera.css">
+  <link rel="stylesheet" href="/css/admin.css">
+  <link rel="stylesheet" href="/css/admin-pantallas.css">
+  <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
+  <script src="/js/tema.js"></script>
+</head>
+<body>
+<div id="app" v-cloak>
+<pos-marco>
+  <section>
+    <div class="page-head">
+      <div><h1>Jugadores por edad</h1><p>Por año de nacimiento: la edad es la que cumplen este año.</p></div>
+    </div>
+    <div v-if="s.cargando" class="esqueleto" role="status" aria-label="Cargando…"></div>
+    <template v-else>
+      <div class="lideres">
+        <div class="card lider"><span class="label"><i class="fa-solid fa-users"></i> Con año</span><span class="lider-valor">{{ resumen.conAnio }}</span><span class="muted">jugadores</span></div>
+        <div class="card lider"><span class="label"><i class="fa-solid fa-cake-candles"></i> Edad promedio</span><span class="lider-valor">{{ resumen.edadPromedio ?? '—' }}</span><span class="muted">años</span></div>
+        <div class="card lider"><span class="label"><i class="fa-solid fa-circle-question"></i> Sin año</span><span class="lider-valor">{{ resumen.sinAnio }}</span><span class="muted">corrígelos en Lista</span></div>
+      </div>
+      <div class="toolbar" style="margin-top:18px">
+        <div class="seg"><button v-for="(n, k) in VISTAS" :key="k" :class="{ on: s.vista === k }" @click="s.vista = k">{{ n }}</button></div>
+        <div class="seg"><button :class="{ on: !s.soloConPartidos }" @click="s.soloConPartidos = false">Todos</button><button :class="{ on: s.soloConPartidos }" @click="s.soloConPartidos = true">Con partidos</button></div>
+      </div>
+      <div v-if="!filas.length" class="card empty"><i class="fa-solid fa-cake-candles"></i><h3>Aún no hay jugadores con año de nacimiento</h3></div>
+      <div v-else class="card tabla-wrap">
+        <table class="tabla">
+          <thead><tr><th>{{ s.vista === 'anios' ? 'Año' : 'Edad' }}</th><th class="r">Jugadores</th><th class="r opc">Jugaron</th><th class="r">PJ</th><th class="r">Goles</th><th class="r opc">Goles/PJ</th><th class="r opc">MVP</th><th class="r opc">Títulos</th><th class="opc">Goleador</th></tr></thead>
+          <tbody>
+            <tr v-for="f in filas" :key="f.anio || f.id">
+              <td><b>{{ etiqueta(f) }}</b><div class="barra-edad" :style="{ width: (f.jugadores / maximo * 100) + '%' }"></div></td>
+              <td class="r"><b>{{ f.jugadores }}</b></td>
+              <td class="r opc">{{ f.conPartidos }}</td>
+              <td class="r">{{ f.partidos }}</td>
+              <td class="r"><b>{{ f.goles }}</b></td>
+              <td class="r opc">{{ f.golesPorPartido.toFixed(2) }}</td>
+              <td class="r opc">{{ f.mvp }}</td>
+              <td class="r opc">{{ f.campeonatos }}</td>
+              <td class="opc truncate">{{ f.goleador ? `${f.goleador.nombre} (${f.goleador.goles})` : '—' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </template>
+  </section>
+</pos-marco>
+</div>
+<script type="module" src="/js/admin/jugadores/edades.js"></script>
+</body>
+</html>

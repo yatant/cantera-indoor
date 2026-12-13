@@ -21,8 +21,8 @@ android {
         applicationId = "com.blacklabs.cantera.admin"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
     }
 
     buildTypes {
@@ -57,6 +57,9 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
+    // Instala el perfil de arranque (src/main/baseline-prof.txt y los de Compose) aunque la app no venga de Play:
+    // el código que más se usa llega ya compilado y la app abre y se desplaza sin trabarse.
+    implementation(libs.androidx.profileinstaller)
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)

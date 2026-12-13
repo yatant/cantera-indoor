@@ -7,14 +7,15 @@
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#000000">
   <link rel="icon" href="/icons/icono.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="preload" href="/fonts/saira.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/saira-italica.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/fuentes.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
   <link rel="stylesheet" href="/css/cantera.css">
   <link rel="stylesheet" href="/css/admin.css">
+  <link rel="stylesheet" href="/css/admin-pantallas.css">
   <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
-  <script>try { var t = localStorage.getItem('tema'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+  <script src="/js/tema.js"></script>
 </head>
 <body>
 <div id="app" v-cloak>
@@ -27,23 +28,35 @@
     <div class="dias-semana">
       <button v-for="d in DIAS" :key="d" :class="{ on: s.dia === d }" @click="s.dia = d"><b>{{ d.slice(0, 3) }}</b><span>{{ fechaDia(d) }}</span><small v-if="cuantos(d)">{{ cuantos(d) }}</small></button>
     </div>
-    <div v-if="s.cargando" class="spinner"></div>
+    <div v-if="s.cargando" class="esqueleto" role="status" aria-label="Cargando…"></div>
     <div v-else-if="!delDia.length" class="card empty"><i class="fa-solid fa-futbol"></i><h3>Sin partidos el {{ s.dia.toLowerCase() }}</h3><p>La jornada se arma y se publica en Jornada.</p></div>
     <template v-else>
-      <h2 v-if="pendientes.length" class="sec">Por jugar · {{ pendientes.length }}</h2>
+      <h2 v-if="pendientes.length" class="sec">Por jugar <span class="cuenta-n">{{ pendientes.length }}</span></h2>
       <div class="cuentas">
-        <a v-for="p in pendientes" :key="p.key" class="card partido-card" :href="url(p)">
-          <span class="hora-grande">{{ p.hora }}</span>
-          <span style="min-width:0"><b class="truncate" style="display:block">{{ p.local }} vs {{ p.visitor || '¿?' }}</b><span class="faint truncate" style="display:block;font-size:12px">{{ p.torneo }}</span></span>
-          <i class="fa-solid fa-chevron-right faint"></i>
+        <a v-for="(p, i) in pendientes" :key="p.key" class="card partido-card entrada" :class="{ destacado: p.key === siguiente, 'sin-rival': !p.visitor }" :style="{ '--n': i }" :href="url(p)">
+          <span class="hora-bloque"><b>{{ p.hora }}</b><small>HRS</small></span>
+          <span class="partido-info">
+            <span class="partido-torneo"><span class="faint truncate">{{ p.torneo }}</span><span v-if="p.key === siguiente" class="pill-siguiente">Siguiente</span></span>
+            <span class="enfrentamiento">
+              <span><escudo-equipo :nombre="p.local" tam="chico"></escudo-equipo><b class="truncate">{{ p.local }}</b></span>
+              <span><escudo-equipo :nombre="p.visitor" tam="chico"></escudo-equipo><small class="faint">vs</small><b class="truncate" :class="{ 'falta-rival': !p.visitor }">{{ p.visitor || 'Falta rival' }}</b></span>
+            </span>
+            <span class="partido-accion"><i class="fa-solid" :class="p.visitor ? 'fa-stopwatch' : 'fa-calendar-plus'"></i>{{ p.visitor ? 'Abrir marcador' : 'Asignar rival en Jornada' }}</span>
+          </span>
         </a>
       </div>
-      <h2 v-if="jugados.length" class="sec" style="margin-top:20px">Jugados · {{ jugados.length }}</h2>
+      <h2 v-if="jugados.length" class="sec" style="margin-top:20px">Jugados <span class="cuenta-n">{{ jugados.length }}</span></h2>
       <div class="cuentas">
-        <div v-for="p in jugados" :key="p.key" class="card partido-card jugado">
-          <span class="hora-grande">{{ p.hora }}</span>
-          <span style="min-width:0"><b class="truncate" style="display:block">{{ p.local }} vs {{ p.visitor }}</b><span class="faint truncate" style="display:block;font-size:12px">{{ p.torneo }} · finalizado</span></span>
-          <i class="fa-solid fa-check ok-txt"></i>
+        <div v-for="(p, i) in jugados" :key="p.key" class="card partido-card jugado entrada" :style="{ '--n': i }">
+          <span class="hora-bloque"><b>{{ p.hora }}</b><small>HRS</small></span>
+          <span class="partido-info">
+            <span class="partido-torneo"><span class="faint truncate">{{ p.torneo }}</span></span>
+            <span class="enfrentamiento">
+              <span><escudo-equipo :nombre="p.local" tam="chico"></escudo-equipo><b class="truncate">{{ p.local }}</b></span>
+              <span><escudo-equipo :nombre="p.visitor" tam="chico"></escudo-equipo><small class="faint">vs</small><b class="truncate">{{ p.visitor }}</b></span>
+            </span>
+            <span class="partido-accion ok-txt"><i class="fa-solid fa-circle-check"></i>Finalizado</span>
+          </span>
         </div>
       </div>
     </template>
