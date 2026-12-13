@@ -39,18 +39,22 @@ export function campeones(torneos) {
         .sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '') || a.torneo.localeCompare(b.torneo));
 }
 
-/** Equipos con más títulos (el mismo nombre en distintos torneos cuenta junto). */
+/**
+ * Equipos con más títulos (el mismo nombre en distintos torneos cuenta junto). `torneoId` es el de su
+ * título más reciente (la lista de campeones viene del más reciente al más viejo): abre su página.
+ */
 export function equiposMasGanadores(listaCampeones) {
     const r = {};
     (listaCampeones || []).forEach(c => {
         const k = normalizar(c.campeon);
-        r[k] ??= { equipo: c.campeon, titulos: 0, finales: 0, torneos: [] };
+        r[k] ??= { equipo: c.campeon, titulos: 0, finales: 0, torneos: [], torneoId: null };
+        if (!r[k].titulos) { r[k].torneoId = c.torneoId || null; r[k].equipo = c.campeon; }
         r[k].titulos++;
         r[k].finales++;
         r[k].torneos.push(c.torneo);
         if (c.subcampeon) {
             const s = normalizar(c.subcampeon);
-            r[s] ??= { equipo: c.subcampeon, titulos: 0, finales: 0, torneos: [] };
+            r[s] ??= { equipo: c.subcampeon, titulos: 0, finales: 0, torneos: [], torneoId: null };
             r[s].finales++;
         }
     });

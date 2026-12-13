@@ -271,3 +271,77 @@ button.list-row:hover { background: color-mix(in srgb, var(--primary) 4%, var(--
   .hero-vivo, .accesos button, .goleador-portada, .piso { transition: none; }
   .hero-vivo.gol { animation: none; }
 }
+
+/* =========================================================
+   Datos nuevos (sin lecturas nuevas): directorio de jugadores, cifras y disciplina del torneo,
+   previa del partido, figuras de la semana y récord contra cada rival (public-index/cifras-web.js).
+   ========================================================= */
+
+/* ---------- Jugadores: directorio con orden y categoría ---------- */
+.sec-titulo .sec-cuenta { margin-left: auto; font-size: 13px; font-weight: 700; padding-bottom: 6px; }
+.dir-filtros { display: flex; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; }
+.dir-campo { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1 1 140px; max-width: 320px; }
+.dir-campo > span { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); }
+.dir-campo select { appearance: none; -webkit-appearance: none; font: inherit; font-weight: 700; color: var(--text); background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23888' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 14px center / 12px 8px; border: 1px solid var(--border); border-radius: var(--rd-radio-sm); padding: 10px 38px 10px 14px; box-shadow: var(--rd-sombra); cursor: pointer; }
+.dir-campo select:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.dir-nota { font-size: 12.5px; margin: -4px 0 12px; }
+.leaders .card h3:has(.lider-nota) { flex-wrap: wrap; row-gap: 2px; }
+.lider-nota { flex-basis: 100%; font-family: var(--font); font-style: normal; text-transform: none; font-size: 11.5px; font-weight: 700; color: var(--text-3); }
+#directorio { scroll-margin-top: 90px; margin-top: 26px; }
+
+/* ---------- Torneo: cifras, MVP y disciplina ---------- */
+.cifras-torneo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 18px; }
+.ct-dato { padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; min-width: 0; text-align: left; }
+.ct-dato > b { font-family: var(--display); font-weight: 900; font-size: 32px; line-height: 1; color: var(--primary); font-variant-numeric: tabular-nums; }
+.ct-dato > span, .ct-txt small { font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
+.ct-eq { grid-column: span 3; flex-direction: row; align-items: center; gap: 12px; transition: transform .2s var(--resorte, ease); }
+.ct-eq:hover { transform: translateY(-2px); }
+.ct-txt { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
+.ct-txt .team { font-size: 20px; }
+.ct-txt small:last-child { text-transform: none; letter-spacing: 0; font-weight: 600; }
+/* Con «Cifras» son hasta 5 pestañas: en el teléfono se deslizan en un renglón en vez de partirse en dos */
+@media (max-width: 520px) {
+  .subnav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .subnav::-webkit-scrollbar { display: none; }
+  .subnav button { padding: 8px 11px; flex: none; }
+}
+@media (min-width: 720px) {
+  .cifras-torneo { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .cifras-torneo > .ct-dato:not(.ct-eq) { grid-column: span 2; }
+}
+.standings.disciplina .name .truncate { display: block; max-width: 180px; }
+.standings.disciplina th .card-y, .standings.disciplina th .card-r { display: inline-block; vertical-align: middle; }
+
+/* ---------- Partido sin jugar: previa ---------- */
+.previa { padding: 6px 0; }
+.previa-fila { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; padding: 8px 16px; }
+.previa-fila + .previa-fila { border-top: 1px solid var(--border); }
+.previa-fila > .faint { font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; text-align: center; }
+.previa-fila > b { font-family: var(--display); font-weight: 900; font-size: 22px; line-height: 1; font-variant-numeric: tabular-nums; }
+.previa-fila .r { text-align: right; justify-content: flex-end; }
+.previa-cab .team { font-size: 17px; }
+.previa-frente > b { font-size: 30px; color: var(--primary); }
+
+/* ---------- Portada: figuras de la semana ---------- */
+.goleador-portada.semana { margin-top: 0; }
+.goleador-portada.semana .gp-avatar i { display: none; }
+.partido-semana { width: 100%; margin-top: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; text-align: left; transition: transform .2s var(--resorte, ease); }
+.partido-semana:hover { transform: translateY(-2px); }
+.partido-semana > small:first-child { font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--primary); }
+.partido-semana > small:last-child { font-size: 12px; }
+.ps-vs { display: grid; grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.ps-vs .team { font-size: 16px; }
+.ps-vs .team:nth-child(4) { text-align: right; }
+.ps-marcador { font-family: var(--display); font-weight: 900; font-size: 22px; font-variant-numeric: tabular-nums; }
+.portada-lado > .sec-titulo { margin-top: 22px; }
+
+/* ---------- Página de equipo: contra cada rival ---------- */
+.rival-fila .grow { display: flex; flex-direction: column; min-width: 0; }
+.rival-fila .grow small { font-size: 12px; }
+.rival-rec { display: inline-flex; gap: 3px; flex: none; }
+.rival-rec b { min-width: 24px; height: 24px; padding: 0 5px; border-radius: 7px; display: grid; place-items: center; color: #fff; font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.rival-rec .G { background: var(--win); } .rival-rec .ES { background: #a3a3a3; } .rival-rec .P { background: var(--red-card); }
+
+@media (prefers-reduced-motion: reduce) {
+  .ct-eq, .partido-semana { transition: none; }
+}
