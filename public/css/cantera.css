@@ -1,6 +1,10 @@
 /* =========================================================
-   Cantera Indoor · estilos compartidos (web pública y TV)
-   Misma paleta que la app Android (slate / indigo).
+   Cantera Indoor · estilos compartidos de la web pública
+   (portada, TV, privacidad, 404 y manual; el panel también lo carga).
+
+   Un solo juego de tokens para todas las páginas: colores, medidas
+   (--radius-*), sombras (--shadow*) y tipografía. No definas otros
+   radios o sombras en las hojas de cada página: usa estos.
    ========================================================= */
 
 :root {
@@ -24,10 +28,20 @@
   --red-card: #ef4444;
   --local: #0ea5e9;
   --visitor: #d946ef;
-  --shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 4px 16px rgba(0, 0, 0, .06);
-  --shadow-lg: 0 12px 40px rgba(0, 0, 0, .18);
-  --radius: 18px;
-  --radius-sm: 12px;
+  /* Estado «final» de un partido y piso de cada cancha (los mismos de splash.css) */
+  --final: #a8a29e;
+  --piso-rapido: #16a34a;
+  --piso-mini6: #d22a2d;
+  --piso-f7: #2563eb;
+  /* Sombras: --shadow para tarjetas y controles, --shadow-lg para lo que flota */
+  --shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 6px 18px rgba(0, 0, 0, .05);
+  --shadow-lg: 0 18px 40px rgba(0, 0, 0, .14);
+  /* Radios: de chico a grande */
+  --radius-xs: 10px;  /* botones dentro de un control, cuadritos */
+  --radius-sm: 14px;  /* controles: buscadores, pestañas, días, botones */
+  --radius: 20px;     /* tarjetas, banners y avisos */
+  --radius-lg: 24px;  /* portada, hojas y cabeceras grandes */
+  --pill: 999px;      /* píldoras y chips */
   --font: 'Saira', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --display: 'Saira Condensed', 'Saira', sans-serif;
   color-scheme: light;
@@ -51,7 +65,9 @@
     --win-soft: #0f2e24;
     --gold: #fbbf24;
     --gold-soft: #33260a;
-    --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 4px 16px rgba(0, 0, 0, .25);
+    --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 6px 18px rgba(0, 0, 0, .28);
+    --shadow-lg: 0 18px 40px rgba(0, 0, 0, .5);
+    --final: #57534e;
     color-scheme: dark;
   }
 }
@@ -73,7 +89,9 @@
   --win-soft: #0f2e24;
   --gold: #fbbf24;
   --gold-soft: #33260a;
-  --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 4px 16px rgba(0, 0, 0, .25);
+  --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 6px 18px rgba(0, 0, 0, .28);
+  --shadow-lg: 0 18px 40px rgba(0, 0, 0, .5);
+  --final: #57534e;
   color-scheme: dark;
 }
 
@@ -106,7 +124,7 @@ input { font: inherit; color: inherit; }
 
 .chip {
   display: inline-flex; align-items: center; gap: 6px;
-  padding: 4px 10px; border-radius: 999px;
+  padding: 4px 10px; border-radius: var(--pill);
   font-size: 12px; font-weight: 700; white-space: nowrap;
   background: var(--surface-2); color: var(--text-2);
 }
@@ -121,7 +139,7 @@ input { font: inherit; color: inherit; }
 
 .badge-live {
   display: inline-flex; align-items: center; gap: 8px;
-  padding: 4px 10px; border-radius: 999px;
+  padding: 4px 10px; border-radius: var(--pill);
   background: var(--live-soft); color: var(--live);
   font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
 }
