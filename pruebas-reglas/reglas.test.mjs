@@ -88,8 +88,22 @@ await caso('el árbitro no publica jornada nueva', () => assertFails(setDoc(doc(
 await caso('el árbitro suma estadísticas', () => assertSucceeds(updateDoc(doc(db('rafa'), 'jugadores/j1'), { goles: increment(2) })));
 await caso('el árbitro crea un jugador', () => assertSucceeds(setDoc(doc(db('rafa'), 'jugadores/j2'), { nombre: 'Nuevo' })));
 await caso('el árbitro no borra jugadores', () => assertFails(deleteDoc(doc(db('rafa'), 'jugadores/j1'))));
-await caso('sin sesión no se leen las fichas de jugadores', () => assertFails(getDoc(doc(db(null), 'jugadores/j1'))));
-await caso('un usuario sin perfil no lee las fichas', () => assertFails(getDoc(doc(db('zoe'), 'jugadores/j1'))));
+await caso('sin sesión se lee la ficha de un jugador', () => assertSucceeds(getDoc(doc(db(null), 'jugadores/j1'))));
+await caso('sin sesión se buscan hasta 5 jugadores', () =>
+  assertSucceeds(getDocs(query(collection(db(null), 'jugadores'), where('prefijos', 'array-contains', 'jos'), limit(5)))));
+await caso('sin sesión no se buscan más de 5', () =>
+  assertFails(getDocs(query(collection(db(null), 'jugadores'), where('prefijos', 'array-contains', 'jos'), limit(6)))));
+await caso('sin sesión no se baja la colección completa', () => assertFails(getDocs(collection(db(null), 'jugadores'))));
+await caso('el árbitro baja la colección completa', () => assertSucceeds(getDocs(collection(db('rafa'), 'jugadores'))));
+await caso('sin sesión no se editan fichas', () => assertFails(updateDoc(doc(db(null), 'jugadores/j1'), { goles: 9 })));
+await caso('sin sesión se leen los líderes', () => assertSucceeds(getDoc(doc(db(null), 'resumen/lideres'))));
+await caso('el árbitro guarda los líderes', () =>
+  assertSucceeds(setDoc(doc(db('rafa'), 'resumen/lideres'), { listas: { goles: ['j1'] }, jugadores: { j1: { nombre: 'J', goles: 1 } }, version: 1 })));
+await caso('los líderes no aceptan otros campos', () =>
+  assertFails(setDoc(doc(db('rafa'), 'resumen/lideres'), { listas: {}, jugadores: {}, otro: 1 })));
+await caso('sin sesión no se escriben los líderes', () => assertFails(setDoc(doc(db(null), 'resumen/lideres'), { listas: {}, jugadores: {} })));
+await caso('un usuario sin perfil no escribe los líderes', () => assertFails(setDoc(doc(db('zoe'), 'resumen/lideres'), { listas: {}, jugadores: {} })));
+await caso('el árbitro no borra los líderes', () => assertFails(deleteDoc(doc(db('rafa'), 'resumen/lideres'))));
 await caso('el árbitro lee las fichas', () => assertSucceeds(getDoc(doc(db('rafa'), 'jugadores/j1'))));
 await caso('el árbitro crea un jugador y su resumen juntos', async () => {
   const d = db('rafa'); const b = writeBatch(d);
@@ -141,7 +155,7 @@ await caso('el cajero cambia su nombre', () => assertSucceeds(updateDoc(doc(db('
 await caso('el cajero no se sube a admin', () => assertFails(updateDoc(doc(db('caja'), 'usuarios/caja'), { rol: 'admin' })));
 await caso('el cajero no edita torneos', () => assertFails(updateDoc(doc(db('caja'), 'torneos/t1'), { games: [] })));
 await caso('el cajero no publica marcador', () => assertFails(setDoc(doc(db('caja'), 'en_vivo/partido'), { status: 'live' })));
-await caso('el cajero no lee fichas de jugadores', () => assertFails(getDoc(doc(db('caja'), 'jugadores/j1'))));
+await caso('el cajero lee una ficha (son públicas)', () => assertSucceeds(getDoc(doc(db('caja'), 'jugadores/j1'))));
 await caso('el admin crea un producto', () =>
   assertSucceeds(setDoc(doc(db('ana'), 'pos_productos/coca'), { nombre: 'Coca 600', precioCent: 2000, costoCent: 1200, stock: 10, activo: true })));
 await caso('el cajero lee el catálogo', () => assertSucceeds(getDoc(doc(db('caja'), 'pos_productos/coca'))));

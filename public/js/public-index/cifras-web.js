@@ -1,76 +1,12 @@
-// Cifras de la web pública que salen de lo que ya se descarga (torneos activos, jornada de la semana y
-// resumen/jugadores): 0 lecturas nuevas. Directorio de jugadores, cifras y disciplina del torneo, previa
-// de un partido, figuras de la semana y récord contra cada rival. Funciones puras, sin Firestore ni DOM.
+// Cifras de la web pública que salen de lo que ya se descarga (torneos activos y jornada de la semana):
+// 0 lecturas nuevas. Cifras y disciplina del torneo, previa de un partido, figuras de la semana y récord
+// contra cada rival (los líderes de jugadores están en jugadores-web.js). Funciones puras, sin Firestore ni DOM.
 // Solo existen en la web pública (son para el público, no para administrar): no tienen espejo en la app.
 // Pruebas: scripts/cifras-web.test.mjs.
 import { normalizar, nombreDe, idDe } from './utils.js';
 import { golesDe, resultadoPara } from './stats-engine.js';
 
-// ---------- Directorio de jugadores ----------
-
-/** Jugadores por página en el directorio. */
-export const JUGADORES_POR_PAGINA = 12;
-/** Partidos mínimos para entrar al orden y a los líderes de goles por partido. */
-export const MIN_PARTIDOS_PROMEDIO = 5;
-
-/** Órdenes del directorio: [id, texto]. */
-export const ORDENES_JUGADORES = [
-    ['goles', 'Goles'],
-    ['partidos', 'Partidos'],
-    ['promedio', 'Goles por partido'],
-    ['mvp', 'MVP'],
-    ['nombre', 'Nombre'],
-];
-
-/** Goles por partido de un jugador (0 sin partidos). */
-export const golesPorPartido = (j) => (j?.partidos > 0 ? (j.goles || 0) / j.partidos : 0);
-
-const anioDe = (j) => (Number.isInteger(j?.anioNacimiento) && j.anioNacimiento > 1900 ? j.anioNacimiento : null);
 const porNombre = (a, b) => (a.nombre || '').localeCompare(b.nombre || '');
-
-/**
- * Categorías (año de nacimiento) que hay entre los jugadores, de la más joven a la más grande:
- * [{ anio, n }]. Los que no tienen año no forman categoría.
- */
-export function categoriasDe(jugadores) {
-    const cuenta = {};
-    (jugadores || []).forEach(j => { const a = anioDe(j); if (a) cuenta[a] = (cuenta[a] || 0) + 1; });
-    return Object.entries(cuenta).map(([anio, n]) => ({ anio: Number(anio), n })).sort((a, b) => b.anio - a.anio);
-}
-
-/**
- * Todos los jugadores con el orden y la categoría elegidos.
- * - categoria: año de nacimiento, 'sin' (sin año registrado) o null (todos).
- * - orden 'promedio': primero los que tienen al menos [minPartidos] partidos (por goles por partido);
- *   los de menos partidos van al final, para que 1 partido con 2 goles no encabece la lista.
- * Empates: más goles y luego el nombre.
- */
-export function directorioJugadores(jugadores, { orden = 'goles', categoria = null, minPartidos = MIN_PARTIDOS_PROMEDIO } = {}) {
-    let lista = [...(jugadores || [])];
-    if (categoria === 'sin') lista = lista.filter(j => !anioDe(j));
-    else if (categoria != null && categoria !== '') lista = lista.filter(j => anioDe(j) === Number(categoria));
-    const num = (j, campo) => j[campo] || 0;
-    const cmp = {
-        goles: (a, b) => num(b, 'goles') - num(a, 'goles') || num(a, 'partidos') - num(b, 'partidos') || porNombre(a, b),
-        partidos: (a, b) => num(b, 'partidos') - num(a, 'partidos') || num(b, 'goles') - num(a, 'goles') || porNombre(a, b),
-        mvp: (a, b) => num(b, 'mvp') - num(a, 'mvp') || num(b, 'goles') - num(a, 'goles') || porNombre(a, b),
-        nombre: porNombre,
-        promedio: (a, b) => {
-            const ca = num(a, 'partidos') >= minPartidos, cb = num(b, 'partidos') >= minPartidos;
-            if (ca !== cb) return ca ? -1 : 1;
-            return golesPorPartido(b) - golesPorPartido(a) || num(b, 'goles') - num(a, 'goles') || porNombre(a, b);
-        },
-    }[orden] || porNombre;
-    return lista.sort(cmp);
-}
-
-/** Líderes de goles por partido: con al menos [minPartidos] partidos y algún gol. */
-export function lideresPromedio(jugadores, { minPartidos = MIN_PARTIDOS_PROMEDIO, n = 5 } = {}) {
-    return (jugadores || [])
-        .filter(j => (j.partidos || 0) >= minPartidos && (j.goles || 0) > 0)
-        .sort((a, b) => golesPorPartido(b) - golesPorPartido(a) || (b.goles || 0) - (a.goles || 0) || porNombre(a, b))
-        .slice(0, n);
-}
 
 // ---------- Torneo: cifras, disciplina y MVP ----------
 

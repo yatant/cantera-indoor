@@ -72,8 +72,12 @@ service cloud.firestore {
     // Fichas y estadísticas acumuladas de los jugadores (año de nacimiento, nunca la fecha completa).
     // Solo las leen administradores y árbitros; la web lee `resumen/jugadores_0..3`.
     // El árbitro crea jugadores (refuerzos) y suma estadísticas al finalizar un partido.
+    // Lectura pública: la web pública abre la ficha de un jugador (1 lectura) y lo busca al dar Enter
+    // por `prefijos` (a lo más 5). Por eso aquí solo van datos públicos: nombre, año de nacimiento
+    // (nunca la fecha completa, que el panel y la app borran) y estadísticas.
     match /jugadores/{jugadorId} {
-      allow read: if puedeArbitrar();
+      allow get: if true;
+      allow list: if (request.query.limit != null && request.query.limit <= 5) || puedeArbitrar();
       allow create, update: if puedeArbitrar();
       allow delete: if esAdmin();
     }
@@ -99,6 +103,18 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['jugadores', 'actualizado'])
         && request.resource.data.jugadores is map;
       allow delete: if parte.matches('jugadores_[0-3]') && esAdmin();
+    }
+
+    // Líderes de la web pública (public-index/jugadores-web.js ↔ JugadoresWeb.kt): los primeros de cada
+    // categoría y la referencia de la carta de Copa. Lo actualizan quien suma estadísticas (árbitro o
+    // admin) y la revisión del panel o de la app.
+    match /resumen/lideres {
+      allow read: if true;
+      allow create, update: if puedeArbitrar()
+        && request.resource.data.keys().hasOnly(['listas', 'jugadores', 'copa', 'version', 'actualizado'])
+        && request.resource.data.listas is map
+        && request.resource.data.jugadores is map;
+      allow delete: if esAdmin();
     }
 
     // El documento único de antes de repartir: ya nadie escribe en él (una app sin actualizar falla

@@ -1,7 +1,6 @@
 import { db, rtdb } from './firebase-config.js';
 import { collection, doc, getDoc, getDocs, onSnapshot, query, where, orderBy, limit } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 import { ref, onValue } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-database.js";
-import { idParteDe, unir } from './public-index/partes-jugadores.js';
 import { obtenerIdSemana, diaDeHoy, iniciales, DIAS } from './public-index/utils.js';
 import { ESQUEMA } from './admin/comun/horarios.js';
 import { golesDe, ganadorDe } from './public-index/stats-engine.js';
@@ -153,10 +152,10 @@ createApp({
                     const goles = gol.get('goles') || {};
                     let nombres = {};
                     if (Object.keys(goles).length) {
-                        // Solo las partes del resumen donde viven los goleadores (resumen/jugadores_0..3)
-                        const partes = [...new Set(Object.keys(goles).map(idParteDe))];
-                        const mapas = await Promise.all(partes.map(async (id) => (await getDoc(doc(db, 'resumen', id))).get('jugadores') || {}));
-                        nombres = Object.fromEntries(Object.entries(unir(mapas)).map(([id, j]) => [id, j?.nombre]).filter(([, n]) => n));
+                        // Solo las fichas (jugadores/{id}) de los 8 con más goles: la TV muestra 5 (1 lectura cada una)
+                        const ids = Object.entries(goles).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([id]) => id);
+                        const fichas = await Promise.all(ids.map(id => getDoc(doc(db, 'jugadores', id)).catch(() => null)));
+                        nombres = Object.fromEntries(fichas.filter(f => f?.exists()).map(f => [f.id, f.get('nombre')]).filter(([, n]) => n));
                     }
                     state.copa = copaParaTV(top.docs.map(d => d.data()), goles, nombres);
                 } catch (e) { console.warn('Copa Cantera:', e); }

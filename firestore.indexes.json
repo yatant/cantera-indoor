@@ -27,6 +27,20 @@
           "order": "DESCENDING"
         }
       ]
+    },
+    {
+      "collectionGroup": "jugadores",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "prefijos",
+          "arrayConfig": "CONTAINS"
+        },
+        {
+          "fieldPath": "goles",
+          "order": "DESCENDING"
+        }
+      ]
     }
   ],
   "fieldOverrides": [

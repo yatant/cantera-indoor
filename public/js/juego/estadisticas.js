@@ -44,6 +44,54 @@ export function factorEdad(anioNacimiento, anioActual) {
     return limitar(1 - (edad - 28) * 0.03, 0.2, 1);      // 38 años: 0.7 · 55: 0.2
 }
 
+const SUAVE = 4;
+/** Registros de un jugador convertidos en lo que se compara contra los demás. */
+function crudoCopa(j) {
+    const p = num(j.partidos);
+    return {
+        golesPartido: num(j.goles) / (p + SUAVE),
+        mvpPartido: num(j.mvp) / (p + SUAVE),
+        experiencia: p + 4 * num(j.torneos),
+        limpieza: -num(j.faltas) / (p + SUAVE),
+        titulos: num(j.campeonatos) * 2 + num(j.campeonGoleador) * 3 + num(j.mvp),
+        partidos: p,
+    };
+}
+
+/** Lo que se compara entre jugadores para la carta. */
+export const METRICAS_COPA = ['golesPartido', 'mvpPartido', 'experiencia', 'limpieza', 'titulos'];
+const redondearRef = (v) => Math.round(v * 10000) / 10000;
+
+/**
+ * Referencia para medir a un jugador contra todos sin tenerlos: por métrica, los valores ordenados
+ * (todos si son pocos; si no, [puntos] repartidos parejo). La guarda el panel en resumen/lideres.
+ */
+export function referenciaCopa(jugadores, puntos = 101) {
+    const crudo = (jugadores || []).filter(j => j && j.id && j.nombre).map(crudoCopa);
+    const ref = {};
+    for (const m of METRICAS_COPA) {
+        const vals = crudo.map(c => redondearRef(c[m])).sort((a, b) => a - b);
+        ref[m] = vals.length <= puntos ? vals
+            : Array.from({ length: puntos }, (_, k) => vals[Math.round(k * (vals.length - 1) / (puntos - 1))]);
+    }
+    return ref;
+}
+
+/** Lugar (0..1) de [v] dentro de la referencia ordenada [ref]; igual que percentiles() si [ref] trae a todos. */
+export function percentilEn(ref, v) {
+    const n = ref.length;
+    if (n <= 1 || ref[0] === ref[n - 1]) return 0.5;
+    let menos = 0;
+    while (menos < n && ref[menos] < v) menos++;
+    let iguales = 0;
+    while (menos + iguales < n && ref[menos + iguales] === v) iguales++;
+    if (iguales) return (menos + menos + iguales - 1) / 2 / (n - 1);
+    if (menos === 0) return 0;
+    if (menos === n) return 1;
+    const a = ref[menos - 1], b = ref[menos];
+    return (menos - 1 + (v - a) / (b - a)) / (n - 1);
+}
+
 /**
  * Convierte los registros de los jugadores en estadísticas de juego (1..99):
  * - tiro: goles por partido y títulos de goleador.
@@ -55,21 +103,14 @@ export function factorEdad(anioNacimiento, anioActual) {
  * Los promedios por partido se "suavizan" (se suman partidos ficticios) para que un jugador con
  * 1 partido y 1 gol no supere a uno con 40 partidos y 30 goles.
  */
-export function calcularEstadisticas(jugadores, anioActual = new Date().getFullYear()) {
+export function calcularEstadisticas(jugadores, anioActual = new Date().getFullYear(), referencia = null) {
     const lista = jugadores.filter(j => j && j.id && j.nombre);
-    const SUAVE = 4;
-    const crudo = lista.map(j => {
-        const p = num(j.partidos);
-        return {
-            golesPartido: num(j.goles) / (p + SUAVE),
-            mvpPartido: num(j.mvp) / (p + SUAVE),
-            experiencia: p + 4 * num(j.torneos),
-            limpieza: -num(j.faltas) / (p + SUAVE),
-            titulos: num(j.campeonatos) * 2 + num(j.campeonGoleador) * 3 + num(j.mvp),
-            partidos: p,
-        };
-    });
-    const pc = (campo) => percentiles(crudo.map(c => c[campo]));
+    const crudo = lista.map(crudoCopa);
+    // Con [referencia] (resumen/lideres → copa, ver referenciaCopa) el lugar de cada uno se mide contra
+    // todos los jugadores sin bajarlos: así la web pública arma la carta de una ficha suelta.
+    const pc = referencia
+        ? (campo) => crudo.map(c => percentilEn(referencia[campo] || [], redondearRef(c[campo])))
+        : (campo) => percentiles(crudo.map(c => c[campo]));
     const pGol = pc('golesPartido'), pMvp = pc('mvpPartido'), pExp = pc('experiencia');
     const pLimp = pc('limpieza'), pTit = pc('titulos');
 

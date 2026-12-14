@@ -9,6 +9,8 @@ import { onSnapshot, getDoc, getDocs } from './lecturas.js';
 import { entradaSalon, historialesDeTorneo, tamanoAprox, LIMITE_SALON_BYTES } from '../../public-index/resumenes-torneo.js';
 import { sumarFichas, unificarEnTorneo, unificarHistoriales, unificarSalon } from '../jugadores/unificar-calc.js';
 import { PARTES_JUGADORES, parteJugador, idParte, idsPartes, repartir, unir } from '../../public-index/partes-jugadores.js';
+import { prefijosBusqueda, lideresDesde, fusionarLideres, mismosLideres, VERSION_BUSQUEDA } from '../../public-index/jugadores-web.js';
+import { referenciaCopa } from '../../juego/estadisticas.js';
 
 const torneosRef = collection(db, 'torneos');
 const jugadoresRef = collection(db, 'jugadores');
@@ -17,6 +19,8 @@ const jugadoresRef = collection(db, 'jugadores');
 const resumenParteRef = (n) => doc(db, 'resumen', idParte(n));
 const resumenDe = (jugadorId) => resumenParteRef(parteJugador(jugadorId));
 const resumenPartesRefs = idsPartes().map(id => doc(db, 'resumen', id));
+// Líderes de la web pública y referencia de la carta de Copa (public-index/jugadores-web.js ↔ JugadoresWeb.kt)
+const lideresRef = doc(db, 'resumen', 'lideres');
 // Documento único de antes de repartir (se reparte y se borra una vez, ver repartirResumenViejo)
 const resumenViejoRef = doc(db, 'resumen', 'jugadores');
 // Resúmenes de torneos cerrados para la web pública (ver public-index/resumenes-torneo.js)
@@ -52,7 +56,7 @@ const resumenWeb = (j) => ({
  */
 export function escucharJugadores(cb, onError) {
     const partes = new Array(PARTES_JUGADORES).fill(null);   // { mapa, servidor } de cada parte
-    let revisado = false;
+    let revisado = false, lideresRevisados = false;
     const quitar = resumenPartesRefs.map((ref, n) => onSnapshot(ref, (snap) => {
         partes[n] = { mapa: snap.get('jugadores') || {}, servidor: !snap.metadata?.fromCache };
         if (partes.some(p => !p)) return;
@@ -62,11 +66,68 @@ export function escucharJugadores(cb, onError) {
             revisado = true;
             repartirResumenViejo().catch(e => console.warn('Resumen de jugadores:', e));
         }
-        cb(Object.entries(mapa).filter(([, d]) => d?.nombre).map(([id, d]) => jugadorDe(id, d))
-            .sort((a, b) => normalizarNombre(a.nombre).localeCompare(normalizarNombre(b.nombre))));
+        const lista = Object.entries(mapa).filter(([, d]) => d?.nombre).map(([id, d]) => jugadorDe(id, d))
+            .sort((a, b) => normalizarNombre(a.nombre).localeCompare(normalizarNombre(b.nombre)));
+        // Con la lista completa del servidor, una vez por página: líderes y búsqueda de la web al día
+        if (!lideresRevisados && lista.length && partes.every(p => p.servidor)) {
+            lideresRevisados = true;
+            revisarLideres(lista).catch(e => console.warn('Líderes de la web:', e));
+        }
+        cb(lista);
     }, onError));
     return () => quitar.forEach(f => f());
 }
+
+/**
+ * Rehace resumen/lideres desde la lista completa si cambió (1 lectura; 1 escritura solo si hace falta),
+ * con la referencia de la carta de Copa (solo la calcula el panel: el juego no tiene espejo en la app).
+ * Si la búsqueda de la web es de una versión anterior (o nunca se hizo), antes escribe `prefijos` en
+ * cada jugador y borra fechas de nacimiento completas del formato anterior: las fichas son públicas.
+ */
+export async function revisarLideres(lista) {
+    const s = await getDoc(lideresRef);
+    const version = s.exists() ? s.get('version') || 0 : 0;
+    if (version < VERSION_BUSQUEDA) await escribirPrefijos(lista);
+    const esperado = lideresDesde(lista);
+    const copa = referenciaCopa(lista);
+    const igual = s.exists() && version >= VERSION_BUSQUEDA && mismosLideres(esperado, s.data())
+        && JSON.stringify(s.get('copa') || null) === JSON.stringify(copa);
+    if (igual) return false;
+    await setDoc(lideresRef, { ...esperado, copa, version: VERSION_BUSQUEDA, actualizado: new Date().toISOString() });
+    return true;
+}
+
+/** `prefijos` de búsqueda en cada jugador (en lotes de 400). goles: increment(0) lo crea si faltaba, para ordenar. */
+async function escribirPrefijos(lista) {
+    for (let i = 0; i < lista.length; i += 400) {
+        const b = writeBatch(db);
+        for (const j of lista.slice(i, i + 400)) {
+            b.set(doc(jugadoresRef, j.id), { prefijos: prefijosBusqueda(j.nombre), goles: increment(0), fechaNacimiento: deleteField() }, { merge: true });
+        }
+        await b.commit();
+    }
+}
+
+/**
+ * Pone al día resumen/lideres tras sumar estadísticas, editar o unificar: lee los líderes y las fichas de
+ * [ids] (las cifras solo suben, así que basta con fusionarlos) y quita [quitar]. Si aún no hay líderes no
+ * hace nada (los crea la revisión del panel). Igual que CanteraRepository.actualizarLideres.
+ */
+export async function actualizarLideres(ids, quitar = []) {
+    const unicos = [...new Set(ids)].filter(Boolean);
+    if (!unicos.length && !quitar.length) return;
+    await runTransaction(db, async (tx) => {
+        const s = await tx.get(lideresRef);
+        if (!s.exists()) return;
+        const fichas = await Promise.all(unicos.map(id => tx.get(doc(jugadoresRef, id))));
+        const frescos = fichas.filter(f => f.exists()).map(f => jugadorDe(f.id, f.data()));
+        const nuevo = fusionarLideres(s.data(), frescos, quitar);
+        if (!mismosLideres(nuevo, s.data())) tx.update(lideresRef, { ...nuevo, actualizado: new Date().toISOString() });
+    });
+}
+
+/** Tras sumar estadísticas no se detiene a nadie si los líderes fallan: se corrigen en la siguiente revisión. */
+export const lideresTrasSumar = (stats) => actualizarLideres(Object.keys(stats || {})).catch(e => console.warn('Líderes de la web:', e));
 
 /**
  * Si existe el documento único de antes (resumen/jugadores), copia sus jugadores a las partes y lo borra.
@@ -96,7 +157,7 @@ export async function crearJugador(nombre, anioNacimiento) {
     const j = jugadorDe(ref.id, { nombre: limpio, anioNacimiento });
     const b = writeBatch(db);
     b.set(ref, {
-        nombre: limpio, nombreBusqueda: normalizarNombre(limpio), anioNacimiento,
+        nombre: limpio, nombreBusqueda: normalizarNombre(limpio), prefijos: prefijosBusqueda(limpio), anioNacimiento,
         partidos: 0, goles: 0, faltas: 0, torneos: 0, campeonatos: 0, campeonGoleador: 0, mvp: 0,
         creado: new Date().toISOString(),
     });
@@ -167,12 +228,14 @@ export async function editarJugador(jugador, nombre, anioNacimiento, otros, usua
             if (s.get('games')) campos.games = cambio.games(s.get('games'), delJugador);
             tx.update(s.ref, campos);
         }
-        tx.update(ref, { nombre: limpio, nombreBusqueda: normalizarNombre(limpio), anioNacimiento, fechaNacimiento: deleteField() });
+        tx.update(ref, { nombre: limpio, nombreBusqueda: normalizarNombre(limpio), prefijos: prefijosBusqueda(limpio), anioNacimiento, fechaNacimiento: deleteField() });
         tx.update(resumenDe(jugador.id), new FieldPath('jugadores', jugador.id, 'nombre'), limpio,
             new FieldPath('jugadores', jugador.id, 'anioNacimiento'), anioNacimiento);
         const antes = `${viejo} (${js.get('anioNacimiento') ?? 'sin año'})`;
         bitacora(tx, usuario, 'jugador_editado', `${antes} → ${limpio} (${anioNacimiento})`, `jugadores/${jugador.id}`);
     });
+    // Si es líder, la web ve su nombre nuevo
+    await actualizarLideres([jugador.id]).catch(e => console.warn('Líderes de la web:', e));
 }
 
 /**
@@ -188,7 +251,7 @@ export async function unificarJugadores(quedaId, quitaId, usuario) {
         .filter(t => (t.datos.equipos || []).some(e => (e?.jugadores || []).some(j => j?.jugadorId === quitaId))).map(t => t.id);
     const cerrados = Object.keys((await getDoc(historialRef(quitaId))).get('torneos') || {});
     const refs = [...new Set([...activos, ...cerrados])].map(id => doc(torneosRef, id));
-    return runTransaction(db, async (tx) => {
+    const r = await runTransaction(db, async (tx) => {
         const [qs, xs, hq, hx, salon] = await Promise.all([
             tx.get(doc(jugadoresRef, quedaId)), tx.get(doc(jugadoresRef, quitaId)),
             tx.get(historialRef(quedaId)), tx.get(historialRef(quitaId)), tx.get(resumenSalonRef),
@@ -228,6 +291,8 @@ export async function unificarJugadores(quedaId, quitaId, usuario) {
         bitacora(tx, usuario, 'jugadores_unificados', `${quita.nombre} (${xs.get('anioNacimiento') ?? 'sin año'}) → ${queda.nombre} (${ficha.anioNacimiento ?? 'sin año'})`, `jugadores/${quedaId}`);
         return { torneos: cambiados };
     });
+    await actualizarLideres([quedaId], [quitaId]).catch(e => console.warn('Líderes de la web:', e));
+    return r;
 }
 
 /** Suma estadísticas (increment) a fichas y resumen de la web, dentro de una transacción. [stats]: { id: { goles, … } }. */
@@ -394,7 +459,7 @@ export const actualizarLiguilla = (id, config) => runTransaction(db, async (tx) 
  */
 export async function cerrarLiguilla(id, config, stats) {
     const ref = doc(torneosRef, id);
-    return runTransaction(db, async (tx) => {
+    const r = await runTransaction(db, async (tx) => {
         const s = await tx.get(ref);
         if (!s.exists()) throw new Error('No se encontró el torneo');
         const camp = s.get('configLiguilla')?.campeon;
@@ -404,6 +469,8 @@ export async function cerrarLiguilla(id, config, stats) {
         sumarStats(tx, stats);
         return escribirResumenes(tx, { id, ...s.data(), configLiguilla: config }, salon.exists() ? salon.get('torneos') || {} : {});
     });
+    await lideresTrasSumar(stats);
+    return r;
 }
 
 /** Escribe la entrada del salón (si cabe) y el historial de cada jugador de un torneo con campeón. */

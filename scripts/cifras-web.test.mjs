@@ -1,71 +1,15 @@
-// Pruebas de cifras-web.js: directorio de jugadores, cifras, disciplina y MVP del torneo, previa de un
+// Pruebas de cifras-web.js: cifras, disciplina y MVP del torneo, previa de un
 // partido, figuras de la semana y récord contra cada rival. Solo existen en la web pública.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    directorioJugadores, categoriasDe, lideresPromedio, golesPorPartido, MIN_PARTIDOS_PROMEDIO,
     cifrasTorneo, disciplinaTorneo, mvpDelTorneo, frenteEquipos, previaPartido, figurasSemana, recordContraRivales,
 } from '../public/js/public-index/cifras-web.js';
 import { procesarEstadisticas } from '../public/js/public-index/stats-engine.js';
 import { equiposMasGanadores } from '../public/js/public-index/salon.js';
-import { paginar } from '../public/js/public-index/resultados-torneo.js';
 
 const j = (nombre, goles = 0, extra = {}) => ({ nombre, goles, faltas: 0, ...extra });
 const partido = (ts, local, jl, visitor, jv, extra = {}) => ({ timestamp: ts, local: { nombre: local, jugadores: jl }, visitor: { nombre: visitor, jugadores: jv }, ...extra });
-
-// ---------- Directorio de jugadores ----------
-
-const jugadores = [
-    { id: 'a', nombre: 'Ana', goles: 10, partidos: 10, mvp: 1, anioNacimiento: 2010 },
-    { id: 'b', nombre: 'Beto', goles: 4, partidos: 1, mvp: 0, anioNacimiento: 2010 },
-    { id: 'c', nombre: 'Carla', goles: 12, partidos: 6, mvp: 3, anioNacimiento: 1995 },
-    { id: 'd', nombre: 'Dani', goles: 0, partidos: 20, mvp: 0 },
-    { id: 'e', nombre: 'Ema', goles: 10, partidos: 8, mvp: 1, anioNacimiento: 2011 },
-];
-
-test('directorio: órdenes', () => {
-    const ids = (o) => directorioJugadores(jugadores, { orden: o }).map(x => x.id);
-    assert.deepEqual(ids('goles'), ['c', 'e', 'a', 'b', 'd'], 'empate en goles: el de menos partidos primero');
-    assert.deepEqual(ids('partidos'), ['d', 'a', 'e', 'c', 'b']);
-    assert.deepEqual(ids('mvp'), ['c', 'a', 'e', 'b', 'd'], 'empate en MVP: más goles; luego el nombre');
-    assert.deepEqual(ids('nombre'), ['a', 'b', 'c', 'd', 'e']);
-    assert.deepEqual(ids('otro'), ['a', 'b', 'c', 'd', 'e'], 'un orden desconocido va por nombre');
-});
-
-test('directorio: goles por partido con mínimo de partidos', () => {
-    assert.equal(MIN_PARTIDOS_PROMEDIO, 5);
-    // Beto (4 en 1) no encabeza: tiene menos del mínimo y va después de los que sí lo cumplen
-    assert.deepEqual(directorioJugadores(jugadores, { orden: 'promedio' }).map(x => x.id), ['c', 'e', 'a', 'd', 'b']);
-    assert.deepEqual(directorioJugadores(jugadores, { orden: 'promedio', minPartidos: 1 }).map(x => x.id), ['b', 'c', 'e', 'a', 'd']);
-    assert.equal(golesPorPartido({ goles: 3, partidos: 0 }), 0);
-    assert.equal(golesPorPartido({ goles: 3, partidos: 2 }), 1.5);
-});
-
-test('directorio: filtro por categoría (año de nacimiento)', () => {
-    assert.deepEqual(categoriasDe(jugadores), [{ anio: 2011, n: 1 }, { anio: 2010, n: 2 }, { anio: 1995, n: 1 }]);
-    assert.deepEqual(directorioJugadores(jugadores, { categoria: 2010 }).map(x => x.id), ['a', 'b']);
-    assert.deepEqual(directorioJugadores(jugadores, { categoria: '2010' }).map(x => x.id), ['a', 'b'], 'el año también llega como texto del <select>');
-    assert.deepEqual(directorioJugadores(jugadores, { categoria: 'sin' }).map(x => x.id), ['d']);
-    assert.equal(directorioJugadores(jugadores, { categoria: null }).length, 5);
-    assert.equal(directorioJugadores(jugadores, { categoria: '' }).length, 5);
-    assert.deepEqual(categoriasDe([{ anioNacimiento: 'x' }, {}]), []);
-    assert.deepEqual(directorioJugadores(null), []);
-});
-
-test('directorio: no cambia la lista original y se pagina', () => {
-    const copia = jugadores.map(x => x.id);
-    directorioJugadores(jugadores, { orden: 'goles' });
-    assert.deepEqual(jugadores.map(x => x.id), copia);
-    const p = paginar(directorioJugadores(jugadores, { orden: 'nombre' }), 2, 2);
-    assert.deepEqual(p.items.map(x => x.id), ['c', 'd']);
-    assert.equal(p.total, 3);
-});
-
-test('líderes de goles por partido', () => {
-    assert.deepEqual(lideresPromedio(jugadores).map(x => x.id), ['c', 'e', 'a']);
-    assert.deepEqual(lideresPromedio(jugadores, { minPartidos: 1, n: 2 }).map(x => x.id), ['b', 'c']);
-    assert.deepEqual(lideresPromedio([]), []);
-});
 
 // ---------- Torneo ----------
 

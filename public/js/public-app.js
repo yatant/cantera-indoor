@@ -1,6 +1,6 @@
 import { db, rtdb } from './firebase-config.js';
 import { ref, onValue, goOffline, goOnline, set as rtdbSet, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-database.js";
-import { collection, doc, getDoc, getDocFromCache, getDocs, onSnapshot, query, where } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
+import { collection, doc, getDoc, getDocFromCache, getDocs, onSnapshot, query, where, orderBy, limit } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 import {
     DIAS, obtenerIdSemana, diaDeHoy, fechasDeLaSemana, inicioDeSemana,
     normalizar, coincide, cercania, nombreDe, idDe, edad, coloresDeTorneos, iniciales,
@@ -23,9 +23,8 @@ import { leerRutaComparar, rutaComparar, compararJugadores, marcadorComparacion,
 import { buscarTodo, MIN_LETRAS } from './public-index/buscador.js';
 import { vivoVigente, canchasEnVivo as canchasConVivo } from './public-index/en-vivo.js';
 import { crearEscuchas, crearMedidor, lecturasDe, textoActualizado } from './public-index/escuchas.js';
-import { idsPartes, unir } from './public-index/partes-jugadores.js';
+import { terminoBusqueda, listasLideres, jugadorWeb, golesPorPartido, LIMITE_BUSQUEDA, MIN_LETRAS_JUGADOR, MIN_PARTIDOS_PROMEDIO } from './public-index/jugadores-web.js';
 import {
-    JUGADORES_POR_PAGINA, MIN_PARTIDOS_PROMEDIO, ORDENES_JUGADORES, directorioJugadores, categoriasDe, lideresPromedio, golesPorPartido,
     cifrasTorneo, disciplinaTorneo, mvpDelTorneo, previaPartido, figurasSemana, recordContraRivales,
 } from './public-index/cifras-web.js';
 import { salonDesdeResumen, historialDesdeResumen, frenteDesdeHistoriales, torneosDelResumen } from './public-index/resumenes-torneo.js';
@@ -61,11 +60,11 @@ function conTransicion(cambiar) {
 const RESUMENES_VIGENCIA_MS = 24 * 60 * 60 * 1000;
 
 /**
- * Resumen de jugadores (resumen/jugadores_0..3): no se escucha en vivo, se lee y se guarda. Al abrir la
- * web sirve la copia de hasta 1 h; en Jugadores, una ficha, comparar o el buscador, la de hasta 5 min.
+ * La web pública nunca baja la lista completa de jugadores: Jugadores abre con resumen/lideres (1 lectura,
+ * copia de hasta 5 min), la ficha lee jugadores/{id} (1 lectura) y el buscador consulta al dar Enter, con
+ * a lo más LIMITE_BUSQUEDA resultados (public-index/jugadores-web.js).
  */
-const JUGADORES_VIGENCIA_MS = 60 * 60 * 1000;
-const JUGADORES_FRESCOS_MS = 5 * 60 * 1000;
+const LIDERES_VIGENCIA_MS = 5 * 60 * 1000;
 const CLAVE_RESUMENES_LEIDOS = 'resumenesLeidos';
 
 /**
@@ -133,12 +132,13 @@ createApp({
             dia: diaDeHoy(),
             busqueda: '',
             busquedaJugador: '',
-            ordenJugadores: 'goles',      // directorio de jugadores: goles | partidos | promedio | mvp | nombre
-            categoriaJugadores: '',       // año de nacimiento, 'sin' o '' (todos)
-            paginaJugadores: 1,
+            // Búsquedas de jugadores enviadas con Enter: { termino, lista, cargando } por buscador
+            busquedas: { jugadores: null, rival: null, global: null },
             cargandoJornada: true,
             cargandoTorneos: true,
-            cargandoJugadores: true,
+            cargandoLideres: true,
+            lideres: null,                // resumen/lideres: los primeros de cada categoría y la referencia de la carta
+            jugadoresFaltan: {},          // ids que se buscaron y no existen (la ficha se cierra)
             cargandoVivo: true,
             jornada: {},
             torneos: {},             // solo activos y en liguilla (los inactivos no se descargan en cada visita)
@@ -146,7 +146,7 @@ createApp({
             salonResumen: null,      // resumen/salon (1 lectura): Salón de la fama y buscador
             historiales: {},         // historial_jugadores/{id} (1 lectura por jugador): ficha y comparar
             torneosSueltos: {},      // torneo archivado abierto suelto (página de equipo o resultado viejo): 1 lectura
-            jugadores: {},
+            jugadores: {},           // solo los que se han visto: líderes, resultados de búsqueda y fichas abiertas
             vivos: {},               // marcador en vivo de cada cancha: { [cancha]: en_vivo/… }
             torneoSel: null,
             detalle: null,                // { tipo: 'partido', key } | { tipo: 'resultado', torneoId, clave } | { tipo: 'jugador', id } | { tipo: 'vivo' } | { tipo: 'miEquipo' }
@@ -298,8 +298,6 @@ createApp({
                 state.torneos = t;
                 state.cargandoTorneos = false;
             }), e => { console.error(e); state.cargandoTorneos = false; }));
-
-            cargarJugadores();
 
             cargarPatrocinadores();
             cargarContacto();
@@ -590,7 +588,8 @@ createApp({
             state.pestanaDetalle = 'resumen';
         };
         const abrirJugador = (id) => {
-            if (!id || !state.jugadores[id]) return;
+            if (!id) return;
+            pedirJugadores([id]);
             state.pestanaJugador = 'resumen';
             state.detalle = { tipo: 'jugador', id };
         };
@@ -723,59 +722,39 @@ createApp({
          * esto y lo que acumuló la app (resumen/jugadores), que no suma MVP de nombres sin vincular.
          */
         const mvpDePartidos = computed(() => mvpPorJugador(activos.value));
-        const listaJugadores = computed(() => Object.values(state.jugadores)
-            .map(j => ({ ...j, mvp: Math.max(j.mvp || 0, mvpDePartidos.value[j.id] || 0) }))
-            .sort((a, b) => (a.nombre || '').localeCompare(b.nombre || '')));
-        /** Categorías (año de nacimiento) para el filtro del directorio. */
-        const categoriasJugadores = computed(() => categoriasDe(listaJugadores.value));
-        /**
-         * Directorio: todos los jugadores con el orden y la categoría elegidos. Con búsqueda, los nombres
-         * más cercanos a lo escrito primero (los igual de cercanos, en el orden elegido).
-         */
-        const directorio = computed(() => {
-            const lista = directorioJugadores(listaJugadores.value, { orden: state.ordenJugadores, categoria: state.categoriaJugadores || null });
-            const q = state.busquedaJugador.trim();
-            if (!q) return lista;
-            return lista.map(j => ({ j, p: cercania(q, j.nombre) })).filter(x => x.p > 0).sort((a, b) => b.p - a.p).map(x => x.j);
-        });
-        const paginaJugadores = computed(() => paginar(directorio.value, state.paginaJugadores, JUGADORES_POR_PAGINA));
-        watch(() => [state.busquedaJugador, state.ordenJugadores, state.categoriaJugadores], () => { state.paginaJugadores = 1; });
-        const irAPaginaJugadores = (n) => {
-            state.paginaJugadores = paginar(directorio.value, n, JUGADORES_POR_PAGINA).pagina;
-            document.getElementById('directorio')?.scrollIntoView({ behavior: sinMovimiento() ? 'auto' : 'smooth', block: 'start' });
-        };
-        /** "2010 · 16 años" para el filtro de categoría. */
-        const textoCategoria = (c) => `${c.anio}${edad(c.anio) != null ? ' · ' + edad(c.anio) + ' años' : ''} (${c.n})`;
+        const conMvp = (j) => j && ({ ...j, mvp: Math.max(j.mvp || 0, mvpDePartidos.value[j.id] || 0) });
+        const listaJugadores = computed(() => Object.values(state.jugadores).map(conMvp));
 
         const lideres = computed(() => {
-            const top = (campo) => listaJugadores.value.filter(j => (j[campo] || 0) > 0)
-                .sort((a, b) => (b[campo] || 0) - (a[campo] || 0) || a.nombre.localeCompare(b.nombre)).slice(0, 5);
+            const l = listasLideres(state.lideres);
             return [
-                { campo: 'goles', titulo: 'Goleadores', icono: 'fa-futbol', ilu: 'balon', unidad: 'goles', lista: top('goles') },
-                { campo: 'partidos', titulo: 'Más partidos', icono: 'fa-person-running', ilu: 'cronometro', unidad: 'PJ', lista: top('partidos') },
-                { campo: 'campeonatos', titulo: 'Campeonatos', icono: 'fa-trophy', ilu: 'trofeo', unidad: 'títulos', lista: top('campeonatos') },
-                { campo: 'campeonGoleador', titulo: 'Campeón goleador', icono: 'fa-medal', ilu: 'medalla', unidad: 'veces', lista: top('campeonGoleador') },
-                { campo: 'mvp', titulo: 'Jugador del partido', icono: 'fa-star', ilu: 'estrella', unidad: 'MVP', lista: top('mvp') },
+                { campo: 'goles', titulo: 'Goleadores', icono: 'fa-futbol', ilu: 'balon', unidad: 'goles', lista: l.goles },
+                { campo: 'partidos', titulo: 'Más partidos', icono: 'fa-person-running', ilu: 'cronometro', unidad: 'PJ', lista: l.partidos },
+                { campo: 'campeonatos', titulo: 'Campeonatos', icono: 'fa-trophy', ilu: 'trofeo', unidad: 'títulos', lista: l.campeonatos },
+                { campo: 'campeonGoleador', titulo: 'Campeón goleador', icono: 'fa-medal', ilu: 'medalla', unidad: 'veces', lista: l.campeonGoleador },
+                { campo: 'mvp', titulo: 'Jugador del partido', icono: 'fa-star', ilu: 'estrella', unidad: 'MVP', lista: l.mvp },
                 {
                     campo: 'promedio', titulo: 'Goles por partido', nota: `Mínimo ${MIN_PARTIDOS_PROMEDIO} partidos`, icono: 'fa-bullseye', ilu: 'balon', unidad: 'por PJ',
-                    lista: lideresPromedio(listaJugadores.value), valor: (j) => golesPorPartido(j).toFixed(2),
+                    lista: l.promedio, valor: (j) => golesPorPartido(j).toFixed(2),
                 },
-            ].filter(l => l.lista.length > 0);
+            ].filter(x => x.lista.length > 0);
         });
 
-        const jugadorAbierto = computed(() => state.detalle?.tipo === 'jugador' ? listaJugadores.value.find(j => j.id === state.detalle.id) || null : null);
+        const jugadorAbierto = computed(() => state.detalle?.tipo === 'jugador' ? conMvp(state.jugadores[state.detalle.id]) || null : null);
 
         // Carta del jugador con las mismas estadísticas de Copa Cantera (js/juego/estadisticas.js).
         // El módulo del juego se descarga solo la primera vez que alguien abre una ficha.
         let modCopa = null;
         /** La ficha y la comparación muestran la carta: el módulo del juego se baja solo entonces. */
         const necesitaCopa = computed(() => !!jugadorAbierto.value || state.detalle?.tipo === 'comparar');
-        watch(() => [necesitaCopa.value, listaJugadores.value], async ([necesita]) => {
-            if (!necesita) return;
+        // La carta se mide contra todos con la referencia de resumen/lideres (copa), sin bajar la lista
+        watch(() => [necesitaCopa.value, listaJugadores.value, state.lideres?.copa], async ([necesita, , referencia]) => {
+            if (!necesita || !referencia) return;
             try {
                 modCopa ??= await import('./juego/estadisticas.js');
                 const porId = {};
-                modCopa.calcularEstadisticas(listaJugadores.value).forEach(e => { porId[e.id] = e; });
+                const anio = new Date().getFullYear();
+                listaJugadores.value.forEach(j => { modCopa.calcularEstadisticas([j], anio, referencia).forEach(e => { porId[e.id] = e; }); });
                 state.copa = porId;
             } catch (e) { console.error('Copa:', e); }
         });
@@ -816,30 +795,78 @@ createApp({
             return Date.now() - (leidos[clave] || 0) < vigencia ? getDocFromCache(ref).catch(delServidor) : delServidor();
         }
 
-        /**
-         * Todos los jugadores, de las partes del resumen (1 lectura por parte, 0 si la copia guardada tiene
-         * menos de [vigencia]). Los mantiene la app; solo traen el año de nacimiento, no la fecha completa.
-         */
-        let leyendoJugadores = null;
-        function cargarJugadores(vigencia = JUGADORES_VIGENCIA_MS) {
-            if (leyendoJugadores) return leyendoJugadores;
-            const parte = (id) => leerResumen(doc(db, 'resumen', id), 'r:' + id, 'jugadores', vigencia)
-                .then(snap => snap.get('jugadores') || {})
-                .catch(e => { console.error('Jugadores:', e); return {}; });
-            leyendoJugadores = Promise.all(idsPartes().map(parte))
-                // Mientras no se reparta el documento único de antes (lo hace el panel o la app), se usa ese
-                .then(async (mapas) => { const m = unir(mapas); return Object.keys(m).length ? m : parte('jugadores'); })
-                .then(mapa => {
-                    const j = {};
-                    Object.entries(mapa).forEach(([id, datos]) => { if (datos?.nombre) j[id] = { id, ...datos }; });
-                    state.jugadores = j;
+        /** Guarda jugadores ya leídos (de líderes, búsquedas o fichas) para no volver a pedirlos. */
+        const guardarJugadores = (lista) => { lista.forEach(j => { state.jugadores[j.id] = j; }); };
+
+        /** resumen/lideres: 1 lectura (0 si la copia guardada tiene menos de 5 min). */
+        let leyendoLideres = null;
+        function cargarLideres() {
+            if (leyendoLideres) return leyendoLideres;
+            leyendoLideres = leerResumen(doc(db, 'resumen', 'lideres'), 'lideres', 'jugadores', LIDERES_VIGENCIA_MS)
+                .then(snap => {
+                    state.lideres = snap.exists() ? snap.data() : null;
+                    // Los líderes ya traen sus cifras: su ficha abre sin otra lectura
+                    guardarJugadores(Object.entries(state.lideres?.jugadores || {}).filter(([id]) => !state.jugadores[id]).map(([id, d]) => jugadorWeb(id, d)));
                 })
-                .finally(() => { state.cargandoJugadores = false; leyendoJugadores = null; });
-            return leyendoJugadores;
+                .catch(e => console.error('Líderes:', e))
+                .finally(() => { state.cargandoLideres = false; leyendoLideres = null; });
+            return leyendoLideres;
         }
-        // Donde se ven estadísticas de jugadores se piden más frescas
-        watch(() => state.seccion === 'jugadores' || ['jugador', 'comparar', 'buscar'].includes(state.detalle?.tipo),
-            (fresco) => { if (fresco) cargarJugadores(JUGADORES_FRESCOS_MS); });
+        watch(() => state.seccion === 'jugadores' || ['jugador', 'comparar'].includes(state.detalle?.tipo),
+            (hace) => { if (hace) cargarLideres(); }, { immediate: true });
+
+        /**
+         * Fichas jugadores/{id} que falten: 1 lectura por jugador (getDoc suelto; las reglas solo dejan
+         * consultar la colección de 5 en 5).
+         */
+        const pidiendo = new Set();
+        function pedirJugadores(ids) {
+            const faltan = [...new Set(ids)].filter(id => id && !state.jugadores[id] && !state.jugadoresFaltan[id] && !pidiendo.has(id));
+            return Promise.all(faltan.map(async (id) => {
+                pidiendo.add(id);
+                try {
+                    const snap = await getDoc(doc(db, 'jugadores', id));
+                    contando('jugadores', () => {})(snap);
+                    if (snap.exists()) guardarJugadores([jugadorWeb(snap.id, snap.data())]);
+                    else state.jugadoresFaltan[id] = true;
+                } catch (e) { console.error('Jugadores:', e); }
+                finally { pidiendo.delete(id); }
+            }));
+        }
+
+        /**
+         * Busca jugadores al dar Enter (nunca por letra): where('prefijos', 'array-contains', …), los de más
+         * goles primero, a lo más LIMITE_BUSQUEDA (= lecturas). Lo ya buscado no se vuelve a pedir.
+         */
+        const buscados = new Map();
+        async function buscarJugadores(clave, texto) {
+            const termino = terminoBusqueda(texto);
+            if (!termino) { state.busquedas[clave] = { termino: null, lista: [], cargando: false }; return; }
+            if (state.busquedas[clave]?.termino === termino && !state.busquedas[clave].error) return;
+            state.busquedas[clave] = { termino, lista: [], cargando: true };
+            try {
+                let ids = buscados.get(termino);
+                if (!ids) {
+                    const snap = await getDocs(query(collection(db, 'jugadores'), where('prefijos', 'array-contains', termino), orderBy('goles', 'desc'), limit(LIMITE_BUSQUEDA)));
+                    contando('jugadores', () => {})(snap);
+                    const lista = snap.docs.map(d => jugadorWeb(d.id, d.data()));
+                    guardarJugadores(lista);
+                    ids = lista.map(j => j.id);
+                    buscados.set(termino, ids);
+                }
+                if (state.busquedas[clave]?.termino !== termino) return;   // ya se buscó otra cosa
+                state.busquedas[clave] = { termino, lista: ids.map(id => state.jugadores[id]).filter(Boolean), cargando: false };
+            } catch (e) {
+                console.error('Buscar jugadores:', e);
+                state.busquedas[clave] = { termino, lista: [], cargando: false, error: true };
+            }
+        }
+        /** Al borrar lo escrito se vuelven a ver los líderes. */
+        watch(() => state.busquedaJugador, (v) => { if (!v.trim()) state.busquedas.jugadores = null; });
+        watch(() => state.busquedaRival, (v) => { if (!v.trim()) state.busquedas.rival = null; });
+        watch(() => state.busquedaGlobal, (v) => { if (terminoBusqueda(v) !== state.busquedas.global?.termino) state.busquedas.global = null; });
+        const resultadoJugadores = computed(() => state.busquedas.jugadores?.termino ? { ...state.busquedas.jugadores, lista: state.busquedas.jugadores.lista.map(conMvp) } : null);
+
         const pedidos = new Set();
         function pedirSalon() {
             if (pedidos.has('salon')) return;
@@ -1049,6 +1076,13 @@ createApp({
                 return { nombre: j.nombre, id: j.id, goles: g?.goles || 0, ficha, edad: edad(ficha?.anioNacimiento) };
             }).sort((a, b) => b.goles - a.goles || a.nombre.localeCompare(b.nombre));
         });
+        // Plantillas: la edad y los goles de carrera salen de la ficha de cada uno (1 lectura por jugador, solo al ver la pestaña)
+        watch(() => state.detalle && state.pestanaDetalle === 'plantillas' && partidoAbierto.value
+            ? ['local', 'visitor'].flatMap(l => plantilla(partidoAbierto.value.torneoId, partidoAbierto.value[l]).map(j => j.id)) : null,
+            (ids) => { if (ids) pedirJugadores(ids); });
+        watch(() => state.detalle?.tipo === 'equipo' && state.pestanaEquipo === 'plantilla' && equipoAbierto.value
+            ? equipoAbierto.value.plantilla.map(j => j.id) : null,
+            (ids) => { if (ids) pedirJugadores(ids); });
         /** Récord del equipo contra cada rival del torneo. */
         const rivalesEquipo = computed(() => equipoAbierto.value ? recordContraRivales(equipoAbierto.value.partidos) : []);
         const compartirEquipo = (e) => compartir(`${e.equipo} · ${e.torneo} · Cantera Indoor`, { detalle: { tipo: 'equipo', torneoId: e.torneoId, equipo: e.equipo } });
@@ -1067,9 +1101,9 @@ createApp({
         const comparacion = computed(() => {
             const d = state.detalle;
             if (d?.tipo !== 'comparar') return null;
-            const a = listaJugadores.value.find(j => j.id === d.a);
+            const a = conMvp(state.jugadores[d.a]);
             if (!a) return null;
-            const b = d.b ? listaJugadores.value.find(j => j.id === d.b) || null : null;
+            const b = d.b ? conMvp(state.jugadores[d.b]) || null : null;
             if (!b) return { a, b: null, cartaA: cartaDe(a.id) };
             const filas = compararJugadores(a, b);
             return { a, b, filas, marcador: marcadorComparacion(filas), frente: frenteCompleto(a.id, b.id), cartaA: cartaDe(a.id), cartaB: cartaDe(b.id) };
@@ -1087,31 +1121,37 @@ createApp({
                 empates: partidos.filter(p => !p.ganador).length,
             };
         }
-        // Al comparar: 1 lectura por jugador (su historial), solo cuando ya están los dos
+        // Una ficha abierta por enlace (/jugador/{id}) o desde cualquier lista: 1 lectura si no se tiene
+        watch(() => state.detalle?.tipo === 'jugador' ? state.detalle.id : null, (id) => { if (id) pedirJugadores([id]); }, { immediate: true });
+        // Al comparar: la ficha de cada uno si no se tiene (1 lectura) y su historial cuando ya están los dos
+        watch(() => state.detalle?.tipo === 'comparar' ? [state.detalle.a, state.detalle.b] : null,
+            (ids) => { if (ids) pedirJugadores(ids); }, { immediate: true });
         watch(() => state.detalle?.tipo === 'comparar' && state.detalle.b ? [state.detalle.a, state.detalle.b] : null,
             (ids) => { if (ids) ids.forEach(pedirHistorial); }, { immediate: true });
         const abrirComparar = (id) => { state.busquedaRival = ''; state.detalle = { tipo: 'comparar', a: id, b: null }; };
         const elegirRival = (id) => { if (state.detalle?.tipo === 'comparar' && id !== state.detalle.a) state.detalle = { ...state.detalle, b: id }; };
         const cambiarRival = () => { if (state.detalle?.tipo === 'comparar') { state.busquedaRival = ''; state.detalle = { ...state.detalle, b: null }; } };
-        /** Con quién comparar: los más parecidos a lo escrito o, sin búsqueda, los líderes de goleo. */
+        /** Con quién comparar: lo encontrado al dar Enter o, sin búsqueda, los líderes de goleo. */
         const rivalesSugeridos = computed(() => {
             const a = state.detalle?.tipo === 'comparar' ? state.detalle.a : null;
-            const q = state.busquedaRival.trim();
-            const otros = listaJugadores.value.filter(j => j.id !== a);
-            if (!q) return [...otros].sort((x, y) => (y.goles || 0) - (x.goles || 0) || x.nombre.localeCompare(y.nombre)).slice(0, 8);
-            return otros.map(j => ({ j, p: cercania(q, j.nombre) })).filter(x => x.p > 0)
-                .sort((x, y) => y.p - x.p || x.j.nombre.localeCompare(y.j.nombre)).slice(0, 8).map(x => x.j);
+            const b = state.busquedas.rival;
+            const lista = b?.termino ? b.lista : listasLideres(state.lideres, 8).goles;
+            return lista.filter(j => j.id !== a);
         });
         const compartirComparacion = (c) => compartir(`${c.a.nombre} vs ${c.b.nombre} · Cantera Indoor`, { detalle: { tipo: 'comparar', a: c.a.id, b: c.b.id } });
 
-        // ---------- Buscador de toda la web (filtra en memoria; los torneos pasados salen de resumen/salon, 1 lectura) ----------
+        // ---------- Buscador de toda la web ----------
+        // Equipos y torneos se filtran en memoria al escribir (los pasados salen de resumen/salon, 1 lectura);
+        // los jugadores se consultan al dar Enter (a lo más 5 lecturas).
 
         const resultadosBusqueda = computed(() => {
             if (state.detalle?.tipo !== 'buscar') return null;
-            const r = buscarTodo(state.busquedaGlobal, { jugadores: listaJugadores.value, torneos: [...activos.value, ...torneosDelResumen(state.salonResumen, activos.value)] });
+            const r = buscarTodo(state.busquedaGlobal, { jugadores: [], torneos: [...activos.value, ...torneosDelResumen(state.salonResumen, activos.value)] });
             // Los torneos pasados no se abren en Torneos (solo están los activos)
             const torneos = r.torneos.filter(t => state.torneos[t.id]);
-            return { ...r, torneos, total: r.jugadores.length + r.equipos.length + torneos.length };
+            const b = state.busquedas.global;
+            const jugadores = b?.termino ? b.lista : [];
+            return { ...r, jugadores, torneos, buscoJugadores: !!b?.termino, cargandoJugadores: !!b?.cargando, total: jugadores.length + r.equipos.length + torneos.length };
         });
         const abrirBuscador = () => {
             pedirSalon();
@@ -1334,15 +1374,15 @@ createApp({
         });
 
         // Un enlace a algo que ya no existe (partido de otra semana, jugador borrado) no deja la hoja vacía abierta
-        watch(() => [state.cargandoJornada, state.cargandoJugadores, state.detalle, state.cargandoVivo, vivoActivo.value, partidos.value.length, state.sueltosListos, !!equipoAbierto.value, !!comparacion.value], () => {
+        watch(() => [state.cargandoJornada, Object.keys(state.jugadoresFaltan).length, state.detalle, state.cargandoVivo, vivoActivo.value, partidos.value.length, state.sueltosListos, !!equipoAbierto.value, !!comparacion.value], () => {
             const d = state.detalle;
             if (!d) return;
             const falta = (d.tipo === 'partido' && !state.cargandoJornada && !partidoAbierto.value)
                 || (d.tipo === 'resultado' && !state.cargandoTorneos && (state.torneos[d.torneoId] || state.sueltosListos[d.torneoId]) && !partidoAbierto.value)
-                || (d.tipo === 'jugador' && !state.cargandoJugadores && !state.jugadores[d.id])
+                || (d.tipo === 'jugador' && state.jugadoresFaltan[d.id])
                 || (d.tipo === 'vivo' && !state.cargandoVivo && !vivoActivo.value)
                 || (d.tipo === 'equipo' && !state.cargandoTorneos && (state.torneos[d.torneoId] || state.sueltosListos[d.torneoId]) && !equipoAbierto.value)
-                || (d.tipo === 'comparar' && !state.cargandoJugadores && !comparacion.value);
+                || (d.tipo === 'comparar' && (state.jugadoresFaltan[d.a] || (d.b && state.jugadoresFaltan[d.b])));
             if (falta) { state.detalle = null; history.replaceState(null, '', urlDe({ detalle: null })); }
         });
 
@@ -1464,7 +1504,7 @@ createApp({
             partidoAbierto, abrirPartido, abrirJugador, abrirVivo, cerrarDetalle,
             jugadoresDelPartido, anotadores, plantilla, historialEntre, posicionEnTabla,
             torneoActual, statsActual, cuadroActual, resultadosTorneo, paginaResultados, irAPaginaResultados, abrirResultado, proximosDelTorneo,
-            listaJugadores, lideres, directorio, paginaJugadores, irAPaginaJugadores, categoriasJugadores, textoCategoria, ORDENES_JUGADORES, golesPorPartido,
+            lideres, resultadoJugadores, buscarJugadores, LIMITE_BUSQUEDA, MIN_LETRAS_JUGADOR, golesPorPartido,
             cifrasActual, disciplinaActual, mvpActual, previaAbierta, figuras, rivalesEquipo, compartirVivo, jugadorAbierto, equiposDeJugador, promedioGoles, promedioFaltas,
             irATorneo, fechaPartido, historialAbierto, fechaLarga,
             esMiEquipo, elegirMiEquipo, abrirElegirEquipo, torneosParaElegir, miEquipoInfo, descargarCalendario, ocultarPatrocinador,

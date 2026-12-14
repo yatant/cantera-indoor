@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
 import com.blacklabs.cantera.admin.domain.MezclarEquipos
+import com.blacklabs.cantera.admin.domain.JugadoresWeb
 import com.blacklabs.cantera.admin.domain.PartesJugadores
 import com.blacklabs.cantera.admin.domain.RenombrarEquipos
 import com.blacklabs.cantera.admin.domain.RenombrarJugador
@@ -53,6 +54,8 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
     private val resumenViejoRef get() = db.collection("resumen").document("jugadores")
     // Resúmenes de torneos cerrados para la web pública (ver domain/ResumenesTorneo)
     private val resumenSalonRef get() = db.collection("resumen").document("salon")
+    /** Líderes de la web pública (domain/JugadoresWeb.kt ↔ public-index/jugadores-web.js). */
+    private val lideresRef get() = db.collection("resumen").document("lideres")
     private fun historialRef(jugadorId: String) = db.collection("historial_jugadores").document(jugadorId)
     private fun jornadaRef(semanaId: String, cancha: Cancha) =
         db.collection("jornadas_semanales").document(cancha.jornadaId(semanaId))
@@ -362,7 +365,7 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
      */
     suspend fun cerrarLiguilla(id: String, config: ConfigLiguilla, stats: Map<String, SumaStats>): TamanoSalon {
         val torneoDoc = torneosRef.document(id)
-        return db.runTransaction { tx ->
+        val r = db.runTransaction { tx ->
             val snap = tx.get(torneoDoc)
             if (!snap.exists()) error("No se encontró el torneo")
             val torneo = torneoFrom(snap.id, snap.data.orEmpty())
@@ -374,6 +377,8 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
             @Suppress("UNCHECKED_CAST")
             escribirResumenes(tx, torneo.copy(configLiguilla = config), (salon.get("torneos") as? Map<String, Any?>).orEmpty())
         }.await()
+        lideresTrasSumar(stats.keys)
+        return r
     }
 
     /** Escribe la entrada del salón (si cabe) y el historial de cada jugador de un torneo con campeón. */
@@ -485,7 +490,7 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
             .also { MedidorLecturas.contarGet("liga", it.metadata.isFromCache, 1) }
             .get("torneos") as? Map<*, *>).orEmpty().keys.map { it as String }
         val refs = (activos + cerrados).distinct().map { torneosRef.document(it) }
-        return db.runTransaction { tx ->
+        val r = db.runTransaction { tx ->
             val qs = tx.get(jugadoresRef.document(quedaId))
             val xs = tx.get(jugadoresRef.document(quitaId))
             val hq = tx.get(historialRef(quedaId))
@@ -531,6 +536,8 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
             }
             cambiados
         }.await()
+        runCatching { actualizarLideres(listOf(quedaId), listOf(quitaId)) }
+        return r
     }
 
     suspend fun editarJugador(jugador: Jugador, nombre: String, anioNacimiento: Int, otros: List<Jugador>, usuario: Usuario?) {
@@ -564,6 +571,7 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
                 ref, mapOf(
                     "nombre" to limpio,
                     "nombreBusqueda" to normalizarNombre(limpio),
+                    "prefijos" to JugadoresWeb.prefijos(limpio),
                     "anioNacimiento" to anioNacimiento,
                     "fechaNacimiento" to FieldValue.delete(),
                 ),
@@ -578,6 +586,8 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
                 Bitacora.en(tx, db, usuario, AccionBitacora.JugadorEditado, "$antes → $limpio ($anioNacimiento)", "jugadores/${jugador.id}")
             }
         }.await()
+        // Si es líder, la web ve su nombre nuevo
+        runCatching { actualizarLideres(listOf(jugador.id)) }
     }
 
     /** Cada cuánto se compara el resumen de jugadores contra la colección completa. */
@@ -612,12 +622,69 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
             else tx.set(resumenMarcaRef, mapOf("jugadores" to emptyMap<String, Any?>(), "actualizado" to ahora.toString()))
             ResumenTomado(partes.map { it.get("jugadores") })
         }.await() ?: return false
-        val todos = jugadoresRef.get().await()
+        val docs = jugadoresRef.get().await()
             .also { MedidorLecturas.contarGet("liga", it.metadata.isFromCache, it.size()) }
-            .documents.map { jugadorFrom(it.id, it.data.orEmpty()) }
+            .documents
+        val todos = docs.map { jugadorFrom(it.id, it.data.orEmpty()) }
         val reescrito = sincronizarResumenJugadores(todos, tomada.jugadores)
         quitarFechasCompletas(todos)
+        corregirPrefijos(docs.associate { it.id to (it.getString("nombre") to it.get("prefijos")) })
+        runCatching { rehacerLideres(todos) }
         return reescrito
+    }
+
+    /** Escribe `prefijos` (búsqueda de la web) a quien le falten o los tenga de otro nombre. Devuelve cuántos. */
+    private suspend fun corregirPrefijos(docs: Map<String, Pair<String?, Any?>>): Int {
+        val pendientes = docs.mapNotNull { (id, d) ->
+            val esperado = JugadoresWeb.prefijos(d.first)
+            if (d.second == esperado) null else id to esperado
+        }
+        pendientes.chunked(400).forEach { grupo ->
+            db.runBatch { batch ->
+                grupo.forEach { (id, p) ->
+                    batch.set(jugadoresRef.document(id), mapOf("prefijos" to p, "goles" to FieldValue.increment(0)), SetOptions.merge())
+                }
+            }.await()
+        }
+        return pendientes.size
+    }
+
+    /**
+     * Rehace resumen/lideres desde la colección completa si cambió. Conserva `copa` (la referencia de
+     * la carta de Copa Cantera la calcula el panel: el juego no tiene espejo en la app).
+     */
+    private suspend fun rehacerLideres(todos: List<Jugador>) {
+        val s = lideresRef.get().await().also { MedidorLecturas.contarGet("liga", it.metadata.isFromCache, 1) }
+        val esperado = JugadoresWeb.lideresDesde(todos)
+        if (s.exists() && JugadoresWeb.mismos(esperado, JugadoresWeb.lideresDe(s.data))) return
+        val datos = esperado.aMapa() + mapOf("version" to JugadoresWeb.VERSION_BUSQUEDA.toLong(), "actualizado" to Instant.now().toString())
+        if (s.exists()) lideresRef.update(datos).await() else lideresRef.set(datos).await()
+    }
+
+    /**
+     * Pone al día resumen/lideres tras sumar estadísticas, editar o unificar: lee los líderes y las fichas
+     * de [ids] (las cifras solo suben, así que basta con fusionarlos) y quita [quitar]. Si aún no hay
+     * líderes no hace nada (los crea la revisión). Igual que liga.js · actualizarLideres.
+     */
+    suspend fun actualizarLideres(ids: Collection<String>, quitar: Collection<String> = emptyList()) {
+        val unicos = ids.filter { it.isNotEmpty() }.distinct()
+        if (unicos.isEmpty() && quitar.isEmpty()) return
+        db.runTransaction { tx ->
+            val s = tx.get(lideresRef)
+            if (!s.exists()) return@runTransaction
+            val frescos = unicos.map { tx.get(jugadoresRef.document(it)) }.filter { it.exists() }
+                .map { jugadorFrom(it.id, it.data.orEmpty()) }
+            val guardado = JugadoresWeb.lideresDe(s.data)
+            val nuevo = JugadoresWeb.fusionar(guardado, frescos, quitar)
+            if (!JugadoresWeb.mismos(nuevo, guardado)) {
+                tx.update(lideresRef, nuevo.aMapa() + mapOf("actualizado" to Instant.now().toString()))
+            }
+        }.await()
+    }
+
+    /** Tras sumar estadísticas no se detiene a nadie si los líderes fallan: se corrigen en la revisión. */
+    private suspend fun lideresTrasSumar(ids: Collection<String>) {
+        runCatching { actualizarLideres(ids) }
     }
 
     /** Lo que tenía cada parte del resumen al tomar la revisión (para no volver a leerlas). */
@@ -632,6 +699,7 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
                 mapOf(
                     "nombre" to nombre,
                     "nombreBusqueda" to normalizarNombre(nombre),
+                    "prefijos" to JugadoresWeb.prefijos(nombre),
                     "anioNacimiento" to anioNacimiento,
                     "partidos" to 0, "goles" to 0, "faltas" to 0,
                     "torneos" to 0, "campeonatos" to 0, "campeonGoleador" to 0, "mvp" to 0,
@@ -754,7 +822,7 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
     ): Int {
         val torneoDoc = torneosRef.document(partido.torneoId)
         val jornadaDoc = jornadaRef(semanaId, cancha)
-        return db.runTransaction { tx ->
+        val r = db.runTransaction { tx ->
             // Lecturas primero (Firestore exige leer antes de escribir en una transacción)
             val jornadaSnap = tx.get(jornadaDoc)
             val torneoSnap = tx.get(torneoDoc)
@@ -785,6 +853,8 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
                 torneoSnap.id,
             )
         }.await()
+        lideresTrasSumar(stats.keys)
+        return r
     }
 
     companion object {
