@@ -263,6 +263,11 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
             "horariosPermitidos" to horarios,
         )
 
+    /** Agrega [slot] («Jueves-15:15») a los horarios permitidos del torneo [id] (desde Jornada, al poner un partido a mano fuera de horario). Igual que agregarHorarioATorneo en liga.js. */
+    suspend fun agregarHorarioATorneo(id: String, slot: String) {
+        torneosRef.document(id).update("horariosPermitidos", FieldValue.arrayUnion(slot)).await()
+    }
+
     suspend fun eliminarTorneo(id: String, nombre: String, usuario: Usuario?) {
         db.runBatch { b ->
             b.delete(torneosRef.document(id))

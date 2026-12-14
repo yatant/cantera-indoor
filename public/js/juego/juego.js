@@ -11,6 +11,8 @@ import { crearGacha } from './gacha/pantallas.js';
 import { destinoAlRecargar, leerPantalla, guardarPantalla } from './recargar.js';
 import { iniciarPartidoTurnos } from './gacha/vistaTurnos.js';
 import { morfar } from './reactivo.js';
+// Los <select> del juego (filtros de cartas) con el menú propio
+import '../selector.js';
 import { crearPartido } from './motor.js';
 import { simularTiempoReal, simularPenales, simularTurnos, ESPERA_SIMULACION } from './simulacion.js';
 import {

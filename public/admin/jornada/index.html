@@ -170,15 +170,20 @@
       <div v-if="s.editar.finalizado" class="faint" style="margin-bottom:10px">Este partido ya se jugó.</div>
       <div v-if="empalmesEditar.length && !s.editar.finalizado" class="card aviso-turno">Se empalma: {{ textoEmpalmes(empalmesEditar) }}. Puedes guardarlo, pero mejor elige otro horario.</div>
       <div style="display:grid;gap:14px">
-        <p v-if="!torneosParaSlot.length" class="faint" style="margin:0">Ningún torneo tiene permitido este horario. Agrégalo en Torneos → Horarios permitidos.</p>
-        <label v-else class="field">Torneo<select v-model="s.editar.torneoId" @change="s.editar.local = ''; s.editar.visitor = ''">
-          <option v-for="t in torneosParaSlot" :key="t.id" :value="t.id">{{ t.nombre }}{{ (t.horariosPermitidos || []).includes(s.editar.destino) ? '' : ' (fuera de horario, solo puede quedarse aquí)' }}</option></select></label>
+        <p v-if="!torneosParaSlot.length" class="faint" style="margin:0">No hay torneos activos en esta cancha.</p>
+        <label v-else class="field">Torneo<select v-model="s.editar.torneoId" @change="s.editar.local = ''; s.editar.visitor = ''; s.editar.agregarHorario = false">
+          <option v-for="t in torneosParaSlot" :key="t.id" :value="t.id">{{ t.nombre }}{{ permitidoEn(t, s.editar.destino) ? '' : ' (sin este horario)' }}</option></select></label>
+        <!-- A mano sí se puede fuera de horario: se avisa y se ofrece agregar el horario al torneo (espejo de JornadaSlotEditor.kt) -->
+        <div v-if="fueraDeHorario" class="card aviso-turno aviso-horario">
+          <span><i class="fa-solid fa-clock"></i> {{ torneoEditar.nombre }} no tiene asignado {{ s.editar.destino.replace('-', ' ') }}. Puedes poner el partido aquí de todos modos.</span>
+          <label class="check"><input type="checkbox" v-model="s.editar.agregarHorario"> Agregar este horario a {{ torneoEditar.nombre }}</label>
+        </div>
         <template v-if="torneoEditar">
           <label class="field">Local<select v-model="s.editar.local"><option value="">Elige…</option><option v-for="e in torneoEditar.equipos" :key="e.nombre" :value="e.nombre">{{ e.nombre }}{{ empalmeEquipo(s.editar.destino, e.nombre) ? ' (juega en otra cancha a esta hora)' : '' }}</option></select></label>
           <label class="field">Visitante<select v-model="s.editar.visitor"><option value="">Sin rival todavía</option><option v-for="e in torneoEditar.equipos.filter(e => e.nombre !== s.editar.local)" :key="e.nombre" :value="e.nombre">{{ e.nombre }}{{ empalmeEquipo(s.editar.destino, e.nombre) ? ' (juega en otra cancha a esta hora)' : '' }}</option></select></label>
         </template>
-        <label v-if="torneoEditar" class="field">Horario<select v-model="s.editar.destino"><option v-for="k in libresParaMover" :key="k" :value="k">{{ k.replace('-', ' ') }}</option></select>
-          <span class="faint" style="font-size:12px">Solo los horarios permitidos de {{ torneoEditar.nombre }}.</span></label>
+        <label v-if="torneoEditar" class="field">Horario<select v-model="s.editar.destino" @change="s.editar.agregarHorario = false"><option v-for="k in libresParaMover" :key="k" :value="k">{{ k.replace('-', ' ') }}{{ permitidoEn(torneoEditar, k) ? ' ●' : '' }}</option></select>
+          <span class="faint" style="font-size:12px">● = horario permitido de {{ torneoEditar.nombre }}. Puedes elegir otro libre; se avisa.</span></label>
       </div>
       <div class="acciones">
         <button v-if="s.locales[s.editar.k]" type="button" class="btn danger" style="margin-right:auto" @click="quitarSlot">Quitar</button>

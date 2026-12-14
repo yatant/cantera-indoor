@@ -431,6 +431,9 @@ async function renombrarEnCobros(torneoId, renombres) {
     }
 }
 
+/** Agrega [slot] («Jueves-15:15») a los horarios permitidos del torneo [id] (desde Jornada, al poner un partido a mano fuera de horario). */
+export const agregarHorarioATorneo = (id, slot) => runTransaction(db, async (tx) => { tx.update(doc(torneosRef, id), { horariosPermitidos: arrayUnion(slot) }); });
+
 export async function eliminarTorneo(id, nombre, usuario) {
     const b = writeBatch(db);
     b.delete(doc(torneosRef, id));

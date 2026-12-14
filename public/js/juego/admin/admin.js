@@ -6,6 +6,8 @@ import { MVP, PODERES_MVP, LISTA_PODERES_MVP, poderesDe } from '../gacha/mvp.js'
 import { ESTILOS } from '../gacha/catalogo.js';
 import { NOMBRE_REGALO, TOPE_REGALO, textoRegalo } from '../gacha/regalos.js';
 import { BASES, topeDeBase } from '../gacha/progreso.js';
+// Los <select> con el menú propio
+import '../../selector.js';
 
 const API = urlApi();
 const CLAVE_TOKEN = 'copaGachaAdmin';

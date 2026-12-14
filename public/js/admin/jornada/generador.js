@@ -20,6 +20,16 @@ export const horarioPermitido = (torneo, slot, actual = null, origen = null) =>
     (torneo?.horariosPermitidos || []).includes(slot) || (!!actual && actual.torneoId === torneo?.id && slot === origen);
 
 /**
+ * A mano sí se puede poner un partido de cualquier torneo en cualquier horario libre (el autogenerador no:
+ * él solo usa los horarios permitidos). Para el editor: todos los torneos, primero los que tienen [slot].
+ * Igual que JornadaGenerator.torneosParaHorarioManual de la app.
+ */
+export const torneosParaHorarioManual = (torneos, slot, actual = null, origen = null) => {
+    const si = (t) => horarioPermitido(t, slot, actual, origen);
+    return [...torneos.filter(si), ...torneos.filter(t => !si(t))];
+};
+
+/**
  * [actuales]: { slot: { local, visitor, torneoId, nombreTorneo, status? } }. [ocupadosEquipo]: { slot: Set(nombres
  * normalizados) } de equipos que no pueden jugar ahí (regla 8). Regresa { partidos, agregados, sinPartido }.
  */

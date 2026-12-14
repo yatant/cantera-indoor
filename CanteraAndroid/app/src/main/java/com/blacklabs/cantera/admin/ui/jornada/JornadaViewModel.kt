@@ -176,12 +176,19 @@ class JornadaViewModel(
         }
     }
 
-    /** Guarda el partido en [slotKey]. Si venía de otro horario ([origen]), lo mueve. */
-    fun asignar(slotKey: String, torneo: Torneo, local: String, visitor: String?, origen: String = slotKey) {
+    /**
+     * Guarda el partido en [slotKey]. Si venía de otro horario ([origen]), lo mueve. A mano vale aunque el torneo no
+     * tenga ese horario; con [agregarHorario] el horario se agrega al torneo (eso sí se guarda al momento).
+     */
+    fun asignar(slotKey: String, torneo: Torneo, local: String, visitor: String?, origen: String = slotKey, agregarHorario: Boolean = false) {
         val antes = _state.value
-        if (!JornadaGenerator.horarioPermitido(torneo, slotKey, antes.locales[origen], origen)) {
-            _mensajes.tryEmit("${Horarios.diaDe(slotKey)} ${Horarios.horaDe(slotKey)} no está entre los horarios de ${torneo.nombre}.")
-            return
+        if (agregarHorario && !JornadaGenerator.horarioPermitido(torneo, slotKey, antes.locales[origen], origen)) {
+            val texto = "${Horarios.diaDe(slotKey)} ${Horarios.horaDe(slotKey)}"
+            viewModelScope.launch {
+                runCatching { repo.agregarHorarioATorneo(torneo.id, slotKey) }
+                    .onSuccess { _mensajes.emit("$texto agregado a los horarios de ${torneo.nombre}.") }
+                    .onFailure { e -> _mensajes.emit("No se pudo agregar $texto a ${torneo.nombre}: ${e.message}") }
+            }
         }
         val empalmes = Empalmes.empalmesDe(slotKey, local, visitor, antes.ocupados)
         if (empalmes.isNotEmpty()) _mensajes.tryEmit("Ojo: ${empalmes.joinToString("; ") { it.texto }}.")

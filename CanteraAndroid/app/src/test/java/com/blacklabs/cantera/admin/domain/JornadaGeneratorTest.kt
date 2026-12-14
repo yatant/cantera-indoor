@@ -172,4 +172,17 @@ class JornadaGeneratorTest {
         assertTrue(!JornadaGenerator.horarioPermitido(t, lunes[6], viejo, origen = lunes[5]))
         assertTrue(!JornadaGenerator.horarioPermitido(torneo(listOf("X", "Y"), lunes.take(1), "t2"), lunes[5], viejo, origen = lunes[5]))
     }
+
+    @Test
+    fun `a mano se ofrecen todos los torneos y el autogenerador no sale de los permitidos`() {
+        val t1 = torneo(listOf("A", "B"), lunes.take(1), "t1")
+        val t2 = torneo(listOf("X", "Y"), lunes.subList(5, 6), "t2")
+        val t3 = torneo(listOf("M", "N"), emptyList(), "t3")
+        assertEquals(listOf("t2", "t1", "t3"), JornadaGenerator.torneosParaHorarioManual(listOf(t1, t2, t3), lunes[5]).map { it.id })
+        assertEquals(listOf("t1", "t3"), JornadaGenerator.torneosParaHorarioManual(listOf(t1, t3), lunes[8]).map { it.id })
+        val r = JornadaGenerator.generar(listOf(t1, t2, t3), emptyMap())
+        assertEquals(setOf(lunes[0], lunes[5]), r.partidos.keys)
+        assertEquals("t1", r.partidos.getValue(lunes[0]).torneoId)
+        assertEquals("t2", r.partidos.getValue(lunes[5]).torneoId)
+    }
 }

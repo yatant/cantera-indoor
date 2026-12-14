@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ocupados, bloqueos, empalmesDe, choques, textoEmpalme, avisoJugadores, listaNombres } from '../public/js/admin/jornada/empalmes.js';
-import { generarJornada, horarioPermitido } from '../public/js/admin/jornada/generador.js';
+import { generarJornada, horarioPermitido, torneosParaHorarioManual } from '../public/js/admin/jornada/generador.js';
 
 const torneoCon = (id, cancha, equipos, status = 'activo') => ({
     id, nombre: id, status, cancha, horariosPermitidos: [], games: [],
@@ -88,6 +88,16 @@ test('los partidos a mano solo van en horarios permitidos del torneo', () => {
     assert.ok(horarioPermitido(t, lunes[5], viejo, lunes[5]));
     assert.ok(!horarioPermitido(t, lunes[6], viejo, lunes[5]));
     assert.ok(!horarioPermitido(torneo(['X', 'Y'], lunes.slice(0, 1), 't2'), lunes[5], viejo, lunes[5]));
+});
+
+test('a mano se ofrecen todos los torneos (primero los que tienen el horario); el autogenerador no sale de los permitidos', () => {
+    const t1 = torneo(['A', 'B'], lunes.slice(0, 1), 't1'), t2 = torneo(['X', 'Y'], lunes.slice(5, 6), 't2'), t3 = torneo(['M', 'N'], [], 't3');
+    assert.deepEqual(torneosParaHorarioManual([t1, t2, t3], lunes[5]).map(t => t.id), ['t2', 't1', 't3']);
+    assert.deepEqual(torneosParaHorarioManual([t1, t3], lunes[8]).map(t => t.id), ['t1', 't3']);
+    const r = generarJornada([t1, t2, t3], {});
+    assert.deepEqual(Object.keys(r.partidos).sort(), [lunes[0], lunes[5]].sort());
+    assert.equal(r.partidos[lunes[0]].torneoId, 't1');
+    assert.equal(r.partidos[lunes[5]].torneoId, 't2');
 });
 
 // ---------- Cambios entre lo publicado y el tablero (espejo de CambiosJornadaTest.kt) ----------

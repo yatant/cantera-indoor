@@ -58,6 +58,16 @@ object JornadaGenerator {
     fun horarioPermitido(torneo: Torneo, slot: String, actual: PartidoSemana? = null, origen: String? = null): Boolean =
         slot in torneo.horariosPermitidos || (actual != null && actual.torneoId == torneo.id && slot == origen)
 
+    /**
+     * A mano sí se puede poner un partido de cualquier torneo en cualquier horario libre (el autogenerador no:
+     * él solo usa los horarios permitidos). Para el editor: todos los torneos, primero los que tienen [slot].
+     * Igual que torneosParaHorarioManual de generador.js en el panel web.
+     */
+    fun torneosParaHorarioManual(torneos: List<Torneo>, slot: String, actual: PartidoSemana? = null, origen: String? = null): List<Torneo> {
+        val (si, no) = torneos.partition { horarioPermitido(it, slot, actual, origen) }
+        return si + no
+    }
+
     /** [torneos] deben ser todos de [cancha]: cada cancha tiene su propia jornada. */
     fun generar(
         torneos: List<Torneo>,

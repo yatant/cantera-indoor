@@ -1136,11 +1136,12 @@ button.dato { cursor: pointer; } button.dato:hover { filter: brightness(.97); }
 
 /* Panel lateral de equipos */
 .panel-lateral-bg { place-items: stretch end; padding: 0; }
-.panel-lateral { width: min(380px, 100%); height: 100%; max-height: none; border-radius: 22px 0 0 22px; padding: 18px; display: flex; flex-direction: column; gap: 12px; animation: panel-entra .3s var(--curva); }
+/* Alto fijo a la pantalla (antes crecía con la lista y no se podía desplazar): la lista de equipos se desplaza adentro */
+.panel-lateral { width: min(380px, 100%); height: 100vh; height: 100dvh; max-height: 100dvh; min-height: 0; border-radius: 22px 0 0 22px; padding: 18px; display: flex; flex-direction: column; gap: 12px; animation: panel-entra .3s var(--curva); }
 @keyframes panel-entra { from { transform: translateX(40px); opacity: 0; } }
 .panel-lateral .search { flex: none; max-width: none; }
 .panel-lateral-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
-.lista-equipos { overflow: auto; display: grid; gap: 2px; align-content: start; flex: 1; margin: 0 -6px; padding: 0 6px; }
+.lista-equipos { overflow: auto; overscroll-behavior: contain; display: grid; gap: 2px; align-content: start; flex: 1; min-height: 0; margin: 0 -6px; padding: 0 6px; }
 .fila-equipo { display: flex; align-items: center; gap: 10px; padding: 9px 8px; border-radius: 12px; }
 .fila-equipo:hover { background: var(--surface-2); }
 .fila-equipo.juega { opacity: .55; }
@@ -1359,9 +1360,12 @@ main#contenido:focus { outline: none; }
    Con 1280 px o más todas las secciones se ven a la izquierda y la barra de arriba solo deja las acciones.
    ====================================================================================== */
 .riel { display: none; }
+/* Botón para abrir y cerrar el menú lateral: solo donde hay menú lateral */
+.boton-riel { display: none; }
 @media (min-width: 1280px) {
+  .boton-riel { display: grid; margin-right: 4px; }
   .con-riel { padding-left: 232px; }
-  .riel { display: flex; flex-direction: column; gap: 4px; position: fixed; z-index: 41; top: 0; bottom: 0; left: 0; width: 232px; padding: 14px 12px;
+  .con-riel .riel { display: flex; flex-direction: column; gap: 4px; position: fixed; z-index: 41; top: 0; bottom: 0; left: 0; width: 232px; padding: 14px 12px;
     background: var(--surface); border-right: 1px solid var(--border); overflow-y: auto; view-transition-name: riel; }
   .riel .brand { display: flex; align-items: center; gap: 10px; padding: 6px 10px 14px; margin-bottom: 6px; border-bottom: 1px solid var(--border); text-decoration: none; }
   .riel .brand img { width: 34px; height: 34px; }

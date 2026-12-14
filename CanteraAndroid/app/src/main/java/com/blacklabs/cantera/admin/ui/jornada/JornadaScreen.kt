@@ -377,7 +377,7 @@ fun JornadaScreen(
             torneoInicial = torneoFiltro,
             // Solo se puede abrir el marcador de un partido ya publicado tal cual, con rival y sin jugar
             puedeAbrirMarcador = actual != null && actual.visitor != null && !actual.finalizado && key !in cambiados,
-            onSave = { destino, torneo, local, visitor -> vm.asignar(destino, torneo, local, visitor, origen = key) },
+            onSave = { destino, torneo, local, visitor, agregarHorario -> vm.asignar(destino, torneo, local, visitor, origen = key, agregarHorario = agregarHorario) },
             onRemove = {
                 vm.quitar(key)?.let { p ->
                     scope.launch { snackbar.avisarConDeshacer("${p.local} vs ${p.visitor ?: "—"} quitado") { vm.restaurar(key, p) } }

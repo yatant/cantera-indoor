@@ -11,6 +11,8 @@ import { agrupar } from './grupos.js';
 import { conexion, TEXTO_SIN_CONEXION } from './conexion.js';
 import { registrarVisuales, siguienteTema, nombreTema, iconoTema, colorSeccion } from './visual.js';
 import { registrarIlustraciones } from './ilustraciones.js';
+// Todos los <select> del panel se ven con el menú propio (selector.js)
+import '../../selector.js';
 import { instalarAccesibilidad } from './accesibilidad.js';
 import { instalarAtajos, instalarEnterSiguiente, guardarScroll, scrollGuardado, restaurarScroll, vibrar } from './gestos.js';
 
@@ -124,7 +126,7 @@ export const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch { /
 // ---------- Componente del marco ----------
 
 const PLANTILLA = /* html */ `
-<div :class="{ 'con-riel': ses.estado === 'ok' }" @mouseover="mostrarTip" @mouseleave="ocultarTip" @focusin="mostrarTip" @focusout="ocultarTip">
+<div :class="{ 'con-riel': ses.estado === 'ok' && rielAbierto }" @mouseover="mostrarTip" @mouseleave="ocultarTip" @focusin="mostrarTip" @focusout="ocultarTip">
   <div v-if="ses.destino" class="cargando-pagina" aria-hidden="true"></div>
   <div v-if="enEmulador" class="dev">Modo desarrollo · emuladores locales</div>
   <div v-if="ses.estado === 'cargando'" class="spinner"></div>
@@ -176,6 +178,8 @@ const PLANTILLA = /* html */ `
     </nav>
     <header class="topbar">
       <div class="wrap">
+        <!-- Abre y cierra el menú lateral (solo en pantallas de 1280 px o más; se recuerda en 'panel-riel'). Espejo del botón del riel en AdminApp.kt -->
+        <button type="button" class="icon-btn boton-riel" @click="alternarRiel" :aria-expanded="rielAbierto" :title="rielAbierto ? 'Cerrar menú' : 'Abrir menú'" :aria-label="rielAbierto ? 'Cerrar menú' : 'Abrir menú'"><i class="fa-solid" :class="rielAbierto ? 'fa-angles-left' : 'fa-bars'"></i></button>
         <a class="brand" href="/admin/"><img src="/icons/logo.svg" alt=""><span class="brand-name">Cantera <span>Panel</span></span></a>
         <div class="hueco-secciones" ref="hueco">
           <nav class="tabs secciones" aria-label="Secciones">
@@ -491,6 +495,9 @@ export function crearPagina({ seccion, sub = 'index', setup = () => ({}), rediri
                 const recordadas = Object.fromEntries(sec.grupos.map(g => [g.id, guardado(`pestana:${seccion}:${g.id}`, null)]));
                 return agrupar(sec.subs, sec.grupos, subVista.value, recordadas);
             });
+            // Menú lateral en pantallas anchas: abierto salvo que lo hayas cerrado (se recuerda al navegar y al volver)
+            const rielAbierto = ref(guardado('panel-riel', '1') !== '0');
+            const alternarRiel = () => { rielAbierto.value = !rielAbierto.value; guardar('panel-riel', rielAbierto.value ? '1' : '0'); };
             const etiqueta = (x) => (x.id === 'tienda' && ses.usuario?.rol === 'cajero' ? 'Caja' : x.nombre);
 
             async function hacerLogin() {
@@ -567,7 +574,7 @@ export function crearPagina({ seccion, sub = 'index', setup = () => ({}), rediri
                 ses, login, secciones, actual, agrupadas, secVista, subVista, enBarra, enMas, inicio, etiqueta, seccion, sub, enEmulador,
                 hacerLogin, olvide, salir, salirSeguro, tip, mostrarTip, ocultarTip: () => (tip.visible = false), oscuro, cambiarTema, tema, menuCuenta, menuCuentaEl, nombreUsuario, nombreTema, iconoTema,
                 mas, urlPresentacion, hueco, medir, masSecciones, menuMas, visibles, ocultas, reintentar: () => location.reload(),
-                conexion, TEXTO_SIN_CONEXION, colorSeccion, deshacerAviso,
+                conexion, TEXTO_SIN_CONEXION, colorSeccion, deshacerAviso, rielAbierto, alternarRiel,
             };
         },
     };

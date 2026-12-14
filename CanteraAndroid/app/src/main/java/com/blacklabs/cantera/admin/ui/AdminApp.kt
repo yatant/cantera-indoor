@@ -72,6 +72,9 @@ import com.blacklabs.cantera.admin.ui.inicio.InicioViewModel
 import com.blacklabs.cantera.admin.ui.tienda.PestanaTienda
 import com.blacklabs.cantera.admin.ui.cobros.PestanaCobros
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.automirrored.filled.MenuOpen
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material.icons.outlined.Home
 import com.blacklabs.cantera.admin.ui.torneos.TorneosViewModel
 import androidx.compose.foundation.layout.Column
@@ -109,6 +112,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.Alignment
 import com.blacklabs.cantera.admin.data.Rol
 import com.blacklabs.cantera.admin.data.TorneoStatus
 import com.blacklabs.cantera.admin.data.Usuario
@@ -213,6 +217,9 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
     var canchaId by rememberSaveable { mutableStateOf(Canchas.de(preferencias.getString("cancha", null) ?: Cancha.RAPIDO).id) }
     LaunchedEffect(canchaId) { preferencias.edit().putString("cancha", canchaId).apply() }
     val cancha = Canchas.de(canchaId)
+    // Riel de secciones en tablet: se puede cerrar y se recuerda (igual que el menú lateral del panel web, localStorage 'panel-riel')
+    var rielAbierto by rememberSaveable { mutableStateOf(preferencias.getBoolean("riel", true)) }
+    LaunchedEffect(rielAbierto) { preferencias.edit().putBoolean("riel", rielAbierto).apply() }
     // Semana en curso. Se revisa cada vez que la app vuelve al frente: si quedó abierta de sábado a
     // lunes, Jornada y Partidos pasan a la semana nueva (antes seguían en la anterior y se podía
     // publicar la jornada en la semana equivocada).
@@ -255,7 +262,10 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
             return@CompositionLocalProvider
         }
 
-        val layoutType = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(currentWindowAdaptiveInfoV2())
+        val adaptativo = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(currentWindowAdaptiveInfoV2())
+        // En tablet el riel se abre y se cierra con su botón; en teléfono la barra de abajo siempre está
+        val conRiel = adaptativo != NavigationSuiteType.NavigationBar && adaptativo != NavigationSuiteType.None
+        val layoutType = if (conRiel && !rielAbierto) NavigationSuiteType.None else adaptativo
 
         // Teléfono: barra inferior con 4 secciones + "Más" (el resto, en una hoja). Tablet: riel con todas.
         val conMas = layoutType == NavigationSuiteType.NavigationBar && secciones.size > Seccion.MAX_BARRA
@@ -268,6 +278,12 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
         NavigationSuiteScaffold(
             layoutType = layoutType,
             navigationSuiteItems = {
+                if (conRiel) item(
+                    selected = false,
+                    onClick = { rielAbierto = false },
+                    icon = { Icon(Icons.AutoMirrored.Filled.MenuOpen, contentDescription = null) },
+                    label = { Text("Cerrar", maxLines = 1) },
+                )
                 enBarra.forEach { s ->
                     item(
                         selected = s == seccion,
@@ -386,6 +402,14 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
                             Seccion.Cuenta -> CuentaScreen(usuario = usuario, onLogout = onLogout)
                         }
                     }
+                    }
+                    // Riel cerrado: botón chico abajo a la izquierda para abrirlo (en la web va en la barra de arriba;
+                    // aquí cada pantalla tiene su propia barra, así que va flotando para no tapar sus botones)
+                    if (conRiel && !rielAbierto) {
+                        SmallFloatingActionButton(
+                            onClick = { rielAbierto = true },
+                            modifier = Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(12.dp),
+                        ) { Icon(Icons.Filled.Menu, contentDescription = "Abrir menú") }
                     }
                 }
                 AvisoSinConexion()
