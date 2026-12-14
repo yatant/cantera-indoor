@@ -242,14 +242,21 @@ class JornadaViewModel(
         val rentados = s.rentasPorSlot.keys
         val bloqueosJugadores = Empalmes.bloqueos(s.ocupados)
         val r = JornadaGenerator.generar(s.torneos, s.locales, s.cancha, bloqueados = rentados, ocupadosEquipo = bloqueosJugadores)
+        val completados = r.completados.size
+        val hubo = r.agregados > 0 || completados > 0
         // Vista previa: los nuevos salen resaltados hasta «Aplicar» o «Descartar» (igual que el panel web)
         _state.update {
-            if (r.agregados > 0) it.copy(locales = r.partidos, previaNuevos = CambiosJornada.horariosNuevos(it.locales, r.partidos), previaAntes = it.locales)
+            if (hubo) it.copy(locales = r.partidos, previaNuevos = CambiosJornada.horariosNuevos(it.locales, r.partidos), previaAntes = it.locales)
             else it.copy(locales = r.partidos)
         }
         // Los que ya estaban en el tablero (a mano) pueden seguir empalmados: se avisa
         val porJugadores = _state.value.choques.size
-        val base = if (r.agregados > 0) "Se agregaron ${r.agregados} partidos." else "No hay más cruces posibles."
+        val base = (if (r.agregados > 0) "Se agregaron ${r.agregados} partidos." else if (completados > 0) "" else "No hay más cruces posibles.") +
+            when (completados) {
+                0 -> ""
+                1 -> " Se completó 1 horario que tenía un solo equipo."
+                else -> " Se completaron $completados horarios que tenían un solo equipo."
+            }
         val faltan = when (r.sinPartido.size) {
             0 -> ""
             1 -> " Sin partido: ${r.sinPartido.single()}."
@@ -258,8 +265,8 @@ class JornadaViewModel(
         }
         val conRenta = rentados.count { it !in s.locales }
         val avisoRentas = if (conRenta > 0) " Se saltaron $conRenta horarios con renta." else ""
-        val avisoEmpalmes = if (bloqueosJugadores.isNotEmpty() && r.agregados > 0 && porJugadores == 0) " Sin empalmes con otras canchas." else ""
-        _mensajes.tryEmit(base + faltan + avisoRentas + avisoEmpalmes + Empalmes.avisoJugadores(porJugadores) + if (r.agregados > 0) " Revisa los resaltados y aplica o descarta." else "")
+        val avisoEmpalmes = if (bloqueosJugadores.isNotEmpty() && hubo && porJugadores == 0) " Sin empalmes con otras canchas." else ""
+        _mensajes.tryEmit(base + faltan + avisoRentas + avisoEmpalmes + Empalmes.avisoJugadores(porJugadores) + if (hubo) " Revisa los resaltados y aplica o descarta." else "")
     }
 
     /** Deja el tablero vacío y regresa lo que había (para «Deshacer»). */

@@ -185,4 +185,43 @@ class JornadaGeneratorTest {
         assertEquals("t1", r.partidos.getValue(lunes[0]).torneoId)
         assertEquals("t2", r.partidos.getValue(lunes[5]).torneoId)
     }
+
+    @Test
+    fun `desde Equipos se ofrecen los horarios libres, primero los de su torneo`() {
+        val claves = listOf("Lunes-15:00", "Lunes-16:00", "Lunes-17:00", "Martes-15:00")
+        val t = torneo(listOf("A", "B"), listOf("Lunes-17:00", "Lunes-16:00"), "t1")
+        val r = JornadaGenerator.horariosParaEquipo(t, claves, setOf("Lunes-16:00"))
+        assertEquals(
+            listOf(
+                JornadaGenerator.HorarioParaEquipo("Lunes-17:00", true),
+                JornadaGenerator.HorarioParaEquipo("Lunes-15:00", false),
+                JornadaGenerator.HorarioParaEquipo("Martes-15:00", false),
+            ),
+            r,
+        )
+        assertEquals(emptyList<JornadaGenerator.HorarioParaEquipo>(), JornadaGenerator.horariosParaEquipo(t, claves, claves.toSet()))
+    }
+
+    @Test
+    fun `el autogenerador completa los horarios con un solo equipo sin moverlo`() {
+        val t = torneo(listOf("A", "B", "C", "D")).copy(games = listOf(Game(GameTeam("A", emptyList()), GameTeam("B", emptyList()))))
+        val antes = mapOf(lunes[3] to PartidoSemana(lunes[3], "A", null, "t1", "Liga t1"))
+        val r = JornadaGenerator.generar(listOf(t), antes)
+        // A se queda en su horario y su rival es uno con el que no ha jugado (C, no B)
+        assertEquals("A", r.partidos.getValue(lunes[3]).local)
+        assertEquals("C", r.partidos.getValue(lunes[3]).visitor)
+        assertEquals(listOf(lunes[3]), r.completados)
+        // B y D se cruzan en otro horario
+        val otros = r.partidos.filterKeys { it != lunes[3] }.values.map { listOf(it.local, it.visitor!!).sorted().joinToString(",") }
+        assertEquals(listOf("B,D"), otros)
+        assert(lunes[3] in CambiosJornada.horariosNuevos(antes, r.partidos))
+        // Si ya todos tienen partido, el rival es uno que solo tiene 1 (no se queda vacío)
+        val lleno = antes + (lunes[0] to PartidoSemana(lunes[0], "B", "C", "t1", "Liga t1"))
+        val r2 = JornadaGenerator.generar(listOf(torneo(listOf("A", "B", "C"))), lleno)
+        assertTrue(r2.partidos.getValue(lunes[3]).visitor in setOf("B", "C"))
+        // Sin rival posible (jugador en otra cancha a esa hora) se queda como estaba
+        val solo = JornadaGenerator.generar(listOf(torneo(listOf("A", "B"))), antes, ocupadosEquipo = mapOf(lunes[3] to setOf(Empalmes.clave("B"))))
+        assertEquals(null, solo.partidos.getValue(lunes[3]).visitor)
+        assertEquals(emptyList<String>(), solo.completados)
+    }
 }

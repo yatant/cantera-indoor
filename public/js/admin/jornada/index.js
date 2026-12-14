@@ -8,7 +8,7 @@ import { escucharRentas, intervaloSlot, minutosDe, finDe } from '../cobros/datos
 import { CANCHAS, canchaDe } from '../../public-index/canchas.js';
 import { fechasDeLaSemana, coloresDeTorneos } from '../../public-index/utils.js';
 import { isoDia } from '../tienda/resumen.js';
-import { generarJornada, horarioPermitido, torneosParaHorarioManual } from './generador.js';
+import { generarJornada, horarioPermitido, torneosParaHorarioManual, horariosParaEquipo } from './generador.js';
 import * as empalmes from './empalmes.js';
 import { porDia, textoJornada, imagenesPorDia } from './compartir.js';
 import { resumenCambios, textoCambios, horariosNuevos } from './cambios.js';
@@ -39,6 +39,8 @@ crearPagina({
             verResumen: false,  // teléfono: resumen y filtros desplegados
             previa: null,       // autogenerador: { antes, nuevos } hasta que se aplique o se descarte
             arrastrando: null,  // horario que se está arrastrando a otro
+            arrastrandoEquipo: null, // equipo de la lista de Equipos que se arrastra a un horario libre
+            elegirHorario: null, // equipo al que se le busca horario (tocado en la lista de Equipos)
             sobre: null,        // horario libre sobre el que está
         });
         const hoy = diaDeHoy();
@@ -161,7 +163,7 @@ crearPagina({
                 cambiado: cambiado(k), choque: p && !jugado && (!!renta || !!choquesOtras.value[k]),
                 apagado: !!f && (p ? p.torneoId !== f : !libreDelFiltro), resaltado: !!libreDelFiltro,
                 nuevo: !!s.previa?.nuevos.includes(k),
-                ...(s.arrastrando ? { 'destino-ok': puedeSoltar(k), 'destino-no': k !== s.arrastrando && !puedeSoltar(k), 'destino-sobre': s.sobre === k, 'arrastrado': s.arrastrando === k } : {}),
+                ...(s.arrastrando || s.arrastrandoEquipo ? { 'destino-ok': puedeSoltar(k), 'destino-no': k !== s.arrastrando && !puedeSoltar(k), 'destino-sobre': s.sobre === k, 'arrastrado': s.arrastrando === k } : {}),
             };
         }
         const colorSlot = (k) => s.locales[k] ? colorTorneo(s.locales[k].torneoId) : s.filtro && (permitidos.value[k] || []).some(t => t.id === s.filtro) ? colorTorneo(s.filtro) : 'var(--border)';
@@ -177,6 +179,29 @@ crearPagina({
             const t = p ? torneos.value.find(x => x.id === p.torneoId)
                 : torneos.value.find(x => x.id === s.filtro) || permitidos.value[k]?.[0] || torneos.value[0];
             s.editar = { k, destino: k, torneoId: t?.id || '', local: p?.local || '', visitor: p?.visitor || '', finalizado: p?.status === 'finalizado', agregarHorario: false };
+        }
+
+        // ----- Asignar partido desde la lista de Equipos (en la app: tocar el equipo en EquiposPanel) -----
+        const todasLasClaves = DIAS.flatMap(d => ESQUEMA[d].map(h => slotKey(d, h)));
+        /** Horarios libres para el equipo elegido: primero los de su torneo (●). */
+        const horariosEquipo = computed(() => {
+            const e = s.elegirHorario;
+            if (!e) return [];
+            const t = torneos.value.find(x => x.id === e.torneoId);
+            return horariosParaEquipo(t, todasLasClaves, new Set(Object.keys(s.locales)))
+                .map(x => ({ ...x, renta: !!rentasPorSlot.value[x.k], otraCancha: !!empalmeEquipo(x.k, e.nombre) }));
+        });
+        /** Abre el editor de [k] con el torneo y el equipo ya puestos (solo falta el rival). */
+        function asignarEquipo(e, k) {
+            if (s.locales[k]) { avisar('Ese horario ya tiene partido.', true); return; }
+            s.elegirHorario = null; verEquipos.value = false;
+            s.dia = diaDeSlot(k);
+            s.editar = { k, destino: k, torneoId: e.torneoId, local: e.nombre, visitor: '', finalizado: false, agregarHorario: false };
+        }
+        function arrastrarEquipo(e, ev) {
+            s.arrastrandoEquipo = e;
+            ev.dataTransfer.effectAllowed = 'copy';
+            ev.dataTransfer.setData('text/plain', e.nombre);
         }
         const torneoEditar = computed(() => torneos.value.find(t => t.id === s.editar?.torneoId));
         // A mano se puede cualquier torneo en cualquier horario libre (el autogenerador sí respeta los permitidos);
@@ -220,6 +245,7 @@ crearPagina({
         // ----- Arrastrar un partido a otro horario (en la app: «Mover a» en el editor) -----
         /** ¿Se puede soltar lo que se arrastra en [k]? Libre (a mano vale aunque el torneo no tenga ese horario: se avisa). */
         function puedeSoltar(k) {
+            if (s.arrastrandoEquipo) return !s.locales[k];
             const o = s.arrastrando, p = o && s.locales[o];
             if (!p || k === o || s.locales[k]) return false;
             const t = torneos.value.find(x => x.id === p.torneoId);
@@ -232,14 +258,15 @@ crearPagina({
             ev.dataTransfer.effectAllowed = 'move';
             ev.dataTransfer.setData('text/plain', k);
         }
-        function alPasar(k, ev) { if (puedeSoltar(k)) { ev.preventDefault(); ev.dataTransfer.dropEffect = 'move'; s.sobre = k; } }
+        function alPasar(k, ev) { if (puedeSoltar(k)) { ev.preventDefault(); ev.dataTransfer.dropEffect = s.arrastrandoEquipo ? 'copy' : 'move'; s.sobre = k; } }
         function alSoltar(k) {
-            const o = s.arrastrando;
+            const o = s.arrastrando, eq = s.arrastrandoEquipo;
+            if (eq) { s.arrastrandoEquipo = null; s.sobre = null; if (!s.locales[k]) asignarEquipo(eq, k); return; }
             s.arrastrando = null; s.sobre = null;
             if (!o || !puedeSoltar(k)) return;
             mover(o, k);
         }
-        const finArrastre = () => { s.arrastrando = null; s.sobre = null; };
+        const finArrastre = () => { s.arrastrando = null; s.arrastrandoEquipo = null; s.sobre = null; };
         /** Mueve el partido de [o] a [k], avisa si se empalma o choca con una renta y deja deshacerlo. */
         function mover(o, k) {
             const p = s.locales[o];
@@ -257,6 +284,13 @@ crearPagina({
         }
         /** Vista previa al arrastrar: qué pasaría si se suelta en [k] (empalme o renta). */
         const avisoSoltar = computed(() => {
+            const eq = s.arrastrandoEquipo;
+            if (eq) {
+                if (!s.sobre) return `Suelta a ${eq.nombre} en un horario libre`;
+                const t = torneos.value.find(x => x.id === eq.torneoId);
+                const extra = empalmeEquipo(s.sobre, eq.nombre) ? ' · juega en otra cancha a esa hora' : rentasPorSlot.value[s.sobre] ? ' · choca con una renta' : t && !horarioPermitido(t, s.sobre) ? ` · ${t.nombre} no tiene este horario` : '';
+                return `${eq.nombre} en ${s.sobre.replace('-', ' ')}${extra}`;
+            }
             const o = s.arrastrando, k = s.sobre, p = o && s.locales[o];
             if (!p || !k) return null;
             const emp = empalmes.empalmesDe(k, p.local, p.visitor, ocupadosOtras.value);
@@ -280,16 +314,18 @@ crearPagina({
             const r = generarJornada(torneos.value, s.locales, rentados, bloqueos);
             const conRenta = [...rentados].filter(k => !s.locales[k]).length;
             // Vista previa: los partidos nuevos salen resaltados hasta «Aplicar» o «Descartar»
-            if (r.agregados > 0) s.previa = { antes: s.locales, nuevos: horariosNuevos(s.locales, r.partidos) };
+            const completados = r.completados.length, hubo = r.agregados > 0 || completados > 0;
+            if (hubo) s.previa = { antes: s.locales, nuevos: horariosNuevos(s.locales, r.partidos) };
             s.locales = r.partidos;
             // Los que ya estaban en el tablero (a mano) pueden seguir empalmados: se avisa
             const porJugadores = Object.keys(choquesOtras.value).length;
             const sp = r.sinPartido;
-            avisar((r.agregados > 0 ? `Se agregaron ${r.agregados} partidos.` : 'No hay más cruces posibles.')
+            avisar((r.agregados > 0 ? `Se agregaron ${r.agregados} partidos.` : completados ? '' : 'No hay más cruces posibles.')
+                + (completados ? ` ${completados === 1 ? 'Se completó 1 horario que tenía un solo equipo' : `Se completaron ${completados} horarios que tenían un solo equipo`}.` : '')
                 + (sp.length === 1 ? ` Sin partido: ${sp[0]}.` : sp.length <= 4 && sp.length ? ` Sin partido: ${sp.join(', ')}.` : sp.length ? ` ${sp.length} equipos sin partido (faltan horarios o rival).` : '')
                 + (conRenta ? ` Se saltaron ${conRenta} horarios con renta.` : '')
-                + (Object.keys(bloqueos).length && r.agregados > 0 && !porJugadores ? ' Sin empalmes con otras canchas.' : '')
-                + empalmes.avisoJugadores(porJugadores) + (r.agregados > 0 ? ' Revisa los resaltados y aplica o descarta.' : ''), porJugadores > 0);
+                + (Object.keys(bloqueos).length && hubo && !porJugadores ? ' Sin empalmes con otras canchas.' : '')
+                + empalmes.avisoJugadores(porJugadores) + (hubo ? ' Revisa los resaltados y aplica o descarta.' : ''), porJugadores > 0);
         }
         const aplicarPrevia = () => { s.previa = null; vibrar('ok'); };
         const descartarPrevia = () => { if (s.previa) { s.locales = s.previa.antes; s.previa = null; avisar('Se quitaron los partidos autogenerados'); } };
@@ -381,6 +417,7 @@ crearPagina({
             choquesOtras, textoEmpalmes, empalmeEquipo, empalmesEditar, fueraDeHorario, permitidoEn,
             abrirCompartir, cerrarCompartir, copiarTexto, descargarImagenes, compartirNativo, abrirFacebook,
             hoy, diaVista, verEquipos, colorTorneo, totalSemana, ocupadosSemana, avance, sinRivalSemana, chocanRenta,
+            horariosEquipo, asignarEquipo, arrastrarEquipo,
             equiposLista, avisosSemana, sinPartido, equiposFiltrados, claseSlot, colorSlot, libreTexto,
             alArrastrar, alPasar, alSoltar, finArrastre, avisoSoltar, irAChoque, aplicarPrevia, descartarPrevia, textoPublicar,
         };

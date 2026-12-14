@@ -403,3 +403,22 @@ a.card.kpi:hover::after, a.card.kpi:focus-visible::after { opacity: 1; transform
 /* Jornada · al cambiar de cancha el tablero anterior se queda atenuado hasta que llegan los datos de la nueva (sin parpadeo) */
 .jornada-horarios, .jornada-lado { transition: opacity .2s ease; }
 .jornada-horarios.cambiando, .jornada-lado.cambiando { opacity: .55; pointer-events: none; }
+
+/* Jornada · Equipos: tocar o arrastrar un equipo para darle partido */
+button.fila-equipo { width: 100%; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-align: left; }
+button.fila-equipo[draggable="true"] { cursor: grab; }
+.fila-equipo .asignar-icono { color: var(--muted); opacity: 0; transition: opacity .15s; }
+.fila-equipo:hover .asignar-icono, .fila-equipo:focus-visible .asignar-icono { opacity: 1; }
+.ayuda-equipos { font-size: 12px; margin: 0 0 6px; }
+.elegir-horario-cab { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.horarios-equipo { gap: 4px; }
+.horario-equipo { display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px;
+  background: var(--surface); color: inherit; font: inherit; cursor: pointer; text-align: left; animation: fundido .2s ease-out; }
+.horario-equipo:hover { background: var(--surface-2); }
+.horario-equipo > span { width: 10px; color: var(--accent, #4f46e5); }
+.horario-equipo:not(.permitido) { opacity: .75; }
+.horario-equipo small { margin-left: auto; color: var(--muted); font-size: 11px; }
+.horario-equipo.malo small { color: var(--danger, #c62828); }
+/* Mientras se arrastra un equipo el fondo deja pasar el ratón al tablero */
+.panel-lateral-bg.soltando { background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; pointer-events: none; }
+.panel-lateral-bg.soltando .panel-lateral { pointer-events: auto; opacity: .7; }

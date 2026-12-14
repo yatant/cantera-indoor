@@ -102,7 +102,7 @@
         <button type="button" class="btn sm" @click="descartarPrevia"><i class="fa-solid fa-xmark"></i> Descartar</button>
         <button type="button" class="btn sm primary" @click="aplicarPrevia"><i class="fa-solid fa-check"></i> Aplicar</button>
       </div>
-      <div v-if="s.arrastrando" class="pista-arrastre" role="status">{{ avisoSoltar || 'Suelta el partido en un horario libre resaltado' }}</div>
+      <div v-if="s.arrastrando || s.arrastrandoEquipo" class="pista-arrastre" role="status">{{ avisoSoltar || 'Suelta el partido en un horario libre resaltado' }}</div>
       <div v-if="!ocupadosSemana && torneos.length" class="card empty vacio-jornada">
         <i class="fa-solid fa-calendar-plus"></i><h3>El tablero está vacío</h3>
         <p>Autogenerar llena los horarios con los cruces que faltan, respetando los horarios de cada torneo, las rentas y los jugadores de otras canchas.</p>
@@ -145,22 +145,42 @@
     </div>
     </div>
   </section>
-  <div v-if="verEquipos" class="modal-bg panel-lateral-bg" @click.self="verEquipos = false">
+  <div v-if="verEquipos" class="modal-bg panel-lateral-bg" :class="{ soltando: s.arrastrandoEquipo }" @click.self="verEquipos = false; s.elegirHorario = null">
     <aside class="card panel-lateral" role="dialog" aria-label="Equipos esta semana">
       <div class="panel-lateral-cab">
         <div><div class="label">Equipos</div>
           <div :class="sinPartido ? 'aviso-txt' : 'ok-txt'" style="font-size:13px">{{ sinPartido ? (sinPartido === 1 ? '1 sin partido esta semana' : sinPartido + ' sin partido esta semana') : 'Todos tienen partido esta semana' }}</div></div>
         <button class="icon-btn" aria-label="Cerrar" @click="verEquipos = false"><i class="fa-solid fa-xmark"></i></button>
       </div>
+      <!-- Tocar un equipo: elegir un horario libre y abrir el editor con el equipo ya puesto (espejo de ElegirHorarioEquipo en la app) -->
+      <template v-if="s.elegirHorario">
+        <div class="elegir-horario-cab">
+          <button type="button" class="icon-btn" aria-label="Volver a la lista" @click="s.elegirHorario = null"><i class="fa-solid fa-arrow-left"></i></button>
+          <escudo-equipo :nombre="s.elegirHorario.nombre" tam="chico"></escudo-equipo>
+          <div style="min-width:0"><b class="truncate team" style="display:block">{{ s.elegirHorario.nombre }}</b><span class="faint" style="font-size:12px">Elige un horario libre · ● = de {{ s.elegirHorario.nombreTorneo }}</span></div>
+        </div>
+        <div v-if="!horariosEquipo.length" class="faint" style="padding:16px 0">No quedan horarios libres esta semana.</div>
+        <div class="lista-equipos horarios-equipo">
+          <button v-for="x in horariosEquipo" :key="x.k" type="button" class="horario-equipo" :class="{ permitido: x.permitido, malo: x.otraCancha || x.renta }" @click="asignarEquipo(s.elegirHorario, x.k)">
+            <span>{{ x.permitido ? '●' : '' }}</span><b>{{ x.k.replace('-', ' ') }}</b>
+            <small v-if="x.otraCancha">Juega en otra cancha</small><small v-else-if="x.renta">Renta</small><small v-else-if="!x.permitido">Fuera de su horario</small>
+          </button>
+        </div>
+      </template>
+      <template v-else>
       <label class="search" style="max-width:none"><i class="fa-solid fa-magnifying-glass"></i><input v-model="s.filtroEquipos" class="input" placeholder="Filtrar…" v-foco></label>
       <div v-if="!equiposLista.length" class="faint" style="padding:16px 0">No hay torneos activos en esta cancha.</div>
+      <p v-else class="faint ayuda-equipos">Toca un equipo para darle partido, o arrástralo a un horario libre.</p>
       <div class="lista-equipos">
-        <div v-for="e in equiposFiltrados" :key="e.torneoId + e.nombre" class="fila-equipo" :class="{ juega: e.juegos > 0 }">
+        <button v-for="e in equiposFiltrados" :key="e.torneoId + e.nombre" type="button" class="fila-equipo" :class="{ juega: e.juegos > 0 }"
+                draggable="true" @dragstart="arrastrarEquipo(e, $event)" @dragend="finArrastre" @click="s.elegirHorario = e">
           <escudo-equipo :nombre="e.nombre" tam="chico"></escudo-equipo>
-          <div style="min-width:0;flex:1"><b class="truncate team" style="display:block">{{ e.nombre }}</b><span class="truncate" style="display:block;font-size:12px" :style="{ color: colorTorneo(e.torneoId) }">{{ e.nombreTorneo }}</span></div>
+          <div style="min-width:0;flex:1;text-align:left"><b class="truncate team" style="display:block">{{ e.nombre }}</b><span class="truncate" style="display:block;font-size:12px" :style="{ color: colorTorneo(e.torneoId) }">{{ e.nombreTorneo }}</span></div>
           <span v-if="e.juegos" class="globo-juegos">{{ e.juegos }}</span><span v-else class="libre-txt">Libre</span>
-        </div>
+          <i class="fa-solid fa-calendar-plus asignar-icono" aria-hidden="true"></i>
+        </button>
       </div>
+      </template>
     </aside>
   </div>
   <div v-if="s.editar" class="modal-bg" @click.self="s.editar = null">

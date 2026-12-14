@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ocupados, bloqueos, empalmesDe, choques, textoEmpalme, avisoJugadores, listaNombres } from '../public/js/admin/jornada/empalmes.js';
-import { generarJornada, horarioPermitido, torneosParaHorarioManual } from '../public/js/admin/jornada/generador.js';
+import { generarJornada, horarioPermitido, torneosParaHorarioManual, horariosParaEquipo } from '../public/js/admin/jornada/generador.js';
 
 const torneoCon = (id, cancha, equipos, status = 'activo') => ({
     id, nombre: id, status, cancha, horariosPermitidos: [], games: [],
@@ -114,4 +114,39 @@ test('cambios de la jornada: nuevos, movidos, editados y quitados', () => {
     assert.equal(textoCambios({ nuevos: 3, movidos: 0, editados: 0, quitados: 2 }), '3 nuevos y 2 quitados');
     assert.deepEqual(resumenCambios({}, { 'Lunes-19:00': p('A', 'B') }), { nuevos: 1, movidos: 0, editados: 0, quitados: 0 });
     assert.deepEqual(horariosNuevos({ a: 1 }, { a: 1, b: 2, c: 3 }), ['b', 'c']);
+});
+
+test('desde Equipos: horarios libres para el equipo, primero los de su torneo', () => {
+    const claves = ['Lunes-15:00', 'Lunes-16:00', 'Lunes-17:00', 'Martes-15:00'];
+    const t = { id: 't1', horariosPermitidos: ['Lunes-17:00', 'Lunes-16:00'] };
+    const r = horariosParaEquipo(t, claves, new Set(['Lunes-16:00']));
+    assert.deepEqual(r, [
+        { k: 'Lunes-17:00', permitido: true },
+        { k: 'Lunes-15:00', permitido: false },
+        { k: 'Martes-15:00', permitido: false },
+    ]);
+    assert.deepEqual(horariosParaEquipo(t, claves, new Set(claves)), []);
+});
+
+test('el autogenerador completa los horarios con un solo equipo sin moverlo', () => {
+    const t = torneo(['A', 'B', 'C', 'D']);
+    t.games = [{ local: { nombre: 'A' }, visitor: { nombre: 'B' } }];
+    const antes = { [lunes[3]]: { local: 'A', visitor: null, torneoId: 't1', nombreTorneo: 'Liga t1' } };
+    const r = generarJornada([t], antes);
+    // A se queda en su horario y su rival es uno con el que no ha jugado (C, no B)
+    assert.equal(r.partidos[lunes[3]].local, 'A');
+    assert.equal(r.partidos[lunes[3]].visitor, 'C');
+    assert.deepEqual(r.completados, [lunes[3]]);
+    // B y D se cruzan en otro horario
+    const otros = Object.entries(r.partidos).filter(([k]) => k !== lunes[3]).map(([, p]) => [p.local, p.visitor].sort().join());
+    assert.deepEqual(otros, ['B,D']);
+    assert.ok(horariosNuevos(antes, r.partidos).includes(lunes[3]));
+    // Si ya todos tienen partido, el rival es uno que solo tiene 1 (no se queda vacío)
+    const lleno = { ...antes, [lunes[0]]: { local: 'B', visitor: 'C', torneoId: 't1', nombreTorneo: 'Liga t1' } };
+    const r2 = generarJornada([torneo(['A', 'B', 'C'])], lleno);
+    assert.ok(['B', 'C'].includes(r2.partidos[lunes[3]].visitor));
+    // Sin rival posible (jugador en otra cancha a esa hora) se queda como estaba
+    const solo = generarJornada([torneo(['A', 'B'])], antes, new Set(), { [lunes[3]]: new Set(['B']) });
+    assert.equal(solo.partidos[lunes[3]].visitor, null);
+    assert.deepEqual(solo.completados, []);
 });

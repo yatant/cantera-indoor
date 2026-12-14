@@ -37,4 +37,5 @@ export function textoCambios(r) {
 }
 
 /** Horarios que el autogenerador llenó: los que tiene [despues] y no tenía [antes]. */
-export const horariosNuevos = (antes = {}, despues = {}) => Object.keys(despues).filter(k => !antes[k]);
+/** Horarios nuevos tras autogenerar: los que estaban libres y los que tenían un solo equipo y ya tienen rival. */
+export const horariosNuevos = (antes = {}, despues = {}) => Object.keys(despues).filter(k => !antes[k] || (!antes[k].visitor && !!despues[k]?.visitor));

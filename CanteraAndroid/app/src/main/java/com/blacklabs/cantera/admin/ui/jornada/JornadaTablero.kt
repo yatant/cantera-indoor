@@ -1,5 +1,12 @@
 package com.blacklabs.cantera.admin.ui.jornada
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.runtime.remember
+import com.blacklabs.cantera.admin.domain.JornadaGenerator
 import androidx.compose.ui.graphics.compositeOver
 import com.blacklabs.cantera.admin.ui.components.LocalCancha
 import androidx.compose.foundation.BorderStroke
@@ -296,7 +303,21 @@ internal fun SlotCard(
 
 /** Lista de equipos con cuántos partidos tienen esta semana; primero los que aún no juegan. */
 @Composable
-internal fun EquiposPanel(equipos: List<EquipoJornada>, modifier: Modifier = Modifier) {
+internal fun EquiposPanel(
+    equipos: List<EquipoJornada>,
+    modifier: Modifier = Modifier,
+    /** Horarios libres para darle partido a un equipo (primero los de su torneo). */
+    horariosDe: (EquipoJornada) -> List<JornadaGenerator.HorarioParaEquipo> = { emptyList() },
+    /** Nota de un horario para ese equipo: juega en otra cancha, renta… */
+    notaDe: (EquipoJornada, String) -> String? = { _, _ -> null },
+    /** Se eligió un horario para el equipo: abre el editor con el equipo puesto (panel web: asignarEquipo). */
+    onAsignar: ((EquipoJornada, String) -> Unit)? = null,
+) {
+    var elegido by remember { mutableStateOf<EquipoJornada?>(null) }
+    elegido?.let { eq ->
+        ElegirHorarioEquipo(eq, horariosDe(eq), notaDe, modifier, onVolver = { elegido = null }, onElegir = { k -> elegido = null; onAsignar?.invoke(eq, k) })
+        return
+    }
     var filtro by rememberSaveable { mutableStateOf("") }
     val filtrados = equipos
         .filter { it.nombre.contains(filtro, ignoreCase = true) || it.nombreTorneo.contains(filtro, ignoreCase = true) }
@@ -318,16 +339,63 @@ internal fun EquiposPanel(equipos: List<EquipoJornada>, modifier: Modifier = Mod
             singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
         )
+        if (onAsignar != null && equipos.isNotEmpty()) {
+            Text("Toca un equipo para darle partido.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         LazyColumn(Modifier.weight(1f)) {
             items(filtrados, key = { "${it.torneoId}-${it.nombre}" }) { eq ->
                 ListItem(
-                    modifier = Modifier.alpha(if (eq.juegos > 0) 0.5f else 1f).animateItem(),
+                    modifier = Modifier.alpha(if (eq.juegos > 0) 0.5f else 1f).animateItem()
+                        .then(if (onAsignar != null) Modifier.clickable(onClickLabel = "Darle partido") { elegido = eq } else Modifier),
                     leadingContent = { TorneoDot(eq.torneoId, size = 10.dp) },
                     headlineContent = { Text(eq.nombre, style = MaterialTheme.typography.titleSmall.merge(TeamNameStyle)) },
                     supportingContent = { Text(eq.nombreTorneo, color = torneoColor(eq.torneoId)) },
                     trailingContent = {
                         if (eq.juegos > 0) Badge(containerColor = MaterialTheme.colorScheme.primary) { Text("${eq.juegos}") }
                         else Text("LIBRE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** Elegir un horario libre para [equipo] (espejo del panel de horarios en Equipos del panel web). */
+@Composable
+private fun ElegirHorarioEquipo(
+    equipo: EquipoJornada,
+    horarios: List<JornadaGenerator.HorarioParaEquipo>,
+    notaDe: (EquipoJornada, String) -> String?,
+    modifier: Modifier,
+    onVolver: () -> Unit,
+    onElegir: (String) -> Unit,
+) {
+    BackHandler(onBack = onVolver)
+    Column(modifier.padding(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onVolver) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver a la lista") }
+            Column(Modifier.weight(1f)) {
+                Text(equipo.nombre, style = MaterialTheme.typography.titleSmall.merge(TeamNameStyle))
+                Text("Elige un horario libre · ● = de ${equipo.nombreTorneo}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        if (horarios.isEmpty()) {
+            Text("No quedan horarios libres esta semana.", Modifier.padding(vertical = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            items(horarios, key = { it.clave }) { h ->
+                val nota = notaDe(equipo, h.clave) ?: if (!h.permitido) "Fuera de su horario" else null
+                ListItem(
+                    modifier = Modifier.clickable { onElegir(h.clave) }.alpha(if (h.permitido) 1f else 0.75f),
+                    leadingContent = { Text(if (h.permitido) "●" else "", color = MaterialTheme.colorScheme.primary) },
+                    headlineContent = { Text(h.clave.replace('-', ' '), fontWeight = FontWeight.Bold) },
+                    trailingContent = nota?.let { n ->
+                        {
+                            Text(
+                                n, style = MaterialTheme.typography.labelSmall,
+                                color = if (h.permitido || n != "Fuera de su horario") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     },
                 )
             }

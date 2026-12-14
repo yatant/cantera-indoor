@@ -88,6 +88,8 @@ internal fun SlotEditorSheet(
     empalmesOtras: Map<String, List<Empalmes.Empalme>>,
     torneoInicial: String?,
     puedeAbrirMarcador: Boolean,
+    /** Equipo local ya elegido (al asignar desde la lista de Equipos): solo falta el rival. */
+    localInicial: String? = null,
     /** El último: si el torneo no tenía ese horario, ¿agregárselo? */
     onSave: (destino: String, Torneo, String, String?, Boolean) -> Unit,
     onRemove: () -> Unit,
@@ -109,9 +111,9 @@ internal fun SlotEditorSheet(
         )
     }
     var agregarHorario by remember(slotKey) { mutableStateOf(false) }
-    var local by remember(slotKey) { mutableStateOf(actual?.local) }
+    var local by remember(slotKey) { mutableStateOf(actual?.local ?: localInicial) }
     var visitor by remember(slotKey) { mutableStateOf(actual?.visitor) }
-    var lado by remember(slotKey) { mutableStateOf(if (actual?.local == null) LadoSlot.Local else LadoSlot.Visitante) }
+    var lado by remember(slotKey) { mutableStateOf(if ((actual?.local ?: localInicial) == null) LadoSlot.Local else LadoSlot.Visitante) }
     val torneo = torneos.firstOrNull { it.id == torneoId }
     val horarioValido = torneo != null
     val fueraDeHorario = torneo != null && !JornadaGenerator.horarioPermitido(torneo, destino, actual, slotKey)

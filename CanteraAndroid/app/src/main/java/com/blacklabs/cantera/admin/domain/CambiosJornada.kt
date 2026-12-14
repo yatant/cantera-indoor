@@ -41,5 +41,9 @@ object CambiosJornada {
     }
 
     /** Horarios que el autogenerador llenó: los que tiene [despues] y no tenía [antes]. */
-    fun horariosNuevos(antes: Map<String, *>, despues: Map<String, *>): List<String> = despues.keys.filter { it !in antes }
+    /** Horarios nuevos tras autogenerar: los que estaban libres y los que tenían un solo equipo y ya tienen rival. */
+    fun horariosNuevos(antes: Map<String, *>, despues: Map<String, *>): List<String> = despues.keys.filter { k ->
+        val a = antes[k]
+        k !in antes || (a is PartidoSemana && a.visitor == null && (despues[k] as? PartidoSemana)?.visitor != null)
+    }
 }

@@ -30,6 +30,8 @@ object JornadaGenerator {
         val agregados: Int,
         /** Equipos que se quedaron sin partido por falta de horarios o de rival. */
         val sinPartido: List<String>,
+        /** Horarios que tenían un solo equipo y se completaron con rival (sin mover al equipo). */
+        val completados: List<String> = emptyList(),
     )
 
     /** Un equipo se identifica por su torneo, por si dos torneos repiten nombre. */
@@ -68,6 +70,21 @@ object JornadaGenerator {
         return si + no
     }
 
+    /** Un horario libre para asignarle partido a un equipo; [permitido] si es de los horarios de su torneo. */
+    data class HorarioParaEquipo(val clave: String, val permitido: Boolean)
+
+    /**
+     * Desde la lista de Equipos: los horarios libres donde se le puede asignar partido a un equipo de [torneo].
+     * [claves] son todos los horarios de la semana en orden; [ocupados] los que ya tienen partido.
+     * Primero los permitidos del torneo y luego los demás (a mano se puede cualquiera; se avisa).
+     * Igual que horariosParaEquipo de generador.js en el panel web.
+     */
+    fun horariosParaEquipo(torneo: Torneo?, claves: List<String>, ocupados: Set<String>): List<HorarioParaEquipo> {
+        val libres = claves.filter { it !in ocupados }
+        val (si, no) = libres.partition { torneo != null && horarioPermitido(torneo, it) }
+        return si.map { HorarioParaEquipo(it, true) } + no.map { HorarioParaEquipo(it, false) }
+    }
+
     /** [torneos] deben ser todos de [cancha]: cada cancha tiene su propia jornada. */
     fun generar(
         torneos: List<Torneo>,
@@ -78,6 +95,9 @@ object JornadaGenerator {
         /** Horario → nombres normalizados de equipos que no pueden jugar ahí (regla 8). */
         ocupadosEquipo: Map<String, Set<String>> = emptyMap(),
     ): Resultado {
+        // Primero: los horarios con un solo equipo se completan con un rival ahí mismo (el equipo no se mueve)
+        val (completos, completados) = completarSinRival(torneos, actuales, cancha, ocupadosEquipo)
+        val actuales = completos
         var r = generarUnaVez(torneos, actuales, cancha, bloqueados, ocupadosEquipo)
         // Regla 8: si algún cruce no cupo, los equipos que quedaron libres se vuelven a cruzar entre sí
         var intentos = 0
@@ -86,7 +106,63 @@ object JornadaGenerator {
             if (otra.agregados == 0) break
             r = otra
         }
-        return Resultado(r.partidos, r.partidos.size - actuales.size, r.sinPartido)
+        return Resultado(r.partidos, r.partidos.size - actuales.size, r.sinPartido, completados)
+    }
+
+    /**
+     * Horarios con un solo equipo (falta rival, sin jugar): se les busca rival de su torneo entre los que aún no tienen
+     * partido esta semana (si no queda ninguno, uno que solo tenga 1), sin mover al equipo. En liguilla, su rival del cruce pendiente. Se prefiere el rival con el que
+     * menos ha jugado y luego el que menos partidos lleva; no se usa uno con jugadores en otra cancha a esa hora.
+     * Igual que completarSinRival de generador.js en el panel web.
+     */
+    fun completarSinRival(
+        torneos: List<Torneo>,
+        actuales: Map<String, PartidoSemana>,
+        cancha: Cancha = Canchas.rapido,
+        ocupadosEquipo: Map<String, Set<String>> = emptyMap(),
+    ): Pair<Map<String, PartidoSemana>, List<String>> {
+        val orden = ordenSlots(cancha)
+        val activos = torneos.filter { it.status != TorneoStatus.Inactivo }
+        val res = actuales.toMutableMap()
+        val completados = mutableListOf<String>()
+        val veces = actuales.values.flatMap { p -> listOfNotNull(p.local, p.visitor).map { EquipoId(p.torneoId, clave(it)) } }
+            .groupingBy { it }.eachCount().toMutableMap()
+        val pendientes = actuales.filter { (_, p) -> p.visitor == null && !p.finalizado }.keys
+            .sortedBy { orden[it] ?: Int.MAX_VALUE }
+        for (k in pendientes) {
+            val p = actuales.getValue(k)
+            val local = p.local
+            val t = activos.firstOrNull { it.id == p.torneoId } ?: continue
+            val o = ocupadosEquipo[k]
+            fun vez(n: String) = veces[EquipoId(t.id, clave(n))] ?: 0
+            // Primero los que no tienen partido; si no queda ninguno, uno con 1 (para que el horario no se quede sin rival)
+            fun libre(n: String) = clave(n) != clave(local) && vez(n) < MAX_POR_SEMANA &&
+                (o == null || Empalmes.clave(n) !in o)
+            val rival: String? = if (t.status == TorneoStatus.Liguilla && t.configLiguilla != null) {
+                val c = Liguilla.crucesPendientes(t).firstOrNull { clave(it.local) == clave(local) || clave(it.visitante) == clave(local) }
+                val otro = c?.let { if (clave(it.local) == clave(local)) it.visitante else it.local }
+                otro?.takeIf { libre(it) }
+            } else {
+                val jugados = mutableMapOf<String, Int>()
+                val contra = mutableMapOf<String, Int>()
+                t.games.forEach { g ->
+                    val a = g.local.nombre
+                    val b = g.visitor.nombre
+                    jugados[a] = (jugados[a] ?: 0) + 1
+                    jugados[b] = (jugados[b] ?: 0) + 1
+                    if (clave(a) == clave(local)) contra[b] = (contra[b] ?: 0) + 1
+                    if (clave(b) == clave(local)) contra[a] = (contra[a] ?: 0) + 1
+                }
+                t.equipos.map { it.nombre }.filter(::libre).withIndex()
+                    .sortedWith(compareBy({ vez(it.value) }, { contra[it.value] ?: 0 }, { jugados[it.value] ?: 0 }, { it.index }))
+                    .firstOrNull()?.value
+            }
+            if (rival == null) continue
+            res[k] = p.copy(visitor = rival)
+            veces[EquipoId(t.id, clave(rival))] = (veces[EquipoId(t.id, clave(rival))] ?: 0) + 1
+            completados += k
+        }
+        return res to completados
     }
 
     private fun generarUnaVez(

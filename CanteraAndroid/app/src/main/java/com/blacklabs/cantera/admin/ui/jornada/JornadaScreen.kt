@@ -96,6 +96,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.blacklabs.cantera.admin.data.Horarios
 import com.blacklabs.cantera.admin.data.Torneo
 import com.blacklabs.cantera.admin.domain.AgendaRentas
+import com.blacklabs.cantera.admin.domain.Empalmes
+import com.blacklabs.cantera.admin.domain.JornadaGenerator
 import com.blacklabs.cantera.admin.ui.components.AccountMenu
 import com.blacklabs.cantera.admin.ui.components.ConfirmDialog
 import com.blacklabs.cantera.admin.ui.components.DayStrip
@@ -137,6 +139,8 @@ fun JornadaScreen(
     val state by vm.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var slotAbierto by rememberSaveable { mutableStateOf<String?>(null) }
+    // Equipo elegido en la lista de Equipos: el editor se abre con él como local (asignarEquipo en el panel web)
+    var equipoAsignar by remember { mutableStateOf<EquipoJornada?>(null) }
     var verEquipos by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var confirmarLimpiar by remember { mutableStateOf(false) }
@@ -174,6 +178,24 @@ fun JornadaScreen(
     val cambiados = state.slotsCambiados
     val permitidos = state.permitidosPorSlot
     val rentas = state.rentasPorSlot
+    // Asignar partido desde la lista de Equipos (horariosEquipo / asignarEquipo en el panel web)
+    val claves = remember(esquema) { esquema.flatMap { (d, hs) -> hs.map { Horarios.slotKey(d, it) } } }
+    val horariosDe: (EquipoJornada) -> List<JornadaGenerator.HorarioParaEquipo> = { eq ->
+        JornadaGenerator.horariosParaEquipo(state.torneos.firstOrNull { it.id == eq.torneoId }, claves, state.locales.keys)
+    }
+    val notaDe: (EquipoJornada, String) -> String? = { eq, k ->
+        when {
+            state.ocupados[k].orEmpty().any { Empalmes.clave(it.equipo) == Empalmes.clave(eq.nombre) } -> "Juega en otra cancha"
+            rentas[k].orEmpty().isNotEmpty() -> "Renta"
+            else -> null
+        }
+    }
+    val asignarEquipo: (EquipoJornada, String) -> Unit = { eq, k ->
+        verEquipos = false
+        equipoAsignar = eq
+        onDiaChange(Horarios.diaDe(k))
+        slotAbierto = k
+    }
     val choques = rentas.filterKeys { it in state.locales && state.locales[it]?.finalizado != true }
     val empalmes = state.choques
     val orden = { k: String -> Horarios.dias.indexOf(Horarios.diaDe(k)) * 10_000 + AgendaRentas.intervaloSlot(Horarios.diaDe(k), Horarios.horaDe(k), esquema).first }
@@ -281,7 +303,7 @@ fun JornadaScreen(
                     Column(Modifier.width(340.dp).fillMaxHeight()) {
                         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) { encabezado() }
                         HorizontalDivider()
-                        EquiposPanel(state.equipos, Modifier.fillMaxWidth().weight(1f))
+                        EquiposPanel(state.equipos, Modifier.fillMaxWidth().weight(1f), horariosDe, notaDe, asignarEquipo)
                     }
                     VerticalDivider()
                     Column(Modifier.weight(1f)) {
@@ -390,7 +412,8 @@ fun JornadaScreen(
             ocupados = state.locales.keys,
             rentasPorSlot = rentas,
             empalmesOtras = state.ocupados,
-            torneoInicial = torneoFiltro,
+            torneoInicial = equipoAsignar?.torneoId ?: torneoFiltro,
+            localInicial = equipoAsignar?.nombre,
             // Solo se puede abrir el marcador de un partido ya publicado tal cual, con rival y sin jugar
             puedeAbrirMarcador = actual != null && actual.visitor != null && !actual.finalizado && key !in cambiados,
             onSave = { destino, torneo, local, visitor, agregarHorario -> vm.asignar(destino, torneo, local, visitor, origen = key, agregarHorario = agregarHorario) },
@@ -400,13 +423,13 @@ fun JornadaScreen(
                 }
             },
             onOpenMatch = { onOpenMatch(key) },
-            onDismiss = { slotAbierto = null },
+            onDismiss = { slotAbierto = null; equipoAsignar = null },
         )
     }
 
     if (verEquipos) {
         ModalBottomSheet(onDismissRequest = { verEquipos = false }) {
-            EquiposPanel(state.equipos, Modifier.fillMaxWidth().height(520.dp).navigationBarsPadding())
+            EquiposPanel(state.equipos, Modifier.fillMaxWidth().height(520.dp).navigationBarsPadding(), horariosDe, notaDe, asignarEquipo)
         }
     }
 
