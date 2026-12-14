@@ -88,6 +88,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -300,13 +301,25 @@ fun JornadaScreen(
                 }
             } else {
                 // Horarios de un día, deslizables entre días (igual en teléfono y tablet)
-                val horariosDelDia: @Composable (Modifier) -> Unit = { mod ->
+                // [cabecera]: en el teléfono el resumen va dentro de la lista y se desplaza con los horarios
+                // (antes era un bloque fijo que, abierto, tapaba los horarios y no dejaba hacer scroll)
+                val horariosDelDia: @Composable (Modifier, (@Composable () -> Unit)?) -> Unit = { mod, cabecera ->
                     DiasPager(dia = dia, onDiaChange = onDiaChange, modifier = mod) { d ->
                         LazyColumn(
                             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 104.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.fillMaxSize(),
                         ) {
+                            if (cabecera != null) item(key = "cabecera") {
+                                // El resumen ya trae su margen de 16 dp: se anula el de la lista para que no quede doble
+                                Column(
+                                    Modifier.layout { medible, c ->
+                                        val extra = 32.dp.roundToPx()
+                                        val p = medible.measure(c.copy(minWidth = c.minWidth + extra, maxWidth = c.maxWidth + extra))
+                                        layout(c.maxWidth, p.height) { p.place(-16.dp.roundToPx(), 0) }
+                                    },
+                                ) { cabecera() }
+                            }
                             items(esquema[d].orEmpty(), key = { it }) { hora ->
                                 val key = Horarios.slotKey(d, hora)
                                 SlotCard(
@@ -338,7 +351,7 @@ fun JornadaScreen(
                         VerticalDivider()
                         Column(Modifier.weight(1f).fillMaxHeight()) {
                             CabeceraDia(dia, state.resumenDias[dia])
-                            horariosDelDia(Modifier.fillMaxSize())
+                            horariosDelDia(Modifier.fillMaxSize(), null)
                         }
                     }
                 } else {
@@ -355,12 +368,12 @@ fun JornadaScreen(
                             abierto = abierto || state.locales.isEmpty(),
                             onToggle = { abierto = !abierto },
                         )
-                        AnimatedVisibility(abierto || state.locales.isEmpty()) {
-                            Column { encabezado() }
-                        }
-                        previa()
                         DayStrip(seleccionado = dia, resumen = state.resumenDias, onSelect = onDiaChange)
-                        horariosDelDia(Modifier.fillMaxSize())
+                        val verEncabezado = abierto || state.locales.isEmpty()
+                        horariosDelDia(Modifier.fillMaxSize()) {
+                            AnimatedVisibility(verEncabezado) { Column { encabezado() } }
+                            previa()
+                        }
                     }
                 }
             }
