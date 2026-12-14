@@ -25,13 +25,13 @@
       <a class="btn sm" href="/admin/partidos"><i class="fa-solid fa-arrow-left"></i> Partidos</a>
     </div>
     <div v-if="s.cargando" class="esqueleto" role="status" aria-label="Cargando…"></div>
-    <div v-else-if="s.error" class="card empty"><i class="fa-solid fa-triangle-exclamation"></i><h3>No se pudo abrir el partido</h3><p>{{ s.error }}</p><a class="btn" href="/admin/partidos">Volver</a></div>
+    <div v-else-if="s.error" class="card empty estado-error" role="alert"><i class="fa-solid fa-triangle-exclamation"></i><h3>No se pudo abrir el partido</h3><p>{{ s.error }}</p><a class="btn" href="/admin/partidos">Volver</a></div>
     <template v-else>
       <div class="marcador">
         <div class="marcador-info">{{ s.partido.key.replace('-', ' · ') }} · {{ s.partido.nombreTorneo }} · {{ canchaDe(canchaId).corto }}<span v-if="s.enVivo && !s.terminado" class="en-vivo"><i class="fa-solid fa-circle"></i> EN VIVO EN TV</span></div>
         <div class="marcador-equipos">
           <div><div class="equipo-nombre">{{ s.partido.local }}</div><div class="faint-claro">{{ faltas('local') }} faltas</div></div>
-          <div class="goles-grandes">{{ goles('local') }}<span>–</span>{{ goles('visitor') }}</div>
+          <div class="goles-grandes" aria-live="polite" :aria-label="s.partido.local + ' ' + goles('local') + ', ' + (s.partido.visitor || 'visitante') + ' ' + goles('visitor')">{{ goles('local') }}<span>–</span>{{ goles('visitor') }}</div>
           <div><div class="equipo-nombre">{{ s.partido.visitor || '¿?' }}</div><div class="faint-claro">{{ faltas('visitor') }} faltas</div></div>
         </div>
       </div>
@@ -47,13 +47,13 @@
         <div v-for="lado in ['local', 'visitor']" :key="lado" class="card panel">
           <h2 class="sec" style="justify-content:space-between">{{ lado === 'local' ? s.partido.local : s.partido.visitor }} <span class="faint">{{ presentes(lado) }} presentes</span></h2>
           <div v-for="(j, i) in s[lado]" :key="(j.jugadorId || j.nombre) + i" class="jugador-partido" :class="{ ausente: !j.asistencia, suspendido: j.suspension && !j.asistencia }">
-            <button class="asistencia" :class="{ on: j.asistencia }" :disabled="s.terminado" @click="toggleAsistencia(lado, i)" :title="j.asistencia ? 'Presente' : 'No vino'"><i class="fa-solid" :class="j.asistencia ? 'fa-check' : 'fa-minus'"></i></button>
+            <button class="asistencia" :class="{ on: j.asistencia }" :disabled="s.terminado" @click="toggleAsistencia(lado, i)" :title="j.asistencia ? 'Presente' : 'No vino'" :aria-pressed="j.asistencia" :aria-label="'Vino ' + j.nombre"><i class="fa-solid" :class="j.asistencia ? 'fa-check' : 'fa-minus'"></i></button>
             <button class="nombre-j" :disabled="s.terminado" @click="abrirJugador(lado, i)">
               <b class="truncate">{{ j.nombre }}</b>
-              <span class="tarjetas"><i v-for="n in j.amarillas" :key="'a' + n" class="card-y"></i><i v-if="j.rojas" class="card-r"></i><span v-if="j.refuerzo" class="faint" style="font-size:11px">refuerzo</span><span v-if="!j.jugadorId" class="faint" style="font-size:11px">sin vincular</span><span v-if="j.suspension && !j.asistencia" class="txt-suspendido">{{ j.suspension }}</span></span>
+              <span class="tarjetas"><i v-for="n in j.amarillas" :key="'a' + n" class="card-y" aria-hidden="true"></i><i v-if="j.rojas" class="card-r" aria-hidden="true"></i><span v-if="j.amarillas || j.rojas" class="solo-lector">{{ textoTarjetas(j.amarillas, j.rojas) }}</span><span v-if="j.refuerzo" class="faint" style="font-size:11px">refuerzo</span><span v-if="!j.jugadorId" class="faint" style="font-size:11px">sin vincular</span><span v-if="j.suspension && !j.asistencia" class="txt-suspendido">{{ j.suspension }}</span></span>
             </button>
-            <button class="contador" :disabled="s.terminado" @click="cambiarStat(lado, i, 'goles', 1)" data-tip="+ gol"><b>{{ j.goles }}</b><small>GOL</small></button>
-            <button class="contador falta" :disabled="s.terminado" @click="cambiarStat(lado, i, 'faltas', 1)" data-tip="+ falta"><b>{{ j.faltas }}</b><small>FALTA</small></button>
+            <button class="contador" :disabled="s.terminado" @click="cambiarStat(lado, i, 'goles', 1)" data-tip="+ gol" :aria-label="etiquetaSumar('gol', j.nombre, j.goles)"><b>{{ j.goles }}</b><small>GOL</small></button>
+            <button class="contador falta" :disabled="s.terminado" @click="cambiarStat(lado, i, 'faltas', 1)" data-tip="+ falta" :aria-label="etiquetaSumar('falta', j.nombre, j.faltas)"><b>{{ j.faltas }}</b><small>FALTA</small></button>
           </div>
           <div v-if="!s[lado].length" class="faint">La plantilla está vacía.</div>
           <button v-if="!s.terminado" class="btn" style="width:100%;margin-top:10px" @click="abrirRefuerzo(lado)"><i class="fa-solid fa-user-plus"></i> Agregar jugador</button>

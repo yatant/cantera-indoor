@@ -26,6 +26,8 @@
 /* 9. Navegador de periodo: el título en cápsula y flechas redondas */
 .nav-per .titulo, .nav-per > div > p { padding: 4px 12px; border-radius: 999px; background: var(--surface-2); }
 .nav-per .btn.sm { border-radius: 50%; width: 34px; padding: 0; justify-content: center; }
+/* Un botón con texto (p. ej. «Este mes») no se aplasta en círculo */
+.nav-per .btn.sm:not([aria-label]):not(:has(> i:only-child)) { width: auto; border-radius: 999px; padding: 0 12px; white-space: nowrap; }
 /* 10. Aviso del turno (no se puede cobrar sin turno) con franja ámbar e icono */
 .aviso-turno { border-left: 4px solid var(--gold); background: color-mix(in srgb, var(--gold) 8%, var(--surface)); }
 /* 11. Mensajes de error dentro de un cuadro con icono */
@@ -277,3 +279,32 @@ a.card.kpi:hover::after, a.card.kpi:focus-visible::after { opacity: 1; transform
 @media (prefers-reduced-motion: reduce) {
   .btn-magia::after, .previa-jornada, .carrito .linea, .en-vivo::before, .saludo::after { animation: none; }
 }
+
+/* ---------- Marcador con una mano (UX_AUDITORIA.md · espejo de BotonSumar en MatchJugadores.kt) ---------- */
+/* En teléfono los contadores de gol y falta crecen a 64×60 y la asistencia a 48 px: se tocan sin mirar */
+@media (pointer: coarse), (max-width: 640px) {
+  .jugador-partido { grid-template-columns: 48px minmax(0, 1fr) 64px 64px; }
+  .jugador-partido .asistencia { width: 48px; height: 48px; }
+  .contador { height: 60px; }
+  .contador b { font-size: 22px; }
+}
+/* La asistencia dice su estado con icono además del color */
+.jugador-partido .asistencia[aria-pressed="false"] { border-style: dashed; }
+
+/* ---------- Caja: cobro de un vistazo (UX_AUDITORIA.md · espejo de ResumenCobro en CajaScreen.kt) ---------- */
+.cobro-resumen { display: grid; grid-template-columns: 1fr; gap: 4px 12px; align-items: end; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); margin-bottom: 14px; }
+.cobro-resumen.efectivo { grid-template-columns: 1fr 1fr 1.3fr; background: var(--win-soft); }
+.cobro-resumen.falta { background: var(--live-soft); }
+.cobro-resumen > div { display: grid; gap: 2px; min-width: 0; }
+.cobro-resumen b { font-family: var(--display); font-weight: 800; font-size: 22px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cobro-resumen .cambio { text-align: right; }
+.cobro-resumen .cambio b { font-size: 32px; color: var(--win); }
+.cobro-resumen .cambio b.falta { color: var(--live); }
+.btn-cobrar { min-width: 50%; height: 48px; font-size: 16px; }
+/* − y + del ticket a 40 px en pantalla táctil */
+@media (pointer: coarse) { .carrito .cantidad .btn.sm { min-width: 40px; } }
+
+/* ---------- Tablero: estado de «Actualizando» y barras que no dependen solo del color ---------- */
+.actualizando { display: inline-flex; gap: 8px; align-items: center; margin: 0 0 10px; padding: 6px 12px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); font-size: 13px; font-weight: 700; }
+/* El mes anterior va con rayas (y en la leyenda), no solo en gris */
+.fuente-barras .antes, .punto-fuente.antes { background: repeating-linear-gradient(135deg, var(--border) 0 4px, color-mix(in srgb, var(--text-3) 45%, var(--border)) 4px 6px); }

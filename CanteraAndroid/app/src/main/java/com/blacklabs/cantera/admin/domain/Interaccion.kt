@@ -114,4 +114,16 @@ object Interaccion {
             else -> true
         }
     }
+
+    // ---------- Accesibilidad (espejo de comun/interaccion.js) ----------
+
+    /** Lo que dice TalkBack en un botón que suma 1 (gol o falta): «Sumar gol a JUAN. Lleva 2». Espejo de etiquetaSumar(). */
+    fun etiquetaSumar(que: String, nombre: String?, lleva: Int): String =
+        "Sumar $que a ${nombre?.trim()?.ifEmpty { null } ?: "jugador"}. Lleva $lleva"
+
+    /** Tarjetas en palabras para no depender del color: «1 amarilla», «2 amarillas y roja». Espejo de textoTarjetas(). */
+    fun textoTarjetas(amarillas: Int, rojas: Int): String = buildList {
+        if (amarillas > 0) add("$amarillas ${if (amarillas == 1) "amarilla" else "amarillas"}")
+        if (rojas > 0) add("roja")
+    }.joinToString(" y ")
 }

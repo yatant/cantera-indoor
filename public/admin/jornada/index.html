@@ -32,7 +32,7 @@
       <button class="btn sm btn-magia" @click="autogenerar"><i class="fa-solid fa-wand-magic-sparkles"></i> Autogenerar</button>
       <button class="btn sm" @click="verEquipos = true" title="Equipos esta semana"><i class="fa-solid fa-people-group"></i><span class="opc-txt">Equipos</span><span v-if="sinPartido" class="globo">{{ sinPartido }}</span></button>
       <button class="btn sm" @click="abrirCompartir" title="Compartir en Facebook"><i class="fa-brands fa-facebook"></i><span class="opc-txt">Compartir</span></button>
-      <button class="btn sm" @click="limpiar" title="Limpiar tablero"><i class="fa-solid fa-eraser"></i><span class="opc-txt">Limpiar</span></button>
+      <button class="btn sm peligro-suave" @click="limpiar" title="Limpiar tablero"><i class="fa-solid fa-eraser"></i><span class="opc-txt">Limpiar</span></button>
       <span style="flex:1"></span>
       <span class="estado-publicacion" :class="{ pendiente: hayCambios }"><i class="fa-solid" :class="hayCambios ? 'fa-pen' : 'fa-cloud-arrow-up'"></i>{{ hayCambios ? numCambios + ' sin publicar' : 'Publicada' }}</span>
       <button v-if="hayCambios" class="btn sm" @click="descartar"><i class="fa-solid fa-rotate-left"></i><span class="opc-txt">Descartar</span></button>

@@ -66,3 +66,52 @@ export function textoQuiniela({ semana, cancha, aciertos, calificados, url }) {
     const cuenta = calificados ? `${aciertos} de ${calificados} ${calificados === 1 ? 'acierto' : 'aciertos'}` : 'ya hice mis pronósticos';
     return `Mi quiniela de la semana ${n} en ${cancha}: ${cuenta}. ¿Le atinas más? ${url || ''}`.trim();
 }
+
+// ---------- Historial: semanas pasadas con lo ya guardado (0 lecturas) ----------
+
+/** Donde se guardan los equipos de cada partido pronosticado, para calificar semanas pasadas. */
+export const CLAVE_FICHAS_QUINIELA = 'quinielaPartidos';
+
+/** Fecha "AAAA-MM-DD" (local) de un Date. */
+const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/**
+ * Lo mínimo de un partido para calificarlo después sin leer la jornada:
+ * { l, v, t (torneoId), n (torneo), d (día), h (hora), s (domingo de la semana, AAAA-MM-DD) }.
+ */
+export function fichaPartido(p, inicioSemana) {
+    return { l: p.local || '', v: p.visitor || '', t: p.torneoId || '', n: p.torneo || '', d: p.dia || '', h: p.hora || '', s: inicioSemana ? ymd(inicioSemana) : '' };
+}
+
+/** Solo las fichas que aún tienen pronóstico (lo guardado no crece sin fin). */
+export function limpiarFichas(fichas, pronosticos) {
+    return Object.fromEntries(Object.entries(fichas || {}).filter(([k, f]) => pronosticos?.[k] && f && f.l && f.v));
+}
+
+/**
+ * Semanas pasadas (sin la actual), de la más reciente a la más vieja:
+ * [{ semana, cancha, inicio (Date|null), total, calificados, aciertos, partidos: [{ clave, ficha, elegido, marcador, real, estado }] }].
+ * [resultadoDe(ficha)] da el marcador [local, visitante] o null (sin resultado o torneo ya no cargado).
+ * estado: 'ok' | 'mal' | 'pendiente' (sin resultado) | 'sinDatos' (pronóstico viejo sin ficha).
+ */
+export function historialQuiniela(pronosticos, fichas, resultadoDe, semanaActual) {
+    const grupos = {};
+    Object.entries(pronosticos || {}).forEach(([clave, elegido]) => {
+        const [semana, cancha, key] = clave.split('|');
+        if (!semana || !cancha || semana === semanaActual || !SIGNOS.includes(elegido)) return;
+        const g = grupos[semana + '|' + cancha] ??= { semana, cancha, inicio: null, partidos: [] };
+        const ficha = fichas?.[clave] || null;
+        if (ficha?.s && !g.inicio) { const [a, m, d] = ficha.s.split('-').map(Number); g.inicio = new Date(a, m - 1, d); }
+        const marcador = ficha ? resultadoDe(ficha) : null;
+        const real = signoDe(marcador);
+        const estado = !ficha ? 'sinDatos' : !real ? 'pendiente' : real === elegido ? 'ok' : 'mal';
+        g.partidos.push({ clave, key, ficha, elegido, marcador, real, estado });
+    });
+    const orden = (k) => { const [d, h] = (k || '').split('-'); return ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'].indexOf(d) * 10000 + (h || '').replace(':', '') * 1; };
+    return Object.values(grupos).map(g => {
+        g.partidos.sort((a, b) => orden(a.key) - orden(b.key));
+        const calificados = g.partidos.filter(p => p.estado === 'ok' || p.estado === 'mal').length;
+        const aciertos = g.partidos.filter(p => p.estado === 'ok').length;
+        return { ...g, total: g.partidos.length, calificados, aciertos };
+    }).sort((a, b) => numSemana(b.semana) - numSemana(a.semana) || a.cancha.localeCompare(b.cancha));
+}

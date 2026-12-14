@@ -1423,3 +1423,86 @@ main:has(> .hero.ancha) .canchas { background: rgba(255, 255, 255, .1); border-c
 main:has(> .hero.ancha) .canchas button:not(.on) { color: rgba(255, 255, 255, .82); }
 main:has(> .hero.ancha) .canchas button:not(.on):hover { color: #fff; background: rgba(255, 255, 255, .08); }
 .hero.ancha + .frescura { margin-top: 10px; }
+
+/* =====================================================================================
+   Rediseño 2026-12 (UX_AUDITORIA.md · sección 0): lo importante primero y compacto en teléfono.
+   Evoluciona la identidad (oscuro, Saira condensada itálica, escudos y color por torneo); no la reemplaza.
+   ===================================================================================== */
+
+/* ---- Hero más bajo en teléfono: el título y los botones se encogen para que «Hoy» se vea sin desplazarse ---- */
+@media (max-width: 640px) {
+  .hero.ancha { padding-bottom: 16px; }
+  .hero-txt { gap: 8px; }
+  .hero-titulo { font-size: clamp(30px, 8.5vw, 40px); }
+  .hero-prox { padding: 10px 12px; gap: 6px; }
+  .hero-acciones { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 8px; margin-inline: -2px; padding: 2px; }
+  .btn-hero { padding: 9px 12px; font-size: 13px; border-radius: 12px; flex: none; min-height: 44px; }
+}
+
+/* ---- Hoy en La Cantera: carril horizontal de mini marcadores ---- */
+.hoy-cantera { margin: 14px 0 4px; }
+.hoy-titulo { display: flex; align-items: baseline; gap: 10px; margin: 0 0 10px; font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: 22px; letter-spacing: .01em; }
+.hoy-cuenta { font-family: var(--font); font-style: normal; font-size: 12px; font-weight: 700; letter-spacing: .06em; color: var(--text-3); }
+.hoy-carril { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(220px, 72%); gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 2px 2px 8px; margin-inline: -2px; }
+@media (min-width: 760px) { .hoy-carril { grid-auto-columns: minmax(240px, 1fr); grid-auto-flow: column; } }
+.mini-partido { scroll-snap-align: start; text-align: left; display: grid; gap: 6px; padding: 12px 14px; border-radius: 16px; background: linear-gradient(120deg, color-mix(in srgb, var(--tc) 14%, var(--surface)), var(--surface) 60%); border: 1px solid var(--border); position: relative; overflow: hidden; min-height: 48px; transition: transform .15s var(--curva, ease), box-shadow .2s; }
+.mini-partido::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--tc); }
+.mini-partido:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
+.mini-partido.es-vivo { border-color: var(--live); background: linear-gradient(120deg, var(--live-soft), var(--surface) 70%); }
+.mini-partido.es-vivo::before { background: var(--live); }
+.mp-estado { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--text-2); }
+.es-vivo .mp-estado { color: var(--live); }
+.mp-eq { display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 8px; }
+.mp-eq .team { font-size: 17px; }
+.mp-eq b { font-family: var(--display); font-weight: 900; font-size: 24px; line-height: 1; font-variant-numeric: tabular-nums; }
+.mp-eq.perdio { opacity: .55; }
+.mp-torneo { font-size: 11.5px; font-weight: 600; color: var(--text-3); }
+
+/* ---- Lista del día agrupada por estado ---- */
+.grupo-estado { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; margin: 10px 0 -2px; font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); }
+.grupo-estado small { font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); }
+.grupo-estado.g-vivo { color: var(--live); }
+.grupo-estado:first-child { margin-top: 0; }
+
+/* ---- Tarjeta de partido compacta: estado arriba con icono y palabra, sin tercera fila ---- */
+.match { padding: 12px 16px 14px; gap: 10px; }
+.match-teams { gap: 6px; }
+.row-team { grid-template-columns: 30px 1fr auto; gap: 10px; }
+.row-team .team { font-size: 19px; }
+.row-team .goals { font-size: 32px; line-height: 1; }
+.status-final { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); }
+.match.es-final .goals { color: var(--text); }
+.match.es-programado .match-time { color: var(--text); }
+.match.es-programado .match-time > i { color: var(--tc); }
+@media (max-width: 640px) { .row-team .team { font-size: 18px; } }
+
+/* ---- Barra inferior: la sección elegida con su palabra en negritas y áreas de 48 px ---- */
+@media (max-width: 760px) { .bottom-nav button, .bottom-nav a { min-height: 48px; } }
+
+/* ---- Tabla en teléfono: la racha con letra (no solo color) y solo los últimos 3 para que quepa sin desplazamiento ---- */
+@media (max-width: 640px) {
+  .standings .form span { width: 16px; height: 16px; border-radius: 5px; font-size: 9px; }
+  .standings .form span:nth-last-child(n+4) { display: none; }
+}
+.fase-tabla { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); margin-left: 8px; vertical-align: middle; }
+
+/* ---- Compartir por WhatsApp: verde de la marca con texto blanco (contraste AA) ---- */
+.img-btn.btn-whats:not([style]) { background: linear-gradient(135deg, #128c4a, #0b6b37); color: #fff; margin-top: 8px; text-decoration: none; min-height: 48px; }
+.acciones-ficha { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.acciones-ficha .img-btn { margin-top: 0; min-height: 48px; }
+
+/* ---- Torneos: fases (icono + palabra), liguilla enmarcada y temporadas del salón ---- */
+.fases { list-style: none; margin: 14px 0 4px; padding: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.fases li { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 7px; padding: 9px 12px; border-radius: 12px; font-size: 13px; font-weight: 800; background: var(--surface-2); color: var(--text-3); border: 1px solid var(--border); position: relative; }
+.fases li + li::before { content: ""; position: absolute; left: -7px; top: 50%; width: 8px; height: 2px; background: var(--border); }
+.fases .f-hecha { color: var(--text-2); }
+.fases .f-hecha i { color: var(--win); }
+.fases .f-actual { color: var(--text); border-color: var(--tc, var(--primary)); background: color-mix(in srgb, var(--tc, var(--primary)) 12%, var(--surface)); }
+.fases .f-actual i { color: var(--tc, var(--primary)); }
+.fases li:last-child.f-hecha { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 45%, transparent); background: var(--gold-soft); }
+.fases li:last-child.f-hecha i { color: var(--gold); }
+.fase-elim { background: color-mix(in srgb, var(--gold) 18%, var(--surface-2)); color: var(--gold); }
+.bracket-marco { padding: 14px; border-radius: 18px; border: 1px solid color-mix(in srgb, var(--gold) 30%, var(--border)); background: linear-gradient(160deg, color-mix(in srgb, var(--gold) 7%, var(--surface)), var(--surface) 55%); }
+.temporadas { margin: 0 0 12px; }
+.fases li { flex: 0 0 auto; padding: 9px 10px; }
+.fases li:last-child { flex: 1 1 0; min-width: 96px; }

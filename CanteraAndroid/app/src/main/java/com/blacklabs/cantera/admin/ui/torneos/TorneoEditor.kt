@@ -103,7 +103,7 @@ fun TorneoEditor(
                 onAtras = if (mostrarAtras) onBack else null,
             ) {
                 if (!draft.esNuevo) {
-                    IconButton(onClick = { confirmarBorrado = true }) { Icon(Icons.Default.DeleteOutline, "Eliminar torneo") }
+                    IconButton(onClick = { confirmarBorrado = true }) { Icon(Icons.Default.DeleteOutline, "Eliminar torneo", tint = MaterialTheme.colorScheme.error) }
                 }
             }
         },

@@ -50,12 +50,12 @@
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
         <span class="chip" :class="{ on: miPin }">{{ miPin ? 'Tienes PIN' : 'Sin PIN' }}</span>
         <button class="btn primary" @click="abrirPin"><i class="fa-solid fa-lock"></i> {{ miPin ? 'Cambiar PIN' : 'Crear PIN' }}</button>
-        <button v-if="miPin" class="btn" @click="quitar(miPin)">Quitar</button>
+        <button v-if="miPin" class="btn peligro-suave" @click="quitar(miPin)"><i class="fa-solid fa-trash"></i> Quitar</button>
       </div>
       <template v-if="otrosPines.length">
         <p class="faint" style="font-size:13px;margin:14px 0 6px">Otros administradores con PIN (si alguien olvida el suyo, quítalo y que cree otro):</p>
         <div v-for="p in otrosPines" :key="p.id" style="display:flex;justify-content:space-between;align-items:center;padding:4px 0">
-          <span>{{ p.nombre }}</span><button class="btn sm" @click="quitar(p)">Quitar</button>
+          <span>{{ p.nombre }}</span><button class="btn sm peligro-suave" @click="quitar(p)"><i class="fa-solid fa-trash"></i> Quitar</button>
         </div>
       </template>
     </div>

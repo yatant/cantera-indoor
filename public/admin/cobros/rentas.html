@@ -107,13 +107,13 @@
       <h3>{{ c.cobrar.titulo }}</h3>
       <div style="display:grid;gap:14px">
         <div v-if="c.cobrar.conceptos.length > 1" class="chips"><button type="button" v-for="k in c.cobrar.conceptos" :key="k" :class="{ on: c.cobrar.concepto === k }" @click="c.cobrar.concepto = k">{{ CONCEPTOS[k] }}</button></div>
-        <label class="field">Monto<input v-model="c.cobrar.monto" inputmode="decimal" placeholder="$0.00" v-foco></label>
+        <label class="field">Monto<input v-model="c.cobrar.monto" inputmode="decimal" placeholder="$0.00" v-foco :aria-invalid="c.cobrar.campoMonto" aria-describedby="error-monto" @input="c.cobrar.campoMonto = false"><span v-if="c.cobrar.campoMonto && c.cobrar.error" id="error-monto" class="error-campo">{{ c.cobrar.error }}</span></label>
         <p v-if="c.cobrar.sugeridoCent > 0" class="faint" style="margin:-8px 0 0;font-size:12px">Debe {{ dinero(c.cobrar.sugeridoCent) }}</p>
         <div class="field">Forma de pago<div class="chips"><button type="button" v-for="(n, k) in METODOS_PAGO" :key="k" :class="{ on: c.cobrar.metodo === k }" @click="c.cobrar.metodo = k">{{ n }}</button></div></div>
         <label class="field">Nota (opcional)<input v-model="c.cobrar.nota" maxlength="200"></label>
         <p v-if="c.turno" class="faint" style="margin:0;font-size:12px">Va a tu turno de caja: el efectivo se suma a tu corte.</p>
       </div>
-      <div v-if="c.cobrar.error" class="error">{{ c.cobrar.error }}</div>
+      <div v-if="c.cobrar.error && !c.cobrar.campoMonto" class="error">{{ c.cobrar.error }}</div>
       <div class="acciones"><button type="button" class="btn" @click="c.cobrar = null" :disabled="c.cobrar.enviando">Cancelar</button><button class="btn primary" :disabled="c.cobrar.enviando" :aria-busy="c.cobrar.enviando">{{ c.cobrar.enviando ? 'Guardando…' : 'Cobrar' }}</button></div>
     </form>
   </div>

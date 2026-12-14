@@ -4,7 +4,7 @@
 import { crearPagina } from '../comun/marco.js';
 import { escucharConfigPadel, guardarConfigPadel, escucharApartadosPadel, apartarPadel, cancelarApartadoPadel } from './padel-datos.js';
 import {
-    CANCHAS_PADEL, DIAS_PADEL, DURACION_PADEL_MIN, canchaPadelDe, mesPadelDe, tablaDelDiaPadel, errorApartadoPadel,
+    CANCHAS_PADEL, DIAS_PADEL, DURACION_PADEL_MIN, canchaPadelDe, mesPadelDe, tablaDelDiaPadel, errorApartadoPadel, campoApartadoPadel,
     errorHorarioPadel, minutosPadel, limpiarTelefono, pagadoPorApartado, faltaPadel,
 } from './padel-calc.js';
 import { escucharCobrosDeRentas } from './datos.js';
@@ -84,13 +84,14 @@ crearPagina({
         async function guardarApartado() {
             const d = s.apartar, precioCent = parseCentavos(d.precio || '0');
             d.error = errorApartadoPadel(d) || (precioCent == null ? 'El precio no es válido.' : '');
+            d.campo = errorApartadoPadel(d) ? campoApartadoPadel(d) : precioCent == null ? 'precio' : '';
             if (d.error) return;
             d.enviando = true;
             try {
                 await apartarPadel({ ...d, precioCent }, usuario());
                 avisar(`Apartado: ${canchaPadelDe(d.cancha).nombre} a las ${d.inicio}`);
                 s.apartar = null;
-            } catch (e) { d.error = msj(e); d.enviando = false; }
+            } catch (e) { d.error = msj(e); d.campo = ''; d.enviando = false; }
         }
 
         // ----- Liberar -----

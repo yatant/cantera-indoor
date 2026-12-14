@@ -23,6 +23,10 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.foundation.layout.heightIn
 import com.blacklabs.cantera.admin.data.Usuario
 import com.blacklabs.cantera.admin.ui.theme.PreferenciaTema
 import androidx.compose.animation.core.RepeatMode
@@ -309,6 +313,38 @@ fun Esqueleto(modifier: Modifier = Modifier, message: String = "Cargando…", fi
                         Box(Modifier.fillMaxWidth(if (i % 2 == 0) 0.35f else 0.5f).height(10.dp).clip(CircleShape).background(color))
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Algo no se pudo leer o calcular: icono de alerta en rojo, qué pasó en palabras y «Reintentar» (si hay cómo).
+ * Lectores de pantalla lo oyen como un aviso. Espejo de `.empty.estado-error` en el panel web.
+ */
+@Composable
+fun EstadoError(
+    titulo: String,
+    mensaje: String?,
+    modifier: Modifier = Modifier,
+    onReintentar: (() -> Unit)? = null,
+    reintentando: Boolean = false,
+) {
+    Column(
+        modifier.fillMaxWidth().padding(32.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(Modifier.size(72.dp).clip(CircleShape).background(MaterialTheme.colorScheme.error.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+            Icon(Icons.Default.ErrorOutline, null, Modifier.size(34.dp), tint = MaterialTheme.colorScheme.error)
+        }
+        Text(titulo.uppercase(), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+        if (!mensaje.isNullOrBlank()) {
+            Text(mensaje, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 420.dp))
+        }
+        if (onReintentar != null) {
+            Button(onClick = onReintentar, enabled = !reintentando, modifier = Modifier.padding(top = 8.dp).heightIn(min = 48.dp)) {
+                Text(if (reintentando) "Leyendo…" else "Reintentar")
             }
         }
     }

@@ -1,5 +1,8 @@
 package com.blacklabs.cantera.admin.ui.partidos
 
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -91,8 +94,9 @@ internal fun Scoreboard(
                 )
             }
         }
+        // Región viva: al cambiar el marcador, TalkBack lo anuncia (aria-live en el panel)
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
             verticalAlignment = Alignment.CenterVertically,
         ) {
             EquipoMarcador(

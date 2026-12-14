@@ -76,4 +76,14 @@ class InteraccionTest {
         assertEquals(true, Interaccion.enRango("2026-12-01", "mes", "2026-12-11"))
         assertEquals(false, Interaccion.enRango("", "mes", "2026-12-11"))
     }
+
+    @Test
+    fun etiquetaDeSumarYTarjetasEnPalabras() {
+        assertEquals("Sumar gol a JUAN PÉREZ. Lleva 2", Interaccion.etiquetaSumar("gol", "JUAN PÉREZ", 2))
+        assertEquals("Sumar falta a jugador. Lleva 0", Interaccion.etiquetaSumar("falta", "  ", 0))
+        assertEquals("", Interaccion.textoTarjetas(0, 0))
+        assertEquals("1 amarilla", Interaccion.textoTarjetas(1, 0))
+        assertEquals("2 amarillas y roja", Interaccion.textoTarjetas(2, 1))
+        assertEquals("roja", Interaccion.textoTarjetas(0, 1))
+    }
 }

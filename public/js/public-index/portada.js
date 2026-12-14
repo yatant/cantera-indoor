@@ -118,3 +118,99 @@ export function cifrasSemana(partidos, marcadorDe) {
 /** Índice del día de hoy dentro de DIAS (domingo cuenta como -1: ya no queda nada de la semana pasada). */
 export const indiceHoy = (ahora) => new Date(ahora).getDay() - 1;
 export { DIAS };
+
+// ---------- Portada «Hoy en La Cantera» y lista agrupada por estado ----------
+
+/** Orden y nombre de los grupos de una lista de partidos. Estado: 'vivo' | 'programado' | 'final'. */
+export const GRUPOS_ESTADO = [
+    { id: 'vivo', titulo: 'En vivo' },
+    { id: 'programado', titulo: 'Por jugar' },
+    { id: 'final', titulo: 'Finalizados' },
+];
+
+/**
+ * Parte [lista] (ya ordenada por hora) en grupos por estado, en el orden de GRUPOS_ESTADO, sin grupos vacíos.
+ * [estadoDe](p) da el estado de cada partido. Cada grupo conserva el orden de la lista.
+ */
+export function agruparPorEstado(lista, estadoDe) {
+    return GRUPOS_ESTADO
+        .map(g => ({ ...g, partidos: (lista || []).filter(p => estadoDe(p) === g.id) }))
+        .filter(g => g.partidos.length);
+}
+
+/**
+ * Lo que muestra la franja de la portada: los partidos de [hoy] (nombre de DIAS) con en vivo primero, luego por
+ * hora y al final los terminados; y los últimos [cuantos] resultados de la semana que no son de hoy (más reciente
+ * primero). Solo usa lo que ya está cargado: no lee nada.
+ */
+export function franjaPortada(partidos, hoy, estadoDe, cuantos = 3) {
+    const peso = { vivo: 0, programado: 1, final: 2 };
+    const lista = partidos || [];
+    const deHoy = lista.filter(p => p.dia === hoy)
+        .sort((a, b) => peso[estadoDe(a)] - peso[estadoDe(b)] || a.hora.localeCompare(b.hora));
+    const iHoy = DIAS.indexOf(hoy);
+    const recientes = lista.filter(p => p.finalizado && p.dia !== hoy && (iHoy === -1 || DIAS.indexOf(p.dia) < iHoy))
+        .sort((a, b) => DIAS.indexOf(b.dia) - DIAS.indexOf(a.dia) || b.hora.localeCompare(a.hora))
+        .slice(0, cuantos);
+    return { hoy: deHoy, recientes };
+}
+
+// ---------- Compartir por WhatsApp (texto armado con lo que ya se ve; sin datos nuevos) ----------
+
+/** Enlace de WhatsApp para elegir a quién mandar [texto] (sin número: lo elige quien comparte). */
+export function enlaceCompartirWhatsApp(texto) {
+    return 'https://wa.me/?text=' + encodeURIComponent(String(texto || ''));
+}
+
+/**
+ * Texto de un partido: «LA PEOPLE 3-2 TIGRES · Final · Libre» si ya tiene marcador, o
+ * «LA PEOPLE vs TIGRES · Sábado 16:50 · Libre» si no. [m] es [goles local, goles visitante] o null.
+ */
+export function textoCompartirPartido(p, m, url) {
+    const cuerpo = m ? `${p.local} ${m[0]}-${m[1]} ${p.visitor} · ${p.finalizado ? 'Final' : 'En juego'}` : `${p.local} vs ${p.visitor} · ${p.dia} ${p.hora}`;
+    return [cuerpo + (p.torneo ? ` · ${p.torneo}` : ''), url].filter(Boolean).join('\n');
+}
+
+/** Texto de un jugador: «JUAN PÉREZ · 12 goles en 20 partidos · 3 veces jugador del partido · 1 campeonato». */
+export function textoCompartirJugador(j, url) {
+    const n = (v) => Number(v) || 0;
+    const partes = [j.nombre, `${n(j.goles)} ${n(j.goles) === 1 ? 'gol' : 'goles'} en ${n(j.partidos)} ${n(j.partidos) === 1 ? 'partido' : 'partidos'}`];
+    if (n(j.mvp)) partes.push(`${n(j.mvp)} ${n(j.mvp) === 1 ? 'vez' : 'veces'} jugador del partido`);
+    if (n(j.campeonatos)) partes.push(`${n(j.campeonatos)} ${n(j.campeonatos) === 1 ? 'campeonato' : 'campeonatos'}`);
+    return [partes.join(' · ') + ' · Cantera Indoor', url].filter(Boolean).join('\n');
+}
+
+// ---------- Torneos: fases y temporadas del salón ----------
+
+/**
+ * Pasos de un torneo para el indicador de fases: Fase regular → Liguilla → Campeón. Cada paso trae
+ * estado 'hecha' | 'actual' | 'pendiente' (se muestra con icono y palabra, no solo color).
+ * Un torneo sin liguilla configurada solo tiene la fase regular.
+ */
+export function fasesTorneo(t) {
+    if (!t) return [];
+    const campeon = t.configLiguilla?.campeon || '';
+    const enLiguilla = t.status === 'liguilla';
+    if (!enLiguilla && !t.configLiguilla) return [{ id: 'regular', titulo: 'Fase regular', estado: 'actual' }];
+    return [
+        { id: 'regular', titulo: 'Fase regular', estado: enLiguilla || campeon ? 'hecha' : 'actual' },
+        { id: 'liguilla', titulo: 'Liguilla', estado: campeon ? 'hecha' : enLiguilla ? 'actual' : 'pendiente' },
+        { id: 'campeon', titulo: 'Campeón', estado: campeon ? 'hecha' : 'pendiente' },
+    ];
+}
+
+/** Años (temporadas) de los campeones del salón, del más reciente al más viejo, sin repetir. Sin fecha no cuenta. */
+export function temporadasSalon(campeones) {
+    const anios = new Set();
+    for (const c of campeones || []) {
+        const a = c?.fecha ? new Date(c.fecha).getFullYear() : NaN;
+        if (Number.isFinite(a)) anios.add(a);
+    }
+    return [...anios].sort((a, b) => b - a);
+}
+
+/** Campeones de la temporada [anio] (null = todos). */
+export function campeonesDeTemporada(campeones, anio) {
+    const lista = campeones || [];
+    return anio == null ? lista : lista.filter(c => c?.fecha && new Date(c.fecha).getFullYear() === anio);
+}
