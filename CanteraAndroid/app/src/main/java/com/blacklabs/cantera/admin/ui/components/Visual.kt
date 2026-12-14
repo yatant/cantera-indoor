@@ -61,6 +61,8 @@ object Visual {
      * Pinta la sección elegida en la barra, el subrayado del título y los estados vacíos. El rojo sigue para acciones.
      */
     fun colorSeccion(id: String?): Long = when (id) {
+        // Rojo de marca: el inicio es la portada del panel
+        "inicio" -> 0xd22a2d
         "torneos" -> 0xd97706
         "jornada" -> 0x4f46e5
         "partidos" -> 0x16a34a

@@ -124,7 +124,7 @@ export const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch { /
 // ---------- Componente del marco ----------
 
 const PLANTILLA = /* html */ `
-<div @mouseover="mostrarTip" @mouseleave="ocultarTip" @focusin="mostrarTip" @focusout="ocultarTip">
+<div :class="{ 'con-riel': ses.estado === 'ok' }" @mouseover="mostrarTip" @mouseleave="ocultarTip" @focusin="mostrarTip" @focusout="ocultarTip">
   <div v-if="ses.destino" class="cargando-pagina" aria-hidden="true"></div>
   <div v-if="enEmulador" class="dev">Modo desarrollo · emuladores locales</div>
   <div v-if="ses.estado === 'cargando'" class="spinner"></div>
@@ -164,6 +164,16 @@ const PLANTILLA = /* html */ `
 
   <template v-else>
     <a class="saltar-contenido" href="#contenido">Saltar al contenido</a>
+    <!-- Menú lateral en pantallas anchas (≥ 1280 px): todas las secciones a la vista, como el riel de la app en tablets.
+         Ahí la barra de arriba esconde sus pestañas de secciones; en pantallas más chicas el riel no sale. -->
+    <nav class="riel" aria-label="Secciones">
+      <a class="brand" href="/admin/"><img src="/icons/logo.svg" alt=""><span class="brand-name">Cantera <span>Panel</span></span></a>
+      <a v-for="x in secciones" :key="x.id" :href="x.url" :class="{ on: x.id === secVista }" :aria-current="x.id === secVista ? 'page' : null" :style="{ '--ac': colorSeccion(x.id) }"><i class="fa-solid" :class="x.icono" aria-hidden="true"></i><span>{{ etiqueta(x) }}</span></a>
+      <div class="riel-pie">
+        <avatar-ini :nombre="nombreUsuario" tam="chico"></avatar-ini>
+        <div style="min-width:0"><b class="truncate" style="display:block">{{ nombreUsuario }}</b><chip-rol :rol="ses.usuario.rol"></chip-rol></div>
+      </div>
+    </nav>
     <header class="topbar">
       <div class="wrap">
         <a class="brand" href="/admin/"><img src="/icons/logo.svg" alt=""><span class="brand-name">Cantera <span>Panel</span></span></a>
@@ -328,7 +338,7 @@ export function precargar(url) {
     }).catch(() => {});
 }
 const precargarMenu = () => (window.requestIdleCallback || setTimeout)(() =>
-    document.querySelectorAll('.secciones:not(.medir) a[href], .bottom-nav a[href], .pestanas a[href]').forEach(a => precargar(a.href)));
+    document.querySelectorAll('.secciones:not(.medir) a[href], .riel a[href], .bottom-nav a[href], .pestanas a[href]').forEach(a => precargar(a.href)));
 
 const hayCambiosSinGuardar = () => !!pagina?.salidas.some(f => { try { return f(); } catch { return false; } });
 addEventListener('beforeunload', (e) => { if (hayCambiosSinGuardar()) { e.preventDefault(); e.returnValue = ''; } });

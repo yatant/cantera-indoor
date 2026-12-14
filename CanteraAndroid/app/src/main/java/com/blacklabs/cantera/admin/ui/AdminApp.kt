@@ -67,6 +67,12 @@ import com.blacklabs.cantera.admin.data.Horarios
 import com.blacklabs.cantera.admin.ui.components.CanchaBar
 import com.blacklabs.cantera.admin.ui.components.LocalCancha
 import com.blacklabs.cantera.admin.ui.partidos.PartidosViewModel
+import com.blacklabs.cantera.admin.ui.inicio.InicioScreen
+import com.blacklabs.cantera.admin.ui.inicio.InicioViewModel
+import com.blacklabs.cantera.admin.ui.tienda.PestanaTienda
+import com.blacklabs.cantera.admin.ui.cobros.PestanaCobros
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.outlined.Home
 import com.blacklabs.cantera.admin.ui.torneos.TorneosViewModel
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -140,6 +146,8 @@ enum class Seccion(
     /** Roles que ven la pestaña. */
     val roles: Set<Rol> = setOf(Rol.Admin),
 ) {
+    /** Resumen del día según el rol (espejo de /admin/ en el panel web). */
+    Inicio("Inicio", Icons.Outlined.Home, Icons.Filled.Home, Rol.entries.toSet()),
     Torneos("Torneos", Icons.Outlined.EmojiEvents, Icons.Filled.EmojiEvents),
     Jornada("Jornada", Icons.Outlined.CalendarMonth, Icons.Filled.CalendarMonth),
     Partidos("Partidos", Icons.Outlined.SportsSoccer, Icons.Filled.SportsSoccer, setOf(Rol.Admin, Rol.Arbitro)),
@@ -156,13 +164,16 @@ enum class Seccion(
     /** Id como en la web (marco.js · SECCIONES): "torneos", "tienda"… */
     val id get() = name.lowercase()
 
-    /** Solo Torneos, Jornada y Partidos son de una cancha: en las demás no va el selector. */
+    /** Solo Torneos, Jornada y Partidos son de una cancha (y el Inicio de quien ve la liga): en las demás no va el selector. */
     val conCancha get() = this == Torneos || this == Jornada || this == Partidos
 
     fun etiqueta(rol: Rol) = if (this == Tienda && rol == Rol.Cajero) "Caja" else label
 
     companion object {
         fun para(rol: Rol) = entries.filter { rol in it.roles }
+
+        /** La sección con ese id de la web ("tienda", "cobros"…), si existe. */
+        fun deId(id: String) = entries.firstOrNull { it.id == id }
 
         /** En teléfonos la barra inferior muestra a lo más 5 botones; si hay más, los últimos van en "Más". */
         const val MAX_BARRA = 5
@@ -193,6 +204,8 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
     var torneoFiltro by rememberSaveable { mutableStateOf<String?>(null) }
     // Horario que Jornada debe abrir al llegar desde otra pestaña
     var slotPedido by rememberSaveable { mutableStateOf<String?>(null) }
+    // Pestaña de Tienda o Cobros que pidió un acceso del Inicio (id de la web: "caja", "rentas"…)
+    var pestanaPedida by rememberSaveable { mutableStateOf<String?>(null) }
     // Cancha elegida arriba: Torneos, Jornada y Partidos muestran solo lo suyo
     // Se recuerda al cerrar la app (igual que el panel web con localStorage 'panel-cancha')
     val contextoCancha = LocalContext.current
@@ -258,7 +271,7 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
                 enBarra.forEach { s ->
                     item(
                         selected = s == seccion,
-                        onClick = { seccionGuardada = s },
+                        onClick = { seccionGuardada = s; pestanaPedida = null },
                         colors = coloresBarra.getValue(s),
                         icon = {
                             BadgedBox(
@@ -287,7 +300,7 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
         ) {
             // Con barra inferior, ella ya ocupa el espacio de la barra de navegación del sistema.
             val consumed = if (layoutType == NavigationSuiteType.NavigationBar) WindowInsets.navigationBars else WindowInsets(0)
-            val conCancha = seccion.conCancha
+            val conCancha = seccion.conCancha || (seccion == Seccion.Inicio && veLiga)
             Column(Modifier.fillMaxSize().consumeWindowInsets(consumed)) {
                 if (conCancha) CanchaBar(cancha, onSelect = { canchaId = it.id })
                 Box(
@@ -304,6 +317,29 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
                     ) { seccionVista ->
                     key(cancha.id) {
                         when (seccionVista) {
+                            Seccion.Inicio -> {
+                                val partidosVm: PartidosViewModel? = if (veLiga) viewModel(key = "partidos-${cancha.id}-$semana") { PartidosViewModel(cancha) } else null
+                                val partidosInicio = partidosVm?.partidos?.collectAsStateWithLifecycle()?.value
+                                InicioScreen(
+                                    usuario = usuario,
+                                    onLogout = onLogout,
+                                    cancha = cancha,
+                                    partidos = partidosInicio,
+                                    torneos = torneos,
+                                    vm = viewModel(key = "inicio-${usuario.uid}") { InicioViewModel(usuario) },
+                                    puede = { d -> puedeAbrir(usuario, secciones, d) },
+                                    onAbrir = { d ->
+                                        Seccion.deId(d.seccion)?.let { s ->
+                                            pestanaPedida = d.pestana
+                                            seccionGuardada = s
+                                        }
+                                    },
+                                    onAbrirPartido = { c, key ->
+                                        canchaId = c.id
+                                        partidoAbierto = key
+                                    },
+                                )
+                            }
                             Seccion.Torneos -> TorneosScreen(
                                 onLogout = onLogout,
                                 vm = viewModel(key = "torneos-${cancha.id}") { TorneosViewModel(cancha, usuario) },
@@ -339,8 +375,14 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
                             )
                             Seccion.Jugadores -> JugadoresScreen(onLogout = onLogout, usuario = usuario)
                             Seccion.Escuela -> EscuelaScreen(usuario = usuario, onLogout = onLogout)
-                            Seccion.Tienda -> TiendaScreen(usuario = usuario, onLogout = onLogout)
-                            Seccion.Cobros -> CobrosScreen(usuario = usuario, onLogout = onLogout)
+                            Seccion.Tienda -> TiendaScreen(
+                                usuario = usuario, onLogout = onLogout,
+                                pestanaInicial = PestanaTienda.entries.firstOrNull { it.name.lowercase() == pestanaPedida },
+                            )
+                            Seccion.Cobros -> CobrosScreen(
+                                usuario = usuario, onLogout = onLogout,
+                                pestanaInicial = PestanaCobros.entries.firstOrNull { it.name.lowercase() == pestanaPedida },
+                            )
                             Seccion.Cuenta -> CuentaScreen(usuario = usuario, onLogout = onLogout)
                         }
                     }
@@ -359,6 +401,7 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
                             leadingContent = { Icon(if (s == seccion) s.iconSelected else s.icon, contentDescription = null, tint = colorDeSeccion(s.id)) },
                             modifier = Modifier.clickable {
                                 seccionGuardada = s
+                                pestanaPedida = null
                                 verMas = false
                             },
                         )
@@ -366,6 +409,21 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+/**
+ * ¿[usuario] puede abrir [d] (sección y pestaña)? Mismas reglas que las pestañas de cada pantalla:
+ * la Tienda del cajero es solo la Caja y en Cobros hay pestañas solo del admin. Igual que seccionesPara en la web.
+ */
+internal fun puedeAbrir(usuario: Usuario, secciones: List<Seccion>, d: com.blacklabs.cantera.admin.domain.Inicio.Destino): Boolean {
+    val s = Seccion.deId(d.seccion) ?: return false
+    if (s !in secciones) return false
+    val p = d.pestana ?: return true
+    return when (s) {
+        Seccion.Tienda -> PestanaTienda.entries.any { it.name.lowercase() == p } && (usuario.esAdmin || p == "caja")
+        Seccion.Cobros -> PestanaCobros.entries.firstOrNull { it.name.lowercase() == p }?.let { !it.soloAdmin || usuario.esAdmin } == true
+        else -> p == "index"
     }
 }
 

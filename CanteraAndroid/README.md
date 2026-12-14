@@ -23,6 +23,7 @@ Desde la terminal:
 | Pantalla | Teléfono | Tablet / plegable |
 |---|---|---|
 | Navegación | Barra inferior (4 secciones + "Más" con el resto) | Riel lateral con todas |
+| Inicio | Indicadores de 2 en 2 y todo en una columna | Indicadores en una fila; partidos a la izquierda, pendientes y accesos a la derecha |
 | Torneos | Lista → editor | Lista y editor lado a lado; editor en 2 columnas |
 | Jornada | Pestañas por día | Tablero con todos los días + panel de equipos |
 | Marcador | Pestañas Local / Visitante | Ambos equipos lado a lado |
@@ -48,6 +49,7 @@ app/src/main/java/com/blacklabs/cantera/admin/
     ├── components/Common.kt   ← piezas reutilizables (chips, diálogos, pestañas…)
     ├── AdminApp.kt            ← secciones del menú (enum Seccion)
     ├── login/                 ← inicio de sesión
+    ├── inicio/                ← Inicio: resumen del día según el rol (cálculos en domain/Inicio.kt)
     ├── torneos/               ← lista y editor de torneos, plantillas, liguilla
     ├── jornada/               ← programación semanal
     ├── partidos/              ← partidos del día y marcador en vivo (TV)

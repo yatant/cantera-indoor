@@ -5,6 +5,10 @@ import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.MutableData
 import com.google.firebase.database.Transaction
+import com.google.firebase.database.ValueEventListener
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -121,6 +125,46 @@ class EnVivoRepository(private val db: FirebaseDatabase = FirebaseDatabase.getIn
                 override fun onComplete(error: DatabaseError?, committed: Boolean, snap: DataSnapshot?) = Unit
             })
         }
+    }
+
+    /** Partido que transmite la TV de una cancha (en_vivo/{cancha} con status "live"), para el Inicio. */
+    data class Transmision(
+        val cancha: Cancha,
+        val partidoKey: String?,
+        val torneo: String,
+        val local: String,
+        val visitor: String,
+        val golesLocal: Int,
+        val golesVisitor: Int,
+    )
+
+    /**
+     * Escucha el marcador en vivo de [cancha]: null si no hay partido en curso. Realtime Database no cobra por
+     * lectura (solo por datos descargados) y todas las escuchas usan la misma conexión. Igual que onValue en
+     * admin/inicio.js; se cierra al dejar de recolectar.
+     */
+    fun transmision(cancha: Cancha): Flow<Transmision?> = callbackFlow {
+        val ref = liveRef(cancha)
+        val escucha = object : ValueEventListener {
+            override fun onDataChange(s: DataSnapshot) {
+                if (s.child("status").getValue(String::class.java) != "live") { trySend(null); return }
+                val goles = { lado: String -> (s.child(lado).child("goles").value as? Number)?.toInt() ?: 0 }
+                trySend(
+                    Transmision(
+                        cancha = cancha,
+                        partidoKey = s.child("partidoKey").getValue(String::class.java),
+                        torneo = s.child("torneo").getValue(String::class.java).orEmpty(),
+                        local = s.child("local").child("nombre").getValue(String::class.java) ?: "Local",
+                        visitor = s.child("visitor").child("nombre").getValue(String::class.java) ?: "Visitante",
+                        golesLocal = goles("local"),
+                        golesVisitor = goles("visitor"),
+                    )
+                )
+            }
+            override fun onCancelled(error: DatabaseError) { trySend(null) }
+        }
+        ref.addValueEventListener(escucha)
+        awaitClose { ref.removeEventListener(escucha) }
     }
 
     companion object {

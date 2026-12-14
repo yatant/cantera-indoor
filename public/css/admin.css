@@ -182,6 +182,8 @@ h2.sec { font-size: 13px; font-weight: 800; letter-spacing: .1em; text-transform
 .pestanas a.on { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
 /* Pestañas en grupos (Tienda): arriba los grupos, abajo las pestañas del grupo abierto, más discretas */
 .subnav .wrap.agrupadas { display: flex; flex-direction: column; gap: 6px; }
+/* Las filas de pestañas no pasan del ancho de la pantalla: se desplazan de lado dentro de su fila (antes empujaban toda la página en teléfono) */
+.subnav .wrap.agrupadas > .pestanas { max-width: 100%; min-width: 0; }
 .pestanas.grupos a { font-size: 14px; padding: 8px 16px; }
 .pestanas.grupos a.solo-icono { padding: 8px 12px; }
 .pestanas.sub a { font-size: 12.5px; padding: 5px 12px; gap: 6px; border-color: transparent; background: transparent; }
@@ -1351,3 +1353,29 @@ main#contenido:focus { outline: none; }
 .pestanas > a, .pestanas > button { flex-shrink: 0; white-space: nowrap; }
 .pestanas { scrollbar-width: none; scroll-snap-type: x proximity; }
 .pestanas > a, .pestanas > button { scroll-snap-align: start; }
+
+/* ======================================================================================
+   Menú lateral en pantallas anchas (marco.js · .riel; en la app, el riel de NavigationSuiteScaffold en tablets).
+   Con 1280 px o más todas las secciones se ven a la izquierda y la barra de arriba solo deja las acciones.
+   ====================================================================================== */
+.riel { display: none; }
+@media (min-width: 1280px) {
+  .con-riel { padding-left: 232px; }
+  .riel { display: flex; flex-direction: column; gap: 4px; position: fixed; z-index: 41; top: 0; bottom: 0; left: 0; width: 232px; padding: 14px 12px;
+    background: var(--surface); border-right: 1px solid var(--border); overflow-y: auto; view-transition-name: riel; }
+  .riel .brand { display: flex; align-items: center; gap: 10px; padding: 6px 10px 14px; margin-bottom: 6px; border-bottom: 1px solid var(--border); text-decoration: none; }
+  .riel .brand img { width: 34px; height: 34px; }
+  .riel .brand .brand-name { display: inline; }
+  .riel > a:not(.brand) { position: relative; display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 8px 12px; border-radius: var(--radius-sm);
+    font-weight: 700; font-size: 14px; color: var(--text-2); text-decoration: none; }
+  .riel > a:not(.brand) i { width: 20px; text-align: center; font-size: 16px; color: var(--ac, var(--text-3)); }
+  .riel > a.on { background: color-mix(in srgb, var(--ac) 14%, var(--surface)); color: var(--text); }
+  .riel > a.on::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: var(--ac); }
+  .riel-pie { margin-top: auto; display: flex; gap: 10px; align-items: center; padding: 12px 8px 4px; border-top: 1px solid var(--border); font-size: 13px; }
+  .riel-pie .chip-rol { margin-top: 4px; }
+  /* La barra de arriba deja el logo y las secciones al riel; quedan tema, presentación y cuenta a la derecha */
+  .con-riel .topbar .wrap > .brand, .con-riel .hueco-secciones { display: none; }
+  .con-riel .topbar .boton-tema { margin-left: auto; }
+}
+@media (min-width: 1280px) and (hover: hover) { .riel > a:not(.brand):not(.on):hover { background: color-mix(in srgb, var(--ac) 8%, transparent); color: var(--text); } }
+@media print { .riel { display: none !important; } .con-riel { padding-left: 0 !important; } }

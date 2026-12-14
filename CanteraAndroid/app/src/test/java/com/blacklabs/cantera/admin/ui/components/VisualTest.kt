@@ -50,6 +50,7 @@ class VisualTest {
     }
 
     @Test fun `acento de cada seccion`() {
+        assertEquals(0xd22a2dL, Visual.colorSeccion("inicio"))
         assertEquals(0xd97706L, Visual.colorSeccion("torneos"))
         assertEquals(0x4f46e5L, Visual.colorSeccion("jornada"))
         assertEquals(0x16a34aL, Visual.colorSeccion("partidos"))

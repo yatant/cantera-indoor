@@ -240,13 +240,15 @@ private fun Encabezado(titulo: String, cantidad: Int) {
     }
 }
 
+/** Tarjeta de partido (también la usa el Inicio). [enVivo]: la TV de la cancha lo está transmitiendo. */
 @Composable
-private fun PartidoCard(
+internal fun PartidoCard(
     p: PartidoSemana,
     destacado: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     puedeProgramar: Boolean = true,
+    enVivo: Boolean = false,
 ) {
     val sinRival = p.visitor == null
     val colores = MaterialTheme.colorScheme
@@ -305,7 +307,9 @@ private fun PartidoCard(
             Column(Modifier.weight(1f).padding(horizontal = 16.dp, vertical = 14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TorneoEtiqueta(p.torneoId, p.nombreTorneo, Modifier.weight(1f))
-                    if (destacado) {
+                    if (enVivo) {
+                        Pill("En vivo", background = colores.primary, content = colores.onPrimary, punto = true, late = true)
+                    } else if (destacado) {
                         Pill("Siguiente", background = colores.primary, content = colores.onPrimary)
                     }
                 }

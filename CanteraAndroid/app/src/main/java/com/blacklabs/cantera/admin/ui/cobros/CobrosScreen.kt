@@ -90,10 +90,12 @@ fun CobrosScreen(
     usuario: Usuario,
     onLogout: () -> Unit,
     vm: CobrosViewModel = viewModel(key = "cobros-${usuario.uid}") { CobrosViewModel(usuario) },
+    /** Pestaña con la que abre (desde un acceso del Inicio); null: Equipos. */
+    pestanaInicial: PestanaCobros? = null,
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val pestanas = PestanaCobros.entries.filter { !it.soloAdmin || usuario.esAdmin }
-    var pestanaGuardada by rememberSaveable { mutableStateOf(PestanaCobros.Equipos) }
+    var pestanaGuardada by rememberSaveable { mutableStateOf(pestanaInicial ?: PestanaCobros.Equipos) }
     // Si le cambian el rol con la app abierta, cae en una pestaña que sí puede ver
     val pestana = pestanaGuardada.takeIf { it in pestanas } ?: PestanaCobros.Equipos
     val snackbar = remember { SnackbarHostState() }

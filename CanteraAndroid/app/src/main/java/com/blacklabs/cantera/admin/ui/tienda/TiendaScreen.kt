@@ -93,9 +93,14 @@ fun pestanaDeGrupo(grupo: GrupoTienda, permitidas: List<PestanaTienda>, recordad
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TiendaScreen(usuario: Usuario, onLogout: () -> Unit) {
+fun TiendaScreen(
+    usuario: Usuario,
+    onLogout: () -> Unit,
+    /** Pestaña con la que abre (desde un acceso del Inicio); null: Caja. */
+    pestanaInicial: PestanaTienda? = null,
+) {
     val pestanas = if (usuario.esAdmin) PestanaTienda.entries else listOf(PestanaTienda.Caja)
-    var guardada by rememberSaveable { mutableStateOf(PestanaTienda.Caja) }
+    var guardada by rememberSaveable { mutableStateOf(pestanaInicial ?: PestanaTienda.Caja) }
     val pestana = guardada.takeIf { it in pestanas } ?: pestanas.first()
     // Última pestaña abierta en cada grupo (se guarda como «Grupo=Pestaña» para sobrevivir a girar la pantalla)
     var recordadasTexto by rememberSaveable { mutableStateOf(listOf<String>()) }
