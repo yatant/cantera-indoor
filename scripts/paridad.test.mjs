@@ -90,7 +90,9 @@ test('cada página de la navegación web existe y está publicada', () => {
         const paginas = sec.subs.length ? sec.subs.map(s => `${sec.id}/${s.id}`) : [sec.id];
         for (const p of paginas) {
             assert.ok(LISTAS.has(p), `${p} no está en LISTAS de marco.js: no sale en la navegación`);
-            const html = p.endsWith('/index') || !p.includes('/') ? `public/admin/${p.replace(/\/index$/, '')}/index.html` : `public/admin/${p}.html`;
+            // El inicio es la raíz del panel (/admin/)
+            const html = p === 'inicio' ? 'public/admin/index.html'
+                : p.endsWith('/index') || !p.includes('/') ? `public/admin/${p.replace(/\/index$/, '')}/index.html` : `public/admin/${p}.html`;
             assert.ok(existsSync(new URL(html, raiz)), `Falta ${html}`);
         }
     }

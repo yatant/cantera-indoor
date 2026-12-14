@@ -34,6 +34,7 @@ export const rolDe = (rol) => ROLES[rol] || { nombre: 'Sin rol', color: '#737373
  * El rojo de marca sigue siendo solo para acciones.
  */
 export const ACENTOS = {
+    inicio: '#d22a2d',    // rojo de marca: el inicio es la portada del panel
     torneos: '#d97706',   // oro: trofeos
     jornada: '#4f46e5',   // índigo: calendario
     partidos: '#16a34a',  // verde: la cancha

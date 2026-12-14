@@ -35,6 +35,10 @@ La administración se hace desde la app Android o desde el panel web `/admin`, q
 
 ## Funcionalidades
 
+### Inicio (app y panel)
+
+Lo primero que ve cada usuario al entrar (`/admin/` en la web; primera sección de la app). Muestra lo del día según el rol, solo con datos que ya existen: marcador en vivo de las canchas, partidos de hoy y siguiente partido, avance de la semana por torneo (admin y árbitro); ventas de hoy y del mes, compras por pagar y turnos abiertos (admin); su turno (cajero); pendientes con enlace y accesos directos a lo que su rol puede abrir. Cálculos en `admin/inicio-calc.js` (pruebas en `scripts/inicio.test.mjs`). Costo: admin ≈ 6 lecturas + 1 por torneo activo; árbitro 1 + 1 por torneo activo; cajero 1. El marcador en vivo sale de Realtime Database y se cierra con la pestaña oculta.
+
 ### Canchas
 Cada cancha tiene sus propios torneos, jornada y marcador en vivo:
 

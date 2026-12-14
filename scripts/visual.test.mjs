@@ -47,6 +47,7 @@ test('tema en 3 pasos', () => {
 });
 
 test('acento de cada sección', () => {
+    assert.equal(colorSeccion('inicio'), '#d22a2d');
     assert.equal(colorSeccion('torneos'), '#d97706');
     assert.equal(colorSeccion('jornada'), '#4f46e5');
     assert.equal(colorSeccion('partidos'), '#16a34a');

@@ -21,6 +21,8 @@ const { createApp, reactive, computed, watch, ref, nextTick, onMounted, onBefore
  * `roles`: quién la ve. Agrega aquí una página nueva para que salga en la navegación.
  */
 export const SECCIONES = [
+    // Inicio: resumen del día según el rol (admin/index.html). Su página es /admin/, sin subsecciones.
+    { id: 'inicio', nombre: 'Inicio', icono: 'fa-house', roles: ['admin', 'arbitro', 'cajero'], subs: [] },
     { id: 'torneos', nombre: 'Torneos', icono: 'fa-trophy', roles: ['admin'], subs: [] },
     { id: 'jornada', nombre: 'Jornada', icono: 'fa-calendar-days', roles: ['admin'], subs: [] },
     {
@@ -90,14 +92,14 @@ export const SECCIONES = [
 
 /** Páginas que ya existen en la web. Las demás no salen en la navegación. */
 const LISTAS = new Set([
-    'torneos', 'jornada', 'partidos/index', 'partidos/marcador', 'cobros/equipos', 'cobros/rentas', 'cobros/padel', 'cobros/ocupacion', 'cobros/historial',
+    'inicio', 'torneos', 'jornada', 'partidos/index', 'partidos/marcador', 'cobros/equipos', 'cobros/rentas', 'cobros/padel', 'cobros/ocupacion', 'cobros/historial',
     'escuela', 'jugadores/index', 'jugadores/edades', 'jugadores/duplicados', 'cuenta/index', 'cuenta/usuarios', 'cuenta/bitacora', 'cuenta/patrocinadores',
     'tienda/caja', 'tienda/tablero', 'tienda/estadisticas', 'tienda/ventas', 'tienda/cortes', 'tienda/gastos', 'tienda/resultados', 'tienda/catalogo', 'tienda/inventario', 'tienda/compras', 'tienda/proveedores', 'tienda/puntos',
 ]);
 
 /** Roles que ven una sección o subsección; sin `roles` es solo del admin. */
 const rolesDe = (x) => x.roles || ['admin'];
-const urlDe = (sec, sub) => `/admin/${sec}${sub && sub !== 'index' ? '/' + sub : ''}`;
+const urlDe = (sec, sub) => (sec === 'inicio' ? '/admin/' : `/admin/${sec}${sub && sub !== 'index' ? '/' + sub : ''}`);
 
 /** Secciones (con sus subsecciones) que [rol] puede abrir y que ya existen. */
 export function seccionesPara(rol) {
@@ -111,7 +113,7 @@ export function seccionesPara(rol) {
     }).filter(Boolean);
 }
 
-/** Primera página que [rol] puede abrir (a donde lleva /admin/). */
+/** Primera página que [rol] puede abrir: el inicio (/admin/) para todos los roles con acceso. */
 export const inicioPara = (rol) => seccionesPara(rol)[0]?.url || null;
 
 // ---------- Utilidades de almacenamiento local (preferencias de la pantalla) ----------
@@ -467,7 +469,8 @@ export function crearPagina({ seccion, sub = 'index', setup = () => ({}), rediri
             const inicio = computed(() => ses.usuario ? inicioPara(ses.usuario.rol) : null);
             // Al tocar el menú se marca la sección destino al instante, sin esperar a que cargue la página
             const partesDestino = computed(() => ses.destino ? ses.destino.split('?')[0].split('/').filter(Boolean) : null);
-            const secVista = computed(() => partesDestino.value?.[1] || seccion);
+            // /admin/ es el inicio (sin segunda parte en la ruta)
+            const secVista = computed(() => partesDestino.value ? partesDestino.value[1] || 'inicio' : seccion);
             const subVista = computed(() => partesDestino.value ? (partesDestino.value[1] === seccion ? partesDestino.value[2] || 'index' : null) : sub);
             // Pestañas en grupos (Tienda): cada grupo recuerda la última pestaña que abriste en él
             const subAbierta = SECCIONES.find(x => x.id === seccion)?.subs.find(x => x.id === sub);

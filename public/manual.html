@@ -95,10 +95,24 @@
         <ol>
           <li>Instala la app <b>Cantera Admin</b> en tu teléfono o tablet Android. El administrador te da el archivo de instalación.</li>
           <li>Abre la app. En <span class="ui">Iniciar sesión</span> escribe el <b>correo</b> y la <b>contraseña</b> que te dio el administrador.</li>
-          <li>Toca <span class="ui">ENTRAR</span>. La app te muestra solo las secciones de tu rol.</li>
+          <li>Toca <span class="ui">ENTRAR</span>. Llegas a <span class="ui">Inicio</span>, con solo las secciones de tu rol.</li>
         </ol>
         <div class="tip"><i class="fa-solid fa-lightbulb"></i><span>Si no tienes cuenta, pídela a un administrador. Nadie puede registrarse por su cuenta.</span></div>
         <div class="ojo"><i class="fa-solid fa-triangle-exclamation"></i><span>Si al entrar ves <b>SIN ACCESO</b>, tu cuenta existe pero está desactivada o no tiene rol. Pídele al administrador que la active y toca <span class="ui">Reintentar</span>.</span></div>
+
+        <h3>Inicio</h3>
+        <p>Es lo primero que ves al entrar, en la app y en el panel web (<span class="ui">/admin</span>). Muestra lo del día según tu rol, con datos que ya existen (no inventa cifras):</p>
+        <ul>
+          <li><b>Saludo</b> con tu nombre, tu rol y la fecha.</li>
+          <li data-roles="admin arbitro"><b>En vivo:</b> si en alguna cancha hay un partido en la TV, sale su marcador. Tócalo para abrir el marcador.</li>
+          <li data-roles="admin arbitro"><b>Partidos de hoy</b> (cuántos, jugados y por jugar), el <b>siguiente partido</b> y el avance de la <b>semana</b> en la cancha elegida. El domingo muestra los del lunes.</li>
+          <li data-roles="admin arbitro"><b>Próximos de hoy:</b> los siguientes partidos con el color de su torneo; toca uno para abrir su marcador. <span class="ui">Ver todos</span> lleva a Partidos.</li>
+          <li data-roles="admin arbitro"><b>Torneos esta semana:</b> cada torneo con partidos en la cancha, si va en fase regular o liguilla y cuántos partidos lleva jugados.</li>
+          <li data-roles="admin"><b>Ventas de hoy y del mes</b> de la tienda.</li>
+          <li data-roles="cajero"><b>Mi turno:</b> si tu turno de caja está abierto, desde qué hora y en qué punto.</li>
+          <li><b>Pendientes:</b> lo que conviene atender, con un toque para ir a resolverlo. Al árbitro y al administrador: partidos de hoy que empezaron hace más de una hora y siguen sin resultado. Al administrador además: partidos sin rival, compras vencidas o por pagar esta semana y turnos de caja abiertos. Al cajero: si no tiene turno abierto.</li>
+          <li><b>Accesos directos</b> a lo que más se usa (solo lo que tu rol puede abrir), con el color de cada sección.</li>
+        </ul>
 
         <h3>Cómo moverte en la app</h3>
         <ul>
@@ -108,7 +122,7 @@
           <li><b>Tema claro u oscuro:</b> el botón del sol, la luna o el círculo a medias (arriba a la derecha, junto a tu avatar; también en la esquina de <span class="ui">Iniciar sesión</span> y <span class="ui">Sin acceso</span>) pasa de <span class="ui">Tema automático</span> (el del dispositivo) a <span class="ui">Tema oscuro</span> y a <span class="ui">Tema claro</span>. Se guarda en cada teléfono o computadora. Igual en la app y en el panel web.</li>
           <li><b>Tu avatar</b> (círculo con tus iniciales, arriba a la derecha) abre el menú de cuenta: tu nombre, correo y rol, el tema y <span class="ui">Cerrar sesión</span>. Igual en la app y en el panel web.</li>
           <li><b>Colores:</b> cada equipo tiene un <b>escudo de color</b> con sus iniciales (el color sale de su nombre y es el mismo en la app, el panel y la web pública) y cada persona un avatar con sus iniciales. Lo que eliges (pestaña, cancha, filtro) se pinta en negro (blanco en tema oscuro); el rojo es para botones de acción.</li>
-          <li><b>Color de cada sección:</b> cada sección tiene su color para ubicarte rápido: <b>Torneos</b> oro, <b>Jornada</b> índigo, <b>Partidos</b> verde, <b>Tienda</b> naranja, <b>Cobros</b> verde azulado, <b>Escuela</b> violeta, <b>Jugadores</b> azul y <b>Cuenta</b> rosa. Lo ves en el botón de la sección, la barrita bajo el título, las gráficas y los avisos de «no hay nada». Igual en la app y en el panel web.</li>
+          <li><b>Color de cada sección:</b> cada sección tiene su color para ubicarte rápido: <b>Inicio</b> rojo Cantera, <b>Torneos</b> oro, <b>Jornada</b> índigo, <b>Partidos</b> verde, <b>Tienda</b> naranja, <b>Cobros</b> verde azulado, <b>Escuela</b> violeta, <b>Jugadores</b> azul y <b>Cuenta</b> rosa. Lo ves en el botón de la sección, la barrita bajo el título, las gráficas y los avisos de «no hay nada». Igual en la app y en el panel web.</li>
           <li><b>Pantallas vacías e ilustraciones:</b> cuando una lista está vacía sale un dibujo de color con una explicación. El inicio de sesión muestra una cancha, «Sin acceso» un escudo con candado y Torneos un trofeo cuando no has elegido uno. Si tu dispositivo tiene activado <i>reducir movimiento</i>, nada se anima.</li>
           <li data-roles="admin arbitro"><b>Selector de cancha:</b> en Torneos, Jornada y Partidos eliges arriba la cancha (<b>Fútbol rápido</b>, <b>6vs6 (SOCCA)</b> o <b>7 vs 7</b>). Cada cancha tiene sus propios torneos, jornada y marcador de TV.</li>
           <li><b>Deshacer:</b> al quitar algo (un partido de la jornada, un producto del ticket, vaciar o limpiar) sale un aviso con <span class="ui">Deshacer</span> por unos segundos. En el teléfono, las acciones importantes vibran al confirmarse.</li>
@@ -122,6 +136,7 @@
         <div class="tabla-scroll">
         <table>
           <tr><th>Sección</th><th>Administrador</th><th>Árbitro</th><th>Cajero</th></tr>
+          <tr><td>Inicio</td><td>✅ con ventas y pendientes de tienda</td><td>✅ partidos</td><td>✅ turno y cobros</td></tr>
           <tr><td>Torneos, Jornada, Jugadores, Escuela</td><td>✅</td><td>—</td><td>—</td></tr>
           <tr><td>Partidos (marcador)</td><td>✅</td><td>✅</td><td>—</td></tr>
           <tr><td>Tienda</td><td>✅ completa</td><td>—</td><td>✅ solo «Caja»</td></tr>

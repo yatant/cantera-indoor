@@ -5,13 +5,13 @@
 // ---------- Barra inferior (igual que AdminApp.kt: 5 botones como máximo, el resto en "Más") ----------
 
 const SECCIONES = {
-    Torneos: 'fa-trophy', Jornada: 'fa-calendar-days', Partidos: 'fa-futbol', Tienda: 'fa-cash-register',
+    Inicio: 'fa-house', Torneos: 'fa-trophy', Jornada: 'fa-calendar-days', Partidos: 'fa-futbol', Tienda: 'fa-cash-register',
     Caja: 'fa-cash-register', Cobros: 'fa-file-invoice-dollar', Escuela: 'fa-graduation-cap', Jugadores: 'fa-users', Cuenta: 'fa-circle-user', Más: 'fa-ellipsis',
 };
 const BARRA = {
-    admin: ['Torneos', 'Jornada', 'Partidos', 'Tienda', 'Más'],
-    arbitro: ['Partidos', 'Cuenta'],
-    cajero: ['Caja', 'Cobros', 'Cuenta'],
+    admin: ['Inicio', 'Torneos', 'Jornada', 'Partidos', 'Más'],
+    arbitro: ['Inicio', 'Partidos', 'Cuenta'],
+    cajero: ['Inicio', 'Caja', 'Cobros', 'Cuenta'],
 };
 const NOMBRE_ROL = { admin: 'Administrador', arbitro: 'Árbitro', cajero: 'Cajero' };
 

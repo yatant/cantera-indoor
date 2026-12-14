@@ -308,3 +308,90 @@ a.card.kpi:hover::after, a.card.kpi:focus-visible::after { opacity: 1; transform
 .actualizando { display: inline-flex; gap: 8px; align-items: center; margin: 0 0 10px; padding: 6px 12px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); font-size: 13px; font-weight: 700; }
 /* El mes anterior va con rayas (y en la leyenda), no solo en gris */
 .fuente-barras .antes, .punto-fuente.antes { background: repeating-linear-gradient(135deg, var(--border) 0 4px, color-mix(in srgb, var(--text-3) 45%, var(--border)) 4px 6px); }
+
+/* ======================================================================================
+   Inicio (admin/index.html · espejo de InicioScreen.kt): saludo, en vivo, indicadores, próximos partidos,
+   torneos de la semana, pendientes y accesos directos. Solo usa los tokens de cantera.css y admin.css.
+   ====================================================================================== */
+.inicio-cabecera { align-items: center; }
+.inicio-hola { display: flex; gap: 14px; align-items: center; min-width: 0; }
+.inicio-hola h1 { font-size: clamp(26px, 5vw, 38px); }
+.inicio-hola p { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.inicio-fecha { color: var(--text-3); font-size: 13px; font-weight: 600; }
+
+/* En vivo: una tarjeta por cancha con partido, con el marcador grande */
+.inicio-vivos { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.inicio-vivo { display: grid; gap: 10px; padding: 14px 16px; text-decoration: none; color: var(--text); border-color: color-mix(in srgb, var(--live) 45%, var(--border));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--live) 9%, var(--surface)), var(--surface) 60%); }
+.inicio-vivo-tope { display: flex; gap: 8px; align-items: center; min-width: 0; font-size: 13px; }
+.inicio-vivo-marcador { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 10px; align-items: center; }
+.inicio-vivo-marcador .equipo { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.inicio-vivo-marcador .equipo.visita { justify-content: flex-end; text-align: right; }
+.inicio-vivo-marcador .goles { font-family: var(--display); font-weight: 900; font-style: italic; font-size: 34px; line-height: 1; font-variant-numeric: tabular-nums; }
+.inicio-vivo-marcador .goles small { margin: 0 6px; color: var(--text-3); font-size: 24px; }
+.inicio-vivo .partido-accion { justify-self: start; }
+
+/* Indicadores: icono en la etiqueta y cifra "de" más chica */
+.inicio-kpis { margin-bottom: 16px; }
+.inicio-kpis .label i { color: var(--k, var(--acento)); margin-right: 4px; }
+.inicio-kpis .kpi .valor .de { font-size: 18px; color: var(--text-3); font-weight: 700; }
+.inicio-kpis .kpi .vs { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.esqueleto-txt { color: var(--text-3); }
+/* En teléfono, dos indicadores por fila para que los partidos se vean sin bajar tanto */
+@media (max-width: 640px) {
+  .inicio-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .inicio-kpis > :only-child { grid-column: 1 / -1; }
+  .inicio-kpis .kpi { padding: 12px; }
+  .inicio-kpis .kpi .valor { font-size: 24px; }
+  .inicio-kpis .label { font-size: 11px; }
+}
+.inicio p a { color: var(--text); font-weight: 700; }
+/* Barra de avance (semana y torneos): pista gris y relleno del color del torneo o de la sección */
+.barra-avance { display: block; height: 6px; border-radius: var(--pill); background: var(--surface-2); overflow: hidden; margin-top: 10px; }
+.barra-avance > span { display: block; height: 100%; border-radius: inherit; background: var(--t, var(--k, var(--acento))); transition: width .5s var(--curva, ease); }
+
+/* Cuerpo: dos columnas en escritorio (principal + lateral), una en teléfono */
+.inicio-cuerpo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); gap: 16px; align-items: start; }
+.inicio-principal, .inicio-lateral { display: grid; gap: 16px; min-width: 0; }
+@media (max-width: 900px) { .inicio-cuerpo { grid-template-columns: minmax(0, 1fr); } }
+/* Sin partidos (cajero): pendientes y accesos se reparten todo el ancho */
+.inicio-cuerpo.sin-liga { grid-template-columns: minmax(0, 1fr); }
+.inicio-cuerpo.sin-liga .inicio-lateral { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); align-items: start; }
+@media (min-width: 901px) { .inicio-cuerpo.sin-liga .inicio-accesos { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } }
+.panel-tope { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
+.panel-tope h2.sec { margin: 0; }
+.inicio .panel > h2.sec { margin-top: 0; }
+/* Estado vacío dentro de una tarjeta: más bajo que el de página completa */
+.empty.compacto { padding: 18px 12px; }
+.empty.compacto > i:first-child { width: 64px; height: 64px; font-size: 26px; border-radius: 20px; }
+.empty.compacto::before, .empty.compacto::after { display: none; }
+
+/* Color del torneo: punto junto a su nombre (mismo color que en Jornada) */
+.punto-torneo { width: 10px; height: 10px; border-radius: 50%; background: var(--t, var(--text-3)); flex: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--t, var(--text-3)) 20%, transparent); }
+.inicio .partido-card { border-left: 3px solid var(--tc, var(--border)); }
+
+.inicio-torneos { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.inicio-torneos li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; }
+.inicio-torneos .barra-avance { grid-column: 2 / -1; margin-top: 0; }
+.inicio-torneo-cifra { font-family: var(--display); font-weight: 800; font-variant-numeric: tabular-nums; }
+
+/* Pendientes: filas tocables; las alertas con el color de «en vivo», la información neutra */
+.inicio-avisos { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.inicio-avisos a { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 48px; padding: 8px 12px; border-radius: var(--radius-sm);
+  text-decoration: none; color: var(--text); background: var(--surface-2); border: 1px solid transparent; font-weight: 600; font-size: 14px; }
+.inicio-avisos a > i:first-child { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: var(--surface); color: var(--text-2); }
+.inicio-avisos a.alerta { background: var(--live-soft); border-color: color-mix(in srgb, var(--live) 30%, transparent); }
+.inicio-avisos a.alerta > i:first-child { color: var(--live); }
+.inicio-avisos .flecha { color: var(--text-3); font-size: 12px; }
+@media (hover: hover) { .inicio-avisos a:hover { border-color: var(--acento-borde, var(--border)); } }
+.inicio-todo-bien { display: flex; gap: 10px; align-items: center; margin: 0; color: var(--text-2); font-weight: 600; }
+.inicio-todo-bien i { color: var(--win); font-size: 20px; }
+
+/* Accesos directos: mosaico con el color de cada sección */
+.inicio-accesos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.inicio-accesos a { display: flex; flex-direction: column; gap: 8px; min-height: 84px; padding: 12px; border-radius: var(--radius-sm); text-decoration: none; color: var(--text); font-weight: 700; font-size: 14px;
+  background: color-mix(in srgb, var(--ac) 8%, var(--surface)); border: 1px solid color-mix(in srgb, var(--ac) 22%, var(--border)); transition: transform .15s, border-color .15s; }
+.inicio-accesos a i { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; color: #fff; background: var(--ac); }
+@media (hover: hover) { .inicio-accesos a:hover { transform: translateY(-2px); border-color: var(--ac); } }
+@media (max-width: 900px) { .inicio-accesos { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); } }
+@media (prefers-reduced-motion: reduce) { .barra-avance > span, .inicio-accesos a { transition: none; } }
