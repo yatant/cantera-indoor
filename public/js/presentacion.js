@@ -404,7 +404,7 @@ S.webTorneos = () => screenW(`${wheader}<div class="wseg">${["Rápido", "6vs6 (S
     ${[["DIEGO HERNÁNDEZ", "Tigres", 12], ["PABLO SOTO", "Pumas FC", 9]].map(([n, e, g], i) => `<div class="wcard" style="padding:12px 14px;display:flex;align-items:center;gap:12px"><span style="width:26px;height:26px;border-radius:8px;display:grid;place-items:center;font-weight:800;font-size:12px;background:${i ? "#f1f1f1" : "#fef3c7"};color:${i ? "#555" : "#d97706"}">${i + 1}</span><div class="grow"><b style="font-size:14px">${n}</b><div style="font-size:12px;color:#777">${e}</div></div><b style="font-family:'Saira Condensed';font-size:24px">${g}</b></div>`).join("")}
     <div class="wsec">Últimos resultados</div>
     ${wmatch("16:40", "inf", "PUMAS FC", "LEONES", 2, 3, "Final")}
-  </div></div>${wnav(1)}`, "cantera-indoor.web.app/?s=torneos");
+  </div></div>${wnav(1)}`, "cantera-indoor.web.app/torneos");
 
 S.webJugadores = () => screenW(`${wheader}
   <div class="wlst"><div class="wv" data-wv>
@@ -419,7 +419,7 @@ S.webJugadores = () => screenW(`${wheader}
     <div class="row" style="gap:12px"><span class="av" style="width:52px;height:52px;border-radius:14px;background:#fdecec;color:#d22a2d;display:grid;place-items:center;font-weight:800">LR</span><div><div style="font-family:'Saira Condensed';font-weight:900;font-style:italic;font-size:28px;line-height:1">LUIS RAMÍREZ</div><div style="font-size:13px;color:#777">31 años · Real Cantera</div></div></div>
     <div class="wcard wjug"><div class="tiles">${[["41", "PARTIDOS"], ["30", "GOLES"], ["21", "FALTAS"], ["5", "TORNEOS"], ["2", "TÍTULOS"], ["3", "MVP"]].map(([a, b]) => `<div><b>${a}</b><small>${b}</small></div>`).join("")}</div></div>
     <div class="wsec">Torneos jugados</div>${[["Libre Varonil 2026", "Real Cantera · 🏆 Campeón"], ["Libre Varonil 2025", "Real Cantera"]].map(([a, b]) => `<div class="wcard" style="padding:12px 14px"><b style="font-size:14px">${a}</b><div style="font-size:12px;color:#777">${b}</div></div>`).join("")}
-  </div></div>`, "cantera-indoor.web.app/?s=jugadores");
+  </div></div>`, "cantera-indoor.web.app/jugadores");
 
 S.tv = () => `<div class="tv"><div class="tvh"><img src="${LOGO}" alt=""><b>CANTERA <span>INDOOR</span></b><span class="cp">FÚTBOL RÁPIDO</span><span class="clk">18:24</span></div>
   <div class="tvwait" data-tvw><div><h1>Bienvenidos a <span>Cantera Indoor</span></h1><p>El marcador aparecerá aquí automáticamente cuando empiece el siguiente partido.</p></div>

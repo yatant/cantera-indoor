@@ -32,7 +32,7 @@ test('portada, privacidad y 404 cargan cantera.css y luego sitio.css', () => {
 
 test('la 404 lleva a las cuatro secciones y al juego', () => {
     const h = leer('404.html');
-    for (const ruta of ['"/"', '/?s=torneos', '/?s=jugadores', '/?s=salon', '/juego']) assert.ok(h.includes(ruta), ruta);
+    for (const ruta of ['"/"', '/torneos', '/jugadores', '/salon', '/juego']) assert.ok(h.includes(ruta), ruta);
 });
 
 test('sin style="…" fijos en las páginas públicas', () => {

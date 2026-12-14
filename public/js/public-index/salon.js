@@ -1,4 +1,4 @@
-// Salón de la fama (?s=salon): campeones de cada torneo, equipos con más títulos y récords de todos
+// Salón de la fama (/salon): campeones de cada torneo, equipos con más títulos y récords de todos
 // los tiempos. Sale de los torneos activos (que la web ya escucha) y de los de temporadas pasadas,
 // que se piden una sola vez y el navegador reutiliza 3 días (ver public-app.js → pedirInactivos).
 import { normalizar, nombreDe, idDe } from './utils.js';

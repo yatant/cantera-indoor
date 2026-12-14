@@ -59,28 +59,28 @@ export function metaDeVista({ seccion = 'partidos', torneo = null, jugador = nul
             descripcion: torneo?.nombre
                 ? `Tabla de posiciones, goleadores, liguilla y resultados del torneo ${torneo.nombre} en Cantera Indoor.`
                 : 'Tablas de posiciones, goleadores, liguillas y últimos resultados de los torneos de fútbol de Cantera Indoor.',
-            canonica: `${SITIO}/?s=torneos`,
+            canonica: `${SITIO}/torneos`,
         };
     }
     if (seccion === 'salon') {
         return {
             titulo: `Salón de la fama: campeones y récords · ${NOMBRE}`,
             descripcion: 'Campeones de cada torneo, equipos con más títulos y récords de todos los tiempos de los torneos de fútbol de Cantera Indoor.',
-            canonica: `${SITIO}/?s=salon`,
+            canonica: `${SITIO}/salon`,
         };
     }
     if (seccion === 'renta') {
         return {
             titulo: `Renta tu cancha · ${NOMBRE}`,
             descripcion: 'Horarios de la semana para rentar cancha de fútbol rápido, minifútbol 6 vs 6 o fútbol 7 en Cantera Indoor, Hidalgo del Parral.',
-            canonica: `${SITIO}/?s=renta`,
+            canonica: `${SITIO}/renta`,
         };
     }
     if (seccion === 'jugadores') {
         return {
             titulo: `Jugadores: líderes y estadísticas · ${NOMBRE}`,
             descripcion: 'Goleadores, líderes y estadísticas de todos los jugadores de los torneos de Cantera Indoor.',
-            canonica: `${SITIO}/?s=jugadores`,
+            canonica: `${SITIO}/jugadores`,
         };
     }
     return {

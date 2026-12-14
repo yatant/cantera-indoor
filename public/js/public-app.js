@@ -19,6 +19,7 @@ import { RUTA_CONTACTO, contactoDe, contactoVencido, enlaceWhatsApp, telefonoBon
 import { ESQUEMA } from './admin/comun/horarios.js';
 import { faltaPara, textoTarjetas } from './admin/comun/interaccion.js';
 import { leerRutaEquipo, rutaEquipo, resumenEquipo } from './public-index/equipo.js';
+import { rutaDe, leerRuta } from './public-index/rutas.js';
 import { leerRutaComparar, rutaComparar, compararJugadores, marcadorComparacion, frenteAFrente } from './public-index/comparar.js';
 import { buscarTodo, MIN_LETRAS, partesResaltadas, agregarReciente, punterosDeTorneos } from './public-index/buscador.js';
 import { vivoVigente, canchasEnVivo as canchasConVivo } from './public-index/en-vivo.js';
@@ -37,8 +38,8 @@ import { resumenCaraACara, zonaDeEquipo, resumenDeSemana, serieDeGoles, puntajeQ
 
 const { createApp, reactive, computed, watch, watchEffect, onMounted, onUnmounted, nextTick, ref: refVue, toRefs, markRaw } = Vue;
 
-/** Secciones de la web (la URL las lleva en ?s=…). */
-// 'renta' está oculta por ahora (aún no se decide si se implementa); /?s=renta abre Partidos.
+/** Secciones de la web (cada una con su dirección: /torneos, /jugadores, /salon). */
+// 'renta' está oculta por ahora (aún no se decide si se implementa); /renta abre Partidos.
 const SECCIONES = ['partidos', 'torneos', 'jugadores', 'salon' /* , 'renta' */];
 
 /** Con «reducir movimiento» no hay animaciones de entrada, conteos ni transiciones entre vistas. */
@@ -831,7 +832,8 @@ createApp({
                 try { localStorage.setItem(CLAVE_RESUMENES_LEIDOS, JSON.stringify(Object.fromEntries(recientes))); } catch { /* sin almacenamiento */ }
                 return snap;
             });
-            return Date.now() - (leidos[clave] || 0) < vigencia ? getDocFromCache(ref).catch(delServidor) : delServidor();
+            // Una copia de un documento que aún no existía no sirve: puede que ya se haya creado
+            return Date.now() - (leidos[clave] || 0) < vigencia ? getDocFromCache(ref).then(c => (c.exists() ? c : delServidor()), delServidor) : delServidor();
         }
 
         /** Guarda jugadores ya leídos (de líderes, búsquedas o fichas) para no volver a pedirlos. */
@@ -1394,7 +1396,7 @@ createApp({
             avisar('Abre el archivo para agregar el partido a tu calendario');
         }
 
-        // ---------- Salón de la fama (?s=salon) ----------
+        // ---------- Salón de la fama (/salon) ----------
 
         // 1 lectura (resumen/salon) más los torneos activos que ya están cargados, haya 10 o 1,000 torneos
         const salon = computed(() => state.seccion === 'salon' ? salonDesdeResumen(state.salonResumen, activos.value) : null);
@@ -1416,7 +1418,7 @@ createApp({
             state.torneoSel = id; state.seccion = 'torneos'; state.detalle = null; window.scrollTo({ top: 0 }); };
 
         // ---------- Enlaces (la URL refleja lo que se ve, para compartir) ----------
-        // ?s=torneos&t=<torneo>  ·  ?s=jugadores  ·  &c=<cancha>  ·  &p=<partido>  ·  &j=<jugador>  ·  &vivo
+        // Direcciones limpias: /cancha/f7, /torneos/f7/{torneo}, /partido/f7/{partido}, /jugadores… (public-index/rutas.js)
 
         let aplicandoURL = false;
 
@@ -1426,23 +1428,22 @@ createApp({
         watch(detalleVisible, (v) => { document.body.style.overflow = v ? 'hidden' : ''; document.body.classList.toggle('con-hoja', v); });
 
         function leerURL() {
-            const q = new URLSearchParams(location.search);
             aplicandoURL = true;
             const rutaComparar = leerRutaComparar(location.pathname);
             const rutaEq = leerRutaEquipo(location.pathname);
             const rutaJugador = rutaComparar ? null : RUTA_JUGADOR.exec(location.pathname);
-            state.seccion = SECCIONES.includes(q.get('s')) ? q.get('s') : (rutaJugador || rutaComparar ? 'jugadores' : rutaEq ? 'torneos' : 'partidos');
-            if (q.get('t')) state.torneoSel = q.get('t');
-            if (q.get('c') || q.get('p') || q.has('vivo')) state.cancha = canchaDe(q.get('c')).id;
-            state.semanaOffset = offsetDe(q.get('sem'));
-            if (q.get('p')) state.detalle = { tipo: 'partido', key: q.get('p') };
-            else if (q.get('r') && q.get('t')) state.detalle = { tipo: 'resultado', torneoId: q.get('t'), clave: q.get('r') };
-            else if (rutaComparar) state.detalle = { tipo: 'comparar', a: rutaComparar.a, b: rutaComparar.b };
+            // /cancha/f7, /torneos/f7/{torneo}, /partido/f7/{partido}… (o un enlace de antes con ?s=…)
+            const r = leerRuta(location.pathname, location.search);
+            state.seccion = SECCIONES.includes(r.seccion) ? r.seccion : (rutaJugador || rutaComparar || r.detalle?.tipo === 'jugador' ? 'jugadores' : rutaEq ? 'torneos' : 'partidos');
+            if (r.torneo) state.torneoSel = r.torneo;
+            // Un partido o el en vivo sin cancha eran de fútbol rápido (enlaces de antes)
+            if (r.cancha || ['partido', 'vivo'].includes(r.detalle?.tipo)) state.cancha = canchaDe(r.cancha).id;
+            state.semanaOffset = offsetDe(r.semana);
+            if (rutaComparar) state.detalle = { tipo: 'comparar', a: rutaComparar.a, b: rutaComparar.b };
             else if (rutaEq) state.detalle = { tipo: 'equipo', torneoId: rutaEq.torneoId, equipo: rutaEq.equipo };
-            else if (rutaJugador || q.get('j')) state.detalle = { tipo: 'jugador', id: rutaJugador ? decodeURIComponent(rutaJugador[1]) : q.get('j') };
-            else if (q.has('vivo')) state.detalle = { tipo: 'vivo' };
-            else if (q.has('quiniela')) { state.semanaOffset = 0; state.detalle = { tipo: 'quiniela' }; }
-            else state.detalle = null;
+            else if (rutaJugador) state.detalle = { tipo: 'jugador', id: decodeURIComponent(rutaJugador[1]) };
+            else if (r.detalle?.tipo === 'quiniela') { state.semanaOffset = 0; state.detalle = { tipo: 'quiniela' }; }
+            else state.detalle = r.detalle;
             if (state.detalle?.tipo === 'partido') {
                 const dia = state.detalle.key.split('-')[0];
                 if (DIAS.includes(dia)) state.dia = dia;
@@ -1467,21 +1468,19 @@ createApp({
             if (detalle?.tipo === 'jugador') return `/jugador/${encodeURIComponent(detalle.id)}`;
             if (detalle?.tipo === 'comparar') return detalle.b ? rutaComparar(detalle.a, detalle.b) : `/jugador/${encodeURIComponent(detalle.a)}`;
             if (detalle?.tipo === 'equipo') return rutaEquipo(detalle.torneoId, detalle.equipo);
-            const q = new URLSearchParams();
-            if (seccion !== 'partidos') q.set('s', seccion);
-            // Fútbol rápido no lleva cancha en el enlace (así siguen sirviendo los enlaces de antes)
-            if (state.cancha !== RAPIDO && (seccion !== 'jugadores' || detalle?.tipo === 'partido' || detalle?.tipo === 'vivo')) q.set('c', state.cancha);
-            if (state.semanaOffset !== 0 && (seccion === 'partidos' || detalle?.tipo === 'partido')) q.set('sem', isoDe(desde.value));
-            if (seccion === 'torneos' && torneo) q.set('t', torneo);
-            if (detalle?.tipo === 'partido') q.set('p', detalle.key);
-            if (detalle?.tipo === 'resultado') { q.set('s', 'torneos'); q.set('t', detalle.torneoId); q.set('r', detalle.clave); }
-            if (detalle?.tipo === 'vivo') q.set('vivo', '');
-            if (detalle?.tipo === 'quiniela') q.set('quiniela', '');
-            const texto = q.toString().replace(/vivo=(&|$)/, 'vivo$1').replace(/quiniela=(&|$)/, 'quiniela$1');
-            return '/' + (texto ? '?' + texto : '');
+            const conRuta = ['partido', 'resultado', 'vivo', 'quiniela'].includes(detalle?.tipo) ? detalle : null;
+            // Un torneo o un resultado van con la cancha de su torneo (aunque se vea otra)
+            const delTorneo = torneoPorId(detalle?.tipo === 'resultado' ? detalle.torneoId : seccion === 'torneos' ? torneo : null);
+            return rutaDe({
+                seccion, torneo: seccion === 'torneos' ? torneo : null, detalle: conRuta,
+                cancha: delTorneo ? canchaDeTorneo(delTorneo) : state.cancha,
+                semana: state.semanaOffset !== 0 && (seccion === 'partidos' || detalle?.tipo === 'partido') ? isoDe(desde.value) : null,
+            });
         }
 
         leerURL();
+        // Un enlace de antes (?s=torneos&c=f7…) se cambia por su dirección limpia
+        if (location.search && !new URLSearchParams(location.search).has('medir')) history.replaceState(history.state, '', urlDe());
         window.addEventListener('popstate', leerURL);
 
         // Título, descripción y dirección canónica de lo que se ve (para Google y al compartir)

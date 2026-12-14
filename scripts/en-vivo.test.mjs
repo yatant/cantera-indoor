@@ -66,5 +66,5 @@ test('el aviso de privacidad respeta el tema elegido', () => {
 test('el manifiesto usa el fondo de la web y tiene acceso directo a Salón', () => {
     const m = JSON.parse(leer('manifest.webmanifest'));
     assert.equal(m.background_color, '#f6f5f4');
-    assert.ok(m.shortcuts.some(s => s.url === '/?s=salon'));
+    assert.ok(m.shortcuts.some(s => s.url === '/salon'));
 });

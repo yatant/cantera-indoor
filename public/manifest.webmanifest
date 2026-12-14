@@ -18,9 +18,9 @@
   ],
   "shortcuts": [
     { "name": "Partidos de la semana", "short_name": "Partidos", "url": "/" },
-    { "name": "Tablas de los torneos", "short_name": "Torneos", "url": "/?s=torneos" },
-    { "name": "Jugadores", "short_name": "Jugadores", "url": "/?s=jugadores" },
-    { "name": "Salón de la fama", "short_name": "Salón", "url": "/?s=salon" },
+    { "name": "Tablas de los torneos", "short_name": "Torneos", "url": "/torneos" },
+    { "name": "Jugadores", "short_name": "Jugadores", "url": "/jugadores" },
+    { "name": "Salón de la fama", "short_name": "Salón", "url": "/salon" },
     { "name": "Copa Cantera (juego)", "short_name": "Juego", "url": "/juego" }
   ]
 }

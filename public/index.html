@@ -1098,7 +1098,7 @@
             <li v-if="contacto.whatsapp"><a :href="whatsapp(MENSAJE_WHATSAPP)" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> {{ telefonoBonito(contacto.whatsapp) }}</a></li>
             <li><a href="https://www.facebook.com/profile.php?id=100057419080349" target="_blank" rel="noopener"><i class="fa-brands fa-facebook"></i> Facebook</a></li>
             <li><a href="https://www.google.com/maps/search/?api=1&amp;query=26.919299,-105.679007" target="_blank" rel="noopener"><i class="fa-solid fa-diamond-turn-right"></i> Cómo llegar</a></li>
-            <!-- Renta oculta por ahora: <li><a href="/?s=renta" @click.prevent="irA('renta')"><i class="fa-solid fa-key"></i> Renta tu cancha</a></li> -->
+            <!-- Renta oculta por ahora: <li><a href="/renta" @click.prevent="irA('renta')"><i class="fa-solid fa-key"></i> Renta tu cancha</a></li> -->
             <li><a href="/juego"><i class="fa-solid fa-gamepad"></i> Copa Cantera</a></li>
           </ul>
         </div>
@@ -1108,7 +1108,7 @@
         </a>
       </div>
       <div class="pie-legal">
-        Cantera Indoor · Semana {{ semanaActual.split('-W')[1] }} · <template v-if="enLinea && actualizadoTexto && !desdeCache"><span class="pie-frescura"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> {{ actualizadoTexto }}</span> · </template><a :href="'/tv?cancha=' + cancha" target="_blank" rel="noopener"><i class="fa-solid fa-tv"></i> Modo TV<template v-if="cancha !== 'rapido'"> · {{ canchaActual.corto }}</template></a> · <a href="/privacidad">Privacidad</a>
+        Cantera Indoor · Semana {{ semanaActual.split('-W')[1] }} · <template v-if="enLinea && actualizadoTexto && !desdeCache"><span class="pie-frescura"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> {{ actualizadoTexto }}</span> · </template><a :href="'/tv/' + cancha" target="_blank" rel="noopener"><i class="fa-solid fa-tv"></i> Modo TV<template v-if="cancha !== 'rapido'"> · {{ canchaActual.corto }}</template></a> · <a href="/privacidad">Privacidad</a>
       </div>
     </footer>
   </main>
@@ -1908,9 +1908,9 @@
     <h1>Cantera Indoor</h1>
     <p>Partidos de la semana, resultados, tablas, goleadores y estadísticas de los torneos de fútbol de Cantera Indoor en Hidalgo del Parral, Chihuahua. Activa JavaScript para verlos.</p>
     <ul>
-      <li><a href="/?s=torneos">Torneos: tablas y goleadores</a></li>
-      <li><a href="/?s=jugadores">Jugadores y estadísticas</a></li>
-      <li><a href="/?s=salon">Salón de la fama: campeones y récords</a></li>
+      <li><a href="/torneos">Torneos: tablas y goleadores</a></li>
+      <li><a href="/jugadores">Jugadores y estadísticas</a></li>
+      <li><a href="/salon">Salón de la fama: campeones y récords</a></li>
       <li><a href="/juego">Copa Cantera, el juego de fútbol</a></li>
       <li><a href="/privacidad">Aviso de privacidad</a></li>
       <li><a href="https://www.facebook.com/profile.php?id=100057419080349">Facebook</a></li>

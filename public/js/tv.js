@@ -14,12 +14,13 @@ import {
     PREVIA_MIN, REVISAR_VERSION_MS, previaDePartido, recordsDeTorneos, esHorarioNocturno, proximaApertura, firmaDeTexto,
     copaParaTV, COPA_CADA_MS,
 } from './public-index/tv-pantalla.js';
+import { canchaDeTV, sinNocturnoTV, rutaTV } from './public-index/rutas.js';
 
 const { createApp, reactive, computed, onMounted, toRefs, watch } = Vue;
 
 /**
- * Pantalla de una cancha: tv?cancha=rapido, tv?cancha=mini6 o tv?cancha=f7 (una TV por cancha).
- * Sin `?cancha=` se abre la última cancha elegida en ese aparato (o fútbol rápido la primera vez),
+ * Pantalla de una cancha: /tv/rapido, /tv/mini6 o /tv/f7 (una TV por cancha; también lee el ?cancha= de antes).
+ * Sin cancha se abre la última cancha elegida en ese aparato (o fútbol rápido la primera vez),
  * así cada TV se configura una sola vez desde el selector en pantalla o con las teclas 1, 2 y 3.
  * La app Android publica el marcador en Realtime Database `en_vivo/{partido|mini6|f7}`:
  * { status: 'live' | 'finished', torneo, local: { nombre, goles, jugadores[] }, visitor: {…}, winner, desempate, mvp: { nombre, equipo }, actualizado }
@@ -27,19 +28,18 @@ const { createApp, reactive, computed, onMounted, toRefs, watch } = Vue;
  * Sin partido, la pantalla de espera es un carrusel (próximos, tabla y figuras de cada torneo,
  * resultados, patrocinador y promo; antes del siguiente partido, su previa). Abajo corre una
  * marquesina con las otras canchas en vivo, rachas y récords. Fuera del horario de la cancha entra en
- * modo nocturno (`?nocturno=no` lo desactiva). Se recarga sola si hay versión nueva o cambia el día.
+ * modo nocturno (`/tv/{cancha}/sin-nocturno` lo desactiva). Se recarga sola si hay versión nueva o cambia el día.
  */
 const CLAVE_CANCHA = 'tvCancha';
 const CLAVE_LINEA = 'tvLinea';
 const leer = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } };
-const urlDeCancha = (id) => `${location.pathname}?cancha=${id}`;
 
-const SIN_NOCTURNO_URL = new URLSearchParams(location.search).get('nocturno') === 'no';
-const CANCHA = canchaDe(new URLSearchParams(location.search).get('cancha') ?? leer(CLAVE_CANCHA));
+const SIN_NOCTURNO_URL = sinNocturnoTV(location.pathname, location.search);
+const CANCHA = canchaDe(canchaDeTV(location.pathname, location.search) ?? leer(CLAVE_CANCHA));
 guardar(CLAVE_CANCHA, CANCHA.id);
 // La dirección siempre muestra la cancha, para poder copiarla o guardarla como favorito en esa TV
-history.replaceState(null, '', urlDeCancha(CANCHA.id) + (SIN_NOCTURNO_URL ? '&nocturno=no' : '') + location.hash);
+history.replaceState(null, '', rutaTV(CANCHA.id, SIN_NOCTURNO_URL) + location.hash);
 document.title = `Cantera Indoor TV · ${CANCHA.nombre}`;
 const OTRAS_CANCHAS = CANCHAS.filter(c => c.id !== CANCHA.id);
 const VIVO_CADUCA_MS = 3 * 60 * 60 * 1000;
@@ -260,7 +260,7 @@ createApp({
             if (id === CANCHA.id) return;
             guardar(CLAVE_CANCHA, id);
             // Se recarga para dejar de escuchar el marcador, la jornada y los torneos de la cancha anterior
-            location.href = urlDeCancha(id);
+            location.href = rutaTV(id, SIN_NOCTURNO_URL);
         }
 
         /** Teclas 1, 2 y 3 (también en el control remoto de muchas TV) eligen la cancha; Esc cierra el selector. */
