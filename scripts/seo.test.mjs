@@ -46,6 +46,17 @@ test('página de equipo, comparación y salón de la fama', () => {
     for (const m of [e, c, s]) assert.ok(m.descripcion.length > 70 && m.descripcion.length <= 160, m.descripcion);
 });
 
+test('actividad y página de un torneo', () => {
+    const a = metaDeVista({ seccion: 'actividad' });
+    assert.equal(a.canonica, `${SITIO}/actividad`);
+    assert.match(a.titulo, /^Actividad/);
+    const t = metaDeVista({ seccion: 'salon', torneoPagina: { torneoId: 'copa 1', nombre: 'Copa Otoño', campeon: 'Tigres' } });
+    assert.equal(t.canonica, `${SITIO}/torneo/copa%201`);
+    assert.match(t.titulo, /^Copa Otoño · Torneos/);
+    assert.match(t.descripcion, /^Tigres, campeón de Copa Otoño/);
+    for (const m of [a, t]) assert.ok(m.descripcion.length > 70 && m.descripcion.length <= 160, m.descripcion);
+});
+
 test('renta tu cancha', () => {
     const m = metaDeVista({ seccion: 'renta' });
     assert.equal(m.canonica, `${SITIO}/renta`);

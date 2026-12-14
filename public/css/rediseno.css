@@ -234,7 +234,7 @@ button.goleador-portada:hover { transform: translateY(-2px); }
 @media (hover: none) { .bs-tip { display: none; } }
 
 /* ---------- Salón de la fama: presentación dorada, podio de leyendas y vitrina ---------- */
-.salon { --oro: #f5b301; --oro-2: #b7791f; }
+.salon, .actividad, .tor-campeon { --oro: #f5b301; --oro-2: #b7791f; }
 .salon-hero { position: relative; overflow: hidden; isolation: isolate; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 20px; margin: 6px 0 22px; padding: 30px 32px; border-radius: 26px; color: #fff;
   background: radial-gradient(90% 140% at 85% 30%, rgba(245, 179, 1, .45), transparent 60%), linear-gradient(135deg, #2a1d05 0%, #4a3108 45%, #120c02 100%); box-shadow: 0 18px 40px rgba(74, 49, 8, .35); }
 .salon-hero::after { content: ""; position: absolute; inset: 0; z-index: -1; background: repeating-linear-gradient(115deg, transparent 0 22px, rgba(255, 255, 255, .025) 22px 23px); }
@@ -294,22 +294,22 @@ button.sp-lugar:hover { transform: translateY(-4px); }
 @media (max-width: 560px) { .salon-vitrina { grid-template-columns: repeat(3, 1fr); } .salon-vitrina p { grid-column: 1 / -1; margin: 0; text-align: center; } }
 
 .salon-records { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-.salon .salon-record { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 16px; text-align: left; min-width: 0; border: 1px solid color-mix(in srgb, var(--oro) 30%, var(--border)); background: linear-gradient(160deg, color-mix(in srgb, var(--oro) 10%, var(--surface)) 0%, var(--surface) 60%); transition: transform .2s var(--resorte, ease), box-shadow .2s; }
-.salon .salon-record:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); }
-.salon .salon-record > i { width: 40px; height: 40px; border-radius: 12px; font-size: 17px; }
-.salon .salon-record .grow { width: 100%; }
-.salon .salon-record .truncate { white-space: normal; }
-.salon .salon-record b { font-size: 22px; }
-@media (max-width: 860px) { .salon-records { grid-template-columns: 1fr; } .salon .salon-record { flex-direction: row; } }
+:is(.salon, .actividad) .salon-record { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 16px; text-align: left; min-width: 0; border: 1px solid color-mix(in srgb, var(--oro) 30%, var(--border)); background: linear-gradient(160deg, color-mix(in srgb, var(--oro) 10%, var(--surface)) 0%, var(--surface) 60%); transition: transform .2s var(--resorte, ease), box-shadow .2s; }
+:is(.salon, .actividad) .salon-record:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); }
+:is(.salon, .actividad) .salon-record > i { width: 40px; height: 40px; border-radius: 12px; font-size: 17px; }
+:is(.salon, .actividad) .salon-record .grow { width: 100%; }
+:is(.salon, .actividad) .salon-record .truncate { white-space: normal; }
+:is(.salon, .actividad) .salon-record b { font-size: 22px; }
+@media (max-width: 860px) { .salon-records { grid-template-columns: 1fr; } :is(.salon, .actividad) .salon-record { flex-direction: row; } }
 .salon-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
 .salon-grid > div { display: flex; flex-direction: column; }
 .salon-grid > div > .card.list { flex: 1; }
 @media (max-width: 760px) { .salon-grid { grid-template-columns: 1fr; } }
 .salon-grid > :only-child { grid-column: 1 / -1; }
-.salon .salon-record > i { background: linear-gradient(145deg, #fff3c4, var(--oro)); color: #7a4d00; }
-.salon .salon-record b { color: var(--oro-2); font-family: var(--display); font-size: 18px; }
-[data-theme="dark"] .salon .salon-record b { color: var(--oro); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .salon .salon-record b { color: var(--oro); } }
+:is(.salon, .actividad) .salon-record > i { background: linear-gradient(145deg, #fff3c4, var(--oro)); color: #7a4d00; }
+:is(.salon, .actividad) .salon-record b { color: var(--oro-2); font-family: var(--display); font-size: 18px; }
+[data-theme="dark"] :is(.salon, .actividad) .salon-record b { color: var(--oro); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) :is(.salon, .actividad) .salon-record b { color: var(--oro); } }
 @media (prefers-reduced-motion: reduce) { .salon-rayos, .salon-copa .ilu { animation: none; } }
 
 /* ---------- Patrocinadores: a color, más grandes y en tarjeta ---------- */

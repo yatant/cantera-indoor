@@ -214,6 +214,7 @@
         <button :class="{ on: seccion === 'torneos' }" :aria-current="seccion === 'torneos' ? 'page' : null" @click="irA('torneos')"><svg class="ilu" aria-hidden="true"><use href="#ilu-trofeo"/></svg> Torneos</button>
         <button :class="{ on: seccion === 'jugadores' }" :aria-current="seccion === 'jugadores' ? 'page' : null" @click="irA('jugadores')"><svg class="ilu" aria-hidden="true"><use href="#ilu-jugadores"/></svg> Jugadores</button>
         <button :class="{ on: seccion === 'salon' }" :aria-current="seccion === 'salon' ? 'page' : null" @click="irA('salon')"><svg class="ilu" aria-hidden="true"><use href="#ilu-medalla"/></svg> Salón</button>
+        <button :class="{ on: seccion === 'actividad' }" :aria-current="seccion === 'actividad' ? 'page' : null" @click="irA('actividad')"><i class="fa-solid fa-bolt" aria-hidden="true"></i> Actividad</button>
         <!-- Renta oculta por ahora (aún no se decide si se implementa)
         <button :class="{ on: seccion === 'renta' }" :aria-current="seccion === 'renta' ? 'page' : null" @click="irA('renta')"><i class="fa-solid fa-key"></i> Renta</button>
         -->
@@ -231,7 +232,7 @@
   <main class="wrap" id="contenido" tabindex="-1">
 
     <!-- ===== Cancha (cada una tiene sus torneos, partidos y marcador en vivo) ===== -->
-    <nav v-if="seccion !== 'jugadores' && seccion !== 'salon'" class="canchas" aria-label="Cancha" :style="{ '--i': Math.max(0, CANCHAS.findIndex(c => c.id === cancha)), '--n': CANCHAS.length }">
+    <nav v-if="!['jugadores', 'salon', 'actividad'].includes(seccion)" class="canchas" aria-label="Cancha" :style="{ '--i': Math.max(0, CANCHAS.findIndex(c => c.id === cancha)), '--n': CANCHAS.length }">
       <span class="pildora" aria-hidden="true"></span>
       <button v-for="c in CANCHAS" :key="c.id" :class="{ on: cancha === c.id }" :aria-pressed="cancha === c.id" @click="elegirCancha(c.id)">
         <span class="piso" :class="'piso-' + c.id" aria-hidden="true"></span>
@@ -565,6 +566,7 @@
             <span class="faint truncate">{{ resumenSemana.figura.goles }} goles · {{ resumenSemana.figura.equipo }}</span>
           </component>
         </div>
+        <button v-rebote class="share-btn img-btn" :disabled="generandoImagen" @click="tarjetaDeSemana()"><i class="fa-solid" :class="generandoImagen ? 'fa-spinner fa-spin' : 'fa-image'"></i> Compartir imagen de la semana</button>
       </div>
     </section>
 
@@ -687,6 +689,7 @@
                   <span><b>G</b> Ganado · 3 pts</span><span><b>GS</b> Ganado en {{ desempate(torneoActual.id) }} · 2</span><span><b>PS</b> Perdido en {{ desempate(torneoActual.id) }} · 1</span><span><b>P</b> Perdido · 0</span><span><b>DG</b> Diferencia de goles</span><span v-if="statsActual.juegoLimpio.length"><i class="fa-solid fa-handshake juego-limpio mr-2"></i> Mejor juego limpio (menos tarjetas y faltas por partido)</span>
                 </div>
               </div>
+              <button v-if="statsActual.tabla.length" v-rebote class="share-btn img-btn" :disabled="generandoImagen" @click="tarjetaDeTabla(torneoActual.id, torneoActual.nombre, statsActual.tabla)"><i class="fa-solid fa-image"></i> Imagen de la tabla</button>
             </div>
 
             <div>
@@ -712,6 +715,7 @@
                   <span class="big">{{ g.goles }}</span>
                 </component>
               </div>
+              <button v-if="statsActual.topGoleadores.length" v-rebote class="share-btn img-btn" :disabled="generandoImagen" @click="tarjetaDeGoleadores(torneoActual.id, torneoActual.nombre, statsActual.topGoleadores)"><i class="fa-solid fa-image"></i> Imagen de los goleadores</button>
 
               <template v-if="proximosDelTorneo.length">
                 <h2 class="sec">Esta semana</h2>
@@ -897,6 +901,7 @@
           <h1>Salón de la <span>fama</span></h1>
           <p>Campeones de cada torneo, los equipos con más títulos y los récords de todos los tiempos.</p>
           <div v-if="salon" class="salon-cifras">
+            <div v-if="salon.temporada"><b>{{ salon.temporada.torneos }}</b><small>{{ salon.temporada.torneos === 1 ? 'Torneo' : 'Torneos' }} en {{ salon.temporada.anio }}</small></div>
             <div><b>{{ salon.campeones.length }}</b><small>{{ salon.campeones.length === 1 ? 'Campeón' : 'Campeones' }}</small></div>
             <div><b>{{ salon.equipos.length }}</b><small>Equipos con título</small></div>
             <div><b>{{ salon.records.hatTricks.reduce((n, h) => n + h.veces, 0) }}</b><small>Hat-tricks</small></div>
@@ -922,7 +927,7 @@
             <button v-for="a in temporadas" :key="a" class="t-chip" :class="{ on: anioSalon === a }" :aria-pressed="anioSalon === a" @click="anioSalon = a">Temporada {{ a }}</button>
           </div>
           <div class="salon-campeones entrada">
-            <button v-for="(c, n) in campeonesVisibles" :key="c.torneoId" class="card salon-campeon" :style="{ '--eq': colorEquipo(c.campeon), '--n': n }" @click="abrirEquipo(c.torneoId, c.campeon)">
+            <button v-for="(c, n) in campeonesVisibles" :key="c.torneoId" class="card salon-campeon" :style="{ '--eq': colorEquipo(c.campeon), '--n': n }" :title="'Ver la tabla final de ' + c.torneo" @click="abrirTorneoPagina(c.torneoId)">
               <span class="salon-trofeo"><svg class="ilu" aria-hidden="true"><use href="#ilu-trofeo"/></svg></span>
               <span class="grow">
                 <span class="salon-torneo truncate">{{ c.torneo }}<template v-if="c.fecha"> · {{ new Date(c.fecha).getFullYear() }}</template></span>
@@ -941,7 +946,7 @@
           <p><b>La vitrina espera a su primer campeón</b>Aquí saldrá cada campeón en cuanto termine la liguilla de un torneo.</p>
         </div>
 
-        <template v-if="lideres[0]?.lista.length >= 3">
+        <template v-if="anioSalon === null && lideres[0]?.lista.length >= 3">
           <h2 class="sec">Leyendas del gol<span class="faint sec-cuenta">de todos los tiempos</span></h2>
           <div class="salon-podio">
             <component :is="j?.id ? 'button' : 'div'" v-for="(j, i) in [lideres[0].lista[1], lideres[0].lista[0], lideres[0].lista[2]]" :key="j.id" class="sp-lugar" :class="'sp-' + [2, 1, 3][i]" :style="{ '--eq': colorEquipo(equiposDeJugador(j.id)[0]?.equipo) }" @click="abrirJugador(j.id)">
@@ -953,10 +958,10 @@
           </div>
         </template>
 
-        <template v-if="salon.records.mayorGoleada">
-          <h2 class="sec">Récords</h2>
+        <template v-if="salon.records.mayorGoleada || recordFinales || recordRacha">
+          <h2 class="sec">Récords<span v-if="anioSalon !== null" class="faint sec-cuenta">temporada {{ anioSalon }}</span></h2>
           <div class="salon-records">
-            <button class="card salon-record" @click="abrirResultadoDe(salon.records.mayorGoleada)">
+            <button v-if="salon.records.mayorGoleada" class="card salon-record" @click="abrirResultadoDe(salon.records.mayorGoleada)">
               <i class="fa-solid fa-bolt"></i>
               <span class="grow"><span class="lbl">Mayor goleada</span><span class="truncate"><span class="team">{{ salon.records.mayorGoleada.local }}</span> <b>{{ salon.records.mayorGoleada.marcador[0] }}–{{ salon.records.mayorGoleada.marcador[1] }}</b> <span class="team">{{ salon.records.mayorGoleada.visitor }}</span></span><small class="faint">{{ salon.records.mayorGoleada.torneo }} · {{ fechaLarga(salon.records.mayorGoleada.timestamp) }}</small></span>
             </button>
@@ -968,6 +973,25 @@
               <i class="fa-solid fa-fire"></i>
               <span class="grow"><span class="lbl">Más goles en un partido · {{ salon.records.masGolesJugador.goles }}</span><span class="truncate"><b>{{ salon.records.masGolesJugador.nombre }}</b> ({{ salon.records.masGolesJugador.equipo }}) contra {{ salon.records.masGolesJugador.rival }}</span><small class="faint">{{ salon.records.masGolesJugador.torneo }} · {{ fechaLarga(salon.records.masGolesJugador.timestamp) }}</small></span>
             </button>
+            <button v-if="recordRacha" class="card salon-record" @click="abrirEquipo(recordRacha.torneoId, recordRacha.equipo)">
+              <i class="fa-solid fa-arrow-trend-up"></i>
+              <span class="grow"><span class="lbl">Mayor racha de victorias · {{ recordRacha.mejor }}</span><span class="truncate"><span class="team">{{ recordRacha.equipo }}</span><template v-if="recordRacha.viva"> · sigue viva</template></span><small class="faint">{{ recordRacha.torneo }} · torneos en juego</small></span>
+            </button>
+            <component :is="recordFinales.torneoId ? 'button' : 'div'" v-if="recordFinales" class="card salon-record" @click="recordFinales.torneoId && abrirEquipo(recordFinales.torneoId, recordFinales.equipo)">
+              <i class="fa-solid fa-flag-checkered"></i>
+              <span class="grow"><span class="lbl">Más finales jugadas · {{ recordFinales.finales }}</span><span class="truncate"><span class="team">{{ recordFinales.equipo }}</span></span><small class="faint">{{ recordFinales.titulos }} {{ recordFinales.titulos === 1 ? 'título' : 'títulos' }}</small></span>
+            </component>
+          </div>
+        </template>
+
+        <!-- Récords de jugadores de todos los tiempos: el primero de cada lista de resumen/lideres (sin lecturas nuevas) -->
+        <template v-if="anioSalon === null && recordsJugadores.length">
+          <h2 class="sec">Récords de jugadores<span class="faint sec-cuenta">de todos los tiempos</span></h2>
+          <div class="salon-records">
+            <component :is="r.jugador.id ? 'button' : 'div'" v-for="r in recordsJugadores" :key="r.campo" class="card salon-record" @click="abrirJugador(r.jugador.id)">
+              <i class="fa-solid" :class="r.icono"></i>
+              <span class="grow"><span class="lbl">{{ r.titulo }}</span><span class="truncate"><b>{{ r.jugador.nombre }}</b></span><small class="faint">{{ r.texto }}<template v-if="r.empatados"> · empatado con {{ r.empatados }} más</template></small></span>
+            </component>
           </div>
         </template>
 
@@ -1012,6 +1036,72 @@
           <span class="grow">Goleadores, campeones y MVP de todos los tiempos: ve los líderes en Jugadores</span>
           <i class="fa-solid fa-chevron-right faint"></i>
         </button>
+      </template>
+    </section>
+
+    <!-- =========================== ACTIVIDAD =========================== -->
+    <!-- Sale de los torneos activos que ya se escuchan: 0 lecturas (public-index/historia-web.js → actividadReciente) -->
+    <section v-if="seccion === 'actividad'" class="actividad">
+      <div class="page-head">
+        <div>
+          <h1>Actividad</h1>
+          <p>Últimos resultados de todas las canchas, partidos destacados y novedades de los torneos.</p>
+        </div>
+      </div>
+      <div v-if="cargandoTorneos" role="status" aria-label="Cargando actividad…">
+        <div class="card esq-tabla"><div v-for="n in 6" :key="n" class="esq esq-fila"></div></div>
+      </div>
+      <div v-else-if="!actividad || !actividad.recientes.length && !actividad.novedades.length" class="empty vacio-ilustrado">
+        <svg class="ilu ilu-vacia" aria-hidden="true"><use href="#ilu-balon"/></svg>
+        <h3>Todavía no hay actividad</h3>
+        <p>Aquí saldrán los resultados y las novedades en cuanto se jueguen partidos.</p>
+      </div>
+      <template v-else>
+        <template v-if="actividad.novedades.length">
+          <h2 class="sec">Novedades</h2>
+          <div class="card list">
+            <button v-for="(n, i) in actividad.novedades" :key="n.tipo + n.torneoId + (n.equipo || '') + i" class="list-row act-nov" :class="'act-' + n.tipo" @click="n.equipo ? abrirEquipo(n.torneoId, n.equipo) : abrirTorneoPagina(n.torneoId)">
+              <span class="act-ico"><i class="fa-solid" :class="n.icono" aria-hidden="true"></i></span>
+              <span class="grow">{{ n.texto }}</span>
+              <i class="fa-solid fa-chevron-right faint"></i>
+            </button>
+          </div>
+        </template>
+
+        <template v-if="actividad.destacados.goleada || actividad.destacados.masGoles || actividad.destacados.empate">
+          <h2 class="sec">Partidos destacados<span class="faint sec-cuenta">de lo más reciente</span></h2>
+          <div class="salon-records">
+            <button v-for="[d, lbl, ico] in [[actividad.destacados.goleada, 'La goleada', 'fa-bolt'], [actividad.destacados.masGoles, 'Partido con más goles', 'fa-futbol'], [actividad.destacados.empate, 'Empate con más goles', 'fa-scale-balanced']].filter(x => x[0])" :key="lbl" class="card salon-record" @click="abrirResultadoDe(d)">
+              <i class="fa-solid" :class="ico"></i>
+              <span class="grow"><span class="lbl">{{ lbl }}</span><span class="truncate"><span class="team">{{ d.local }}</span> <b>{{ d.marcador[0] }}–{{ d.marcador[1] }}</b> <span class="team">{{ d.visitor }}</span></span><small class="faint">{{ d.torneo }} · {{ fechaLarga(d.timestamp) }}</small></span>
+            </button>
+          </div>
+        </template>
+
+        <template v-if="actividad.hatTricks.length">
+          <h2 class="sec">Hat-tricks recientes</h2>
+          <div class="card list">
+            <component :is="h.jugadorId ? 'button' : 'div'" v-for="h in actividad.hatTricks" :key="h.nombre + h.partido.timestamp" class="list-row fila-compacta" @click="abrirJugador(h.jugadorId)">
+              <i class="fa-solid fa-fire c-oro" aria-hidden="true"></i>
+              <span class="grow truncate"><b>{{ h.nombre }}</b> <span class="faint">({{ h.equipo }}) contra {{ h.rival }} · {{ fechaLarga(h.partido.timestamp) }}</span></span>
+              <b class="num fs-20">{{ h.goles }}</b>
+            </component>
+          </div>
+        </template>
+
+        <template v-if="actividad.recientes.length">
+          <h2 class="sec">Últimos resultados<span class="faint sec-cuenta">todas las canchas</span></h2>
+          <div class="card list">
+            <button v-for="p in actividad.recientes" :key="p.torneoId + p.clave" class="list-row" @click="abrirResultadoDe(p)">
+              <span class="piso" :class="'piso-' + p.cancha" aria-hidden="true"></span>
+              <div class="grow min-0">
+                <div class="truncate"><span class="team fs-16">{{ p.local }}</span> <b>{{ p.marcador[0] }}–{{ p.marcador[1] }}</b> <span class="team fs-16">{{ p.visitor }}</span></div>
+                <div class="faint truncate fs-12">{{ p.torneo }} · {{ fechaLarga(p.timestamp) }}<template v-if="p.mvp"> · MVP {{ p.mvp }}</template></div>
+              </div>
+              <i class="fa-solid fa-chevron-right faint"></i>
+            </button>
+          </div>
+        </template>
       </template>
     </section>
 
@@ -1125,6 +1215,7 @@
     <button :class="{ on: seccion === 'torneos' }" :aria-current="seccion === 'torneos' ? 'page' : null" @click="irA('torneos')"><svg class="ilu" aria-hidden="true"><use href="#ilu-trofeo"/></svg>Torneos</button>
     <button :class="{ on: seccion === 'jugadores' }" :aria-current="seccion === 'jugadores' ? 'page' : null" @click="irA('jugadores')"><svg class="ilu" aria-hidden="true"><use href="#ilu-jugadores"/></svg>Jugadores</button>
     <button :class="{ on: seccion === 'salon' }" :aria-current="seccion === 'salon' ? 'page' : null" @click="irA('salon')"><svg class="ilu" aria-hidden="true"><use href="#ilu-medalla"/></svg>Salón</button>
+    <button :class="{ on: seccion === 'actividad' }" :aria-current="seccion === 'actividad' ? 'page' : null" @click="irA('actividad')"><i class="fa-solid fa-bolt" aria-hidden="true"></i>Actividad</button>
     <!-- Renta oculta por ahora: <button :class="{ on: seccion === 'renta' }" :aria-current="seccion === 'renta' ? 'page' : null" @click="irA('renta')"><i class="fa-solid fa-key"></i>Renta</button> -->
   </nav>
 
@@ -1478,6 +1569,62 @@
         </div>
       </div>
 
+      <!-- Página de un torneo (/torneo/{id}): tabla final, goleadores y campeón; también de temporadas pasadas -->
+      <div v-else-if="torneoAbierto" class="sheet" role="dialog" aria-modal="true" :aria-label="torneoAbierto.nombre" :style="{ '--tc': colorEquipo(torneoAbierto.campeon || torneoAbierto.nombre) }">
+        <div class="sheet-head">
+          <button class="share" v-rebote @click="compartirTorneoPagina(torneoAbierto)" aria-label="Compartir torneo"><i class="fa-solid fa-share-nodes"></i></button>
+          <button class="close" @click="cerrarDetalle" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button>
+          <div class="eq-head">
+            <span class="escudo grande claro tor-ico" :style="{ '--eq': colorEquipo(torneoAbierto.campeon || torneoAbierto.nombre) }"><i class="fa-solid fa-trophy" aria-hidden="true"></i></span>
+            <div class="min-0">
+              <div class="team sheet-titulo">{{ torneoAbierto.nombre }}</div>
+              <div class="sheet-sub"><template v-if="canchaDeTorneoAbierto">{{ canchaDeTorneoAbierto.nombre }}</template><template v-if="torneoAbierto.fecha"> · Temporada {{ new Date(torneoAbierto.fecha).getFullYear() }}</template><template v-if="torneoAbierto.status === 'inactivo'"> · finalizado</template></div>
+            </div>
+          </div>
+          <div class="eq-cifras">
+            <div><b>{{ torneoAbierto.tabla.length }}</b><span>Equipos</span></div>
+            <div><b>{{ torneoAbierto.jugados }}</b><span>Partidos</span></div>
+            <div><b>{{ torneoAbierto.goles }}</b><span>Goles</span></div>
+            <div><b>{{ torneoAbierto.promedio }}</b><span>Por partido</span></div>
+          </div>
+        </div>
+        <div class="sheet-body">
+          <button v-if="torneoAbierto.campeon" class="card salon-record tor-campeon" @click="abrirEquipo(torneoAbierto.torneoId, torneoAbierto.campeon)">
+            <i class="fa-solid fa-trophy"></i>
+            <span class="grow"><span class="lbl">Campeón</span><span class="team truncate">{{ torneoAbierto.campeon }}</span><small v-if="torneoAbierto.subcampeon" class="faint">Final contra {{ torneoAbierto.subcampeon }}</small></span>
+            <i class="fa-solid fa-chevron-right faint"></i>
+          </button>
+          <div class="eq-acciones">
+            <button v-if="torneoAbierto.campeon" v-rebote class="share-btn" :disabled="generandoImagen" @click="tarjetaDeCampeon(torneoAbierto)"><i class="fa-solid fa-image"></i> Imagen del campeón</button>
+            <button v-if="torneos[torneoAbierto.torneoId]" class="share-btn" @click="irATorneo(torneoAbierto.torneoId)"><i class="fa-solid fa-table-list"></i> Ver en Torneos</button>
+          </div>
+
+          <h2 class="sec">{{ torneoAbierto.status === 'inactivo' ? 'Tabla final' : 'Tabla de posiciones' }}</h2>
+          <div v-if="!torneoAbierto.tabla.length" class="note">Este torneo no tiene equipos registrados.</div>
+          <div v-else class="card list">
+            <button v-for="(e, i) in torneoAbierto.tabla" :key="e.nombre" class="list-row fila-compacta" @click="abrirEquipo(torneoAbierto.torneoId, e.nombre)">
+              <span class="rank" :class="'r' + (i + 1)">{{ i + 1 }}</span>
+              <span class="escudo chico" :style="{ '--eq': colorEquipo(e.nombre) }">{{ iniciales(e.nombre) }}</span>
+              <span class="grow truncate"><span class="team fs-17">{{ e.nombre }}</span><small class="faint salon-sub">{{ e.pj }} PJ · DG {{ e.dg > 0 ? '+' + e.dg : e.dg }}</small></span>
+              <b class="num fs-20">{{ e.pts }}</b>
+            </button>
+          </div>
+          <button v-if="torneoAbierto.tabla.length" v-rebote class="share-btn img-btn" :disabled="generandoImagen" @click="tarjetaDeTabla(torneoAbierto.torneoId, torneoAbierto.nombre, torneoAbierto.tabla)"><i class="fa-solid fa-image"></i> Imagen de la tabla</button>
+
+          <template v-if="torneoAbierto.goleadores.length">
+            <h2 class="sec">Goleadores</h2>
+            <div class="card list">
+              <component :is="g.jugadorId ? 'button' : 'div'" v-for="(g, i) in torneoAbierto.goleadores" :key="g.key" class="list-row fila-compacta" @click="abrirJugador(g.jugadorId)">
+                <span class="rank" :class="'r' + (i + 1)">{{ i + 1 }}</span>
+                <span class="grow truncate"><span class="fw-600">{{ g.nombre }}</span><small class="faint salon-sub">{{ g.equipo }}</small></span>
+                <b class="num fs-20">{{ g.goles }}</b>
+              </component>
+            </div>
+            <button v-rebote class="share-btn img-btn" :disabled="generandoImagen" @click="tarjetaDeGoleadores(torneoAbierto.torneoId, torneoAbierto.nombre, torneoAbierto.goleadores)"><i class="fa-solid fa-image"></i> Imagen de los goleadores</button>
+          </template>
+        </div>
+      </div>
+
       <!-- Página de un equipo (/equipo/{torneo}/{nombre}) -->
       <div v-else-if="equipoAbierto" class="sheet" role="dialog" aria-modal="true" :aria-label="equipoAbierto.equipo" :style="{ '--tc': colorEquipo(equipoAbierto.equipo) }">
         <div class="sheet-head">
@@ -1502,6 +1649,7 @@
           <button :class="{ on: pestanaEquipo === 'resumen' }" @click="pestanaEquipo = 'resumen'">Resumen</button>
           <button :class="{ on: pestanaEquipo === 'plantilla' }" @click="pestanaEquipo = 'plantilla'">Plantilla</button>
           <button :class="{ on: pestanaEquipo === 'partidos' }" @click="pestanaEquipo = 'partidos'">Partidos<span v-if="equipoAbierto.partidos.length" class="faint"> · {{ equipoAbierto.partidos.length }}</span></button>
+          <button v-if="rivalesDeEquipo.length" :class="{ on: pestanaEquipo === 'comparar' }" @click="pestanaEquipo = 'comparar'">Comparar</button>
         </div>
         <div class="sheet-body">
           <template v-if="pestanaEquipo === 'resumen'">
@@ -1590,6 +1738,44 @@
               </div>
               <i class="fa-solid fa-chevron-right faint"></i>
             </button>
+          </div>
+
+          <!-- Comparar con otro equipo del mismo torneo (0 lecturas: historia-web.js → compararEquipos) -->
+          <div v-if="pestanaEquipo === 'comparar'">
+            <p class="faint">Elige otro equipo de {{ equipoAbierto.torneo }}:</p>
+            <div class="chips-scroll" role="group" aria-label="Equipo para comparar">
+              <button v-for="n in rivalesDeEquipo" :key="n" class="t-chip" :class="{ on: rivalEquipo && normalizar(rivalEquipo) === normalizar(n) }" :aria-pressed="!!rivalEquipo && normalizar(rivalEquipo) === normalizar(n)" :style="{ '--tc': colorEquipo(n) }" @click="rivalEquipo = n">
+                <span class="dot"></span>{{ n }}
+              </button>
+            </div>
+            <template v-if="comparacionEquipos">
+              <div class="card cmp-eq">
+                <div class="cmp-eq-head">
+                  <span class="cmp-eq-lado"><span class="escudo" :style="{ '--eq': colorEquipo(comparacionEquipos.a.equipo) }">{{ iniciales(comparacionEquipos.a.equipo) }}</span><b class="team truncate">{{ comparacionEquipos.a.equipo }}</b></span>
+                  <span class="faint">vs</span>
+                  <button class="cmp-eq-lado" @click="abrirEquipo(comparacionEquipos.b.torneoId, comparacionEquipos.b.equipo)"><b class="team truncate">{{ comparacionEquipos.b.equipo }}</b><span class="escudo" :style="{ '--eq': colorEquipo(comparacionEquipos.b.equipo) }">{{ iniciales(comparacionEquipos.b.equipo) }}</span></button>
+                </div>
+                <div v-for="f in comparacionEquipos.filas" :key="f.etiqueta" class="cmp-eq-fila">
+                  <b :class="{ gana: f.gana === 'a' }">{{ f.a }}</b>
+                  <span class="faint">{{ f.etiqueta }}</span>
+                  <b :class="{ gana: f.gana === 'b' }">{{ f.b }}</b>
+                </div>
+              </div>
+              <h2 class="sec">Frente a frente</h2>
+              <div v-if="!comparacionEquipos.partidos.length" class="note">Todavía no se enfrentan en este torneo.</div>
+              <template v-else>
+                <p class="cmp-eq-cara"><b>{{ comparacionEquipos.a.equipo }}</b> ganó {{ comparacionEquipos.caraACara.ganaA }} · {{ comparacionEquipos.caraACara.empates }} {{ comparacionEquipos.caraACara.empates === 1 ? 'empate' : 'empates' }} · <b>{{ comparacionEquipos.b.equipo }}</b> ganó {{ comparacionEquipos.caraACara.ganaB }} · goles {{ comparacionEquipos.caraACara.golesA }}–{{ comparacionEquipos.caraACara.golesB }}</p>
+                <div class="card list">
+                  <button v-for="p in comparacionEquipos.partidos" :key="p.clave" class="list-row" @click="abrirResultadoDe(p)">
+                    <div class="grow min-0">
+                      <div class="truncate"><span class="team fs-16">{{ p.local }}</span> <b>{{ p.marcador[0] }}–{{ p.marcador[1] }}</b> <span class="team fs-16">{{ p.visitor }}</span></div>
+                      <div class="faint truncate fs-12">{{ fechaLarga(p.timestamp) }}</div>
+                    </div>
+                    <i class="fa-solid fa-chevron-right faint"></i>
+                  </button>
+                </div>
+              </template>
+            </template>
           </div>
         </div>
       </div>
@@ -1832,6 +2018,29 @@
               <div v-if="puntajeQ.mejor"><b>{{ puntajeQ.mejor.aciertos }}/{{ puntajeQ.mejor.calificados }}</b><span>mejor semana</span></div>
             </div>
           </section>
+
+          <!-- Por temporada e insignias: con lo guardado en este teléfono (0 lecturas) -->
+          <section v-if="temporadasQ.length && puntajeQ && puntajeQ.semanas > 1" class="qn-temporadas" aria-labelledby="qn-temp-titulo">
+            <h3 id="qn-temp-titulo" class="sec-titulo"><span>Por temporada</span></h3>
+            <div class="card list">
+              <div v-for="t in temporadasQ" :key="t.anio" class="list-row fila-compacta">
+                <span class="grow fw-700">Temporada {{ t.anio }}</span>
+                <span class="faint fs-12">{{ t.aciertos }} de {{ t.calificados }} · {{ t.semanas }} {{ t.semanas === 1 ? 'semana' : 'semanas' }}</span>
+                <b class="num fs-20">{{ t.porcentaje }}%</b>
+              </div>
+            </div>
+          </section>
+          <section v-if="insigniasQ.length" class="qn-insignias" aria-labelledby="qn-ins-titulo">
+            <h3 id="qn-ins-titulo" class="sec-titulo"><span>Insignias</span></h3>
+            <div class="qi-grid">
+              <div v-for="i in insigniasQ" :key="i.id" class="qi" :class="{ logrado: i.logrado }">
+                <i class="fa-solid" :class="i.logrado ? i.icono : 'fa-lock'" aria-hidden="true"></i>
+                <b>{{ i.titulo }}</b>
+                <small>{{ i.logrado ? 'Lograda' : i.texto }}</small>
+              </div>
+            </div>
+          </section>
+          <button v-if="quiniela.calificados || puntajeQ" v-rebote class="share-btn img-btn" :disabled="generandoImagen" @click="tarjetaDeQuiniela()"><i class="fa-solid" :class="generandoImagen ? 'fa-spinner fa-spin' : 'fa-image'"></i> Compartir imagen de mi quiniela</button>
 
           <section v-if="historialQ.length" class="qn-historial" aria-labelledby="qn-hist-titulo">
             <h3 id="qn-hist-titulo" class="sec-titulo"><span>Mis semanas anteriores</span></h3>

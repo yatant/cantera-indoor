@@ -121,6 +121,10 @@
         "destination": "/index.html"
       },
       {
+        "source": "/torneo/**",
+        "destination": "/index.html"
+      },
+      {
         "source": "/cancha/**",
         "destination": "/index.html"
       },
@@ -150,6 +154,10 @@
       },
       {
         "source": "/salon",
+        "destination": "/index.html"
+      },
+      {
+        "source": "/actividad",
         "destination": "/index.html"
       },
       {

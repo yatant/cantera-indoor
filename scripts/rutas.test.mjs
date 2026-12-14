@@ -13,6 +13,7 @@ test('rutas limpias de cada vista', () => {
     assert.equal(rutaDe({ seccion: 'torneos', cancha: 'f7', torneo: 'ZibgjSJrVe9ZqkpqW0o0' }), '/torneos/f7/ZibgjSJrVe9ZqkpqW0o0');
     assert.equal(rutaDe({ seccion: 'jugadores', cancha: 'f7' }), '/jugadores');
     assert.equal(rutaDe({ seccion: 'salon' }), '/salon');
+    assert.equal(rutaDe({ seccion: 'actividad' }), '/actividad');
     assert.equal(rutaDe({ seccion: 'renta' }), '/renta');
     assert.equal(rutaDe({ cancha: 'mini6', detalle: { tipo: 'partido', key: 'Lunes-20:00' } }), '/partido/mini6/Lunes-20%3A00');
     assert.equal(rutaDe({ cancha: 'mini6', semana: '2026-12-06', detalle: { tipo: 'partido', key: 'Lunes-1' } }), '/partido/mini6/Lunes-1/semana/2026-12-06');
@@ -43,6 +44,7 @@ test('cada ruta se lee igual que se armó', () => {
     assert.deepEqual(leerRuta('/'), { seccion: null, cancha: null, torneo: null, semana: null, detalle: null });
     assert.equal(leerRuta('/jugadores').seccion, 'jugadores');
     assert.equal(leerRuta('/salon').seccion, 'salon');
+    assert.equal(leerRuta('/actividad').seccion, 'actividad');
     assert.equal(leerRuta('/algo/raro').seccion, null);
 });
 

@@ -4,12 +4,12 @@
 //   /partido/{c}/{partido}[/semana/{domingo}]
 //   /vivo/{c}  ·  /quiniela/{c}
 //   /torneos/{c}[/{torneo}[/resultado/{clave}]]
-//   /jugadores  ·  /salon  ·  /renta
-//   /jugador/{id}  ·  /jugador/{a}/vs/{b}  ·  /equipo/{torneo}/{equipo}   (comparar.js y equipo.js)
+//   /jugadores  ·  /salon  ·  /actividad  ·  /renta
+//   /jugador/{id}  ·  /jugador/{a}/vs/{b}  ·  /equipo/{torneo}/{equipo}  ·  /torneo/{id}   (comparar.js, equipo.js y historia-web.js)
 // Los enlaces de antes (?s=torneos&c=f7&t=…, ?p=…, ?vivo…) se siguen leyendo para no romper lo compartido.
 // Solo existe en la web pública: no tiene espejo en la app. Pruebas: scripts/rutas.test.mjs.
 
-export const SECCIONES_RUTA = ['partidos', 'torneos', 'jugadores', 'salon', 'renta'];
+export const SECCIONES_RUTA = ['partidos', 'torneos', 'jugadores', 'salon', 'actividad', 'renta'];
 const CANCHA_INICIAL = 'rapido';
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -19,7 +19,7 @@ const d = (t) => { try { return decodeURIComponent(t); } catch { return t; } };
 /**
  * Ruta de lo que se ve.
  * @param {object} v
- * @param {string} [v.seccion]  'partidos' | 'torneos' | 'jugadores' | 'salon' | 'renta'
+ * @param {string} [v.seccion]  'partidos' | 'torneos' | 'jugadores' | 'salon' | 'actividad' | 'renta'
  * @param {string} [v.cancha]   id de la cancha (rapido, mini6, f7)
  * @param {string|null} [v.torneo]  torneo elegido en Torneos
  * @param {string|null} [v.semana]  domingo de la semana vista (YYYY-MM-DD) si no es la actual
@@ -33,7 +33,7 @@ export function rutaDe({ seccion = 'partidos', cancha = CANCHA_INICIAL, torneo =
     if (detalle?.tipo === 'vivo') return `/vivo/${c}`;
     if (detalle?.tipo === 'quiniela') return `/quiniela/${c}`;
     if (seccion === 'torneos') return `/torneos/${c}${torneo ? '/' + e(torneo) : ''}`;
-    if (seccion === 'jugadores' || seccion === 'salon' || seccion === 'renta') return `/${seccion}`;
+    if (['jugadores', 'salon', 'actividad', 'renta'].includes(seccion)) return `/${seccion}`;
     if (sem) return `/cancha/${c}${sem}`;
     return cancha && cancha !== CANCHA_INICIAL ? `/cancha/${c}` : '/';
 }
@@ -57,7 +57,7 @@ export function leerRuta(pathname, search = '') {
     else if (raiz === 'torneos') {
         r.seccion = 'torneos'; r.cancha = a || null; r.torneo = b || null;
         if (b && c === 'resultado' && x) r.detalle = { tipo: 'resultado', torneoId: b, clave: x };
-    } else if (['jugadores', 'salon', 'renta'].includes(raiz) && !a) r.seccion = raiz;
+    } else if (['jugadores', 'salon', 'actividad', 'renta'].includes(raiz) && !a) r.seccion = raiz;
     if (r.seccion || p.length) return r;
     return leerConsulta(search, r);
 }
