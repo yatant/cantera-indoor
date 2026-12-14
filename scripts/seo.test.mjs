@@ -18,14 +18,14 @@ test('portada: título con la marca y canónica en la raíz', () => {
 });
 
 test('torneos: con y sin torneo elegido', () => {
-    assert.equal(metaDeVista({ seccion: 'torneos' }).canonica, `${SITIO}/?s=torneos`);
+    assert.equal(metaDeVista({ seccion: 'torneos' }).canonica, `${SITIO}/torneos`);
     const m = metaDeVista({ seccion: 'torneos', torneo: { nombre: 'Liga Libre' } });
     assert.match(m.titulo, /^Liga Libre · Torneos/);
     assert.match(m.descripcion, /Liga Libre/);
 });
 
 test('jugadores y ficha de jugador', () => {
-    assert.equal(metaDeVista({ seccion: 'jugadores' }).canonica, `${SITIO}/?s=jugadores`);
+    assert.equal(metaDeVista({ seccion: 'jugadores' }).canonica, `${SITIO}/jugadores`);
     const m = metaDeVista({ seccion: 'jugadores', jugador: { id: 'luis ramírez', nombre: 'Luis Ramírez', partidos: 1, goles: 12 } });
     assert.equal(m.canonica, `${SITIO}/jugador/luis%20ram%C3%ADrez`);
     assert.match(m.titulo, /^Luis Ramírez · Jugadores/);
@@ -33,9 +33,33 @@ test('jugadores y ficha de jugador', () => {
     assert.doesNotMatch(metaDeVista({ jugador: { id: 'x', nombre: 'X' } }).descripcion, /: /, 'sin estadísticas no pone lista');
 });
 
+test('página de equipo, comparación y salón de la fama', () => {
+    const e = metaDeVista({ seccion: 'torneos', equipo: { torneoId: 'liga1', equipo: 'Águilas FC', torneo: 'Liga Libre', posicion: 2, total: 8 } });
+    assert.equal(e.canonica, `${SITIO}/equipo/liga1/%C3%81guilas%20FC`);
+    assert.match(e.titulo, /^Águilas FC · Liga Libre/);
+    assert.match(e.descripcion, /2º de 8 en la tabla/);
+    const c = metaDeVista({ seccion: 'jugadores', jugador: { id: 'a' }, comparacion: { a: { id: 'a', nombre: 'Ana' }, b: { id: 'b c', nombre: 'Beto' } } });
+    assert.equal(c.canonica, `${SITIO}/jugador/a/vs/b%20c`);
+    assert.match(c.titulo, /^Ana vs Beto/);
+    const s = metaDeVista({ seccion: 'salon' });
+    assert.equal(s.canonica, `${SITIO}/salon`);
+    for (const m of [e, c, s]) assert.ok(m.descripcion.length > 70 && m.descripcion.length <= 160, m.descripcion);
+});
+
+test('actividad y página de un torneo', () => {
+    const a = metaDeVista({ seccion: 'actividad' });
+    assert.equal(a.canonica, `${SITIO}/actividad`);
+    assert.match(a.titulo, /^Actividad/);
+    const t = metaDeVista({ seccion: 'salon', torneoPagina: { torneoId: 'copa 1', nombre: 'Copa Otoño', campeon: 'Tigres' } });
+    assert.equal(t.canonica, `${SITIO}/torneo/copa%201`);
+    assert.match(t.titulo, /^Copa Otoño · Torneos/);
+    assert.match(t.descripcion, /^Tigres, campeón de Copa Otoño/);
+    for (const m of [a, t]) assert.ok(m.descripcion.length > 70 && m.descripcion.length <= 160, m.descripcion);
+});
+
 test('renta tu cancha', () => {
     const m = metaDeVista({ seccion: 'renta' });
-    assert.equal(m.canonica, `${SITIO}/?s=renta`);
+    assert.equal(m.canonica, `${SITIO}/renta`);
     assert.match(m.titulo, /^Renta tu cancha/);
     assert.ok(m.descripcion.length > 70 && m.descripcion.length <= 160);
 });

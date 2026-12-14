@@ -1,7 +1,7 @@
 // Partidos: guardar el resultado (Firestore) y el marcador en vivo de la TV (Realtime Database, en_vivo/{cancha}).
 // Igual que guardarResultado (CanteraRepository.kt) y EnVivoRepository.kt de la app.
 import { db, rtdb } from '../comun/firebase.js';
-import { torneosRef, jornadaRef, sumarStats, runTransaction, doc, arrayUnion, FieldPath } from '../comun/liga.js';
+import { torneosRef, jornadaRef, sumarStats, lideresTrasSumar, runTransaction, doc, arrayUnion, FieldPath } from '../comun/liga.js';
 import { canchaDe, enVivoId } from '../../public-index/canchas.js';
 import { estimarTamano } from '../torneos/dominio.js';
 import { ref, get, set, runTransaction as rtdbTransaction } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-database.js';
@@ -15,7 +15,7 @@ export class PartidoYaFinalizado extends Error { constructor() { super('Este par
  */
 export async function guardarResultado({ key, torneoId }, canchaId, semana, game, stats, actualizarEquipos) {
     const tRef = doc(torneosRef, torneoId), jRef = jornadaRef(semana, canchaId);
-    return runTransaction(db, async (tx) => {
+    const r = await runTransaction(db, async (tx) => {
         const js = await tx.get(jRef), ts = await tx.get(tRef);
         if (js.get(new FieldPath('partidos', key, 'status')) === 'finalizado') throw new PartidoYaFinalizado();
         if (!js.exists()) throw new Error(`No existe la jornada ${semana}`);
@@ -27,6 +27,9 @@ export async function guardarResultado({ key, torneoId }, canchaId, semana, game
         const d = ts.data();
         return estimarTamano({ ...d, games: [...(d.games || []), game], equipos }, torneoId);
     });
+    // Líderes de la web pública (resumen/lideres): fuera de la transacción, sin detener el guardado
+    await lideresTrasSumar(stats);
+    return r;
 }
 
 const liveRef = (canchaId) => ref(rtdb, `en_vivo/${enVivoId(canchaId)}`);

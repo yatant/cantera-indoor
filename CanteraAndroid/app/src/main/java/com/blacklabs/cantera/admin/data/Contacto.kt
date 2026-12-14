@@ -47,6 +47,7 @@ class ContactoRepository(private val db: FirebaseFirestore = FirebaseFirestore.g
 
     fun whatsapp(): Flow<String> = callbackFlow {
         val r = ref.addSnapshotListener { s, e ->
+            MedidorLecturas.contar("cuenta", s)
             if (e != null) { close(e); return@addSnapshotListener }
             trySend(Contacto.whatsappDe(s?.data))
         }

@@ -88,7 +88,7 @@ class GastosViewModel(
 
     fun limpiarError() = _state.update { it.copy(op = it.op.copy(error = null)) }
 
-    private fun fallo(msg: String) = _state.update { it.copy(op = Operacion(error = msg)) }
+    private fun fallo(msg: String, campo: String? = null) = _state.update { it.copy(op = Operacion(error = msg, campo = campo)) }
 
     private fun ejecutar(exito: String, onDone: () -> Unit, bloque: suspend () -> Unit) {
         if (_state.value.op.guardando) return
@@ -107,17 +107,17 @@ class GastosViewModel(
     fun registrar(f: FormGasto, onDone: () -> Unit) {
         val monto = f.montoCent
         when {
-            monto == null || monto <= 0 -> return fallo("Escribe el monto.")
-            f.dia.isAfter(LocalDate.now()) -> return fallo("La fecha no puede ser futura.")
+            monto == null || monto <= 0 -> return fallo("Escribe el monto.", "monto")
+            f.dia.isAfter(LocalDate.now()) -> return fallo("Elige una fecha que no sea futura.")
             f.categoria == CategoriaGasto.Sueldos && f.persona == null -> return fallo("Elige a quién se le paga el sueldo.")
-            f.categoria != CategoriaGasto.Sueldos && f.descripcion.isBlank() -> return fallo("Escribe en qué se gastó.")
+            f.categoria != CategoriaGasto.Sueldos && f.descripcion.isBlank() -> return fallo("Escribe en qué se gastó.", "descripcion")
             f.pago == PagoGasto.Caja && f.turno == null -> return fallo("Elige de qué caja (turno abierto) salió el dinero.")
         }
         val rfc = f.rfc.trim().uppercase()
         val folioFiscal = f.folioFiscal.trim().uppercase()
         when {
-            !ComprasCalc.rfcValido(rfc) -> return fallo("El RFC no tiene el formato correcto (12 o 13 caracteres).")
-            !ComprasCalc.folioFiscalValido(folioFiscal) -> return fallo("El folio fiscal debe tener 36 caracteres con guiones (está en la factura).")
+            !ComprasCalc.rfcValido(rfc) -> return fallo("El RFC no tiene el formato correcto (12 o 13 caracteres).", "rfc")
+            !ComprasCalc.folioFiscalValido(folioFiscal) -> return fallo("El folio fiscal debe tener 36 caracteres con guiones (está en la factura).", "folioFiscal")
         }
         val sueldo = f.categoria == CategoriaGasto.Sueldos
         val gasto = GastoNuevo(

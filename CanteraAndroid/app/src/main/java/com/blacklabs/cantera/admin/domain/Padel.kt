@@ -143,6 +143,13 @@ object Padel {
         return null
     }
 
+    /** Campo al que va el error de [errorApartado]: "nombre", "telefono" o null. Espejo: campoApartadoPadel. */
+    fun campoApartado(nombre: String, telefono: String): String? = when {
+        nombre.isBlank() -> "nombre"
+        limpiarTelefono(telefono).length !in 10..13 -> "telefono"
+        else -> null
+    }
+
     /** Apartados del documento del mes, ordenados por fecha, hora y cancha. */
     fun apartados(datos: Map<String, Any?>?): List<ApartadoPadel> =
         (datos?.get("apartados") as? Map<*, *>).orEmpty().mapNotNull { (k, v) ->

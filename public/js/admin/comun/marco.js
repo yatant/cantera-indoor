@@ -11,6 +11,7 @@ import { agrupar } from './grupos.js';
 import { conexion, TEXTO_SIN_CONEXION } from './conexion.js';
 import { registrarVisuales, siguienteTema, nombreTema, iconoTema, colorSeccion } from './visual.js';
 import { registrarIlustraciones } from './ilustraciones.js';
+import { instalarAccesibilidad } from './accesibilidad.js';
 import { instalarAtajos, instalarEnterSiguiente, guardarScroll, scrollGuardado, restaurarScroll, vibrar } from './gestos.js';
 
 const { createApp, reactive, computed, watch, ref, nextTick, onMounted, onBeforeUnmount } = Vue;
@@ -67,7 +68,15 @@ export const SECCIONES = [
         ],
     },
     { id: 'escuela', nombre: 'Escuela', icono: 'fa-school', roles: ['admin'], subs: [] },
-    { id: 'jugadores', nombre: 'Jugadores', icono: 'fa-users', roles: ['admin'], subs: [] },
+    {
+        id: 'jugadores', nombre: 'Jugadores', icono: 'fa-users', roles: ['admin'], subs: [
+            { id: 'index', nombre: 'Lista', icono: 'fa-list' },
+            // Resumen por año de nacimiento y rango de edad (sale de resumen/jugadores, sin lecturas extra)
+            { id: 'edades', nombre: 'Por edad', icono: 'fa-cake-candles' },
+            // Parejas de jugadores que pueden ser la misma persona
+            { id: 'duplicados', nombre: 'Posibles duplicados', icono: 'fa-clone' },
+        ],
+    },
     {
         id: 'cuenta', nombre: 'Cuenta', icono: 'fa-circle-user', roles: ['admin', 'arbitro', 'cajero'], subs: [
             { id: 'index', nombre: 'Mi cuenta', icono: 'fa-circle-user', roles: ['admin', 'arbitro', 'cajero'] },
@@ -82,7 +91,7 @@ export const SECCIONES = [
 /** Páginas que ya existen en la web. Las demás no salen en la navegación. */
 const LISTAS = new Set([
     'torneos', 'jornada', 'partidos/index', 'partidos/marcador', 'cobros/equipos', 'cobros/rentas', 'cobros/padel', 'cobros/ocupacion', 'cobros/historial',
-    'escuela', 'jugadores', 'cuenta/index', 'cuenta/usuarios', 'cuenta/bitacora', 'cuenta/patrocinadores',
+    'escuela', 'jugadores/index', 'jugadores/edades', 'jugadores/duplicados', 'cuenta/index', 'cuenta/usuarios', 'cuenta/bitacora', 'cuenta/patrocinadores',
     'tienda/caja', 'tienda/tablero', 'tienda/estadisticas', 'tienda/ventas', 'tienda/cortes', 'tienda/gastos', 'tienda/resultados', 'tienda/catalogo', 'tienda/inventario', 'tienda/compras', 'tienda/proveedores', 'tienda/puntos',
 ]);
 
@@ -120,6 +129,8 @@ const PLANTILLA = /* html */ `
 
   <div v-else-if="ses.estado === 'login'" class="wrap">
     <div class="card login">
+      <!-- Tema a la vista (espejo de BotonTema en LoginScreen.kt) -->
+      <button type="button" class="icon-btn boton-tema en-tarjeta" @click="cambiarTema" :title="nombreTema(tema.v) + '. Cambiar tema'" :aria-label="nombreTema(tema.v) + '. Cambiar tema'"><i class="fa-solid" :class="iconoTema(tema.v)"></i></button>
       <ilustracion nombre="cancha"></ilustracion>
       <img src="/icons/logo.svg" alt="" width="56" height="56" class="login-logo">
       <h1>Panel Cantera</h1>
@@ -136,6 +147,7 @@ const PLANTILLA = /* html */ `
 
   <div v-else-if="ses.estado === 'sinAcceso'" class="wrap">
     <div class="card login" style="text-align:center">
+      <button type="button" class="icon-btn boton-tema en-tarjeta" @click="cambiarTema" :title="nombreTema(tema.v) + '. Cambiar tema'" :aria-label="nombreTema(tema.v) + '. Cambiar tema'"><i class="fa-solid" :class="iconoTema(tema.v)"></i></button>
       <ilustracion nombre="candado"></ilustracion>
       <h1>Sin acceso</h1>
       <p class="faint">{{ ses.usuario?.email }}</p>
@@ -149,6 +161,7 @@ const PLANTILLA = /* html */ `
   </div>
 
   <template v-else>
+    <a class="saltar-contenido" href="#contenido">Saltar al contenido</a>
     <header class="topbar">
       <div class="wrap">
         <a class="brand" href="/admin/"><img src="/icons/logo.svg" alt=""><span class="brand-name">Cantera <span>Panel</span></span></a>
@@ -170,6 +183,8 @@ const PLANTILLA = /* html */ `
             <button type="button" tabindex="-1"><i class="fa-solid fa-bars"></i><span>Más</span><i class="fa-solid fa-chevron-down flecha"></i></button>
           </nav>
         </div>
+        <!-- Tema a la vista: automático → oscuro → claro (espejo de BotonTema en Common.kt) -->
+        <button type="button" class="icon-btn boton-tema" @click="cambiarTema" :title="nombreTema(tema.v) + '. Cambiar tema'" :aria-label="nombreTema(tema.v) + '. Cambiar tema'"><i class="fa-solid" :class="iconoTema(tema.v)"></i></button>
         <a class="icon-btn" :href="urlPresentacion" target="_blank" rel="noopener" title="Presentación de la app" aria-label="Presentación de la app"><i class="fa-solid fa-person-chalkboard"></i></a>
         <!-- Menú de cuenta: avatar, nombre, correo, rol, tema y salir (espejo de AccountMenu en Common.kt) -->
         <div class="menu-cuenta theme" ref="menuCuentaEl">
@@ -206,7 +221,7 @@ const PLANTILLA = /* html */ `
     </header>
 
     <div v-if="!conexion.enLinea" class="sin-conexion" role="status"><i class="fa-solid fa-wifi"></i> {{ TEXTO_SIN_CONEXION }}</div>
-    <main class="wrap"><slot></slot></main>
+    <main id="contenido" class="wrap" tabindex="-1"><slot></slot></main>
 
     <nav class="bottom-nav">
       <a v-for="x in enBarra" :key="x.id" :href="x.url" :class="{ on: x.id === secVista }" :style="{ '--ac': colorSeccion(x.id) }"><i class="fa-solid" :class="x.icono"></i>{{ etiqueta(x) }}</a>
@@ -419,6 +434,7 @@ addEventListener('popstate', () => navegar(location.href, { historial: false }))
 addEventListener('pagehide', () => guardarScroll(location.href));
 instalarAtajos();
 instalarEnterSiguiente();
+instalarAccesibilidad();
 
 /**
  * Monta la página. [setup](ctx) es como el setup de Vue y regresa lo que usa la plantilla de la página.

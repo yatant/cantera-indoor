@@ -1,3 +1,6 @@
+/* El panel conserva sus medidas de siempre; la web pública usa las de cantera.css. */
+body { --radius: 18px; --radius-sm: 12px; --shadow-lg: 0 12px 40px rgba(0, 0, 0, .18); }
+
 .wrap { max-width: 1180px; margin: 0 auto; padding: 0 16px; }
 main.wrap { padding-bottom: 110px; }
 
@@ -213,6 +216,15 @@ h2.sec { font-size: 13px; font-weight: 800; letter-spacing: .1em; text-transform
 .entrada-top { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 
 /* Jugadores */
+/* Contador de jugadores registrados y espacio del resumen de la web */
+.contador-jugadores { display: flex; align-items: center; gap: 14px; padding: 14px 16px; margin-bottom: 14px; }
+.contador-jugadores > i { font-size: 22px; color: var(--primary); width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--primary-soft); flex: none; }
+.contador-jugadores .grow { display: grid; gap: 4px; min-width: 0; flex: 1; }
+.contador-num { font-family: var(--display); font-size: 34px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+.contador-barra { display: block; height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; max-width: 320px; }
+.contador-barra i { display: block; height: 100%; border-radius: inherit; background: var(--win); transition: width .4s; }
+.contador-jugadores.lleno .contador-barra i { background: var(--live); }
+.contador-jugadores.lleno small { color: var(--live); font-weight: 700; }
 .lideres { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
 .lider { display: grid; gap: 6px; padding: 14px; text-align: left; color: var(--text); min-width: 0; }
 .lider-valor { font-family: var(--display); font-weight: 900; font-size: 34px; line-height: 1; }
@@ -1280,3 +1292,62 @@ button.enlace { background: none; border: 0; padding: 0; font: inherit; color: v
 .pasos-torneo .paso { display: inline-flex; align-items: center; gap: 5px; color: var(--text-3); }
 .pasos-torneo .paso.ok { color: var(--text); }
 .pasos-torneo .paso.ok i { color: var(--win); }
+
+/* Botón de tema a la vista (barra superior, inicio de sesión y «Sin acceso»; espejo de BotonTema en la app) */
+.boton-tema.en-tarjeta { position: absolute; top: 14px; right: 14px; z-index: 2; }
+.boton-tema i { transition: transform .35s var(--curva-rebote, ease); }
+.boton-tema:active i { transform: rotate(-30deg); }
+
+/* Jugadores · Por edad y Posibles duplicados */
+.barra-edad { height: 4px; margin-top: 6px; border-radius: 99px; background: var(--primary); opacity: .55; min-width: 4px; }
+.duplicados { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 10px; }
+.duplicado { display: grid; gap: 10px; padding: 14px; }
+.duplicado-cabeza { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
+.duplicado-par { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.duplicado-jugador { display: grid; gap: 4px; padding: 10px; border-radius: 12px; background: var(--surface-2); text-align: left; color: var(--text); min-width: 0; font-size: 13px; }
+.duplicado-jugador:hover { background: color-mix(in srgb, var(--primary) 10%, var(--surface-2)); }
+.fuerza { font-size: 12px; font-weight: 800; padding: 3px 9px; border-radius: 999px; }
+.fuerza.muy { background: color-mix(in srgb, var(--live) 16%, transparent); color: var(--live); }
+.fuerza.probable { background: var(--gold-soft); color: var(--gold); }
+.fuerza.revisar { background: var(--surface-2); color: var(--text-2); }
+@media (max-width: 520px) { .duplicado-par { grid-template-columns: 1fr; } }
+.duplicado-unir { margin-left: auto; }
+.unir-opciones { display: grid; gap: 8px; }
+.unir-opcion { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; row-gap: 2px; align-items: center; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); border: 2px solid transparent; cursor: pointer; font-size: 13px; min-width: 0; }
+.unir-opcion input { grid-row: span 2; accent-color: var(--primary); width: 18px; height: 18px; margin: 0; }
+.unir-opcion.on { border-color: var(--primary); }
+.aviso-peligro { margin: 12px 0 0; font-size: 12px; color: var(--live); display: flex; gap: 6px; align-items: center; }
+
+/* ======================================================================================
+   Accesibilidad y uso con una mano (UX_AUDITORIA.md). Espejo en la app: Diseno.kt (48 dp, BotonPeligro)
+   y Common.kt (EstadoError). La parte de teclado y lectores la pone comun/accesibilidad.js.
+   ====================================================================================== */
+/* Saltar al contenido: invisible hasta que llega el foco con Tab */
+.saltar-contenido { position: fixed; left: 12px; top: -60px; z-index: 90; background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-weight: 700; text-decoration: none; transition: top .15s var(--curva); }
+.saltar-contenido:focus { top: 12px; }
+main#contenido:focus { outline: none; }
+/* Error junto a su campo (en la app: isError + supportingText) */
+.error-campo { color: var(--live); font-size: 12.5px; font-weight: 600; display: flex; gap: 6px; align-items: center; }
+.error-campo::before { content: "\f06a"; font: var(--fa-font-solid); font-size: 12px; }
+.field input[aria-invalid="true"], .input[aria-invalid="true"] { border-color: var(--live); box-shadow: 0 0 0 3px color-mix(in srgb, var(--live) 18%, transparent); }
+/* Acción que quita o borra fuera de un diálogo: siempre en rojo con borde, no como un botón cualquiera */
+.btn.peligro-suave { color: var(--live); border-color: color-mix(in srgb, var(--live) 45%, var(--border)); }
+.btn.peligro-suave:hover { background: var(--live-soft); }
+/* Estado de error con «Reintentar» (EstadoError en la app) */
+.empty.estado-error > i { color: var(--live); }
+/* Pantallas táctiles: nada que se toque mide menos de ~40 px */
+@media (pointer: coarse) {
+  .btn { min-height: 44px; }
+  .btn.sm { height: auto; min-height: 40px; padding: 0 12px; }
+  .chips button, .seg button { min-height: 40px; }
+  .icon-btn { width: 44px; height: 44px; }
+}
+.icon-btn.peligro-icono { color: var(--live); }
+.icon-btn.peligro-icono:hover { background: var(--live-soft); }
+/* Texto solo para lectores de pantalla (lo que la vista dice con color o dibujo) */
+.solo-lector { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* Subnavegación de pestañas (Cuenta, Tienda, Cobros…): en teléfono se desliza a los lados en vez de recortar los nombres */
+.pestanas > a, .pestanas > button { flex-shrink: 0; white-space: nowrap; }
+.pestanas { scrollbar-width: none; scroll-snap-type: x proximity; }
+.pestanas > a, .pestanas > button { scroll-snap-align: start; }

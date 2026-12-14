@@ -1,5 +1,6 @@
 package com.blacklabs.cantera.admin.ui.cuenta
 
+import com.blacklabs.cantera.admin.ui.components.BotonPeligro
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -124,7 +125,7 @@ fun PinCortesiaSeccion(
                 Spacer(Modifier.width(8.dp))
                 Text(if (mio != null) "Cambiar PIN" else "Crear PIN")
             }
-            if (mio != null) OutlinedButton(onClick = { quitar = mio }) { Text("Quitar") }
+            if (mio != null) BotonPeligro("Quitar", onClick = { quitar = mio })
         }
         Text(
             if (mio != null) "Tienes PIN." else "Aún no tienes PIN: no puedes autorizar cortesías.",
@@ -140,7 +141,7 @@ fun PinCortesiaSeccion(
             otros.forEach { p ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(p.nombre, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { quitar = p }) { Text("Quitar") }
+                    BotonPeligro("Quitar", onClick = { quitar = p })
                 }
             }
         }

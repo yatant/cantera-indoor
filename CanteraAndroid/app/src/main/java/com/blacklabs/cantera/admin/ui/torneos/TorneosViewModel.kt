@@ -1,5 +1,6 @@
 package com.blacklabs.cantera.admin.ui.torneos
 
+import com.blacklabs.cantera.admin.domain.ResumenesTorneo
 import com.blacklabs.cantera.admin.domain.Interaccion
 import com.blacklabs.cantera.admin.data.Cancha
 import com.blacklabs.cantera.admin.data.Canchas
@@ -81,6 +82,8 @@ data class TorneosUiState(
     val inactivos: List<Torneo> = emptyList(),
     val mostrarInactivos: Boolean = false,
     val cargandoInactivos: Boolean = false,
+    /** Rehaciendo resumen/salon e historial_jugadores («Recalcular resúmenes»). */
+    val recalculando: Boolean = false,
     val draft: TorneoDraft? = null,
     val original: TorneoDraft? = null,
     val guardando: Boolean = false,
@@ -437,7 +440,7 @@ class TorneosViewModel(
                     exito
                 } else {
                     val cierre = EstadisticasTorneo.alCerrar(torneo, campeon)
-                    repo.cerrarLiguilla(torneo.id, config, cierre.stats)
+                    avisoSalon(repo.cerrarLiguilla(torneo.id, config, cierre.stats))
                     if (cierre.goleadores.isEmpty()) exito
                     else "$exito · Goleador: ${cierre.goleadores.joinToString(", ")} (${cierre.golesGoleador})"
                 }
@@ -452,6 +455,28 @@ class TorneosViewModel(
     }
 
     private var avanzando = false
+
+    /** Avisa si resumen/salon (Salón de la fama de la web) se acerca a 1 MiB o ya no cupo el torneo (como el panel). */
+    private fun avisoSalon(r: CanteraRepository.TamanoSalon) {
+        val kb = r.bytes / 1024
+        if (!r.cabe) _mensajes.tryEmit("El Salón de la fama ya está lleno ($kb KB): este torneo no se agregó. Usa «Recalcular resúmenes» para dejar los más recientes.")
+        else if (r.bytes > ResumenesTorneo.AVISO_SALON_BYTES) _mensajes.tryEmit("El Salón de la fama ocupa $kb KB de 1,024: se acerca al límite.")
+    }
+
+    /** Rehace los resúmenes de la web desde los torneos con campeón (1 lectura por torneo). Espejo de recalcularResumenes del panel. */
+    fun recalcularResumenes() {
+        if (_state.value.recalculando) return
+        _state.update { it.copy(recalculando = true) }
+        viewModelScope.launch {
+            runCatching { repo.recalcularResumenes() }
+                .onSuccess { r ->
+                    _mensajes.emit("Resúmenes listos: ${r.torneos} torneos y ${r.jugadores} jugadores (${r.bytes / 1024} KB)" +
+                        if (r.omitidos > 0) " · ${r.omitidos} torneos viejos no cupieron" else "")
+                }
+                .onFailure { _mensajes.emit("No se pudieron recalcular: ${it.message}") }
+            _state.update { it.copy(recalculando = false) }
+        }
+    }
 
     /** Archiva un torneo con campeón (ver CanteraRepository.archivarTorneo) y cierra el editor. */
     fun archivar(torneo: Torneo) {

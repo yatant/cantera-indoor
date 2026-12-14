@@ -246,6 +246,7 @@ private fun GastoDialog(state: GastosUiState, onRegistrar: (FormGasto) -> Unit, 
     val sueldo = categoria == CategoriaGasto.Sueldos
     val activos = state.personal.filter { it.activo }
 
+    val campo = state.op.campo
     AlertDialog(
         onDismissRequest = { if (!state.op.guardando) onDismiss() },
         title = { Text("Nuevo gasto") },
@@ -286,8 +287,9 @@ private fun GastoDialog(state: GastosUiState, onRegistrar: (FormGasto) -> Unit, 
                 OutlinedTextField(
                     value = monto, onValueChange = { monto = it },
                     label = { Text("Monto") }, singleLine = true,
-                    isError = monto.isNotBlank() && parseCentavos(monto).let { it == null || it <= 0 },
-                    supportingText = persona?.takeIf { sueldo && it.sueldoCent > 0 }?.let { p -> { Text("Sueldo ${p.periodicidad.label.lowercase()} de referencia: ${dinero(p.sueldoCent)}") } },
+                    isError = campo == "monto" || monto.isNotBlank() && parseCentavos(monto).let { it == null || it <= 0 },
+                    supportingText = if (campo == "monto") { { Text(state.op.error.orEmpty()) } }
+                        else persona?.takeIf { sueldo && it.sueldoCent > 0 }?.let { p -> { Text("Sueldo ${p.periodicidad.label.lowercase()} de referencia: ${dinero(p.sueldoCent)}") } },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -295,6 +297,7 @@ private fun GastoDialog(state: GastosUiState, onRegistrar: (FormGasto) -> Unit, 
                     value = descripcion, onValueChange = { descripcion = it.take(200) },
                     label = { Text(if (sueldo) "Nota (opcional)" else "Descripción") },
                     placeholder = { Text(if (sueldo) "" else "Ej. Recibo de luz de octubre") },
+                    isError = campo == "descripcion", supportingText = if (campo == "descripcion") { { Text(state.op.error.orEmpty()) } } else null,
                     singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
                 Text("Fecha", style = MaterialTheme.typography.labelMedium)
@@ -333,16 +336,18 @@ private fun GastoDialog(state: GastosUiState, onRegistrar: (FormGasto) -> Unit, 
                 OutlinedTextField(
                     value = rfc, onValueChange = { rfc = it.uppercase().take(13) },
                     label = { Text("RFC de quien factura") }, placeholder = { Text("Ej. CFE370814QI0") },
+                    isError = campo == "rfc", supportingText = if (campo == "rfc") { { Text(state.op.error.orEmpty()) } } else null,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
                     singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
                     value = folioFiscal, onValueChange = { folioFiscal = it.uppercase().take(36) },
                     label = { Text("Folio fiscal (UUID)") }, placeholder = { Text("36 caracteres con guiones") },
+                    isError = campo == "folioFiscal", supportingText = if (campo == "folioFiscal") { { Text(state.op.error.orEmpty()) } } else null,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
                     singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
-                state.op.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                if (campo == null) state.op.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
         confirmButton = {

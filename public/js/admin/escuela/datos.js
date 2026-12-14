@@ -4,8 +4,10 @@ import { db, bitacora, conId } from '../comun/firebase.js';
 import { normalizarNombre } from '../comun/liga.js';
 import { dinero } from '../tienda/resumen.js';
 import {
-    collection, doc, getDoc, getDocs, onSnapshot, query, where, documentId, setDoc, writeBatch, serverTimestamp, deleteField, FieldPath,
+    collection, doc, query, where, documentId, setDoc, writeBatch, serverTimestamp, deleteField, FieldPath,
 } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
+// Lecturas medidas por módulo (?medir → lecturasPanel() en la consola)
+import { onSnapshot, getDoc, getDocs } from '../comun/lecturas.js';
 
 const alumnosRef = collection(db, 'escuela_alumnos');
 const pagosRef = collection(db, 'escuela_pagos');

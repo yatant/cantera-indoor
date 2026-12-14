@@ -88,24 +88,63 @@ await caso('el árbitro no publica jornada nueva', () => assertFails(setDoc(doc(
 await caso('el árbitro suma estadísticas', () => assertSucceeds(updateDoc(doc(db('rafa'), 'jugadores/j1'), { goles: increment(2) })));
 await caso('el árbitro crea un jugador', () => assertSucceeds(setDoc(doc(db('rafa'), 'jugadores/j2'), { nombre: 'Nuevo' })));
 await caso('el árbitro no borra jugadores', () => assertFails(deleteDoc(doc(db('rafa'), 'jugadores/j1'))));
-await caso('sin sesión no se leen las fichas de jugadores', () => assertFails(getDoc(doc(db(null), 'jugadores/j1'))));
-await caso('un usuario sin perfil no lee las fichas', () => assertFails(getDoc(doc(db('zoe'), 'jugadores/j1'))));
+await caso('sin sesión se lee la ficha de un jugador', () => assertSucceeds(getDoc(doc(db(null), 'jugadores/j1'))));
+await caso('sin sesión se buscan hasta 5 jugadores', () =>
+  assertSucceeds(getDocs(query(collection(db(null), 'jugadores'), where('prefijos', 'array-contains', 'jos'), limit(5)))));
+await caso('sin sesión no se buscan más de 5', () =>
+  assertFails(getDocs(query(collection(db(null), 'jugadores'), where('prefijos', 'array-contains', 'jos'), limit(6)))));
+await caso('sin sesión no se baja la colección completa', () => assertFails(getDocs(collection(db(null), 'jugadores'))));
+await caso('el árbitro baja la colección completa', () => assertSucceeds(getDocs(collection(db('rafa'), 'jugadores'))));
+await caso('sin sesión no se editan fichas', () => assertFails(updateDoc(doc(db(null), 'jugadores/j1'), { goles: 9 })));
+await caso('sin sesión se leen los líderes', () => assertSucceeds(getDoc(doc(db(null), 'resumen/lideres'))));
+await caso('el árbitro guarda los líderes', () =>
+  assertSucceeds(setDoc(doc(db('rafa'), 'resumen/lideres'), { listas: { goles: ['j1'] }, jugadores: { j1: { nombre: 'J', goles: 1 } }, version: 1 })));
+await caso('los líderes no aceptan otros campos', () =>
+  assertFails(setDoc(doc(db('rafa'), 'resumen/lideres'), { listas: {}, jugadores: {}, otro: 1 })));
+await caso('sin sesión no se escriben los líderes', () => assertFails(setDoc(doc(db(null), 'resumen/lideres'), { listas: {}, jugadores: {} })));
+await caso('un usuario sin perfil no escribe los líderes', () => assertFails(setDoc(doc(db('zoe'), 'resumen/lideres'), { listas: {}, jugadores: {} })));
+await caso('el árbitro no borra los líderes', () => assertFails(deleteDoc(doc(db('rafa'), 'resumen/lideres'))));
 await caso('el árbitro lee las fichas', () => assertSucceeds(getDoc(doc(db('rafa'), 'jugadores/j1'))));
 await caso('el árbitro crea un jugador y su resumen juntos', async () => {
   const d = db('rafa'); const b = writeBatch(d);
   b.set(doc(d, 'jugadores/j3'), { nombre: 'Tres' });
-  b.set(doc(d, 'resumen/jugadores'), { jugadores: { j3: { nombre: 'Tres', goles: 0 } } }, { merge: true });
+  // «j3» empieza con j: vive en la parte 2 (public-index/partes-jugadores.js)
+  b.set(doc(d, 'resumen/jugadores_2'), { jugadores: { j3: { nombre: 'Tres', goles: 0 } } }, { merge: true });
   await assertSucceeds(b.commit());
 });
 await caso('el árbitro suma estadísticas en el resumen', () =>
-  assertSucceeds(setDoc(doc(db('rafa'), 'resumen/jugadores'), { jugadores: { j3: { goles: increment(1) } } }, { merge: true })));
-await caso('sin sesión se lee el resumen', () => assertSucceeds(getDoc(doc(db(null), 'resumen/jugadores'))));
+  assertSucceeds(setDoc(doc(db('rafa'), 'resumen/jugadores_2'), { jugadores: { j3: { goles: increment(1) } } }, { merge: true })));
+await caso('sin sesión se leen las partes del resumen', () => assertSucceeds(getDoc(doc(db(null), 'resumen/jugadores_0'))));
 await caso('sin sesión no se escribe el resumen', () =>
-  assertFails(setDoc(doc(db(null), 'resumen/jugadores'), { jugadores: {} })));
+  assertFails(setDoc(doc(db(null), 'resumen/jugadores_0'), { jugadores: {} })));
 await caso('el resumen no acepta otros campos', () =>
-  assertFails(setDoc(doc(db('rafa'), 'resumen/jugadores'), { jugadores: {}, otro: 1 }, { merge: true })));
-await caso('el árbitro no borra el resumen', () => assertFails(deleteDoc(doc(db('rafa'), 'resumen/jugadores'))));
+  assertFails(setDoc(doc(db('rafa'), 'resumen/jugadores_3'), { jugadores: {}, otro: 1 }, { merge: true })));
+await caso('el árbitro no borra una parte del resumen', () => assertFails(deleteDoc(doc(db('rafa'), 'resumen/jugadores_1'))));
+await caso('no hay parte 4 del resumen', () => assertFails(setDoc(doc(db('ana'), 'resumen/jugadores_4'), { jugadores: {} })));
+await caso('el documento único de antes se lee', () => assertSucceeds(getDoc(doc(db(null), 'resumen/jugadores'))));
+await caso('en el documento único de antes ya nadie escribe', () =>
+  assertFails(setDoc(doc(db('ana'), 'resumen/jugadores'), { jugadores: { j3: { nombre: 'Tres' } } }, { merge: true })));
+await caso('el árbitro no borra el documento único de antes', () => assertFails(deleteDoc(doc(db('rafa'), 'resumen/jugadores'))));
+await caso('el admin borra el documento único de antes', () => assertSucceeds(deleteDoc(doc(db('ana'), 'resumen/jugadores'))));
 await caso('otros documentos de resumen quedan cerrados', () => assertFails(setDoc(doc(db('ana'), 'resumen/otro'), { a: 1 })));
+
+console.log('Resúmenes de torneos cerrados (salón e historial de jugadores)');
+await caso('el admin guarda un torneo en el salón', () =>
+  assertSucceeds(setDoc(doc(db('ana'), 'resumen/salon'), { torneos: { t1: { n: 'Liga', camp: 'Tigres' } }, actualizado: '2026-12-12' }, { merge: true })));
+await caso('el árbitro no escribe el salón', () =>
+  assertFails(setDoc(doc(db('rafa'), 'resumen/salon'), { torneos: {} }, { merge: true })));
+await caso('el salón no acepta otros campos', () =>
+  assertFails(setDoc(doc(db('ana'), 'resumen/salon'), { torneos: {}, otro: 1 }, { merge: true })));
+await caso('sin sesión se lee el salón', () => assertSucceeds(getDoc(doc(db(null), 'resumen/salon'))));
+await caso('el admin guarda el historial de un jugador', () =>
+  assertSucceeds(setDoc(doc(db('ana'), 'historial_jugadores/j3'), { torneos: { t1: { n: 'Liga', eq: 'Tigres', p: [] } } }, { merge: true })));
+await caso('el árbitro no escribe historiales', () =>
+  assertFails(setDoc(doc(db('rafa'), 'historial_jugadores/j3'), { torneos: {} }, { merge: true })));
+await caso('sin sesión no se escribe un historial', () =>
+  assertFails(setDoc(doc(db(null), 'historial_jugadores/j9'), { torneos: {} })));
+await caso('el historial no acepta otros campos', () =>
+  assertFails(setDoc(doc(db('ana'), 'historial_jugadores/j3'), { torneos: {}, x: 1 }, { merge: true })));
+await caso('sin sesión se lee un historial', () => assertSucceeds(getDoc(doc(db(null), 'historial_jugadores/j3'))));
 await caso('el árbitro publica el marcador en vivo', () => assertSucceeds(setDoc(doc(db('rafa'), 'en_vivo/f7'), { status: 'live' })));
 await caso('el admin edita torneos', () => assertSucceeds(updateDoc(doc(db('ana'), 'torneos/t1'), { nombre: 'Nuevo nombre' })));
 await caso('un usuario sin perfil no escribe', () => assertFails(setDoc(doc(db('zoe'), 'en_vivo/partido'), { status: 'live' })));
@@ -116,7 +155,7 @@ await caso('el cajero cambia su nombre', () => assertSucceeds(updateDoc(doc(db('
 await caso('el cajero no se sube a admin', () => assertFails(updateDoc(doc(db('caja'), 'usuarios/caja'), { rol: 'admin' })));
 await caso('el cajero no edita torneos', () => assertFails(updateDoc(doc(db('caja'), 'torneos/t1'), { games: [] })));
 await caso('el cajero no publica marcador', () => assertFails(setDoc(doc(db('caja'), 'en_vivo/partido'), { status: 'live' })));
-await caso('el cajero no lee fichas de jugadores', () => assertFails(getDoc(doc(db('caja'), 'jugadores/j1'))));
+await caso('el cajero lee una ficha (son públicas)', () => assertSucceeds(getDoc(doc(db('caja'), 'jugadores/j1'))));
 await caso('el admin crea un producto', () =>
   assertSucceeds(setDoc(doc(db('ana'), 'pos_productos/coca'), { nombre: 'Coca 600', precioCent: 2000, costoCent: 1200, stock: 10, activo: true })));
 await caso('el cajero lee el catálogo', () => assertSucceeds(getDoc(doc(db('caja'), 'pos_productos/coca'))));
@@ -652,7 +691,11 @@ await caso('nadie borra compras', () => assertFails(deleteDoc(doc(db('ana'), 'po
 
 console.log('Copa Cantera (juego público)');
 await env.withSecurityRulesDisabled(async (ctx) => {
-  await setDoc(doc(ctx.firestore(), 'resumen/jugadores'), { jugadores: { g1: { nombre: 'Uno' }, g2: { nombre: 'Dos' }, g3: { nombre: 'Tres' }, g4: { nombre: 'Cuatro' }, g5: { nombre: 'Cinco' }, g6: { nombre: 'Seis' }, g7: { nombre: 'Siete' } } }, { merge: true });
+  // Los g… viven en la parte 2; A1 en la 0, H1 en la 1 y z1 en la 3
+  await setDoc(doc(ctx.firestore(), 'resumen/jugadores_2'), { jugadores: { g1: { nombre: 'Uno' }, g2: { nombre: 'Dos' }, g3: { nombre: 'Tres' }, g4: { nombre: 'Cuatro' }, g5: { nombre: 'Cinco' }, g6: { nombre: 'Seis' }, g7: { nombre: 'Siete' } } }, { merge: true });
+  await setDoc(doc(ctx.firestore(), 'resumen/jugadores_0'), { jugadores: { A1: { nombre: 'Ana' } } }, { merge: true });
+  await setDoc(doc(ctx.firestore(), 'resumen/jugadores_1'), { jugadores: { H1: { nombre: 'Hugo' } } }, { merge: true });
+  await setDoc(doc(ctx.firestore(), 'resumen/jugadores_3'), { jugadores: { z1: { nombre: 'Zoe' } } }, { merge: true });
 });
 const seis = (ids, ultimos = ids) => ({ veces: Object.fromEntries(ids.map(id => [id, increment(1)])), ultimos });
 await caso('sin sesión se leen las veces elegidas', () => assertSucceeds(getDoc(doc(db(null), 'juego/elecciones'))));
@@ -660,6 +703,10 @@ await caso('sin sesión se crean las veces con 6 jugadores', () =>
   assertSucceeds(setDoc(doc(db(null), 'juego/elecciones'), seis(['g1', 'g2', 'g3', 'g4', 'g5', 'g6']), { merge: true })));
 await caso('sin sesión se suma 1 a otros 6', () =>
   assertSucceeds(setDoc(doc(db(null), 'juego/elecciones'), seis(['g1', 'g2', 'g3', 'g4', 'g5', 'g7']), { merge: true })));
+await caso('se suma a jugadores de las 4 partes del resumen', () =>
+  assertSucceeds(setDoc(doc(db(null), 'juego/elecciones'), seis(['A1', 'H1', 'g1', 'z1']), { merge: true })));
+await caso('no se suma a un id que no está en su parte del resumen', () =>
+  assertFails(setDoc(doc(db(null), 'juego/elecciones'), seis(['A2']), { merge: true })));
 await caso('no se suman 7 a la vez', () =>
   assertFails(setDoc(doc(db(null), 'juego/elecciones'), seis(['g1', 'g2', 'g3', 'g4', 'g5', 'g6', 'g7']), { merge: true })));
 await caso('no se suma a quien no viene en la lista', () =>

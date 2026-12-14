@@ -83,3 +83,6 @@ google-services.json
 # Salidas de Blender (el GLB que se usa está en public/modelos/)
 herramientas/modelos/*.glb
 herramientas/modelos/*.png
+
+# Copias comprimidas sueltas
+/public.zip

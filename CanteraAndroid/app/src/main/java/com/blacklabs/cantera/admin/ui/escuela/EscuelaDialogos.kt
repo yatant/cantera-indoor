@@ -44,6 +44,7 @@ internal fun PagoDialog(
     guardando: Boolean,
     error: String?,
     onGuardar: (Long?, String, String) -> Unit,
+    campo: String? = null,
     onDismiss: () -> Unit,
 ) {
     var monto by rememberSaveable { mutableStateOf(if (cuotaCent > 0) "%d.%02d".format(cuotaCent / 100, cuotaCent % 100) else "") }
@@ -58,11 +59,11 @@ internal fun PagoDialog(
                 Text(alumno.nombre, style = MaterialTheme.typography.titleSmall)
                 OutlinedTextField(
                     monto, { monto = it }, label = { Text("Monto") }, prefix = { Text("$") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), isError = campo == "monto", supportingText = if (campo == "monto") { { Text(error.orEmpty()) } } else null, modifier = Modifier.fillMaxWidth(),
                 )
                 ControlSegmentado(MetodoPago.entries, metodo, { metodo = it }, { it.label })
                 OutlinedTextField(nota, { nota = it }, label = { Text("Nota (opcional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                if (campo == null) error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
         confirmButton = {
@@ -75,7 +76,7 @@ internal fun PagoDialog(
 }
 
 @Composable
-internal fun AlumnoDialog(alumno: Alumno, guardando: Boolean, error: String?, onGuardar: (Alumno) -> Unit, onDismiss: () -> Unit) {
+internal fun AlumnoDialog(alumno: Alumno, guardando: Boolean, error: String?, onGuardar: (Alumno) -> Unit, onDismiss: () -> Unit, campo: String? = null) {
     val nuevo = alumno.id.isEmpty()
     var nombre by rememberSaveable { mutableStateOf(alumno.nombre) }
     var anio by rememberSaveable { mutableStateOf(if (alumno.anioNacimiento > 0) alumno.anioNacimiento.toString() else "") }
@@ -92,12 +93,12 @@ internal fun AlumnoDialog(alumno: Alumno, guardando: Boolean, error: String?, on
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     nombre, { nombre = it }, label = { Text("Nombre completo") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words), modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words), isError = campo == "nombre", supportingText = if (campo == "nombre") { { Text(error.orEmpty()) } } else null, modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
                     anio, { anio = it.filter(Char::isDigit).take(4) }, label = { Text("Año de nacimiento") }, singleLine = true,
                     placeholder = { Text("2016") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), isError = campo == "anio", supportingText = if (campo == "anio") { { Text(error.orEmpty()) } } else null, modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
                     tutor, { tutor = it }, label = { Text("Mamá, papá o tutor (opcional)") }, singleLine = true,
@@ -118,7 +119,7 @@ internal fun AlumnoDialog(alumno: Alumno, guardando: Boolean, error: String?, on
                         Text("Inscrito (si se da de baja ya no se le cobra)")
                     }
                 }
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                if (campo == null) error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
         confirmButton = {
@@ -131,7 +132,7 @@ internal fun AlumnoDialog(alumno: Alumno, guardando: Boolean, error: String?, on
 }
 
 @Composable
-internal fun ConfigDialog(cuotaCent: Long, diaLimite: Int, guardando: Boolean, error: String?, onGuardar: (Long?, Int?) -> Unit, onDismiss: () -> Unit) {
+internal fun ConfigDialog(cuotaCent: Long, diaLimite: Int, guardando: Boolean, error: String?, onGuardar: (Long?, Int?) -> Unit, onDismiss: () -> Unit, campo: String? = null) {
     var cuota by rememberSaveable { mutableStateOf(if (cuotaCent > 0) "%d.%02d".format(cuotaCent / 100, cuotaCent % 100) else "") }
     var dia by rememberSaveable { mutableStateOf(diaLimite.toString()) }
     AlertDialog(
@@ -141,14 +142,14 @@ internal fun ConfigDialog(cuotaCent: Long, diaLimite: Int, guardando: Boolean, e
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
                     cuota, { cuota = it }, label = { Text("Cuota mensual") }, prefix = { Text("$") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), isError = campo == "monto", supportingText = if (campo == "monto") { { Text(error.orEmpty()) } } else null, modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
                     dia, { dia = it.filter(Char::isDigit).take(2) }, label = { Text("Día límite de pago") }, singleLine = true,
-                    supportingText = { Text("Después de este día, quien no ha pagado aparece como vencido.") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(),
+                    supportingText = { if (campo == "dia") Text(error.orEmpty()) else Text("Después de este día, quien no ha pagado aparece como vencido.") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), isError = campo == "dia", modifier = Modifier.fillMaxWidth(),
                 )
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                if (campo == null) error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
         confirmButton = {

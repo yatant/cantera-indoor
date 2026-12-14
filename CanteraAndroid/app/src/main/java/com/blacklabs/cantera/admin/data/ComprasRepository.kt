@@ -25,6 +25,7 @@ class ComprasRepository(private val db: FirebaseFirestore = Firebase.firestore) 
 
     private fun <T> Query.escuchar(map: (String, Map<String, Any?>) -> T): Flow<List<T>> = callbackFlow {
         val registration = addSnapshotListener { snap, error ->
+            MedidorLecturas.contar("tienda", snap)
             if (error != null) {
                 close(error)
                 return@addSnapshotListener

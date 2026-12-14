@@ -1,5 +1,6 @@
 package com.blacklabs.cantera.admin.ui.cobros
 
+import com.blacklabs.cantera.admin.ui.components.EstadoError
 import androidx.compose.ui.graphics.Color
 import com.blacklabs.cantera.admin.ui.components.Visual
 import androidx.compose.foundation.background
@@ -170,10 +171,7 @@ internal fun OcupacionContenido(modifier: Modifier = Modifier, vm: OcupacionView
             }
             when {
                 state.error != null -> item {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        EmptyState(Icons.Default.ErrorOutline, "No se pudo calcular", subtitle = state.error)
-                        Button(onClick = { vm.cargar() }) { Text("Reintentar") }
-                    }
+                    EstadoError("No se pudo calcular", state.error, onReintentar = { vm.cargar() })
                 }
                 r == null -> item { LoadingBox(Modifier.padding(32.dp), "Calculando ocupación…") }
                 else -> {

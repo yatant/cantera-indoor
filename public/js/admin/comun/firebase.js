@@ -2,8 +2,10 @@
 // Cada sección tiene sus propias lecturas y escrituras en js/admin/<sección>/datos.js.
 import { app, db, rtdb } from '../../firebase-config.js';
 import {
-    collection, doc, onSnapshot, serverTimestamp, connectFirestoreEmulator,
+    collection, doc, serverTimestamp, connectFirestoreEmulator,
 } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
+// Lecturas medidas por módulo (?medir → lecturasPanel() en la consola)
+import { onSnapshot } from './lecturas.js';
 import { connectDatabaseEmulator } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-database.js';
 import {
     getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail, connectAuthEmulator,

@@ -582,3 +582,17 @@ fun parseCentavos(texto: String): Long? {
     if (valor.signum() < 0 || valor.scale() > 2) return null
     return valor.movePointRight(2).toLong()
 }
+
+/** Lo que muestra el cobro en efectivo. null donde no aplica; [error] va junto al campo «Pagó con». */
+data class EstadoCobro(val recibidoCent: Long?, val cambioCent: Long?, val faltaCent: Long, val error: String?)
+
+/**
+ * Estado del cobro en efectivo mientras se escribe «Pagó con»: vacío = pago exacto; si no es un importe, el error
+ * en palabras; si no alcanza, cuánto falta. Espejo de estadoCobro en admin/tienda/resumen.js.
+ */
+fun estadoCobro(totalCent: Long, texto: String): EstadoCobro {
+    if (texto.isBlank()) return EstadoCobro(totalCent, 0, 0, null)
+    val p = parseCentavos(texto) ?: return EstadoCobro(null, null, 0, "Escribe un monto válido, por ejemplo 200 o 150.50.")
+    if (p < totalCent) return EstadoCobro(p, null, totalCent - p, "Faltan ${dinero(totalCent - p)}.")
+    return EstadoCobro(p, p - totalCent, 0, null)
+}

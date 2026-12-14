@@ -8,8 +8,10 @@ import { normalizarNombre } from '../comun/liga.js';
 import { obtenerIdSemana, DIAS, ESQUEMA } from '../comun/horarios.js';
 import { canchaDe, jornadaId } from '../../public-index/canchas.js';
 import {
-    collection, doc, getDoc, getDocs, onSnapshot, query, where, setDoc, writeBatch, serverTimestamp,
+    collection, doc, query, where, setDoc, writeBatch, serverTimestamp,
 } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
+// Lecturas medidas por módulo (?medir → lecturasPanel() en la consola)
+import { onSnapshot, getDoc, getDocs } from '../comun/lecturas.js';
 
 const cobrosRef = collection(db, 'cobros');
 const rentasRef = collection(db, 'rentas');

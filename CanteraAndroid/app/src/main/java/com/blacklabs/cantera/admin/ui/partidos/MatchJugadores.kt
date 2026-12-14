@@ -1,5 +1,11 @@
 package com.blacklabs.cantera.admin.ui.partidos
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import com.blacklabs.cantera.admin.domain.Interaccion
 import com.blacklabs.cantera.admin.ui.components.Vibracion
 import com.blacklabs.cantera.admin.ui.components.rememberVibrar
 import androidx.compose.foundation.BorderStroke
@@ -153,8 +159,14 @@ internal fun JugadorFila(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false).alpha(if (jugador.asistencia) 1f else 0.5f),
                     )
-                    repeat(jugador.amarillas) { MarcaTarjeta(Yellow400) }
-                    if (expulsado) MarcaTarjeta(Red500)
+                    // Las tarjetas se dibujan en color y TalkBack las lee en palabras («2 amarillas y roja»)
+                    if (jugador.amarillas > 0 || expulsado) {
+                        val tarjetas = Interaccion.textoTarjetas(jugador.amarillas, jugador.rojas)
+                        Row(Modifier.clearAndSetSemantics { contentDescription = tarjetas }) {
+                            repeat(jugador.amarillas) { MarcaTarjeta(Yellow400) }
+                            if (expulsado) MarcaTarjeta(Red500)
+                        }
+                    }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
                     // Asistencia a la mano, sin abrir las opciones del jugador
@@ -170,7 +182,8 @@ internal fun JugadorFila(
                             uncheckedTrackColor = Neutral700,
                             uncheckedBorderColor = Neutral300,
                         ),
-                        modifier = Modifier.scale(0.85f).size(width = 46.dp, height = 28.dp),
+                        // Tamaño completo (área táctil de 48 dp) y con nombre para TalkBack
+                        modifier = Modifier.semantics { contentDescription = "Vino ${jugador.nombre}" },
                     )
                     Text(
                         when {
@@ -194,6 +207,7 @@ internal fun JugadorFila(
             BotonSumar(
                 valor = jugador.faltas,
                 etiqueta = "FALTA",
+                descripcion = Interaccion.etiquetaSumar("falta", jugador.nombre, jugador.faltas),
                 fondo = MaterialTheme.colorScheme.surfaceContainerHighest,
                 texto = Color.White,
                 onClick = onFalta,
@@ -202,6 +216,7 @@ internal fun JugadorFila(
             BotonSumar(
                 valor = jugador.goles,
                 etiqueta = "GOL",
+                descripcion = Interaccion.etiquetaSumar("gol", jugador.nombre, jugador.goles),
                 fondo = color.copy(alpha = 0.2f),
                 texto = color,
                 onClick = onGol,
@@ -210,15 +225,19 @@ internal fun JugadorFila(
     }
 }
 
-/** Botón grande que suma 1 y muestra el total actual. */
+/**
+ * Botón grande que suma 1 y muestra el total actual: 76×72 dp para tocarlo con el pulgar sin mirar. TalkBack lee
+ * [descripcion] («Sumar gol a JUAN. Lleva 2»). Espejo de `.contador` en el marcador del panel.
+ */
 @Composable
-internal fun BotonSumar(valor: Int, etiqueta: String, fondo: Color, texto: Color, onClick: () -> Unit) {
+internal fun BotonSumar(valor: Int, etiqueta: String, fondo: Color, texto: Color, onClick: () -> Unit, descripcion: String? = null) {
     Surface(
         onClick = onClick,
         shape = MaterialTheme.shapes.small,
         color = fondo,
         contentColor = texto,
-        modifier = Modifier.size(width = 72.dp, height = 64.dp),
+        modifier = Modifier.size(width = 76.dp, height = 72.dp)
+            .then(if (descripcion != null) Modifier.clearAndSetSemantics { contentDescription = descripcion; role = Role.Button } else Modifier),
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Text("$valor", style = MaterialTheme.typography.headlineSmall)

@@ -2,6 +2,7 @@ package com.blacklabs.cantera.admin.ui.jugadores
 
 import com.blacklabs.cantera.admin.ui.components.TextoResaltado
 import com.blacklabs.cantera.admin.ui.components.Avatar
+import com.blacklabs.cantera.admin.domain.PartesJugadores
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,7 +26,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Cake
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.EmojiEvents
@@ -39,6 +42,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -75,6 +79,8 @@ import com.blacklabs.cantera.admin.ui.components.ControlSegmentado
 import com.blacklabs.cantera.admin.ui.components.EmptyState
 import com.blacklabs.cantera.admin.ui.components.LoadingBox
 import com.blacklabs.cantera.admin.ui.components.MaxWidth
+import com.blacklabs.cantera.admin.ui.components.PestanasPildora
+import com.blacklabs.cantera.admin.ui.components.SeparadorBarra
 import com.blacklabs.cantera.admin.ui.theme.Amber400
 import com.blacklabs.cantera.admin.ui.theme.Amber500
 import com.blacklabs.cantera.admin.ui.theme.Emerald500
@@ -82,6 +88,13 @@ import com.blacklabs.cantera.admin.ui.theme.Neutral300
 import com.blacklabs.cantera.admin.ui.theme.Neutral900
 import com.blacklabs.cantera.admin.ui.theme.Rojo600
 import com.blacklabs.cantera.admin.ui.theme.TeamNameStyle
+
+/** Pestañas de Jugadores (mismas que el panel: marco.js · jugadores; las revisa scripts/paridad.test.mjs). */
+enum class PestanaJugadores(val label: String, val icon: ImageVector) {
+    Lista("Lista", Icons.Default.Groups),
+    Edades("Por edad", Icons.Default.Cake),
+    Duplicados("Posibles duplicados", Icons.Default.ContentCopy),
+}
 
 /** Cómo se ordena la lista de jugadores. */
 private enum class OrdenJugadores(val etiqueta: String, val valor: ((Jugador) -> Int)?) {
@@ -96,7 +109,7 @@ private fun List<Jugador>.ordenados(orden: OrdenJugadores): List<Jugador> {
     return sortedWith(compareByDescending<Jugador>(valor).thenBy { it.busqueda })
 }
 
-/** Base de jugadores con sus estadísticas acumuladas. Tocar un jugador lo edita. */
+/** Base de jugadores con sus estadísticas acumuladas (Lista), resumen por edad y posibles duplicados. Tocar un jugador lo edita. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun JugadoresScreen(onLogout: () -> Unit, usuario: Usuario? = null, vm: JugadoresViewModel = viewModel()) {
@@ -105,6 +118,7 @@ fun JugadoresScreen(onLogout: () -> Unit, usuario: Usuario? = null, vm: Jugadore
     var texto by rememberSaveable { mutableStateOf("") }
     var orden by rememberSaveable { mutableStateOf(OrdenJugadores.Nombre) }
     var crear by remember { mutableStateOf(false) }
+    var pestana by rememberSaveable { mutableStateOf(PestanaJugadores.Lista) }
     // Id del jugador que se está editando (sobrevive a la rotación)
     var editandoId by rememberSaveable { mutableStateOf<String?>(null) }
     val lista = remember(state.jugadores, texto, orden) { state.buscar(texto).ordenados(orden) }
@@ -114,10 +128,20 @@ fun JugadoresScreen(onLogout: () -> Unit, usuario: Usuario? = null, vm: Jugadore
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            BarraSuperior(titulo = "Jugadores") { AccountMenu(onLogout) }
+            Column {
+                BarraSuperior(titulo = "Jugadores") { AccountMenu(onLogout) }
+                PestanasPildora(
+                    opciones = PestanaJugadores.entries,
+                    seleccionada = pestana,
+                    onSelect = { pestana = it },
+                    etiqueta = { it.label },
+                    icono = { it.icon },
+                )
+                SeparadorBarra()
+            }
         },
         floatingActionButton = {
-            BotonFlotante(
+            if (pestana == PestanaJugadores.Lista) BotonFlotante(
                 onClick = { crear = true },
                 icon = { Icon(Icons.Default.PersonAdd, null) },
                 text = { Text("Nuevo") },
@@ -127,6 +151,12 @@ fun JugadoresScreen(onLogout: () -> Unit, usuario: Usuario? = null, vm: Jugadore
         MaxWidth(max = 1100.dp, modifier = Modifier.padding(padding)) {
             when {
                 state.cargando -> LoadingBox(message = "Cargando jugadores…")
+                pestana == PestanaJugadores.Edades -> JugadoresEdades(state.jugadores, Modifier.fillMaxSize())
+                pestana == PestanaJugadores.Duplicados -> JugadoresDuplicados(
+                    state.jugadores, onEditar = { editandoId = it.id }, Modifier.fillMaxSize(),
+                    unificando = state.creando,
+                    onUnificar = { queda, quita, listo -> vm.unificar(queda, quita, usuario, listo) },
+                )
                 else -> LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = 330.dp),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
@@ -148,6 +178,9 @@ fun JugadoresScreen(onLogout: () -> Unit, usuario: Usuario? = null, vm: Jugadore
                             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
                             modifier = Modifier.fillMaxWidth(),
                         )
+                    }
+                    if (texto.isBlank()) {
+                        item(span = { GridItemSpan(maxLineSpan) }) { ContadorJugadores(state.jugadores) }
                     }
                     if (texto.isBlank() && state.jugadores.isNotEmpty()) {
                         item(span = { GridItemSpan(maxLineSpan) }) { Lideres(state.jugadores, onElegir = { editandoId = it.id }) }
@@ -215,6 +248,42 @@ fun JugadoresScreen(onLogout: () -> Unit, usuario: Usuario? = null, vm: Jugadore
                 onCrear = { nombre, anio -> vm.editar(j, nombre, anio, usuario) { editandoId = null } },
                 onDismiss = { editandoId = null },
             )
+        }
+    }
+}
+
+// ---------- Contador ----------
+
+/**
+ * Jugadores registrados y qué tan lleno está el resumen de la web (la parte más llena, ver
+ * [PartesJugadores]). Espejo del contador del panel (admin/jugadores).
+ */
+@Composable
+private fun ContadorJugadores(jugadores: List<Jugador>) {
+    val colores = MaterialTheme.colorScheme
+    val o = remember(jugadores) { PartesJugadores.ocupacion(jugadores.map { it.id }) }
+    val lleno = o.porcentaje >= PartesJugadores.AVISO_OCUPACION
+    Card(colors = CardDefaults.cardColors(containerColor = colores.surfaceContainerHigh), modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Icon(Icons.Default.Groups, null, tint = colores.primary, modifier = Modifier.size(32.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("JUGADORES REGISTRADOS", style = MaterialTheme.typography.labelSmall, color = colores.onSurfaceVariant)
+                Text(
+                    String.format(java.util.Locale.US, "%,d", o.total),
+                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black),
+                )
+                LinearProgressIndicator(
+                    progress = { (o.porcentaje / 100f).coerceIn(0f, 1f) },
+                    color = if (lleno) Rojo600 else Emerald500,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    PartesJugadores.textoOcupacion(o),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (lleno) Rojo600 else colores.onSurfaceVariant,
+                    fontWeight = if (lleno) FontWeight.Bold else null,
+                )
+            }
         }
     }
 }

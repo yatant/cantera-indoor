@@ -2,7 +2,8 @@
 /* Todo se mide en vw/vh para verse igual en cualquier pantalla */
 html, body { height: 100%; overflow: hidden; }
 body { background: #080808; color: #fff; }
-#app { position: fixed; inset: 0; display: flex; flex-direction: column; }
+#app { position: fixed; inset: 0; }
+.tv { position: absolute; inset: 0; display: flex; flex-direction: column; }
 
 /* ---------- Fondo con movimiento lento (solo transform: barato para la TV) ---------- */
 .bg { position: absolute; inset: 0; z-index: -1; overflow: hidden; background: #080808; }
@@ -292,3 +293,37 @@ body { background: #080808; color: #fff; }
   .bg::before, .bg::after, .confeti, .promo .ico, .px.primero .falta { animation: none !important; }
   .confeti { display: none; }
 }
+
+/* =========================================================
+   Identidad compartida con la web pública (cantera.css, sitio.css y rediseno.css)
+   - Color de la cancha: el fondo, la escena, el modo nocturno y el selector llevan .cancha-<id> (rápido verde, 6vs6 rojo, 7vs7 azul),
+     los mismos de la portada en modo oscuro. Los rojos con significado (faltas, derrotas) no cambian.
+   - Marca «Cantera Indoor» con la segunda palabra en el color de la cancha, como la barra de la web.
+   - Escudos con la forma de escudo de la web; local y visitante con --local y --visitor.
+   - Etiqueta «En vivo» roja sólida, igual que en la portada y en las hojas.
+   ========================================================= */
+#app { --cancha: #f0484c; }
+.cancha-rapido { --cancha: #22c55e; }
+.cancha-mini6 { --cancha: #f0484c; }
+.cancha-f7 { --cancha: #3b82f6; }
+.bg::before { background: radial-gradient(closest-side, color-mix(in srgb, var(--cancha) 32%, transparent), transparent); }
+.tv-brand span, .nocturno .marca span { color: var(--cancha); background: linear-gradient(100deg, var(--cancha), color-mix(in srgb, var(--cancha) 60%, #ff9a5a)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; padding-right: .08em; }
+.tv-brand .mark { filter: drop-shadow(0 .3vw .6vw rgba(0, 0, 0, .35)); }
+.lam-tit small, .promo small, .px .h { color: var(--cancha); }
+.progreso i b { background: var(--cancha); }
+.picker-opt:hover, .picker-opt:focus-visible { border-color: var(--cancha); }
+
+.tv-live { background: var(--live); color: #fff; box-shadow: 0 0 0 .35vw color-mix(in srgb, var(--live) 28%, transparent); }
+.tv-live .live-dot { background: #fff; }
+.tv-live .live-dot::after { border-color: #fff; }
+
+.crest { border-radius: 0; clip-path: polygon(50% 0, 100% 12%, 100% 58%, 50% 100%, 0 58%, 0 12%); height: 7.9vw; padding-bottom: .5vw; font-style: italic; text-shadow: 0 .15vw .3vw rgba(0, 0, 0, .35); }
+.l .crest, .pv-eq.l .crest { background: linear-gradient(160deg, color-mix(in srgb, var(--local) 82%, #fff) 0%, var(--local) 45%, color-mix(in srgb, var(--local) 70%, #000) 100%); box-shadow: none; }
+.v .crest, .pv-eq.v .crest { background: linear-gradient(160deg, color-mix(in srgb, var(--visitor) 82%, #fff) 0%, var(--visitor) 45%, color-mix(in srgb, var(--visitor) 70%, #000) 100%); box-shadow: none; }
+.pv-eq .crest { height: 9vw; }
+
+/* En vez de style="…" en tv.html */
+.min-0 { min-width: 0; }
+.oro { color: #fbbf24; }
+.i-1 { --i: 1; } .i-2 { --i: 2; } .i-3 { --i: 3; } .i-8 { --i: 8; }
+.pv-centro.i-1 { order: 1; }

@@ -84,6 +84,9 @@ class PadelTest {
         assertEquals("Escribe un teléfono de 10 dígitos.", Padel.errorApartado("Ana", "55 1234"))
         assertNull(Padel.errorApartado("Ana", "55 1234 5678"))
         assertNull(Padel.errorApartado("Ana", "+52 55 1234 5678"))
+        assertEquals("nombre", Padel.campoApartado(" ", "5512345678"))
+        assertEquals("telefono", Padel.campoApartado("Ana", "55 1234"))
+        assertNull(Padel.campoApartado("Ana", "55 1234 5678"))
     }
 
     @Test

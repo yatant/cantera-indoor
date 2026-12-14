@@ -55,8 +55,8 @@ data class Jugador(
 }
 
 /**
- * Lo que la web pública muestra de un jugador (documento `resumen/jugadores`, un solo documento con
- * todos). Los números van como Long, igual que los devuelve Firestore.
+ * Lo que la web pública muestra de un jugador (en `resumen/jugadores_N`, la parte que le toca según su
+ * id, ver PartesJugadores). Los números van como Long, igual que los devuelve Firestore.
  */
 fun Jugador.resumenWeb(): Map<String, Any?> = buildMap {
     put("nombre", nombre)

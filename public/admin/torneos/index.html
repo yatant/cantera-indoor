@@ -30,7 +30,10 @@
     </div>
     <div class="dos-columnas">
       <aside class="lista-torneos" :class="{ oculta: s.draft }">
-        <label class="check" style="margin-bottom:10px"><input type="checkbox" :checked="s.mostrarInactivos" @change="toggleInactivos"> Mostrar inactivos</label>
+        <div class="acciones" style="justify-content:space-between;align-items:center;margin:0 0 10px">
+          <label class="check" style="margin:0"><input type="checkbox" :checked="s.mostrarInactivos" @change="toggleInactivos"> Mostrar inactivos</label>
+          <button class="btn sm" :disabled="s.recalculando" :aria-busy="s.recalculando" @click="pedirRecalculo" title="Rehace el Salón de la fama y el historial de jugadores de la web"><i class="fa-solid fa-rotate"></i> {{ s.recalculando ? 'Recalculando…' : 'Recalcular resúmenes' }}</button>
+        </div>
         <div v-if="s.cargando || s.cargandoInactivos" class="esqueleto" role="status" aria-label="Cargando…"></div>
         <div v-else-if="!visibles.length" class="card empty con-ilustracion"><ilustracion nombre="trofeo"></ilustracion><h3>No hay torneos</h3><p>Pulsa “Nuevo torneo” para crear uno.</p></div>
         <button v-for="t in visibles" :key="t.id" class="card item-torneo" :class="{ on: s.draft?.id === t.id }" @click="abrir(t)">
@@ -145,7 +148,7 @@
           </table>
         </div>
 
-        <div v-if="s.draft.id" style="text-align:center;margin:8px 0 24px"><button class="btn danger" @click="eliminar"><i class="fa-solid fa-trash"></i> Eliminar torneo</button></div>
+        <div v-if="s.draft.id" style="text-align:center;margin:8px 0 24px"><button class="btn peligro-suave" @click="eliminar"><i class="fa-solid fa-trash"></i> Eliminar torneo</button></div>
       </div>
     </div>
   </section>

@@ -1,9 +1,13 @@
-/* Página 404: la sirve Firebase Hosting para cualquier dirección que no existe. */
-.no-encontrada { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: 12px; padding: 32px 16px; text-align: center; }
-.no-encontrada h1 { font-family: 'Saira Condensed', sans-serif; font-style: italic; font-weight: 900; font-size: 48px;
-    text-transform: uppercase; margin: 8px 0 0; }
-.no-encontrada p { color: var(--text-2); margin: 0 0 8px; }
-.no-encontrada nav { display: flex; flex-wrap: wrap; gap: 10px 18px; justify-content: center; align-items: center; }
-.no-encontrada nav a { color: var(--primary); font-weight: 700; text-decoration: none; }
-.no-encontrada nav a.boton { background: var(--primary); color: #fff; padding: 10px 18px; border-radius: 999px; }
+/* Página 404: la sirve Firebase Hosting para cualquier dirección que no existe.
+   Barra, marca, botones y pie: css/sitio.css (los mismos de la portada y del aviso de privacidad). */
+.no-encontrada { min-height: calc(100vh - 160px); display: grid; place-items: center; padding: 32px 16px; }
+.no-encontrada .card { width: 100%; max-width: 560px; padding: 32px 24px 26px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px; position: relative; overflow: hidden; }
+.no-encontrada .card::before { content: ""; position: absolute; inset: 0 0 auto; height: 4px; background: linear-gradient(90deg, var(--piso-rapido) 0 33.3%, var(--piso-mini6) 33.3% 66.6%, var(--piso-f7) 66.6%); }
+.no-encontrada img { filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .25)); }
+.no-encontrada h1 { font-family: var(--display); font-style: italic; font-weight: 900; font-size: clamp(38px, 9vw, 52px); line-height: .95; text-transform: uppercase; margin: 4px 0 0; position: relative; padding-bottom: 10px; }
+.no-encontrada h1::after { content: ""; position: absolute; left: 50%; bottom: 0; width: 56px; height: 5px; margin-left: -28px; border-radius: 2px; background: var(--primary); transform: skewX(-18deg); }
+.no-encontrada p { color: var(--text-2); margin: 0 0 6px; }
+.accesos-404 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; margin-top: 6px; }
+.accesos-404 .boton { font-size: 13.5px; }
+.no-encontrada + .footer { margin-top: 0; }
+@media (max-width: 380px) { .accesos-404 { grid-template-columns: 1fr; } }

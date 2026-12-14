@@ -3,7 +3,9 @@
 // escucharlo cuesta 1 lectura y cada cambio reescribe la lista completa (1 escritura).
 import { crearPagina } from '../comun/marco.js';
 import { db } from '../comun/firebase.js';
-import { doc, onSnapshot, setDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
+import { doc, setDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
+// Lecturas medidas por módulo (?medir → lecturasPanel() en la consola)
+import { onSnapshot } from '../comun/lecturas.js';
 import {
     RUTA_PATROCINADORES, patrocinadoresDe, errorPatrocinador, conPatrocinador, moverPatrocinador, urlValida,
 } from '../../public-index/patrocinadores.js';

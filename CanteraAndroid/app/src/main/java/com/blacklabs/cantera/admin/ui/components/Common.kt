@@ -23,6 +23,10 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.foundation.layout.heightIn
 import com.blacklabs.cantera.admin.data.Usuario
 import com.blacklabs.cantera.admin.ui.theme.PreferenciaTema
 import androidx.compose.animation.core.RepeatMode
@@ -56,6 +60,7 @@ import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -313,6 +318,38 @@ fun Esqueleto(modifier: Modifier = Modifier, message: String = "Cargando…", fi
     }
 }
 
+/**
+ * Algo no se pudo leer o calcular: icono de alerta en rojo, qué pasó en palabras y «Reintentar» (si hay cómo).
+ * Lectores de pantalla lo oyen como un aviso. Espejo de `.empty.estado-error` en el panel web.
+ */
+@Composable
+fun EstadoError(
+    titulo: String,
+    mensaje: String?,
+    modifier: Modifier = Modifier,
+    onReintentar: (() -> Unit)? = null,
+    reintentando: Boolean = false,
+) {
+    Column(
+        modifier.fillMaxWidth().padding(32.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(Modifier.size(72.dp).clip(CircleShape).background(MaterialTheme.colorScheme.error.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+            Icon(Icons.Default.ErrorOutline, null, Modifier.size(34.dp), tint = MaterialTheme.colorScheme.error)
+        }
+        Text(titulo.uppercase(), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+        if (!mensaje.isNullOrBlank()) {
+            Text(mensaje, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 420.dp))
+        }
+        if (onReintentar != null) {
+            Button(onClick = onReintentar, enabled = !reintentando, modifier = Modifier.padding(top = 8.dp).heightIn(min = 48.dp)) {
+                Text(if (reintentando) "Leyendo…" else "Reintentar")
+            }
+        }
+    }
+}
+
 @Composable
 fun ConfirmDialog(
     title: String,
@@ -369,12 +406,30 @@ val LocalUsuario = staticCompositionLocalOf<Usuario?> { null }
  * Botón de cuenta de las barras superiores: avatar con iniciales; el menú muestra nombre, correo y rol,
  * cambia el tema (automático → oscuro → claro) y cierra sesión. Espejo de .menu-cuenta en el panel web.
  */
+/**
+ * Botón de tema a la vista: automático → oscuro → claro. Va junto al avatar en las barras superiores
+ * y en la esquina de «Iniciar sesión» y «Sin acceso». Espejo de .boton-tema en el panel web (marco.js).
+ */
+@Composable
+fun BotonTema(modifier: Modifier = Modifier, color: Color = LocalContentColor.current) {
+    val contexto = LocalContext.current
+    val nombre = Visual.nombreTema(PreferenciaTema.tema)
+    IconButton(onClick = { PreferenciaTema.cambiar(contexto) }, modifier = modifier) {
+        Icon(
+            when (PreferenciaTema.tema) { "dark" -> Icons.Default.DarkMode; "light" -> Icons.Default.LightMode; else -> Icons.Default.Contrast },
+            contentDescription = "$nombre. Cambiar tema",
+            tint = color,
+        )
+    }
+}
+
 @Composable
 fun AccountMenu(onLogout: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     val usuario = LocalUsuario.current
     val nombre = usuario?.nombreVisible ?: Firebase.auth.currentUser?.email ?: "Administrador"
     val contexto = LocalContext.current
+    BotonTema()
     Box {
         IconButton(onClick = { open = true }) { Avatar(nombre, tamano = 32.dp, modifier = Modifier.semantics { contentDescription = "Cuenta" }) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {

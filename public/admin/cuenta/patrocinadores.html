@@ -39,7 +39,7 @@
           <button class="icon-btn" title="Bajar" :disabled="i === s.lista.length - 1 || s.guardando" @click="mover(p, 1)"><i class="fa-solid fa-arrow-down"></i></button>
           <button class="icon-btn" :title="p.activo ? 'Ocultar' : 'Mostrar'" :disabled="s.guardando" @click="alternar(p)"><i class="fa-solid" :class="p.activo ? 'fa-eye' : 'fa-eye-slash'"></i></button>
           <button class="icon-btn" title="Editar" @click="abrir(p)"><i class="fa-solid fa-pen"></i></button>
-          <button class="icon-btn" title="Quitar" @click="s.quitar = p"><i class="fa-solid fa-trash"></i></button>
+          <button class="icon-btn peligro-icono" :title="'Quitar a ' + p.nombre" @click="s.quitar = p"><i class="fa-solid fa-trash"></i></button>
         </div>
       </div>
     </div>
@@ -66,7 +66,7 @@
     <p class="muted">¿Quitar a {{ s.quitar.nombre }}? Su logo deja de salir en la TV y la web. Si solo es por un tiempo, mejor ocúltalo.</p>
     <div class="acciones">
       <button type="button" class="btn" @click="s.quitar = null">Volver</button>
-      <button type="button" class="btn danger" :disabled="s.guardando" @click="quitar">Quitar</button>
+      <button type="button" class="btn peligro" :disabled="s.guardando" @click="quitar">Quitar</button>
     </div>
   </div>
 </div>

@@ -95,6 +95,7 @@ class PatrocinadoresRepository(private val db: FirebaseFirestore = FirebaseFires
 
     fun lista(): Flow<List<Patrocinador>> = callbackFlow {
         val r = ref.addSnapshotListener { s, e ->
+            MedidorLecturas.contar("cuenta", s)
             if (e != null) { close(e); return@addSnapshotListener }
             trySend(Patrocinadores.de(s?.data))
         }

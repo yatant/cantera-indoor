@@ -44,7 +44,7 @@
         </div>
       </template>
     </template>
-    <div v-if="s.lista.length >= s.n" style="text-align:center;margin-top:16px"><button class="btn" @click="s.n += 100">Cargar más</button></div>
+    <div v-if="!s.cargando && s.hayMas" style="text-align:center;margin-top:16px"><button class="btn" @click="cargarMas" :disabled="s.cargandoMas" :aria-busy="s.cargandoMas">{{ s.cargandoMas ? 'Cargando…' : 'Cargar más' }}</button></div>
   </section>
 </pos-marco>
 </div>

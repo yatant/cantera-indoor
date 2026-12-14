@@ -194,11 +194,17 @@ internal fun CobroDialog(
                         conceptos.forEach { c -> ChipFiltro(selected = concepto == c, onClick = { concepto = c }, label = { Text(c.label) }) }
                     }
                 }
+                val montoMal = monto.isNotBlank() && parseCentavos(monto).let { it == null || it <= 0 }
                 OutlinedTextField(
                     value = monto, onValueChange = { monto = it },
                     label = { Text("Monto") }, prefix = { Text("$") }, singleLine = true,
-                    isError = monto.isNotBlank() && parseCentavos(monto).let { it == null || it <= 0 },
-                    supportingText = if (sugeridoCent > 0) ({ Text("Debe ${dinero(sugeridoCent)}") }) else null,
+                    isError = montoMal,
+                    // El porqué va junto al campo (mismo texto que el panel: «Escribe el monto.»)
+                    supportingText = when {
+                        montoMal -> ({ Text("Escribe el monto.") })
+                        sugeridoCent > 0 -> ({ Text("Debe ${dinero(sugeridoCent)}") })
+                        else -> null
+                    },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth(),
                 )

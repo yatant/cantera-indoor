@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
     configPadelDe, errorHorarioPadel, diaPadelDe, horasDelDiaPadel, mesPadelDe, idApartadoPadel,
-    errorApartadoPadel, apartadosPadelDe, tablaDelDiaPadel, horarioPorDefecto, minutosPadel,
+    errorApartadoPadel, campoApartadoPadel, apartadosPadelDe, tablaDelDiaPadel, horarioPorDefecto, minutosPadel,
     horaYCanchaPadel, pagadoPorApartado, faltaPadel, nuevaClavePadel,
 } from '../public/js/admin/cobros/padel-calc.js';
 
@@ -111,4 +111,10 @@ test('la clave nueva tiene 8 caracteres y cambia cada vez', () => {
     const a = nuevaClavePadel(), b = nuevaClavePadel();
     assert.equal(a.length, 8);
     assert.notEqual(a, b);
+});
+
+test('el error de apartar pádel va junto a su campo', () => {
+    assert.equal(campoApartadoPadel({ nombre: ' ', telefono: '5512345678' }), 'nombre');
+    assert.equal(campoApartadoPadel({ nombre: 'Ana', telefono: '55 1234' }), 'telefono');
+    assert.equal(campoApartadoPadel({ nombre: 'Ana', telefono: '55 1234 5678' }), null);
 });

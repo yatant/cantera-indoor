@@ -10,7 +10,7 @@ import {
 } from './datos.js';
 import { autorizadores, verificarPin, registrarFallo, intentosIniciales, segundosBloqueo, INTENTOS_MAX } from './cortesias-calc.js';
 import { PUNTO_PRINCIPAL, puntosDisponibles, nombrePunto, conStockDe } from './puntos-calc.js';
-import { dinero, parseCentavos, METODOS, CATEGORIAS_GASTO, SIN_CATEGORIA } from './resumen.js';
+import { dinero, parseCentavos, estadoCobro, METODOS, CATEGORIAS_GASTO, SIN_CATEGORIA } from './resumen.js';
 import { columnas, lineasTicket, lineasPrueba, ticketDeVenta } from './ticket-calc.js';
 import { leerAjustes, guardarAjustes, imprimirLineas } from './ticket-imprimir.js';
 
@@ -127,6 +127,8 @@ crearPagina({
         // ----- Cobrar -----
         const abrirCobro = () => { if (s.carrito.length) s.cobro = { metodo: 'efectivo', pagoCon: '', error: '' }; };
         const cambio = computed(() => { const p = parseCentavos(s.cobro?.pagoCon || ''); return p != null ? p - total.value : null; });
+        // Total · Recibido · Cambio/Falta y el error junto a «Pagó con» (espejo de estadoCobro en Pos.kt)
+        const estado = computed(() => estadoCobro(total.value, s.cobro?.pagoCon));
         async function cobrar() {
             const c = s.cobro, pagoConCent = c.metodo === 'efectivo' && c.pagoCon.trim() ? parseCentavos(c.pagoCon) : null;
             if (!s.turno) { c.error = 'Abre tu turno antes de cobrar.'; return; }
@@ -263,7 +265,7 @@ crearPagina({
         return {
             s, TODOS, METODOS, categorias, usaMasVendidos, visibles, total, unidades, salidasCent, agregar, cambiarCantidad, enter,
             vaciar, presionar, soltar, tocarProducto, pedirCantidad, aceptarCantidad, billetes,
-            abrirCobro, cambio, cobrar, abrir, categoriasSalida, abrirSalida, guardarSalida, prepararCorte, leerCorte, contado, piezasDe, sumarPieza, verResultado, cerrar,
+            abrirCobro, cambio, estado, cobrar, abrir, categoriasSalida, abrirSalida, guardarSalida, prepararCorte, leerCorte, contado, piezasDe, sumarPieza, verResultado, cerrar,
             DENOMINACIONES, denom, dinero, horaDe, esAdmin: () => usuario()?.rol === 'admin',
             puntos, variosPuntos, puntoElegido, nombrePuntoTurno, admins, costoCarrito, abrirCortesia, darCortesia,
             imprimirTicket, imprimirPrueba,

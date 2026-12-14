@@ -9,7 +9,9 @@ import { ROLES, PASSWORD_MINIMO, cambiarMiNombre, cambiarPassword, enviarRestabl
 import { escucharPines, guardarPin, quitarPin } from '../tienda/datos.js';
 import { datosPin, errorPinNuevo } from '../tienda/cortesias-calc.js';
 import { db } from '../comun/firebase.js';
-import { doc, onSnapshot, setDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
+import { doc, setDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
+// Lecturas medidas por módulo (?medir → lecturasPanel() en la consola)
+import { onSnapshot } from '../comun/lecturas.js';
 import { RUTA_CONTACTO, contactoDe, errorTelefono, limpiarTelefono, telefonoBonito } from '../../public-index/contacto.js';
 
 const { reactive, computed } = Vue;

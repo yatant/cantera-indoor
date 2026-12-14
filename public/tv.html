@@ -11,23 +11,25 @@
   <link rel="preload" href="/fonts/saira-italica.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/fuentes.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
-  <link rel="stylesheet" href="css/cantera.css">
+  <link rel="stylesheet" href="/css/cantera.css">
   <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
-  <link rel="stylesheet" href="css/tv.css">
+  <link rel="stylesheet" href="/css/tv.css">
 </head>
 <body>
-<div id="app" v-cloak :class="{ dormida: nocturno }" @dblclick="pantallaCompleta">
-  <div class="bg"></div>
+<div id="app" v-cloak>
+<!-- Vue no lee los atributos del propio #app (solo compila lo de adentro): las clases y eventos van en .tv -->
+<div class="tv" :class="{ dormida: nocturno }" @dblclick="pantallaCompleta">
+  <div class="bg" :class="'cancha-' + cancha.id"></div>
 
   <!-- Modo nocturno: fuera del horario de la cancha solo reloj y logo, cambiando de lugar -->
-  <div v-if="nocturno" class="nocturno" :style="{ left: posNocturno.x + '%', top: posNocturno.y + '%' }">
+  <div v-if="nocturno" class="nocturno" :class="'cancha-' + cancha.id" :style="{ left: posNocturno.x + '%', top: posNocturno.y + '%' }">
     <img src="/icons/logo.svg" alt="La Cantera Indoor">
     <div class="hora">{{ reloj }}</div>
     <div class="marca">Cantera <span>Indoor</span></div>
     <div v-if="apertura" class="abre">{{ apertura }}</div>
   </div>
 
-  <div v-else class="escena" :style="{ transform: `translate(${desplazamiento.x}px, ${desplazamiento.y}px)` }">
+  <div v-else class="escena" :class="'cancha-' + cancha.id" :style="{ transform: `translate(${desplazamiento.x}px, ${desplazamiento.y}px)` }">
     <header class="tv-top">
       <div class="tv-brand"><img class="mark" src="/icons/logo.svg" alt="La Cantera Indoor">Cantera <span>Indoor</span><button class="tv-cancha" title="Cambiar la cancha de esta TV" @click.stop="eligiendoCancha = true" @dblclick.stop>{{ cancha.nombre }}<i class="fa-solid fa-chevron-down"></i></button></div>
       <span v-if="estado === 'live'" class="tv-live"><span class="live-dot"></span> En vivo · {{ partido.torneo }}</span>
@@ -43,7 +45,7 @@
           <section class="board">
             <div class="side l" :class="{ flash: alertaFaltas === 'local' }">
               <div class="crest">{{ iniciales(partido.local?.nombre) }}</div>
-              <div style="min-width: 0">
+              <div class="min-0">
                 <div class="name">{{ partido.local?.nombre }}</div>
                 <div class="fouls"><i v-for="n in FALTAS_AVISO" :key="n" :class="{ on: n <= faltas('local'), max: faltas('local') >= FALTAS_AVISO }"></i><span>{{ faltas('local') }} faltas</span></div>
               </div>
@@ -55,7 +57,7 @@
             </div>
             <div class="side v" :class="{ flash: alertaFaltas === 'visitor' }">
               <div class="crest">{{ iniciales(partido.visitor?.nombre) }}</div>
-              <div style="min-width: 0">
+              <div class="min-0">
                 <div class="name">{{ partido.visitor?.nombre }}</div>
                 <div class="fouls"><span>{{ faltas('visitor') }} faltas</span><i v-for="n in FALTAS_AVISO" :key="n" :class="{ on: n <= faltas('visitor'), max: faltas('visitor') >= FALTAS_AVISO }"></i></div>
               </div>
@@ -103,14 +105,14 @@
             <ul class="anot l">
               <li v-for="(g, i) in anotadores('local')" :key="g.nombre" class="entra" :style="{ '--i': i + 4 }"><i class="fa-solid fa-futbol"></i>{{ g.nombre }}<b v-if="g.goles > 1">×{{ g.goles }}</b></li>
             </ul>
-            <div class="res entra" style="--i: 2">
+            <div class="res entra i-2">
               <small>{{ partido.local?.nombre }}</small>{{ partido.local?.goles || 0 }} – {{ partido.visitor?.goles || 0 }}<small>{{ partido.visitor?.nombre }}</small>
             </div>
             <ul class="anot v">
               <li v-for="(g, i) in anotadores('visitor')" :key="g.nombre" class="entra" :style="{ '--i': i + 4 }"><i class="fa-solid fa-futbol"></i>{{ g.nombre }}<b v-if="g.goles > 1">×{{ g.goles }}</b></li>
             </ul>
           </div>
-          <div v-if="partido.mvp?.nombre" class="mvp entra" style="--i: 8">
+          <div v-if="partido.mvp?.nombre" class="mvp entra i-8">
             <i class="fa-solid fa-star"></i>
             <div><div class="lbl">Jugador del partido</div><b>{{ partido.mvp.nombre }}</b><small>{{ partido.mvp.equipo }}</small></div>
           </div>
@@ -137,7 +139,7 @@
                     <span v-if="eq.racha.length" class="racha"><b v-for="(r, k) in eq.racha" :key="k" :class="r.res">{{ r.res[0] }}</b></span>
                     <div v-if="eq.goleador" class="gol"><i class="fa-solid fa-futbol"></i><b>{{ eq.goleador.nombre }}</b> · {{ eq.goleador.goles }} goles</div>
                   </div>
-                  <div class="pv-centro entra" style="order: 1; --i: 1">
+                  <div class="pv-centro entra i-1">
                     <div class="vs">VS</div>
                     <div class="falta">{{ previa.falta }}</div>
                     <template v-if="previa.h2h.jugados">
@@ -158,7 +160,7 @@
                 <div class="lam-tit"><small>Hoy · {{ diaHoy }}</small><h2>Próximos partidos</h2></div>
                 <div v-for="(p, i) in proximos" :key="p.key" class="px entra" :class="{ primero: i === 0 }" :style="{ '--i': i }">
                   <div class="h">{{ p.hora }}</div>
-                  <div style="min-width: 0">
+                  <div class="min-0">
                     <div class="t">{{ p.local }}<em>vs</em>{{ p.visitor }}</div>
                     <div class="tn">{{ p.torneo }}</div>
                   </div>
@@ -201,7 +203,7 @@
                     <h3><i class="fa-solid fa-futbol"></i> Goleadores</h3>
                     <div v-for="(g, i) in figurasLamina.goleadores" :key="g.key" class="fig entra" :style="{ '--i': i }">
                       <span class="n">{{ i + 1 }}</span>
-                      <div style="min-width: 0"><b>{{ g.nombre }}</b><small>{{ g.equipo }}</small></div>
+                      <div class="min-0"><b>{{ g.nombre }}</b><small>{{ g.equipo }}</small></div>
                       <span class="cant">{{ g.goles }}<i class="fa-solid fa-futbol"></i></span>
                     </div>
                     <div v-if="!figurasLamina.goleadores.length" class="fig-vacia">Todavía no hay goles.</div>
@@ -210,7 +212,7 @@
                     <h3><i class="fa-solid fa-star"></i> Más veces jugador del partido</h3>
                     <div v-for="(m, i) in figurasLamina.mvps" :key="m.key" class="fig entra" :style="{ '--i': i + 2 }">
                       <span class="n">{{ i + 1 }}</span>
-                      <div style="min-width: 0"><b>{{ m.nombre }}</b><small>{{ m.equipo }}</small></div>
+                      <div class="min-0"><b>{{ m.nombre }}</b><small>{{ m.equipo }}</small></div>
                       <span class="cant">{{ m.veces }}<i class="fa-solid fa-star"></i></span>
                     </div>
                     <div v-if="!figurasLamina.mvps.length" class="fig-vacia">Todavía no hay jugadores del partido.</div>
@@ -224,7 +226,7 @@
                   <div class="rs-t r" :class="{ dim: r.ganador && r.ganador !== r.local }">{{ r.local }}</div>
                   <div class="rs-s">{{ r.golesLocal }}<span>–</span>{{ r.golesVisitor }}</div>
                   <div class="rs-t" :class="{ dim: r.ganador && r.ganador !== r.visitor }">{{ r.visitor }}</div>
-                  <div class="rs-m">{{ r.cuando }} · {{ r.torneo }}<template v-if="r.shootouts"> · ganó {{ r.ganador }} en {{ cancha.desempate }}</template><template v-if="r.mvp"> · <i class="fa-solid fa-star" style="color: #fbbf24"></i> {{ r.mvp }}</template></div>
+                  <div class="rs-m">{{ r.cuando }} · {{ r.torneo }}<template v-if="r.shootouts"> · ganó {{ r.ganador }} en {{ cancha.desempate }}</template><template v-if="r.mvp"> · <i class="fa-solid fa-star oro"></i> {{ r.mvp }}</template></div>
                 </div>
               </template>
 
@@ -235,7 +237,7 @@
                     <h3><i class="fa-solid fa-ranking-star"></i> Mejores puntuaciones</h3>
                     <div v-for="(t, i) in copa.top" :key="t.key" class="fig entra" :style="{ '--i': i }">
                       <span class="n">{{ i + 1 }}</span>
-                      <div style="min-width: 0"><b>{{ t.nombre }}</b><small v-if="t.campeon"><i class="fa-solid fa-trophy" style="color: #fbbf24"></i> Campeón</small></div>
+                      <div class="min-0"><b>{{ t.nombre }}</b><small v-if="t.campeon"><i class="fa-solid fa-trophy oro"></i> Campeón</small></div>
                       <span class="cant">{{ t.puntos.toLocaleString('es-MX') }}</span>
                     </div>
                     <div v-if="!copa.top.length" class="fig-vacia">Todavía nadie entra al top.</div>
@@ -244,7 +246,7 @@
                     <h3><i class="fa-solid fa-futbol"></i> Goleadores de la Copa</h3>
                     <div v-for="(g, i) in copa.goleadores" :key="g.key" class="fig entra" :style="{ '--i': i + 2 }">
                       <span class="n">{{ i + 1 }}</span>
-                      <div style="min-width: 0"><b>{{ g.nombre }}</b><small>en el juego</small></div>
+                      <div class="min-0"><b>{{ g.nombre }}</b><small>en el juego</small></div>
                       <span class="cant">{{ g.goles }}<i class="fa-solid fa-futbol"></i></span>
                     </div>
                     <div v-if="!copa.goleadores.length" class="fig-vacia">Todavía no hay goles en el juego.</div>
@@ -262,9 +264,9 @@
                 <div class="ico"><i :class="promo.icono"></i></div>
                 <div>
                   <small class="entra">Cantera Indoor</small>
-                  <h2 class="entra" style="--i: 1">{{ promo.titulo }}</h2>
-                  <p class="entra" style="--i: 2">{{ promo.texto }}</p>
-                  <div v-if="promo.web" class="web entra" style="--i: 3"><i class="fa-solid fa-globe"></i> {{ host }}</div>
+                  <h2 class="entra i-1">{{ promo.titulo }}</h2>
+                  <p class="entra i-2">{{ promo.texto }}</p>
+                  <div v-if="promo.web" class="web entra i-3"><i class="fa-solid fa-globe"></i> {{ host }}</div>
                 </div>
               </div>
             </div>
@@ -313,7 +315,7 @@
   </div>
 
   <!-- Selector de cancha: cada TV muestra una cancha y la recuerda -->
-  <div v-if="eligiendoCancha" class="picker" @click="eligiendoCancha = false" @dblclick.stop>
+  <div v-if="eligiendoCancha" class="picker" :class="'cancha-' + cancha.id" @click="eligiendoCancha = false" @dblclick.stop>
     <div class="picker-box" @click.stop>
       <h2>¿Qué cancha muestra esta TV?</h2>
       <div class="picker-opts">
@@ -329,6 +331,7 @@
   <button v-if="!sonido && !nocturno" class="sound-btn" @click.stop="activarSonido"><i class="fa-solid fa-volume-xmark"></i> Activar sonido de goles</button>
   <div class="fs-hint" v-if="!esPantallaCompleta && !nocturno">Doble clic para pantalla completa</div>
 </div>
-<script type="module" src="js/tv.js"></script>
+</div>
+<script type="module" src="/js/tv.js"></script>
 </body>
 </html>

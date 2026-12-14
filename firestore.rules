@@ -70,21 +70,75 @@ service cloud.firestore {
     }
 
     // Fichas y estadísticas acumuladas de los jugadores (año de nacimiento, nunca la fecha completa).
-    // Solo las leen administradores y árbitros; la web lee `resumen/jugadores`.
+    // Solo las leen administradores y árbitros; la web lee `resumen/jugadores_0..3`.
     // El árbitro crea jugadores (refuerzos) y suma estadísticas al finalizar un partido.
+    // Lectura pública: la web pública abre la ficha de un jugador (1 lectura) y lo busca al dar Enter
+    // por `prefijos` (a lo más 5). Por eso aquí solo van datos públicos: nombre, año de nacimiento
+    // (nunca la fecha completa, que el panel y la app borran) y estadísticas.
     match /jugadores/{jugadorId} {
-      allow read: if puedeArbitrar();
+      allow get: if true;
+      allow list: if (request.query.limit != null && request.query.limit <= 5) || puedeArbitrar();
       allow create, update: if puedeArbitrar();
       allow delete: if esAdmin();
     }
 
-    // Lo que la web muestra de todos los jugadores, en un solo documento (1 lectura en vez de una por
-    // jugador): nombre, año de nacimiento y estadísticas. La app lo actualiza junto con `jugadores`.
-    match /resumen/jugadores {
-      allow read: if true;
-      allow create, update: if puedeArbitrar()
+    // Lo que la web muestra de los jugadores (nombre, año de nacimiento y estadísticas), repartido en
+    // 4 documentos según la primera letra del id (1 lectura por parte en vez de una por jugador).
+    // La app lo actualiza junto con `jugadores`. Misma regla que public-index/partes-jugadores.js y
+    // PartesJugadores.kt: si cambias los tramos de letras, cambia los tres.
+    function parteResumen(jugadorId) {
+      return jugadorId.matches('[G-U].*') ? 'jugadores_1'
+        : jugadorId.matches('[V-Za-k].*') ? 'jugadores_2'
+        : jugadorId.matches('[l-z].*') ? 'jugadores_3'
+        : 'jugadores_0';
+    }
+
+    function jugadorRegistrado(jugadorId) {
+      return jugadorId in get(/databases/$(database)/documents/resumen/$(parteResumen(jugadorId))).data.jugadores;
+    }
+
+    match /resumen/{parte} {
+      allow read: if parte.matches('jugadores_[0-3]');
+      allow create, update: if parte.matches('jugadores_[0-3]') && puedeArbitrar()
         && request.resource.data.keys().hasOnly(['jugadores', 'actualizado'])
         && request.resource.data.jugadores is map;
+      allow delete: if parte.matches('jugadores_[0-3]') && esAdmin();
+    }
+
+    // Líderes de la web pública (public-index/jugadores-web.js ↔ JugadoresWeb.kt): los primeros de cada
+    // categoría y la referencia de la carta de Copa. Lo actualizan quien suma estadísticas (árbitro o
+    // admin) y la revisión del panel o de la app.
+    match /resumen/lideres {
+      allow read: if true;
+      allow create, update: if puedeArbitrar()
+        && request.resource.data.keys().hasOnly(['listas', 'jugadores', 'copa', 'version', 'actualizado'])
+        && request.resource.data.listas is map
+        && request.resource.data.jugadores is map;
+      allow delete: if esAdmin();
+    }
+
+    // El documento único de antes de repartir: ya nadie escribe en él (una app sin actualizar falla
+    // al guardar en vez de dejar la web desfasada). Se lee mientras se reparte y luego se borra.
+    match /resumen/jugadores {
+      allow read: if true;
+      allow delete: if esAdmin();
+    }
+
+    // Resúmenes de torneos cerrados para la web pública, que así no descarga torneos archivados
+    // (public-index/resumenes-torneo.js ↔ ResumenesTorneo.kt). Los escribe el admin al cerrar la final
+    // o con «Recalcular resúmenes».
+    match /resumen/salon {
+      allow read: if true;
+      allow create, update: if esAdmin()
+        && request.resource.data.keys().hasOnly(['torneos', 'actualizado'])
+        && request.resource.data.torneos is map;
+      allow delete: if esAdmin();
+    }
+    match /historial_jugadores/{jugadorId} {
+      allow read: if true;
+      allow create, update: if esAdmin()
+        && request.resource.data.keys().hasOnly(['torneos'])
+        && request.resource.data.torneos is map;
       allow delete: if esAdmin();
     }
 
@@ -646,10 +700,10 @@ service cloud.firestore {
     // Veces que se ha elegido a cada jugador: un solo documento
     // { veces: { jugadorId: n }, ultimos: [ids del último equipo elegido] }.
     // Cualquiera (sin sesión) suma 1 a los jugadores de `ultimos` (de 1 a 6, sin repetir, que existan en
-    // resumen/jugadores) y a nadie más; no se puede restar, borrar ni poner otro número.
+    // resumen/jugadores_0..3) y a nadie más; no se puede restar, borrar ni poner otro número.
     function sumaUno(nuevo, viejo, k) {
       return nuevo[k] == viejo.get(k, 0) + 1
-        && k in get(/databases/$(database)/documents/resumen/jugadores).data.jugadores;
+        && jugadorRegistrado(k);
     }
 
     function eleccionesValidas(d, viejo) {
@@ -678,12 +732,12 @@ service cloud.firestore {
 
     // Goleadores de la Copa: un solo documento { goles: { jugadorId: n }, ultimos: [ids que anotaron] }.
     // Al terminar el torneo o el reto cualquiera (sin sesión) suma de 1 a 60 goles a los jugadores de `ultimos`
-    // (de 1 a 6, sin repetir, que existan en resumen/jugadores) y a nadie más; no se puede restar ni borrar.
+    // (de 1 a 6, sin repetir, que existan en resumen/jugadores_0..3) y a nadie más; no se puede restar ni borrar.
     function sumaGoles(nuevo, viejo, k) {
       return nuevo[k] is int
         && nuevo[k] > viejo.get(k, 0)
         && nuevo[k] <= viejo.get(k, 0) + 60
-        && k in get(/databases/$(database)/documents/resumen/jugadores).data.jugadores;
+        && jugadorRegistrado(k);
     }
 
     function golesValidos(d, viejo) {

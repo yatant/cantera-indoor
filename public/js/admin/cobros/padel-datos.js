@@ -3,8 +3,10 @@
 import { db, bitacora } from '../comun/firebase.js';
 import { configPadelDe, apartadosPadelDe, idApartadoPadel, mesPadelDe, limpiarTelefono, canchaPadelDe, nuevaClavePadel, DIAS_PADEL, DURACION_PADEL_MIN } from './padel-calc.js';
 import {
-    doc, getDoc, onSnapshot, setDoc, runTransaction, writeBatch, deleteField, serverTimestamp,
+    doc, setDoc, runTransaction, writeBatch, deleteField, serverTimestamp,
 } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
+// Lecturas medidas por módulo (?medir → lecturasPanel() en la consola)
+import { onSnapshot, getDoc } from '../comun/lecturas.js';
 
 const configRef = doc(db, 'padel_config', 'general');
 const mesRef = (mes) => doc(db, 'padel_apartados', mes);

@@ -1,5 +1,7 @@
 package com.blacklabs.cantera.admin.ui.torneos
 
+import com.blacklabs.cantera.admin.ui.components.ChipAccion
+import androidx.compose.material.icons.filled.Refresh
 import com.blacklabs.cantera.admin.ui.components.Dibujo
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
@@ -143,6 +145,7 @@ fun TorneosScreen(
                             }
                         },
                         onToggleInactivos = vm::toggleInactivos,
+                        onRecalcular = vm::recalcularResumenes,
                         onLogout = onLogout,
                         programadosPorTorneo = programadosPorTorneo,
                         onVerJornada = onVerJornada,
@@ -200,6 +203,7 @@ private fun TorneosList(
     onOpen: (String) -> Unit,
     onNew: () -> Unit,
     onToggleInactivos: () -> Unit,
+    onRecalcular: () -> Unit,
     onLogout: () -> Unit,
     programadosPorTorneo: Map<String, Int>,
     onVerJornada: (String) -> Unit,
@@ -242,6 +246,21 @@ private fun TorneosList(
                             onClick = onToggleInactivos,
                             label = { Text("Mostrar inactivos") },
                             leadingIcon = { Icon(Icons.Default.VisibilityOff, null, Modifier.size(18.dp)) },
+                        )
+                        // Rehace el Salón de la fama y el historial de jugadores de la web (como el panel)
+                        var confirmar by remember { mutableStateOf(false) }
+                        ChipAccion(
+                            onClick = { if (!state.recalculando) confirmar = true },
+                            label = { Text(if (state.recalculando) "Recalculando…" else "Recalcular resúmenes") },
+                            leadingIcon = { Icon(Icons.Default.Refresh, null, Modifier.size(18.dp)) },
+                        )
+                        if (confirmar) ConfirmDialog(
+                            title = "¿Recalcular resúmenes?",
+                            text = "Lee una vez todos los torneos con campeón (1 lectura por torneo) y rehace el Salón de la fama y el historial de los jugadores que usa la web pública.",
+                            confirmLabel = "Recalcular",
+                            onConfirm = { confirmar = false; onRecalcular() },
+                            onDismiss = { confirmar = false },
+                            icon = Icons.Default.Refresh,
                         )
                     }
                 }

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Páginas públicas que Google debe conocer. Las fichas de jugador (/jugador/…) se descubren desde la web. -->
+<!-- Páginas públicas que Google debe conocer. Las fichas de jugador (/jugador/…), de equipo (/equipo/…) y de torneo (/torneo/…) se descubren desde la web. -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://cantera-indoor.web.app/</loc>
@@ -7,19 +7,24 @@
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://cantera-indoor.web.app/?s=torneos</loc>
+    <loc>https://cantera-indoor.web.app/torneos</loc>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://cantera-indoor.web.app/?s=jugadores</loc>
+    <loc>https://cantera-indoor.web.app/jugadores</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://cantera-indoor.web.app/?s=renta</loc>
+    <loc>https://cantera-indoor.web.app/salon</loc>
     <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://cantera-indoor.web.app/actividad</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
   </url>
   <url>
     <loc>https://cantera-indoor.web.app/juego</loc>

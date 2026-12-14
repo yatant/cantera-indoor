@@ -107,8 +107,8 @@ class PadelViewModel(
     }
 
     fun apartar(cancha: CanchaPadel, fecha: String, inicio: String, nombre: String, telefono: String, precioCent: Long?, onDone: () -> Unit) {
-        Padel.errorApartado(nombre, telefono)?.let { return fallo(it) }
-        if (precioCent == null || precioCent < 0) return fallo("El precio no es válido.")
+        Padel.errorApartado(nombre, telefono)?.let { e -> return _state.update { it.copy(op = Operacion(error = e, campo = Padel.campoApartado(nombre, telefono))) } }
+        if (precioCent == null || precioCent < 0) return _state.update { it.copy(op = Operacion(error = "El precio no es válido.", campo = "precio")) }
         ejecutar("Apartado: ${cancha.nombre} a las $inicio", onDone) {
             repo.apartar(cancha, fecha, inicio, nombre, telefono, precioCent, usuario)
         }

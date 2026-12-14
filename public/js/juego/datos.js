@@ -1,5 +1,5 @@
 // Copa Cantera: lo que el juego lee y escribe en Firestore.
-// - resumen/jugadores (lectura pública, 1 documento con todos los jugadores).
+// - resumen/jugadores_0..3 (lectura pública: todos los jugadores repartidos en 4 documentos, ver partes-jugadores.js).
 // - juego/elecciones: veces que se ha elegido a cada jugador y el último equipo (1 documento; las reglas solo dejan sumar 1).
 // - juego/goleadores: goles que ha metido cada jugador real en la Copa (las reglas solo dejan sumar 1 a 15 por partido).
 // - juego_puntuaciones: mejores puntuaciones (solo se crean; nadie las cambia salvo el admin).
@@ -7,11 +7,11 @@
 // Para gastar pocas lecturas, los top 10 se guardan 2 minutos en la pestaña (sessionStorage) y los
 // goles se escriben una sola vez al terminar el torneo o el reto.
 import { db } from '../firebase-config.js';
+import { idsPartes, unir } from '../public-index/partes-jugadores.js';
 import {
     collection, doc, getDoc, getDocFromServer, getDocFromCache, getDocs, setDoc, addDoc, increment, serverTimestamp, query, orderBy, limit, where,
 } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
 
-const resumenRef = doc(db, 'resumen', 'jugadores');
 const eleccionesRef = doc(db, 'juego', 'elecciones');
 const goleadoresRef = doc(db, 'juego', 'goleadores');
 const puntuacionesRef = collection(db, 'juego_puntuaciones');
@@ -42,15 +42,23 @@ const conLimite = (promesa, ms) => Promise.race([
  * cuando había menos jugadores); solo si no hay conexión se usa la copia guardada.
  */
 export async function cargarJugadores() {
-    let snap, deServidor = true;
+    const partes = idsPartes().map(id => doc(db, 'resumen', id));
+    let snaps, deServidor = true;
     try {
-        snap = await conLimite(getDocFromServer(resumenRef), 12000);
+        snaps = await conLimite(Promise.all(partes.map(r => getDocFromServer(r))), 12000);
     } catch (e) {
         console.warn('Sin servidor; se usa la copia guardada de los jugadores', e);
         deServidor = false;
-        snap = await getDocFromCache(resumenRef).catch(() => { throw e; });
+        snaps = await Promise.all(partes.map(r => getDocFromCache(r).catch(() => null)));
+        if (snaps.every(x => !x)) throw e;
     }
-    const jugadores = Object.entries(snap.get('jugadores') || {})
+    const mapas = snaps.map(x => x?.get('jugadores') || {});
+    let mapa = unir(mapas);
+    // Mientras no se reparta el documento único de antes (lo hace el panel o la app), se usa ese
+    if (!Object.keys(mapa).length) {
+        mapa = (await getDoc(doc(db, 'resumen', 'jugadores')).catch(() => null))?.get('jugadores') || {};
+    }
+    const jugadores = Object.entries(mapa)
         .filter(([, d]) => d?.nombre)
         .map(([id, d]) => ({ id, ...d }));
     return { jugadores, deServidor };

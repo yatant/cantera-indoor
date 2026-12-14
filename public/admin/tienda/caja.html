@@ -62,7 +62,7 @@
           <div v-if="!s.carrito.length" class="faint" style="padding:20px 0;text-align:center">Toca un producto o escanéalo.</div>
           <div v-for="x in s.carrito" :key="x.producto.id" class="linea">
             <div style="min-width:0"><b class="truncate" style="display:block">{{ x.producto.nombre }}</b><span class="faint" style="font-size:12px">{{ dinero(x.producto.precioCent) }} c/u</span></div>
-            <div class="cantidad"><button class="btn sm" @click="cambiarCantidad(x.producto.id, x.cantidad - 1)">−</button><b>{{ x.cantidad }}</b><button class="btn sm" @click="cambiarCantidad(x.producto.id, x.cantidad + 1)">+</button></div>
+            <div class="cantidad"><button class="btn sm" @click="cambiarCantidad(x.producto.id, x.cantidad - 1)" :aria-label="'Quitar uno de ' + x.producto.nombre">−</button><b aria-live="polite">{{ x.cantidad }}</b><button class="btn sm" @click="cambiarCantidad(x.producto.id, x.cantidad + 1)" :aria-label="'Agregar uno de ' + x.producto.nombre">+</button></div>
             <b class="r">{{ dinero(x.producto.precioCent * x.cantidad) }}</b>
           </div>
           <div class="total-ticket"><span>{{ unidades }} piezas</span><b>{{ dinero(total) }}</b></div>
@@ -74,15 +74,23 @@
 
   <div v-if="s.cobro" class="modal-bg" @click.self="s.cobro = null">
     <form class="card modal" @submit.prevent="cobrar">
-      <h3>Cobrar {{ dinero(total) }}</h3>
+      <h3>Cobrar</h3>
       <div class="chips" style="margin-bottom:14px"><button type="button" v-for="(n, k) in METODOS" :key="k" :class="{ on: s.cobro.metodo === k }" @click="s.cobro.metodo = k">{{ n }}</button></div>
+      <!-- Total · Recibido · Cambio de un vistazo (ResumenCobro en CajaScreen.kt) -->
+      <div class="cobro-resumen" :class="{ efectivo: s.cobro.metodo === 'efectivo', falta: s.cobro.metodo === 'efectivo' && estado.faltaCent > 0 }" aria-live="polite">
+        <div><span class="label">Total</span><b>{{ dinero(total) }}</b></div>
+        <template v-if="s.cobro.metodo === 'efectivo'">
+          <div><span class="label">Recibido</span><b>{{ estado.recibidoCent != null ? dinero(estado.recibidoCent) : '—' }}</b></div>
+          <div class="cambio"><span class="label">{{ estado.faltaCent > 0 ? 'Falta' : 'Cambio' }}</span><b class="cambio-grande" :class="{ falta: estado.faltaCent > 0 }">{{ estado.faltaCent > 0 ? dinero(estado.faltaCent) : estado.cambioCent != null ? dinero(estado.cambioCent) : '—' }}</b></div>
+        </template>
+      </div>
       <template v-if="s.cobro.metodo === 'efectivo'">
-        <label class="field">Pagó con (opcional)<input v-model="s.cobro.pagoCon" inputmode="decimal" placeholder="$0.00" v-foco></label>
-        <div class="chips" style="margin:8px 0 0"><button type="button" v-for="b in billetes" :key="b" @click="s.cobro.pagoCon = String(b / 100)">{{ dinero(b) }}</button></div>
-        <div v-if="cambio != null" class="cambio-caja" :class="{ falta: cambio < 0 }"><span class="label">{{ cambio < 0 ? 'Falta' : 'Cambio' }}</span><b class="cambio-grande" :class="{ falta: cambio < 0 }">{{ dinero(Math.abs(cambio)) }}</b></div>
+        <label class="field">Pagó con<input v-model="s.cobro.pagoCon" inputmode="decimal" :placeholder="dinero(total)" v-foco :aria-invalid="!!estado.error" aria-describedby="ayuda-pago">
+          <span v-if="estado.error" id="ayuda-pago" class="error-campo">{{ estado.error }}</span><span v-else id="ayuda-pago" class="faint" style="font-weight:500;font-size:12px">Vacío = pago exacto</span></label>
+        <div class="chips" style="margin:8px 0 0"><button type="button" @click="s.cobro.pagoCon = ''">Exacto</button><button type="button" v-for="b in billetes" :key="b" @click="s.cobro.pagoCon = String(b / 100)">{{ dinero(b) }}</button></div>
       </template>
       <div v-if="s.cobro.error" class="error">{{ s.cobro.error }}</div>
-      <div class="acciones"><button type="button" class="btn" @click="s.cobro = null">Cancelar</button><button class="btn primary" :disabled="s.cobrando" :aria-busy="s.cobrando">{{ s.cobrando ? 'Cobrando…' : 'Cobrar' }}</button></div>
+      <div class="acciones"><button type="button" class="btn" @click="s.cobro = null">Cancelar</button><button class="btn primary btn-cobrar" :disabled="s.cobrando || (s.cobro.metodo === 'efectivo' && !!estado.error)" :aria-busy="s.cobrando">{{ s.cobrando ? 'Cobrando…' : 'Cobrar ' + dinero(total) }}</button></div>
     </form>
   </div>
 

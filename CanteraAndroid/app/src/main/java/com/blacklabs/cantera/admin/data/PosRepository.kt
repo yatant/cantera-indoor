@@ -52,6 +52,7 @@ class PosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
      */
     val catalogo: SharedFlow<Catalogo> = callbackFlow {
         val registration = productosRef.addSnapshotListener(MetadataChanges.INCLUDE) { snap, error ->
+            MedidorLecturas.contar("tienda", snap)
             if (error != null) {
                 close(error)
                 return@addSnapshotListener
@@ -73,6 +74,7 @@ class PosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
     /** Puntos de venta guardados (también los inactivos), en vivo. Los lee también el cajero para abrir su turno. */
     val puntos: SharedFlow<List<PuntoVenta>> = callbackFlow {
         val registration = puntosRef.addSnapshotListener { snap, error ->
+            MedidorLecturas.contar("tienda", snap)
             if (error != null) {
                 close(error)
                 return@addSnapshotListener
@@ -97,6 +99,7 @@ class PosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
     /** Catálogo de categorías guardado (`pos_config/categorias.lista`), en vivo; null si aún no existe (admin). */
     fun categorias(): Flow<List<String>?> = callbackFlow {
         val registration = categoriasRef.addSnapshotListener { snap, error ->
+            MedidorLecturas.contar("tienda", snap)
             if (error != null) {
                 close(error)
                 return@addSnapshotListener
@@ -222,6 +225,7 @@ class PosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
     fun turnoAbierto(cajeroId: String): Flow<Turno?> = callbackFlow {
         val registration = turnosRef.whereEqualTo("cajeroId", cajeroId).whereEqualTo("estado", "abierto")
             .addSnapshotListener { snap, error ->
+                MedidorLecturas.contar("tienda", snap)
                 if (error != null) {
                     close(error)
                     return@addSnapshotListener
@@ -287,6 +291,7 @@ class PosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
     fun turnos(n: Long = 40): Flow<List<Turno>> = callbackFlow {
         val registration = turnosRef.orderBy("aperturaLocal", Query.Direction.DESCENDING).limit(n)
             .addSnapshotListener { snap, error ->
+                MedidorLecturas.contar("tienda", snap)
                 if (error != null) {
                     close(error)
                     return@addSnapshotListener
@@ -299,6 +304,7 @@ class PosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
     /** Turnos abiertos de todos los cajeros (admin): para pagar un gasto "del cajón" de uno de ellos. */
     fun turnosAbiertos(): Flow<List<Turno>> = callbackFlow {
         val registration = turnosRef.whereEqualTo("estado", "abierto").addSnapshotListener { snap, error ->
+            MedidorLecturas.contar("tienda", snap)
             if (error != null) {
                 close(error)
                 return@addSnapshotListener
@@ -318,6 +324,7 @@ class PosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
 
     private fun Query.comoGastos(): Flow<List<Gasto>> = callbackFlow {
         val registration = addSnapshotListener { snap, error ->
+            MedidorLecturas.contar("tienda", snap)
             if (error != null) {
                 close(error)
                 return@addSnapshotListener
@@ -366,6 +373,7 @@ class PosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
 
     fun personal(): Flow<List<Personal>> = callbackFlow {
         val registration = personalRef.addSnapshotListener { snap, error ->
+            MedidorLecturas.contar("tienda", snap)
             if (error != null) {
                 close(error)
                 return@addSnapshotListener
@@ -489,6 +497,7 @@ class PosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
     fun movimientos(n: Long = 40): Flow<List<Movimiento>> = callbackFlow {
         val registration = movimientosRef.orderBy("fecha", Query.Direction.DESCENDING).limit(n)
             .addSnapshotListener { snap, error ->
+                MedidorLecturas.contar("tienda", snap)
                 if (error != null) {
                     close(error)
                     return@addSnapshotListener
@@ -561,6 +570,7 @@ class PosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
     /** PIN de los admins (solo su hash), en vivo; sin permiso la lista queda vacía. Sin conexión sale de la copia local. */
     fun pines(): Flow<List<PinAdmin>> = callbackFlow {
         val registration = pinesRef.addSnapshotListener { snap, error ->
+            MedidorLecturas.contar("tienda", snap)
             if (error != null) {
                 trySend(emptyList())
                 return@addSnapshotListener

@@ -225,7 +225,7 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
         coloresDeTorneos(torneos.filter { it.status != TorneoStatus.Inactivo }.map { it.id })
     }
     // Se crea al entrar (no hasta abrir la pestaña Jugadores): así revisa en cuanto abre la app que el
-    // resumen de jugadores de la web (resumen/jugadores) esté al día. Es la misma instancia que usan
+    // resumen de jugadores de la web (resumen/jugadores_0..3) esté al día. Es la misma instancia que usan
     // las demás pantallas, así que la lista se descarga una sola vez.
     if (veLiga) viewModel<JugadoresViewModel>()
     val cambiosSinPublicar = if (esAdmin) jornada?.slotsCambiados?.size ?: 0 else 0
