@@ -1365,8 +1365,17 @@ main#contenido:focus { outline: none; }
 @media (min-width: 1280px) {
   .boton-riel { display: grid; margin-right: 4px; }
   .con-riel { padding-left: 232px; }
-  .con-riel .riel { display: flex; flex-direction: column; gap: 4px; position: fixed; z-index: 41; top: 0; bottom: 0; left: 0; width: 232px; padding: 14px 12px;
-    background: var(--surface); border-right: 1px solid var(--border); overflow-y: auto; view-transition-name: riel; }
+  .riel { display: flex; flex-direction: column; gap: 4px; position: fixed; z-index: 41; top: 0; bottom: 0; left: 0; width: 232px; padding: 14px 12px;
+    background: var(--surface); border-right: 1px solid var(--border); overflow-y: auto; view-transition-name: riel;
+    /* Cerrado: se desliza a la izquierda (no desaparece de golpe) */
+    transform: translateX(-100%); visibility: hidden; }
+  .con-riel .riel { transform: none; visibility: visible; }
+  /* Solo al tocar el botón (html.riel-anima, marco.js · alternarRiel): el menú se desliza y el contenido se recorre al mismo ritmo.
+     Al cargar una página no hay animación. */
+  .riel-anima .riel { transition: transform .32s var(--curva, cubic-bezier(.2, .8, .2, 1)), visibility 0s .32s; }
+  .riel-anima .con-riel .riel { transition: transform .32s var(--curva, cubic-bezier(.2, .8, .2, 1)), visibility 0s; }
+  .riel-anima div:has(> nav.riel) { transition: padding-left .32s var(--curva, cubic-bezier(.2, .8, .2, 1)); }
+  .riel-anima .topbar .wrap > .brand, .riel-anima .hueco-secciones { animation: fundido .32s ease-out; }
   .riel .brand { display: flex; align-items: center; gap: 10px; padding: 6px 10px 14px; margin-bottom: 6px; border-bottom: 1px solid var(--border); text-decoration: none; }
   .riel .brand img { width: 34px; height: 34px; }
   .riel .brand .brand-name { display: inline; }
@@ -1382,4 +1391,5 @@ main#contenido:focus { outline: none; }
   .con-riel .topbar .boton-tema { margin-left: auto; }
 }
 @media (min-width: 1280px) and (hover: hover) { .riel > a:not(.brand):not(.on):hover { background: color-mix(in srgb, var(--ac) 8%, transparent); color: var(--text); } }
+@media (prefers-reduced-motion: reduce) { .riel-anima .riel, .riel-anima div:has(> nav.riel) { transition: none !important; } }
 @media print { .riel { display: none !important; } .con-riel { padding-left: 0 !important; } }

@@ -497,7 +497,14 @@ export function crearPagina({ seccion, sub = 'index', setup = () => ({}), rediri
             });
             // Menú lateral en pantallas anchas: abierto salvo que lo hayas cerrado (se recuerda al navegar y al volver)
             const rielAbierto = ref(guardado('panel-riel', '1') !== '0');
-            const alternarRiel = () => { rielAbierto.value = !rielAbierto.value; guardar('panel-riel', rielAbierto.value ? '1' : '0'); };
+            const alternarRiel = () => {
+                // La animación solo al tocar el botón (no al cargar cada página): html.riel-anima unos instantes
+                const html = document.documentElement;
+                html.classList.add('riel-anima');
+                clearTimeout(alternarRiel.reloj);
+                alternarRiel.reloj = setTimeout(() => html.classList.remove('riel-anima'), 400);
+                rielAbierto.value = !rielAbierto.value; guardar('panel-riel', rielAbierto.value ? '1' : '0');
+            };
             const etiqueta = (x) => (x.id === 'tienda' && ses.usuario?.rol === 'cajero' ? 'Caja' : x.nombre);
 
             async function hacerLogin() {

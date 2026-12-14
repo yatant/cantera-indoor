@@ -28,12 +28,23 @@ button:where(.sel-boton) { box-sizing: border-box; display: inline-flex; align-i
 select.sel-oculto:user-invalid + .sel-boton { border-color: var(--live, #ef4444); }
 .sel-menu { position: fixed; z-index: 2000; display: flex; flex-direction: column; min-width: 180px; max-width: min(420px, calc(100vw - 16px)); padding: 6px;
   border-radius: 16px; border: 1px solid var(--border, var(--cc-borde-fuerte, var(--borde, #ddd))); background: var(--surface, var(--cc-sup-1, var(--caja, #fff)));
-  color: var(--text, var(--cc-texto-1, var(--texto, #111))); box-shadow: var(--shadow-lg, 0 18px 40px rgba(0, 0, 0, .28)); animation: sel-entra .16s cubic-bezier(.2, .8, .2, 1); }
-.sel-menu.arriba { animation-name: sel-entra-arriba; }
+  color: var(--text, var(--cc-texto-1, var(--texto, #111))); box-shadow: var(--shadow-lg, 0 18px 40px rgba(0, 0, 0, .28));
+  transform-origin: top center; animation: sel-entra .24s cubic-bezier(.2, .9, .25, 1.15); }
+.sel-menu.arriba { transform-origin: bottom center; animation-name: sel-entra-arriba; }
+/* Al cerrar se desvanece hacia el botón en lugar de desaparecer de golpe */
+.sel-menu.cerrando { pointer-events: none; animation: sel-sale .16s ease-in forwards; }
+.sel-menu.arriba.cerrando { animation-name: sel-sale-arriba; }
+@keyframes sel-sale { to { opacity: 0; transform: translateY(-6px) scaleY(.92); } }
+@keyframes sel-sale-arriba { to { opacity: 0; transform: translateY(6px) scaleY(.92); } }
+/* Las opciones entran una tras otra */
+.sel-menu .sel-opcion { animation: sel-opcion .26s backwards cubic-bezier(.2, .8, .2, 1); animation-delay: calc(min(var(--n, 0), 10) * 18ms); }
+@keyframes sel-opcion { from { opacity: 0; transform: translateY(-4px); } }
+.sel-boton .sel-texto.cambio { animation: sel-cambio .3s cubic-bezier(.2, .8, .2, 1); }
+@keyframes sel-cambio { from { opacity: 0; transform: translateY(4px); } }
 .sel-menu:focus { outline: none; }
-@keyframes sel-entra { from { opacity: 0; transform: translateY(-6px) scale(.98); } }
-@keyframes sel-entra-arriba { from { opacity: 0; transform: translateY(6px) scale(.98); } }
-@media (prefers-reduced-motion: reduce) { .sel-menu { animation: none; } }
+@keyframes sel-entra { from { opacity: 0; transform: translateY(-8px) scaleY(.85); } }
+@keyframes sel-entra-arriba { from { opacity: 0; transform: translateY(8px) scaleY(.85); } }
+@media (prefers-reduced-motion: reduce) { .sel-menu, .sel-menu .sel-opcion, .sel-boton .sel-texto.cambio { animation: none !important; } }
 .sel-buscar { all: unset; box-sizing: border-box; flex: none; height: 38px; margin: 0 0 6px; padding: 0 12px; border-radius: 10px; font: inherit; font-size: 14px;
   background: var(--surface-2, var(--cc-sup-2, rgba(127, 127, 127, .12))); color: inherit; }
 .sel-lista { overflow: auto; overscroll-behavior: contain; display: grid; gap: 2px; }
@@ -135,6 +146,8 @@ function elegir(sel, i) {
     const cambio = sel.selectedIndex !== i;
     sel.selectedIndex = i;
     if (cambio) {
+        const t = mejorados.get(sel)?.boton.querySelector('.sel-texto');
+        if (t) { t.classList.remove('cambio'); void t.offsetWidth; t.classList.add('cambio'); }
         sel.dispatchEvent(new Event('input', { bubbles: true }));
         sel.dispatchEvent(new Event('change', { bubbles: true }));
     }
@@ -190,6 +203,8 @@ function pintarMenu() {
         div.className = 'sel-opcion';
         div.setAttribute('role', 'option');
         div.dataset.i = i;
+        if (!busqueda) div.style.setProperty('--n', visibles.indexOf(i));
+        else div.style.animation = 'none';
         div.setAttribute('aria-selected', o.elegida ? 'true' : 'false');
         if (o.deshabilitada) div.setAttribute('aria-disabled', 'true');
         div.innerHTML = CHECK;
@@ -260,7 +275,9 @@ function cerrar(enfocar = false) {
     if (!abierto) return;
     const { sel, menu } = abierto;
     abierto = null;
-    menu.remove();
+    // Sale con animación y luego se quita (si no hay animaciones, de inmediato)
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) menu.remove();
+    else { menu.classList.add('cerrando'); setTimeout(() => menu.remove(), 170); }
     const d = mejorados.get(sel);
     if (d) { d.boton.setAttribute('aria-expanded', 'false'); if (enfocar && d.boton.isConnected) d.boton.focus({ preventScroll: true }); }
 }

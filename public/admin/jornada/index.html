@@ -23,11 +23,11 @@
   <section>
     <div class="page-head">
       <div><h1>Jornada</h1><p>Semana {{ semana }} · arma el tablero y publícalo; la web y la TV lo ven al instante.</p></div>
-      <div class="seg"><button v-for="c in CANCHAS" :key="c.id" :class="{ on: s.cancha === c.id }" @click="cambiarCancha(c.id)">{{ c.corto }}</button></div>
+      <div class="seg"><button v-for="c in CANCHAS" :key="c.id" :class="{ on: (s.pedida || s.cancha) === c.id }" :aria-busy="s.pedida === c.id" @click="cambiarCancha(c.id)">{{ c.corto }}</button></div>
     </div>
     <!-- En tablet (pestañas por día) el lado izquierdo lleva controles, resumen y días; el derecho, los horarios -->
     <div class="jornada-cuerpo">
-    <aside class="jornada-lado" :class="{ plegado: !(s.verResumen || !ocupadosSemana) }">
+    <aside class="jornada-lado" :class="{ plegado: !(s.verResumen || !ocupadosSemana), cambiando: s.pedida }">
     <div class="barra-editor card barra-jornada">
       <button class="btn sm btn-magia" @click="autogenerar"><i class="fa-solid fa-wand-magic-sparkles"></i> Autogenerar</button>
       <button class="btn sm" @click="verEquipos = true" title="Equipos esta semana"><i class="fa-solid fa-people-group"></i><span class="opc-txt">Equipos</span><span v-if="sinPartido" class="globo">{{ sinPartido }}</span></button>
@@ -94,7 +94,7 @@
 
     </template>
     </aside>
-    <div v-if="!(s.cargandoT || s.cargandoJ)" class="jornada-horarios">
+    <div v-if="!(s.cargandoT || s.cargandoJ)" class="jornada-horarios" :class="{ cambiando: s.pedida }">
       <!-- Vista previa del autogenerador: los nuevos van resaltados hasta aplicarlos o descartarlos -->
       <div v-if="s.previa" class="card previa-jornada" role="status">
         <i class="fa-solid fa-wand-magic-sparkles"></i>

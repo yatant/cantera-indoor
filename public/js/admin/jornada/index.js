@@ -30,6 +30,7 @@ crearPagina({
         const semana = obtenerIdSemana(), fechas = fechasDeLaSemana();
         const s = reactive({
             cancha: guardado('panel-cancha', CANCHAS[0].id), todos: [], cargandoT: true, cargandoJ: true,
+            pedida: null,       // cancha que se tocó y aún está cargando (el tablero sigue mostrando la anterior, sin parpadeo)
             remotos: {}, locales: {}, rentas: [], publicando: false, editar: null, compartir: null,
             otras: {},
             filtro: null,       // torneo resaltado (FiltroTorneos en la app)
@@ -51,13 +52,27 @@ crearPagina({
                 (snap) => { s.otras = { ...s.otras, [c.id]: desdeFirestore(snap.get('partidos')) }; },
                 (e) => avisar(`No se pudo cargar la jornada de ${c.corto}: ` + msj(e), true)));
         }
-        function escucharJornada() {
-            quitarJ?.(); s.cargandoJ = true;
-            quitarJ = onSnapshot(jornadaRef(semana, s.cancha), (snap) => {
+        /**
+         * Escucha la jornada de [cancha]. Al cambiar de cancha el tablero de la anterior se queda (atenuado) hasta que
+         * llegan los datos de la nueva, y entonces cambia todo junto en un solo repintado: sin esqueleto ni parpadeo.
+         */
+        function escucharJornada(cancha = s.cancha) {
+            quitarJ?.();
+            let primera = true;
+            quitarJ = onSnapshot(jornadaRef(semana, cancha), (snap) => {
                 const r = desdeFirestore(snap.get('partidos'));
+                if (primera) {
+                    primera = false;
+                    const cambio = cancha !== s.cancha;
+                    if (cambio) { s.cancha = cancha; s.filtro = null; s.previa = null; guardar('panel-cancha', cancha); }
+                    s.locales = JSON.parse(JSON.stringify(r)); s.remotos = r;
+                    s.cargandoJ = false; s.pedida = null;
+                    if (cambio) escucharOtras();
+                    return;
+                }
                 if (igual(s.locales, s.remotos)) s.locales = JSON.parse(JSON.stringify(r)); // sin ediciones: sigue a Firestore
-                s.remotos = r; s.cargandoJ = false;
-            }, (e) => { s.cargandoJ = false; avisar('Error al cargar la jornada: ' + msj(e), true); });
+                s.remotos = r;
+            }, (e) => { s.cargandoJ = false; s.pedida = null; avisar('Error al cargar la jornada: ' + msj(e), true); });
         }
         alEntrar(() => {
             activa = true; escucharJornada(); escucharOtras();
@@ -67,15 +82,13 @@ crearPagina({
                 () => { activa = false; quitarJ?.(); quitarOtras.forEach(q => q()); quitarOtras = []; },
             ];
         });
-        watch(() => s.cancha, (c) => {
-            guardar('panel-cancha', c);
-            s.remotos = {}; s.locales = {}; s.filtro = null; s.previa = null;
-            if (activa) { escucharJornada(); escucharOtras(); }
-        });
         async function cambiarCancha(c) {
-            if (c === s.cancha) return;
-            if (hayCambios.value && !await confirmar('Hay cambios sin publicar en esta cancha. ¿Descartarlos?', { titulo: 'Cambios sin guardar', boton: 'Descartar', peligro: true })) return;
-            s.cancha = c;
+            if (c === (s.pedida || s.cancha)) return;
+            if (!s.pedida && hayCambios.value && !await confirmar('Hay cambios sin publicar en esta cancha. ¿Descartarlos?', { titulo: 'Cambios sin guardar', boton: 'Descartar', peligro: true })) return;
+            // Regresar a la que ya se ve mientras otra cargaba: se cancela la carga
+            if (c === s.cancha) { s.pedida = null; if (activa) escucharJornada(c); return; }
+            s.pedida = c;
+            if (activa) escucharJornada(c); else { s.cancha = c; guardar('panel-cancha', c); s.pedida = null; }
         }
         avisarAlSalir(() => hayCambios.value);
 

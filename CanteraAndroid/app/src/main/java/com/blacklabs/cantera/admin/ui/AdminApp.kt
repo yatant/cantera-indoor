@@ -48,6 +48,8 @@ import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldValue
+import androidx.compose.material3.adaptive.navigationsuite.rememberNavigationSuiteScaffoldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -75,6 +77,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.automirrored.filled.MenuOpen
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.animation.Crossfade
 import androidx.compose.material.icons.outlined.Home
 import com.blacklabs.cantera.admin.ui.torneos.TorneosViewModel
 import androidx.compose.foundation.layout.Column
@@ -265,7 +268,14 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
         val adaptativo = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(currentWindowAdaptiveInfoV2())
         // En tablet el riel se abre y se cierra con su botón; en teléfono la barra de abajo siempre está
         val conRiel = adaptativo != NavigationSuiteType.NavigationBar && adaptativo != NavigationSuiteType.None
-        val layoutType = if (conRiel && !rielAbierto) NavigationSuiteType.None else adaptativo
+        val layoutType = adaptativo
+        // El riel se esconde y se muestra deslizándose (como el menú lateral del panel web), no de golpe
+        val estadoRiel = rememberNavigationSuiteScaffoldState(
+            if (conRiel && !rielAbierto) NavigationSuiteScaffoldValue.Hidden else NavigationSuiteScaffoldValue.Visible,
+        )
+        LaunchedEffect(conRiel, rielAbierto) {
+            if (conRiel && !rielAbierto) estadoRiel.hide() else estadoRiel.show()
+        }
 
         // Teléfono: barra inferior con 4 secciones + "Más" (el resto, en una hoja). Tablet: riel con todas.
         val conMas = layoutType == NavigationSuiteType.NavigationBar && secciones.size > Seccion.MAX_BARRA
@@ -277,6 +287,7 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
         val coloresMas = coloresDeSeccion(seccion.takeIf { it in enMas })
         NavigationSuiteScaffold(
             layoutType = layoutType,
+            state = estadoRiel,
             navigationSuiteItems = {
                 if (conRiel) item(
                     selected = false,
@@ -331,6 +342,8 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
                         },
                         label = "seccion",
                     ) { seccionVista ->
+                    // Cambio de cancha con fundido (como el panel web, que no muestra el esqueleto al cambiar): sin parpadeo
+                    Crossfade(targetState = cancha, animationSpec = tween(220), label = "cancha") { cancha ->
                     key(cancha.id) {
                         when (seccionVista) {
                             Seccion.Inicio -> {
@@ -401,6 +414,7 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
                             )
                             Seccion.Cuenta -> CuentaScreen(usuario = usuario, onLogout = onLogout)
                         }
+                    }
                     }
                     }
                     // Riel cerrado: botón chico abajo a la izquierda para abrirlo (en la web va en la barra de arriba;

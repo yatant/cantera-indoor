@@ -246,7 +246,10 @@ fun JornadaScreen(
             },
         ) { padding ->
             if (state.cargando) {
-                LoadingBox(Modifier.padding(padding))
+                // Casi siempre llega de la caché al instante: el indicador solo sale si tarda (si no, parpadea al cambiar de cancha)
+                var verCarga by remember { mutableStateOf(false) }
+                LaunchedEffect(Unit) { kotlinx.coroutines.delay(350); verCarga = true }
+                if (verCarga) LoadingBox(Modifier.padding(padding))
                 return@Scaffold
             }
             val encabezado: @Composable () -> Unit = {

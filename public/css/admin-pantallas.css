@@ -399,3 +399,7 @@ a.card.kpi:hover::after, a.card.kpi:focus-visible::after { opacity: 1; transform
 /* Jornada · editor: aviso de torneo fuera de horario con la opción de agregar el horario (espejo de JornadaSlotEditor.kt) */
 .aviso-horario { flex-direction: column; align-items: flex-start; gap: 8px; margin-bottom: 0; }
 .aviso-horario .check { color: var(--text); }
+
+/* Jornada · al cambiar de cancha el tablero anterior se queda atenuado hasta que llegan los datos de la nueva (sin parpadeo) */
+.jornada-horarios, .jornada-lado { transition: opacity .2s ease; }
+.jornada-horarios.cambiando, .jornada-lado.cambiando { opacity: .55; pointer-events: none; }
