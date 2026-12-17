@@ -1,5 +1,6 @@
 package com.blacklabs.cantera.admin.data
 
+import com.blacklabs.cantera.admin.domain.PartidosCompactos
 import java.text.Normalizer
 import java.time.LocalDate
 
@@ -280,7 +281,8 @@ fun torneoFrom(id: String, data: Map<String, Any?>): Torneo = Torneo(
         )
     },
     horariosPermitidos = data["horariosPermitidos"].asList().filterIsInstance<String>(),
-    games = data["games"].asList().mapNotNull { gameFrom(it.asMap()) },
+    // Los partidos compactos se rearman con las plantillas (ver PartidosCompactos)
+    games = PartidosCompactos.expandir(data["games"], data["equipos"]).mapNotNull { gameFrom(it.asMap()) },
     configLiguilla = configLiguillaFrom(data["configLiguilla"].asMap()),
     canchaId = Canchas.de(data["cancha"] as? String).id,
     cuotas = cuotasFrom(data["cuotas"] as? Map<*, *>),

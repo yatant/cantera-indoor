@@ -18,7 +18,7 @@ Convenciones del proyecto y reglas para no romper datos, permisos ni costos. Si 
 
 ### Diseño
 - **Agrega cuando se lee junto.** Un torneo guarda sus partidos; `resumen/jugadores_0..3` junta a todos los jugadores (en 4 partes, porque un documento solo admite 1 MiB); los pagos de la escuelita van en un documento por mes. Antes de crear una colección nueva, pregúntate cuántas lecturas cuesta la pantalla que la usa.
-- **Vigila el límite de 1 MiB por documento.** Para documentos que crecen (torneos, resúmenes) ten un aviso o una forma de partirlos (`domain/TamanoTorneo.kt`).
+- **Vigila el límite de 1 MiB por documento.** Para documentos que crecen (torneos, resúmenes) ten un aviso o una forma de partirlos (`domain/TamanoTorneo.kt`). No repitas en un documento lo que ya está en él: los partidos de un torneo guardan solo el `jugadorId` de quien está en la plantilla y el nombre sale de ella (`partidos-compactos.js` ↔ `PartidosCompactos.kt`). Lee siempre con `expandirTorneo` / `torneoFrom` y escribe con `compactar…`; si cambias plantillas, reescribe los partidos con `recompactar`.
 - **Dinero siempre en centavos enteros** (`precioCent`, `totalCent`). Nunca `Double` ni `float` para importes. Formatea solo al mostrar.
 - **Fechas:** usa `request.time` / `FieldValue.serverTimestamp()` para cuándo pasó algo. Guarda además claves de texto ordenables (`dia: "2026-11-06"`, `mes: "2026-11"`, `2026-W45`) para agrupar y como id de documento.
 - **No borres, desactiva.** Productos, alumnos y usuarios llevan `activo`. Las ventas se cancelan, no se borran. Así el historial sigue cuadrando.

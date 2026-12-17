@@ -303,7 +303,7 @@ Detalles importantes:
 
 | Colección / documento | Contenido | Lectura |
 |---|---|---|
-| `torneos/{id}` | Equipos, plantillas, partidos (`games`, cada uno con `mvp` opcional: `nombre`, `equipo`, `jugadorId`) y liguilla en un documento | Pública |
+| `torneos/{id}` | Equipos, plantillas, partidos (`games`, cada uno con `mvp` opcional: `nombre`, `equipo`, `jugadorId`) y liguilla en un documento. Los partidos van **compactos** (`public-index/partidos-compactos.js` ↔ `domain/PartidosCompactos.kt`): quien está en la plantilla con el mismo nombre va en `j` de su lado como `"jugadorId:goles:faltas:rojas"` (sin los ceros del final) y el MVP como su `jugadorId`; el nombre sale de la plantilla del mismo documento (0 lecturas más). Los demás siguen completos en `jugadores`. Se lee con `expandir…` y se guarda con `compactar…`; al cambiar plantillas se usa `recompactar`. Un partido típico pesa ~0.45 KB (antes ~1.1 KB): caben ~2,000 | Pública |
 | `jornadas_semanales/{semana[_cancha]}` | Partidos programados de la semana | Pública |
 | `en_vivo/{partido\|mini6\|f7}` (**Realtime Database**) | Marcador en vivo | Pública |
 | `jugadores/{id}` | Nombre, año de nacimiento, estadísticas acumuladas (incluye `mvp`) y `prefijos` de búsqueda (el nombre sin acentos desde el inicio de cada palabra, de 3 a 30 letras) | Pública por ficha (`get`); consultas de máximo 5 sin sesión; la lista completa, admin y árbitro |

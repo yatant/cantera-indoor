@@ -4,6 +4,7 @@ import { db, rtdb } from '../comun/firebase.js';
 import { torneosRef, jornadaRef, sumarStats, lideresTrasSumar, runTransaction, doc, arrayUnion, FieldPath } from '../comun/liga.js';
 import { canchaDe, enVivoId } from '../../public-index/canchas.js';
 import { estimarTamano } from '../torneos/dominio.js';
+import { compactarPartido } from '../../public-index/partidos-compactos.js';
 import { ref, get, set, runTransaction as rtdbTransaction } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-database.js';
 
 export class PartidoYaFinalizado extends Error { constructor() { super('Este partido ya estaba finalizado; no se volvió a guardar'); } }
@@ -21,11 +22,13 @@ export async function guardarResultado({ key, torneoId }, canchaId, semana, game
         if (!js.exists()) throw new Error(`No existe la jornada ${semana}`);
         if (!ts.exists()) throw new Error('No se encontró el torneo');
         const equipos = actualizarEquipos(ts.get('equipos') || []);
-        tx.update(tRef, { games: arrayUnion(game), equipos });
+        // Compacto: los jugadores de la plantilla se guardan sin su nombre (ver partidos-compactos.js)
+        const compacto = compactarPartido(game, equipos);
+        tx.update(tRef, { games: arrayUnion(compacto), equipos });
         tx.update(jRef, new FieldPath('partidos', key, 'status'), 'finalizado');
         sumarStats(tx, stats);
         const d = ts.data();
-        return estimarTamano({ ...d, games: [...(d.games || []), game], equipos }, torneoId);
+        return estimarTamano({ ...d, games: [...(d.games || []), compacto], equipos }, torneoId);
     });
     // Líderes de la web pública (resumen/lideres): fuera de la transacción, sin detener el guardado
     await lideresTrasSumar(stats);

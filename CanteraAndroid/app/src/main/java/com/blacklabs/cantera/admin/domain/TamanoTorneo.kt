@@ -7,7 +7,7 @@ import com.blacklabs.cantera.admin.data.Torneo
  *
  * Cada torneo guarda todos sus partidos (`games`) en un solo documento para gastar una sola lectura,
  * pero Firestore no acepta documentos de más de 1 MiB: al pasarse, ya no se podría guardar el
- * resultado de un partido. Un partido ocupa ~1–1.5 KB, así que caben unos 700; aquí se avisa con
+ * resultado de un partido. Un partido compacto (PartidosCompactos) ocupa ~0.4–0.6 KB, así que caben unos 2,000; aquí se avisa con
  * tiempo, desde [AVISO_BYTES].
  *
  * Se calcula como lo documenta Firestore: texto = bytes UTF-8 + 1, número = 8, booleano y nulo = 1,
@@ -26,9 +26,11 @@ object TamanoTorneo {
             put("nombre", t.nombre)
             put("status", t.status.value)
             put("cancha", t.canchaId)
-            put("equipos", t.equipos.map { it.toMap() })
+            val equipos = t.equipos.map { it.toMap() }
+            put("equipos", equipos)
             put("horariosPermitidos", t.horariosPermitidos)
-            put("games", t.games.map { it.toMap() })
+            // Como se guardan: compactos (ver PartidosCompactos)
+            put("games", PartidosCompactos.compactar(t.games.map { it.toMap() }, equipos))
             t.configLiguilla?.let { put("configLiguilla", it.toMap()) }
         },
         t.id,

@@ -5,6 +5,7 @@ import { obtenerIdSemana, diaDeHoy, iniciales, DIAS } from './public-index/utils
 import { ESQUEMA } from './admin/comun/horarios.js';
 import { golesDe, ganadorDe } from './public-index/stats-engine.js';
 import { CANCHAS, canchaDe, canchaDeTorneo, jornadaId, enVivoId } from './public-index/canchas.js';
+import { expandirTorneo } from './public-index/partidos-compactos.js';
 import { RUTA_PATROCINADORES, patrocinadoresDe, activos as patrocinadoresActivos } from './public-index/patrocinadores.js';
 import {
     PROMOS, FILAS_TABLA, ANTI_QUEMADO_MS, FALTAS_AVISO,
@@ -134,7 +135,7 @@ createApp({
 
             // Solo torneos activos y en liguilla (los de temporadas pasadas no gastan lecturas)
             onSnapshot(query(collection(db, "torneos"), where("status", "in", ["activo", "liguilla"])), snap => {
-                state.torneos = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(t => canchaDeTorneo(t) === CANCHA.id);
+                state.torneos = snap.docs.map(d => expandirTorneo({ id: d.id, ...d.data() })).filter(t => canchaDeTorneo(t) === CANCHA.id);
             }, e => console.error("Torneos:", e));
 
             // Patrocinadores: 1 lectura al abrir y otra cada vez que el admin cambia la lista

@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
+import com.blacklabs.cantera.admin.domain.PartidosCompactos
 import com.blacklabs.cantera.admin.domain.MezclarEquipos
 import com.blacklabs.cantera.admin.domain.JugadoresWeb
 import com.blacklabs.cantera.admin.domain.PartesJugadores
@@ -222,8 +223,13 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
             campos["limiteRefuerzos"] = limiteRefuerzos
             // Siempre con su cancha (los de fútbol rápido viejos no la traían): así "Mostrar inactivos" la filtra
             campos["cancha"] = torneo.cancha.id
+            // Con las plantillas nuevas: quien salió de una vuelve a guardarse con su nombre en sus partidos
+            torneoSnap.get("games")?.let { games ->
+                campos["games"] = PartidosCompactos.recompactar(games, torneoSnap.get("equipos"), mezclados.map { it.toMap() }) {
+                    if (cascada.vacio) it else cascada.games(it)
+                }
+            }
             if (!cascada.vacio) {
-                torneoSnap.get("games")?.let { campos["games"] = cascada.games(it) }
                 torneoSnap.get("configLiguilla")?.let { campos["configLiguilla"] = cascada.configLiguilla(it) }
             }
             tx.update(torneoDoc, campos)
@@ -507,10 +513,10 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
             val quita = UnificarJugadores.Quien(quitaId, xs.getString("nombre").orEmpty())
             var cambiados = 0
             torneos.filter { it.exists() }.forEach { s ->
-                val r = UnificarJugadores.enTorneo(s.get("equipos"), s.get("games"), quita, queda)
+                val r = UnificarJugadores.enTorneo(s.get("equipos"), PartidosCompactos.expandir(s.get("games"), s.get("equipos")), quita, queda)
                 if (!r.cambio) return@forEach
                 val campos = mutableMapOf<String, Any?>("equipos" to r.equipos)
-                if (s.get("games") != null) campos["games"] = r.games
+                if (s.get("games") != null) campos["games"] = PartidosCompactos.compactar(r.games, r.equipos)
                 tx.update(s.reference, campos)
                 cambiados++
             }
@@ -569,7 +575,10 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
                 val equiposDelJugador = cambio.equiposDelJugador(s.get("equipos"))
                 if (equiposDelJugador.isEmpty()) return@forEach
                 val campos = mutableMapOf<String, Any?>("equipos" to cambio.equipos(s.get("equipos")))
-                s.get("games")?.let { campos["games"] = cambio.games(it, equiposDelJugador) }
+                // Los partidos compactos toman el nombre nuevo de la plantilla; los completos se renombran aquí
+                s.get("games")?.let { games ->
+                    campos["games"] = PartidosCompactos.recompactar(games, s.get("equipos"), campos["equipos"]) { cambio.games(it, equiposDelJugador) }
+                }
                 tx.update(s.reference, campos)
             }
             tx.update(
@@ -838,11 +847,14 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
             if (!torneoSnap.exists()) error("No se encontró el torneo")
 
             val equipos = actualizarEquipos(torneoFrom(torneoSnap.id, torneoSnap.data.orEmpty()).equipos)
+            val equiposMapas = equipos.map { it.toMap() }
+            // Compacto: los jugadores de la plantilla se guardan sin su nombre (ver PartidosCompactos)
+            val compacto = PartidosCompactos.compactarPartido(game.toMap(), equiposMapas)
             tx.update(
                 torneoDoc,
                 mapOf(
-                    "games" to FieldValue.arrayUnion(game.toMap()),
-                    "equipos" to equipos.map { it.toMap() },
+                    "games" to FieldValue.arrayUnion(compacto),
+                    "equipos" to equiposMapas,
                 ),
             )
             tx.update(jornadaDoc, FieldPath.of("partidos", partido.key, "status"), "finalizado")
@@ -852,8 +864,8 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
             val datos = torneoSnap.data.orEmpty()
             TamanoTorneo.estimar(
                 datos + mapOf(
-                    "games" to ((datos["games"] as? List<*>).orEmpty() + game.toMap()),
-                    "equipos" to equipos.map { it.toMap() },
+                    "games" to ((datos["games"] as? List<*>).orEmpty() + compacto),
+                    "equipos" to equiposMapas,
                 ),
                 torneoSnap.id,
             )

@@ -9,6 +9,7 @@ import { imagenResultado } from './public-index/imagen-resultado.js';
 import { imagenJugador, textoJugador } from './public-index/imagen-jugador.js';
 import { imagenTarjeta } from './public-index/imagen-tarjeta.js';
 import { CANCHAS, RAPIDO, canchaDe, canchaDeTorneo, jornadaId, enVivoId } from './public-index/canchas.js';
+import { expandirTorneo } from './public-index/partidos-compactos.js';
 import { RUTA_PATROCINADORES, patrocinadoresDe, activos as patrocinadoresActivos, hayQueRefrescar } from './public-index/patrocinadores.js';
 import { partidosDelEquipo, icsPartidos, nombreArchivoIcs } from './public-index/calendario.js';
 import { metaDeVista, aplicarMeta } from './public-index/seo.js';
@@ -311,7 +312,7 @@ createApp({
                 const t = {};
                 snap.forEach(d => {
                     const antes = state.torneos[d.id];
-                    t[d.id] = antes && !cambiados.has(d.id) ? antes : markRaw({ id: d.id, ...d.data() });
+                    t[d.id] = antes && !cambiados.has(d.id) ? antes : markRaw(expandirTorneo({ id: d.id, ...d.data() }));
                 });
                 // Un enlace a un torneo abre la cancha de ese torneo
                 if (state.cargandoTorneos && t[state.torneoSel]) state.cancha = canchaDeTorneo(t[state.torneoSel]);
@@ -934,7 +935,7 @@ createApp({
             if (!id || state.torneos[id] || pedidos.has('t:' + id)) return;
             pedidos.add('t:' + id);
             leerResumen(doc(db, 'torneos', id), 't:' + id, 'historial')
-                .then(snap => { if (snap.exists()) state.torneosSueltos[id] = markRaw({ id, ...snap.data() }); })
+                .then(snap => { if (snap.exists()) state.torneosSueltos[id] = markRaw(expandirTorneo({ id, ...snap.data() })); })
                 .catch(e => { console.error(e); pedidos.delete('t:' + id); })
                 .finally(() => { state.sueltosListos[id] = true; });
         }

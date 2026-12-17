@@ -3,6 +3,7 @@
 // 6 faltas → roja, 2 amarillas → roja. Admin y árbitro. Los expulsados en el partido anterior de su equipo
 // llegan suspendidos (suspensiones.js): no se pueden marcar presentes salvo que un admin lo autorice.
 import { crearPagina } from '../comun/marco.js';
+import { expandirTorneo } from '../../public-index/partidos-compactos.js';
 import { jornadaRef, torneosRef, escucharJugadores, escucharTorneosActivos, crearJugador, registrarEnBitacora, getDoc, doc, coincide } from '../comun/liga.js';
 import { normalizarNombre, limpiarNombre } from '../comun/nombres.js';
 import { obtenerIdSemana } from '../comun/horarios.js';
@@ -43,7 +44,7 @@ crearPagina({
         });
 
         async function buscarTorneo(p) {
-            if (p.torneoId) { const t = await getDoc(doc(torneosRef, p.torneoId)); if (t.exists()) return { id: t.id, ...t.data() }; }
+            if (p.torneoId) { const t = await getDoc(doc(torneosRef, p.torneoId)); if (t.exists()) return expandirTorneo({ id: t.id, ...t.data() }); }
             return torneosActivos.find(t => mismo(t.nombre, (p.nombreTorneo || '').split(' - ')[0]))
                 || torneosActivos.find(t => (t.equipos || []).some(e => mismo(e.nombre, p.local)) && (t.equipos || []).some(e => mismo(e.nombre, p.visitor))) || null;
         }

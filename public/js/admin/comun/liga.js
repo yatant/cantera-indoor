@@ -8,6 +8,7 @@ import {
 import { onSnapshot, getDoc, getDocs } from './lecturas.js';
 import { entradaSalon, historialesDeTorneo, tamanoAprox, LIMITE_SALON_BYTES } from '../../public-index/resumenes-torneo.js';
 import { sumarFichas, unificarEnTorneo, unificarHistoriales, unificarSalon } from '../jugadores/unificar-calc.js';
+import { expandirTorneo, expandirPartidos, compactarPartidos, recompactar } from '../../public-index/partidos-compactos.js';
 import { PARTES_JUGADORES, parteJugador, idParte, idsPartes, repartir, unir } from '../../public-index/partes-jugadores.js';
 import { prefijosBusqueda, lideresDesde, fusionarLideres, mismosLideres, VERSION_BUSQUEDA } from '../../public-index/jugadores-web.js';
 import { referenciaCopa } from '../../juego/estadisticas.js';
@@ -225,7 +226,8 @@ export async function editarJugador(jugador, nombre, anioNacimiento, otros, usua
             const delJugador = cambio.equiposDelJugador(s.get('equipos'));
             if (!delJugador.size) continue;
             const campos = { equipos: cambio.equipos(s.get('equipos')) };
-            if (s.get('games')) campos.games = cambio.games(s.get('games'), delJugador);
+            // Los partidos compactos toman el nombre nuevo de la plantilla; los completos se renombran aquí
+            if (s.get('games')) campos.games = recompactar(s.get('games'), s.get('equipos'), campos.equipos, (gs) => cambio.games(gs, delJugador));
             tx.update(s.ref, campos);
         }
         tx.update(ref, { nombre: limpio, nombreBusqueda: normalizarNombre(limpio), prefijos: prefijosBusqueda(limpio), anioNacimiento, fechaNacimiento: deleteField() });
@@ -262,10 +264,10 @@ export async function unificarJugadores(quedaId, quitaId, usuario) {
         let cambiados = 0;
         for (const s of torneos) {
             if (!s.exists()) continue;
-            const r = unificarEnTorneo(s.get('equipos'), s.get('games'), quita, queda);
+            const r = unificarEnTorneo(s.get('equipos'), expandirPartidos(s.get('games'), s.get('equipos')), quita, queda);
             if (!r.cambio) continue;
             const campos = { equipos: r.equipos };
-            if (s.get('games')) campos.games = r.games;
+            if (s.get('games')) campos.games = compactarPartidos(r.games, r.equipos);
             tx.update(s.ref, campos);
             cambiados++;
         }
@@ -330,7 +332,7 @@ export function escucharTorneosActivos(cb, onError) {
             // Un aviso que solo cambia metadatos (copia local → servidor) no trae torneos distintos
             if (enviado && !snap.docChanges().length) return;
             enviado = true;
-            cb(conId(snap).sort((a, b) => (a.nombre || '').toLowerCase().localeCompare((b.nombre || '').toLowerCase(), 'es')));
+            cb(conId(snap).map(expandirTorneo).sort((a, b) => (a.nombre || '').toLowerCase().localeCompare((b.nombre || '').toLowerCase(), 'es')));
         },
         (e) => { activosDelServidor = null; onError?.(e); });
     return () => { activosDelServidor = null; quitar(); };
@@ -378,7 +380,7 @@ export async function torneosInactivos(canchaId) {
             ponerMarca();
         } catch { /* se intenta otra vez la próxima */ }
     }
-    return conId(snap).filter(t => canchaDe(t.cancha).id === canchaId)
+    return conId(snap).map(expandirTorneo).filter(t => canchaDe(t.cancha).id === canchaId)
         .sort((a, b) => (a.nombre || '').toLowerCase().localeCompare((b.nombre || '').toLowerCase(), 'es'));
 }
 
@@ -405,10 +407,9 @@ export async function actualizarTorneo(id, d, base) {
         const mezclados = mezclarEquipos(base, d.equipos, datos.equipos || [], cascada);
         // Siempre con su cancha (los de fútbol rápido viejos no la traían): así "Mostrar inactivos" la filtra
         const campos = { ...torneoCampos({ ...d, equipos: mezclados }), cuotas: d.cuotas, limiteRefuerzos: d.limiteRefuerzos || null, cancha: canchaDe(datos.cancha).id };
-        if (!cascada.vacio) {
-            if (datos.games) campos.games = cascada.games(datos.games);
-            if (datos.configLiguilla) campos.configLiguilla = cascada.configLiguilla(datos.configLiguilla);
-        }
+        // Con las plantillas nuevas: quien salió de una vuelve a guardarse con su nombre en sus partidos
+        if (datos.games) campos.games = recompactar(datos.games, datos.equipos, mezclados, cascada.vacio ? undefined : cascada.games);
+        if (!cascada.vacio && datos.configLiguilla) campos.configLiguilla = cascada.configLiguilla(datos.configLiguilla);
         tx.update(ref, campos);
         if (jornada?.exists() && jornada.get('partidos')) tx.update(jornada.ref, { partidos: cascada.partidosJornada(jornada.get('partidos'), id) });
         return { equipos: mezclados, bytes: estimarTamano({ ...datos, ...campos }, id) };
@@ -470,7 +471,7 @@ export async function cerrarLiguilla(id, config, stats) {
         const salon = await tx.get(resumenSalonRef);
         tx.update(ref, { configLiguilla: config });
         sumarStats(tx, stats);
-        return escribirResumenes(tx, { id, ...s.data(), configLiguilla: config }, salon.exists() ? salon.get('torneos') || {} : {});
+        return escribirResumenes(tx, expandirTorneo({ id, ...s.data(), configLiguilla: config }), salon.exists() ? salon.get('torneos') || {} : {});
     });
     await lideresTrasSumar(stats);
     return r;
@@ -497,7 +498,7 @@ function escribirResumenes(tx, t, salonActual) {
  */
 export async function recalcularResumenes() {
     const snap = await getDocs(torneosRef);
-    const torneos = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(t => t.configLiguilla?.campeon);
+    const torneos = snap.docs.map(d => expandirTorneo({ id: d.id, ...d.data() })).filter(t => t.configLiguilla?.campeon);
     const entradas = torneos.map(t => [t.id, entradaSalon(t)]).sort((a, b) => (b[1].f || '').localeCompare(a[1].f || ''));
     const salon = {};
     let omitidos = 0;
