@@ -40,6 +40,12 @@ object CamposError {
         Regex("^(Escribe el monto|El abono es mayor que lo que se debe)") to "monto",
         Regex("^El RFC no tiene el formato correcto") to "rfc",
         Regex("^Los días de crédito") to "diasCredito",
+        Regex("^El sueldo no es válido") to "sueldo",
+        Regex("^Escribe en qué se gastó") to "descripcion",
+        // Renglones de una compra (la lista de productos cuenta como un campo)
+        Regex("^(Agrega al menos un producto|Cada producto necesita|Revisa el costo de cada producto|Hay un producto repetido|La compra no puede ser de \\$0)") to "productos",
+        Regex("^Elige de qué caja") to "turno",
+        Regex("^Elige cómo se pagó") to "pago",
     )
 
     /** Campo de [campos] al que va [error], o null si va al pie. */

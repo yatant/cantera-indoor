@@ -1,5 +1,7 @@
 package com.blacklabs.cantera.admin.ui.tienda
 
+import com.blacklabs.cantera.admin.ui.components.FormularioVista
+import com.blacklabs.cantera.admin.ui.components.TarjetaPrevia
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -153,24 +155,26 @@ fun VentasContenido(
 
     cancelar?.let { v ->
         var motivo by rememberSaveable(v.id) { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { if (!state.cancelar.guardando) cancelar = null },
-            icon = { Icon(Icons.Default.Block, null) },
-            title = { Text("Cancelar venta") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("${if (v.esCortesia) "Cortesía" else dinero(v.totalCent)} de las ${v.horaTexto}. Se resta de las estadísticas y los productos regresan al stock. El ticket queda marcado como cancelado.")
-                    OutlinedTextField(motivo, { motivo = it }, label = { Text("Motivo (opcional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    state.cancelar.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                }
+        FormularioVista(
+            titulo = "Cancelar venta",
+            onCerrar = { if (!state.cancelar.guardando) cancelar = null },
+            onGuardar = { vm.cancelar(v, motivo) { cancelar = null } },
+            error = state.cancelar.error,
+            enviando = state.cancelar.guardando,
+            textoGuardar = "Cancelar venta",
+            textoCancelar = "Volver",
+            peligro = true,
+            previa = {
+                TarjetaPrevia(
+                    icono = Icons.Default.Block, titulo = "Venta de las ${v.horaTexto}", vacio = false, peligro = true,
+                    detalle = "Los productos regresan al stock",
+                    dato = if (v.esCortesia) "Cortesía" else dinero(v.totalCent),
+                )
             },
-            confirmButton = {
-                TextButton(onClick = { vm.cancelar(v, motivo) { cancelar = null } }, enabled = !state.cancelar.guardando) {
-                    Text(if (state.cancelar.guardando) "Cancelando…" else "Cancelar venta", color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = { TextButton(onClick = { cancelar = null }, enabled = !state.cancelar.guardando) { Text("Volver") } },
-        )
+        ) {
+            Text("Se resta de las estadísticas y los productos regresan al stock. El ticket queda marcado como cancelado.")
+            OutlinedTextField(motivo, { motivo = it.take(120) }, label = { Text("Motivo (opcional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        }
     }
 }
 

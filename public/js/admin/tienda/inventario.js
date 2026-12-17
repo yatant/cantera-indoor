@@ -5,7 +5,7 @@ import { crearPagina, guardado, guardar } from '../comun/marco.js';
 import { normalizar } from '../comun/formato.js';
 import { escucharProductos, moverInventario, escucharMovimientos, escucharPuntos, traspasar, migrarExistencias } from './datos.js';
 import { dinero, parseCentavos, centavosATexto } from './resumen.js';
-import { puntosDisponibles, conStockDe, existencia, existenciaTotal, errorTraspaso, esDeAntes, stockBajo as bajo } from './puntos-calc.js';
+import { puntosDisponibles, conStockDe, existencia, existenciaTotal, errorTraspaso, esDeAntes, stockBajo as bajo, deltaMovimiento } from './puntos-calc.js';
 
 const { reactive, computed, watch } = Vue;
 const TIPOS = { entrada: 'Entrada', merma: 'Merma', ajuste: 'Ajuste', inicial: 'Inicial', compra_cancelada: 'Compra cancelada', traspaso_salida: 'Traspaso (sale)', traspaso_entrada: 'Traspaso (entra)' };
@@ -50,7 +50,28 @@ crearPagina({
         const stockBajo = computed(() => enPunto.value.filter(bajo).length);
         const valorInventario = computed(() => enPunto.value.reduce((t, p) => t + Math.max(0, p.stock || 0) * (p.costoCent || 0), 0));
 
-        const abrirMovimiento = (p, tipo) => (s.inventario.dialogo = { producto: p, tipo, cantidad: tipo === 'ajuste' ? String(p.stock || 0) : '', costo: tipo === 'entrada' ? centavosATexto(p.costoCent) : '', nota: '', error: '', enviando: false });
+        const abrirMovimiento = (p, tipo) => (s.inventario.dialogo = { producto: p, tipo, cantidad: tipo === 'ajuste' ? String(p.stock || 0) : '', costo: tipo === 'entrada' ? centavosATexto(p.costoCent) : '', nota: '', error: '', campo: '', enviando: false });
+
+        /** Vista previa del movimiento: stock antes y después (null si la cantidad aún no es válida). */
+        const previaMovimiento = computed(() => {
+            const d = s.inventario.dialogo;
+            if (!d) return null;
+            const antes = d.producto.stock ?? 0, n = Number(d.cantidad);
+            const valida = d.cantidad.trim() !== '' && Number.isInteger(n) && n >= 0;
+            const despues = valida ? antes + deltaMovimiento(d.tipo, n, antes) : null;
+            const costoCent = d.tipo === 'entrada' ? (d.costo.trim() ? parseCentavos(d.costo) : d.producto.costoCent || 0) : null;
+            return { antes, despues, totalCent: valida && costoCent != null && d.tipo === 'entrada' ? costoCent * n : null, costoCent };
+        });
+        /** Vista previa del traspaso: cómo quedan los dos puntos. */
+        const previaTraspaso = computed(() => {
+            const t = s.inventario.traspaso;
+            if (!t) return null;
+            const actual = s.productos.find(p => p.id === t.producto.id) || t.producto;
+            const origen = puntos.value.find(x => x.id === t.origen), destino = puntos.value.find(x => x.id === t.destino);
+            const n = Number(t.cantidad), valida = t.cantidad.trim() !== '' && Number.isInteger(n) && n > 0;
+            const enOrigen = existencia(actual, t.origen), enDestino = existencia(actual, t.destino);
+            return { origen, destino, n: valida ? n : null, enOrigen, enDestino, queda: valida ? enOrigen - n : enOrigen, llega: valida ? enDestino + n : enDestino };
+        });
 
         async function guardarMovimiento() {
             const d = s.inventario.dialogo;
@@ -90,7 +111,7 @@ crearPagina({
 
         return {
             s, inventarioFiltrado, stockBajo, valorInventario, abrirMovimiento, guardarMovimiento, dinero, bajo, TIPOS,
-            puntos, variosPuntos, punto, existencia, existenciaTotal, abrirTraspaso, guardarTraspaso,
+            puntos, variosPuntos, punto, existencia, existenciaTotal, abrirTraspaso, guardarTraspaso, previaMovimiento, previaTraspaso,
         };
     },
 });

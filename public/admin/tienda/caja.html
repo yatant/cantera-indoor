@@ -94,29 +94,34 @@
     </form>
   </div>
 
-  <div v-if="s.cantidad" class="modal-bg" @click.self="s.cantidad = null">
-    <form class="card modal" @submit.prevent="aceptarCantidad">
-      <h3>{{ s.cantidad.p.nombre }}</h3>
-      <label class="field">Cantidad en el ticket<input v-model="s.cantidad.n" type="number" inputmode="numeric" min="0" max="999" v-foco></label>
-      <p class="faint" style="font-size:12px;margin:6px 0 0">0 lo quita del ticket.</p>
-      <div class="acciones"><button type="button" class="btn" @click="s.cantidad = null">Cancelar</button><button class="btn primary">Listo</button></div>
-    </form>
-  </div>
+  <form-vista v-if="s.cantidad" :titulo="s.cantidad.p.nombre" texto-guardar="Listo" @guardar="aceptarCantidad" @cerrar="s.cantidad = null">
+    <template v-slot:previa>
+      <tarjeta-previa :titulo="s.cantidad.p.nombre" :tono="Math.floor(Number(s.cantidad.n)) === 0 ? 'peligro' : ''"
+        :detalle="Math.floor(Number(s.cantidad.n)) === 0 ? 'Se quita del ticket' : (Math.floor(Number(s.cantidad.n)) || 0) + ' × ' + dinero(s.cantidad.p.precioCent)"
+        :dato="dinero((Math.floor(Number(s.cantidad.n)) || 0) * s.cantidad.p.precioCent)">
+        <template v-slot:imagen><span class="foto-prod grande"><img v-if="s.cantidad.p.imagenUrl" :src="s.cantidad.p.imagenUrl" alt="" referrerpolicy="no-referrer"><i class="fa-solid fa-box"></i></span></template>
+      </tarjeta-previa>
+    </template>
+    <label class="field">Cantidad en el ticket<input v-model="s.cantidad.n" type="number" inputmode="numeric" min="0" max="999" v-foco></label>
+    <p class="faint" style="font-size:12px;margin:6px 0 0">0 lo quita del ticket.</p>
+  </form-vista>
 
-  <div v-if="s.cortesia" class="modal-bg" @click.self="s.cortesia.enviando || (s.cortesia = null)">
-    <form class="card modal" @submit.prevent="darCortesia">
-      <h3>Cortesía · {{ unidades }} piezas</h3>
-      <p class="muted" style="margin-top:-6px">Sale sin cobrarse: baja del inventario, no cuenta en tu efectivo y queda registrada con quién la autorizó. Valor {{ dinero(total) }} · costo {{ dinero(costoCarrito) }}.</p>
-      <div v-if="!admins.length" class="error">Ningún administrador tiene PIN. Cada admin lo crea en Cuenta → PIN de cortesías.</div>
-      <div v-else style="display:grid;gap:14px">
-        <div class="field">¿Quién autoriza?<div class="chips"><button type="button" v-for="a in admins" :key="a.id" :class="{ on: s.cortesia.autorizoId === a.id }" @click="s.cortesia.autorizoId = a.id">{{ a.nombre }}</button></div></div>
-        <label class="field">PIN del administrador<input v-model="s.cortesia.pin" type="password" inputmode="numeric" autocomplete="off" maxlength="6" pattern="[0-9]*" v-foco :aria-invalid="s.cortesia.campo === 'pin'" aria-describedby="error-pin" @input="limpiarCampo(s.cortesia, 'pin')"><error-campo :f="s.cortesia" campo="pin"></error-campo></label>
-        <label class="field">Motivo (opcional)<input v-model="s.cortesia.motivo" maxlength="120" placeholder="Consumo del jefe, premio al árbitro…"></label>
-      </div>
-      <div v-if="s.cortesia.error && !s.cortesia.campo" class="error">{{ s.cortesia.error }}</div>
-      <div class="acciones"><button type="button" class="btn" :disabled="s.cortesia.enviando" @click="s.cortesia = null">Cancelar</button><button class="btn primary" :disabled="s.cortesia.enviando || !admins.length" :aria-busy="s.cortesia.enviando">{{ s.cortesia.enviando ? 'Revisando…' : 'Registrar cortesía' }}</button></div>
-    </form>
-  </div>
+  <form-vista v-if="s.cortesia" :titulo="'Cortesía · ' + unidades + ' piezas'" texto-guardar="Registrar cortesía" texto-guardando="Revisando…"
+    :error="s.cortesia.campo ? '' : s.cortesia.error" :enviando="s.cortesia.enviando" :puede-guardar="!!admins.length" @guardar="darCortesia" @cerrar="s.cortesia.enviando || (s.cortesia = null)">
+    <template v-slot:previa>
+      <tarjeta-previa icono="fa-solid fa-gift" :titulo="(admins.find(a => a.id === s.cortesia.autorizoId)?.nombre ? 'Autoriza ' + admins.find(a => a.id === s.cortesia.autorizoId).nombre : '¿Quién autoriza?')"
+        :vacio="!s.cortesia.autorizoId" :detalle="unidades + ' piezas · costo ' + dinero(costoCarrito) + ' · no cuenta en tu efectivo'" :dato="dinero(total)">
+        <span v-if="s.cortesia.motivo.trim()" class="chip-cat">{{ s.cortesia.motivo.trim() }}</span>
+      </tarjeta-previa>
+    </template>
+    <p class="muted" style="margin:0 0 12px">Sale sin cobrarse: baja del inventario, no cuenta en tu efectivo y queda registrada con quién la autorizó.</p>
+    <div v-if="!admins.length" class="error">Ningún administrador tiene PIN. Cada admin lo crea en Cuenta → PIN de cortesías.</div>
+    <div v-else style="display:grid;gap:14px">
+      <div class="field">¿Quién autoriza?<div class="chips"><button type="button" v-for="a in admins" :key="a.id" :class="{ on: s.cortesia.autorizoId === a.id }" @click="s.cortesia.autorizoId = a.id">{{ a.nombre }}</button></div></div>
+      <label class="field">PIN del administrador<input v-model="s.cortesia.pin" type="password" inputmode="numeric" autocomplete="off" maxlength="6" pattern="[0-9]*" v-foco :aria-invalid="s.cortesia.campo === 'pin'" aria-describedby="error-pin" @input="limpiarCampo(s.cortesia, 'pin')"><error-campo :f="s.cortesia" campo="pin"></error-campo></label>
+      <label class="field">Motivo (opcional)<input v-model="s.cortesia.motivo" maxlength="120" placeholder="Consumo del jefe, premio al árbitro…"></label>
+    </div>
+  </form-vista>
 
   <div v-if="s.impresora" class="modal-bg" @click.self="s.impresora = false">
     <div class="card modal">
@@ -132,19 +137,19 @@
     </div>
   </div>
 
-  <div v-if="s.salida" class="modal-bg" @click.self="s.salida = null">
-    <form class="card modal" @submit.prevent="guardarSalida">
-      <h3>Salida de efectivo</h3>
-      <p class="muted" style="margin-top:-6px">Lo que pagas con el dinero de la caja (hielo, garrafones, árbitro…). Se resta en tu corte. Sueldos y renta los registra el admin en Gastos.</p>
-      <div style="display:grid;gap:14px">
-        <label class="field">Monto<input v-model="s.salida.monto" inputmode="decimal" v-foco></label>
-        <div class="field">Categoría<div class="chips"><button type="button" v-for="[k, n] in categoriasSalida" :key="k" :class="{ on: s.salida.categoria === k }" @click="s.salida.categoria = k">{{ n }}</button></div></div>
-        <label class="field">¿En qué se gastó?<input v-model="s.salida.descripcion" maxlength="120"></label>
-      </div>
-      <div v-if="s.salida.error" class="error">{{ s.salida.error }}</div>
-      <div class="acciones"><button type="button" class="btn" @click="s.salida = null">Cancelar</button><button class="btn primary" :disabled="s.salida.enviando" :aria-busy="s.salida.enviando">Registrar</button></div>
-    </form>
-  </div>
+  <form-vista v-if="s.salida" titulo="Salida de efectivo" texto-guardar="Registrar" texto-guardando="Registrando…"
+    :error="s.salida.campo ? '' : s.salida.error" :enviando="s.salida.enviando" @guardar="guardarSalida" @cerrar="s.salida = null">
+    <template v-slot:previa>
+      <tarjeta-previa icono="fa-solid fa-money-bill-transfer" :titulo="s.salida.descripcion.trim() || '¿En qué se gastó?'" :vacio="!s.salida.descripcion.trim()"
+        :detalle="(CATEGORIAS_GASTO[s.salida.categoria] || '') + ' · se resta en tu corte'" :dato="parseCentavos(s.salida.monto) ? '− ' + dinero(parseCentavos(s.salida.monto)) : '$—'"></tarjeta-previa>
+    </template>
+    <p class="muted" style="margin:0 0 12px">Lo que pagas con el dinero de la caja (hielo, garrafones, árbitro…). Sueldos y renta los registra el admin en Gastos.</p>
+    <div style="display:grid;gap:14px">
+      <label class="field">Monto<input v-model="s.salida.monto" inputmode="decimal" v-foco :aria-invalid="s.salida.campo === 'monto'" aria-describedby="error-monto" @input="limpiarCampo(s.salida, 'monto')"><error-campo :f="s.salida" campo="monto"></error-campo></label>
+      <div class="field">Categoría<div class="chips"><button type="button" v-for="[k, n] in categoriasSalida" :key="k" :class="{ on: s.salida.categoria === k }" @click="s.salida.categoria = k">{{ n }}</button></div></div>
+      <label class="field">¿En qué se gastó?<input v-model="s.salida.descripcion" maxlength="120" :aria-invalid="s.salida.campo === 'descripcion'" aria-describedby="error-descripcion" @input="limpiarCampo(s.salida, 'descripcion')"><error-campo :f="s.salida" campo="descripcion"></error-campo></label>
+    </div>
+  </form-vista>
 
   <div v-if="s.corte" class="modal-bg">
     <div class="card modal">

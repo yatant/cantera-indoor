@@ -212,10 +212,11 @@ crearPagina({
             catch (e) { s.abriendo = false; avisar('No se pudo abrir el turno: ' + msj(e), true); }
         }
         const categoriasSalida = Object.entries(CATEGORIAS_GASTO).filter(([k]) => !SOLO_ADMIN.includes(k));
-        const abrirSalida = () => (s.salida = { monto: '', categoria: 'insumos', descripcion: '', error: '', enviando: false });
+        const abrirSalida = () => (s.salida = { monto: '', categoria: 'insumos', descripcion: '', error: '', campo: '', enviando: false });
         async function guardarSalida() {
             const d = s.salida, m = parseCentavos(d.monto);
             d.error = !m ? 'Escribe el monto.' : !d.descripcion.trim() ? 'Escribe en qué se gastó.' : '';
+            d.campo = campoDeError(d.error, ['monto', 'descripcion']);
             if (d.error) return;
             d.enviando = true;
             try {
@@ -271,7 +272,7 @@ crearPagina({
             abrirCobro, cambio, estado, cobrar, abrir, categoriasSalida, abrirSalida, guardarSalida, prepararCorte, leerCorte, contado, piezasDe, sumarPieza, verResultado, cerrar,
             DENOMINACIONES, denom, dinero, horaDe, esAdmin: () => usuario()?.rol === 'admin',
             puntos, variosPuntos, puntoElegido, nombrePuntoTurno, admins, costoCarrito, abrirCortesia, darCortesia,
-            imprimirTicket, imprimirPrueba,
+            imprimirTicket, imprimirPrueba, parseCentavos, CATEGORIAS_GASTO,
         };
     },
 });

@@ -1,5 +1,8 @@
 package com.blacklabs.cantera.admin.ui.tienda
 
+import com.blacklabs.cantera.admin.ui.components.FormularioVista
+import com.blacklabs.cantera.admin.ui.components.TarjetaPrevia
+import androidx.compose.material.icons.filled.Storefront
 import com.blacklabs.cantera.admin.ui.components.rememberErrorCampo
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -117,39 +120,44 @@ private fun PuntoDialog(punto: PuntoVenta, guardando: Boolean, error: String?, o
     var nombre by rememberSaveable { mutableStateOf(punto.nombre) }
     var activo by rememberSaveable { mutableStateOf(punto.activo) }
     val err = rememberErrorCampo(error, "nombre")
-    AlertDialog(
-        onDismissRequest = { if (!guardando) onDismiss() },
-        title = { Text(if (nuevo) "Nuevo punto de venta" else "Editar punto de venta") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    nombre, { nombre = it; err.alEscribir("nombre") }, label = { Text("Nombre") }, singleLine = true, placeholder = { Text("Barra cancha, Palapa…") },
-                    isError = err.es("nombre"), supportingText = err.texto("nombre"),
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), modifier = Modifier.fillMaxWidth(),
-                )
-                if (!nuevo) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(activo, { activo = it })
-                        Text("Activo (se puede abrir turno ahí)")
-                    }
-                    Text(
-                        "Desactivarlo no borra su stock ni sus ventas; solo deja de salir al abrir turno.",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                } else {
-                    Text(
-                        "Empieza sin stock: pásale mercancía con un traspaso en Inventario o con una compra.",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                err.pie?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            }
+    FormularioVista(
+        titulo = if (nuevo) "Nuevo punto de venta" else "Editar punto de venta",
+        onCerrar = onDismiss,
+        onGuardar = { err.alEnviar(); onGuardar(punto.copy(nombre = nombre.trim(), activo = activo)) },
+        error = err.pie,
+        enviando = guardando,
+        previa = {
+            TarjetaPrevia(
+                icono = Icons.Default.Storefront,
+                titulo = nombre.trim().ifEmpty { "Nombre del punto" },
+                vacio = nombre.isBlank(),
+                detalle = when {
+                    nuevo -> "Nuevo · empieza sin stock"
+                    activo -> "Activo · se puede abrir turno"
+                    else -> "Inactivo · no sale al abrir turno"
+                },
+            )
         },
-        confirmButton = {
-            TextButton(enabled = !guardando, onClick = { err.alEnviar(); onGuardar(punto.copy(nombre = nombre.trim(), activo = activo)) }) {
-                Text(if (guardando) "Guardando…" else "Guardar")
+    ) {
+        OutlinedTextField(
+            nombre, { nombre = it; err.alEscribir("nombre") }, label = { Text("Nombre") }, singleLine = true, placeholder = { Text("Barra cancha, Palapa…") },
+            isError = err.es("nombre"), supportingText = err.texto("nombre"),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), modifier = Modifier.fillMaxWidth(),
+        )
+        if (!nuevo) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(activo, { activo = it })
+                Text("Activo (se puede abrir turno ahí)")
             }
-        },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !guardando) { Text("Cancelar") } },
-    )
+            Text(
+                "Desactivarlo no borra su stock ni sus ventas; solo deja de salir al abrir turno.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            Text(
+                "Empieza sin stock: pásale mercancía con un traspaso en Inventario o con una compra.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
 }

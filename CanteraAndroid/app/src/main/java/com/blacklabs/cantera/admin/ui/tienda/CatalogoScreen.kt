@@ -1,5 +1,6 @@
 package com.blacklabs.cantera.admin.ui.tienda
 
+import com.blacklabs.cantera.admin.ui.components.ChipsPrevia
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.widthIn
@@ -521,39 +522,41 @@ private fun CategoriasDialog(
 ) {
     var nueva by rememberSaveable { mutableStateOf("") }
     val err = rememberErrorCampo(error, "nombre")
-    AlertDialog(
-        onDismissRequest = { if (!guardando) onDismiss() },
-        title = { Text("Categorías") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    "Las que se eligen al dar de alta un producto. Si escribes una que no está, se agrega sola.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                categorias.forEach { c ->
-                    val n = uso(c)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(c, style = MaterialTheme.typography.bodyMedium)
-                            Text(
-                                if (n == 0) "Sin productos" else "$n ${if (n == 1) "producto" else "productos"}",
-                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        if (n == 0) IconButton(onClick = { onQuitar(c) }, enabled = !guardando) { Icon(Icons.Default.Close, "Quitar $c") }
-                    }
+    FormularioVista(
+        titulo = "Categorías",
+        onCerrar = onDismiss,
+        onGuardar = { err.alEnviar(); onAgregar(nueva) { nueva = "" } },
+        error = err.pie,
+        enviando = guardando,
+        textoGuardar = "Agregar",
+        textoCancelar = "Cerrar",
+        previa = {
+            TarjetaPrevia(
+                icono = Icons.Default.LocalOffer,
+                titulo = nueva.trim().ifEmpty { "Nueva categoría" },
+                vacio = nueva.isBlank(),
+                detalle = "${categorias.size} ${if (categorias.size == 1) "categoría" else "categorías"} en el catálogo",
+                abajo = { ChipsPrevia(categorias.take(8), nueva = nueva.trim().takeIf { it.isNotEmpty() }) },
+            )
+        },
+    ) {
+        categorias.forEach { c ->
+            val n = uso(c)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(c, style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        if (n == 0) "Sin productos" else "$n ${if (n == 1) "producto" else "productos"}",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
-                OutlinedTextField(
-                    nueva, { nueva = it; err.alEscribir("nombre") }, label = { Text("Nueva categoría") }, singleLine = true,
-                    isError = err.es("nombre"), supportingText = err.texto("nombre"),
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), modifier = Modifier.fillMaxWidth(),
-                )
-                err.pie?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                if (n == 0) IconButton(onClick = { onQuitar(c) }, enabled = !guardando) { Icon(Icons.Default.Close, "Quitar $c") }
             }
-        },
-        confirmButton = {
-            TextButton(enabled = !guardando && nueva.isNotBlank(), onClick = { err.alEnviar(); onAgregar(nueva) { nueva = "" } }) { Text("Agregar") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !guardando) { Text("Cerrar") } },
-    )
+        }
+        OutlinedTextField(
+            nueva, { nueva = it; err.alEscribir("nombre") }, label = { Text("Nueva categoría") }, singleLine = true, placeholder = { Text("Ej. Helados") },
+            isError = err.es("nombre"), supportingText = err.texto("nombre"),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), modifier = Modifier.fillMaxWidth(),
+        )
+    }
 }

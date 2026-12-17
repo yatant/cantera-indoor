@@ -105,20 +105,13 @@ class GastosViewModel(
     }
 
     fun registrar(f: FormGasto, onDone: () -> Unit) {
-        val monto = f.montoCent
-        when {
-            monto == null || monto <= 0 -> return fallo("Escribe el monto.", "monto")
-            f.dia.isAfter(LocalDate.now()) -> return fallo("Elige una fecha que no sea futura.")
-            f.categoria == CategoriaGasto.Sueldos && f.persona == null -> return fallo("Elige a quién se le paga el sueldo.")
-            f.categoria != CategoriaGasto.Sueldos && f.descripcion.isBlank() -> return fallo("Escribe en qué se gastó.", "descripcion")
-            f.pago == PagoGasto.Caja && f.turno == null -> return fallo("Elige de qué caja (turno abierto) salió el dinero.")
-        }
+        ComprasCalc.errorGasto(
+            f.montoCent, f.dia.isAfter(LocalDate.now()), f.categoria == CategoriaGasto.Sueldos, f.persona != null, f.descripcion,
+            f.pago == PagoGasto.Caja, f.turno != null, f.rfc, f.folioFiscal,
+        )?.let { (msg, campo) -> return fallo(msg, campo) }
+        val monto = f.montoCent!!
         val rfc = f.rfc.trim().uppercase()
         val folioFiscal = f.folioFiscal.trim().uppercase()
-        when {
-            !ComprasCalc.rfcValido(rfc) -> return fallo("El RFC no tiene el formato correcto (12 o 13 caracteres).", "rfc")
-            !ComprasCalc.folioFiscalValido(folioFiscal) -> return fallo("El folio fiscal debe tener 36 caracteres con guiones (está en la factura).", "folioFiscal")
-        }
         val sueldo = f.categoria == CategoriaGasto.Sueldos
         val gasto = GastoNuevo(
             dia = f.dia,

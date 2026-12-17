@@ -130,24 +130,23 @@
 
 </form-vista>
 
-<div v-if="s.categorias" class="modal-bg" @click.self="s.categorias = null">
-  <form class="card modal" @submit.prevent="agregarCat">
-    <h3>Categorías</h3>
-    <p class="muted" style="margin-top:-6px">Las que se eligen al dar de alta un producto. Si escribes una que no está, se agrega sola.</p>
-    <div class="lista-cats">
-      <div v-for="c in categoriasCatalogo" :key="c" class="linea" style="grid-template-columns:1fr auto">
-        <div><b>{{ c }}</b><div class="faint" style="font-size:12px">{{ uso(c) ? uso(c) + (uso(c) === 1 ? ' producto' : ' productos') : 'Sin productos' }}</div></div>
-        <button v-if="!uso(c)" type="button" class="icon-btn" :aria-label="'Quitar ' + c" :disabled="s.categorias.enviando" @click="quitarCat(c)"><i class="fa-solid fa-xmark"></i></button>
-      </div>
+<form-vista v-if="s.categorias" titulo="Categorías" texto-cancelar="Cerrar" texto-guardar="Agregar" texto-guardando="Agregando…"
+  :error="s.categorias.campo ? '' : s.categorias.error" :enviando="s.categorias.enviando" @guardar="agregarCat" @cerrar="s.categorias = null">
+  <template v-slot:previa>
+    <tarjeta-previa icono="fa-solid fa-tags" :titulo="s.categorias.nueva.trim() || 'Nueva categoría'" :vacio="!s.categorias.nueva.trim()"
+      :detalle="categoriasCatalogo.length + (categoriasCatalogo.length === 1 ? ' categoría' : ' categorías') + ' en el catálogo'">
+      <span v-for="c in categoriasCatalogo.slice(0, 8)" :key="c" class="chip-cat">{{ c }}</span>
+      <span v-if="s.categorias.nueva.trim()" class="chip-cat nueva"><i class="fa-solid fa-plus"></i> {{ s.categorias.nueva.trim() }}</span>
+    </tarjeta-previa>
+  </template>
+  <div class="lista-cats">
+    <div v-for="c in categoriasCatalogo" :key="c" class="linea" style="grid-template-columns:1fr auto">
+      <div><b>{{ c }}</b><div class="faint" style="font-size:12px">{{ uso(c) ? uso(c) + (uso(c) === 1 ? ' producto' : ' productos') : 'Sin productos' }}</div></div>
+      <button v-if="!uso(c)" type="button" class="icon-btn" :aria-label="'Quitar ' + c" :disabled="s.categorias.enviando" @click="quitarCat(c)"><i class="fa-solid fa-xmark"></i></button>
     </div>
-    <label class="field" style="margin-top:12px">Nueva categoría<input v-model="s.categorias.nueva" maxlength="40" :aria-invalid="s.categorias.campo === 'nombre'" aria-describedby="error-nombre" @input="limpiarCampo(s.categorias, 'nombre')"><error-campo :f="s.categorias" campo="nombre"></error-campo></label>
-    <div v-if="s.categorias.error && !s.categorias.campo" class="error">{{ s.categorias.error }}</div>
-    <div class="acciones">
-      <button type="button" class="btn" @click="s.categorias = null">Cerrar</button>
-      <button class="btn primary" :disabled="s.categorias.enviando || !s.categorias.nueva.trim()" :aria-busy="s.categorias.enviando">Agregar</button>
-    </div>
-  </form>
-</div>
+  </div>
+  <label class="field" style="margin-top:12px">Nueva categoría<input v-model="s.categorias.nueva" maxlength="40" placeholder="Ej. Helados" :aria-invalid="s.categorias.campo === 'nombre'" aria-describedby="error-nombre" @input="limpiarCampo(s.categorias, 'nombre')"><error-campo :f="s.categorias" campo="nombre"></error-campo></label>
+</form-vista>
 </pos-marco>
 </div>
 <script type="module" src="/js/admin/tienda/catalogo.js"></script>

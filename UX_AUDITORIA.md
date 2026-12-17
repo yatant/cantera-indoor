@@ -63,7 +63,7 @@ Revisión del panel web (`public/admin/`), la app Android (`admin/ui/`) y la web
 
 ### Sistema de diseño compartido (base, alta)
 - **Web · `comun/accesibilidad.js`** (nuevo, lo instala `marco.js` en todas las páginas): diálogos `.modal-bg` con `role="dialog"`, `aria-modal`, `aria-labelledby` (su `<h3>`), Esc cierra, Tab queda dentro y el foco regresa al botón que lo abrió; `.error` se anuncia (`role="alert"`); chips y segmentos con `aria-pressed`; botones de solo icono con `aria-label` a partir de su `title`. La regla pura del ciclo de foco va en `interaccion.js` con prueba.
-- **Web · CSS**: enlace «Saltar al contenido»; error junto a su campo (`.error-campo` + `aria-invalid`); en pantallas táctiles (`pointer: coarse`) botones chicos de 40 px, chips de 40 px e iconos de 44 px; contraste AA de verde y ámbar en el tema claro.
+- **Web · CSS**: enlace «Saltar al contenido»; error junto a su campo (`.error-campo` + `aria-invalid`, hecho en todos los formularios de Tienda con `<error-campo>` ↔ `ErrorCampo`); formularios con tarjeta de vista previa (`<form-vista>` ↔ `FormularioVista`); en pantallas táctiles (`pointer: coarse`) botones chicos de 40 px, chips de 40 px e iconos de 44 px; contraste AA de verde y ámbar en el tema claro.
 - **App · `Diseno.kt`**: `ControlSegmentado` a 48 dp; `BotonPeligro` (rojo de error, con icono) para toda acción que quita o borra fuera de un `ConfirmDialog`.
 - **App · `Common.kt`**: `EstadoError(titulo, mensaje, onReintentar)` ↔ web `.empty.estado-error`.
 

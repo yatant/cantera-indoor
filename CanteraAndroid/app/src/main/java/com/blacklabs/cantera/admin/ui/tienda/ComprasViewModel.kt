@@ -169,11 +169,7 @@ class ComprasViewModel(
 
     fun guardarProveedor(p: Proveedor, onDone: () -> Unit) {
         val rfc = p.rfc.trim().uppercase()
-        when {
-            p.nombre.isBlank() -> return fallo("Escribe el nombre del proveedor.")
-            !ComprasCalc.rfcValido(rfc) -> return fallo("El RFC no tiene el formato correcto (12 o 13 caracteres).")
-            p.diasCredito !in 0..365 -> return fallo("Los días de crédito deben ser un número entero entre 0 y 365.")
-        }
+        ComprasCalc.errorProveedor(p.nombre, rfc, p.diasCredito.toString())?.let { return fallo(it) }
         ejecutar(if (p.id.isEmpty()) "${p.nombre.trim()} agregado" else "Proveedor guardado", onDone) { repo.guardarProveedor(p.copy(rfc = rfc)) }
     }
 }

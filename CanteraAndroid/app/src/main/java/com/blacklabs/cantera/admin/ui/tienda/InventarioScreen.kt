@@ -1,5 +1,9 @@
 package com.blacklabs.cantera.admin.ui.tienda
 
+import com.blacklabs.cantera.admin.ui.components.FormularioVista
+import com.blacklabs.cantera.admin.ui.components.ImagenProducto
+import com.blacklabs.cantera.admin.ui.components.TarjetaPrevia
+import com.blacklabs.cantera.admin.ui.components.ChipsPrevia
 import com.blacklabs.cantera.admin.ui.components.rememberErrorCampo
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -195,47 +199,62 @@ private fun MovimientoDialog(
     var nota by rememberSaveable { mutableStateOf("") }
     var errorCosto by remember { mutableStateOf(false) }
     val err = rememberErrorCampo(if (errorCosto) "El costo no es válido." else error, "cantidad", "costo")
-    AlertDialog(
-        onDismissRequest = { if (!guardando) onDismiss() },
-        title = { Text(if (tipo == TipoMovimiento.Ajuste) "Ajuste de stock" else tipo.label) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    "${producto.nombre} · " + (punto?.let { "$it · " } ?: "") + "stock actual ${producto.stock}",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                OutlinedTextField(
-                    cantidad, { cantidad = it; err.alEscribir("cantidad") }, singleLine = true,
-                    isError = err.es("cantidad"), supportingText = err.texto("cantidad"),
-                    label = { Text(when (tipo) { TipoMovimiento.Ajuste -> "Stock contado"; TipoMovimiento.Entrada -> "Piezas que entran"; else -> "Piezas perdidas" }) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(),
-                )
-                if (tipo == TipoMovimiento.Entrada) {
-                    OutlinedTextField(
-                        costo, { costo = it; errorCosto = false }, singleLine = true, prefix = { Text("$") },
-                        label = { Text("Costo por pieza (opcional)") }, placeholder = { Text(dinero(producto.costoCent).removePrefix("$")) },
-                        isError = err.es("costo"), supportingText = err.texto("costo"),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                OutlinedTextField(
-                    nota, { nota = it }, singleLine = true, label = { Text("Nota (opcional)") },
-                    placeholder = { Text(when (tipo) { TipoMovimiento.Entrada -> "Proveedor, factura…"; TipoMovimiento.Merma -> "Caducado, roto…"; else -> "Conteo de fin de mes…" }) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                err.pie?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            }
+    // Vista previa: stock antes → después (igual que previaMovimiento del panel)
+    val antes = producto.stock
+    val n = cantidad.trim().toLongOrNull()?.takeIf { it >= 0 }
+    val despues = n?.let { antes + Existencias.delta(tipo, it, antes) }
+    val costoCent = if (tipo == TipoMovimiento.Entrada) (if (costo.isBlank()) producto.costoCent else parseCentavos(costo)) else null
+    FormularioVista(
+        titulo = if (tipo == TipoMovimiento.Ajuste) "Ajuste de stock" else tipo.label,
+        onCerrar = onDismiss,
+        onGuardar = {
+            err.alEnviar()
+            val c = if (costo.isBlank()) null else parseCentavos(costo)
+            if (costo.isNotBlank() && c == null) errorCosto = true
+            else onGuardar(cantidad.trim().toLongOrNull(), nota, c)
         },
-        confirmButton = {
-            TextButton(enabled = !guardando, onClick = {
-                err.alEnviar()
-                val costoCent = if (costo.isBlank()) null else parseCentavos(costo)
-                if (costo.isNotBlank() && costoCent == null) errorCosto = true
-                else onGuardar(cantidad.trim().toLongOrNull(), nota, costoCent)
-            }) { Text(if (guardando) "Guardando…" else "Guardar") }
+        error = err.pie,
+        enviando = guardando,
+        previa = {
+            TarjetaPrevia(
+                icono = Icons.Default.Inventory2,
+                titulo = producto.nombre,
+                vacio = false,
+                detalle = (punto?.let { "$it · " } ?: "") + "stock actual $antes",
+                dato = "$antes → ${despues ?: "?"}",
+                peligro = despues != null && despues < antes,
+                imagen = { ImagenProducto(producto.imagenUrl, 52.dp) },
+                abajo = buildList {
+                    if (n != null && costoCent != null) add("${dinero(costoCent)} c/u · ${dinero(costoCent * n)} en total")
+                    if (despues != null && despues == antes) add("Sin cambio")
+                }.takeIf { it.isNotEmpty() }?.let { chips -> { ChipsPrevia(chips) } },
+            )
         },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !guardando) { Text("Cancelar") } },
-    )
+    ) {
+        OutlinedTextField(
+            cantidad, { cantidad = it; err.alEscribir("cantidad") }, singleLine = true,
+            isError = err.es("cantidad"), supportingText = err.texto("cantidad"),
+            label = { Text(when (tipo) { TipoMovimiento.Ajuste -> "Stock contado"; TipoMovimiento.Entrada -> "Piezas que entran"; else -> "Piezas perdidas" }) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(),
+        )
+        if (tipo == TipoMovimiento.Entrada) {
+            OutlinedTextField(
+                costo, { costo = it; errorCosto = false }, singleLine = true, prefix = { Text("$") },
+                label = { Text("Costo por pieza (opcional)") }, placeholder = { Text(dinero(producto.costoCent).removePrefix("$")) },
+                isError = err.es("costo"), supportingText = err.texto("costo"),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth(),
+            )
+            Text(
+                "¿Te lo surtió un proveedor? Mejor regístralo en Compras: así queda lo que se le pagó o se le debe.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        OutlinedTextField(
+            nota, { nota = it }, singleLine = true, label = { Text("Nota (opcional)") },
+            placeholder = { Text(when (tipo) { TipoMovimiento.Entrada -> "Proveedor, factura…"; TipoMovimiento.Merma -> "Caducado, roto…"; else -> "Conteo de fin de mes…" }) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
 }
 
 /** Pasar piezas de un punto de venta a otro (sale de uno y entra al otro, con su historial). */
@@ -257,38 +276,51 @@ private fun TraspasoDialog(
     val origen = puntos.firstOrNull { it.id == origenId }
     val destino = puntos.firstOrNull { it.id == destinoId }
     val err = rememberErrorCampo(error, "cantidad")
-    AlertDialog(
-        onDismissRequest = { if (!guardando) onDismiss() },
-        title = { Text("Traspaso") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(producto.nombre, style = MaterialTheme.typography.titleSmall)
-                Text("Sale de:", style = MaterialTheme.typography.bodySmall)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    puntos.forEach { p ->
-                        ChipFiltro(selected = p.id == origenId, onClick = { origenId = p.id }, label = { Text("${p.nombre} (${Existencias.en(producto, p.id)})") })
-                    }
-                }
-                Text("Entra a:", style = MaterialTheme.typography.bodySmall)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    puntos.forEach { p ->
-                        ChipFiltro(selected = p.id == destinoId, onClick = { destinoId = p.id }, label = { Text(p.nombre) }, enabled = p.id != origenId)
-                    }
-                }
-                OutlinedTextField(
-                    cantidad, { cantidad = it; err.alEscribir("cantidad") }, singleLine = true, label = { Text("Piezas que pasan") },
-                    isError = err.es("cantidad"), supportingText = err.texto("cantidad"),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(nota, { nota = it }, singleLine = true, label = { Text("Nota (opcional)") }, modifier = Modifier.fillMaxWidth())
-                err.pie?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            }
+    // Vista previa: cómo quedan los dos puntos (igual que previaTraspaso del panel)
+    val n = cantidad.trim().toLongOrNull()?.takeIf { it > 0 }
+    val enOrigen = origen?.let { Existencias.en(producto, it.id) } ?: 0L
+    val enDestino = destino?.let { Existencias.en(producto, it.id) } ?: 0L
+    FormularioVista(
+        titulo = "Traspaso",
+        onCerrar = onDismiss,
+        onGuardar = { err.alEnviar(); onGuardar(origen, destino, cantidad.trim().toLongOrNull(), nota) },
+        error = err.pie,
+        enviando = guardando,
+        textoGuardar = "Pasar",
+        previa = {
+            TarjetaPrevia(
+                icono = Icons.Default.SwapHoriz,
+                titulo = producto.nombre,
+                vacio = n == null,
+                detalle = "${origen?.nombre ?: "¿De dónde?"} → ${destino?.nombre ?: "¿A dónde?"}",
+                dato = "${n ?: 0} ${if (n == 1L) "pza" else "pzas"}",
+                imagen = { ImagenProducto(producto.imagenUrl, 52.dp) },
+                abajo = {
+                    ChipsPrevia(listOfNotNull(
+                        origen?.let { "${it.nombre}: $enOrigen → ${enOrigen - (n ?: 0)}" },
+                        destino?.let { "${it.nombre}: $enDestino → ${enDestino + (n ?: 0)}" },
+                    ))
+                },
+            )
         },
-        confirmButton = {
-            TextButton(enabled = !guardando, onClick = { err.alEnviar(); onGuardar(origen, destino, cantidad.trim().toLongOrNull(), nota) }) {
-                Text(if (guardando) "Guardando…" else "Pasar")
+    ) {
+        Text("Sale de:", style = MaterialTheme.typography.bodySmall)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            puntos.forEach { p ->
+                ChipFiltro(selected = p.id == origenId, onClick = { origenId = p.id }, label = { Text("${p.nombre} (${Existencias.en(producto, p.id)})") })
             }
-        },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !guardando) { Text("Cancelar") } },
-    )
+        }
+        Text("Entra a:", style = MaterialTheme.typography.bodySmall)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            puntos.forEach { p ->
+                ChipFiltro(selected = p.id == destinoId, onClick = { destinoId = p.id }, label = { Text(p.nombre) }, enabled = p.id != origenId)
+            }
+        }
+        OutlinedTextField(
+            cantidad, { cantidad = it; err.alEscribir("cantidad") }, singleLine = true, label = { Text("Piezas que pasan") },
+            isError = err.es("cantidad"), supportingText = err.texto("cantidad"),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(nota, { nota = it }, singleLine = true, label = { Text("Nota (opcional)") }, modifier = Modifier.fillMaxWidth())
+    }
 }

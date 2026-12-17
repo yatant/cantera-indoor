@@ -60,18 +60,15 @@
     </div>
     <div v-if="s.ventas.hayMas" style="text-align:center;margin-top:16px"><button class="btn" :disabled="s.ventas.cargando" @click="cargarVentas(true)">Cargar más</button></div>
   </section>
-<div v-if="s.ventas.cancelar" class="modal-bg" @click.self="s.ventas.cancelar = null">
-  <form class="card modal" @submit.prevent="confirmarCancelacion">
-    <h3>Cancelar venta</h3>
-    <p class="muted" style="margin-top:-6px">{{ s.ventas.cancelar.venta.metodo === 'cortesia' ? 'Cortesía' : dinero(s.ventas.cancelar.venta.totalCent) }} de las {{ fechaHora(s.ventas.cancelar.venta) }}. Se resta de las estadísticas y los productos regresan al stock. El ticket queda marcado como cancelado.</p>
-    <label class="field">Motivo<input v-model="s.ventas.cancelar.motivo" maxlength="120" placeholder="Opcional"></label>
-    <div v-if="s.ventas.cancelar.error" class="error">{{ s.ventas.cancelar.error }}</div>
-    <div class="acciones">
-      <button type="button" class="btn" @click="s.ventas.cancelar = null">Volver</button>
-      <button class="btn primary" :disabled="s.ventas.cancelar.enviando" :aria-busy="s.ventas.cancelar.enviando">{{ s.ventas.cancelar.enviando ? 'Cancelando…' : 'Cancelar venta' }}</button>
-    </div>
-  </form>
-</div>
+<form-vista v-if="s.ventas.cancelar" titulo="Cancelar venta" peligro texto-cancelar="Volver" texto-guardar="Cancelar venta" texto-guardando="Cancelando…"
+  :error="s.ventas.cancelar.error" :enviando="s.ventas.cancelar.enviando" @guardar="confirmarCancelacion" @cerrar="s.ventas.cancelar = null">
+  <template v-slot:previa>
+    <tarjeta-previa icono="fa-solid fa-ban" tono="peligro" :titulo="'Venta de las ' + fechaHora(s.ventas.cancelar.venta)" detalle="Los productos regresan al stock"
+      :dato="s.ventas.cancelar.venta.metodo === 'cortesia' ? 'Cortesía' : dinero(s.ventas.cancelar.venta.totalCent)"></tarjeta-previa>
+  </template>
+  <p class="muted" style="margin:0 0 12px">Se resta de las estadísticas y los productos regresan al stock. El ticket queda marcado como cancelado.</p>
+  <label class="field">Motivo<input v-model="s.ventas.cancelar.motivo" maxlength="120" placeholder="Opcional" v-foco></label>
+</form-vista>
 </pos-marco>
 </div>
 <script type="module" src="/js/admin/tienda/ventas.js"></script>

@@ -30,6 +30,9 @@ class ErrorCampo internal constructor(private val error: String?, val campo: Str
     fun texto(c: String, otro: (@Composable () -> Unit)? = null): (@Composable () -> Unit)? =
         if (es(c)) { { Text(error.orEmpty()) } } else otro
 
+    /** El texto del error (para campos sin supportingText, como una fila de chips). */
+    val mensaje: String? get() = error
+
     /** Error general, al pie del diálogo: solo si no es de un campo. */
     val pie: String? get() = if (campo == null) error else null
 

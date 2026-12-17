@@ -1422,6 +1422,7 @@ main#contenido:focus { outline: none; }
 
 /* Formulario estándar (comun/formulario.js ↔ FormularioVista.kt): vista previa y pasos fijos arriba; solo el cuerpo se desplaza */
 .form-vista { width: min(560px, 100%); display: flex; flex-direction: column; max-height: min(92vh, 860px); overflow: hidden; }
+.form-vista.ancho { width: min(860px, 100%); }
 .form-vista-cabeza { flex: none; }
 .form-vista-cuerpo { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 2px 8px; }
 .form-vista .acciones { flex: none; }
@@ -1436,6 +1437,11 @@ main#contenido:focus { outline: none; }
 .previa-txt small { color: var(--text-2); font-size: 13px; }
 .previa-dato { font-family: var(--display); font-size: 28px; color: var(--acento); white-space: nowrap; }
 .previa.vacio .previa-txt b, .previa.vacio .previa-dato { opacity: .45; }
+.previa-abajo { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; font-size: 13px; color: var(--text-2); }
+.previa-abajo .chip-cat { margin: 0; }
+.chip-cat.nueva { outline: 2px dashed color-mix(in srgb, var(--acento) 55%, transparent); }
+.previa.peligro { --acento: var(--live); }
+.previa.bien { --acento: #16a34a; }
 .pasos { display: flex; gap: 6px; list-style: none; margin: 0 0 12px; padding: 0; }
 .pasos li { flex: 1; min-width: 0; }
 .pasos button { width: 100%; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 6px 2px 8px; border-bottom: 3px solid var(--border);

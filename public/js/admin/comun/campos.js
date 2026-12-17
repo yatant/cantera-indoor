@@ -37,6 +37,12 @@ export const REGLAS_CAMPO = [
     [/^(Escribe el monto|El abono es mayor que lo que se debe)/, 'monto'],
     [/^El RFC no tiene el formato correcto/, 'rfc'],
     [/^Los días de crédito/, 'diasCredito'],
+    [/^El sueldo no es válido/, 'sueldo'],
+    [/^Escribe en qué se gastó/, 'descripcion'],
+    // Renglones de una compra (la lista de productos cuenta como un campo)
+    [/^(Agrega al menos un producto|Cada producto necesita|Revisa el costo de cada producto|Hay un producto repetido|La compra no puede ser de \$0)/, 'productos'],
+    [/^Elige de qué caja/, 'turno'],
+    [/^Elige cómo se pagó/, 'pago'],
 ];
 
 /** Campo de [campos] al que va [error], o '' si va al pie. */

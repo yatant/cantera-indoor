@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { campoDeError, fijarError, limpiarCampo } from '../public/js/admin/comun/campos.js';
 
 const TODOS = ['nombre', 'email', 'actual', 'password', 'confirmacion', 'pin', 'precio', 'costo', 'stock', 'stockMinimo',
-    'codigo', 'imagenUrl', 'cantidad', 'proveedor', 'dia', 'vence', 'monto', 'rfc', 'diasCredito'];
+    'codigo', 'imagenUrl', 'cantidad', 'proveedor', 'dia', 'vence', 'monto', 'rfc', 'diasCredito', 'sueldo', 'descripcion'];
 
 const CASOS = [
     ['Escribe el nombre.', 'nombre'],
@@ -46,6 +46,8 @@ const CASOS = [
     ['El abono es mayor que lo que se debe.', 'monto'],
     ['El RFC no tiene el formato correcto (12 o 13 caracteres).', 'rfc'],
     ['Los días de crédito deben ser un número entero entre 0 y 365.', 'diasCredito'],
+    ['El sueldo no es válido.', 'sueldo'],
+    ['Escribe en qué se gastó.', 'descripcion'],
     // Al pie: chips, renglones, reglas de la lista y errores del servidor
     ['Elige quién autoriza.', ''],
     ['Demasiados intentos. Espera 30 s.', ''],
@@ -81,4 +83,21 @@ test('fijarError y limpiarCampo', () => {
     assert.deepEqual(d, { error: 'Sin conexión.', campo: '' });
     limpiarCampo(d, 'pin');
     assert.equal(d.error, 'Sin conexión.');
+});
+
+test('errores de la compra van a su campo (mismos casos en CamposErrorTest.kt)', () => {
+    const C = ['proveedor', 'dia', 'productos', 'vence', 'turno', 'pago'];
+    const casos = [
+        ['Agrega al menos un producto.', 'productos'],
+        ['Cada producto necesita una cantidad entera mayor que cero.', 'productos'],
+        ['Revisa el costo de cada producto.', 'productos'],
+        ['Hay un producto repetido; junta las piezas en un solo renglón.', 'productos'],
+        ['La compra no puede ser de $0.', 'productos'],
+        ['Elige de qué caja (turno abierto) salió el dinero.', 'turno'],
+        ['Elige cómo se pagó.', 'pago'],
+        ['Elige el proveedor.', 'proveedor'],
+        ['La fecha de pago no puede ser antes de la compra.', 'vence'],
+        ['Sin conexión. Intenta de nuevo.', ''],
+    ];
+    for (const [m, c] of casos) assert.equal(campoDeError(m, C), c, m);
 });

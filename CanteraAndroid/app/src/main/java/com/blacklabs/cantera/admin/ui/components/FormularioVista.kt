@@ -7,6 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,6 +30,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -75,6 +78,13 @@ fun FormularioVista(
     /** Al editar se puede guardar desde cualquier paso. */
     guardarSiempre: Boolean = false,
     textoGuardar: String = "Guardar",
+    textoCancelar: String = "Cancelar",
+    /** Acción que no se deshace (cancelar una venta o compra): botón rojo. */
+    peligro: Boolean = false,
+    /** Falso deshabilita Guardar (p. ej. una cortesía sin admins con PIN). Espejo de `puede-guardar`. */
+    puedeGuardar: Boolean = true,
+    /** Formulario con renglones (compra): más ancho en tableta. Espejo de `ancho`. */
+    ancho: Boolean = false,
     contenido: @Composable ColumnScope.() -> Unit,
 ) {
     val ultimo = pasos == null || paso >= pasos.size
@@ -82,7 +92,7 @@ fun FormularioVista(
         Surface(
             shape = RoundedCornerShape(28.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 24.dp).widthIn(max = 560.dp).fillMaxWidth()
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 24.dp).widthIn(max = if (ancho) 760.dp else 560.dp).fillMaxWidth()
                 .then(if (pasos != null) Modifier.fillMaxHeight(0.92f) else Modifier.heightIn(max = 720.dp))
                 .imePadding(),
         ) {
@@ -104,7 +114,7 @@ fun FormularioVista(
                 }
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
-                    if (pasos == null || paso == 1) TextButton(onClick = onCerrar, enabled = !enviando) { Text("Cancelar") }
+                    if (pasos == null || paso == 1) TextButton(onClick = onCerrar, enabled = !enviando) { Text(textoCancelar) }
                     else TextButton(onClick = { onPaso(paso - 1) }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text("Atrás")
                     }
@@ -114,7 +124,10 @@ fun FormularioVista(
                             Text("Siguiente"); Spacer(Modifier.width(4.dp)); Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(18.dp))
                         }
                     } else {
-                        Button(onClick = onGuardar, enabled = !enviando) { Text(if (enviando) "Guardando…" else textoGuardar) }
+                        Button(
+                            onClick = onGuardar, enabled = !enviando && puedeGuardar,
+                            colors = if (peligro) ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error) else ButtonDefaults.buttonColors(),
+                        ) { Text(if (enviando) "Guardando…" else textoGuardar) }
                     }
                 }
             }
@@ -168,21 +181,25 @@ fun TarjetaPrevia(
     vacio: Boolean,
     detalle: String? = null,
     dato: String? = null,
+    /** Algo que baja o se pierde (merma, cancelar): la tarjeta va en rojo. */
+    peligro: Boolean = false,
     imagen: (@Composable () -> Unit)? = null,
     abajo: (@Composable () -> Unit)? = null,
 ) {
     val c = MaterialTheme.colorScheme
+    val acento = if (peligro) c.error else c.primary
+    val fondo = if (peligro) c.errorContainer else c.primaryContainer
     Column(
         Modifier.fillMaxWidth()
-            .background(Brush.linearGradient(listOf(c.primaryContainer.copy(alpha = .55f), c.surfaceContainerHigh)), RoundedCornerShape(16.dp))
-            .border(1.dp, c.primary.copy(alpha = .3f), RoundedCornerShape(16.dp))
+            .background(Brush.linearGradient(listOf(fondo.copy(alpha = .55f), c.surfaceContainerHigh)), RoundedCornerShape(16.dp))
+            .border(1.dp, acento.copy(alpha = .3f), RoundedCornerShape(16.dp))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (imagen != null) imagen()
             else if (icono != null) Box(Modifier.size(52.dp).background(c.surface, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
-                Icon(icono, null, tint = c.primary)
+                Icon(icono, null, tint = acento)
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
@@ -196,9 +213,30 @@ fun TarjetaPrevia(
             }
             dato?.let {
                 Spacer(Modifier.width(8.dp))
-                Text(it, style = MaterialTheme.typography.headlineSmall, color = if (vacio) c.primary.copy(alpha = .45f) else c.primary, maxLines = 1)
+                Text(it, style = MaterialTheme.typography.headlineSmall, color = if (vacio) acento.copy(alpha = .45f) else acento, maxLines = 1)
             }
         }
         abajo?.invoke()
+    }
+}
+
+/** Chips debajo de la tarjeta de vista previa (contacto, categorías…); [nueva] sale marcada con «+». Espejo de `.previa-abajo .chip-cat`. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ChipsPrevia(chips: List<String>, nueva: String? = null) {
+    val c = MaterialTheme.colorScheme
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        chips.forEach { t ->
+            Text(
+                t, style = MaterialTheme.typography.labelMedium, color = c.primary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.background(c.primary.copy(alpha = .12f), RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 4.dp),
+            )
+        }
+        nueva?.let { t ->
+            Text(
+                "+ $t", style = MaterialTheme.typography.labelMedium, color = c.primary, fontWeight = FontWeight.Bold,
+                modifier = Modifier.border(1.dp, c.primary.copy(alpha = .6f), RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 4.dp),
+            )
+        }
     }
 }

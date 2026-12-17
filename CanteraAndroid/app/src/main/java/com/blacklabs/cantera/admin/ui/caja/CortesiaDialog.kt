@@ -1,5 +1,10 @@
 package com.blacklabs.cantera.admin.ui.caja
 
+import com.blacklabs.cantera.admin.ui.components.FormularioVista
+import com.blacklabs.cantera.admin.ui.components.TarjetaPrevia
+import com.blacklabs.cantera.admin.ui.components.ChipsPrevia
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CardGiftcard
 import com.blacklabs.cantera.admin.ui.components.rememberErrorCampo
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -55,58 +60,58 @@ internal fun CortesiaDialog(
     }
     val err = rememberErrorCampo(error, "pin")
 
-    AlertDialog(
-        onDismissRequest = { if (!enviando) onDismiss() },
-        title = { Text("Cortesía · $unidades piezas") },
-        text = {
-            // Con desplazamiento: en teléfonos chicos (y con el teclado abierto) el error queda abajo
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text(
-                    "Sale sin cobrarse: baja del inventario, no cuenta en tu efectivo y queda registrada con quién la autorizó. " +
-                        "Valor ${dinero(valorCent)} · costo ${dinero(costoCent)}.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (autorizadores.isEmpty()) {
-                    Text(
-                        "Ningún administrador tiene PIN. Cada admin lo crea en Cuenta → PIN de cortesías.",
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                } else {
-                    Text("¿Quién autoriza?", style = MaterialTheme.typography.labelLarge)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        autorizadores.forEach { a ->
-                            ChipFiltro(selected = autorizoId == a.uid, onClick = { autorizoId = a.uid }, label = { Text(a.nombre) })
-                        }
-                    }
-                    OutlinedTextField(
-                        value = pin,
-                        onValueChange = { v -> pin = v.filter { it.isDigit() }.take(6); err.alEscribir("pin") },
-                        label = { Text("PIN del administrador") },
-                        singleLine = true,
-                        isError = err.es("pin"), supportingText = err.texto("pin"),
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    OutlinedTextField(
-                        value = motivo,
-                        onValueChange = { motivo = it.take(120) },
-                        label = { Text("Motivo (opcional)") },
-                        placeholder = { Text("Consumo del jefe, premio al árbitro…") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+    val quien = autorizadores.firstOrNull { it.uid == autorizoId }
+    FormularioVista(
+        titulo = "Cortesía · $unidades piezas",
+        onCerrar = { if (!enviando) onDismiss() },
+        onGuardar = { err.alEnviar(); onRegistrar(quien, pin, motivo) },
+        error = err.pie,
+        enviando = enviando,
+        textoGuardar = "Registrar cortesía",
+        puedeGuardar = autorizadores.isNotEmpty(),
+        previa = {
+            TarjetaPrevia(
+                icono = Icons.Default.CardGiftcard,
+                titulo = quien?.let { "Autoriza ${it.nombre}" } ?: "¿Quién autoriza?",
+                vacio = quien == null,
+                detalle = "$unidades piezas · costo ${dinero(costoCent)} · no cuenta en tu efectivo",
+                dato = dinero(valorCent),
+                abajo = motivo.trim().takeIf { it.isNotEmpty() }?.let { m -> { ChipsPrevia(listOf(m)) } },
+            )
+        },
+    ) {
+        Text(
+            "Sale sin cobrarse: baja del inventario, no cuenta en tu efectivo y queda registrada con quién la autorizó.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (autorizadores.isEmpty()) {
+            Text("Ningún administrador tiene PIN. Cada admin lo crea en Cuenta → PIN de cortesías.", color = MaterialTheme.colorScheme.error)
+        } else {
+            Text("¿Quién autoriza?", style = MaterialTheme.typography.labelLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                autorizadores.forEach { a ->
+                    ChipFiltro(selected = autorizoId == a.uid, onClick = { autorizoId = a.uid }, label = { Text(a.nombre) })
                 }
-                err.pie?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = { err.alEnviar(); onRegistrar(autorizadores.firstOrNull { it.uid == autorizoId }, pin, motivo) },
-                enabled = !enviando && autorizadores.isNotEmpty(),
-            ) { Text(if (enviando) "Revisando…" else "Registrar cortesía") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !enviando) { Text("Cancelar") } },
-    )
+            OutlinedTextField(
+                value = pin,
+                onValueChange = { v -> pin = v.filter { it.isDigit() }.take(6); err.alEscribir("pin") },
+                label = { Text("PIN del administrador") },
+                singleLine = true,
+                isError = err.es("pin"), supportingText = err.texto("pin"),
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = motivo,
+                onValueChange = { motivo = it.take(120) },
+                label = { Text("Motivo (opcional)") },
+                placeholder = { Text("Consumo del jefe, premio al árbitro…") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
 }

@@ -1,5 +1,7 @@
 package com.blacklabs.cantera.admin.ui.tienda
 
+import com.blacklabs.cantera.admin.ui.components.TarjetaPrevia
+import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.foundation.layout.Arrangement
@@ -104,6 +106,14 @@ internal fun PedidoSugeridoDialog(
                     Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp).widthIn(max = 720.dp).align(Alignment.CenterHorizontally),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    // Vista previa del pedido (↔ tarjeta de «Pedido sugerido» del panel)
+                    TarjetaPrevia(
+                        icono = Icons.AutoMirrored.Filled.Assignment,
+                        titulo = proveedor?.nombre ?: "Todos los proveedores",
+                        vacio = elegidos.isEmpty(),
+                        detalle = "${elegidos.size} ${if (elegidos.size == 1) "producto" else "productos"} para ${cobertura.toIntOrNull() ?: 0} días",
+                        dato = dinero(total),
+                    )
                     Text(
                         "Lo que conviene comprar para aguantar los días que pongas, según lo que se vendió el mes pasado y este, más el stock mínimo de cada punto de venta. Palomea lo que vas a pedir y ajusta las piezas.",
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,

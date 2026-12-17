@@ -108,4 +108,43 @@ class ComprasCalcTest {
         assertFalse(ComprasCalc.folioFiscalValido("6f9619ff-8b86-d011-b42d-00c04fc964ff"))
         assertFalse(ComprasCalc.folioFiscalValido("12345"))
     }
+
+    @Test
+    fun `errores del proveedor (mismos casos en compras test mjs)`() {
+        val dias = "Los días de crédito deben ser un número entero entre 0 y 365."
+        assertEquals(listOf("Proveedor", "Contacto"), ComprasCalc.PASOS_PROVEEDOR)
+        assertEquals(null, ComprasCalc.errorProveedor("Bimbo", "", ""))
+        assertEquals(null, ComprasCalc.errorProveedor("Bimbo", "rba010101ab1", "30"))
+        assertEquals("Escribe el nombre del proveedor.", ComprasCalc.errorProveedor(" ", "", ""))
+        assertEquals("El RFC no tiene el formato correcto (12 o 13 caracteres).", ComprasCalc.errorProveedor("Bimbo", "RBA01", ""))
+        assertEquals(dias, ComprasCalc.errorProveedor("Bimbo", "", "366"))
+        assertEquals(dias, ComprasCalc.errorProveedor("Bimbo", "", "1.5"))
+        assertEquals(dias, ComprasCalc.errorProveedor("Bimbo", "", "abc"))
+    }
+
+    @Test
+    fun `errores del gasto y su paso (mismos casos en compras test mjs)`() {
+        fun e(montoCent: Long? = 5000, fechaFutura: Boolean = false, sueldo: Boolean = false, hayPersona: Boolean = false, descripcion: String = "Luz",
+              pagoCaja: Boolean = false, hayTurno: Boolean = false, rfc: String = "", folioFiscal: String = "") =
+            ComprasCalc.errorGasto(montoCent, fechaFutura, sueldo, hayPersona, descripcion, pagoCaja, hayTurno, rfc, folioFiscal)
+        assertEquals(listOf("Gasto", "Pago", "Factura"), ComprasCalc.PASOS_GASTO)
+        assertEquals(null, e())
+        assertEquals("Escribe el monto." to "monto", e(montoCent = null))
+        assertEquals("Escribe el monto." to "monto", e(montoCent = 0))
+        assertEquals("Elige una fecha que no sea futura." to "dia", e(fechaFutura = true))
+        assertEquals("Elige a quién se le paga el sueldo." to "persona", e(sueldo = true, descripcion = ""))
+        assertEquals(null, e(sueldo = true, hayPersona = true, descripcion = ""))
+        assertEquals("Escribe en qué se gastó." to "descripcion", e(descripcion = " "))
+        assertEquals("Elige de qué caja (turno abierto) salió el dinero." to "turno", e(pagoCaja = true))
+        assertEquals(null, e(rfc = "cfe370814qi0"))
+        assertEquals("El RFC no tiene el formato correcto (12 o 13 caracteres)." to "rfc", e(rfc = "CFE"))
+        assertEquals("El folio fiscal debe tener 36 caracteres con guiones (está en la factura)." to "folioFiscal", e(folioFiscal = "123"))
+        assertEquals(listOf(1, 1, 1, 1, 2, 3, 3, 1), listOf("monto", "dia", "persona", "descripcion", "turno", "rfc", "folioFiscal", "").map(ComprasCalc::pasoDeCampoGasto))
+    }
+
+    @Test
+    fun `pasos de la compra (mismos casos en compras test mjs)`() {
+        assertEquals(listOf("Proveedor", "Productos", "Pago"), ComprasCalc.PASOS_COMPRA)
+        assertEquals(listOf(1, 1, 2, 3, 3, 3, 1), (ComprasCalc.CAMPOS_COMPRA + "").map(ComprasCalc::pasoDeCampoCompra))
+    }
 }

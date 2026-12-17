@@ -8,7 +8,7 @@ import org.junit.Test
 class CamposErrorTest {
     private val todos = listOf(
         "nombre", "email", "actual", "password", "confirmacion", "pin", "precio", "costo", "stock", "stockMinimo",
-        "codigo", "imagenUrl", "cantidad", "proveedor", "dia", "vence", "monto", "rfc", "diasCredito",
+        "codigo", "imagenUrl", "cantidad", "proveedor", "dia", "vence", "monto", "rfc", "diasCredito", "sueldo", "descripcion",
     )
 
     private val casos = listOf(
@@ -51,6 +51,8 @@ class CamposErrorTest {
         "El abono es mayor que lo que se debe." to "monto",
         "El RFC no tiene el formato correcto (12 o 13 caracteres)." to "rfc",
         "Los días de crédito deben ser un número entero entre 0 y 365." to "diasCredito",
+        "El sueldo no es válido." to "sueldo",
+        "Escribe en qué se gastó." to "descripcion",
         "Elige quién autoriza." to null,
         "Demasiados intentos. Espera 30 s." to null,
         "Agrega al menos un producto." to null,
@@ -71,5 +73,21 @@ class CamposErrorTest {
         assertNull(CamposError.campo("Escribe el monto.", listOf("nombre")))
         assertEquals("nombre", CamposError.campo("Escribe el nombre.", listOf("nombre")))
         assertNull(CamposError.campo(null, todos))
+    }
+
+    @Test fun `errores de la compra van a su campo (mismos casos en campos test mjs)`() {
+        val c = listOf("proveedor", "dia", "productos", "vence", "turno", "pago")
+        listOf(
+            "Agrega al menos un producto." to "productos",
+            "Cada producto necesita una cantidad entera mayor que cero." to "productos",
+            "Revisa el costo de cada producto." to "productos",
+            "Hay un producto repetido; junta las piezas en un solo renglón." to "productos",
+            "La compra no puede ser de \$0." to "productos",
+            "Elige de qué caja (turno abierto) salió el dinero." to "turno",
+            "Elige cómo se pagó." to "pago",
+            "Elige el proveedor." to "proveedor",
+            "La fecha de pago no puede ser antes de la compra." to "vence",
+            "Sin conexión. Intenta de nuevo." to null,
+        ).forEach { (m, campo) -> assertEquals(m, campo, CamposError.campo(m, c)) }
     }
 }

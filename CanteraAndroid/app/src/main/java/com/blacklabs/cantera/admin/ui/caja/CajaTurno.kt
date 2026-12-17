@@ -1,5 +1,9 @@
 package com.blacklabs.cantera.admin.ui.caja
 
+import com.blacklabs.cantera.admin.ui.components.FormularioVista
+import com.blacklabs.cantera.admin.ui.components.TarjetaPrevia
+import com.blacklabs.cantera.admin.ui.components.rememberErrorCampo
+import androidx.compose.material.icons.filled.Payments
 import androidx.compose.foundation.background
 import com.blacklabs.cantera.admin.ui.components.ConfirmDialog
 import androidx.compose.foundation.BorderStroke
@@ -320,63 +324,73 @@ internal fun SalidaDialog(
     var monto by rememberSaveable { mutableStateOf("") }
     var categoria by rememberSaveable { mutableStateOf(CategoriaGasto.Insumos) }
     var descripcion by rememberSaveable { mutableStateOf("") }
-    val montoCent = parseCentavos(monto)
-    val valido = montoCent != null && montoCent > 0 && descripcion.isNotBlank()
+    val montoCent = parseCentavos(monto)?.takeIf { it > 0 }
+    // Mismos mensajes que el panel (guardarSalida en caja.js), junto a su campo
+    var errorLocal by remember { mutableStateOf<String?>(null) }
+    val err = rememberErrorCampo(errorLocal, "monto", "descripcion")
 
-    AlertDialog(
-        onDismissRequest = { if (!state.registrandoSalida) onDismiss() },
-        title = { Text("Salida de efectivo") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    "Dinero que sacas de la caja para pagar algo. Se resta de lo que debe haber en tu corte.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                OutlinedTextField(
-                    value = monto,
-                    onValueChange = { monto = it },
-                    label = { Text("Monto") },
-                    singleLine = true,
-                    isError = monto.isNotBlank() && (montoCent == null || montoCent <= 0),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CategoriaGasto.entries.filterNot { it.soloAdmin }.forEach { c ->
-                        ChipFiltro(selected = categoria == c, onClick = { categoria = c }, label = { Text(c.label) })
-                    }
-                }
-                OutlinedTextField(
-                    value = descripcion,
-                    onValueChange = { descripcion = it.take(200) },
-                    label = { Text("¿En qué se gastó?") },
-                    placeholder = { Text("Ej. 2 bolsas de hielo") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                if (state.salidas.isNotEmpty()) {
-                    HorizontalDivider()
-                    Text("Salidas de este turno", style = MaterialTheme.typography.labelMedium)
-                    state.salidas.forEach { g ->
-                        Fila("${g.hora} · ${g.descripcion}" + if (g.cancelado) " (cancelada)" else "", dinero(g.montoCent))
-                    }
-                    Fila("Total", dinero(state.salidasCent), fuerte = true)
-                }
-                Text(
-                    "Los sueldos y la renta los registra el administrador en Tienda → Gastos.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+    FormularioVista(
+        titulo = "Salida de efectivo",
+        onCerrar = { if (!state.registrandoSalida) onDismiss() },
+        onGuardar = {
+            err.alEnviar()
+            errorLocal = when {
+                montoCent == null -> "Escribe el monto."
+                descripcion.isBlank() -> "Escribe en qué se gastó."
+                else -> null
             }
+            if (errorLocal == null) onRegistrar(montoCent!!, categoria, descripcion)
         },
-        confirmButton = {
-            Button(onClick = { montoCent?.let { onRegistrar(it, categoria, descripcion) } }, enabled = valido && !state.registrandoSalida) {
-                Text(if (state.registrandoSalida) "Registrando…" else "Registrar ${montoCent?.takeIf { it > 0 }?.let(::dinero).orEmpty()}")
+        error = err.pie,
+        enviando = state.registrandoSalida,
+        textoGuardar = "Registrar",
+        previa = {
+            TarjetaPrevia(
+                icono = Icons.Default.Payments,
+                titulo = descripcion.trim().ifEmpty { "¿En qué se gastó?" },
+                vacio = descripcion.isBlank(),
+                detalle = "${categoria.label} · se resta en tu corte",
+                dato = montoCent?.let { "− ${dinero(it)}" } ?: "$—",
+            )
+        },
+    ) {
+        Text(
+            "Lo que pagas con el dinero de la caja (hielo, garrafones, árbitro…). Sueldos y renta los registra el admin en Tienda → Gastos.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        OutlinedTextField(
+            value = monto,
+            onValueChange = { monto = it; err.alEscribir("monto") },
+            label = { Text("Monto") },
+            singleLine = true,
+            isError = err.es("monto"), supportingText = err.texto("monto"),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CategoriaGasto.entries.filterNot { it.soloAdmin }.forEach { c ->
+                ChipFiltro(selected = categoria == c, onClick = { categoria = c }, label = { Text(c.label) })
             }
-        },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !state.registrandoSalida) { Text("Cancelar") } },
-    )
+        }
+        OutlinedTextField(
+            value = descripcion,
+            onValueChange = { descripcion = it.take(120); err.alEscribir("descripcion") },
+            label = { Text("¿En qué se gastó?") },
+            placeholder = { Text("Ej. 2 bolsas de hielo") },
+            singleLine = true,
+            isError = err.es("descripcion"), supportingText = err.texto("descripcion"),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (state.salidas.isNotEmpty()) {
+            HorizontalDivider()
+            Text("Salidas de este turno", style = MaterialTheme.typography.labelMedium)
+            state.salidas.forEach { g ->
+                Fila("${g.hora} · ${g.descripcion}" + if (g.cancelado) " (cancelada)" else "", dinero(g.montoCent))
+            }
+            Fila("Total", dinero(state.salidasCent), fuerte = true)
+        }
+    }
 }
 
 @Composable

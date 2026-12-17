@@ -159,10 +159,47 @@ object ComprasCalc {
     /** RFC de 12 (empresa) o 13 (persona física) caracteres. Vacío también se acepta. */
     fun rfcValido(rfc: String) = rfc.isEmpty() || RFC.matches(rfc)
 
+    /** Pasos del formulario de proveedor (más de 5 campos). Espejo: PASOS_PROVEEDOR de compras-calc.js. */
+    val PASOS_PROVEEDOR = listOf("Proveedor", "Contacto")
+
+    /** Primer error del proveedor (null si está bien); [dias] es el texto de días de crédito (vacío = contado). Espejo: errorProveedor. */
+    fun errorProveedor(nombre: String, rfc: String, dias: String): String? {
+        val d = if (dias.isBlank()) 0 else dias.trim().toIntOrNull()
+        return when {
+            nombre.isBlank() -> "Escribe el nombre del proveedor."
+            !rfcValido(rfc.trim().uppercase()) -> "El RFC no tiene el formato correcto (12 o 13 caracteres)."
+            d == null || d !in 0..365 -> "Los días de crédito deben ser un número entero entre 0 y 365."
+            else -> null
+        }
+    }
+
     private val UUID_CFDI = Regex("^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$")
 
     /** Folio fiscal (UUID del CFDI): 36 caracteres, p. ej. 6F9619FF-8B86-D011-B42D-00C04FC964FF. Vacío también se acepta. */
     fun folioFiscalValido(uuid: String) = uuid.isEmpty() || UUID_CFDI.matches(uuid)
+
+    /** Pasos del formulario de gasto (más de 5 campos). Espejo: PASOS_GASTO de compras-calc.js. */
+    val PASOS_GASTO = listOf("Gasto", "Pago", "Factura")
+    /** En qué paso está cada campo del gasto. Espejo: pasoDeCampoGasto. */
+    fun pasoDeCampoGasto(c: String?) = when (c) { "turno" -> 2; "rfc", "folioFiscal" -> 3; else -> 1 }
+
+    /**
+     * Primer error del gasto y el campo al que va (null si está bien). Espejo: errorGasto de compras-calc.js.
+     * Campos: monto, dia, persona, descripcion, turno, rfc, folioFiscal.
+     */
+    fun errorGasto(
+        montoCent: Long?, fechaFutura: Boolean, sueldo: Boolean, hayPersona: Boolean, descripcion: String,
+        pagoCaja: Boolean, hayTurno: Boolean, rfc: String, folioFiscal: String,
+    ): Pair<String, String>? = when {
+        montoCent == null || montoCent <= 0 -> "Escribe el monto." to "monto"
+        fechaFutura -> "Elige una fecha que no sea futura." to "dia"
+        sueldo && !hayPersona -> "Elige a quién se le paga el sueldo." to "persona"
+        !sueldo && descripcion.isBlank() -> "Escribe en qué se gastó." to "descripcion"
+        pagoCaja && !hayTurno -> "Elige de qué caja (turno abierto) salió el dinero." to "turno"
+        !rfcValido(rfc.trim().uppercase()) -> "El RFC no tiene el formato correcto (12 o 13 caracteres)." to "rfc"
+        !folioFiscalValido(folioFiscal.trim().uppercase()) -> "El folio fiscal debe tener 36 caracteres con guiones (está en la factura)." to "folioFiscal"
+        else -> null
+    }
 
     fun total(items: List<ItemCompra>) = items.sumOf { it.subtotalCent }
 
@@ -192,6 +229,13 @@ object ComprasCalc {
     }
 
     /** Mensaje de error o null si el abono está bien. */
+    /** Pasos del formulario de compra (más de 5 campos). Espejo: PASOS_COMPRA de compras-calc.js. */
+    val PASOS_COMPRA = listOf("Proveedor", "Productos", "Pago")
+    /** Campos de la compra a los que va un error (ver CamposError). */
+    val CAMPOS_COMPRA = listOf("proveedor", "dia", "productos", "vence", "turno", "pago")
+    /** En qué paso está cada campo de la compra. Espejo: pasoDeCampoCompra. */
+    fun pasoDeCampoCompra(c: String?) = when (c) { "productos" -> 2; "vence", "turno", "pago" -> 3; else -> 1 }
+
     fun errorAbono(compra: Compra, montoCent: Long?, pago: PagoGasto, turno: Turno?): String? = when {
         compra.estado != EstadoCompra.Pendiente -> "Esta compra ya no tiene saldo."
         montoCent == null || montoCent <= 0 -> "Escribe el monto."
