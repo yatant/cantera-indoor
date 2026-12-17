@@ -1,6 +1,8 @@
 // Liga: torneos, jugadores y jornada semanal. Lo usan Torneos, Jornada, Partidos, Jugadores y Cobros.
 // Mismo formato y mismas transacciones que CanteraRepository.kt de la app Android.
-import { db, bitacora, conId } from './firebase.js';
+import { db, rtdb, bitacora, conId } from './firebase.js';
+import { ref as refRtdb, set as setRtdb, serverTimestamp as horaRtdb } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-database.js';
+import { subirVersiones, VERSION_TORNEOS, VERSION_JORNADAS } from '../../public-index/versiones.js';
 import {
     collection, doc, query, where, runTransaction, writeBatch, setDoc, deleteDoc, deleteField, increment, FieldPath, arrayUnion,
 } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
@@ -28,6 +30,14 @@ const resumenViejoRef = doc(db, 'resumen', 'jugadores');
 const resumenSalonRef = doc(db, 'resumen', 'salon');
 const historialRef = (jugadorId) => doc(db, 'historial_jugadores', jugadorId);
 const ACTIVOS = ['activo', 'liguilla'];
+
+/**
+ * Sube versiones/{clave} en Realtime Database después de guardar torneos o jornadas: así la web pública y la
+ * TV saben que cambió y no vuelven a pagar en Firestore lo que no cambió (ver public-index/versiones.js ↔
+ * Versiones.kt). Nunca falla: si no se pudo, la web lo verá a más tardar en MAX_COPIA_MS.
+ */
+export const avisarCambio = (...claves) => subirVersiones((c) => setRtdb(refRtdb(rtdb, `versiones/${c}`), horaRtdb()), ...claves);
+export { VERSION_TORNEOS, VERSION_JORNADAS };
 
 import { normalizarNombre, limpiarNombre, coincide } from './nombres.js';
 export { normalizarNombre, limpiarNombre, coincide };
@@ -236,6 +246,7 @@ export async function editarJugador(jugador, nombre, anioNacimiento, otros, usua
         const antes = `${viejo} (${js.get('anioNacimiento') ?? 'sin año'})`;
         bitacora(tx, usuario, 'jugador_editado', `${antes} → ${limpio} (${anioNacimiento})`, `jugadores/${jugador.id}`);
     });
+    if (conEl.length) avisarCambio(VERSION_TORNEOS);
     // Si es líder, la web ve su nombre nuevo
     await actualizarLideres([jugador.id]).catch(e => console.warn('Líderes de la web:', e));
 }
@@ -293,6 +304,7 @@ export async function unificarJugadores(quedaId, quitaId, usuario) {
         bitacora(tx, usuario, 'jugadores_unificados', `${quita.nombre} (${xs.get('anioNacimiento') ?? 'sin año'}) → ${queda.nombre} (${ficha.anioNacimiento ?? 'sin año'})`, `jugadores/${quedaId}`);
         return { torneos: cambiados };
     });
+    if (r.torneos) avisarCambio(VERSION_TORNEOS);
     await actualizarLideres([quedaId], [quitaId]).catch(e => console.warn('Líderes de la web:', e));
     return r;
 }
@@ -388,6 +400,7 @@ const torneoCampos = (d) => ({ nombre: d.nombre, status: d.status, equipos: d.eq
 
 export async function crearTorneo(d) {
     const ref = await addDoc(torneosRef, { ...torneoCampos(d), cancha: d.canchaId, cuotas: d.cuotas, limiteRefuerzos: d.limiteRefuerzos || null });
+    avisarCambio(VERSION_TORNEOS);
     return ref.id;
 }
 
@@ -417,6 +430,7 @@ export async function actualizarTorneo(id, d, base) {
     if (!cascada.vacio) {
         await renombrarEnCobros(id, d.renombres);
     }
+    avisarCambio(VERSION_TORNEOS, ...(cascada.vacio ? [] : [VERSION_JORNADAS]));
     return r;
 }
 
@@ -433,13 +447,17 @@ async function renombrarEnCobros(torneoId, renombres) {
 }
 
 /** Agrega [slot] («Jueves-15:15») a los horarios permitidos del torneo [id] (desde Jornada, al poner un partido a mano fuera de horario). */
-export const agregarHorarioATorneo = (id, slot) => runTransaction(db, async (tx) => { tx.update(doc(torneosRef, id), { horariosPermitidos: arrayUnion(slot) }); });
+export async function agregarHorarioATorneo(id, slot) {
+    await runTransaction(db, async (tx) => { tx.update(doc(torneosRef, id), { horariosPermitidos: arrayUnion(slot) }); });
+    avisarCambio(VERSION_TORNEOS);
+}
 
 export async function eliminarTorneo(id, nombre, usuario) {
     const b = writeBatch(db);
     b.delete(doc(torneosRef, id));
     bitacora(b, usuario, 'torneo_eliminado', nombre, `torneos/${id}`);
     await b.commit();
+    avisarCambio(VERSION_TORNEOS);
 }
 
 export async function iniciarLiguillaEn(id, config) {
@@ -451,9 +469,13 @@ export async function iniciarLiguillaEn(id, config) {
         if (camp) throw new Error(`La liguilla ya estaba cerrada (campeón: ${camp}); no se volvió a guardar`);
         tx.update(ref, { status: 'liguilla', configLiguilla: config });
     });
+    avisarCambio(VERSION_TORNEOS);
 }
 
-export const actualizarLiguilla = (id, config) => runTransaction(db, async (tx) => { tx.update(doc(torneosRef, id), { configLiguilla: config }); });
+export async function actualizarLiguilla(id, config) {
+    await runTransaction(db, async (tx) => { tx.update(doc(torneosRef, id), { configLiguilla: config }); });
+    avisarCambio(VERSION_TORNEOS);
+}
 
 /**
  * Cierra la final y suma torneos, campeonatos y goleo a los jugadores (una sola vez). En la misma transacción
@@ -473,6 +495,7 @@ export async function cerrarLiguilla(id, config, stats) {
         sumarStats(tx, stats);
         return escribirResumenes(tx, expandirTorneo({ id, ...s.data(), configLiguilla: config }), salon.exists() ? salon.get('torneos') || {} : {});
     });
+    avisarCambio(VERSION_TORNEOS);
     await lideresTrasSumar(stats);
     return r;
 }
@@ -538,6 +561,7 @@ export async function archivarTorneo(id, usuario) {
         bitacora(tx, usuario, 'torneo_archivado', `${d.nombre} (campeón: ${d.configLiguilla.campeon})`, `torneos/${id}`);
         return d;
     });
+    avisarCambio(VERSION_TORNEOS);
     try { return await limpiarJornadasViejas(canchaDe(t.cancha).id); } catch { return 0; }
 }
 
@@ -560,6 +584,7 @@ export async function limpiarJornadasViejas(canchaId) {
         viejas.slice(i, i + 400).forEach(d => b.delete(d.ref));
         await b.commit();
     }
+    if (viejas.length) avisarCambio(VERSION_JORNADAS);
     return viejas.length;
 }
 

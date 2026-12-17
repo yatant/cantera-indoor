@@ -184,6 +184,7 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
                 "cancha" to cancha.id, "cuotas" to cuotas.toMap(), "limiteRefuerzos" to limiteRefuerzos,
             )
         ).await()
+        Versiones.subir(Versiones.TORNEOS)
         return ref.id
     }
 
@@ -242,6 +243,7 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
             if (!cascada.vacio) {
                 renombrarEnCobros(id, renombres)
             }
+            if (cascada.vacio) Versiones.subir(Versiones.TORNEOS) else Versiones.subir(Versiones.TORNEOS, Versiones.JORNADAS)
         }
     }
 
@@ -272,6 +274,7 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
     /** Agrega [slot] («Jueves-15:15») a los horarios permitidos del torneo [id] (desde Jornada, al poner un partido a mano fuera de horario). Igual que agregarHorarioATorneo en liga.js. */
     suspend fun agregarHorarioATorneo(id: String, slot: String) {
         torneosRef.document(id).update("horariosPermitidos", FieldValue.arrayUnion(slot)).await()
+        Versiones.subir(Versiones.TORNEOS)
     }
 
     suspend fun eliminarTorneo(id: String, nombre: String, usuario: Usuario?) {
@@ -279,6 +282,7 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
             b.delete(torneosRef.document(id))
             if (usuario != null) Bitacora.en(b, db, usuario, AccionBitacora.TorneoEliminado, nombre, "torneos/$id")
         }.await()
+        Versiones.subir(Versiones.TORNEOS)
     }
 
     suspend fun iniciarLiguilla(id: String, config: ConfigLiguilla) {
@@ -291,6 +295,7 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
             torneoFrom(snap.id, snap.data.orEmpty()).configLiguilla?.campeon?.let { throw LiguillaYaCerrada(it) }
             tx.update(torneoDoc, mapOf("status" to TorneoStatus.Liguilla.value, "configLiguilla" to config.toMap()))
         }.await()
+        Versiones.subir(Versiones.TORNEOS)
     }
 
     /**
@@ -326,6 +331,7 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
             }
             t
         }.await()
+        Versiones.subir(Versiones.TORNEOS)
         return runCatching { limpiarJornadasViejas(torneo.cancha) }.getOrDefault(0)
     }
 
@@ -354,11 +360,13 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
         viejas.chunked(400).forEach { grupo ->
             db.runBatch { b -> grupo.forEach { b.delete(it.reference) } }.await()
         }
+        if (viejas.isNotEmpty()) Versiones.subir(Versiones.JORNADAS)
         return viejas.size
     }
 
     suspend fun actualizarLiguilla(id: String, config: ConfigLiguilla) {
         torneosRef.document(id).update("configLiguilla", config.toMap()).await()
+        Versiones.subir(Versiones.TORNEOS)
     }
 
     /** La final ya se había cerrado (desde este u otro dispositivo); no se vuelve a sumar nada. */
@@ -388,6 +396,7 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
             @Suppress("UNCHECKED_CAST")
             escribirResumenes(tx, torneo.copy(configLiguilla = config), (salon.get("torneos") as? Map<String, Any?>).orEmpty())
         }.await()
+        Versiones.subir(Versiones.TORNEOS)
         lideresTrasSumar(stats.keys)
         return r
     }
@@ -547,6 +556,7 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
             }
             cambiados
         }.await()
+        if (r > 0) Versiones.subir(Versiones.TORNEOS)
         runCatching { actualizarLideres(listOf(quedaId), listOf(quitaId)) }
         return r
     }
@@ -600,6 +610,7 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
                 Bitacora.en(tx, db, usuario, AccionBitacora.JugadorEditado, "$antes → $limpio ($anioNacimiento)", "jugadores/${jugador.id}")
             }
         }.await()
+        if (torneosConEl.isNotEmpty()) Versiones.subir(Versiones.TORNEOS)
         // Si es líder, la web ve su nombre nuevo
         runCatching { actualizarLideres(listOf(jugador.id)) }
     }
@@ -811,6 +822,7 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
                 "ultimaActualizacion" to Instant.now().toString(),
             )
         ).await()
+        Versiones.subir(Versiones.JORNADAS)
     }
 
     // ---------- Resultado de un partido ----------
@@ -870,6 +882,8 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
                 torneoSnap.id,
             )
         }.await()
+        // La web pública y la TV ven el resultado (versiones/ en Realtime Database)
+        Versiones.subir(Versiones.TORNEOS, Versiones.JORNADAS)
         lideresTrasSumar(stats.keys)
         return r
     }

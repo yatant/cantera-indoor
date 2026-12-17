@@ -2,7 +2,7 @@
 // con un botón (jornadas_semanales/{semana}). Igual que JornadaScreen/JornadaViewModel de la app. Solo admin.
 import { confirmar } from '../comun/dialogo.js';
 import { crearPagina, guardado, guardar } from '../comun/marco.js';
-import { escucharTorneosActivos, jornadaRef, onSnapshot, setDoc, agregarHorarioATorneo } from '../comun/liga.js';
+import { escucharTorneosActivos, jornadaRef, onSnapshot, setDoc, agregarHorarioATorneo, avisarCambio, VERSION_JORNADAS } from '../comun/liga.js';
 import { DIAS, ESQUEMA, slotKey, diaDeSlot, horaDeSlot, obtenerIdSemana, diaDeHoy } from '../comun/horarios.js';
 import { escucharRentas, intervaloSlot, minutosDe, finDe } from '../cobros/datos.js';
 import { CANCHAS, canchaDe } from '../../public-index/canchas.js';
@@ -362,6 +362,7 @@ crearPagina({
             s.publicando = true;
             try {
                 await setDoc(jornadaRef(semana, s.cancha), { partidos: aFirestore(s.locales), ultimaActualizacion: new Date().toISOString() });
+                avisarCambio(VERSION_JORNADAS);
                 s.remotos = JSON.parse(JSON.stringify(s.locales));
                 avisar('¡Jornada publicada!');
                 vibrar('ok');

@@ -1,11 +1,12 @@
 import { db, rtdb } from './firebase-config.js';
-import { collection, doc, getDoc, getDocs, onSnapshot, query, where, orderBy, limit } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
+import { collection, doc, getDoc, getDocFromCache, getDocs, getDocsFromCache, onSnapshot, query, where, orderBy, limit } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 import { ref, onValue } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-database.js";
 import { obtenerIdSemana, diaDeHoy, iniciales, DIAS } from './public-index/utils.js';
 import { ESQUEMA } from './admin/comun/horarios.js';
 import { golesDe, ganadorDe } from './public-index/stats-engine.js';
 import { CANCHAS, canchaDe, canchaDeTorneo, jornadaId, enVivoId } from './public-index/canchas.js';
 import { expandirTorneo } from './public-index/partidos-compactos.js';
+import { escucharConVersion, almacenVersiones, VERSION_TORNEOS, VERSION_JORNADAS } from './public-index/versiones.js';
 import { RUTA_PATROCINADORES, patrocinadoresDe, activos as patrocinadoresActivos } from './public-index/patrocinadores.js';
 import {
     PROMOS, FILAS_TABLA, ANTI_QUEMADO_MS, FALTAS_AVISO,
@@ -129,14 +130,36 @@ createApp({
                 }, e => console.error("Marcador de otra cancha:", e));
             });
 
-            onSnapshot(doc(db, "jornadas_semanales", jornadaId(obtenerIdSemana(), CANCHA.id)), snap => {
-                state.jornada = snap.data()?.partidos || {};
-            }, e => console.error("Jornada:", e));
+            // Jornada y torneos con su versión en Realtime Database (public-index/versiones.js): si no cambiaron
+            // desde la última descarga, de la copia local; así encender o recargar la TV no vuelve a cobrar lecturas
+            const versiones = almacenVersiones('versiones-publico');
+            const suscribirVersion = (clave) => (cb, alFallar) =>
+                onValue(ref(rtdb, `versiones/${clave}`), (snap) => cb(snap.val()), (e) => { console.warn('Versión:', e); alFallar?.(e); });
+            const idJornada = jornadaId(obtenerIdSemana(), CANCHA.id);
+            const refJornada = doc(db, "jornadas_semanales", idJornada);
+            const ponerJornada = (snap) => { state.jornada = snap.data()?.partidos || {}; };
+            escucharConVersion({
+                suscribirVersion: suscribirVersion(VERSION_JORNADAS), clave: 'jornada:' + idJornada, guardado: versiones,
+                abrir: (alServidor) => onSnapshot(refJornada, { includeMetadataChanges: true }, snap => {
+                    if (!snap.metadata.fromCache) alServidor();
+                    ponerJornada(snap);
+                }, e => console.error("Jornada:", e)),
+                desdeCopia: () => getDocFromCache(refJornada).then(snap => { ponerJornada(snap); return true; }, () => false),
+            });
 
             // Solo torneos activos y en liguilla (los de temporadas pasadas no gastan lecturas)
-            onSnapshot(query(collection(db, "torneos"), where("status", "in", ["activo", "liguilla"])), snap => {
+            const consultaTorneos = query(collection(db, "torneos"), where("status", "in", ["activo", "liguilla"]));
+            const ponerTorneos = (snap) => {
                 state.torneos = snap.docs.map(d => expandirTorneo({ id: d.id, ...d.data() })).filter(t => canchaDeTorneo(t) === CANCHA.id);
-            }, e => console.error("Torneos:", e));
+            };
+            escucharConVersion({
+                suscribirVersion: suscribirVersion(VERSION_TORNEOS), clave: 'torneos', guardado: versiones,
+                abrir: (alServidor) => onSnapshot(consultaTorneos, { includeMetadataChanges: true }, snap => {
+                    if (!snap.metadata.fromCache) alServidor();
+                    ponerTorneos(snap);
+                }, e => console.error("Torneos:", e)),
+                desdeCopia: () => getDocsFromCache(consultaTorneos).then(snap => { if (snap.empty) return false; ponerTorneos(snap); return true; }),
+            });
 
             // Patrocinadores: 1 lectura al abrir y otra cada vez que el admin cambia la lista
             onSnapshot(doc(db, ...RUTA_PATROCINADORES), snap => {

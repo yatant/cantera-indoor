@@ -1,7 +1,7 @@
 // Partidos: guardar el resultado (Firestore) y el marcador en vivo de la TV (Realtime Database, en_vivo/{cancha}).
 // Igual que guardarResultado (CanteraRepository.kt) y EnVivoRepository.kt de la app.
 import { db, rtdb } from '../comun/firebase.js';
-import { torneosRef, jornadaRef, sumarStats, lideresTrasSumar, runTransaction, doc, arrayUnion, FieldPath } from '../comun/liga.js';
+import { torneosRef, jornadaRef, sumarStats, lideresTrasSumar, runTransaction, doc, arrayUnion, FieldPath, avisarCambio, VERSION_TORNEOS, VERSION_JORNADAS } from '../comun/liga.js';
 import { canchaDe, enVivoId } from '../../public-index/canchas.js';
 import { estimarTamano } from '../torneos/dominio.js';
 import { compactarPartido } from '../../public-index/partidos-compactos.js';
@@ -30,6 +30,8 @@ export async function guardarResultado({ key, torneoId }, canchaId, semana, game
         const d = ts.data();
         return estimarTamano({ ...d, games: [...(d.games || []), compacto], equipos }, torneoId);
     });
+    // La web pública y la TV ven el resultado (versiones/ en Realtime Database)
+    avisarCambio(VERSION_TORNEOS, VERSION_JORNADAS);
     // Líderes de la web pública (resumen/lideres): fuera de la transacción, sin detener el guardado
     await lideresTrasSumar(stats);
     return r;

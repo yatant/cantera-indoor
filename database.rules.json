@@ -27,6 +27,13 @@
         "$otro": { ".validate": false }
       }
     },
+    "versiones": {
+      "$clave": {
+        ".read": "$clave === 'torneos' || $clave === 'jornadas'",
+        ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && ($clave === 'torneos' || $clave === 'jornadas')",
+        ".validate": "newData.val() === now"
+      }
+    },
     "votos_mvp": {
       "$torneo": {
         "$partido": {

@@ -1,6 +1,6 @@
 import { db, rtdb } from './firebase-config.js';
 import { ref, onValue, goOffline, goOnline, set as rtdbSet, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-database.js";
-import { collection, doc, getDoc, getDocFromCache, getDocs, onSnapshot, query, where, orderBy, limit } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
+import { collection, doc, getDoc, getDocFromCache, getDocs, getDocsFromCache, onSnapshot, query, where, orderBy, limit } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 import {
     DIAS, obtenerIdSemana, diaDeHoy, fechasDeLaSemana, inicioDeSemana,
     normalizar, coincide, cercania, nombreDe, idDe, edad, coloresDeTorneos, iniciales,
@@ -10,6 +10,7 @@ import { imagenJugador, textoJugador } from './public-index/imagen-jugador.js';
 import { imagenTarjeta } from './public-index/imagen-tarjeta.js';
 import { CANCHAS, RAPIDO, canchaDe, canchaDeTorneo, jornadaId, enVivoId } from './public-index/canchas.js';
 import { expandirTorneo } from './public-index/partidos-compactos.js';
+import { escucharConVersion, almacenVersiones, VERSION_TORNEOS, VERSION_JORNADAS } from './public-index/versiones.js';
 import { RUTA_PATROCINADORES, patrocinadoresDe, activos as patrocinadoresActivos, hayQueRefrescar } from './public-index/patrocinadores.js';
 import { partidosDelEquipo, icsPartidos, nombreArchivoIcs } from './public-index/calendario.js';
 import { metaDeVista, aplicarMeta } from './public-index/seo.js';
@@ -226,11 +227,17 @@ createApp({
         const escuchas = crearEscuchas();
 
         /** Hora en que llegó del servidor lo último (torneos o jornada) y si lo que se ve es la copia local. */
-        const marcarFrescura = (snap) => {
-            if (snap.metadata?.fromCache) { state.desdeCache = true; return; }
+        const marcarFrescura = (snap, alDia = false) => {
+            if (snap.metadata?.fromCache && !alDia) { state.desdeCache = true; return; }
             state.desdeCache = false;
             state.actualizado = Date.now();
         };
+
+        // Versión de torneos y jornadas en Realtime Database (public-index/versiones.js): si no cambió desde la
+        // última descarga, se usa la copia local de Firestore y recargar la página no vuelve a cobrar lecturas.
+        const versiones = almacenVersiones('versiones-publico');
+        const suscribirVersion = (clave) => (cb, alFallar) =>
+            onValue(ref(rtdb, `versiones/${clave}`), (snap) => cb(snap.val()), (e) => { console.warn('Versión:', e); alFallar?.(e); });
 
         let pedidoJornada = 0;
         function escucharJornada([sem, cancha]) {
@@ -261,10 +268,17 @@ createApp({
                 pedir.catch(e => { console.error(e); if (pedido === pedidoJornada) state.cargandoJornada = false; });
                 return;
             }
-            escuchas.escuchar('jornada', () => onSnapshot(doc(db, "jornadas_semanales", id), { includeMetadataChanges: true }, contando('jornada', snap => {
-                marcarFrescura(snap);
-                poner(snap.data());
-            }), e => { console.error(e); state.cargandoJornada = false; }));
+            const refJornada = doc(db, "jornadas_semanales", id);
+            escuchas.escuchar('jornada', () => escucharConVersion({
+                suscribirVersion: suscribirVersion(VERSION_JORNADAS), clave: 'jornada:' + id, guardado: versiones,
+                abrir: (alServidor) => onSnapshot(refJornada, { includeMetadataChanges: true }, contando('jornada', snap => {
+                    if (!snap.metadata.fromCache) alServidor();
+                    marcarFrescura(snap);
+                    poner(snap.data());
+                }), e => { console.error(e); state.cargandoJornada = false; }),
+                // Sin cambios desde la última descarga: de la copia local (0 lecturas)
+                desdeCopia: () => getDocFromCache(refJornada).then(snap => { marcarFrescura(snap, true); poner(snap.data()); return true; }, () => false),
+            }));
         }
 
         /**
@@ -302,8 +316,9 @@ createApp({
             escucharVivos();
 
             // Solo torneos activos y en liguilla: los de temporadas pasadas no gastan lecturas en cada visita
-            escuchas.escuchar('torneos', () => onSnapshot(query(collection(db, "torneos"), where("status", "in", ["activo", "liguilla"])), { includeMetadataChanges: true }, contando('torneos', snap => {
-                marcarFrescura(snap);
+            const consultaTorneos = query(collection(db, "torneos"), where("status", "in", ["activo", "liguilla"]));
+            const alTorneos = (snap, alDia = false) => {
+                marcarFrescura(snap, alDia);
                 // Solo cambió de dónde vienen (copia local → servidor): no hay que recalcular tablas
                 if (!state.cargandoTorneos && !snap.docChanges().length) return;
                 // Los torneos son grandes (todos sus partidos): van sin proxies de Vue (markRaw) y los que no
@@ -318,7 +333,16 @@ createApp({
                 if (state.cargandoTorneos && t[state.torneoSel]) state.cancha = canchaDeTorneo(t[state.torneoSel]);
                 state.torneos = t;
                 state.cargandoTorneos = false;
-            }), e => { console.error(e); state.cargandoTorneos = false; }));
+            };
+            escuchas.escuchar('torneos', () => escucharConVersion({
+                suscribirVersion: suscribirVersion(VERSION_TORNEOS), clave: 'torneos', guardado: versiones,
+                abrir: (alServidor) => onSnapshot(consultaTorneos, { includeMetadataChanges: true }, contando('torneos', snap => {
+                    if (!snap.metadata.fromCache) alServidor();
+                    alTorneos(snap);
+                }), e => { console.error(e); state.cargandoTorneos = false; }),
+                // Sin cambios desde la última descarga: de la copia local (0 lecturas)
+                desdeCopia: () => getDocsFromCache(consultaTorneos).then(snap => { if (snap.empty) return false; alTorneos(snap, true); return true; }),
+            }));
 
             cargarPatrocinadores();
             cargarContacto();
