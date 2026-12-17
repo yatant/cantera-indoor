@@ -1,5 +1,6 @@
 package com.blacklabs.cantera.admin.ui.cuenta
 
+import com.blacklabs.cantera.admin.ui.components.rememberErrorCampo
 import com.blacklabs.cantera.admin.ui.components.BotonPeligro
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -171,12 +172,14 @@ fun PinCortesiaSeccion(
 private fun PinNuevoDialog(cambiar: Boolean, op: Operacion, onGuardar: (String, String) -> Unit, onDismiss: () -> Unit) {
     var pin by remember { mutableStateOf("") }
     var conf by remember { mutableStateOf("") }
-    val campo = @Composable { valor: String, onValor: (String) -> Unit, etiqueta: String ->
+    val err = rememberErrorCampo(op.error, "pin", "confirmacion")
+    val campo = @Composable { valor: String, onValor: (String) -> Unit, etiqueta: String, nombre: String ->
         OutlinedTextField(
             value = valor,
-            onValueChange = { v -> onValor(v.filter { it.isDigit() }.take(6)) },
+            onValueChange = { v -> onValor(v.filter { it.isDigit() }.take(6)); err.alEscribir(nombre) },
             label = { Text(etiqueta) },
             singleLine = true,
+            isError = err.es(nombre), supportingText = err.texto(nombre),
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
             modifier = Modifier.fillMaxWidth(),
@@ -188,12 +191,12 @@ private fun PinNuevoDialog(cambiar: Boolean, op: Operacion, onGuardar: (String, 
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("De 4 a 6 números. Evita 1234, 0000 o tu fecha de nacimiento.", style = MaterialTheme.typography.bodySmall)
-                campo(pin, { pin = it }, "PIN nuevo")
-                campo(conf, { conf = it }, "Repite el PIN")
-                op.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                campo(pin, { pin = it }, "PIN nuevo", "pin")
+                campo(conf, { conf = it }, "Repite el PIN", "confirmacion")
+                err.pie?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
-        confirmButton = { Button(onClick = { onGuardar(pin, conf) }, enabled = !op.guardando) { Text(if (op.guardando) "Guardando…" else "Guardar") } },
+        confirmButton = { Button(onClick = { err.alEnviar(); onGuardar(pin, conf) }, enabled = !op.guardando) { Text(if (op.guardando) "Guardando…" else "Guardar") } },
         dismissButton = { TextButton(onClick = onDismiss, enabled = !op.guardando) { Text("Cancelar") } },
     )
 }

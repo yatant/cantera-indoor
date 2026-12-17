@@ -110,10 +110,10 @@
       <div v-if="!admins.length" class="error">Ningún administrador tiene PIN. Cada admin lo crea en Cuenta → PIN de cortesías.</div>
       <div v-else style="display:grid;gap:14px">
         <div class="field">¿Quién autoriza?<div class="chips"><button type="button" v-for="a in admins" :key="a.id" :class="{ on: s.cortesia.autorizoId === a.id }" @click="s.cortesia.autorizoId = a.id">{{ a.nombre }}</button></div></div>
-        <label class="field">PIN del administrador<input v-model="s.cortesia.pin" type="password" inputmode="numeric" autocomplete="off" maxlength="6" pattern="[0-9]*" v-foco></label>
+        <label class="field">PIN del administrador<input v-model="s.cortesia.pin" type="password" inputmode="numeric" autocomplete="off" maxlength="6" pattern="[0-9]*" v-foco :aria-invalid="s.cortesia.campo === 'pin'" aria-describedby="error-pin" @input="limpiarCampo(s.cortesia, 'pin')"><error-campo :f="s.cortesia" campo="pin"></error-campo></label>
         <label class="field">Motivo (opcional)<input v-model="s.cortesia.motivo" maxlength="120" placeholder="Consumo del jefe, premio al árbitro…"></label>
       </div>
-      <div v-if="s.cortesia.error" class="error">{{ s.cortesia.error }}</div>
+      <div v-if="s.cortesia.error && !s.cortesia.campo" class="error">{{ s.cortesia.error }}</div>
       <div class="acciones"><button type="button" class="btn" :disabled="s.cortesia.enviando" @click="s.cortesia = null">Cancelar</button><button class="btn primary" :disabled="s.cortesia.enviando || !admins.length" :aria-busy="s.cortesia.enviando">{{ s.cortesia.enviando ? 'Revisando…' : 'Registrar cortesía' }}</button></div>
     </form>
   </div>

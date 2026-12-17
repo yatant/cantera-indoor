@@ -54,15 +54,15 @@
   <form class="card modal" @submit.prevent="guardar">
     <h3>{{ s.editar.id ? 'Editar proveedor' : 'Nuevo proveedor' }}</h3>
     <div class="form">
-      <label class="field full">Nombre<input v-model="s.editar.nombre" maxlength="80" required placeholder="Ej. Refrescos del Bajío"></label>
-      <label class="field">RFC<input v-model="s.editar.rfc" maxlength="13" placeholder="Opcional" style="text-transform:uppercase"></label>
-      <label class="field">Días de crédito<input v-model="s.editar.diasCredito" inputmode="numeric" placeholder="0 = contado"></label>
+      <label class="field full">Nombre<input v-model="s.editar.nombre" maxlength="80" required placeholder="Ej. Refrescos del Bajío" :aria-invalid="s.editar.campo === 'nombre'" aria-describedby="error-nombre" @input="limpiarCampo(s.editar, 'nombre')"><error-campo :f="s.editar" campo="nombre"></error-campo></label>
+      <label class="field">RFC<input v-model="s.editar.rfc" maxlength="13" placeholder="Opcional" style="text-transform:uppercase" :aria-invalid="s.editar.campo === 'rfc'" aria-describedby="error-rfc" @input="limpiarCampo(s.editar, 'rfc')"><error-campo :f="s.editar" campo="rfc"></error-campo></label>
+      <label class="field">Días de crédito<input v-model="s.editar.diasCredito" inputmode="numeric" placeholder="0 = contado" :aria-invalid="s.editar.campo === 'diasCredito'" aria-describedby="error-diasCredito" @input="limpiarCampo(s.editar, 'diasCredito')"><error-campo :f="s.editar" campo="diasCredito"></error-campo></label>
       <label class="field">Contacto<input v-model="s.editar.contacto" maxlength="60" placeholder="Nombre del vendedor"></label>
       <label class="field">Teléfono<input v-model="s.editar.telefono" maxlength="20" inputmode="tel"></label>
       <label class="field full">Nota<input v-model="s.editar.nota" maxlength="200" placeholder="Ej. Pasa los martes"></label>
       <label class="check full"><input type="checkbox" v-model="s.editar.activo"> Activo (aparece al registrar compras)</label>
     </div>
-    <div v-if="s.editar.error" class="error">{{ s.editar.error }}</div>
+    <div v-if="s.editar.error && !s.editar.campo" class="error">{{ s.editar.error }}</div>
     <div class="acciones">
       <button type="button" class="btn" @click="s.editar = null">Cancelar</button>
       <button class="btn primary" :disabled="s.editar.enviando" :aria-busy="s.editar.enviando">{{ s.editar.enviando ? 'Guardando…' : 'Guardar' }}</button>

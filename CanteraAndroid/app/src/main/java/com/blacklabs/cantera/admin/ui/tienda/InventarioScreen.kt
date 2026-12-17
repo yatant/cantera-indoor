@@ -1,5 +1,6 @@
 package com.blacklabs.cantera.admin.ui.tienda
 
+import com.blacklabs.cantera.admin.ui.components.rememberErrorCampo
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -193,6 +194,7 @@ private fun MovimientoDialog(
     var costo by rememberSaveable { mutableStateOf("") }
     var nota by rememberSaveable { mutableStateOf("") }
     var errorCosto by remember { mutableStateOf(false) }
+    val err = rememberErrorCampo(if (errorCosto) "El costo no es válido." else error, "cantidad", "costo")
     AlertDialog(
         onDismissRequest = { if (!guardando) onDismiss() },
         title = { Text(if (tipo == TipoMovimiento.Ajuste) "Ajuste de stock" else tipo.label) },
@@ -203,7 +205,8 @@ private fun MovimientoDialog(
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 OutlinedTextField(
-                    cantidad, { cantidad = it }, singleLine = true,
+                    cantidad, { cantidad = it; err.alEscribir("cantidad") }, singleLine = true,
+                    isError = err.es("cantidad"), supportingText = err.texto("cantidad"),
                     label = { Text(when (tipo) { TipoMovimiento.Ajuste -> "Stock contado"; TipoMovimiento.Entrada -> "Piezas que entran"; else -> "Piezas perdidas" }) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(),
                 )
@@ -211,7 +214,7 @@ private fun MovimientoDialog(
                     OutlinedTextField(
                         costo, { costo = it; errorCosto = false }, singleLine = true, prefix = { Text("$") },
                         label = { Text("Costo por pieza (opcional)") }, placeholder = { Text(dinero(producto.costoCent).removePrefix("$")) },
-                        isError = errorCosto,
+                        isError = err.es("costo"), supportingText = err.texto("costo"),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -220,11 +223,12 @@ private fun MovimientoDialog(
                     placeholder = { Text(when (tipo) { TipoMovimiento.Entrada -> "Proveedor, factura…"; TipoMovimiento.Merma -> "Caducado, roto…"; else -> "Conteo de fin de mes…" }) },
                     modifier = Modifier.fillMaxWidth(),
                 )
-                (if (errorCosto) "El costo no es válido." else error)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                err.pie?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
         confirmButton = {
             TextButton(enabled = !guardando, onClick = {
+                err.alEnviar()
                 val costoCent = if (costo.isBlank()) null else parseCentavos(costo)
                 if (costo.isNotBlank() && costoCent == null) errorCosto = true
                 else onGuardar(cantidad.trim().toLongOrNull(), nota, costoCent)
@@ -252,6 +256,7 @@ private fun TraspasoDialog(
     var nota by rememberSaveable { mutableStateOf("") }
     val origen = puntos.firstOrNull { it.id == origenId }
     val destino = puntos.firstOrNull { it.id == destinoId }
+    val err = rememberErrorCampo(error, "cantidad")
     AlertDialog(
         onDismissRequest = { if (!guardando) onDismiss() },
         title = { Text("Traspaso") },
@@ -271,15 +276,16 @@ private fun TraspasoDialog(
                     }
                 }
                 OutlinedTextField(
-                    cantidad, { cantidad = it }, singleLine = true, label = { Text("Piezas que pasan") },
+                    cantidad, { cantidad = it; err.alEscribir("cantidad") }, singleLine = true, label = { Text("Piezas que pasan") },
+                    isError = err.es("cantidad"), supportingText = err.texto("cantidad"),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(nota, { nota = it }, singleLine = true, label = { Text("Nota (opcional)") }, modifier = Modifier.fillMaxWidth())
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                err.pie?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
         confirmButton = {
-            TextButton(enabled = !guardando, onClick = { onGuardar(origen, destino, cantidad.trim().toLongOrNull(), nota) }) {
+            TextButton(enabled = !guardando, onClick = { err.alEnviar(); onGuardar(origen, destino, cantidad.trim().toLongOrNull(), nota) }) {
                 Text(if (guardando) "Guardando…" else "Pasar")
             }
         },

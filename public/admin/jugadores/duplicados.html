@@ -51,9 +51,9 @@
     <form class="card modal" @submit.prevent="guardar">
       <h3>{{ s.dialogo.j ? 'Editar jugador' : 'Nuevo jugador' }}</h3>
       <div style="display:grid;gap:14px">
-        <label class="field">Nombre completo<input v-model="s.dialogo.nombre" maxlength="60" style="text-transform:uppercase" :aria-invalid="s.dialogo.campo === 'nombre'" aria-describedby="error-nombre" @input="s.dialogo.campo === 'nombre' && (s.dialogo.campo = '')"><span v-if="s.dialogo.campo === 'nombre'" id="error-nombre" class="error-campo" role="alert">{{ s.dialogo.error }}</span></label>
+        <label class="field">Nombre completo<input v-model="s.dialogo.nombre" maxlength="60" style="text-transform:uppercase" :aria-invalid="s.dialogo.campo === 'nombre'" aria-describedby="error-nombre" @input="limpiarCampo(s.dialogo, 'nombre')\"><span v-if="s.dialogo.campo === 'nombre'" id="error-nombre" class="error-campo" role="alert">{{ s.dialogo.error }}</span></label>
         <p v-if="s.dialogo.j" class="faint" style="margin:-6px 0 0;font-size:12px">Si cambias el nombre, también cambia en las plantillas y partidos de los torneos activos.</p>
-        <label class="field">Año de nacimiento<input v-model="s.dialogo.anio" inputmode="numeric" maxlength="4" placeholder="Por ejemplo 2012" :aria-invalid="s.dialogo.campo === 'anio'" aria-describedby="error-anio" @input="s.dialogo.campo === 'anio' && (s.dialogo.campo = '')"><span v-if="s.dialogo.campo === 'anio'" id="error-anio" class="error-campo" role="alert">{{ s.dialogo.error }}</span></label>
+        <label class="field">Año de nacimiento<input v-model="s.dialogo.anio" inputmode="numeric" maxlength="4" placeholder="Por ejemplo 2012" :aria-invalid="s.dialogo.campo === 'anio'" aria-describedby="error-anio" @input="limpiarCampo(s.dialogo, 'anio')\"><span v-if="s.dialogo.campo === 'anio'" id="error-anio" class="error-campo" role="alert">{{ s.dialogo.error }}</span></label>
         <p v-if="s.dialogo.campo !== 'anio'" class="faint" style="margin:-6px 0 0;font-size:12px">Solo el año: no guardamos la fecha completa.</p>
         <div v-if="s.dialogo.j" class="stats-jugador">
           <span><b>{{ s.dialogo.j.partidos }}</b> PJ</span><span><b>{{ s.dialogo.j.goles }}</b> goles</span><span><b>{{ s.dialogo.j.faltas }}</b> faltas</span>

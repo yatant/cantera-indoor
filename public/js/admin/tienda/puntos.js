@@ -1,5 +1,6 @@
 // Tienda · Puntos (admin/tienda/puntos): puntos de venta. Cada uno tiene su stock y su caja (el cajero elige el
 // punto al abrir su turno); los productos y precios se comparten. Igual que PuntosScreen.kt de la app.
+import { campoDeError } from '../comun/campos.js';
 import { crearPagina } from '../comun/marco.js';
 import { escucharPuntos, guardarPunto, escucharProductos } from './datos.js';
 import { dinero } from './resumen.js';
@@ -27,6 +28,7 @@ crearPagina({
         async function guardar() {
             const e = s.editar;
             e.error = errorPunto(e.nombre, s.guardados, e.id) || (e.id && e.antesActivo && !e.activo ? errorDesactivar(s.guardados, e.id) : '');
+            e.campo = campoDeError(e.error, ['nombre']);
             if (e.error) return;
             e.enviando = true;
             try {

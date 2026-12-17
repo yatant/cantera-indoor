@@ -1,5 +1,6 @@
 package com.blacklabs.cantera.admin.ui.tienda
 
+import com.blacklabs.cantera.admin.ui.components.rememberErrorCampo
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -115,13 +116,15 @@ private fun PuntoDialog(punto: PuntoVenta, guardando: Boolean, error: String?, o
     val nuevo = punto.id.isEmpty()
     var nombre by rememberSaveable { mutableStateOf(punto.nombre) }
     var activo by rememberSaveable { mutableStateOf(punto.activo) }
+    val err = rememberErrorCampo(error, "nombre")
     AlertDialog(
         onDismissRequest = { if (!guardando) onDismiss() },
         title = { Text(if (nuevo) "Nuevo punto de venta" else "Editar punto de venta") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
-                    nombre, { nombre = it }, label = { Text("Nombre") }, singleLine = true, placeholder = { Text("Barra cancha, Palapa…") },
+                    nombre, { nombre = it; err.alEscribir("nombre") }, label = { Text("Nombre") }, singleLine = true, placeholder = { Text("Barra cancha, Palapa…") },
+                    isError = err.es("nombre"), supportingText = err.texto("nombre"),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), modifier = Modifier.fillMaxWidth(),
                 )
                 if (!nuevo) {
@@ -139,11 +142,11 @@ private fun PuntoDialog(punto: PuntoVenta, guardando: Boolean, error: String?, o
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                err.pie?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
         confirmButton = {
-            TextButton(enabled = !guardando, onClick = { onGuardar(punto.copy(nombre = nombre.trim(), activo = activo)) }) {
+            TextButton(enabled = !guardando, onClick = { err.alEnviar(); onGuardar(punto.copy(nombre = nombre.trim(), activo = activo)) }) {
                 Text(if (guardando) "Guardando…" else "Guardar")
             }
         },

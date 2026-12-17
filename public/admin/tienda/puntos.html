@@ -44,14 +44,14 @@
   <form class="card modal" @submit.prevent="guardar">
     <h3>{{ s.editar.id ? 'Editar punto de venta' : 'Nuevo punto de venta' }}</h3>
     <div class="form">
-      <label class="field full">Nombre<input v-model="s.editar.nombre" maxlength="40" required placeholder="Barra cancha, Palapa…" v-foco></label>
+      <label class="field full">Nombre<input v-model="s.editar.nombre" maxlength="40" required placeholder="Barra cancha, Palapa…" v-foco :aria-invalid="s.editar.campo === 'nombre'" aria-describedby="error-nombre" @input="limpiarCampo(s.editar, 'nombre')"><error-campo :f="s.editar" campo="nombre"></error-campo></label>
       <template v-if="s.editar.id">
         <label class="check full"><input type="checkbox" v-model="s.editar.activo"> Activo (se puede abrir turno ahí)</label>
         <p class="faint full" style="margin:0">Desactivarlo no borra su stock ni sus ventas; solo deja de salir al abrir turno.</p>
       </template>
       <p v-else class="faint full" style="margin:0">Empieza sin stock: pásale mercancía con un traspaso en Inventario o con una compra.</p>
     </div>
-    <div v-if="s.editar.error" class="error">{{ s.editar.error }}</div>
+    <div v-if="s.editar.error && !s.editar.campo" class="error">{{ s.editar.error }}</div>
     <div class="acciones">
       <button type="button" class="btn" @click="s.editar = null">Cancelar</button>
       <button class="btn primary" :disabled="s.editar.enviando" :aria-busy="s.editar.enviando">{{ s.editar.enviando ? 'Guardando…' : 'Guardar' }}</button>

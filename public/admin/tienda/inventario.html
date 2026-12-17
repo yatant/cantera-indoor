@@ -78,12 +78,12 @@
     <p class="muted" style="margin:-8px 0 16px"><b>{{ s.inventario.dialogo.producto.nombre }}</b> · <template v-if="variosPuntos">{{ punto.nombre }} · </template>stock actual {{ s.inventario.dialogo.producto.stock ?? 0 }}</p>
     <div class="form">
       <label class="field">{{ s.inventario.dialogo.tipo === 'ajuste' ? 'Stock contado' : s.inventario.dialogo.tipo === 'entrada' ? 'Piezas que entran' : 'Piezas perdidas' }}
-        <input v-model="s.inventario.dialogo.cantidad" inputmode="numeric" required></label>
-      <label v-if="s.inventario.dialogo.tipo === 'entrada'" class="field">Costo por pieza<input v-model="s.inventario.dialogo.costo" inputmode="decimal" placeholder="Igual"></label>
+        <input v-model="s.inventario.dialogo.cantidad" inputmode="numeric" required :aria-invalid="s.inventario.dialogo.campo === 'cantidad'" aria-describedby="error-cantidad" @input="limpiarCampo(s.inventario.dialogo, 'cantidad')"><error-campo :f="s.inventario.dialogo" campo="cantidad"></error-campo></label>
+      <label v-if="s.inventario.dialogo.tipo === 'entrada'" class="field">Costo por pieza<input v-model="s.inventario.dialogo.costo" inputmode="decimal" placeholder="Igual" :aria-invalid="s.inventario.dialogo.campo === 'costo'" aria-describedby="error-costo" @input="limpiarCampo(s.inventario.dialogo, 'costo')"><error-campo :f="s.inventario.dialogo" campo="costo"></error-campo></label>
       <p v-if="s.inventario.dialogo.tipo === 'entrada'" class="faint full" style="margin:0">¿Te lo surtió un proveedor? Mejor regístralo en <a href="/admin/tienda/compras">Compras</a>: así queda lo que se le pagó o se le debe.</p>
       <label class="field full">Nota<input v-model="s.inventario.dialogo.nota" maxlength="120" :placeholder="s.inventario.dialogo.tipo === 'entrada' ? 'Proveedor, factura…' : s.inventario.dialogo.tipo === 'merma' ? 'Caducado, roto…' : 'Conteo de fin de mes…'"></label>
     </div>
-    <div v-if="s.inventario.dialogo.error" class="error">{{ s.inventario.dialogo.error }}</div>
+    <div v-if="s.inventario.dialogo.error && !s.inventario.dialogo.campo" class="error">{{ s.inventario.dialogo.error }}</div>
     <div class="acciones">
       <button type="button" class="btn" @click="s.inventario.dialogo = null">Cancelar</button>
       <button class="btn primary" :disabled="s.inventario.dialogo.enviando" :aria-busy="s.inventario.dialogo.enviando">{{ s.inventario.dialogo.enviando ? 'Guardando…' : 'Guardar' }}</button>
@@ -102,10 +102,10 @@
       <div class="field full">Entra a
         <div class="chips"><button type="button" v-for="p in puntos" :key="p.id" :class="{ on: s.inventario.traspaso.destino === p.id }" :disabled="s.inventario.traspaso.origen === p.id" @click="s.inventario.traspaso.destino = p.id">{{ p.nombre }}</button></div>
       </div>
-      <label class="field">Piezas que pasan<input v-model="s.inventario.traspaso.cantidad" inputmode="numeric" required v-foco></label>
+      <label class="field">Piezas que pasan<input v-model="s.inventario.traspaso.cantidad" inputmode="numeric" required v-foco :aria-invalid="s.inventario.traspaso.campo === 'cantidad'" aria-describedby="error-cantidad" @input="limpiarCampo(s.inventario.traspaso, 'cantidad')"><error-campo :f="s.inventario.traspaso" campo="cantidad"></error-campo></label>
       <label class="field">Nota<input v-model="s.inventario.traspaso.nota" maxlength="120" placeholder="Opcional"></label>
     </div>
-    <div v-if="s.inventario.traspaso.error" class="error">{{ s.inventario.traspaso.error }}</div>
+    <div v-if="s.inventario.traspaso.error && !s.inventario.traspaso.campo" class="error">{{ s.inventario.traspaso.error }}</div>
     <div class="acciones">
       <button type="button" class="btn" @click="s.inventario.traspaso = null">Cancelar</button>
       <button class="btn primary" :disabled="s.inventario.traspaso.enviando" :aria-busy="s.inventario.traspaso.enviando">{{ s.inventario.traspaso.enviando ? 'Guardando…' : 'Pasar' }}</button>

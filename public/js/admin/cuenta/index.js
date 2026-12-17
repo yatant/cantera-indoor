@@ -1,6 +1,7 @@
 // Cuenta · Mi cuenta (admin/cuenta): nombre, contraseña y cerrar sesión. La ven todos los roles.
 // Los admins además crean su PIN de cortesías (igual que CuentaScreen/PinCortesiaDialog en la app)
 // y escriben el WhatsApp del negocio que sale en la web pública (igual que ContactoSeccion.kt).
+import { fijarError } from '../comun/campos.js';
 import { saludo as saludoDe } from '../comun/visual.js';
 import { confirmar } from '../comun/dialogo.js';
 import { crearPagina } from '../comun/marco.js';
@@ -14,6 +15,8 @@ import { doc, setDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs
 import { onSnapshot } from '../comun/lecturas.js';
 import { RUTA_CONTACTO, contactoDe, errorTelefono, limpiarTelefono, telefonoBonito } from '../../public-index/contacto.js';
 
+/** Campos de cambiar contraseña que llevan su error debajo (comun/campos.js); «password» es la nueva. */
+const CAMPOS_PASSWORD = ['actual', 'password', 'confirmacion'];
 const { reactive, computed } = Vue;
 
 crearPagina({
@@ -49,14 +52,14 @@ crearPagina({
         const abrirPin = () => (s.pin = { pin: '', confirmacion: '', error: '', enviando: false });
         async function guardarMiPin() {
             const d = s.pin;
-            d.error = errorPinNuevo(d.pin, d.confirmacion);
+            fijarError(d, errorPinNuevo(d.pin, d.confirmacion), ['pin', 'confirmacion']);
             if (d.error) return;
             d.enviando = true;
             try {
                 const nuevo = !miPin.value;
                 await guardarPin(usuario(), await datosPin(d.pin, usuario().nombre), nuevo);
                 s.pin = null; avisar(nuevo ? 'PIN de cortesías creado' : 'PIN de cortesías cambiado');
-            } catch (e) { d.error = msj(e); d.enviando = false; }
+            } catch (e) { fijarError(d, msj(e), []); d.enviando = false; }
         }
         async function quitar(p) {
             const mio = p.id === usuario().uid;
@@ -69,23 +72,23 @@ crearPagina({
         const editarNombre = () => (s.nombre = { valor: usuario().nombre, error: '', enviando: false });
         async function guardarNombre() {
             const d = s.nombre;
-            if (!d.valor.trim()) { d.error = 'Escribe tu nombre.'; return; }
+            if (!d.valor.trim()) { fijarError(d, 'Escribe tu nombre.', ['nombre']); return; }
             d.enviando = true;
             try { await cambiarMiNombre(usuario().uid, d.valor); s.nombre = null; avisar('Nombre actualizado'); }
-            catch (e) { d.error = msj(e); d.enviando = false; }
+            catch (e) { fijarError(d, msj(e), []); d.enviando = false; }
         }
 
         const abrirPassword = () => (s.password = { actual: '', nueva: '', confirmacion: '', error: '', enviando: false });
         async function guardarPassword() {
             const d = s.password;
-            d.error = !d.actual ? 'Escribe tu contraseña actual.'
+            fijarError(d, !d.actual ? 'Escribe tu contraseña actual.'
                 : d.nueva.length < PASSWORD_MINIMO ? `La contraseña debe tener al menos ${PASSWORD_MINIMO} caracteres.`
-                : d.nueva !== d.confirmacion ? 'Las contraseñas no coinciden.' : '';
+                : d.nueva !== d.confirmacion ? 'Las contraseñas no coinciden.' : '', CAMPOS_PASSWORD);
             if (d.error) return;
             d.enviando = true;
             try { await cambiarPassword(d.actual, d.nueva); s.password = null; avisar('Contraseña actualizada'); }
             catch (e) {
-                d.error = ['auth/invalid-credential', 'auth/wrong-password'].includes(e.code) ? 'La contraseña actual no es correcta.' : msj(e);
+                fijarError(d, ['auth/invalid-credential', 'auth/wrong-password'].includes(e.code) ? 'La contraseña actual no es correcta.' : msj(e), CAMPOS_PASSWORD);
                 d.enviando = false;
             }
         }

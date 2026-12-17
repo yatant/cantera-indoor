@@ -1,5 +1,34 @@
 package com.blacklabs.cantera.admin.ui.tienda
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
+import androidx.compose.material.icons.filled.AttachMoney
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Inventory
+import androidx.compose.material.icons.filled.LocalOffer
+import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.sp
+import com.blacklabs.cantera.admin.data.ProductoForm
+import com.blacklabs.cantera.admin.domain.CamposError
+import com.blacklabs.cantera.admin.domain.PasosFormulario
+import com.blacklabs.cantera.admin.ui.components.FormularioVista
+import com.blacklabs.cantera.admin.ui.components.TarjetaPrevia
+import com.blacklabs.cantera.admin.ui.theme.Amber500
+import com.blacklabs.cantera.admin.ui.theme.Emerald500
+import com.blacklabs.cantera.admin.ui.components.rememberErrorCampo
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -182,6 +211,7 @@ fun CatalogoContenido(usuario: Usuario, snackbar: SnackbarHostState, modifier: M
             categorias = state.categorias,
             puntos = state.puntos,
             puntosTodos = state.puntosTodos,
+            otrosCodigos = state.productos.filter { it.id != p.id }.map { it.codigo }.filter { it.isNotBlank() },
             guardando = state.op.guardando,
             error = state.op.error,
             onGuardar = { nuevo, punto -> vm.guardar(nuevo, punto) { editar = null } },
@@ -208,12 +238,15 @@ private fun ProductoDialog(
     categorias: List<String>,
     puntos: List<PuntoVenta>,
     puntosTodos: List<PuntoVenta>,
+    /** Códigos de barras de los demás productos (para no repetir y para generar uno nuevo). */
+    otrosCodigos: List<String>,
     guardando: Boolean,
     error: String?,
     onGuardar: (Producto, PuntoVenta?) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val nuevo = producto.id.isEmpty()
+    var paso by rememberSaveable { mutableStateOf(1) }
     var nombre by rememberSaveable { mutableStateOf(producto.nombre) }
     var codigo by rememberSaveable { mutableStateOf(producto.codigo) }
     var categoria by rememberSaveable { mutableStateOf(producto.categoria.takeIf { it != SIN_CATEGORIA }.orEmpty()) }
@@ -229,6 +262,13 @@ private fun ProductoDialog(
     var buscando by remember { mutableStateOf(false) }
     var avisoOff by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    val campos = arrayOf("nombre", "precio", "costo", "stock", "stockMinimo", "codigo", "imagenUrl")
+    val err = rememberErrorCampo(errorLocal ?: error, *campos)
+    // Al haber error en un campo, se va a su paso
+    LaunchedEffect(err.campo) { err.campo?.let { paso = ProductoForm.pasoDeCampo(it) } }
+
+    fun datos() = ProductoForm.Datos(nombre, precio, costo, stock, minimo, codigo, imagenUrl)
+    fun revisar(): String? = ProductoForm.error(datos(), nuevo) { c -> c in otrosCodigos }
 
     // Open Food Facts: llena solo lo que sigue vacío (no pisa lo que el admin ya escribió)
     suspend fun buscarEnOff(c: String) {
@@ -246,50 +286,97 @@ private fun ProductoDialog(
         }
         buscando = false
     }
-    // Al escanear o terminar de escribir un código nuevo se busca solo
+    // Al escanear o terminar de escribir un código nuevo se busca solo (los internos, que empiezan con 2, no)
     LaunchedEffect(codigo) {
         avisoOff = null
-        if (OpenFoodFacts.codigoValido(codigo) && codigo != producto.codigo) {
+        if (OpenFoodFacts.codigoValido(codigo) && !ProductoForm.esCodigoInterno(codigo) && codigo != producto.codigo) {
             delay(400)
             buscarEnOff(codigo)
         }
     }
 
-    AlertDialog(
-        onDismissRequest = { if (!guardando) onDismiss() },
-        title = { Text(if (nuevo) "Nuevo producto" else "Editar producto") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    fun guardar() {
+        err.alEnviar()
+        errorLocal = revisar()
+        if (errorLocal != null) return
+        // Sin código de barras se le genera uno interno (empieza con 2) para su etiqueta y la caja
+        val cod = codigo.trim().ifEmpty { ProductoForm.generarCodigoInterno(otrosCodigos) }
+        onGuardar(
+            producto.copy(
+                nombre = nombre, codigo = cod, categoria = categoria.ifBlank { SIN_CATEGORIA },
+                precioCent = parseCentavos(precio)!!, costoCent = if (costo.isBlank()) 0L else parseCentavos(costo)!!,
+                stockMinimo = minimo.trim().toLong(), stock = if (nuevo) stock.trim().toLong() else producto.stock,
+                activo = activo, imagenUrl = imagenUrl.trim(),
+            ),
+            puntos.firstOrNull { it.id == puntoInicialId },
+        )
+    }
+
+    val precioCent = parseCentavos(precio)
+    val final = Categorias.paraGuardar(categorias, categoria)
+    FormularioVista(
+        titulo = if (nuevo) "Nuevo producto" else "Editar producto",
+        onCerrar = onDismiss,
+        onGuardar = ::guardar,
+        pasos = ProductoForm.PASOS,
+        paso = paso,
+        onPaso = { paso = it },
+        onSiguiente = {
+            err.alEnviar()
+            val e = revisar()
+            val ir = PasosFormulario.siguiente(paso, ProductoForm.PASOS.size, e, CamposError.campo(e, campos.toList())?.let(ProductoForm::pasoDeCampo) ?: 0)
+            errorLocal = if (ir > paso) null else e
+            paso = ir
+        },
+        error = err.pie,
+        enviando = guardando,
+        guardarSiempre = !nuevo,
+        previa = {
+            // Así se verá en la caja (cambia mientras escribes), con el código de barras dibujado
+            TarjetaPrevia(
+                icono = Icons.Default.Inventory2,
+                titulo = nombre.trim().ifEmpty { "Nombre del producto" },
+                vacio = nombre.isBlank(),
+                detalle = categoria.takeIf { it.isNotBlank() }?.let { final } ?: "Sin categoría",
+                dato = precioCent?.let { dinero(it) } ?: "$—",
+                imagen = { ImagenProducto(imagenUrl, 52.dp) },
+                abajo = { CodigoBarras(codigo.trim()) },
+            )
+        },
+    ) {
+        when (paso) {
+            1 -> {
+                BloqueTitulo(Icons.Default.QrCodeScanner, "Código de barras")
                 OutlinedTextField(
-                    nombre, { nombre = it }, label = { Text("Nombre") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    codigo, { codigo = it.trim() }, label = { Text("Código de barras (opcional)") }, singleLine = true,
+                    codigo, { codigo = it.trim(); err.alEscribir("codigo") }, label = { Text("Escanéalo o escríbelo") }, singleLine = true,
+                    placeholder = { Text("Pasa el lector aquí") },
+                    textStyle = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace, letterSpacing = 1.5.sp),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(),
+                    isError = err.es("codigo"),
+                    supportingText = err.texto("codigo", (avisoOff ?: if (codigo.isBlank()) "¿No tiene? Toca «Generar» o déjalo vacío y se crea uno al guardar." else null)?.let { t -> { Text(t) } }),
                     trailingIcon = {
                         if (buscando) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                        else IconButton(onClick = { scope.launch { buscarEnOff(codigo) } }, enabled = OpenFoodFacts.codigoValido(codigo)) {
+                        else IconButton(onClick = { scope.launch { buscarEnOff(codigo) } }, enabled = OpenFoodFacts.codigoValido(codigo) && !ProductoForm.esCodigoInterno(codigo)) {
                             Icon(Icons.Default.Search, "Buscar en Open Food Facts")
                         }
                     },
-                    supportingText = avisoOff?.let { { Text(it) } },
                 )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    ImagenProducto(imagenUrl, 56.dp)
-                    Spacer(Modifier.width(10.dp))
-                    OutlinedTextField(
-                        imagenUrl, { imagenUrl = it.trim() }, label = { Text("Foto (enlace, opcional)") }, singleLine = true,
-                        placeholder = { Text("https://…") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                        trailingIcon = { if (imagenUrl.isNotEmpty()) IconButton(onClick = { imagenUrl = "" }) { Icon(Icons.Default.Close, "Quitar foto") } },
-                        modifier = Modifier.weight(1f),
-                    )
+                FilledTonalButton(onClick = { codigo = ProductoForm.generarCodigoInterno(otrosCodigos); err.alEscribir("codigo") }) {
+                    Icon(Icons.Default.AutoAwesome, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Generar código interno")
                 }
+            }
+            2 -> {
+                BloqueTitulo(Icons.Default.LocalOffer, "Producto")
+                OutlinedTextField(
+                    nombre, { nombre = it; err.alEscribir("nombre") }, label = { Text("Nombre") }, singleLine = true,
+                    isError = err.es("nombre"), supportingText = err.texto("nombre"),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), modifier = Modifier.fillMaxWidth(),
+                )
                 ExposedDropdownMenuBox(expanded = menuCat && categorias.isNotEmpty(), onExpandedChange = { menuCat = it }) {
                     OutlinedTextField(
                         categoria, { categoria = it; menuCat = true }, label = { Text("Categoría") }, singleLine = true,
                         placeholder = { Text("Bebidas, Botanas…") },
+                        supportingText = if (categoria.isNotBlank() && Categorias.esNueva(categorias, final)) { { Text("«$final» es nueva: se agregará al catálogo de categorías.") } } else null,
                         modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable),
                     )
                     val opciones = Categorias.filtrar(categorias, categoria)
@@ -299,26 +386,36 @@ private fun ProductoDialog(
                         }
                     }
                 }
-                // Si no existe, se escribe a mano y queda guardada como categoría disponible
-                val final = Categorias.paraGuardar(categorias, categoria)
-                if (categoria.isNotBlank() && Categorias.esNueva(categorias, final)) {
-                    Text(
-                        "«$final» es nueva: se agregará al catálogo de categorías.",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                OutlinedTextField(
+                    imagenUrl, { imagenUrl = it.trim(); err.alEscribir("imagenUrl") }, label = { Text("Foto (enlace, opcional)") }, singleLine = true,
+                    placeholder = { Text("https://…") }, isError = err.es("imagenUrl"), supportingText = err.texto("imagenUrl"),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                    trailingIcon = { if (imagenUrl.isNotEmpty()) IconButton(onClick = { imagenUrl = "" }) { Icon(Icons.Default.Close, "Quitar foto") } },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            3 -> {
+                BloqueTitulo(Icons.Default.AttachMoney, "Precio")
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(precio, { precio = it }, label = { Text("Precio") }, singleLine = true, prefix = { Text("$") },
+                    OutlinedTextField(precio, { precio = it; err.alEscribir("precio") }, label = { Text("Precio de venta") }, singleLine = true, prefix = { Text("$") },
+                        isError = err.es("precio"), supportingText = err.texto("precio"),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
-                    OutlinedTextField(costo, { costo = it }, label = { Text("Costo") }, singleLine = true, prefix = { Text("$") },
+                    OutlinedTextField(costo, { costo = it; err.alEscribir("costo") }, label = { Text("Costo") }, singleLine = true, prefix = { Text("$") },
+                        isError = err.es("costo"), supportingText = err.texto("costo"),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
                 }
+                ProductoForm.margen(precio, costo)?.let { MargenPill(it) }
+            }
+            else -> {
+                BloqueTitulo(Icons.Default.Inventory, "Inventario")
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (nuevo) {
-                        OutlinedTextField(stock, { stock = it }, label = { Text("Stock inicial") }, singleLine = true,
+                        OutlinedTextField(stock, { stock = it; err.alEscribir("stock") }, label = { Text("Stock inicial") }, singleLine = true,
+                            isError = err.es("stock"), supportingText = err.texto("stock"),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
                     }
-                    OutlinedTextField(minimo, { minimo = it }, label = { Text("Stock mínimo") }, singleLine = true,
+                    OutlinedTextField(minimo, { minimo = it; err.alEscribir("stockMinimo") }, label = { Text("Stock mínimo") }, singleLine = true,
+                        isError = err.es("stockMinimo"), supportingText = err.texto("stockMinimo"),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
                 }
                 if (nuevo && puntos.size > 1) {
@@ -345,37 +442,68 @@ private fun ProductoDialog(
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                (errorLocal ?: error)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
-        },
-        confirmButton = {
-            TextButton(enabled = !guardando, onClick = {
-                val precioCent = parseCentavos(precio)
-                val costoCent = if (costo.isBlank()) 0L else parseCentavos(costo)
-                val stockN = stock.trim().toLongOrNull()
-                val minimoN = minimo.trim().toLongOrNull()
-                errorLocal = when {
-                    precioCent == null -> "Escribe un precio válido (por ejemplo 25 o 25.50)."
-                    costoCent == null -> "El costo no es válido."
-                    nuevo && (stockN == null || stockN < 0) -> "El stock inicial debe ser un número entero."
-                    minimoN == null || minimoN < 0 -> "El stock mínimo debe ser un número entero."
-                    imagenUrl.isNotEmpty() && !imagenUrl.startsWith("https://") -> "La foto debe ser un enlace que empiece con https://"
-                    else -> null
-                }
-                if (errorLocal == null) {
-                    onGuardar(
-                        producto.copy(
-                            nombre = nombre, codigo = codigo, categoria = categoria.ifBlank { SIN_CATEGORIA },
-                            precioCent = precioCent!!, costoCent = costoCent!!, stockMinimo = minimoN!!,
-                            stock = if (nuevo) stockN!! else producto.stock, activo = activo, imagenUrl = imagenUrl,
-                        ),
-                        puntos.firstOrNull { it.id == puntoInicialId },
-                    )
-                }
-            }) { Text(if (guardando) "Guardando…" else "Guardar") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !guardando) { Text("Cancelar") } },
-    )
+        }
+    }
+}
+
+/** Título de un bloque del formulario con su icono (↔ `.bloque-form h4` del panel). */
+@Composable
+private fun BloqueTitulo(icono: ImageVector, texto: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(28.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
+            Icon(icono, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+        }
+        Spacer(Modifier.width(8.dp))
+        Text(texto.uppercase(), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, letterSpacing = 1.sp)
+    }
+}
+
+/** «Ganas $10.50 por pieza · 35 %» (↔ `.margen` del panel). */
+@Composable
+private fun MargenPill(m: ProductoForm.Margen) {
+    val (fondo, texto) = when (m.tono) {
+        ProductoForm.Tono.Buena -> Emerald500.copy(alpha = .14f) to Emerald500
+        ProductoForm.Tono.Baja -> Amber500.copy(alpha = .16f) to Amber500
+        ProductoForm.Tono.Perdida -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.error
+    }
+    Row(Modifier.fillMaxWidth().background(fondo, RoundedCornerShape(10.dp)).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(if (m.tono == ProductoForm.Tono.Perdida) Icons.Default.Warning else Icons.AutoMirrored.Filled.TrendingUp, null, Modifier.size(18.dp), tint = texto)
+        Spacer(Modifier.width(8.dp))
+        Text(
+            if (m.tono == ProductoForm.Tono.Perdida) "Lo vendes ${dinero(-m.gananciaCent)} por debajo del costo"
+            else "Ganas ${dinero(m.gananciaCent)} por pieza · ${m.porcentaje} %",
+            color = texto, style = MaterialTheme.typography.labelLarge,
+        )
+    }
+}
+
+/** Código de barras dibujado (EAN-13 / UPC-A) con sus dígitos; sin código, el aviso de que se generará. */
+@Composable
+private fun CodigoBarras(codigo: String) {
+    val barras = remember(codigo) { ProductoForm.barrasEan13(codigo) }
+    Column(
+        Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(10.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        if (barras.isNotEmpty()) {
+            Canvas(Modifier.widthIn(max = 260.dp).fillMaxWidth().height(44.dp).semantics { contentDescription = "Código de barras $codigo" }) {
+                val ancho = size.width / barras.length
+                barras.forEachIndexed { i, b -> if (b == '1') drawRect(Color(0xFF111111), Offset(i * ancho, 0f), Size(ancho + .5f, size.height)) }
+            }
+        } else {
+            Icon(Icons.Default.QrCodeScanner, null, Modifier.size(40.dp), tint = Color(0xFFC9C6C2))
+        }
+        Text(
+            when {
+                codigo.isEmpty() -> "Sin código: se generará uno al guardar"
+                ProductoForm.esCodigoInterno(codigo) -> "$codigo · interno"
+                else -> codigo
+            },
+            style = MaterialTheme.typography.labelMedium.copy(fontFamily = if (codigo.isEmpty()) FontFamily.Default else FontFamily.Monospace),
+            color = Color(0xFF444444), letterSpacing = if (codigo.isEmpty()) 0.sp else 1.5.sp,
+        )
+    }
 }
 
 internal fun centavosATexto(cent: Long) = "%d.%02d".format(cent / 100, cent % 100)
@@ -392,6 +520,7 @@ private fun CategoriasDialog(
     onDismiss: () -> Unit,
 ) {
     var nueva by rememberSaveable { mutableStateOf("") }
+    val err = rememberErrorCampo(error, "nombre")
     AlertDialog(
         onDismissRequest = { if (!guardando) onDismiss() },
         title = { Text("Categorías") },
@@ -415,14 +544,15 @@ private fun CategoriasDialog(
                     }
                 }
                 OutlinedTextField(
-                    nueva, { nueva = it }, label = { Text("Nueva categoría") }, singleLine = true,
+                    nueva, { nueva = it; err.alEscribir("nombre") }, label = { Text("Nueva categoría") }, singleLine = true,
+                    isError = err.es("nombre"), supportingText = err.texto("nombre"),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), modifier = Modifier.fillMaxWidth(),
                 )
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                err.pie?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
         confirmButton = {
-            TextButton(enabled = !guardando && nueva.isNotBlank(), onClick = { onAgregar(nueva) { nueva = "" } }) { Text("Agregar") }
+            TextButton(enabled = !guardando && nueva.isNotBlank(), onClick = { err.alEnviar(); onAgregar(nueva) { nueva = "" } }) { Text("Agregar") }
         },
         dismissButton = { TextButton(onClick = onDismiss, enabled = !guardando) { Text("Cerrar") } },
     )

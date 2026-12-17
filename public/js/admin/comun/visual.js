@@ -2,6 +2,7 @@
 // Espejo de la app: object Visual en ui/components/Visual.kt (mismos casos en VisualTest.kt y scripts/visual.test.mjs).
 import { colorEquipo } from '../../public-index/portada.js';
 import { tramosCoincidencia } from './interaccion.js';
+import { limpiarCampo } from './campos.js';
 
 export { colorEquipo };
 
@@ -61,11 +62,14 @@ export const iconoTema = (tema) => tema === 'dark' ? 'fa-moon' : tema === 'light
  *  <avatar-ini nombre="Juan Pérez" tam="chico|grande"></avatar-ini>     → Avatar()
  *  <chip-rol rol="admin"></chip-rol>                                    → ChipRol()
  *  <resaltado :texto="nombre" :busqueda="q"></resaltado>                 → TextoResaltado() en Gestos.kt
+ *  <error-campo :f="d" campo="nombre"></error-campo>                    → supportingText con isError (comun/campos.js)
  */
 export function registrarVisuales(app) {
     // Tonos para las plantillas (barras de porcentaje y bitácora), sin importarlos en cada página
     app.config.globalProperties.tonoPorcentaje = tonoPorcentaje;
     app.config.globalProperties.tonoAccion = tonoAccion;
+    // Error junto a su campo (comun/campos.js): @input="limpiarCampo(d, 'nombre')" en el campo
+    app.config.globalProperties.limpiarCampo = limpiarCampo;
     app.component('escudo-equipo', {
         props: { nombre: String, tam: String },
         template: `<span class="escudo" :class="tam" :style="{ '--eq': colorEquipo(nombre) }" aria-hidden="true">{{ nombre ? iniciales(nombre) : '?' }}</span>`,
@@ -86,6 +90,11 @@ export function registrarVisuales(app) {
         props: { texto: [String, Number], busqueda: String },
         template: `<span><template v-for="(x, i) in tramos" :key="i"><mark v-if="x.si" class="coincide">{{ x.t }}</mark><template v-else>{{ x.t }}</template></template></span>`,
         computed: { tramos() { return tramosCoincidencia(this.texto, this.busqueda); } },
+    });
+    // Error de un campo bajo el campo; el campo lleva :aria-invalid="d.campo === 'x'" y aria-describedby="error-x"
+    app.component('error-campo', {
+        props: { f: Object, campo: String },
+        template: `<span v-if="f && f.error && f.campo === campo" :id="'error-' + campo" class="error-campo" role="alert">{{ f.error }}</span>`,
     });
 }
 

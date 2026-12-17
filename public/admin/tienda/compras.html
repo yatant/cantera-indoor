@@ -139,12 +139,12 @@
     <h3>Nueva compra</h3>
     <div class="form">
       <label class="field">Proveedor
-        <select v-model="s.nueva.proveedorId" required>
+        <select v-model="s.nueva.proveedorId" required :aria-invalid="s.nueva.campo === 'proveedor'" aria-describedby="error-proveedor" @input="limpiarCampo(s.nueva, 'proveedor')">
           <option value="" disabled>Elige…</option>
           <option v-for="p in proveedoresActivos" :key="p.id" :value="p.id">{{ p.nombre }}</option>
-        </select>
+        </select><error-campo :f="s.nueva" campo="proveedor"></error-campo>
       </label>
-      <label class="field">Fecha<input type="date" v-model="s.nueva.dia" :max="hoy" required></label>
+      <label class="field">Fecha<input type="date" v-model="s.nueva.dia" :max="hoy" required :aria-invalid="s.nueva.campo === 'dia'" aria-describedby="error-dia" @input="limpiarCampo(s.nueva, 'dia')"><error-campo :f="s.nueva" campo="dia"></error-campo></label>
       <div v-if="!proveedoresActivos.length" class="error full" style="margin:0">No hay proveedores. Dalos de alta en la pestaña Proveedores.</div>
       <label class="field full">Folio de la nota o factura<input v-model="s.nueva.folio" maxlength="60" placeholder="Opcional. Ej. A-1234 o el folio fiscal (UUID)"></label>
       <div v-if="puntos.length > 1" class="field full">¿A qué punto de venta entra?
@@ -180,7 +180,7 @@
         </div>
       </div>
       <template v-if="s.nueva.credito">
-        <label class="field">Fecha límite de pago<input type="date" v-model="s.nueva.vence" :min="s.nueva.dia" @input="s.nueva.venceTocado = true" required></label>
+        <label class="field">Fecha límite de pago<input type="date" v-model="s.nueva.vence" :min="s.nueva.dia" @input="s.nueva.venceTocado = true; limpiarCampo(s.nueva, 'vence')" required :aria-invalid="s.nueva.campo === 'vence'" aria-describedby="error-vence"><error-campo :f="s.nueva" campo="vence"></error-campo></label>
         <p class="faint" style="align-self:end;margin:0 0 10px">{{ proveedorNueva?.diasCredito ? `${proveedorNueva.diasCredito} días de crédito con este proveedor.` : 'Puedes poner los días de crédito en el proveedor.' }}</p>
       </template>
       <template v-else>
@@ -194,7 +194,7 @@
       </template>
       <label class="field full">Nota<input v-model="s.nueva.nota" maxlength="200" placeholder="Opcional"></label>
     </div>
-    <div v-if="s.nueva.error" class="error">{{ s.nueva.error }}</div>
+    <div v-if="s.nueva.error && !s.nueva.campo" class="error">{{ s.nueva.error }}</div>
     <div class="acciones">
       <button type="button" class="btn" @click="s.nueva = null">Cancelar</button>
       <button class="btn primary" :disabled="s.nueva.enviando" :aria-busy="s.nueva.enviando">{{ s.nueva.enviando ? 'Guardando…' : 'Registrar compra' }}</button>
@@ -208,7 +208,7 @@
     <h3>Abonar</h3>
     <p class="muted" style="margin-top:-6px"><b>{{ s.abono.compra.proveedorNombre }}</b>{{ s.abono.compra.folio ? ' · ' + s.abono.compra.folio : '' }} · debe {{ dinero(saldoCompra(s.abono.compra)) }} de {{ dinero(s.abono.compra.totalCent) }}</p>
     <div class="form">
-      <label class="field full">Monto<input v-model="s.abono.monto" inputmode="decimal" required></label>
+      <label class="field full">Monto<input v-model="s.abono.monto" inputmode="decimal" required :aria-invalid="s.abono.campo === 'monto'" aria-describedby="error-monto" @input="limpiarCampo(s.abono, 'monto')"><error-campo :f="s.abono" campo="monto"></error-campo></label>
       <div class="field full">¿Cómo se pagó?
         <div class="chips"><button type="button" v-for="(nom, id) in PAGOS_PROVEEDOR" :key="id" :class="{ on: s.abono.pago === id }" @click="s.abono.pago = id">{{ nom }}</button></div>
       </div>
@@ -217,7 +217,7 @@
         <div class="chips"><button type="button" v-for="t in s.abiertos" :key="t.id" :class="{ on: s.abono.turnoId === t.id }" @click="s.abono.turnoId = t.id">{{ etiquetaTurno(t) }}</button></div>
       </div>
     </div>
-    <div v-if="s.abono.error" class="error">{{ s.abono.error }}</div>
+    <div v-if="s.abono.error && !s.abono.campo" class="error">{{ s.abono.error }}</div>
     <div class="acciones">
       <button type="button" class="btn" @click="s.abono = null">Cancelar</button>
       <button class="btn primary" :disabled="s.abono.enviando" :aria-busy="s.abono.enviando">{{ s.abono.enviando ? 'Guardando…' : 'Registrar abono' }}</button>

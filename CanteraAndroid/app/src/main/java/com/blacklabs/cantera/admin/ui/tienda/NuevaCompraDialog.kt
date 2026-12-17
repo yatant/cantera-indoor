@@ -1,5 +1,6 @@
 package com.blacklabs.cantera.admin.ui.tienda
 
+import com.blacklabs.cantera.admin.ui.components.rememberErrorCampo
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -134,6 +135,7 @@ internal fun NuevaCompraDialog(
     val items = renglones.map { ItemCompra(it.producto.id, it.producto.nombre, it.cantidadNum, it.costoCent ?: -1) }
     val total = renglones.sumOf { it.cantidadNum * (it.costoCent ?: 0) }
     val ocupado = state.op.guardando
+    val err = rememberErrorCampo(state.op.error, "proveedor", "dia", "vence")
 
     Dialog(onDismissRequest = { if (!ocupado) onDismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
@@ -142,7 +144,7 @@ internal fun NuevaCompraDialog(
                     IconButton(onClick = onDismiss, enabled = !ocupado) { Icon(Icons.Default.Close, "Cerrar") }
                     Text("Nueva compra", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                     Button(
-                        onClick = { onRegistrar(CompraNueva(proveedor, folio, nota, dia, items, credito, vence, pago, turno.takeIf { !credito && pago == PagoGasto.Caja }, punto)) },
+                        onClick = { err.alEnviar(); onRegistrar(CompraNueva(proveedor, folio, nota, dia, items, credito, vence, pago, turno.takeIf { !credito && pago == PagoGasto.Caja }, punto)) },
                         enabled = !ocupado, modifier = Modifier.padding(end = 8.dp),
                     ) { Text(if (ocupado) "Guardando…" else "Registrar") }
                 }
@@ -158,12 +160,13 @@ internal fun NuevaCompraDialog(
                         OutlinedTextField(
                             value = proveedor?.nombre ?: "", onValueChange = {}, readOnly = true,
                             label = { Text("Proveedor") }, placeholder = { Text("Elige…") },
+                            isError = err.es("proveedor"), supportingText = err.texto("proveedor"),
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(menuProveedor) },
                             modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
                         )
                         ExposedDropdownMenu(expanded = menuProveedor, onDismissRequest = { menuProveedor = false }) {
                             activos.forEach { p ->
-                                DropdownMenuItem(text = { Text(p.nombre) }, onClick = { proveedor = p; menuProveedor = false })
+                                DropdownMenuItem(text = { Text(p.nombre) }, onClick = { proveedor = p; menuProveedor = false; err.alEscribir("proveedor") })
                             }
                         }
                     }
@@ -174,6 +177,7 @@ internal fun NuevaCompraDialog(
                         val otra = dia != hoy && dia != hoy.minusDays(1)
                         ChipFiltro(selected = otra, onClick = { calendario = "dia" }, label = { Text(if (otra) fechaCompra(dia.toString()) else "Otra fecha…") })
                     }
+                    if (err.es("dia")) Text(state.op.error.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     OutlinedTextField(
                         folio, { folio = it.take(60) }, label = { Text("Folio de la nota o factura (opcional)") },
                         placeholder = { Text("Ej. A-1234 o el folio fiscal") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
@@ -220,6 +224,7 @@ internal fun NuevaCompraDialog(
                     }
                     if (credito) {
                         ChipFiltro(selected = true, onClick = { calendario = "vence" }, label = { Text("Pagar a más tardar: ${vence?.let { fechaCompra(it.toString()) } ?: "—"}") })
+                        if (err.es("vence")) Text(state.op.error.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                         Text(
                             proveedor?.diasCredito?.takeIf { it > 0 }?.let { "$it días de crédito con este proveedor." } ?: "Puedes poner los días de crédito en el proveedor.",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -237,7 +242,7 @@ internal fun NuevaCompraDialog(
                         if (pago == PagoGasto.Caja) SelectorTurno(state.turnosAbiertos, turno) { turno = it }
                     }
                     OutlinedTextField(nota, { nota = it.take(200) }, label = { Text("Nota (opcional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    state.op.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    err.pie?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
             }
         }
@@ -260,7 +265,7 @@ internal fun NuevaCompraDialog(
                 TextButton(onClick = {
                     dp.selectedDateMillis?.let {
                         val f = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()
-                        if (cual == "dia") dia = f else { vence = f; venceTocado = true }
+                        if (cual == "dia") { dia = f; err.alEscribir("dia") } else { vence = f; venceTocado = true; err.alEscribir("vence") }
                     }
                     calendario = null
                 }) { Text("Elegir") }

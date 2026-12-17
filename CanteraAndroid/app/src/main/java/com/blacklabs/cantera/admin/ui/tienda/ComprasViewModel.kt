@@ -172,7 +172,7 @@ class ComprasViewModel(
         when {
             p.nombre.isBlank() -> return fallo("Escribe el nombre del proveedor.")
             !ComprasCalc.rfcValido(rfc) -> return fallo("El RFC no tiene el formato correcto (12 o 13 caracteres).")
-            p.diasCredito !in 0..365 -> return fallo("Los días de crédito deben estar entre 0 y 365.")
+            p.diasCredito !in 0..365 -> return fallo("Los días de crédito deben ser un número entero entre 0 y 365.")
         }
         ejecutar(if (p.id.isEmpty()) "${p.nombre.trim()} agregado" else "Proveedor guardado", onDone) { repo.guardarProveedor(p.copy(rfc = rfc)) }
     }

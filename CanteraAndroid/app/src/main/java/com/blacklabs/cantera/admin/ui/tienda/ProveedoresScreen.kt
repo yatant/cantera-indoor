@@ -1,5 +1,6 @@
 package com.blacklabs.cantera.admin.ui.tienda
 
+import com.blacklabs.cantera.admin.ui.components.rememberErrorCampo
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -126,18 +127,24 @@ private fun ProveedorDialog(p: Proveedor, state: ComprasUiState, onGuardar: (Pro
     var telefono by rememberSaveable { mutableStateOf(p.telefono) }
     var nota by rememberSaveable { mutableStateOf(p.nota) }
     var activo by rememberSaveable { mutableStateOf(p.activo) }
+    val err = rememberErrorCampo(state.op.error, "nombre", "rfc", "diasCredito")
     AlertDialog(
         onDismissRequest = { if (!state.op.guardando) onDismiss() },
         title = { Text(if (p.id.isEmpty()) "Nuevo proveedor" else "Editar proveedor") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(nombre, { nombre = it.take(80) }, label = { Text("Nombre") }, placeholder = { Text("Ej. Refrescos del Bajío") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(
-                    rfc, { rfc = it.uppercase().take(13) }, label = { Text("RFC (opcional)") }, singleLine = true,
+                    nombre, { nombre = it.take(80); err.alEscribir("nombre") }, label = { Text("Nombre") }, placeholder = { Text("Ej. Refrescos del Bajío") }, singleLine = true,
+                    isError = err.es("nombre"), supportingText = err.texto("nombre"), modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    rfc, { rfc = it.uppercase().take(13); err.alEscribir("rfc") }, label = { Text("RFC (opcional)") }, singleLine = true,
+                    isError = err.es("rfc"), supportingText = err.texto("rfc"),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters), modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
-                    dias, { v -> dias = v.filter { it.isDigit() }.take(3) }, label = { Text("Días de crédito") }, placeholder = { Text("0 = contado") }, singleLine = true,
+                    dias, { v -> dias = v.filter { it.isDigit() }.take(3); err.alEscribir("diasCredito") }, label = { Text("Días de crédito") }, placeholder = { Text("0 = contado") }, singleLine = true,
+                    isError = err.es("diasCredito"), supportingText = err.texto("diasCredito"),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(contacto, { contacto = it.take(60) }, label = { Text("Contacto") }, placeholder = { Text("Nombre del vendedor") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -147,12 +154,12 @@ private fun ProveedorDialog(p: Proveedor, state: ComprasUiState, onGuardar: (Pro
                     Checkbox(checked = activo, onCheckedChange = { activo = it })
                     Text("Activo (aparece al registrar compras)")
                 }
-                state.op.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                err.pie?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
         confirmButton = {
             Button(
-                onClick = { onGuardar(p.copy(nombre = nombre.trim(), rfc = rfc.trim(), diasCredito = dias.toIntOrNull() ?: 0, contacto = contacto, telefono = telefono, nota = nota, activo = activo)) },
+                onClick = { err.alEnviar(); onGuardar(p.copy(nombre = nombre.trim(), rfc = rfc.trim(), diasCredito = dias.toIntOrNull() ?: 0, contacto = contacto, telefono = telefono, nota = nota, activo = activo)) },
                 enabled = !state.op.guardando,
             ) { Text(if (state.op.guardando) "Guardando…" else "Guardar") }
         },

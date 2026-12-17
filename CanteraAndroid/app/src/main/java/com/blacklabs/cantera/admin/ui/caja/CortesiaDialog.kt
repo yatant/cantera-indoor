@@ -1,5 +1,6 @@
 package com.blacklabs.cantera.admin.ui.caja
 
+import com.blacklabs.cantera.admin.ui.components.rememberErrorCampo
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -52,6 +53,7 @@ internal fun CortesiaDialog(
         ultimoError = error
         if (error != null) pin = ""
     }
+    val err = rememberErrorCampo(error, "pin")
 
     AlertDialog(
         onDismissRequest = { if (!enviando) onDismiss() },
@@ -79,9 +81,10 @@ internal fun CortesiaDialog(
                     }
                     OutlinedTextField(
                         value = pin,
-                        onValueChange = { v -> pin = v.filter { it.isDigit() }.take(6) },
+                        onValueChange = { v -> pin = v.filter { it.isDigit() }.take(6); err.alEscribir("pin") },
                         label = { Text("PIN del administrador") },
                         singleLine = true,
+                        isError = err.es("pin"), supportingText = err.texto("pin"),
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                         modifier = Modifier.fillMaxWidth(),
@@ -95,12 +98,12 @@ internal fun CortesiaDialog(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                err.pie?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
         confirmButton = {
             Button(
-                onClick = { onRegistrar(autorizadores.firstOrNull { it.uid == autorizoId }, pin, motivo) },
+                onClick = { err.alEnviar(); onRegistrar(autorizadores.firstOrNull { it.uid == autorizoId }, pin, motivo) },
                 enabled = !enviando && autorizadores.isNotEmpty(),
             ) { Text(if (enviando) "Revisando…" else "Registrar cortesía") }
         },

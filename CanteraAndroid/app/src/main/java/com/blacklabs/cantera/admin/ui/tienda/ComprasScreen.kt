@@ -1,5 +1,6 @@
 package com.blacklabs.cantera.admin.ui.tienda
 
+import com.blacklabs.cantera.admin.ui.components.rememberErrorCampo
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -253,6 +254,7 @@ private fun AbonoDialog(c: Compra, state: ComprasUiState, onAbonar: (Long?, Pago
     var monto by rememberSaveable { mutableStateOf("%.2f".format(Locale.US, c.saldoCent / 100.0)) }
     var pago by remember { mutableStateOf(PagoGasto.Transferencia) }
     var turno by remember { mutableStateOf<Turno?>(null) }
+    val err = rememberErrorCampo(state.op.error, "monto")
     AlertDialog(
         onDismissRequest = { if (!state.op.guardando) onDismiss() },
         title = { Text("Abonar") },
@@ -260,8 +262,8 @@ private fun AbonoDialog(c: Compra, state: ComprasUiState, onAbonar: (Long?, Pago
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("${c.proveedorNombre}${if (c.folio.isNotBlank()) " · ${c.folio}" else ""} · debe ${dinero(c.saldoCent)} de ${dinero(c.totalCent)}")
                 OutlinedTextField(
-                    monto, { monto = it }, label = { Text("Monto") }, singleLine = true,
-                    isError = parseCentavos(monto) == null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth(),
+                    monto, { monto = it; err.alEscribir("monto") }, label = { Text("Monto") }, singleLine = true,
+                    isError = err.es("monto") || parseCentavos(monto) == null, supportingText = err.texto("monto"), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth(),
                 )
                 Text("¿Cómo se pagó?", style = MaterialTheme.typography.labelMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -270,11 +272,11 @@ private fun AbonoDialog(c: Compra, state: ComprasUiState, onAbonar: (Long?, Pago
                     }
                 }
                 if (pago == PagoGasto.Caja) SelectorTurno(state.turnosAbiertos, turno) { turno = it }
-                state.op.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                err.pie?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
         confirmButton = {
-            Button(onClick = { onAbonar(parseCentavos(monto), pago, turno.takeIf { pago == PagoGasto.Caja }) }, enabled = !state.op.guardando) {
+            Button(onClick = { err.alEnviar(); onAbonar(parseCentavos(monto), pago, turno.takeIf { pago == PagoGasto.Caja }) }, enabled = !state.op.guardando) {
                 Text(if (state.op.guardando) "Guardando…" else "Registrar abono")
             }
         },

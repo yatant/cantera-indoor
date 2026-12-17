@@ -4,6 +4,7 @@
 // las pestañas de la sección, el tema, los avisos y el tooltip; la página solo pone su contenido.
 // Al cambiar de sección no se recarga la página: el marco trae el HTML de la otra página, monta su app de Vue
 // y cambia la URL (ver «Navegación sin recargar»). Firebase, Vue, la sesión y los estilos se quedan cargados.
+import { registrarFormulario } from './formulario.js';
 import { enEmulador, escucharSesion, entrar, salir, restablecer, msj } from './firebase.js';
 import { cuantasCaben, cabenSecciones } from './barra-secciones.js';
 import { confirmar } from './dialogo.js';
@@ -634,6 +635,7 @@ export function crearPagina({ seccion, sub = 'index', setup = () => ({}), rediri
     app.component('pos-marco', Marco);
     registrarVisuales(app);
     registrarIlustraciones(app);
+    registrarFormulario(app);
     // v-foco: pone el cursor en el campo al abrir un diálogo (autofocus no sirve en elementos que Vue agrega después)
     app.directive('foco', { mounted: (el) => setTimeout(() => { el.focus(); el.select?.(); }, 0) });
     app.mount(montarEn || '#app');

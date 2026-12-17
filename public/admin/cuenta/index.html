@@ -73,8 +73,8 @@
   <div v-if="s.nombre" class="modal-bg" @click.self="s.nombre = null">
     <form class="card modal" @submit.prevent="guardarNombre">
       <h3>Tu nombre</h3>
-      <label class="field">Nombre<input v-model="s.nombre.valor" maxlength="60" v-foco></label>
-      <div v-if="s.nombre.error" class="error">{{ s.nombre.error }}</div>
+      <label class="field">Nombre<input v-model="s.nombre.valor" maxlength="60" v-foco :aria-invalid="s.nombre.campo === 'nombre'" aria-describedby="error-nombre" @input="limpiarCampo(s.nombre, 'nombre')"><error-campo :f="s.nombre" campo="nombre"></error-campo></label>
+      <div v-if="s.nombre.error && !s.nombre.campo" class="error">{{ s.nombre.error }}</div>
       <div class="acciones"><button type="button" class="btn" @click="s.nombre = null">Cancelar</button><button class="btn primary" :disabled="s.nombre.enviando" :aria-busy="s.nombre.enviando">Guardar</button></div>
     </form>
   </div>
@@ -82,11 +82,11 @@
     <form class="card modal" @submit.prevent="guardarPassword">
       <h3>Cambiar contraseña</h3>
       <div style="display:grid;gap:14px">
-        <label class="field">Contraseña actual<input v-model="s.password.actual" type="password" autocomplete="current-password"></label>
-        <label class="field">Contraseña nueva<input v-model="s.password.nueva" type="password" autocomplete="new-password"></label>
-        <label class="field">Repite la contraseña nueva<input v-model="s.password.confirmacion" type="password" autocomplete="new-password"></label>
+        <label class="field">Contraseña actual<input v-model="s.password.actual" type="password" autocomplete="current-password" :aria-invalid="s.password.campo === 'actual'" aria-describedby="error-actual" @input="limpiarCampo(s.password, 'actual')"><error-campo :f="s.password" campo="actual"></error-campo></label>
+        <label class="field">Contraseña nueva<input v-model="s.password.nueva" type="password" autocomplete="new-password" :aria-invalid="s.password.campo === 'password'" aria-describedby="error-password" @input="limpiarCampo(s.password, 'password')"><error-campo :f="s.password" campo="password"></error-campo></label>
+        <label class="field">Repite la contraseña nueva<input v-model="s.password.confirmacion" type="password" autocomplete="new-password" :aria-invalid="s.password.campo === 'confirmacion'" aria-describedby="error-confirmacion" @input="limpiarCampo(s.password, 'confirmacion')"><error-campo :f="s.password" campo="confirmacion"></error-campo></label>
       </div>
-      <div v-if="s.password.error" class="error">{{ s.password.error }}</div>
+      <div v-if="s.password.error && !s.password.campo" class="error">{{ s.password.error }}</div>
       <div class="acciones"><button type="button" class="btn" @click="s.password = null">Cancelar</button><button class="btn primary" :disabled="s.password.enviando" :aria-busy="s.password.enviando">{{ s.password.enviando ? 'Guardando…' : 'Cambiar' }}</button></div>
     </form>
   </div>
@@ -95,10 +95,10 @@
       <h3>{{ miPin ? 'Cambiar PIN de cortesías' : 'Crear PIN de cortesías' }}</h3>
       <p class="muted" style="margin-top:-6px">De 4 a 6 números. Evita 1234, 0000 o tu fecha de nacimiento.</p>
       <div style="display:grid;gap:14px">
-        <label class="field">PIN nuevo<input v-model="s.pin.pin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" pattern="[0-9]*" v-foco></label>
-        <label class="field">Repite el PIN<input v-model="s.pin.confirmacion" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" pattern="[0-9]*"></label>
+        <label class="field">PIN nuevo<input v-model="s.pin.pin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" pattern="[0-9]*" v-foco :aria-invalid="s.pin.campo === 'pin'" aria-describedby="error-pin" @input="limpiarCampo(s.pin, 'pin')"><error-campo :f="s.pin" campo="pin"></error-campo></label>
+        <label class="field">Repite el PIN<input v-model="s.pin.confirmacion" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" pattern="[0-9]*" :aria-invalid="s.pin.campo === 'confirmacion'" aria-describedby="error-confirmacion" @input="limpiarCampo(s.pin, 'confirmacion')"><error-campo :f="s.pin" campo="confirmacion"></error-campo></label>
       </div>
-      <div v-if="s.pin.error" class="error">{{ s.pin.error }}</div>
+      <div v-if="s.pin.error && !s.pin.campo" class="error">{{ s.pin.error }}</div>
       <div class="acciones"><button type="button" class="btn" @click="s.pin = null">Cancelar</button><button class="btn primary" :disabled="s.pin.enviando" :aria-busy="s.pin.enviando">{{ s.pin.enviando ? 'Guardando…' : 'Guardar' }}</button></div>
     </form>
   </div>

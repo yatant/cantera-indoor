@@ -1,5 +1,6 @@
 // Tienda · Inventario (pos/tienda/inventario): stock de cada punto de venta, entradas, mermas, ajustes por conteo,
 // traspasos entre puntos y su historial. Igual que InventarioScreen.kt de la app.
+import { campoDeError } from '../comun/campos.js';
 import { crearPagina, guardado, guardar } from '../comun/marco.js';
 import { normalizar } from '../comun/formato.js';
 import { escucharProductos, moverInventario, escucharMovimientos, escucharPuntos, traspasar, migrarExistencias } from './datos.js';
@@ -57,6 +58,7 @@ crearPagina({
             const costoCent = d.tipo === 'entrada' && d.costo.trim() ? parseCentavos(d.costo) : null;
             d.error = !Number.isInteger(n) || n < 0 || (d.tipo !== 'ajuste' && n === 0) ? 'Escribe una cantidad entera.'
                 : d.tipo === 'entrada' && d.costo.trim() && costoCent == null ? 'El costo no es válido.' : '';
+            d.campo = campoDeError(d.error, ['cantidad', 'costo']);
             if (d.error) return;
             d.enviando = true;
             try {
@@ -76,6 +78,7 @@ crearPagina({
             const actual = s.productos.find(p => p.id === t.producto.id) || t.producto;
             const cantidad = Number(t.cantidad);
             t.error = errorTraspaso({ origen: origen?.id, destino: destino?.id, cantidad, disponible: existencia(actual, origen?.id), nombreOrigen: origen?.nombre });
+            t.campo = campoDeError(t.error, ['cantidad']);
             if (t.error) return;
             t.enviando = true;
             try {

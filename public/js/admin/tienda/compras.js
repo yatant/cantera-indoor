@@ -1,4 +1,5 @@
 // Tienda · Compras (admin/tienda/compras): compras a proveedores (suben el stock), cuentas por pagar y abonos.
+import { campoDeError } from '../comun/campos.js';
 import { crearPagina } from '../comun/marco.js';
 import { horaDe, diaDe, normalizar } from '../comun/formato.js';
 import {
@@ -106,6 +107,7 @@ crearPagina({
                 punto: { id: puntoNueva.value.id, nombre: puntoNueva.value.nombre },
             };
             n.error = errorCompra(c);
+            n.campo = campoDeError(n.error, ['proveedor', 'dia', 'vence']);
             if (n.error) return;
             n.enviando = true;
             try {
@@ -177,6 +179,7 @@ crearPagina({
             const a = s.abono, m = parseCentavos(a.monto);
             const turno = a.pago === 'caja' ? s.abiertos.find(t => t.id === a.turnoId) : null;
             a.error = errorAbono(a.compra, m, a.pago, turno);
+            a.campo = campoDeError(a.error, ['monto']);
             if (a.error) return;
             a.enviando = true;
             try {

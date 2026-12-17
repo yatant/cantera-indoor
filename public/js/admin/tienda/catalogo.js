@@ -1,5 +1,8 @@
 // Tienda · Catálogo (pos/tienda/catalogo): alta y edición de productos y catálogo de categorías.
 // Los productos no se borran, se desactivan. Igual que CatalogoScreen.kt de la app.
+import { campoDeError } from '../comun/campos.js';
+import { siguientePaso } from '../comun/formulario.js';
+import { errorProducto, margenProducto, generarCodigoInterno, esCodigoInterno, barrasEan13, PASOS_PRODUCTO, pasoDeCampo } from './producto-calc.js';
 import { crearPagina } from '../comun/marco.js';
 import { normalizar } from '../comun/formato.js';
 import {
@@ -61,7 +64,7 @@ crearPagina({
             s.catalogo.editor = p
                 ? { id: p.id, nombre: p.nombre, codigo: p.codigo || '', categoria: p.categoria || '', precio: centavosATexto(p.precioCent), costo: centavosATexto(p.costoCent), stock: String(p.stock ?? 0), stockMinimo: String(p.stockMinimo ?? 0), activo: p.activo !== false, imagenUrl: p.imagenUrl || '', error: '', enviando: false }
                 : { id: null, nombre: '', codigo: '', categoria: '', precio: '', costo: '', stock: '0', stockMinimo: '0', activo: true, imagenUrl: '', error: '', enviando: false, puntoId: puntos.value[0].id };
-            Object.assign(s.catalogo.editor, { codigoOriginal: s.catalogo.editor.codigo, buscando: false, avisoOff: '', imagenFallo: false });
+            Object.assign(s.catalogo.editor, { codigoOriginal: s.catalogo.editor.codigo, buscando: false, avisoOff: '', imagenFallo: false, campo: '', paso: 1 });
         }
 
         // Open Food Facts: llena solo lo que sigue vacío (no pisa lo que el admin ya escribió)
@@ -90,24 +93,45 @@ crearPagina({
             clearTimeout(espera);
             if (!e) return;
             e.avisoOff = '';
-            if (codigoValido((codigo || '').trim()) && codigo.trim() !== e.codigoOriginal) espera = setTimeout(buscarOff, 400);
+            if (codigoValido((codigo || '').trim()) && !esCodigoInterno(codigo.trim()) && codigo.trim() !== e.codigoOriginal) espera = setTimeout(buscarOff, 400);
         });
         watch(() => s.catalogo.editor?.imagenUrl, () => { if (s.catalogo.editor) s.catalogo.editor.imagenFallo = false; });
 
+        /** Revisa el formulario y pone el error junto a su campo (comun/campos.js). */
+        function revisar(e) {
+            e.error = errorProducto(e, { nuevo: !e.id, codigoRepetido: (c) => s.productos.some(p => p.codigo === c && p.id !== e.id) });
+            e.campo = campoDeError(e.error, ['nombre', 'precio', 'costo', 'stock', 'stockMinimo', 'codigo', 'imagenUrl']);
+            return !e.error;
+        }
+        /** «Siguiente» (comun/formulario.js): se detiene solo por un error de este paso o de uno anterior. */
+        function siguienteEditor() {
+            const e = s.catalogo.editor;
+            const ok = revisar(e);
+            const ir = siguientePaso(e.paso, PASOS_PRODUCTO.length, e.error, e.campo ? pasoDeCampo(e.campo) : 0);
+            if (ok || ir > e.paso) { e.error = ''; e.campo = ''; }
+            e.paso = ir;
+        }
+        // Al guardar con error, va al paso de su campo
+        watch(() => s.catalogo.editor?.campo, (c) => { if (c) s.catalogo.editor.paso = pasoDeCampo(c); });
+        /** «Generar»: pone un código interno nuevo (producto-calc.js ↔ ProductoForm.generarCodigoInterno). */
+        function generarCodigo() {
+            const e = s.catalogo.editor;
+            e.codigo = generarCodigoInterno(s.productos.map(p => p.codigo).filter(Boolean));
+            if (e.campo === 'codigo') { e.error = ''; e.campo = ''; }
+        }
+        // Barras del código para la tarjeta en vivo ('' si no es EAN-13 / UPC-A)
+        const barras = computed(() => barrasEan13((s.catalogo.editor?.codigo || '').trim()));
+        // Ganancia por pieza mientras se escribe (producto-calc.js ↔ ProductoForm.margen)
+        const margen = computed(() => s.catalogo.editor ? margenProducto(s.catalogo.editor.precio, s.catalogo.editor.costo) : null);
+
         async function guardarEditor() {
             const e = s.catalogo.editor;
+            if (!revisar(e)) return;
+            // Sin código de barras se le genera uno interno (empieza con 2) para su etiqueta y la caja
+            if (!e.codigo.trim()) e.codigo = generarCodigoInterno(s.productos.map(p => p.codigo).filter(Boolean));
             const precioCent = parseCentavos(e.precio), costoCent = e.costo.trim() ? parseCentavos(e.costo) : 0;
             const stock = Number(e.stock), stockMinimo = Number(e.stockMinimo);
             const codigo = e.codigo.trim();
-            e.error = !e.nombre.trim() ? 'Escribe el nombre del producto.'
-                : precioCent == null ? 'Escribe un precio válido (por ejemplo 25 o 25.50).'
-                : costoCent == null ? 'El costo no es válido.'
-                : !e.id && (!Number.isInteger(stock) || stock < 0) ? 'El stock inicial debe ser un número entero.'
-                : !Number.isInteger(stockMinimo) || stockMinimo < 0 ? 'El stock mínimo debe ser un número entero.'
-                : codigo && s.productos.some(p => p.codigo === codigo && p.id !== e.id) ? 'Ya hay otro producto con ese código de barras.'
-                : e.imagenUrl.trim() && !e.imagenUrl.trim().startsWith('https://') ? 'La foto debe ser un enlace que empiece con https://'
-                : '';
-            if (e.error) return;
             // La categoría se toma del catálogo si ya existe; si es nueva, queda guardada como disponible
             const categoria = categoriaFinal.value || SIN_CATEGORIA;
             const nueva = esCategoriaNueva(categoriasCatalogo.value, categoria) ? [...(s.categoriasGuardadas == null ? CATEGORIAS_BASE : []), categoria] : null;
@@ -133,6 +157,7 @@ crearPagina({
         async function agregarCat() {
             const c = s.categorias, cat = limpiarCategoria(c.nueva);
             c.error = !cat ? 'Escribe el nombre de la categoría.' : !esCategoriaNueva(categoriasCatalogo.value, cat) ? 'Esa categoría ya está en el catálogo.' : '';
+            c.campo = campoDeError(c.error, ['nombre']);
             if (c.error) return;
             c.enviando = true;
             try { await agregarCategoria(s.categoriasGuardadas, cat); avisar(`Categoría ${cat} agregada`); c.nueva = ''; }
@@ -141,7 +166,7 @@ crearPagina({
         }
         async function quitarCat(cat) {
             const c = s.categorias;
-            if (uso.value(cat) > 0) { c.error = 'No se puede quitar: hay productos con esa categoría.'; return; }
+            if (uso.value(cat) > 0) { c.error = 'No se puede quitar: hay productos con esa categoría.'; c.campo = ''; return; }
             c.enviando = true;
             try { await quitarCategoria(s.categoriasGuardadas, cat); avisar(`Categoría ${cat} quitada`); }
             catch (e) { c.error = msj(e); }
@@ -149,7 +174,7 @@ crearPagina({
         }
 
         return {
-            s, categoriasCatalogo, productosFiltrados, abrirEditor, guardarEditor, buscarOff, codigoValido, dinero,
+            s, categoriasCatalogo, productosFiltrados, abrirEditor, guardarEditor, siguienteEditor, PASOS_PRODUCTO, margen, generarCodigo, barras, esCodigoInterno, buscarOff, codigoValido, dinero, parseCentavos,
             puntos, variosPuntos, stockPorPunto, existenciaTotal, categoriaFinal, categoriaEsNueva, uso, abrirCategorias, agregarCat, quitarCat,
         };
     },

@@ -1,4 +1,5 @@
 // Tienda · Proveedores (admin/tienda/proveedores): alta y edición de proveedores, con lo que se les debe.
+import { campoDeError } from '../comun/campos.js';
 import { crearPagina } from '../comun/marco.js';
 import { normalizar } from '../comun/formato.js';
 import { escucharProveedores, guardarProveedor, escucharComprasPendientes } from './datos.js';
@@ -38,6 +39,7 @@ crearPagina({
                 : !rfcValido(rfc) ? 'El RFC no tiene el formato correcto (12 o 13 caracteres).'
                 : !Number.isInteger(dias) || dias < 0 || dias > 365 ? 'Los días de crédito deben ser un número entero entre 0 y 365.'
                 : '';
+            e.campo = campoDeError(e.error, ['nombre', 'rfc', 'diasCredito']);
             if (e.error) return;
             e.enviando = true;
             try {

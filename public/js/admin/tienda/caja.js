@@ -1,5 +1,6 @@
 // Tienda · Caja (admin/tienda/caja): cobrar con turno abierto, salidas de efectivo y corte de caja.
 // Igual que CajaScreen/CajaViewModel de la app. Admin y cajero. Ver POS.md.
+import { campoDeError } from '../comun/campos.js';
 import { crearPagina } from '../comun/marco.js';
 import { confirmar } from '../comun/dialogo.js';
 import { vibrar } from '../comun/gestos.js';
@@ -168,18 +169,20 @@ crearPagina({
         }
         async function darCortesia() {
             const c = s.cortesia;
+            c.campo = '';
             if (!s.turno) { c.error = 'Abre tu turno antes de dar una cortesía.'; return; }
             const espera = segundosBloqueo(intentosPin, Date.now());
             if (espera) { c.error = `Demasiados intentos. Espera ${espera} s.`; return; }
             const admin = admins.value.find(a => a.id === c.autorizoId);
             if (!admin) { c.error = 'Elige quién autoriza.'; return; }
-            if (!c.pin) { c.error = 'Escribe el PIN.'; return; }
-            c.enviando = true; c.error = '';
+            if (!c.pin) { c.error = 'Escribe el PIN.'; c.campo = 'pin'; return; }
+            c.enviando = true; c.error = ''; c.campo = '';
             try {
                 if (!(await verificarPin(c.pin, admin))) {
                     intentosPin = registrarFallo(intentosPin, Date.now());
                     const bloqueo = segundosBloqueo(intentosPin, Date.now());
                     c.error = bloqueo ? `PIN incorrecto. Espera ${bloqueo} s para volver a intentar.` : `PIN incorrecto. Te quedan ${INTENTOS_MAX - intentosPin.fallos} intentos.`;
+                    c.campo = campoDeError(c.error, ['pin']);
                     c.pin = ''; return;
                 }
                 intentosPin = intentosIniciales();
