@@ -97,8 +97,8 @@
     <form class="card modal" @submit.prevent="guardarAlumnoDlg">
       <h3>{{ s.alumno.id ? 'Editar alumno' : 'Inscribir alumno' }}</h3>
       <div class="form">
-        <label class="field full">Nombre completo<input v-model="s.alumno.nombre" maxlength="60" :aria-invalid="s.alumno.campo === 'nombre'" aria-describedby="error-alumno-nombre" @input="limpiarCampo(s.alumno, 'nombre')\"><span v-if="s.alumno.campo === 'nombre'" id="error-alumno-nombre" class="error-campo" role="alert">{{ s.alumno.error }}</span></label>
-        <label class="field">Año de nacimiento<input v-model="s.alumno.anio" inputmode="numeric" maxlength="4" placeholder="2016" :aria-invalid="s.alumno.campo === 'anio'" aria-describedby="error-alumno-anio" @input="limpiarCampo(s.alumno, 'anio')\"><span v-if="s.alumno.campo === 'anio'" id="error-alumno-anio" class="error-campo" role="alert">{{ s.alumno.error }}</span></label>
+        <label class="field full">Nombre completo<input v-model="s.alumno.nombre" maxlength="60" :aria-invalid="s.alumno.campo === 'nombre'" aria-describedby="error-alumno-nombre" @input="limpiarCampo(s.alumno, 'nombre')"><span v-if="s.alumno.campo === 'nombre'" id="error-alumno-nombre" class="error-campo" role="alert">{{ s.alumno.error }}</span></label>
+        <label class="field">Año de nacimiento<input v-model="s.alumno.anio" inputmode="numeric" maxlength="4" placeholder="2016" :aria-invalid="s.alumno.campo === 'anio'" aria-describedby="error-alumno-anio" @input="limpiarCampo(s.alumno, 'anio')"><span v-if="s.alumno.campo === 'anio'" id="error-alumno-anio" class="error-campo" role="alert">{{ s.alumno.error }}</span></label>
         <label class="field">Se le cobra desde<input type="month" v-model="s.alumno.mesAlta"></label>
         <label class="field full">Mamá, papá o tutor (opcional)<input v-model="s.alumno.tutor" maxlength="60"></label>
         <label class="field full">Teléfono (opcional)<input v-model="s.alumno.telefono" inputmode="tel" maxlength="20"></label>
@@ -113,7 +113,7 @@
       <h3>Pago de {{ nombreMes(s.pago.mes) }}</h3>
       <p class="muted" style="margin-top:-6px">{{ s.pago.a.nombre }}</p>
       <div style="display:grid;gap:14px">
-        <label class="field">Monto<input v-model="s.pago.monto" inputmode="decimal" :aria-invalid="s.pago.campo === 'monto'" aria-describedby="error-pago-monto" @input="limpiarCampo(s.pago, 'monto')\"><span v-if="s.pago.campo === 'monto'" id="error-pago-monto" class="error-campo" role="alert">{{ s.pago.error }}</span></label>
+        <label class="field">Monto<input v-model="s.pago.monto" inputmode="decimal" :aria-invalid="s.pago.campo === 'monto'" aria-describedby="error-pago-monto" @input="limpiarCampo(s.pago, 'monto')"><span v-if="s.pago.campo === 'monto'" id="error-pago-monto" class="error-campo" role="alert">{{ s.pago.error }}</span></label>
         <div class="field">Forma de pago<div class="chips"><button type="button" v-for="(n, k) in METODOS" :key="k" :class="{ on: s.pago.metodo === k }" @click="s.pago.metodo = k">{{ n }}</button></div></div>
         <label class="field">Nota (opcional)<input v-model="s.pago.nota" maxlength="120"></label>
       </div>
@@ -125,8 +125,8 @@
     <form class="card modal" @submit.prevent="guardarCuota">
       <h3>Cuota de la escuelita</h3>
       <div style="display:grid;gap:14px">
-        <label class="field">Cuota mensual<input v-model="s.cuota.monto" inputmode="decimal" :aria-invalid="s.cuota.campo === 'monto'" aria-describedby="error-cuota-monto" @input="limpiarCampo(s.cuota, 'monto')\"><span v-if="s.cuota.campo === 'monto'" id="error-cuota-monto" class="error-campo" role="alert">{{ s.cuota.error }}</span></label>
-        <label class="field">Día límite de pago<input v-model="s.cuota.dia" inputmode="numeric" maxlength="2" :aria-invalid="s.cuota.campo === 'dia'" aria-describedby="error-cuota-dia" @input="limpiarCampo(s.cuota, 'dia')\"><span v-if="s.cuota.campo === 'dia'" id="error-cuota-dia" class="error-campo" role="alert">{{ s.cuota.error }}</span></label>
+        <label class="field">Cuota mensual<input v-model="s.cuota.monto" inputmode="decimal" :aria-invalid="s.cuota.campo === 'monto'" aria-describedby="error-cuota-monto" @input="limpiarCampo(s.cuota, 'monto')"><span v-if="s.cuota.campo === 'monto'" id="error-cuota-monto" class="error-campo" role="alert">{{ s.cuota.error }}</span></label>
+        <label class="field">Día límite de pago<input v-model="s.cuota.dia" inputmode="numeric" maxlength="2" :aria-invalid="s.cuota.campo === 'dia'" aria-describedby="error-cuota-dia" @input="limpiarCampo(s.cuota, 'dia')"><span v-if="s.cuota.campo === 'dia'" id="error-cuota-dia" class="error-campo" role="alert">{{ s.cuota.error }}</span></label>
         <p class="faint" style="margin:-6px 0 0;font-size:12px">Después de este día, quien no ha pagado aparece como vencido.</p>
       </div>
       <div v-if="s.cuota.error && !s.cuota.campo" class="error">{{ s.cuota.error }}</div>
