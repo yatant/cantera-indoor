@@ -16,7 +16,7 @@ export const VERSION_JORNADAS = 'jornadas';
 export const CLAVES_VERSION = [VERSION_TORNEOS, VERSION_JORNADAS];
 
 /** Por si algún guardado no subió la versión (p. ej. una app vieja): pasado este tiempo se pide al servidor. */
-export const MAX_COPIA_MS = 6 * 60 * 60 * 1000;
+export const MAX_COPIA_MS = 24 * 60 * 60 * 1000;
 /** Si la versión no contesta en este tiempo, se abre Firestore como siempre. */
 export const ESPERA_VERSION_MS = 3000;
 
