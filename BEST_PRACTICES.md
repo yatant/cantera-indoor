@@ -147,6 +147,7 @@ La app Android y el panel web `/admin` hacen **lo mismo**: cualquier usuario deb
 
 - Todo lo que toca **dinero** (POS, cobranza) o **estadísticas acumuladas** necesita prueba unitaria, incluidos casos borde (cancelaciones, meses sin pago, empates, refuerzos).
 - **CI:** `.github/workflows/pruebas.yml` corre todo lo anterior (menos lo manual) en cada PR y en cada push a `main`. No fusiones un PR con la CI en rojo.
+- `npm test` de `scripts/` corre **todo** `scripts/*.test.mjs` (menos `*.emulador.test.mjs`, que va aparte con el emulador): una prueba nueva entra a la CI sola, sin agregarla a ninguna lista.
 - Para probar un composable con Robolectric, hazlo `internal` y pruébalo sin ViewModel (recibe estado y lambdas). La clase de prueba usa `@Config(application = Application::class)` para no arrancar Firebase.
 - Una prueba que falla no se comenta ni se borra: se arregla el código o se corrige la prueba con un motivo claro.
 
