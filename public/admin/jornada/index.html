@@ -7,14 +7,15 @@
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#000000">
   <link rel="icon" href="/icons/icono.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="preload" href="/fonts/saira.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/saira-italica.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/fuentes.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
   <link rel="stylesheet" href="/css/cantera.css">
   <link rel="stylesheet" href="/css/admin.css">
+  <link rel="stylesheet" href="/css/admin-pantallas.css">
   <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
-  <script>try { var t = localStorage.getItem('tema'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+  <script src="/js/tema.js"></script>
 </head>
 <body>
 <div id="app" v-cloak>
@@ -22,48 +23,166 @@
   <section>
     <div class="page-head">
       <div><h1>Jornada</h1><p>Semana {{ semana }} · arma el tablero y publícalo; la web y la TV lo ven al instante.</p></div>
-      <div class="seg"><button v-for="c in CANCHAS" :key="c.id" :class="{ on: s.cancha === c.id }" @click="cambiarCancha(c.id)">{{ c.corto }}</button></div>
+      <div class="seg"><button v-for="c in CANCHAS" :key="c.id" :class="{ on: (s.pedida || s.cancha) === c.id }" :aria-busy="s.pedida === c.id" @click="cambiarCancha(c.id)">{{ c.corto }}</button></div>
     </div>
-    <div class="barra-editor card" style="top:72px;margin-bottom:16px">
-      <button class="btn sm" @click="autogenerar"><i class="fa-solid fa-wand-magic-sparkles"></i> Autogenerar</button>
-      <button class="btn sm" @click="limpiar"><i class="fa-solid fa-eraser"></i><span class="opc-txt">Limpiar</span></button>
-      <button class="btn sm" @click="s.verLigados = true" title="Equipos ligados entre canchas"><i class="fa-solid fa-link"></i><span class="opc-txt">Ligados</span></button>
+    <!-- En tablet (pestañas por día) el lado izquierdo lleva controles, resumen y días; el derecho, los horarios -->
+    <div class="jornada-cuerpo">
+    <aside class="jornada-lado" :class="{ plegado: !(s.verResumen || !ocupadosSemana), cambiando: s.pedida }">
+    <div class="barra-editor card barra-jornada">
+      <button class="btn sm btn-magia" @click="autogenerar"><i class="fa-solid fa-wand-magic-sparkles"></i> Autogenerar</button>
+      <button class="btn sm" @click="verEquipos = true" title="Equipos esta semana"><i class="fa-solid fa-people-group"></i><span class="opc-txt">Equipos</span><span v-if="sinPartido" class="globo">{{ sinPartido }}</span></button>
       <button class="btn sm" @click="abrirCompartir" title="Compartir en Facebook"><i class="fa-brands fa-facebook"></i><span class="opc-txt">Compartir</span></button>
-      <span style="flex:1" class="faint truncate">{{ hayCambios ? numCambios + ' cambios sin publicar' : 'Todo publicado' }}</span>
-      <button v-if="hayCambios" class="btn sm" @click="descartar">Descartar</button>
-      <button class="btn sm primary" :disabled="!hayCambios || s.publicando" @click="publicar">{{ s.publicando ? 'Publicando…' : 'Publicar' }}</button>
+      <button class="btn sm peligro-suave" @click="limpiar" title="Limpiar tablero"><i class="fa-solid fa-eraser"></i><span class="opc-txt">Limpiar</span></button>
+      <span style="flex:1"></span>
+      <span class="estado-publicacion" :class="{ pendiente: hayCambios }"><i class="fa-solid" :class="hayCambios ? 'fa-pen' : 'fa-cloud-arrow-up'"></i>{{ hayCambios ? numCambios + ' sin publicar' : 'Publicada' }}</span>
+      <button v-if="hayCambios" class="btn sm" @click="descartar"><i class="fa-solid fa-rotate-left"></i><span class="opc-txt">Descartar</span></button>
+      <button class="btn sm primary" :disabled="!hayCambios || s.publicando" :aria-busy="s.publicando" :title="hayCambios ? textoPublicar : 'Sin cambios por publicar'" @click="publicar"><i class="fa-solid fa-cloud-arrow-up"></i> {{ s.publicando ? 'Publicando…' : hayCambios ? 'Publicar (' + numCambios + ')' : 'Publicar' }}</button>
     </div>
-    <div v-if="Object.keys(choquesLigados).length" class="card aviso-turno" style="margin-bottom:16px"><i class="fa-solid fa-triangle-exclamation"></i>
-      {{ Object.keys(choquesLigados).length === 1 ? '1 partido se empalma' : Object.keys(choquesLigados).length + ' partidos se empalman' }} con otra cancha:
-      <span v-for="(l, k) in choquesLigados" :key="k"><b>{{ k.replace('-', ' ') }}</b> {{ textoEmpalmes(l) }}. </span></div>
-    <div v-if="s.cargandoT || s.cargandoJ" class="spinner"></div>
-    <div v-else class="tablero-grid">
-      <div class="tablero">
-        <div v-for="d in DIAS" :key="d" class="card dia-tablero">
-          <div class="dia-top"><b>{{ d }} <span class="faint">{{ fechaDia(d) }}</span></b>
-            <span class="faint" :class="{ bajo: resumenDia(d).alerta }">{{ resumenDia(d).ocupados }}/{{ resumenDia(d).total }}<template v-if="resumenDia(d).alerta"> · falta rival</template></span></div>
-          <button v-for="h in ESQUEMA[d]" :key="h" class="slot" :class="{ ocupado: s.locales[slotKey(d, h)], cambiado: cambiado(slotKey(d, h)), renta: rentasPorSlot[slotKey(d, h)] || choquesLigados[slotKey(d, h)] }" @click="abrir(slotKey(d, h))">
+
+    <div v-if="s.cargandoT || s.cargandoJ" class="esqueleto" role="status" aria-label="Cargando…"></div>
+    <template v-else>
+      <!-- Teléfono: resumen, filtro y leyenda plegados para dar más vista al horario (BarraResumenPlegable en la app) -->
+      <button type="button" class="plegable-jornada" :class="{ abierto: s.verResumen || !ocupadosSemana }" :aria-expanded="String(s.verResumen || !ocupadosSemana)" @click="s.verResumen = !s.verResumen">
+        <span class="mini-barra"><span :style="{ width: (avance * 100) + '%' }"></span></span>
+        <b>{{ ocupadosSemana }}/{{ totalSemana }} horarios</b>
+        <span v-if="avisosSemana" class="dato aviso"><i class="fa-solid fa-triangle-exclamation"></i>{{ avisosSemana }}</span>
+        <span style="flex:1"></span>
+        <span class="faint">{{ s.verResumen || !ocupadosSemana ? 'Ocultar' : 'Resumen y filtros' }}</span>
+        <i class="fa-solid fa-chevron-down"></i>
+      </button>
+      <!-- Resumen de la semana (espejo de ResumenSemana en JornadaScreen.kt) -->
+      <div class="card resumen-jornada">
+        <div class="resumen-avance">
+          <div class="anillo" :style="{ '--p': avance }" role="img" :aria-label="ocupadosSemana + ' de ' + totalSemana + ' horarios'"><b>{{ Math.round(avance * 100) }}%</b></div>
+          <div style="min-width:0">
+            <div><b class="num grande">{{ ocupadosSemana }}</b><span class="faint"> / {{ totalSemana }} horarios</span></div>
+            <div class="barra-pct" :class="'tono-' + tonoPorcentaje(avance * 100)"><span :style="{ width: (avance * 100) + '%' }"></span></div>
+          </div>
+        </div>
+        <div class="resumen-datos">
+          <span class="dato"><i class="fa-solid fa-futbol"></i><b>{{ ocupadosSemana }}</b> partidos</span>
+          <span class="dato"><i class="fa-regular fa-square"></i><b>{{ totalSemana - ocupadosSemana }}</b> libres</span>
+          <span v-if="sinRivalSemana" class="dato aviso"><i class="fa-solid fa-user-clock"></i><b>{{ sinRivalSemana }}</b> sin rival</span>
+          <button v-if="chocanRenta" type="button" class="dato malo" title="Ir al partido" @click="irAChoque('renta')"><i class="fa-solid fa-triangle-exclamation"></i>{{ chocanRenta === 1 ? '1 partido choca con una renta' : chocanRenta + ' partidos chocan con rentas' }} · <u>Ver</u></button>
+          <button v-if="Object.keys(choquesOtras).length" type="button" class="dato malo" :data-tip="Object.entries(choquesOtras).map(([k, l]) => k.replace('-', ' ') + ': ' + textoEmpalmes(l)).join(' · ')" @click="irAChoque('otras')"><i class="fa-solid fa-link-slash"></i>{{ Object.keys(choquesOtras).length === 1 ? '1 partido se empalma con otra cancha' : Object.keys(choquesOtras).length + ' partidos se empalman con otra cancha' }} · <u>Ver</u></button>
+          <button v-if="sinPartido" type="button" class="dato aviso" @click="verEquipos = true"><i class="fa-solid fa-people-group"></i>{{ sinPartido === 1 ? '1 equipo sin partido esta semana' : sinPartido + ' equipos sin partido esta semana' }} · <u>Ver</u></button>
+          <span v-else-if="equiposLista.length" class="dato bueno"><i class="fa-solid fa-circle-check"></i>Todos los equipos tienen partido</span>
+        </div>
+      </div>
+
+      <!-- Resaltar un torneo: sus partidos y sus horarios libres (espejo de FiltroTorneos) -->
+      <div v-if="torneos.length > 1" class="chips filtro-torneos">
+        <button :class="{ on: !s.filtro }" @click="s.filtro = null">Todos</button>
+        <button v-for="t in torneos" :key="t.id" :class="{ on: s.filtro === t.id }" class="con-color" :style="{ '--t': colorTorneo(t.id) }" @click="s.filtro = s.filtro === t.id ? null : t.id"><span class="punto-torneo"></span>{{ t.nombre }}</button>
+      </div>
+
+      <div class="leyenda-jornada" aria-label="Leyenda">
+        <span><i class="m libre"></i>Libre</span><span><i class="m ocupado"></i>Partido</span><span><i class="m sin-rival"></i>Falta rival</span>
+        <span><i class="m cambiado"></i>Sin publicar</span><span><i class="m renta"></i>Renta</span><span><i class="m choque"></i>Choque</span>
+      </div>
+
+
+      <!-- Teléfono: un día a la vez con la tira de días (espejo de DayStrip) -->
+      <nav class="tira-dias" aria-label="Días">
+        <button v-for="d in DIAS" :key="d" :class="{ on: diaVista === d, hoy: d === hoy }" @click="s.dia = d">
+          <small>{{ d === hoy ? 'HOY' : d.slice(0, 3).toUpperCase() }}</small>
+          <b>{{ resumenDia(d).ocupados }}/{{ resumenDia(d).total }}</b>
+          <span class="mini-barra"><span :style="{ width: (resumenDia(d).ocupados / resumenDia(d).total * 100) + '%' }"></span></span>
+          <i v-if="resumenDia(d).alerta" class="alerta" aria-label="Falta rival"></i>
+        </button>
+      </nav>
+
+    </template>
+    </aside>
+    <div v-if="!(s.cargandoT || s.cargandoJ)" class="jornada-horarios" :class="{ cambiando: s.pedida }">
+      <!-- Vista previa del autogenerador: los nuevos van resaltados hasta aplicarlos o descartarlos -->
+      <div v-if="s.previa" class="card previa-jornada" role="status">
+        <i class="fa-solid fa-wand-magic-sparkles"></i>
+        <span class="grow"><b>{{ s.previa.nuevos.length === 1 ? '1 partido nuevo' : s.previa.nuevos.length + ' partidos nuevos' }}</b> resaltados. Revísalos antes de publicar.</span>
+        <button type="button" class="btn sm" @click="descartarPrevia"><i class="fa-solid fa-xmark"></i> Descartar</button>
+        <button type="button" class="btn sm primary" @click="aplicarPrevia"><i class="fa-solid fa-check"></i> Aplicar</button>
+      </div>
+      <div v-if="s.arrastrando || s.arrastrandoEquipo" class="pista-arrastre" role="status">{{ avisoSoltar || 'Suelta el partido en un horario libre resaltado' }}</div>
+      <div v-if="!ocupadosSemana && torneos.length" class="card empty vacio-jornada">
+        <i class="fa-solid fa-calendar-plus"></i><h3>El tablero está vacío</h3>
+        <p>Autogenerar llena los horarios con los cruces que faltan, respetando los horarios de cada torneo, las rentas y los jugadores de otras canchas.</p>
+        <button class="btn primary" style="margin-top:14px" @click="autogenerar"><i class="fa-solid fa-wand-magic-sparkles"></i> Autogenerar jornada</button>
+      </div>
+      <!-- Semana completa en una fila: una columna por día -->
+      <div class="semana-jornada">
+        <div v-for="d in DIAS" :key="d" class="dia-col" :class="{ hoy: d === hoy, visible: diaVista === d }">
+          <div class="dia-cab">
+            <div><b class="dia-nombre">{{ d }}</b><span v-if="d === hoy" class="pill-hoy">Hoy</span></div>
+            <div class="faint dia-fecha">{{ fechaDia(d) }}</div>
+            <div class="dia-avance"><span class="mini-barra"><span :style="{ width: (resumenDia(d).ocupados / resumenDia(d).total * 100) + '%' }"></span></span>
+              <span :class="{ bajo: resumenDia(d).alerta }">{{ resumenDia(d).ocupados }}/{{ resumenDia(d).total }}</span></div>
+          </div>
+          <button v-for="h in ESQUEMA[d]" :key="h" :id="'slot-' + slotKey(d, h)" class="slot2" :class="claseSlot(slotKey(d, h))" :style="{ '--t': colorSlot(slotKey(d, h)) }" @click="abrir(slotKey(d, h))"
+                  :draggable="!!s.locales[slotKey(d, h)] && s.locales[slotKey(d, h)].status !== 'finalizado'" @dragstart="alArrastrar(slotKey(d, h), $event)" @dragover="alPasar(slotKey(d, h), $event)" @dragleave="s.sobre === slotKey(d, h) && (s.sobre = null)" @drop.prevent="alSoltar(slotKey(d, h))" @dragend="finArrastre">
             <span class="hora">{{ h }}</span>
-            <span v-if="s.locales[slotKey(d, h)]" class="partido-slot">
-              <b class="truncate">{{ s.locales[slotKey(d, h)].local }} <span class="faint">vs</span> {{ s.locales[slotKey(d, h)].visitor || '¿?' }}</b>
-              <span class="faint truncate" style="font-size:11px">{{ s.locales[slotKey(d, h)].nombreTorneo }}<template v-if="s.locales[slotKey(d, h)].status === 'finalizado'"> · finalizado</template></span>
-            </span>
-            <span v-else class="faint truncate" style="font-size:12px">{{ permitidos[slotKey(d, h)]?.length ? 'Libre · ' + permitidos[slotKey(d, h)].map(t => t.nombre).join(', ') : 'Libre' }}</span>
-            <span v-if="rentasPorSlot[slotKey(d, h)]" class="aviso-renta" :data-tip="'Renta: ' + rentasPorSlot[slotKey(d, h)].map(textoRenta).join(', ')"><i class="fa-solid fa-triangle-exclamation"></i></span>
-            <span v-else-if="choquesLigados[slotKey(d, h)]" class="aviso-renta" :data-tip="'Se empalma: ' + textoEmpalmes(choquesLigados[slotKey(d, h)])"><i class="fa-solid fa-link-slash"></i></span>
+            <template v-if="s.locales[slotKey(d, h)]">
+              <span class="slot-torneo truncate">{{ s.locales[slotKey(d, h)].nombreTorneo }}</span>
+              <span class="slot-eq eq1"><escudo-equipo :nombre="s.locales[slotKey(d, h)].local" tam="chico"></escudo-equipo><b class="truncate">{{ s.locales[slotKey(d, h)].local }}</b></span>
+              <span class="slot-eq eq2"><escudo-equipo :nombre="s.locales[slotKey(d, h)].visitor" tam="chico"></escudo-equipo><b class="truncate" :class="{ 'falta-rival': !s.locales[slotKey(d, h)].visitor }">{{ s.locales[slotKey(d, h)].visitor || 'Falta rival' }}</b></span>
+              <span class="slot-marcas">
+                <i v-if="s.locales[slotKey(d, h)].status === 'finalizado'" class="fa-solid fa-circle-check" data-tip="Finalizado"></i>
+                <span v-else-if="cambiado(slotKey(d, h))" class="pill-cambio">Sin publicar</span>
+                <i v-if="rentasPorSlot[slotKey(d, h)]" class="fa-solid fa-triangle-exclamation malo" :data-tip="'Choca con renta: ' + rentasPorSlot[slotKey(d, h)].map(textoRenta).join(', ')"></i>
+                <i v-if="choquesOtras[slotKey(d, h)]" class="fa-solid fa-link-slash malo" :data-tip="'Se empalma: ' + textoEmpalmes(choquesOtras[slotKey(d, h)])"></i>
+              </span>
+            </template>
+            <template v-else-if="rentasPorSlot[slotKey(d, h)]">
+              <span class="slot-libre renta-txt truncate"><i class="fa-solid fa-calendar-xmark"></i> Rentada · {{ rentasPorSlot[slotKey(d, h)].map(textoRenta).join(', ') }}</span>
+            </template>
+            <template v-else>
+              <span class="slot-libre truncate">{{ libreTexto(slotKey(d, h)) }}</span>
+              <span class="slot-puntos"><i v-for="t in (permitidos[slotKey(d, h)] || []).slice(0, 5)" :key="t.id" :style="{ background: colorTorneo(t.id) }"></i></span>
+              <i class="fa-solid fa-plus slot-mas"></i>
+            </template>
           </button>
         </div>
       </div>
-      <aside class="card panel equipos-semana">
-        <h2 class="sec">Equipos esta semana</h2>
-        <div v-if="!equipos.length" class="faint">No hay torneos activos en esta cancha.</div>
-        <div v-for="g in equipos" :key="g.torneo.id" style="margin-bottom:14px">
-          <div class="label" style="margin-bottom:6px">{{ g.torneo.nombre }}</div>
-          <div class="chips"><span v-for="e in g.equipos" :key="e.nombre" class="chip-equipo" :class="{ cero: !e.juegos, dos: e.juegos > 1 }">{{ e.nombre }} · {{ e.juegos }}</span></div>
-        </div>
-      </aside>
+    </div>
     </div>
   </section>
+  <div v-if="verEquipos" class="modal-bg panel-lateral-bg" :class="{ soltando: s.arrastrandoEquipo }" @click.self="verEquipos = false; s.elegirHorario = null">
+    <aside class="card panel-lateral" role="dialog" aria-label="Equipos esta semana">
+      <div class="panel-lateral-cab">
+        <div><div class="label">Equipos</div>
+          <div :class="sinPartido ? 'aviso-txt' : 'ok-txt'" style="font-size:13px">{{ sinPartido ? (sinPartido === 1 ? '1 sin partido esta semana' : sinPartido + ' sin partido esta semana') : 'Todos tienen partido esta semana' }}</div></div>
+        <button class="icon-btn" aria-label="Cerrar" @click="verEquipos = false"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <!-- Tocar un equipo: elegir un horario libre y abrir el editor con el equipo ya puesto (espejo de ElegirHorarioEquipo en la app) -->
+      <template v-if="s.elegirHorario">
+        <div class="elegir-horario-cab">
+          <button type="button" class="icon-btn" aria-label="Volver a la lista" @click="s.elegirHorario = null"><i class="fa-solid fa-arrow-left"></i></button>
+          <escudo-equipo :nombre="s.elegirHorario.nombre" tam="chico"></escudo-equipo>
+          <div style="min-width:0"><b class="truncate team" style="display:block">{{ s.elegirHorario.nombre }}</b><span class="faint" style="font-size:12px">Elige un horario libre · ● = de {{ s.elegirHorario.nombreTorneo }}</span></div>
+        </div>
+        <div v-if="!horariosEquipo.length" class="faint" style="padding:16px 0">No quedan horarios libres esta semana.</div>
+        <div class="lista-equipos horarios-equipo">
+          <button v-for="x in horariosEquipo" :key="x.k" type="button" class="horario-equipo" :class="{ permitido: x.permitido, malo: x.otraCancha || x.renta }" @click="asignarEquipo(s.elegirHorario, x.k)">
+            <span>{{ x.permitido ? '●' : '' }}</span><b>{{ x.k.replace('-', ' ') }}</b>
+            <small v-if="x.otraCancha">Juega en otra cancha</small><small v-else-if="x.renta">Renta</small><small v-else-if="!x.permitido">Fuera de su horario</small>
+          </button>
+        </div>
+      </template>
+      <template v-else>
+      <label class="search" style="max-width:none"><i class="fa-solid fa-magnifying-glass"></i><input v-model="s.filtroEquipos" class="input" placeholder="Filtrar…" v-foco></label>
+      <div v-if="!equiposLista.length" class="faint" style="padding:16px 0">No hay torneos activos en esta cancha.</div>
+      <p v-else class="faint ayuda-equipos">Toca un equipo para darle partido, o arrástralo a un horario libre.</p>
+      <div class="lista-equipos">
+        <button v-for="e in equiposFiltrados" :key="e.torneoId + e.nombre" type="button" class="fila-equipo" :class="{ juega: e.juegos > 0 }"
+                draggable="true" @dragstart="arrastrarEquipo(e, $event)" @dragend="finArrastre" @click="s.elegirHorario = e">
+          <escudo-equipo :nombre="e.nombre" tam="chico"></escudo-equipo>
+          <div style="min-width:0;flex:1;text-align:left"><b class="truncate team" style="display:block">{{ e.nombre }}</b><span class="truncate" style="display:block;font-size:12px" :style="{ color: colorTorneo(e.torneoId) }">{{ e.nombreTorneo }}</span></div>
+          <span v-if="e.juegos" class="globo-juegos">{{ e.juegos }}</span><span v-else class="libre-txt">Libre</span>
+          <i class="fa-solid fa-calendar-plus asignar-icono" aria-hidden="true"></i>
+        </button>
+      </div>
+      </template>
+    </aside>
+  </div>
   <div v-if="s.editar" class="modal-bg" @click.self="s.editar = null">
     <form class="card modal" @submit.prevent="guardarSlot">
       <h3>{{ s.editar.k.replace('-', ' ') }}</h3>
@@ -71,15 +190,20 @@
       <div v-if="s.editar.finalizado" class="faint" style="margin-bottom:10px">Este partido ya se jugó.</div>
       <div v-if="empalmesEditar.length && !s.editar.finalizado" class="card aviso-turno">Se empalma: {{ textoEmpalmes(empalmesEditar) }}. Puedes guardarlo, pero mejor elige otro horario.</div>
       <div style="display:grid;gap:14px">
-        <p v-if="!torneosParaSlot.length" class="faint" style="margin:0">Ningún torneo tiene permitido este horario. Agrégalo en Torneos → Horarios permitidos.</p>
-        <label v-else class="field">Torneo<select v-model="s.editar.torneoId" @change="s.editar.local = ''; s.editar.visitor = ''">
-          <option v-for="t in torneosParaSlot" :key="t.id" :value="t.id">{{ t.nombre }}{{ (t.horariosPermitidos || []).includes(s.editar.destino) ? '' : ' (fuera de horario, solo puede quedarse aquí)' }}</option></select></label>
+        <p v-if="!torneosParaSlot.length" class="faint" style="margin:0">No hay torneos activos en esta cancha.</p>
+        <label v-else class="field">Torneo<select v-model="s.editar.torneoId" @change="s.editar.local = ''; s.editar.visitor = ''; s.editar.agregarHorario = false">
+          <option v-for="t in torneosParaSlot" :key="t.id" :value="t.id">{{ t.nombre }}{{ permitidoEn(t, s.editar.destino) ? '' : ' (sin este horario)' }}</option></select></label>
+        <!-- A mano sí se puede fuera de horario: se avisa y se ofrece agregar el horario al torneo (espejo de JornadaSlotEditor.kt) -->
+        <div v-if="fueraDeHorario" class="card aviso-turno aviso-horario">
+          <span><i class="fa-solid fa-clock"></i> {{ torneoEditar.nombre }} no tiene asignado {{ s.editar.destino.replace('-', ' ') }}. Puedes poner el partido aquí de todos modos.</span>
+          <label class="check"><input type="checkbox" v-model="s.editar.agregarHorario"> Agregar este horario a {{ torneoEditar.nombre }}</label>
+        </div>
         <template v-if="torneoEditar">
           <label class="field">Local<select v-model="s.editar.local"><option value="">Elige…</option><option v-for="e in torneoEditar.equipos" :key="e.nombre" :value="e.nombre">{{ e.nombre }}{{ empalmeEquipo(s.editar.destino, e.nombre) ? ' (juega en otra cancha a esta hora)' : '' }}</option></select></label>
           <label class="field">Visitante<select v-model="s.editar.visitor"><option value="">Sin rival todavía</option><option v-for="e in torneoEditar.equipos.filter(e => e.nombre !== s.editar.local)" :key="e.nombre" :value="e.nombre">{{ e.nombre }}{{ empalmeEquipo(s.editar.destino, e.nombre) ? ' (juega en otra cancha a esta hora)' : '' }}</option></select></label>
         </template>
-        <label v-if="torneoEditar" class="field">Horario<select v-model="s.editar.destino"><option v-for="k in libresParaMover" :key="k" :value="k">{{ k.replace('-', ' ') }}</option></select>
-          <span class="faint" style="font-size:12px">Solo los horarios permitidos de {{ torneoEditar.nombre }}.</span></label>
+        <label v-if="torneoEditar" class="field">Horario<select v-model="s.editar.destino" @change="s.editar.agregarHorario = false"><option v-for="k in libresParaMover" :key="k" :value="k">{{ k.replace('-', ' ') }}{{ permitidoEn(torneoEditar, k) ? ' ●' : '' }}</option></select>
+          <span class="faint" style="font-size:12px">● = horario permitido de {{ torneoEditar.nombre }}. Puedes elegir otro libre; se avisa.</span></label>
       </div>
       <div class="acciones">
         <button v-if="s.locales[s.editar.k]" type="button" class="btn danger" style="margin-right:auto" @click="quitarSlot">Quitar</button>
@@ -88,50 +212,11 @@
       </div>
     </form>
   </div>
-  <div v-if="s.verLigados" class="modal-bg" @click.self="s.verLigados = false">
-    <div class="card modal">
-      <h3>Equipos ligados</h3>
-      <p class="faint" style="margin-top:-6px">Equipos de distintas canchas que comparten jugadores. El autogenerador nunca los pone a la misma hora y te avisa si tú lo haces a mano.</p>
-      <button type="button" class="btn sm primary" @click="abrirGrupo()"><i class="fa-solid fa-plus"></i> Ligar equipos</button>
-      <p v-if="!s.grupos.length" class="faint">Todavía no hay equipos ligados.</p>
-      <div v-for="g in s.grupos" :key="g.id" class="card" style="display:flex;align-items:center;gap:10px;margin-top:10px;padding:10px 12px">
-        <i class="fa-solid fa-link"></i>
-        <div style="flex:1;min-width:0"><b>{{ g.nombre }}</b><div class="faint" style="font-size:12px">{{ textoMiembros(g.miembros) }}</div></div>
-        <button type="button" class="btn sm" @click="abrirGrupo(g)" title="Editar"><i class="fa-solid fa-pen"></i></button>
-        <button type="button" class="btn sm danger" @click="borrarGrupo(g)" title="Quitar"><i class="fa-solid fa-trash"></i></button>
-      </div>
-      <template v-if="sugerencias.length">
-        <div class="label" style="margin-top:16px">Sugerencias</div>
-        <p class="faint" style="font-size:12px;margin:4px 0 0">Equipos que comparten jugadores o se llaman igual. Revisa antes de ligarlos.</p>
-        <div v-for="(x, i) in sugerencias" :key="i" class="card" style="display:flex;align-items:center;gap:10px;margin-top:10px;padding:10px 12px">
-          <i class="fa-regular fa-lightbulb"></i>
-          <div style="flex:1;min-width:0"><b>{{ textoMiembros(x.miembros) }}</b><div class="faint" style="font-size:12px">{{ motivoSugerencia(x) }}</div></div>
-          <button type="button" class="btn sm" @click="abrirGrupo(null, x)">Ligar</button>
-        </div>
-      </template>
-      <div class="acciones"><button type="button" class="btn" @click="s.verLigados = false">Cerrar</button></div>
-    </div>
-  </div>
-  <div v-if="s.grupo" class="modal-bg" @click.self="s.grupo = null">
-    <form class="card modal" @submit.prevent="guardarGrupo">
-      <h3>{{ s.grupo.id ? 'Editar equipos ligados' : 'Ligar equipos' }}</h3>
-      <div style="display:grid;gap:14px">
-        <label class="field">Nombre del grupo<input v-model="s.grupo.nombre" maxlength="60" required></label>
-        <label v-for="c in CANCHAS" :key="c.id" class="field">{{ c.corto }}<select v-model="s.grupo.equipos[c.id]">
-          <option value="">Ninguno</option><option v-for="e in equiposPorCancha[c.id]" :key="e" :value="e">{{ e }}</option></select></label>
-        <p class="faint" style="font-size:12px;margin:0">Elige el equipo de al menos dos canchas. No tienen que llamarse igual.</p>
-      </div>
-      <div class="acciones">
-        <button type="button" class="btn" @click="s.grupo = null">Cancelar</button>
-        <button class="btn primary">Guardar</button>
-      </div>
-    </form>
-  </div>
   <div v-if="s.compartir" class="modal-bg" @click.self="cerrarCompartir">
     <div class="card modal compartir-jornada">
       <h3>Compartir jornada</h3>
       <p v-if="s.compartir.pendientes" class="card aviso-turno" style="margin-top:-6px">Se comparte lo publicado. Tienes {{ s.compartir.pendientes }} cambios sin publicar.</p>
-      <div class="vista-imagen"><template v-if="s.compartir.imagenes.length"><img v-for="x in s.compartir.imagenes" :key="x.nombre" :src="x.url" :alt="'Jornada del ' + x.dia"></template><div v-else class="spinner"></div></div>
+      <div class="vista-imagen"><template v-if="s.compartir.imagenes.length"><img v-for="x in s.compartir.imagenes" :key="x.nombre" :src="x.url" :alt="'Jornada del ' + x.dia"></template><div v-else class="esqueleto" role="status" aria-label="Cargando…"></div></div>
       <p v-if="s.compartir.imagenes.length > 1" class="faint" style="font-size:12px;margin:-6px 0 12px">{{ s.compartir.imagenes.length }} imágenes, una por día: súbelas juntas en la misma publicación.</p>
       <label class="field">Texto de la publicación<textarea readonly rows="7" :value="s.compartir.texto" @focus="$event.target.select()"></textarea></label>
       <p class="faint" style="font-size:12px;margin:8px 0 0">Facebook no deja poner el texto solo: se copia al compartir y lo pegas en la publicación, junto con las imágenes.</p>

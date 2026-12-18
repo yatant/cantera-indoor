@@ -1,0 +1,93 @@
+package com.blacklabs.cantera.admin.domain
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+/** Mismos casos que scripts/campos.test.mjs. */
+class CamposErrorTest {
+    private val todos = listOf(
+        "nombre", "email", "actual", "password", "confirmacion", "pin", "precio", "costo", "stock", "stockMinimo",
+        "codigo", "imagenUrl", "cantidad", "proveedor", "dia", "vence", "monto", "rfc", "diasCredito", "sueldo", "descripcion",
+    )
+
+    private val casos = listOf(
+        "Escribe el nombre." to "nombre",
+        "Escribe tu nombre." to "nombre",
+        "Escribe el nombre del producto." to "nombre",
+        "Escribe el nombre del proveedor." to "nombre",
+        "Escribe el nombre del punto de venta." to "nombre",
+        "Escribe el nombre de la categoría." to "nombre",
+        "El nombre es muy largo (máximo 40 letras)." to "nombre",
+        "Ya hay un punto de venta con ese nombre." to "nombre",
+        "Esa categoría ya está en el catálogo." to "nombre",
+        "Escribe un correo válido." to "email",
+        "Ya hay un usuario con ese correo." to "email",
+        "Ese correo ya tiene una cuenta." to "email",
+        "Escribe tu contraseña actual." to "actual",
+        "La contraseña actual no es correcta." to "actual",
+        "La contraseña debe tener al menos 6 caracteres." to "password",
+        "La contraseña es muy débil." to "password",
+        "Las contraseñas no coinciden." to "confirmacion",
+        "Los PIN no coinciden." to "confirmacion",
+        "El PIN debe tener de 4 a 6 números." to "pin",
+        "Elige un PIN menos obvio (no 1234 ni 0000)." to "pin",
+        "Escribe el PIN." to "pin",
+        "PIN incorrecto. Te quedan 2 intentos." to "pin",
+        "Escribe un precio válido (por ejemplo 25 o 25.50)." to "precio",
+        "El costo no es válido." to "costo",
+        "El stock inicial debe ser un número entero." to "stock",
+        "El stock mínimo debe ser un número entero." to "stockMinimo",
+        "Ya hay otro producto con ese código de barras." to "codigo",
+        "La foto debe ser un enlace que empiece con https://" to "imagenUrl",
+        "Escribe una cantidad entera." to "cantidad",
+        "Escribe cuántas piezas pasan (un número entero)." to "cantidad",
+        "En Barra cancha solo hay 3 piezas." to "cantidad",
+        "En el origen solo hay 1 pieza." to "cantidad",
+        "Elige el proveedor." to "proveedor",
+        "Elige una fecha que no sea futura." to "dia",
+        "La fecha de pago no puede ser antes de la compra." to "vence",
+        "Escribe el monto." to "monto",
+        "El abono es mayor que lo que se debe." to "monto",
+        "El RFC no tiene el formato correcto (12 o 13 caracteres)." to "rfc",
+        "Los días de crédito deben ser un número entero entre 0 y 365." to "diasCredito",
+        "El sueldo no es válido." to "sueldo",
+        "Escribe en qué se gastó." to "descripcion",
+        "Elige quién autoriza." to null,
+        "Demasiados intentos. Espera 30 s." to null,
+        "Agrega al menos un producto." to null,
+        "Revisa el costo de cada producto." to null,
+        "Elige de qué caja (turno abierto) salió el dinero." to null,
+        "Debe quedar al menos un punto de venta activo." to null,
+        "No se puede quitar: hay productos con esa categoría." to null,
+        "Elige de qué punto sale y a cuál entra." to null,
+        "Sin conexión. Intenta de nuevo." to null,
+        "" to null,
+    )
+
+    @Test fun `cada mensaje va a su campo o al pie`() {
+        casos.forEach { (msg, campo) -> assertEquals(msg, campo, CamposError.campo(msg, todos)) }
+    }
+
+    @Test fun `si el formulario no tiene ese campo el error se queda al pie`() {
+        assertNull(CamposError.campo("Escribe el monto.", listOf("nombre")))
+        assertEquals("nombre", CamposError.campo("Escribe el nombre.", listOf("nombre")))
+        assertNull(CamposError.campo(null, todos))
+    }
+
+    @Test fun `errores de la compra van a su campo (mismos casos en campos test mjs)`() {
+        val c = listOf("proveedor", "dia", "productos", "vence", "turno", "pago")
+        listOf(
+            "Agrega al menos un producto." to "productos",
+            "Cada producto necesita una cantidad entera mayor que cero." to "productos",
+            "Revisa el costo de cada producto." to "productos",
+            "Hay un producto repetido; junta las piezas en un solo renglón." to "productos",
+            "La compra no puede ser de \$0." to "productos",
+            "Elige de qué caja (turno abierto) salió el dinero." to "turno",
+            "Elige cómo se pagó." to "pago",
+            "Elige el proveedor." to "proveedor",
+            "La fecha de pago no puede ser antes de la compra." to "vence",
+            "Sin conexión. Intenta de nuevo." to null,
+        ).forEach { (m, campo) -> assertEquals(m, campo, CamposError.campo(m, c)) }
+    }
+}

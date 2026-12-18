@@ -10,6 +10,7 @@ import {
 } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js';
 
 const auth = getAuth(app);
+let observadorToc = null;
 
 // Desarrollo: http://localhost:5050/manual?emulador usa los emuladores locales.
 if (['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).has('emulador')) {
@@ -77,6 +78,18 @@ function pintarManual(rol, usuario) {
         a.textContent = sec.dataset.titulo;
         toc.append(a);
     });
+    // El índice marca la sección que se está leyendo
+    observadorToc?.disconnect();
+    observadorToc = new IntersectionObserver((entradas) => {
+        const visible = entradas.filter(e => e.isIntersecting).sort((x, y) => x.boundingClientRect.top - y.boundingClientRect.top)[0];
+        if (!visible) return;
+        toc.querySelectorAll('a').forEach(a => {
+            const es = a.getAttribute('href') === '#' + visible.target.id;
+            a.classList.toggle('actual', es);
+            if (es) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
+        });
+    }, { rootMargin: '-90px 0px -60% 0px' });
+    document.querySelectorAll('#contenido > section').forEach(sec => { if (!sec.hidden) observadorToc.observe(sec); });
 
     $('barra-usuario').hidden = !usuario;
     $('barra-publico').hidden = !!usuario;

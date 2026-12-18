@@ -1,5 +1,13 @@
 package com.blacklabs.cantera.admin.ui.jornada
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.runtime.remember
+import com.blacklabs.cantera.admin.domain.JornadaGenerator
+import androidx.compose.ui.graphics.compositeOver
 import com.blacklabs.cantera.admin.ui.components.LocalCancha
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
@@ -50,7 +58,7 @@ import com.blacklabs.cantera.admin.data.Horarios
 import com.blacklabs.cantera.admin.data.PartidoSemana
 import com.blacklabs.cantera.admin.data.Renta
 import com.blacklabs.cantera.admin.domain.AgendaRentas
-import com.blacklabs.cantera.admin.domain.EquiposLigados
+import com.blacklabs.cantera.admin.domain.Empalmes
 import com.blacklabs.cantera.admin.data.Torneo
 import com.blacklabs.cantera.admin.ui.components.Enfrentamiento
 import com.blacklabs.cantera.admin.ui.components.FranjaTorneo
@@ -67,40 +75,64 @@ internal fun Tablero(
     cambiados: Set<String>,
     permitidos: Map<String, List<Torneo>>,
     rentas: Map<String, List<Renta>>,
-    empalmes: Map<String, List<EquiposLigados.Empalme>>,
+    empalmes: Map<String, List<Empalmes.Empalme>>,
     filtro: String?,
     diaSeleccionado: String,
     onDiaClick: (String) -> Unit,
     onSlotClick: (String) -> Unit,
+    /** Horarios que llenó el autogenerador y aún no se aplican (van resaltados). */
+    nuevos: Set<String> = emptySet(),
 ) {
     val esquema = LocalCancha.current.esquema
     val colores = MaterialTheme.colorScheme
+    val acento = com.blacklabs.cantera.admin.ui.components.LocalAcento.current
+    val hoy = Horarios.diaDeHoy()
+    // Las 6 columnas llenan el ancho; si no caben a 200 dp, se desplazan de lado (.semana-jornada en la web)
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+    val anchoCol = ((maxWidth - 32.dp - 12.dp * 5) / 6).coerceAtLeast(200.dp)
     Row(
         Modifier.fillMaxSize().horizontalScroll(rememberScrollState()).padding(16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Horarios.dias.forEach { dia ->
             val seleccionado = dia == diaSeleccionado
+            val esHoy = dia == hoy
             val delDia = esquema[dia].orEmpty()
+            val hechos = delDia.count { Horarios.slotKey(dia, it) in partidos }
             Surface(
                 shape = MaterialTheme.shapes.large,
-                color = colores.surfaceContainer,
-                border = if (seleccionado) BorderStroke(2.dp, colores.primary) else null,
-                modifier = Modifier.width(240.dp).fillMaxHeight(),
+                color = if (esHoy) acento.copy(alpha = 0.07f).compositeOver(colores.surfaceContainer) else colores.surfaceContainer,
+                border = if (seleccionado) BorderStroke(2.dp, acento) else if (esHoy) BorderStroke(1.dp, acento.copy(alpha = 0.4f)) else null,
+                modifier = Modifier.width(anchoCol).fillMaxHeight(),
             ) {
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Cabecera del día: nombre, HOY, fecha y avance (.dia-cab en la web)
                     Surface(
                         onClick = { onDiaClick(dia) },
-                        color = if (seleccionado) colores.primary else colores.surfaceContainer,
-                        contentColor = if (seleccionado) colores.onPrimary else colores.onSurface,
-                        shape = MaterialTheme.shapes.small,
+                        color = colores.surface,
+                        shape = MaterialTheme.shapes.medium,
+                        shadowElevation = 2.dp,
                     ) {
-                        Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(dia.uppercase(), style = MaterialTheme.typography.titleMedium.merge(TeamNameStyle))
-                            Text(
-                                "${delDia.count { Horarios.slotKey(dia, it) in partidos }}/${delDia.size}",
-                                style = MaterialTheme.typography.labelMedium,
-                            )
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(dia.uppercase(), style = MaterialTheme.typography.titleMedium.merge(TeamNameStyle), modifier = Modifier.weight(1f))
+                                if (esHoy) {
+                                    Surface(shape = androidx.compose.foundation.shape.CircleShape, color = acento, contentColor = androidx.compose.ui.graphics.Color.White) {
+                                        Text("HOY", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
+                                    }
+                                }
+                            }
+                            Text(Horarios.fechaCorta(dia), style = MaterialTheme.typography.bodySmall, color = colores.onSurfaceVariant)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                androidx.compose.material3.LinearProgressIndicator(
+                                    progress = { if (delDia.isEmpty()) 0f else hechos / delDia.size.toFloat() },
+                                    modifier = Modifier.weight(1f).height(4.dp),
+                                    color = acento,
+                                    trackColor = colores.surfaceContainerHighest,
+                                    drawStopIndicator = {},
+                                )
+                                Text("$hechos/${delDia.size}", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 8.dp))
+                            }
                         }
                     }
                     delDia.forEach { hora ->
@@ -114,6 +146,7 @@ internal fun Tablero(
                             empalmes = empalmes[key].orEmpty(),
                             filtro = filtro,
                             onClick = { onSlotClick(key) },
+                            nuevo = key in nuevos,
                         )
                     }
                     Spacer(Modifier.height(72.dp))
@@ -121,6 +154,7 @@ internal fun Tablero(
             }
         }
     }
+}
 }
 
 @Composable
@@ -134,8 +168,10 @@ internal fun SlotCard(
     modifier: Modifier = Modifier,
     /** Rentas apartadas que caen en este horario. */
     rentas: List<Renta> = emptyList(),
-    /** Equipos de este partido cuyo ligado ya juega a esta hora en otra cancha. */
-    empalmes: List<EquiposLigados.Empalme> = emptyList(),
+    /** Equipos de este partido con jugadores que ya juegan a esta hora en otra cancha. */
+    empalmes: List<Empalmes.Empalme> = emptyList(),
+    /** Lo acaba de poner el autogenerador (vista previa): borde dorado, como .slot2.nuevo en la web. */
+    nuevo: Boolean = false,
 ) {
     val colores = MaterialTheme.colorScheme
     if (partido == null && rentas.isNotEmpty()) {
@@ -206,6 +242,7 @@ internal fun SlotCard(
         colors = CardDefaults.cardColors(containerColor = colores.surfaceContainerLow),
         border = when {
             chocaRenta || seEmpalma -> BorderStroke(2.dp, colores.error)
+            nuevo -> BorderStroke(2.dp, com.blacklabs.cantera.admin.ui.theme.Amber500)
             cambiado -> BorderStroke(1.5.dp, colores.tertiary)
             else -> BorderStroke(1.dp, colores.outlineVariant)
         },
@@ -266,7 +303,21 @@ internal fun SlotCard(
 
 /** Lista de equipos con cuántos partidos tienen esta semana; primero los que aún no juegan. */
 @Composable
-internal fun EquiposPanel(equipos: List<EquipoJornada>, modifier: Modifier = Modifier) {
+internal fun EquiposPanel(
+    equipos: List<EquipoJornada>,
+    modifier: Modifier = Modifier,
+    /** Horarios libres para darle partido a un equipo (primero los de su torneo). */
+    horariosDe: (EquipoJornada) -> List<JornadaGenerator.HorarioParaEquipo> = { emptyList() },
+    /** Nota de un horario para ese equipo: juega en otra cancha, renta… */
+    notaDe: (EquipoJornada, String) -> String? = { _, _ -> null },
+    /** Se eligió un horario para el equipo: abre el editor con el equipo puesto (panel web: asignarEquipo). */
+    onAsignar: ((EquipoJornada, String) -> Unit)? = null,
+) {
+    var elegido by remember { mutableStateOf<EquipoJornada?>(null) }
+    elegido?.let { eq ->
+        ElegirHorarioEquipo(eq, horariosDe(eq), notaDe, modifier, onVolver = { elegido = null }, onElegir = { k -> elegido = null; onAsignar?.invoke(eq, k) })
+        return
+    }
     var filtro by rememberSaveable { mutableStateOf("") }
     val filtrados = equipos
         .filter { it.nombre.contains(filtro, ignoreCase = true) || it.nombreTorneo.contains(filtro, ignoreCase = true) }
@@ -288,16 +339,63 @@ internal fun EquiposPanel(equipos: List<EquipoJornada>, modifier: Modifier = Mod
             singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
         )
+        if (onAsignar != null && equipos.isNotEmpty()) {
+            Text("Toca un equipo para darle partido.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         LazyColumn(Modifier.weight(1f)) {
             items(filtrados, key = { "${it.torneoId}-${it.nombre}" }) { eq ->
                 ListItem(
-                    modifier = Modifier.alpha(if (eq.juegos > 0) 0.5f else 1f).animateItem(),
+                    modifier = Modifier.alpha(if (eq.juegos > 0) 0.5f else 1f).animateItem()
+                        .then(if (onAsignar != null) Modifier.clickable(onClickLabel = "Darle partido") { elegido = eq } else Modifier),
                     leadingContent = { TorneoDot(eq.torneoId, size = 10.dp) },
                     headlineContent = { Text(eq.nombre, style = MaterialTheme.typography.titleSmall.merge(TeamNameStyle)) },
                     supportingContent = { Text(eq.nombreTorneo, color = torneoColor(eq.torneoId)) },
                     trailingContent = {
                         if (eq.juegos > 0) Badge(containerColor = MaterialTheme.colorScheme.primary) { Text("${eq.juegos}") }
                         else Text("LIBRE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** Elegir un horario libre para [equipo] (espejo del panel de horarios en Equipos del panel web). */
+@Composable
+private fun ElegirHorarioEquipo(
+    equipo: EquipoJornada,
+    horarios: List<JornadaGenerator.HorarioParaEquipo>,
+    notaDe: (EquipoJornada, String) -> String?,
+    modifier: Modifier,
+    onVolver: () -> Unit,
+    onElegir: (String) -> Unit,
+) {
+    BackHandler(onBack = onVolver)
+    Column(modifier.padding(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onVolver) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver a la lista") }
+            Column(Modifier.weight(1f)) {
+                Text(equipo.nombre, style = MaterialTheme.typography.titleSmall.merge(TeamNameStyle))
+                Text("Elige un horario libre · ● = de ${equipo.nombreTorneo}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        if (horarios.isEmpty()) {
+            Text("No quedan horarios libres esta semana.", Modifier.padding(vertical = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            items(horarios, key = { it.clave }) { h ->
+                val nota = notaDe(equipo, h.clave) ?: if (!h.permitido) "Fuera de su horario" else null
+                ListItem(
+                    modifier = Modifier.clickable { onElegir(h.clave) }.alpha(if (h.permitido) 1f else 0.75f),
+                    leadingContent = { Text(if (h.permitido) "●" else "", color = MaterialTheme.colorScheme.primary) },
+                    headlineContent = { Text(h.clave.replace('-', ' '), fontWeight = FontWeight.Bold) },
+                    trailingContent = nota?.let { n ->
+                        {
+                            Text(
+                                n, style = MaterialTheme.typography.labelSmall,
+                                color = if (h.permitido || n != "Fuera de su horario") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     },
                 )
             }

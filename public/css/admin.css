@@ -1,3 +1,6 @@
+/* El panel conserva sus medidas de siempre; la web pública usa las de cantera.css. */
+body { --radius: 18px; --radius-sm: 12px; --shadow-lg: 0 12px 40px rgba(0, 0, 0, .18); }
+
 .wrap { max-width: 1180px; margin: 0 auto; padding: 0 16px; }
 main.wrap { padding-bottom: 110px; }
 
@@ -57,6 +60,13 @@ h2.sec { font-size: 13px; font-weight: 800; letter-spacing: .1em; text-transform
 .kpi .vs { font-size: 12px; font-weight: 700; margin-top: 4px; color: var(--text-3); }
 .kpi .vs .up { color: var(--win); }
 .kpi .vs .down { color: var(--live); }
+.fuentes { display: grid; gap: 14px; }
+.fuente-tit { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+.fuente-barras { display: grid; gap: 3px; margin: 6px 0 4px; }
+.fuente-barras .b { height: 8px; border-radius: 4px; min-width: 2px; }
+.fuente-barras .ahora, .punto-fuente.ahora { background: var(--primary); }
+.fuente-barras .antes, .punto-fuente.antes { background: var(--border); }
+.punto-fuente { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: -1px; }
 .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin-top: 16px; }
 .panel { padding: 18px; min-width: 0; }
 .panel.full { grid-column: 1 / -1; }
@@ -143,6 +153,7 @@ h2.sec { font-size: 13px; font-weight: 800; letter-spacing: .1em; text-transform
 
 .toast { position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 70; background: var(--text); color: var(--bg); padding: 12px 18px; border-radius: 14px; font-weight: 600; font-size: 14px; box-shadow: var(--shadow-lg); max-width: calc(100% - 32px); }
 .toast.error { background: var(--live); color: #fff; }
+.sin-conexion { background: var(--gold-soft); color: var(--gold); font-weight: 700; font-size: 13px; padding: 8px 16px; text-align: center; display: flex; gap: 8px; align-items: center; justify-content: center; }
 @media (min-width: 761px) { .toast { bottom: 24px; } }
 .tip { position: fixed; z-index: 80; transform: translate(-50%, calc(-100% - 8px)); background: var(--text); color: var(--bg); font-size: 12px; font-weight: 600; padding: 6px 10px; border-radius: 8px; pointer-events: none; white-space: nowrap; }
 
@@ -169,6 +180,21 @@ h2.sec { font-size: 13px; font-weight: 800; letter-spacing: .1em; text-transform
 .pestanas { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
 .pestanas a { display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 999px; font-weight: 700; font-size: 13px; color: var(--text-2); text-decoration: none; white-space: nowrap; border: 1px solid var(--border); background: var(--surface); }
 .pestanas a.on { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+/* Pestañas en grupos (Tienda): arriba los grupos, abajo las pestañas del grupo abierto, más discretas */
+.subnav .wrap.agrupadas { display: flex; flex-direction: column; gap: 6px; }
+/* Las filas de pestañas no pasan del ancho de la pantalla: se desplazan de lado dentro de su fila (antes empujaban toda la página en teléfono) */
+.subnav .wrap.agrupadas > .pestanas { max-width: 100%; min-width: 0; }
+.pestanas.grupos a { font-size: 14px; padding: 8px 16px; }
+.pestanas.grupos a.solo-icono { padding: 8px 12px; }
+.pestanas.sub a { font-size: 12.5px; padding: 5px 12px; gap: 6px; border-color: transparent; background: transparent; }
+.pestanas.sub a.on { background: var(--primary-soft); border-color: transparent; color: var(--primary); }
+/* En teléfono los cuatro grupos caben en una fila: se reparten el ancho y sin icono (menos el engrane) */
+@media (max-width: 480px) {
+  .pestanas.grupos { gap: 4px; }
+  .pestanas.grupos a { flex: 1 1 auto; justify-content: center; padding: 8px 10px; font-size: 13.5px; }
+  .pestanas.grupos a:not(.solo-icono) i { display: none; }
+  .pestanas.grupos a.solo-icono { flex: 0 0 auto; }
+}
 .bottom-nav a { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 4px; border-radius: 14px; font-size: 11px; font-weight: 700; color: var(--text-3); text-decoration: none; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bottom-nav a i { font-size: 18px; }
 .bottom-nav a.on { color: var(--primary); background: var(--primary-soft); }
@@ -192,6 +218,15 @@ h2.sec { font-size: 13px; font-weight: 800; letter-spacing: .1em; text-transform
 .entrada-top { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 
 /* Jugadores */
+/* Contador de jugadores registrados y espacio del resumen de la web */
+.contador-jugadores { display: flex; align-items: center; gap: 14px; padding: 14px 16px; margin-bottom: 14px; }
+.contador-jugadores > i { font-size: 22px; color: var(--primary); width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--primary-soft); flex: none; }
+.contador-jugadores .grow { display: grid; gap: 4px; min-width: 0; flex: 1; }
+.contador-num { font-family: var(--display); font-size: 34px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+.contador-barra { display: block; height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; max-width: 320px; }
+.contador-barra i { display: block; height: 100%; border-radius: inherit; background: var(--win); transition: width .4s; }
+.contador-jugadores.lleno .contador-barra i { background: var(--live); }
+.contador-jugadores.lleno small { color: var(--live); font-weight: 700; }
 .lideres { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
 .lider { display: grid; gap: 6px; padding: 14px; text-align: left; color: var(--text); min-width: 0; }
 .lider-valor { font-family: var(--display); font-weight: 900; font-size: 34px; line-height: 1; }
@@ -300,6 +335,9 @@ h2.sec { font-size: 13px; font-weight: 800; letter-spacing: .1em; text-transform
 .lados { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
 .jugador-partido { display: grid; grid-template-columns: 40px minmax(0, 1fr) 58px 58px; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--border); }
 .jugador-partido.ausente .nombre-j b { color: var(--text-3); }
+/* Suspendido por roja en el partido anterior de su equipo */
+.jugador-partido.suspendido .asistencia { border-color: var(--red-card); color: var(--red-card); }
+.txt-suspendido { color: var(--red-card); font-size: 11px; font-weight: 600; }
 .asistencia { width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--border); color: var(--text-3); background: var(--surface); }
 .asistencia.on { background: var(--win); border-color: var(--win); color: #fff; }
 .nombre-j { text-align: left; display: grid; gap: 2px; min-width: 0; color: var(--text); padding: 4px 0; }
@@ -399,6 +437,1020 @@ h2.sec { font-size: 13px; font-weight: 800; letter-spacing: .1em; text-transform
 .celda-padel.libre:hover { border-color: var(--primary); color: var(--primary); }
 .celda-padel.ocupada { background: var(--primary-soft); color: var(--text); border: 1px solid transparent; }
 .celda-padel.ocupada b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.celda-padel .debe { color: var(--red-card); font-weight: 600; }
 .horario-padel { display: grid; gap: 8px; margin-top: 14px; }
 .dia-padel { display: grid; grid-template-columns: 120px 1fr auto 1fr; gap: 8px; align-items: center; }
 .dia-padel .input { height: 38px; }
+.lista-cats { max-height: 50vh; overflow: auto; }
+
+/* Cuenta → Patrocinadores */
+.patro-fila { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); }
+.patro-fila:first-child { border-top: 0; }
+.patro-fila.apagado .patro-logo, .patro-fila.apagado b { opacity: .5; }
+.patro-logo { flex: none; display: flex; align-items: center; justify-content: center; overflow: hidden; box-sizing: border-box; width: 96px; height: 54px; padding: 6px; border-radius: 10px; background: #fff; border: 1px solid var(--border); }
+.patro-logo img { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
+.patro-logo.grande { width: 100%; height: 110px; margin: 4px 0 12px; }
+.patro-acciones { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px; }
+@media (max-width: 560px) { .patro-fila { flex-wrap: wrap; } .patro-acciones { width: 100%; } }
+
+/* Cobros → Ocupación */
+.barra-pct { height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; margin-top: 6px; }
+.barra-pct span { display: block; height: 100%; background: var(--primary); border-radius: 999px; }
+.calor td.c { text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; border-radius: 6px; }
+
+/* ---------- Fluidez: transiciones, foco, esqueletos, diálogos ---------- */
+/* La animación se apaga sola con prefers-reduced-motion (regla global en cantera.css). */
+
+/* Transiciones suaves en todo lo que se toca */
+.btn, .icon-btn, .tabs a, .tabs button, .seg button, .chips button, .pestanas a, .bottom-nav a, .bottom-nav button,
+.slots button, .dias-semana button, .roles button, .mas-secciones > button, .item-torneo, .field input, .input {
+  transition: background-color .15s ease, color .15s ease, border-color .15s ease, box-shadow .15s ease, transform .1s ease, filter .15s ease;
+}
+.btn:active:not(:disabled), .icon-btn:active, .chips button:active, .seg button:active, .slots button:active { transform: scale(.97); }
+
+/* Foco visible al navegar con teclado (con el mouse no sale) */
+:where(a, button, summary, [tabindex]):focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+:where(a, button, summary, [tabindex]):focus:not(:focus-visible) { outline: none; }
+
+/* Esqueleto de carga: tarjetas grises que laten con la forma de una lista.
+   Espejo de la app: Esqueleto/LoadingBox en ui/components/Common.kt. */
+.esqueleto {
+  --fila: 74px;
+  height: calc(5 * var(--fila) - 10px); max-width: 720px; margin: 16px auto;
+  background-image:
+    linear-gradient(to bottom, var(--border) 0 40px, transparent 40px),
+    linear-gradient(to bottom, var(--border) 0 12px, transparent 12px),
+    linear-gradient(to bottom, var(--border) 0 10px, transparent 10px),
+    linear-gradient(to bottom, var(--surface-2) 0 64px, transparent 64px);
+  background-size: 40px var(--fila), 45% var(--fila), 28% var(--fila), 100% var(--fila);
+  background-position: 12px 12px, 64px 18px, 64px 38px, 0 0;
+  background-repeat: repeat-y;
+  border-radius: 16px;
+  animation: latido 1.6s ease-in-out infinite;
+}
+.card > .esqueleto, .tabla-wrap > .esqueleto { width: calc(100% - 32px); margin: 16px auto; }
+.vista-imagen .esqueleto { height: 240px; background-size: 100% 100%; background-image: linear-gradient(var(--surface-2) 0 0); }
+@keyframes latido { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+
+/* Diálogos y avisos entran en vez de aparecer de golpe */
+.modal-bg { animation: fundido .15s ease-out; }
+.modal-bg > .modal, dialog.dialogo[open] { animation: subir .18s cubic-bezier(.2, .8, .2, 1); }
+.toast { animation: subir-toast .2s cubic-bezier(.2, .8, .2, 1); }
+.menu-secciones { animation: fundido .12s ease-out; }
+@keyframes fundido { from { opacity: 0; } }
+@keyframes subir { from { opacity: 0; transform: translateY(12px) scale(.98); } }
+@keyframes subir-toast { from { opacity: 0; transform: translate(-50%, 12px); } }
+
+/* Diálogo de confirmación (comun/dialogo.js), en lugar del confirm() del navegador */
+dialog.dialogo { border: 1px solid var(--border); color: var(--text); width: min(440px, calc(100% - 32px)); }
+dialog.dialogo::backdrop { background: rgba(0, 0, 0, .45); animation: fundido .15s ease-out; }
+dialog.dialogo h3 { font-size: 22px; margin-bottom: 8px; }
+.dialogo-texto { margin: 0; color: var(--text-2); white-space: pre-line; line-height: 1.45; }
+.btn.peligro { background: var(--primary); color: var(--on-primary); border-color: transparent; }
+.btn.peligro:hover { filter: brightness(1.06); }
+
+/* Cambio de sección: fundido corto. La barra de arriba y la de abajo se quedan quietas.
+   Navegación sin recargar: marco.js usa document.startViewTransition; recarga normal: @view-transition. */
+@view-transition { navigation: auto; }
+.topbar { view-transition-name: barra-superior; }
+.bottom-nav { view-transition-name: barra-inferior; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .18s; }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}
+
+/* Barrita de carga al cambiar de página (marco.js → ses.destino). Solo aparece si tarda más de 150 ms. */
+.cargando-pagina {
+  position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 1000; pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--primary), transparent) 0 0 / 40% 100% no-repeat;
+  opacity: 0; animation: aparecer .2s .15s forwards, recorrer 1s .15s linear infinite;
+}
+@keyframes aparecer { to { opacity: 1; } }
+@keyframes recorrer { from { background-position: -40% 0; } to { background-position: 140% 0; } }
+@media (prefers-reduced-motion: reduce) { .cargando-pagina { animation: aparecer .2s .15s forwards; background: var(--primary); } }
+
+/* ======================================================================================
+   Mejoras visuales del panel, espejo de la app (ui/components/Identidad.kt, Common.kt, Diseno.kt)
+   ====================================================================================== */
+
+/* Escudo de color por equipo (Escudo en Identidad.kt). El color sale del nombre: comun/visual.js · colorEquipo */
+.escudo {
+  --eq: #737373;
+  width: 34px; height: 38px; flex: none; display: inline-grid; place-items: center;
+  font-family: var(--display); font-weight: 900; font-style: italic; font-size: 13px; line-height: 1; color: #fff;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--eq) 82%, #fff) 0%, var(--eq) 45%, color-mix(in srgb, var(--eq) 70%, #000) 100%);
+  clip-path: polygon(50% 0, 100% 12%, 100% 58%, 50% 100%, 0 58%, 0 12%);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .35); padding-bottom: 3px;
+}
+.escudo.chico { width: 22px; height: 25px; font-size: 9px; padding-bottom: 2px; }
+.escudo.grande { width: 46px; height: 52px; font-size: 18px; }
+
+/* Avatar con iniciales en el color de su nombre (Avatar en Identidad.kt) */
+.avatar-ini {
+  --c: #737373;
+  width: 40px; height: 40px; flex: none; border-radius: 50%; display: inline-grid; place-items: center;
+  background: color-mix(in srgb, var(--c) 16%, transparent); color: var(--c); font-weight: 800; font-size: 15px;
+}
+.avatar-ini.chico { width: 32px; height: 32px; font-size: 12px; }
+.avatar-ini.grande { width: 64px; height: 64px; font-size: 24px; }
+.con-avatar { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+
+/* Rol con su color (ChipRol en Identidad.kt) */
+.chip-rol {
+  --c: #737373;
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
+  background: color-mix(in srgb, var(--c) 14%, transparent); color: var(--c);
+  font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap;
+}
+.chip-rol::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.saludo { color: var(--primary); font-weight: 700; font-size: 13px; }
+
+/* Menú de cuenta de la barra (AccountMenu en Common.kt) */
+.menu-cuenta { position: relative; flex: none; }
+.btn-cuenta { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; }
+.btn-cuenta:hover { background: var(--surface-2); }
+.menu-cuenta-caja { position: absolute; right: 0; top: calc(100% + 6px); z-index: 50; width: 280px; padding: 6px; display: grid; gap: 2px; box-shadow: var(--shadow-lg); animation: fundido .12s ease-out; }
+.menu-cuenta-yo { display: flex; gap: 12px; align-items: center; padding: 10px; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
+.menu-cuenta-caja > button { display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-radius: 10px; font-weight: 600; font-size: 14px; color: var(--text); text-align: left; }
+.menu-cuenta-caja > button i { width: 18px; text-align: center; color: var(--text-2); }
+.menu-cuenta-caja > button:hover { background: var(--surface-2); }
+
+/* Lo elegido va en color sólido inverso, como en la app (regla de Diseno.kt); el rojo queda para acciones */
+.pestanas a.on, .chips button.on { background: var(--text); border-color: var(--text); color: var(--bg); }
+.seg button.on { background: var(--text); color: var(--bg); box-shadow: none; }
+.pestanas.sub a.on { background: var(--surface-2); color: var(--text); }
+
+/* Estado vacío: icono en un círculo de color suave (EmptyState en Common.kt) */
+.empty i { width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; margin: 0 auto 14px; font-size: 34px; opacity: 1;
+  background: color-mix(in srgb, var(--primary-soft) 80%, transparent); color: var(--primary); }
+.empty h3 { text-transform: uppercase; letter-spacing: .06em; font-size: 14px; }
+
+/* Esqueleto: además del latido, un brillo que barre (Esqueleto en Common.kt) */
+.esqueleto { position: relative; overflow: hidden; animation-name: latido-suave; }
+.esqueleto::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--surface) 55%, transparent), transparent) -40% 0 / 40% 100% no-repeat; animation: barrido 1.3s linear infinite; }
+@keyframes barrido { to { background-position: 140% 0; } }
+@keyframes latido-suave { 0%, 100% { opacity: 1; } 50% { opacity: .7; } }
+
+/* Diálogo: icono en círculo y botón destructivo en rojo sólido de error (ConfirmDialog) */
+.dialogo-icono { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; margin: 0 auto 12px; font-size: 22px;
+  background: color-mix(in srgb, var(--primary) 14%, transparent); color: var(--primary); }
+.dialogo-icono.peligro { background: color-mix(in srgb, var(--live) 14%, transparent); color: var(--live); }
+dialog.dialogo:has(.dialogo-icono) h3 { text-align: center; }
+dialog.dialogo:has(.dialogo-icono) .dialogo-texto { text-align: center; }
+.btn.peligro { background: var(--live); }
+
+/* Títulos de sección con el número en pastilla (Encabezado en PartidosScreen.kt) */
+.cuenta-n { display: inline-grid; place-items: center; min-width: 22px; height: 20px; padding: 0 7px; border-radius: 999px; background: var(--surface-2); color: var(--text); font-size: 11px; letter-spacing: 0; }
+
+/* Tarjeta de partido igual a la de la app (PartidoCard): bloque de hora, escudos, acción y el siguiente destacado */
+.partido-card { grid-template-columns: 80px minmax(0, 1fr); gap: 0; padding: 0; overflow: hidden; align-items: stretch; }
+.hora-bloque { display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--surface-2); padding: 16px 0; }
+.hora-bloque b { font-family: var(--display); font-weight: 800; font-size: 22px; font-variant-numeric: tabular-nums; }
+.hora-bloque small { font-size: 10px; font-weight: 800; letter-spacing: .1em; color: var(--text-3); }
+.partido-info { display: grid; gap: 8px; padding: 14px 16px; min-width: 0; }
+.partido-torneo { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; min-width: 0; }
+.partido-torneo .truncate { flex: 1; }
+.enfrentamiento { display: grid; gap: 4px; min-width: 0; }
+.enfrentamiento > span { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.enfrentamiento b { font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: 16px; }
+.falta-rival { color: var(--gold); }
+.partido-accion { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--primary); }
+.partido-card.sin-rival { border-color: var(--gold); }
+.partido-card.sin-rival .partido-accion { color: var(--gold); }
+.partido-card.destacado { border: 2px solid var(--primary); background: var(--primary-soft); }
+.partido-card.destacado .hora-bloque { background: var(--primary); color: var(--on-primary); }
+.partido-card.destacado .hora-bloque small { color: color-mix(in srgb, var(--on-primary) 70%, transparent); }
+.pill-siguiente { background: var(--primary); color: var(--on-primary); font-size: 10px; font-weight: 800; letter-spacing: .08em; padding: 3px 9px; border-radius: 999px; flex: none; }
+.cuenta-top .escudo { margin-right: 2px; }
+
+/* Entrada escalonada de tarjetas (en la app, animateItem) */
+.entrada { animation: subir .3s calc(min(var(--n, 0), 10) * 35ms) both cubic-bezier(.2, .8, .2, 1); }
+@media (prefers-reduced-motion: reduce) { .entrada, .esqueleto::after { animation: none; } }
+
+/* ======================================================================================
+   Cien mejoras visuales del panel (numeradas del 1 al 100). Espejo en la app donde aplica:
+   acento por sección (Visual.colorSeccion ↔ comun/visual.js · colorSeccion), ilustraciones
+   (Ilustraciones.kt ↔ comun/ilustraciones.js) y controles de Diseno.kt / Common.kt / Identidad.kt.
+   Todo lo que se mueve se apaga con «reducir movimiento» (regla global de cantera.css y el final de este bloque).
+   ====================================================================================== */
+
+:root {
+  --acento: #737373;                                                   /* lo pone marco.js según la sección */
+  --acento-suave: color-mix(in srgb, var(--acento) 14%, transparent);
+  --acento-borde: color-mix(in srgb, var(--acento) 38%, transparent);
+  --curva: cubic-bezier(.2, .8, .2, 1);
+  --curva-rebote: cubic-bezier(.34, 1.56, .64, 1);
+  --sombra-color: 0 6px 18px -6px color-mix(in srgb, var(--primary) 55%, transparent);
+  --sombra-flota: 0 2px 4px rgba(0, 0, 0, .04), 0 12px 28px -8px rgba(0, 0, 0, .16);
+}
+
+/* ---------- Color y ambiente (1–10) ---------- */
+/* 1. Fondo con dos halos muy suaves: el acento de la sección arriba a la izquierda y el rojo de marca a la derecha */
+body { background:
+  radial-gradient(900px 420px at -10% -10%, color-mix(in srgb, var(--acento) 9%, transparent), transparent 70%),
+  radial-gradient(700px 380px at 110% 0%, color-mix(in srgb, var(--primary) 6%, transparent), transparent 70%),
+  var(--bg); background-attachment: fixed; }
+/* 2. Texto seleccionado en el acento de la sección */
+::selection { background: color-mix(in srgb, var(--acento) 28%, transparent); }
+/* 3. Barras de desplazamiento delgadas y teñidas */
+* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--acento) 40%, var(--border)) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--acento) 35%, var(--border)); border-radius: 999px; border: 3px solid transparent; background-clip: padding-box; }
+/* 4. Desplazamiento suave al saltar a un ancla */
+html { scroll-behavior: smooth; }
+/* 5. Casillas, radios y rangos en el acento */
+input[type="checkbox"], input[type="radio"], input[type="range"], progress { accent-color: var(--acento); }
+/* 6. «Panel» de la marca con degradado rojo → acento */
+.brand-name span { background: linear-gradient(90deg, var(--primary), color-mix(in srgb, var(--primary) 50%, var(--acento))); -webkit-background-clip: text; background-clip: text; color: transparent; padding-right: .08em; }
+/* 7. El logo da un saltito al pasar el mouse */
+@media (hover: hover) { .brand:hover img { animation: saltito .5s var(--curva-rebote); } }
+@keyframes saltito { 40% { transform: translateY(-3px) rotate(-6deg); } 70% { transform: translateY(0) rotate(3deg); } }
+/* 8. Línea de color bajo la barra superior con el acento de la sección */
+.topbar { border-bottom-color: transparent; box-shadow: 0 1px 0 var(--border); }
+.topbar::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: linear-gradient(90deg, transparent, var(--acento) 30%, var(--primary) 70%, transparent); opacity: .55; }
+/* 9. La barra superior gana sombra al desplazarse (animación ligada al scroll donde el navegador la soporta) */
+@supports (animation-timeline: scroll()) {
+  .topbar { animation: barra-sombra linear both; animation-timeline: scroll(); animation-range: 0 120px; }
+  @keyframes barra-sombra { to { box-shadow: 0 1px 0 var(--border), 0 10px 30px -12px rgba(0, 0, 0, .25); } }
+}
+/* 10. El tema claro/oscuro cambia con un fundido de colores en vez de un golpe */
+body, .card, .topbar, .bottom-nav, .btn, .input, .field input, .field select { transition-property: background-color, color, border-color, box-shadow, transform, filter; transition-duration: .25s; }
+
+/* ---------- Botones (11–24) ---------- */
+.btn, .icon-btn, .tabs a, .pestanas a, .chips button, .seg button, .slots button, .bottom-nav a, .bottom-nav button, .producto { position: relative; overflow: hidden; isolation: isolate; }
+/* 11. Botón principal con degradado y sombra de su color (en la app: BotonPrincipal y BotonFlotante) */
+.btn.primary { background: linear-gradient(135deg, color-mix(in srgb, var(--primary) 88%, #fff) 0%, var(--primary) 45%, color-mix(in srgb, var(--primary) 80%, #000) 100%); box-shadow: var(--sombra-color); }
+/* 12. Brillo que cruza el botón principal al pasar el mouse */
+.btn.primary::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, .35) 50%, transparent 70%) -150% 0 / 60% 100% no-repeat; transition: background-position .6s var(--curva); }
+@media (hover: hover) { .btn.primary:hover::before { background-position: 250% 0; } }
+/* 13. Los botones se levantan un poco al pasar el mouse */
+@media (hover: hover) {
+  .btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: var(--sombra-flota); }
+  .btn.primary:hover:not(:disabled) { box-shadow: 0 10px 24px -8px color-mix(in srgb, var(--primary) 65%, transparent); }
+}
+/* 14. Al presionar se hunden con rebote (en la app: Modifier.rebote) */
+.btn:active:not(:disabled), .icon-btn:active, .pestanas a:active, .tabs a:active, .producto:active { transform: scale(.96); transition-duration: .08s; }
+/* 15. Onda al tocar (marco.js agrega <span class="onda">; en la app, el ripple de Material) */
+.onda { position: absolute; border-radius: 50%; pointer-events: none; z-index: -1; background: currentColor; opacity: .18; transform: scale(0); animation: onda .55s ease-out forwards; }
+@keyframes onda { to { transform: scale(1); opacity: 0; } }
+/* 16. Las flechas e iconos de los botones se asoman al pasar el mouse */
+@media (hover: hover) {
+  .btn:hover:not(:disabled) > .fa-arrow-right, .btn:hover:not(:disabled) > .fa-chevron-right { transform: translateX(3px); }
+  .btn:hover:not(:disabled) > .fa-plus { transform: rotate(90deg); }
+  .btn:hover:not(:disabled) > .fa-arrow-left { transform: translateX(-3px); }
+  .btn:hover:not(:disabled) > .fa-rotate, .btn:hover:not(:disabled) > .fa-arrows-rotate { transform: rotate(180deg); }
+}
+.btn > i { transition: transform .25s var(--curva-rebote); }
+/* 17. Botón de peligro: fondo rojo suave al pasar el mouse */
+.btn.danger { border-color: color-mix(in srgb, var(--live) 30%, var(--border)); }
+@media (hover: hover) { .btn.danger:hover:not(:disabled) { background: var(--live-soft); border-color: var(--live); } }
+/* 18. Botones chicos en píldora */
+.btn.sm { border-radius: 999px; padding: 0 12px; }
+/* 19. Deshabilitado: gris y sin sombra, para que no parezca tocable */
+.btn:disabled { filter: grayscale(.7); box-shadow: none; transform: none; }
+/* 20. Botones de icono: círculo de acento al pasar el mouse */
+.icon-btn { border-radius: 50%; }
+@media (hover: hover) { .icon-btn:hover:not(:disabled) { background: var(--acento-suave); color: var(--acento); } }
+/* 21. Anillo de foco con brillo del acento */
+:where(a, button, summary, [tabindex]):focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; box-shadow: 0 0 0 6px var(--acento-suave); }
+/* 22. Enlaces con subrayado que crece desde la izquierda */
+.link { text-decoration: none; background: linear-gradient(currentColor, currentColor) 0 100% / 0 2px no-repeat; transition: background-size .25s var(--curva); }
+@media (hover: hover) { .link:hover { background-size: 100% 2px; } }
+/* 23. Botón secundario con borde que toma el acento al pasar el mouse */
+@media (hover: hover) { .btn:not(.primary):not(.danger):not(.peligro):hover:not(:disabled) { border-color: var(--acento-borde); } }
+/* 24. Botón de cobrar late suave para que se note (Caja) */
+.cobrar:not(:disabled) { animation: latido-boton 2.4s ease-in-out infinite; }
+@keyframes latido-boton { 0%, 100% { box-shadow: var(--sombra-color); } 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--primary) 18%, transparent), var(--sombra-color); } }
+
+/* ---------- Pestañas y navegación (25–40) ---------- */
+/* 25. Iconos de las secciones de arriba en su propio color */
+.tabs.secciones a i, .menu-secciones a i, .hoja-mas a i { color: var(--ac, var(--text-3)); transition: transform .3s var(--curva-rebote); }
+/* 26. Sección abierta: fondo del color de la sección y punto debajo (en la app: indicador del acento) */
+.tabs.secciones a.on { background: color-mix(in srgb, var(--ac) 14%, var(--surface)); color: var(--text); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ac) 30%, transparent); }
+.tabs.secciones a.on::after { content: ""; position: absolute; left: 50%; bottom: 2px; width: 14px; height: 3px; margin-left: -7px; border-radius: 3px; background: var(--ac); animation: crecer .3s var(--curva-rebote); }
+@keyframes crecer { from { transform: scaleX(0); } }
+/* 27. Al pasar el mouse por una sección, su icono brinca */
+@media (hover: hover) { .tabs.secciones a:hover i, .menu-secciones a:hover i, .hoja-mas a:hover i { transform: translateY(-2px) scale(1.12); } }
+/* 28. Al pasar el mouse por una sección no abierta, un tono suave de su color */
+@media (hover: hover) { .tabs.secciones a:not(.on):hover { background: color-mix(in srgb, var(--ac) 8%, transparent); } }
+/* 29. El icono de la sección abierta da un brinco al entrar */
+.tabs.secciones a.on i, .bottom-nav a.on i { animation: brinco .45s var(--curva-rebote); }
+@keyframes brinco { 0% { transform: scale(.6); } 60% { transform: scale(1.18); } 100% { transform: scale(1); } }
+/* 30. Barra inferior (teléfono): la sección abierta en su color, con el icono arriba (en la app, igual) */
+.bottom-nav a.on { color: var(--ac); background: color-mix(in srgb, var(--ac) 14%, transparent); }
+.bottom-nav a.on i { transform: translateY(-1px); }
+.bottom-nav a:not(.on) i { color: color-mix(in srgb, var(--ac) 55%, var(--text-3)); }
+/* 31. Barra inferior de vidrio esmerilado */
+@media (max-width: 760px) { .bottom-nav { background: color-mix(in srgb, var(--surface) 82%, transparent); backdrop-filter: blur(16px) saturate(1.4); -webkit-backdrop-filter: blur(16px) saturate(1.4); } }
+/* 32. Pestañas de la sección: la elegida con sombra que flota (en la app: PestanasPildora con sombra) */
+.pestanas:not(.sub) a.on { box-shadow: 0 6px 14px -6px rgba(0, 0, 0, .45); }
+/* 33. Las pestañas no elegidas llevan el icono en el acento (en la app, igual) */
+.pestanas a:not(.on) i { color: var(--acento); }
+/* 34. Al pasar el mouse, las pestañas se levantan */
+@media (hover: hover) { .pestanas a:not(.on):hover { transform: translateY(-1px); border-color: var(--acento-borde); color: var(--text); } }
+/* 35. Pestañas de segunda fila con subrayado del acento */
+.pestanas.sub a.on { box-shadow: inset 0 -2px 0 var(--acento); border-radius: 10px 10px 4px 4px; }
+/* 36. Las pestañas que no caben se desvanecen en la orilla (en la app: orillas difuminadas) */
+.pestanas { mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); padding: 2px 28px 6px 2px; }
+/* 37. Control segmentado: la opción elegida entra con un pequeño rebote (en la app: indicador con sombra) */
+.seg button.on { animation: aparecer-sel .3s var(--curva-rebote); box-shadow: 0 4px 10px -4px rgba(0, 0, 0, .4); }
+@keyframes aparecer-sel { from { transform: scale(.85); } }
+/* 38. Chips: el elegido entra con rebote y lleva una palomita (en la app: ChipFiltro con escala) */
+.chips button.on { animation: aparecer-sel .3s var(--curva-rebote); }
+.chips button.on::before { content: "✓"; margin-right: 6px; font-weight: 900; }
+@media (hover: hover) { .chips button:not(.on):hover { border-color: var(--acento-borde); color: var(--text); background: var(--acento-suave); } }
+/* 39. Menús «Más» y de cuenta: entran desde arriba a la derecha y sus opciones en cascada */
+.menu-secciones, .menu-cuenta-caja { transform-origin: top right; animation: menu-entra .22s var(--curva); }
+@keyframes menu-entra { from { opacity: 0; transform: scale(.92) translateY(-6px); } }
+.menu-secciones a, .menu-cuenta-caja > button { animation: subir .3s backwards var(--curva); }
+.menu-secciones a:nth-child(2), .menu-cuenta-caja > button:nth-of-type(2) { animation-delay: 30ms; }
+.menu-secciones a:nth-child(3) { animation-delay: 60ms; } .menu-secciones a:nth-child(4) { animation-delay: 90ms; } .menu-secciones a:nth-child(n+5) { animation-delay: 120ms; }
+/* 40. La hoja «Más» del teléfono sube desde abajo como en la app */
+.modal-bg > .hoja-mas { animation: hoja-sube .32s var(--curva); }
+@keyframes hoja-sube { from { transform: translateY(40px); opacity: 0; } }
+.hoja-mas a.on { background: color-mix(in srgb, var(--ac) 14%, transparent); color: var(--ac); }
+.hoja-mas a.on i { color: var(--ac); }
+
+/* ---------- Encabezados y tarjetas (41–56) ---------- */
+/* 41. Título de la página con una barra de color bajo él (en la app: BarraSuperior con subrayado del acento) */
+.page-head h1 { position: relative; padding-bottom: 10px; }
+.page-head h1::after { content: ""; position: absolute; left: 0; bottom: 0; width: 56px; height: 4px; border-radius: 4px; background: linear-gradient(90deg, var(--acento), var(--primary)); animation: crecer .5s var(--curva) both; transform-origin: left; }
+/* 42. El título entra deslizándose */
+.page-head { animation: subir .35s var(--curva) backwards; }
+/* 43. Títulos de sección con una barrita del acento antes */
+h2.sec::before { content: ""; width: 4px; height: 14px; border-radius: 3px; background: var(--acento); flex: none; }
+/* 44. Las tarjetas que se pueden tocar se levantan al pasar el mouse */
+@media (hover: hover) {
+  .item-torneo, .producto, .lider, .partido-card, .resultado, .roles button, .celda-padel.ocupada {
+    transition: transform .2s var(--curva), box-shadow .2s var(--curva), border-color .2s, background-color .2s; }
+  .item-torneo:hover, .producto:hover, .lider:hover, .partido-card:hover, .resultado:hover { transform: translateY(-2px); box-shadow: var(--sombra-flota); border-color: var(--acento-borde); }
+}
+/* 45. Las tarjetas aparecen en cascada al abrir una pantalla (en la app: animateItem) */
+.kpis > *, .productos-grid > *, .cuentas > *, .lideres > *, .tablero > *, .grid2 > *, .lista-torneos > *, .denominaciones > * { animation: subir .4s backwards var(--curva); }
+:is(.kpis, .productos-grid, .cuentas, .lideres, .tablero, .grid2, .lista-torneos, .denominaciones) > :nth-child(2) { animation-delay: 40ms; }
+:is(.kpis, .productos-grid, .cuentas, .lideres, .tablero, .grid2, .lista-torneos, .denominaciones) > :nth-child(3) { animation-delay: 80ms; }
+:is(.kpis, .productos-grid, .cuentas, .lideres, .tablero, .grid2, .lista-torneos, .denominaciones) > :nth-child(4) { animation-delay: 120ms; }
+:is(.kpis, .productos-grid, .cuentas, .lideres, .tablero, .grid2, .lista-torneos, .denominaciones) > :nth-child(5) { animation-delay: 160ms; }
+:is(.kpis, .productos-grid, .cuentas, .lideres, .tablero, .grid2, .lista-torneos, .denominaciones) > :nth-child(n+6) { animation-delay: 200ms; }
+/* 46. Indicadores (KPI) con franja superior de color, cada uno distinto */
+.kpi { position: relative; overflow: hidden; }
+.kpi::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: linear-gradient(90deg, var(--k, var(--acento)), color-mix(in srgb, var(--k, var(--acento)) 30%, transparent)); }
+.kpis > :nth-child(4n+1) { --k: var(--acento); } .kpis > :nth-child(4n+2) { --k: var(--local); } .kpis > :nth-child(4n+3) { --k: var(--win); } .kpis > :nth-child(4n+4) { --k: var(--gold); }
+/* 47. Halo del color del indicador en la esquina */
+.kpi::after { content: ""; position: absolute; right: -30px; top: -30px; width: 90px; height: 90px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--k, var(--acento)) 18%, transparent), transparent 70%); pointer-events: none; }
+/* 48. El valor del indicador entra subiendo */
+.kpi .valor { animation: subir .5s .1s backwards var(--curva); }
+/* 49. Paneles con borde superior suave del acento al pasar el mouse */
+@media (hover: hover) { .panel { transition: box-shadow .25s, border-color .25s; } .panel:hover { border-color: var(--acento-borde); } }
+/* 50. Torneo elegido: barra del acento a la izquierda */
+.item-torneo { position: relative; overflow: hidden; }
+.item-torneo.on { border-color: var(--acento); box-shadow: 0 0 0 3px var(--acento-suave); }
+.item-torneo.on::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--acento); }
+/* 51. Partido siguiente: brillo que late alrededor (en la app: PartidoCard con borde que late) */
+.partido-card.destacado { animation: brillo-destacado 2.6s ease-in-out infinite; }
+@keyframes brillo-destacado { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 0%, transparent); } 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--primary) 16%, transparent); } }
+/* 52. Bloque de la hora con degradado */
+.hora-bloque { background: linear-gradient(180deg, var(--surface-2), color-mix(in srgb, var(--acento) 8%, var(--surface-2))); }
+.partido-card.destacado .hora-bloque { background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 85%, #fff), var(--primary)); }
+/* 53. Escudos con brillo de esmalte (en la app: Escudo con reflejo) */
+.escudo { position: relative; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .18)); }
+.escudo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(160deg, rgba(255, 255, 255, .45) 0%, rgba(255, 255, 255, 0) 42%); pointer-events: none; }
+/* 54. Avatares con aro de su color (en la app: Avatar con aro) */
+.avatar-ini { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--c) 40%, transparent); }
+.btn-cuenta[aria-expanded="true"] .avatar-ini { box-shadow: 0 0 0 3px var(--acento-suave), inset 0 0 0 1.5px var(--c); }
+/* 55. Estados de torneo y de pago con punto; «activo» late (en la app: StatusChip con punto) */
+.estado-t, .estado-pago { display: inline-flex; align-items: center; gap: 6px; }
+.estado-t::before, .estado-pago::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
+.estado-t.activo::before { animation: punto-vivo 1.8s ease-in-out infinite; }
+@keyframes punto-vivo { 50% { box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 25%, transparent); } }
+/* 56. Chips de equipo de la jornada con borde de su estado */
+.chip-equipo.cero { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--live) 35%, transparent); }
+.chip-equipo.dos { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 35%, transparent); }
+
+/* ---------- Tablas y gráficas (57–66) ---------- */
+/* 57. Encabezado de tabla fijo con vidrio y en el acento */
+.tabla thead th { position: sticky; top: 0; z-index: 1; background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(6px); color: color-mix(in srgb, var(--acento) 55%, var(--text-3)); }
+/* 58. Renglones alternos muy suaves */
+.tabla tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--surface-2) 45%, transparent); }
+/* 59. Renglón que se puede tocar: barra del acento a la izquierda al pasar el mouse */
+.tabla tr.click td:first-child { box-shadow: inset 0 0 0 transparent; transition: box-shadow .2s, background-color .2s; }
+@media (hover: hover) { .tabla tr.click:hover td { background: var(--acento-suave); } .tabla tr.click:hover td:first-child { box-shadow: inset 3px 0 0 var(--acento); } }
+/* 60. Barras de las gráficas con degradado del acento y que crecen desde abajo */
+.col .bar { background: linear-gradient(180deg, color-mix(in srgb, var(--acento) 80%, #fff), var(--acento)); transform-origin: bottom; animation: crecer-barra .6s both var(--curva); border-radius: 6px 6px 2px 2px; }
+@keyframes crecer-barra { from { transform: scaleY(0); } }
+.col:nth-child(3n+2) .bar { animation-delay: 40ms; } .col:nth-child(3n) .bar { animation-delay: 80ms; }
+/* 61. Al pasar el mouse por una barra se ilumina en vez de apagarse */
+@media (hover: hover) { .col:hover .bar { opacity: 1; filter: brightness(1.12) saturate(1.2); } }
+/* 62. Barras horizontales con degradado que se llenan al abrir */
+.hbar .fill, .barra-pct span { background: linear-gradient(90deg, color-mix(in srgb, var(--acento) 70%, #fff), var(--acento)); transform-origin: left; animation: crecer .7s both var(--curva); }
+/* 63. Las barras de porcentaje llevan un brillo que corre */
+.barra-pct span { position: relative; overflow: hidden; }
+.barra-pct span::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .45), transparent) -60% 0 / 50% 100% no-repeat; animation: barrido 2.4s 1s linear infinite; }
+/* 64. Mapa de calor en el acento y con zoom al pasar el mouse */
+.heat td.n1 { background: color-mix(in srgb, var(--acento) 18%, var(--surface-2)); }
+.heat td.n2 { background: color-mix(in srgb, var(--acento) 36%, var(--surface-2)); }
+.heat td.n3 { background: color-mix(in srgb, var(--acento) 56%, var(--surface-2)); }
+.heat td.n4 { background: color-mix(in srgb, var(--acento) 78%, var(--surface-2)); }
+.heat td.n5 { background: var(--acento); }
+.heat td { transition: transform .15s var(--curva-rebote); }
+@media (hover: hover) { .heat td:hover { transform: scale(1.25); position: relative; z-index: 1; box-shadow: var(--shadow); } }
+.fuente-barras .ahora, .punto-fuente.ahora { background: var(--acento); }
+/* 65. Tooltip con flechita y entrada suave */
+.tip { animation: tip-entra .15s var(--curva); box-shadow: var(--shadow-lg); }
+.tip::after { content: ""; position: absolute; left: 50%; top: 100%; margin-left: -5px; border: 5px solid transparent; border-top-color: var(--text); }
+@keyframes tip-entra { from { opacity: 0; transform: translate(-50%, calc(-100% - 2px)); } }
+/* 66. Líderes de jugadores: oro, plata y bronce para los tres primeros */
+.lideres > .lider { position: relative; overflow: hidden; }
+.lideres > .lider:nth-child(-n+3)::after { content: ""; position: absolute; top: 10px; right: 10px; width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .15); }
+.lideres > .lider:nth-child(1)::after { background: radial-gradient(circle at 35% 30%, #fde68a, #d97706); }
+.lideres > .lider:nth-child(2)::after { background: radial-gradient(circle at 35% 30%, #f5f5f5, #9ca3af); }
+.lideres > .lider:nth-child(3)::after { background: radial-gradient(circle at 35% 30%, #fed7aa, #b45309); }
+
+/* ---------- Estados vacíos, carga e ilustraciones (67–76) ---------- */
+/* 67. Estado vacío ilustrado: el icono pasa a ser una ficha con degradado del acento (en la app: EmptyState ilustrado) */
+.empty { position: relative; isolation: isolate; }
+.empty > i:first-child { width: 88px; height: 88px; border-radius: 28px; transform: rotate(-6deg); font-size: 36px; color: #fff;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--acento) 70%, #fff), var(--acento) 55%, color-mix(in srgb, var(--acento) 75%, #000));
+  box-shadow: 0 14px 28px -10px color-mix(in srgb, var(--acento) 70%, transparent), inset 0 2px 0 rgba(255, 255, 255, .35); }
+/* 68. Detrás de la ficha, un halo, un anillo punteado y confeti de colores (mismas piezas que la app) */
+.empty::before { content: ""; position: absolute; z-index: -1; left: 50%; top: 18px; width: 200px; height: 150px; margin-left: -100px; pointer-events: none;
+  background:
+    radial-gradient(circle at 22% 22%, var(--primary) 0 4px, transparent 5px),
+    radial-gradient(circle at 84% 18%, var(--local) 0 3px, transparent 4px),
+    radial-gradient(circle at 88% 72%, var(--win) 0 4px, transparent 5px),
+    radial-gradient(circle at 12% 70%, var(--visitor) 0 3px, transparent 4px),
+    radial-gradient(circle at 70% 92%, var(--gold) 0 2.5px, transparent 3.5px),
+    radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--acento) 16%, transparent) 0 58px, transparent 59px); }
+.empty:has(> i:first-child)::after { content: ""; position: absolute; z-index: -1; left: 50%; top: 34px; width: 120px; height: 120px; margin-left: -60px; border-radius: 50%;
+  border: 2px dashed color-mix(in srgb, var(--acento) 35%, transparent); animation: girar 24s linear infinite; pointer-events: none; }
+@keyframes girar { to { transform: rotate(360deg); } }
+.empty:not(:has(> i:first-child, > .ilustracion))::before { display: none; }
+/* 69. La ficha flota despacio */
+.empty > i:first-child { animation: flotar 3.6s ease-in-out infinite; }
+@keyframes flotar { 0%, 100% { transform: rotate(-6deg) translateY(0); } 50% { transform: rotate(-3deg) translateY(-6px); } }
+/* 70. Título y texto del vacío entran después de la ilustración */
+.empty h3 { animation: subir .4s .1s backwards var(--curva); color: var(--text); }
+.empty p { animation: subir .4s .18s backwards var(--curva); max-width: 420px; margin-left: auto; margin-right: auto; }
+/* 71. Ilustraciones SVG (comun/ilustraciones.js ↔ Ilustraciones.kt): tamaño y sombra */
+.ilustracion { display: block; margin: 0 auto 10px; }
+.ilustracion svg { display: block; width: 100%; height: auto; overflow: visible; }
+.empty.con-ilustracion .ilustracion { width: 190px; }
+.empty.con-ilustracion::before, .empty.con-ilustracion::after { display: none; }
+.login .ilustracion { width: min(300px, 100%); margin: -6px auto 4px; }
+.login .ilu-candado { max-width: 170px; margin: 0 auto; }
+/* 72. Las piezas de confeti flotan cada una a su ritmo y el anillo del trofeo gira */
+.ilu-flota { animation: flotar-pieza 4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.ilu-flota:nth-of-type(2n) { animation-duration: 5s; animation-delay: -1s; } .ilu-flota:nth-of-type(3n) { animation-duration: 6s; animation-delay: -2s; }
+@keyframes flotar-pieza { 50% { transform: translateY(-5px) rotate(20deg); } }
+.ilu-gira { animation: girar 30s linear infinite; transform-box: fill-box; transform-origin: center; }
+/* 73. El balón de la cancha rueda de un lado a otro */
+.ilu-balon { animation: balon 3.2s ease-in-out infinite; }
+@keyframes balon { 50% { transform: translateX(-8px); } }
+/* 74. Esqueleto de carga teñido del acento */
+.esqueleto { background-image:
+    linear-gradient(to bottom, color-mix(in srgb, var(--acento) 18%, var(--border)) 0 40px, transparent 40px),
+    linear-gradient(to bottom, var(--border) 0 12px, transparent 12px),
+    linear-gradient(to bottom, var(--border) 0 10px, transparent 10px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--acento) 5%, var(--surface-2)) 0 64px, transparent 64px); }
+/* 75. Barrita de carga entre páginas con los colores de la sección */
+.cargando-pagina { background: linear-gradient(90deg, transparent, var(--acento), var(--primary), transparent) 0 0 / 50% 100% no-repeat; height: 3px; box-shadow: 0 0 10px var(--acento); }
+/* 76. Ruedita de carga con dos colores */
+.spinner { border-top-color: var(--primary); border-right-color: var(--acento); }
+
+/* ---------- Diálogos y avisos (77–84) ---------- */
+/* 77. Fondo de los diálogos difuminado */
+.modal-bg, dialog.dialogo::backdrop { backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); background: rgba(10, 10, 12, .42); }
+/* 78. Los diálogos entran con un rebote corto */
+.modal-bg > .modal:not(.hoja-mas), dialog.dialogo[open] { animation: dialogo-entra .32s var(--curva-rebote); }
+@keyframes dialogo-entra { from { opacity: 0; transform: translateY(16px) scale(.94); } }
+/* 79. Título de diálogo con la barrita del acento */
+.modal h3 { display: flex; align-items: center; gap: 10px; }
+.modal h3::before { content: ""; width: 5px; height: 22px; border-radius: 3px; background: linear-gradient(var(--acento), var(--primary)); flex: none; }
+dialog.dialogo:has(.dialogo-icono) h3::before { display: none; }
+dialog.dialogo:has(.dialogo-icono) h3 { justify-content: center; }
+/* 80. Icono del diálogo con un aro que se expande (en la app: ConfirmDialog con aro) */
+.dialogo-icono { position: relative; animation: brinco .45s var(--curva-rebote); }
+.dialogo-icono::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 2px solid currentColor; opacity: 0; animation: aro 1.8s .2s ease-out infinite; }
+@keyframes aro { 0% { transform: scale(.8); opacity: .5; } 100% { transform: scale(1.35); opacity: 0; } }
+/* 81. Avisos con icono, borde de color y una barrita que mide los 4 segundos */
+.toast { display: flex; align-items: center; gap: 10px; overflow: hidden; padding-bottom: 14px; border-left: 4px solid var(--win); }
+.toast > i { color: var(--win); font-size: 16px; }
+.toast.error { border-left-color: #fff; } .toast.error > i { color: #fff; }
+.toast::after { content: ""; position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: currentColor; opacity: .35; transform-origin: left; animation: cuenta-atras 4s linear forwards; }
+@keyframes cuenta-atras { to { transform: scaleX(0); } }
+/* 82. El aviso de error tiembla al salir */
+.toast.error { animation: subir-toast .2s var(--curva), temblor .4s .2s; }
+@keyframes temblor { 20%, 60% { transform: translateX(calc(-50% - 5px)); } 40%, 80% { transform: translateX(calc(-50% + 5px)); } }
+/* 83. Franja sin conexión con rayas que avanzan (en la app: AvisoSinConexion con rayas) */
+.sin-conexion { background: repeating-linear-gradient(-45deg, var(--gold-soft) 0 14px, color-mix(in srgb, var(--gold) 16%, var(--gold-soft)) 14px 28px); background-size: 40px 40px; animation: rayas 1.2s linear infinite; }
+@keyframes rayas { to { background-position: 40px 0; } }
+.sin-conexion i { animation: latido 1.6s ease-in-out infinite; }
+/* 84. Diálogos y hojas con esquinas más redondas y sombra más profunda */
+.modal, dialog.dialogo { border-radius: 22px; box-shadow: 0 24px 60px -12px rgba(0, 0, 0, .35); }
+
+/* ---------- Formularios (85–90) ---------- */
+/* 85. Campos con borde que se oscurece al pasar el mouse */
+@media (hover: hover) { .field input:hover:not(:focus), .field select:hover:not(:focus), .input:hover:not(:focus) { border-color: color-mix(in srgb, var(--text) 25%, var(--border)); } }
+/* 86. Al escribir, el campo brilla en el acento y su etiqueta también */
+.field input:focus, .field select:focus, .input:focus, textarea:focus { border-color: var(--acento); box-shadow: 0 0 0 4px var(--acento-suave); outline: none; }
+.field:focus-within { color: var(--acento); }
+/* 87. La lupa del buscador toma el acento al escribir */
+.search > i { transition: color .2s, transform .2s var(--curva-rebote); }
+.search:focus-within > i { color: var(--acento); transform: translateY(-50%) scale(1.15); }
+/* 88. Listas desplegables con flecha propia */
+.field select { appearance: none; -webkit-appearance: none; padding-right: 36px;
+  background-image: linear-gradient(45deg, transparent 50%, var(--text-3) 50%), linear-gradient(135deg, var(--text-3) 50%, transparent 50%);
+  background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%; background-size: 5px 5px; background-repeat: no-repeat; }
+/* 89. Inicio de sesión: tarjeta que entra, ilustración arriba y fondo con halos de marca (en la app: LoginScreen ilustrada) */
+.login { animation: dialogo-entra .5s var(--curva-rebote) backwards; position: relative; overflow: hidden; border-radius: 26px; }
+.login::before { content: ""; position: absolute; inset: 0 0 auto; height: 6px; background: linear-gradient(90deg, var(--primary), var(--gold), var(--win), var(--local)); }
+.login-logo { display: block; margin: -34px auto 0; position: relative; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .25)); }
+.login h1 { text-align: center; }
+.login > p { text-align: center; }
+/* 90. Recibo con confeti de colores arriba */
+.recibo { position: relative; }
+.recibo::before { content: ""; position: absolute; inset: -6px 0 auto; height: 40px; pointer-events: none;
+  background: radial-gradient(circle at 15% 40%, var(--primary) 0 3px, transparent 4px), radial-gradient(circle at 30% 10%, var(--gold) 0 3px, transparent 4px),
+    radial-gradient(circle at 70% 30%, var(--local) 0 3px, transparent 4px), radial-gradient(circle at 86% 60%, var(--win) 0 3px, transparent 4px); }
+.recibo-monto { background: linear-gradient(90deg, var(--text), var(--acento)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+/* ---------- Pantallas (91–100) ---------- */
+/* 91. Marcador con líneas de cancha de fondo y los colores de local y visitante (en la app: MatchMarcador) */
+.marcador { position: relative; overflow: hidden; isolation: isolate;
+  background: radial-gradient(400px 200px at 0% 50%, color-mix(in srgb, var(--local) 30%, transparent), transparent 70%),
+    radial-gradient(400px 200px at 100% 50%, color-mix(in srgb, var(--visitor) 30%, transparent), transparent 70%), #0b0b0c; }
+.marcador::before { content: ""; position: absolute; inset: 10px; z-index: -1; border: 1.5px solid rgba(255, 255, 255, .07); border-radius: 12px;
+  background: linear-gradient(rgba(255, 255, 255, .07), rgba(255, 255, 255, .07)) 50% 0 / 1.5px 100% no-repeat; }
+.marcador::after { content: ""; position: absolute; left: 50%; top: 50%; z-index: -1; width: 90px; height: 90px; margin: -45px 0 0 -45px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, .07); }
+/* 92. «En vivo» con resplandor que late */
+.en-vivo { box-shadow: 0 0 0 0 var(--live); animation: en-vivo 1.6s ease-out infinite; }
+@keyframes en-vivo { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--live) 60%, transparent); } 100% { box-shadow: 0 0 0 10px transparent; } }
+/* 93. Goles grandes con un poco de brillo */
+.goles-grandes { text-shadow: 0 0 24px rgba(255, 255, 255, .25); }
+/* 94. Botones de asistencia: rebote y palomita verde con sombra */
+.asistencia { transition: background-color .2s, border-color .2s, transform .2s var(--curva-rebote), box-shadow .2s; }
+.asistencia.on { box-shadow: 0 6px 14px -6px color-mix(in srgb, var(--win) 70%, transparent); animation: aparecer-sel .3s var(--curva-rebote); }
+/* 95. Días de la semana: el elegido con degradado y sombra, y el resto se levanta al pasar el mouse */
+.dias-semana button { transition: transform .2s var(--curva-rebote), background-color .2s, border-color .2s, box-shadow .2s; }
+.dias-semana button.on { background: linear-gradient(160deg, color-mix(in srgb, var(--text) 85%, var(--acento)), var(--text)); border-color: transparent; color: var(--bg); box-shadow: 0 8px 18px -8px rgba(0, 0, 0, .5); }
+.dias-semana button.on span, .dias-semana button.on small { color: var(--bg); }
+@media (hover: hover) { .dias-semana button:not(.on):hover { transform: translateY(-2px); border-color: var(--acento-borde); } }
+/* 96. Jornada: horario libre con borde punteado del acento al pasar el mouse y ocupado con franja de color */
+@media (hover: hover) { .slot:not(.ocupado):hover { border-color: var(--acento); background: var(--acento-suave); } }
+.slot.ocupado:not(.cambiado) { box-shadow: inset 3px 0 0 var(--acento); }
+/* 97. Caja: productos con precio en píldora de color y la foto que crece al pasar el mouse */
+.producto .precio { color: var(--acento); }
+@media (hover: hover) { .producto:hover .foto-prod { transform: scale(1.08) rotate(-3deg); } }
+.foto-prod { transition: transform .25s var(--curva-rebote); }
+.denominacion.con { background: var(--acento-suave); border-color: var(--acento); }
+.total-ticket b { background: linear-gradient(90deg, var(--text), var(--primary)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+/* 98. Horarios de torneo y pádel: lo elegido en el acento con rebote */
+.slots button.on { background: var(--acento); border-color: var(--acento); color: #fff; animation: aparecer-sel .25s var(--curva-rebote); }
+.celda-padel.libre:hover { border-color: var(--acento); color: var(--acento); background: var(--acento-suave); }
+/* 99. Logos de patrocinadores con zoom suave */
+.patro-logo img { transition: transform .3s var(--curva); }
+@media (hover: hover) { .patro-fila:hover .patro-logo img { transform: scale(1.06); } }
+/* 100. Contenido de cada página entra con un fundido hacia arriba al navegar (en la app: AnimatedContent entre secciones) */
+main.wrap > * { animation: subir .35s backwards var(--curva); }
+main.wrap > :nth-child(2) { animation-delay: 40ms; } main.wrap > :nth-child(n+3) { animation-delay: 80ms; }
+
+/* Con «reducir movimiento», nada de lo anterior se mueve; al imprimir, sin adornos */
+@media (prefers-reduced-motion: reduce) {
+  .onda, .empty::after, .ilu-flota, .ilu-gira, .ilu-balon, .cobrar, .partido-card.destacado, .en-vivo, .sin-conexion, .toast::after { animation: none !important; }
+  html { scroll-behavior: auto; }
+}
+@media print {
+  body { background: #fff; }
+  .empty::before, .empty::after, .recibo::before, .topbar::after, .login::before { display: none; }
+}
+
+/* ======================================================================================
+   Jornada: semana completa en una fila (una columna por día), resumen, filtro por torneo,
+   leyenda, tira de días en el teléfono y panel de equipos. Espejo de JornadaScreen.kt /
+   JornadaTablero.kt (ResumenSemana, FiltroTorneos, DayStrip, Tablero, SlotCard, EquiposPanel).
+   ====================================================================================== */
+main.wrap:has(.semana-jornada) { max-width: 1760px; }
+.barra-jornada { top: 72px; margin-bottom: 14px; flex-wrap: wrap; row-gap: 8px; }
+.btn-magia { background: linear-gradient(135deg, color-mix(in srgb, var(--acento) 80%, #fff), var(--acento)); color: #fff; border-color: transparent; box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--acento) 70%, transparent); }
+@media (hover: hover) { .btn-magia:hover:not(:disabled) { background: linear-gradient(135deg, color-mix(in srgb, var(--acento) 70%, #fff), var(--acento)); border-color: transparent; } }
+.btn-magia i { animation: chispa 2.6s ease-in-out infinite; }
+@keyframes chispa { 0%, 80%, 100% { transform: rotate(0); } 85% { transform: rotate(-18deg) scale(1.2); } 92% { transform: rotate(12deg); } }
+.globo { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--gold); color: #fff; font-size: 11px; font-weight: 800; display: inline-grid; place-items: center; }
+.estado-publicacion { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--win); padding: 5px 10px; border-radius: 999px; background: var(--win-soft); white-space: nowrap; }
+.estado-publicacion.pendiente { color: var(--gold); background: var(--gold-soft); }
+.estado-publicacion.pendiente i { animation: latido 1.6s ease-in-out infinite; }
+
+/* Resumen de la semana */
+.resumen-jornada { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: center; padding: 14px 18px; margin-bottom: 12px; }
+.resumen-avance { display: flex; align-items: center; gap: 14px; flex: 1 1 260px; max-width: 420px; }
+.resumen-avance > div:last-child { flex: 1; }
+.anillo { --p: 0; width: 58px; height: 58px; border-radius: 50%; flex: none; display: grid; place-items: center;
+  background: radial-gradient(closest-side, var(--surface) 76%, transparent 78% 100%), conic-gradient(var(--acento) calc(var(--p) * 360deg), var(--surface-2) 0); }
+.anillo b { font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.num.grande { font-size: 26px; }
+.resumen-datos { display: flex; flex-wrap: wrap; gap: 8px; flex: 3 1 360px; }
+.dato { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px; background: var(--surface-2); font-size: 13px; font-weight: 600; color: var(--text-2); white-space: nowrap; }
+.dato i { color: var(--acento); }
+.dato.aviso { background: var(--gold-soft); color: var(--gold); } .dato.aviso i { color: var(--gold); }
+.dato.malo { background: var(--live-soft); color: var(--live); } .dato.malo i { color: var(--live); }
+.dato.bueno { background: var(--win-soft); color: var(--win); } .dato.bueno i { color: var(--win); }
+button.dato { cursor: pointer; } button.dato:hover { filter: brightness(.97); }
+.aviso-txt { color: var(--gold); font-weight: 700; }
+
+/* Filtro por torneo y leyenda */
+.filtro-torneos { margin-bottom: 10px; }
+.filtro-torneos button.con-color { display: inline-flex; align-items: center; gap: 7px; }
+.filtro-torneos button.con-color.on { background: color-mix(in srgb, var(--t) 18%, var(--surface)); border-color: var(--t); color: var(--text); }
+.filtro-torneos button.con-color.on::before { display: none; }
+.punto-torneo { width: 10px; height: 10px; border-radius: 50%; background: var(--t); flex: none; }
+.leyenda-jornada { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--text-3); margin: 4px 0 14px; }
+.leyenda-jornada span { display: inline-flex; align-items: center; gap: 6px; }
+.leyenda-jornada .m { width: 14px; height: 14px; border-radius: 4px; display: inline-block; border: 1.5px solid var(--border); background: var(--surface); }
+.leyenda-jornada .m.libre { border-style: dashed; }
+.leyenda-jornada .m.ocupado { background: var(--surface-2); border-left: 4px solid var(--acento); }
+.leyenda-jornada .m.sin-rival { border-color: var(--gold); background: var(--gold-soft); }
+.leyenda-jornada .m.cambiado { border-color: var(--gold); box-shadow: inset 0 0 0 2px var(--gold-soft); }
+.leyenda-jornada .m.renta { background: color-mix(in srgb, var(--gold) 20%, var(--surface)); border-color: color-mix(in srgb, var(--gold) 50%, var(--border)); }
+.leyenda-jornada .m.choque { border-color: var(--live); border-width: 2px; }
+.vacio-jornada { margin-bottom: 16px; padding: 36px 16px; }
+.vacio-jornada .btn i { width: auto; height: auto; margin: 0; font-size: inherit; background: none; box-shadow: none; border-radius: 0; color: inherit; transform: none; animation: none; display: inline; }
+
+/* Tira de días (solo teléfono) */
+.tira-dias { display: none; }
+.mini-barra { display: block; height: 4px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.mini-barra > span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, color-mix(in srgb, var(--acento) 70%, #fff), var(--acento)); transition: width .4s var(--curva); }
+
+/* Semana en una fila */
+.semana-jornada { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; padding-bottom: 6px; align-items: start; }
+.dia-col { display: grid; gap: 6px; align-content: start; padding: 8px; border-radius: var(--radius); background: color-mix(in srgb, var(--surface-2) 60%, transparent); border: 1px solid transparent; min-width: 0; }
+.dia-col.hoy { background: color-mix(in srgb, var(--acento) 7%, var(--surface-2)); border-color: var(--acento-borde); }
+.dia-cab { position: sticky; top: 130px; z-index: 2; padding: 8px 10px; border-radius: 12px; background: var(--surface); box-shadow: var(--shadow); display: grid; gap: 4px; margin-bottom: 2px; }
+.dia-cab > div:first-child { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.dia-nombre { font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: 19px; line-height: 1; }
+.dia-fecha { font-size: 12px; text-transform: capitalize; }
+.pill-hoy { background: var(--acento); color: #fff; font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; }
+.dia-avance { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.dia-avance .mini-barra { flex: 1; }
+
+/* Tarjeta de horario */
+.slot2 { --t: var(--border); position: relative; display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; grid-template-areas: "hora torneo marcas" "hora eq1 eq1" "hora eq2 eq2"; gap: 2px 8px; align-items: center;
+  text-align: left; padding: 8px 10px 8px 8px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--t); color: var(--text); min-height: 52px; width: 100%;
+  transition: transform .2s var(--curva), box-shadow .2s, opacity .2s, border-color .2s, background-color .2s; }
+.slot2 .hora { grid-area: hora; align-self: stretch; display: grid; place-items: center; font-family: var(--display); font-weight: 800; font-size: 15px; font-variant-numeric: tabular-nums; border-right: 1px solid var(--border); padding-right: 6px; }
+.slot-torneo { grid-area: torneo; font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--t); }
+.slot-eq { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 13px; }
+.slot-eq.eq1 { grid-area: eq1; } .slot-eq.eq2 { grid-area: eq2; }
+.slot-eq b { font-family: var(--display); font-weight: 800; font-style: italic; text-transform: uppercase; font-size: 14px; line-height: 1.1; }
+.slot-eq .escudo.chico { width: 18px; height: 20px; font-size: 7.5px; }
+.slot-eq b.falta-rival { color: var(--gold); font-style: normal; font-family: var(--font); font-size: 12px; text-transform: none; }
+.slot-marcas { grid-area: marcas; display: flex; gap: 5px; align-items: center; font-size: 13px; }
+.slot-marcas .fa-circle-check { color: var(--win); }
+.slot-marcas .malo { color: var(--live); }
+.pill-cambio { font-size: 9.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; padding: 2px 7px; border-radius: 999px; background: var(--gold-soft); color: var(--gold); white-space: nowrap; }
+.slot2.libre, .slot2.rentado { grid-template-columns: 44px minmax(0, 1fr) auto auto; grid-template-areas: "hora libre puntos mas"; border-style: dashed; border-left-style: solid; background: transparent; }
+.slot-libre { grid-area: libre; font-size: 12.5px; color: var(--text-3); font-weight: 600; }
+.slot2.rentado { grid-template-areas: "hora libre libre libre"; background: color-mix(in srgb, var(--gold) 10%, transparent); border-color: color-mix(in srgb, var(--gold) 40%, var(--border)); }
+.renta-txt { color: var(--gold); white-space: normal; }
+.slot-puntos { grid-area: puntos; display: flex; gap: 3px; }
+.slot-puntos i { width: 7px; height: 7px; border-radius: 50%; display: block; }
+.slot-mas { grid-area: mas; color: var(--text-3); transition: transform .25s var(--curva-rebote), color .2s; }
+.slot2.ocupado { background: var(--surface); box-shadow: 0 1px 2px rgba(0, 0, 0, .04); }
+.slot2.sin-rival { border-color: color-mix(in srgb, var(--gold) 55%, var(--border)); border-left-color: var(--t); background: color-mix(in srgb, var(--gold) 6%, var(--surface)); }
+.slot2.cambiado { box-shadow: 0 0 0 2px var(--gold-soft); }
+.slot2.choque { border-color: var(--live); border-width: 2px 2px 2px 4px; }
+.slot2.jugado { opacity: .6; }
+.slot2.apagado { opacity: .3; filter: grayscale(.6); }
+.slot2.resaltado { border-color: var(--t); background: color-mix(in srgb, var(--t) 8%, transparent); }
+.slot2.resaltado .slot-libre, .slot2.resaltado .slot-mas { color: var(--t); }
+@media (hover: hover) {
+  .slot2:hover { transform: translateY(-2px); box-shadow: var(--sombra-flota); }
+  .slot2.libre:hover { border-color: var(--acento); background: var(--acento-suave); }
+  .slot2.libre:hover .slot-mas { color: var(--acento); transform: rotate(90deg) scale(1.15); }
+  .slot2.apagado:hover { opacity: .7; }
+}
+.slot2:active { transform: scale(.98); }
+.semana-jornada .dia-col > .slot2 { animation: subir .35s backwards var(--curva); }
+.semana-jornada .dia-col:nth-child(2) > .slot2 { animation-delay: 30ms; } .semana-jornada .dia-col:nth-child(3) > .slot2 { animation-delay: 60ms; }
+.semana-jornada .dia-col:nth-child(4) > .slot2 { animation-delay: 90ms; } .semana-jornada .dia-col:nth-child(5) > .slot2 { animation-delay: 120ms; }
+.semana-jornada .dia-col:nth-child(6) > .slot2 { animation-delay: 150ms; }
+
+/* Panel lateral de equipos */
+.panel-lateral-bg { place-items: stretch end; padding: 0; }
+/* Alto fijo a la pantalla (antes crecía con la lista y no se podía desplazar): la lista de equipos se desplaza adentro */
+.panel-lateral { width: min(380px, 100%); height: 100vh; height: 100dvh; max-height: 100dvh; min-height: 0; border-radius: 22px 0 0 22px; padding: 18px; display: flex; flex-direction: column; gap: 12px; animation: panel-entra .3s var(--curva); }
+@keyframes panel-entra { from { transform: translateX(40px); opacity: 0; } }
+.panel-lateral .search { flex: none; max-width: none; }
+.panel-lateral-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.lista-equipos { overflow: auto; overscroll-behavior: contain; display: grid; gap: 2px; align-content: start; flex: 1; min-height: 0; margin: 0 -6px; padding: 0 6px; }
+.fila-equipo { display: flex; align-items: center; gap: 10px; padding: 9px 8px; border-radius: 12px; }
+.fila-equipo:hover { background: var(--surface-2); }
+.fila-equipo.juega { opacity: .55; }
+.globo-juegos { min-width: 24px; height: 24px; border-radius: 999px; background: var(--acento); color: #fff; font-size: 12px; font-weight: 800; display: grid; place-items: center; }
+.libre-txt { font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--gold); }
+
+/* Teléfono y tablet: un día a la vez con la tira de días arriba (las 6 columnas necesitan ~1000 px) */
+@media (max-width: 1279px) {
+  .tira-dias { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; margin-bottom: 10px; position: sticky; top: 64px; z-index: 5; padding: 6px 0; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); }
+  .tira-dias button { position: relative; display: grid; gap: 3px; justify-items: center; padding: 7px 4px 8px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text); transition: transform .2s var(--curva-rebote), background-color .2s; }
+  .tira-dias button small { font-size: 10px; font-weight: 800; color: var(--text-3); letter-spacing: .04em; }
+  .tira-dias button b { font-size: 14px; font-variant-numeric: tabular-nums; }
+  .tira-dias button .mini-barra { width: 80%; }
+  .tira-dias button.hoy { border-color: var(--acento); } .tira-dias button.hoy small { color: var(--acento); }
+  .tira-dias button.on { background: linear-gradient(160deg, color-mix(in srgb, var(--acento) 85%, #fff), var(--acento)); border-color: transparent; color: #fff; box-shadow: 0 8px 16px -8px color-mix(in srgb, var(--acento) 80%, transparent); }
+  .tira-dias button.on small { color: rgba(255, 255, 255, .85); } .tira-dias button.on .mini-barra { background: rgba(255, 255, 255, .3); } .tira-dias button.on .mini-barra > span { background: #fff; }
+  .tira-dias .alerta { position: absolute; top: 5px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--gold); }
+  .semana-jornada { grid-template-columns: 1fr; overflow: visible; }
+  .dia-col, .dia-col.hoy { display: none; background: transparent; border: 0; padding: 0; }
+  .barra-jornada { position: static; }
+  .dia-col.visible { display: grid; animation: subir .3s var(--curva); }
+  .dia-cab { display: none; }
+  .barra-jornada .estado-publicacion { display: none; }
+  .resumen-avance { max-width: none; }
+}
+@media (prefers-reduced-motion: reduce) { .btn-magia i, .estado-publicacion.pendiente i { animation: none; } }
+
+/* Jornada en tablet: a un lado (≈32 %) controles, resumen, filtro, leyenda y días como pestañas verticales;
+   al otro, los horarios del día. En escritorio y teléfono el contenedor no cambia el flujo. */
+@media (min-width: 641px) {
+  .jornada-cuerpo { display: grid; grid-template-columns: minmax(230px, 32%) minmax(0, 1fr); gap: 16px; align-items: start; }
+  .jornada-lado { position: sticky; top: 76px; max-height: calc(100vh - 92px); overflow: auto; display: grid; gap: 10px; padding-bottom: 8px; scrollbar-width: thin; }
+  .jornada-lado > * { margin: 0 !important; }
+  .jornada-lado .barra-jornada { position: static; padding: 10px; gap: 6px; order: -2; }
+  .jornada-lado .barra-jornada .opc-txt { display: none; }
+  .jornada-lado .barra-jornada .btn-magia { flex: 1 0 100%; justify-content: center; }
+  .jornada-lado .barra-jornada .btn.primary { flex: 1; justify-content: center; }
+  .jornada-lado .barra-jornada > span[style] { display: none; }
+  .jornada-lado .resumen-jornada { flex-direction: column; align-items: stretch; gap: 10px; padding: 12px; }
+  .jornada-lado .resumen-avance, .jornada-lado .resumen-datos { flex: none; max-width: none; }
+  .jornada-lado .dato { white-space: normal; }
+  .jornada-lado .filtro-torneos { flex-wrap: wrap; overflow: visible; }
+  .jornada-lado .leyenda-jornada { gap: 6px 12px; }
+  /* Días como pestañas verticales */
+  .jornada-lado .tira-dias { position: static; grid-template-columns: 1fr; gap: 6px; padding: 0; background: none; backdrop-filter: none; order: -1; }
+  .jornada-lado .tira-dias button { grid-template-columns: 44px 1fr auto; grid-template-areas: "dia barra num"; align-items: center; justify-items: start; padding: 10px 12px; text-align: left; }
+  .jornada-lado .tira-dias button small { grid-area: dia; font-size: 12px; }
+  .jornada-lado .tira-dias button .mini-barra { grid-area: barra; width: 100%; }
+  .jornada-lado .tira-dias button b { grid-area: num; }
+  .jornada-lado .tira-dias .alerta { top: 50%; right: auto; left: 4px; transform: translateY(-50%); }
+  .jornada-lado .tira-dias button.on { transform: none; }
+  /* Encabezado del día abierto sobre sus horarios */
+  .jornada-horarios .dia-col.visible .dia-cab { display: grid; position: static; }
+}
+
+/* Pantalla ancha: columna lateral fija y la semana completa (6 columnas) a la derecha */
+@media (min-width: 1280px) {
+  .jornada-cuerpo { grid-template-columns: minmax(280px, 330px) minmax(0, 1fr); }
+  .jornada-horarios .dia-cab { top: 76px; }
+}
+
+/* Teléfono: barra plegable del resumen (espejo de BarraResumenPlegable en la app) */
+.plegable-jornada { display: none; }
+@media (max-width: 640px) {
+  .plegable-jornada { display: flex; align-items: center; gap: 10px; width: 100%; margin-bottom: 10px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 13px; text-align: left; }
+  .plegable-jornada .mini-barra { width: 48px; flex: none; }
+  .plegable-jornada .dato { padding: 2px 8px; font-size: 12px; }
+  .plegable-jornada .fa-chevron-down { color: var(--text-3); transition: transform .25s var(--curva); }
+  .plegable-jornada.abierto .fa-chevron-down { transform: rotate(180deg); }
+  .jornada-lado.plegado .resumen-jornada, .jornada-lado.plegado .filtro-torneos, .jornada-lado.plegado .leyenda-jornada { display: none; }
+  .jornada-lado:not(.plegado) .resumen-jornada, .jornada-lado:not(.plegado) .filtro-torneos, .jornada-lado:not(.plegado) .leyenda-jornada { animation: subir .25s var(--curva); }
+}
+
+/* ======================================================================================
+   Interacción (100 mejoras de interacción). Espejo de la app en ui/components/Gestos.kt y Common.kt.
+   ====================================================================================== */
+
+/* Números alineados en tablas, montos y contadores (en la app, fontFeatureSettings "tnum" en Type.kt) */
+body { font-variant-numeric: tabular-nums; }
+
+/* El esqueleto aparece solo si la carga tarda más de 300 ms: una carga rápida no parpadea
+   (en la app, LoadingBox con el mismo retraso: Interaccion.mostrarCarga) */
+.esqueleto, .spinner { opacity: 0; animation-delay: .3s, .3s; animation-fill-mode: both; }
+.esqueleto { animation: aparecer .2s .3s forwards, latido-suave 1.6s .5s ease-in-out infinite; }
+.spinner { animation: aparecer .2s .3s forwards, spin 1s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .esqueleto, .spinner { opacity: 1; animation: none; } }
+
+/* Botón ocupado (guardando): no se puede tocar dos veces y muestra una ruedita */
+.btn[aria-busy="true"] { pointer-events: none; opacity: .8; }
+.btn[aria-busy="true"]::after { content: ""; width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin .7s linear infinite; flex: none; }
+.btn[aria-busy="true"] > i { display: none; }
+
+/* Áreas de toque de al menos 44 px en pantallas táctiles */
+@media (pointer: coarse) {
+  .btn, .icon-btn, .chips button, .seg button, .pestanas a, .tabs a { min-height: 44px; }
+  .icon-btn { min-width: 44px; }
+  .btn.sm { min-height: 40px; }
+}
+
+/* Validación al salir del campo: borde rojo y el mensaje del navegador debajo (data-error) */
+.field input:user-invalid, .field select:user-invalid, .field textarea:user-invalid, .input:user-invalid { border-color: var(--live); box-shadow: 0 0 0 3px var(--live-soft); }
+.field:has(:user-invalid) > .error-campo { display: block; }
+.error-campo { display: none; color: var(--live); font-size: 12px; font-weight: 600; margin-top: 4px; }
+
+/* Aviso con «Deshacer» */
+.toast { display: flex; align-items: center; gap: 10px; }
+.toast.con-accion { padding-right: 8px; }
+.toast-accion { margin-left: 8px; padding: 6px 12px; border-radius: 10px; font-weight: 800; color: var(--gold); text-transform: uppercase; letter-spacing: .04em; font-size: 13px; }
+.toast-accion:hover { background: color-mix(in srgb, var(--bg) 14%, transparent); }
+.toast.error .toast-accion { color: #fff; }
+
+/* Atajos de teclado (tecla ?) */
+.lista-atajos { display: grid; grid-template-columns: auto 1fr; gap: 10px 16px; margin: 8px 0 4px; align-items: center; }
+.lista-atajos dd { margin: 0; color: var(--text-2); }
+kbd { display: inline-block; min-width: 26px; padding: 2px 8px; border-radius: 8px; border: 1px solid var(--border); border-bottom-width: 3px; background: var(--surface-2); font: 700 13px var(--font); text-align: center; }
+
+/* Coincidencia de una búsqueda (comun/visual.js · <resaltado>) */
+mark.coincide { background: color-mix(in srgb, var(--gold) 35%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
+
+/* Tarjetas que se tocan completas */
+.tocable { cursor: pointer; }
+@media (hover: hover) { .tocable:hover { border-color: color-mix(in srgb, var(--acento, var(--primary)) 45%, var(--border)); } }
+
+/* Stock bajo y montos a favor / en contra */
+.fila-alerta { background: color-mix(in srgb, var(--live) 7%, transparent); }
+.cambio-grande { font-family: var(--display); font-weight: 900; font-size: clamp(32px, 7vw, 48px); line-height: 1; color: var(--win); }
+.cambio-grande.falta { color: var(--live); }
+
+/* Jornada: vista previa del autogenerador y arrastrar partidos (espejo en JornadaScreen.kt) */
+.previa-jornada { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; margin-bottom: 12px; border-color: color-mix(in srgb, var(--gold) 45%, var(--border)); background: color-mix(in srgb, var(--gold) 10%, var(--surface)); }
+.previa-jornada > i { color: var(--gold); }
+.previa-jornada .grow { flex: 1; min-width: 180px; }
+.slot2.nuevo { box-shadow: 0 0 0 2px var(--gold), 0 6px 18px -8px var(--gold); }
+.slot2.nuevo::before { content: "Nuevo"; position: absolute; top: 4px; right: 6px; font-size: 10px; font-weight: 800; color: var(--gold); text-transform: uppercase; letter-spacing: .06em; }
+.slot2 { position: relative; }
+.slot2[draggable="true"] { cursor: grab; }
+.slot2.arrastrado { opacity: .45; }
+.slot2.destino-ok { outline: 2px dashed var(--win); outline-offset: -2px; }
+.slot2.destino-no { opacity: .35; }
+.slot2.destino-sobre { background: color-mix(in srgb, var(--win) 14%, var(--surface)); }
+.pista-arrastre { position: sticky; top: 8px; z-index: 5; margin-bottom: 8px; padding: 8px 14px; border-radius: 12px; background: var(--text); color: var(--bg); font-weight: 700; font-size: 13px; text-align: center; }
+button.dato { cursor: pointer; font: inherit; }
+.pill-sugerido { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; background: var(--gold-soft); color: var(--gold); vertical-align: middle; }
+.error-txt { color: var(--live); font-weight: 600; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.cambio-caja { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 12px; padding: 12px 14px; border-radius: 14px; background: var(--win-soft); }
+.cambio-caja.falta { background: var(--live-soft); }
+a.card.kpi { color: inherit; text-decoration: none; display: block; }
+button.enlace { background: none; border: 0; padding: 0; font: inherit; color: var(--primary); text-decoration: underline; cursor: pointer; }
+.pasos-torneo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 12px 16px; font-size: 13px; }
+.pasos-torneo .paso { display: inline-flex; align-items: center; gap: 5px; color: var(--text-3); }
+.pasos-torneo .paso.ok { color: var(--text); }
+.pasos-torneo .paso.ok i { color: var(--win); }
+
+/* Botón de tema a la vista (barra superior, inicio de sesión y «Sin acceso»; espejo de BotonTema en la app) */
+.boton-tema.en-tarjeta { position: absolute; top: 14px; right: 14px; z-index: 2; }
+.boton-tema i { transition: transform .35s var(--curva-rebote, ease); }
+.boton-tema:active i { transform: rotate(-30deg); }
+
+/* Jugadores · Por edad y Posibles duplicados */
+.barra-edad { height: 4px; margin-top: 6px; border-radius: 99px; background: var(--primary); opacity: .55; min-width: 4px; }
+.duplicados { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 10px; }
+.duplicado { display: grid; gap: 10px; padding: 14px; }
+.duplicado-cabeza { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
+.duplicado-par { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.duplicado-jugador { display: grid; gap: 4px; padding: 10px; border-radius: 12px; background: var(--surface-2); text-align: left; color: var(--text); min-width: 0; font-size: 13px; }
+.duplicado-jugador:hover { background: color-mix(in srgb, var(--primary) 10%, var(--surface-2)); }
+.fuerza { font-size: 12px; font-weight: 800; padding: 3px 9px; border-radius: 999px; }
+.fuerza.muy { background: color-mix(in srgb, var(--live) 16%, transparent); color: var(--live); }
+.fuerza.probable { background: var(--gold-soft); color: var(--gold); }
+.fuerza.revisar { background: var(--surface-2); color: var(--text-2); }
+@media (max-width: 520px) { .duplicado-par { grid-template-columns: 1fr; } }
+.duplicado-unir { margin-left: auto; }
+.unir-opciones { display: grid; gap: 8px; }
+.unir-opcion { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; row-gap: 2px; align-items: center; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); border: 2px solid transparent; cursor: pointer; font-size: 13px; min-width: 0; }
+.unir-opcion input { grid-row: span 2; accent-color: var(--primary); width: 18px; height: 18px; margin: 0; }
+.unir-opcion.on { border-color: var(--primary); }
+.aviso-peligro { margin: 12px 0 0; font-size: 12px; color: var(--live); display: flex; gap: 6px; align-items: center; }
+
+/* ======================================================================================
+   Accesibilidad y uso con una mano (UX_AUDITORIA.md). Espejo en la app: Diseno.kt (48 dp, BotonPeligro)
+   y Common.kt (EstadoError). La parte de teclado y lectores la pone comun/accesibilidad.js.
+   ====================================================================================== */
+/* Saltar al contenido: invisible hasta que llega el foco con Tab */
+.saltar-contenido { position: fixed; left: 12px; top: -60px; z-index: 90; background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-weight: 700; text-decoration: none; transition: top .15s var(--curva); }
+.saltar-contenido:focus { top: 12px; }
+main#contenido:focus { outline: none; }
+/* Error junto a su campo (en la app: isError + supportingText) */
+.error-campo { color: var(--live); font-size: 12.5px; font-weight: 600; display: flex; gap: 6px; align-items: center; }
+.error-campo::before { content: "\f06a"; font: var(--fa-font-solid); font-size: 12px; }
+.field input[aria-invalid="true"], .input[aria-invalid="true"] { border-color: var(--live); box-shadow: 0 0 0 3px color-mix(in srgb, var(--live) 18%, transparent); }
+/* Acción que quita o borra fuera de un diálogo: siempre en rojo con borde, no como un botón cualquiera */
+.btn.peligro-suave { color: var(--live); border-color: color-mix(in srgb, var(--live) 45%, var(--border)); }
+.btn.peligro-suave:hover { background: var(--live-soft); }
+/* Estado de error con «Reintentar» (EstadoError en la app) */
+.empty.estado-error > i { color: var(--live); }
+/* Pantallas táctiles: nada que se toque mide menos de ~40 px */
+@media (pointer: coarse) {
+  .btn { min-height: 44px; }
+  .btn.sm { height: auto; min-height: 40px; padding: 0 12px; }
+  .chips button, .seg button { min-height: 40px; }
+  .icon-btn { width: 44px; height: 44px; }
+}
+.icon-btn.peligro-icono { color: var(--live); }
+.icon-btn.peligro-icono:hover { background: var(--live-soft); }
+/* Texto solo para lectores de pantalla (lo que la vista dice con color o dibujo) */
+.solo-lector { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* Subnavegación de pestañas (Cuenta, Tienda, Cobros…): en teléfono se desliza a los lados en vez de recortar los nombres */
+.pestanas > a, .pestanas > button { flex-shrink: 0; white-space: nowrap; }
+.pestanas { scrollbar-width: none; scroll-snap-type: x proximity; }
+.pestanas > a, .pestanas > button { scroll-snap-align: start; }
+
+/* ======================================================================================
+   Menú lateral en pantallas anchas (marco.js · .riel; en la app, el riel de NavigationSuiteScaffold en tablets).
+   Con 1280 px o más todas las secciones se ven a la izquierda y la barra de arriba solo deja las acciones.
+   ====================================================================================== */
+.riel { display: none; }
+/* Botón para abrir y cerrar el menú lateral: solo donde hay menú lateral */
+.boton-riel { display: none; }
+@media (min-width: 1280px) {
+  .boton-riel { display: grid; margin-right: 4px; }
+  .con-riel { padding-left: 232px; }
+  .riel { display: flex; flex-direction: column; gap: 4px; position: fixed; z-index: 41; top: 0; bottom: 0; left: 0; width: 232px; padding: 14px 12px;
+    background: var(--surface); border-right: 1px solid var(--border); overflow-y: auto; view-transition-name: riel;
+    /* Cerrado: se desliza a la izquierda (no desaparece de golpe) */
+    transform: translateX(-100%); visibility: hidden; }
+  .con-riel .riel { transform: none; visibility: visible; }
+  /* Solo al tocar el botón (html.riel-anima, marco.js · alternarRiel): el menú se desliza y el contenido se recorre al mismo ritmo.
+     Al cargar una página no hay animación. */
+  .riel-anima .riel { transition: transform .32s var(--curva, cubic-bezier(.2, .8, .2, 1)), visibility 0s .32s; }
+  .riel-anima .con-riel .riel { transition: transform .32s var(--curva, cubic-bezier(.2, .8, .2, 1)), visibility 0s; }
+  .riel-anima div:has(> nav.riel) { transition: padding-left .32s var(--curva, cubic-bezier(.2, .8, .2, 1)); }
+  .riel-anima .topbar .wrap > .brand, .riel-anima .hueco-secciones { animation: fundido .32s ease-out; }
+  .riel .brand { display: flex; align-items: center; gap: 10px; padding: 6px 10px 14px; margin-bottom: 6px; border-bottom: 1px solid var(--border); text-decoration: none; }
+  .riel .brand img { width: 34px; height: 34px; }
+  .riel .brand .brand-name { display: inline; }
+  .riel > a:not(.brand) { position: relative; display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 8px 12px; border-radius: var(--radius-sm);
+    font-weight: 700; font-size: 14px; color: var(--text-2); text-decoration: none; }
+  .riel > a:not(.brand) i { width: 20px; text-align: center; font-size: 16px; color: var(--ac, var(--text-3)); }
+  .riel > a.on { background: color-mix(in srgb, var(--ac) 14%, var(--surface)); color: var(--text); }
+  .riel > a.on::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: var(--ac); }
+  .riel-pie { margin-top: auto; display: flex; gap: 10px; align-items: center; padding: 12px 8px 4px; border-top: 1px solid var(--border); font-size: 13px; }
+  .riel-pie .chip-rol { margin-top: 4px; }
+  /* La barra de arriba deja el logo y las secciones al riel; quedan tema, presentación y cuenta a la derecha */
+  .con-riel .topbar .wrap > .brand, .con-riel .hueco-secciones { display: none; }
+  .con-riel .topbar .boton-tema { margin-left: auto; }
+}
+@media (min-width: 1280px) and (hover: hover) { .riel > a:not(.brand):not(.on):hover { background: color-mix(in srgb, var(--ac) 8%, transparent); color: var(--text); } }
+@media (prefers-reduced-motion: reduce) { .riel-anima .riel, .riel-anima div:has(> nav.riel) { transition: none !important; } }
+@media print { .riel { display: none !important; } .con-riel { padding-left: 0 !important; } }
+
+/* Editor de producto (Catálogo): tarjeta en vivo, bloques con icono y ganancia ↔ ProductoDialog en la app */
+.prod-vivo { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px 14px; padding: 14px; border-radius: var(--radius-sm, 14px);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--acento) 14%, var(--surface)), var(--surface)); border: 1px solid color-mix(in srgb, var(--acento) 30%, var(--border)); }
+.prod-vivo .foto-prod { background: var(--surface); box-shadow: 0 2px 8px rgb(0 0 0 / .08); }
+.prod-vivo-txt { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.prod-vivo-txt b { font-family: var(--display); font-size: 20px; line-height: 1.1; }
+.prod-vivo.vacio .prod-vivo-txt b, .prod-vivo.vacio .prod-vivo-precio { opacity: .45; }
+.chip-cat { align-self: flex-start; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: color-mix(in srgb, var(--acento) 16%, var(--surface)); color: var(--acento); }
+.prod-vivo-precio { font-family: var(--display); font-size: 30px; color: var(--acento); }
+.prod-vivo-barras { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 12px 6px; background: #fff; border-radius: 10px; color: #111; }
+.prod-vivo-barras svg { width: 100%; max-width: 260px; height: 44px; fill: #111; }
+.prod-vivo-barras .barras-vacio { height: 44px; display: grid; place-items: center; font-size: 34px; color: #c9c6c2; }
+.prod-vivo-barras small { font-family: ui-monospace, monospace; font-size: 13px; letter-spacing: .12em; color: #444; }
+.bloque-form { padding: 14px 0 4px; border-top: 1px solid var(--border); }
+.bloque-form h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-2); }
+.bloque-form h4 i { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: color-mix(in srgb, var(--acento) 14%, var(--surface)); color: var(--acento); font-size: 13px; }
+.codigo-destacado { border-top: 0; padding-top: 0; }
+.codigo-destacado input { font-family: ui-monospace, monospace; font-size: 18px; letter-spacing: .08em; }
+.codigo-destacado .input-accion .btn { white-space: nowrap; }
+.margen { display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 12px; border-radius: 10px; font-weight: 700; font-size: 14px; }
+.margen.buena { background: color-mix(in srgb, var(--win) 12%, var(--surface)); color: var(--win); }
+.margen.baja { background: color-mix(in srgb, var(--gold) 14%, var(--surface)); color: color-mix(in srgb, var(--gold) 70%, var(--text)); }
+.margen.perdida { background: var(--live-soft); color: var(--live); }
+.codigo-destacado input:placeholder-shown { font-family: var(--font); letter-spacing: normal; font-size: 16px; }
+.prod-vivo-barras small.sin-codigo { font-family: var(--font); letter-spacing: normal; }
+
+/* Formulario estándar (comun/formulario.js ↔ FormularioVista.kt): vista previa y pasos fijos arriba; solo el cuerpo se desplaza */
+.form-vista { width: min(560px, 100%); display: flex; flex-direction: column; max-height: min(92vh, 860px); overflow: hidden; }
+.form-vista.ancho { width: min(860px, 100%); }
+.form-vista-cabeza { flex: none; }
+.form-vista-cuerpo { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 2px 8px; }
+.form-vista .acciones { flex: none; }
+.form-vista.con-pasos .bloque-form { border-top: 0; padding-top: 4px; }
+/* Vista previa: tarjeta con el acento de la sección que se actualiza mientras se escribe */
+.vista-previa { margin-bottom: 14px; }
+.previa { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 6px 14px; padding: 14px; border-radius: var(--radius-sm, 14px);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--acento) 14%, var(--surface)), var(--surface)); border: 1px solid color-mix(in srgb, var(--acento) 30%, var(--border)); }
+.previa-icono { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 14px; background: var(--surface); color: var(--acento); font-size: 22px; box-shadow: 0 2px 8px rgb(0 0 0 / .08); }
+.previa-txt { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.previa-txt b { font-family: var(--display); font-size: 20px; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.previa-txt small { color: var(--text-2); font-size: 13px; }
+.previa-dato { font-family: var(--display); font-size: 28px; color: var(--acento); white-space: nowrap; }
+.previa.vacio .previa-txt b, .previa.vacio .previa-dato { opacity: .45; }
+.previa-abajo { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; font-size: 13px; color: var(--text-2); }
+.previa-abajo .chip-cat { margin: 0; }
+.chip-cat.nueva { outline: 2px dashed color-mix(in srgb, var(--acento) 55%, transparent); }
+.previa.peligro { --acento: var(--live); }
+.previa.bien { --acento: #16a34a; }
+.pasos { display: flex; gap: 6px; list-style: none; margin: 0 0 12px; padding: 0; }
+.pasos li { flex: 1; min-width: 0; }
+.pasos button { width: 100%; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 6px 2px 8px; border-bottom: 3px solid var(--border);
+  font-size: 12.5px; font-weight: 700; color: var(--text-3); white-space: nowrap; transition: color .2s, border-color .2s; }
+.pasos span { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--surface-2); font-size: 11px; flex: none; transition: background .2s, color .2s; }
+.pasos .on button { color: var(--text); border-color: var(--acento); }
+.pasos .on span { background: var(--acento); color: #fff; }
+.pasos .hecho button { color: var(--text-2); border-color: color-mix(in srgb, var(--acento) 45%, var(--border)); }
+.pasos .hecho span { background: color-mix(in srgb, var(--acento) 18%, var(--surface)); color: var(--acento); }
+@media (max-width: 420px) { .pasos button { font-size: 11px; gap: 4px; } }
+/* Por pasos: alto fijo, no cambia de tamaño al cambiar de paso (si un paso es más largo se desplaza por dentro) */
+.form-vista.con-pasos { height: min(92vh, 720px); }

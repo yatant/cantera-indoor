@@ -1,6 +1,9 @@
 package com.blacklabs.cantera.admin.ui.tienda
 
+import com.blacklabs.cantera.admin.ui.components.FormularioVista
+import com.blacklabs.cantera.admin.ui.components.TarjetaPrevia
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -9,6 +12,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -49,6 +54,7 @@ import com.blacklabs.cantera.admin.ui.components.EmptyState
 import com.blacklabs.cantera.admin.ui.components.LoadingBox
 import com.blacklabs.cantera.admin.ui.components.MaxWidth
 import com.blacklabs.cantera.admin.ui.components.Pill
+import com.blacklabs.cantera.admin.ui.components.RefrescarAlDeslizar
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -90,33 +96,38 @@ fun VentasContenido(
             )
             if (state.ventas.isNotEmpty()) {
                 Text(
-                    "${state.ventas.count { !it.cancelada }} TICKETS${if (state.hayMas) "+" else ""} · ${dinero(state.totalDia)}",
+                    "${state.ticketsDia} TICKETS${if (state.hayMas) "+" else ""} · ${dinero(state.totalDia)}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 20.dp),
                 )
             }
-            when {
-                state.cargando && state.ventas.isEmpty() -> LoadingBox(message = "Cargando ventas…")
-                state.ventas.isEmpty() -> EmptyState(Icons.AutoMirrored.Filled.ReceiptLong, "Sin ventas este día")
-                else -> LazyColumn(
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    items(state.ventas, key = { it.id }) { v ->
-                        VentaCard(
-                            v, abierta = abierta == v.id,
-                            onClick = { abierta = if (abierta == v.id) null else v.id },
-                            onCancelar = { vm.limpiarError(); cancelar = v },
-                        )
+            RefrescarAlDeslizar(state.cargando, { vm.cargar() }, Modifier.fillMaxSize()) {
+                when {
+                    state.cargando && state.ventas.isEmpty() -> LoadingBox(message = "Cargando ventas…")
+                    // Desplazable para que también aquí se pueda deslizar para refrescar
+                    state.ventas.isEmpty() -> Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                        EmptyState(Icons.AutoMirrored.Filled.ReceiptLong, "Sin ventas este día")
                     }
-                    if (state.hayMas) item {
-                        OutlinedButton(onClick = { vm.cargar(mas = true) }, enabled = !state.cargando, modifier = Modifier.fillMaxWidth()) {
-                            Text(if (state.cargando) "Cargando…" else "Cargar más")
+                    else -> LazyColumn(
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        items(state.ventas, key = { it.id }) { v -> Box(Modifier.animateItem()) {
+                            VentaCard(
+                                v, abierta = abierta == v.id,
+                                onClick = { abierta = if (abierta == v.id) null else v.id },
+                                onCancelar = { vm.limpiarError(); cancelar = v },
+                            )
+                        } }
+                        if (state.hayMas) item {
+                            OutlinedButton(onClick = { vm.cargar(mas = true) }, enabled = !state.cargando, modifier = Modifier.fillMaxWidth()) {
+                                Text(if (state.cargando) "Cargando…" else "Cargar más")
+                            }
                         }
+                        if (state.cargando) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
                     }
-                    if (state.cargando) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
                 }
             }
         }
@@ -144,24 +155,26 @@ fun VentasContenido(
 
     cancelar?.let { v ->
         var motivo by rememberSaveable(v.id) { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { if (!state.cancelar.guardando) cancelar = null },
-            icon = { Icon(Icons.Default.Block, null) },
-            title = { Text("Cancelar venta") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("${dinero(v.totalCent)} de las ${v.horaTexto}. Se resta de las estadísticas y los productos regresan al stock. El ticket queda marcado como cancelado.")
-                    OutlinedTextField(motivo, { motivo = it }, label = { Text("Motivo (opcional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    state.cancelar.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                }
+        FormularioVista(
+            titulo = "Cancelar venta",
+            onCerrar = { if (!state.cancelar.guardando) cancelar = null },
+            onGuardar = { vm.cancelar(v, motivo) { cancelar = null } },
+            error = state.cancelar.error,
+            enviando = state.cancelar.guardando,
+            textoGuardar = "Cancelar venta",
+            textoCancelar = "Volver",
+            peligro = true,
+            previa = {
+                TarjetaPrevia(
+                    icono = Icons.Default.Block, titulo = "Venta de las ${v.horaTexto}", vacio = false, peligro = true,
+                    detalle = "Los productos regresan al stock",
+                    dato = if (v.esCortesia) "Cortesía" else dinero(v.totalCent),
+                )
             },
-            confirmButton = {
-                TextButton(onClick = { vm.cancelar(v, motivo) { cancelar = null } }, enabled = !state.cancelar.guardando) {
-                    Text(if (state.cancelar.guardando) "Cancelando…" else "Cancelar venta", color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = { TextButton(onClick = { cancelar = null }, enabled = !state.cancelar.guardando) { Text("Volver") } },
-        )
+        ) {
+            Text("Se resta de las estadísticas y los productos regresan al stock. El ticket queda marcado como cancelado.")
+            OutlinedTextField(motivo, { motivo = it.take(120) }, label = { Text("Motivo (opcional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        }
     }
 }
 
@@ -184,7 +197,13 @@ private fun VentaCard(v: VentaGuardada, abierta: Boolean, onClick: () -> Unit, o
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("${MetodoPago.etiqueta(v.metodoValue)} · ${v.cajeroNombre}", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, modifier = Modifier.weight(1f))
+                Text(
+                    listOfNotNull(
+                        MetodoPago.etiqueta(v.metodoValue), v.autorizoNombre.ifBlank { null }?.let { "autorizó $it" },
+                        v.cajeroNombre, v.puntoNombre.ifBlank { null },
+                    ).joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, modifier = Modifier.weight(1f),
+                )
                 if (v.cancelada) Pill("Cancelada", c.errorContainer, c.onErrorContainer)
             }
             if (abierta) {
@@ -194,6 +213,12 @@ private fun VentaCard(v: VentaGuardada, abierta: Boolean, onClick: () -> Unit, o
                         Text("${it.cantidad} × ${it.nombre} (${dinero(it.precioCent)})", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                         Text(dinero(it.subtotalCent), style = MaterialTheme.typography.bodySmall)
                     }
+                }
+                if (v.esCortesia) {
+                    Text(
+                        "Cortesía sin cobrar · costo ${dinero(v.costoCent)}" + v.motivo.ifBlank { null }?.let { " · $it" }.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant,
+                    )
                 }
                 if (v.pagoConCent != null) {
                     Text("Pagó con ${dinero(v.pagoConCent)} · cambio ${dinero(v.cambioCent ?: 0)}", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)

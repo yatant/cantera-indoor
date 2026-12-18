@@ -48,6 +48,8 @@ fun Cobro.recibo(saldoCent: Long? = null) = Recibo(
     detalle = when (tipo) {
         TipoCobro.Equipo -> torneoNombre
         TipoCobro.Renta -> "Renta del ${fechaRecibo(rentaFecha)}"
+        TipoCobro.Padel -> "Pádel del ${fechaRecibo(rentaFecha)}" +
+            com.blacklabs.cantera.admin.domain.Padel.horaYCancha(padelId).let { if (it.isEmpty()) "" else " · $it" }
     },
     montoCent = montoCent,
     metodo = MetodoPago.etiqueta(metodo),

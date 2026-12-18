@@ -135,6 +135,12 @@ data class EstadisticasPos(
     val metodos: List<Reparto>,
     val categorias: List<Reparto>,
     val cajeros: List<Reparto>,
+    /** Ventas por punto de venta (solo las que llevan punto). */
+    val puntos: List<Reparto> = emptyList(),
+    /** Cortesías (salieron sin cobrarse con PIN de admin) por quién las autorizó, a costo. */
+    val cortesiasPor: List<Reparto> = emptyList(),
+    /** Costo de las cortesías del periodo (se resta de la ganancia real). */
+    val cortesiasCostoCent: Long = 0,
 ) {
     companion object {
         /**
@@ -172,6 +178,11 @@ data class EstadisticasPos(
                 metodos = reparto(a.mapas("metodos")) { id, v -> MetodoPago.etiqueta(id) to "${v.n("tickets")} tickets" },
                 categorias = reparto(a.mapas("categorias")) { id, v -> id to "${v.n("unidades")} pzas" },
                 cajeros = reparto(a.mapas("cajeros")) { id, v -> (v["nombre"] as? String ?: id) to "${v.n("tickets")} tickets" },
+                puntos = reparto(a.mapas("puntos")) { id, v -> (v["nombre"] as? String ?: id) to "${v.n("tickets")} tickets" },
+                cortesiasPor = reparto(a.mapas("cortesiasPor")) { id, v ->
+                    (v["nombre"] as? String ?: id) to "${v.n("unidades")} pzas · ${v.n("tickets")} veces"
+                },
+                cortesiasCostoCent = a.m("cortesias").n("costoCent"),
             )
         }
 
@@ -182,7 +193,9 @@ data class EstadisticasPos(
             fun ticket(r: Map<String, Any?>) = if (r.n("numTickets") > 0) r.n("ventasCent") / r.n("numTickets") else 0
             fun ganancia(r: Map<String, Any?>) = r.n("ventasCent") - r.n("costoCent")
             val canc = a.m("cancelaciones")
-            return listOf(
+            // Cortesías: lo regalado con PIN de admin, a costo (igual que estadisticas.js en la web)
+            val cort = a.m("cortesias").takeIf { it.n("tickets") > 0 }
+            return listOfNotNull(
                 Kpi("Ventas", dinero(a.n("ventasCent")), variacion(a.n("ventasCent"), b.n("ventasCent"))),
                 Kpi("Tickets", "${a.n("numTickets")}", variacion(a.n("numTickets"), b.n("numTickets"))),
                 Kpi("Ticket promedio", dinero(ticket(a)), variacion(ticket(a), ticket(b))),
@@ -195,6 +208,9 @@ data class EstadisticasPos(
                     "Cancelaciones", "${canc.n("tickets")}",
                     nota = if (canc.n("cent") > 0) dinero(canc.n("cent")) else "", sinVs = true,
                 ),
+                cort?.let {
+                    Kpi("Cortesías", dinero(it.n("costoCent")), nota = "${it.n("unidades")} pzas a costo · valían ${dinero(it.n("valorCent"))}", sinVs = true)
+                },
             )
         }
 

@@ -1,5 +1,9 @@
 package com.blacklabs.cantera.admin.ui.components
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -82,20 +86,28 @@ private fun DiaChip(
 ) {
     val colores = MaterialTheme.colorScheme
     val fondo by animateColorAsState(if (seleccionado) colores.primary else colores.surfaceContainerLow, label = "dia")
+    val sombra by animateDpAsState(if (seleccionado) 6.dp else 0.dp, label = "sombraDia")
+    val interaccion = remember { MutableInteractionSource() }
     val texto = if (seleccionado) colores.onPrimary else colores.onSurface
     Surface(
         onClick = onClick,
         shape = MaterialTheme.shapes.small,
         color = fondo,
         contentColor = texto,
+        shadowElevation = sombra,
+        interactionSource = interaccion,
         border = when {
             seleccionado -> null
             esHoy -> BorderStroke(1.5.dp, colores.primary)
             else -> BorderStroke(1.dp, colores.outlineVariant)
         },
-        modifier = modifier.height(64.dp),
+        modifier = modifier.height(64.dp).rebote(interaccion),
     ) {
-        Box {
+        Box(
+            if (seleccionado) {
+                Modifier.background(Brush.verticalGradient(listOf(fondo.mezcla(Color.White, 0.14f), fondo.mezcla(Color.Black, 0.12f))))
+            } else Modifier,
+        ) {
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -197,13 +209,20 @@ fun TorneoEtiqueta(torneoId: String, nombre: String, modifier: Modifier = Modifi
 @Composable
 fun Enfrentamiento(local: String, visitor: String?, modifier: Modifier = Modifier, grande: Boolean = false) {
     val estilo = (if (grande) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall).merge(TeamNameStyle)
-    Column(modifier) {
-        Text(local, style = estilo, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val escudo = if (grande) 22.dp else 18.dp
+    // Cada equipo con su escudo de color (Escudo en Identidad.kt; en la web, .escudo.chico)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            Escudo(local, ancho = escudo)
+            Text(local, style = estilo, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp))
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Escudo(visitor, ancho = escudo)
             Text(
                 "vs ",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.outline,
+                modifier = Modifier.padding(start = 8.dp),
             )
             Text(
                 visitor ?: "Falta rival",

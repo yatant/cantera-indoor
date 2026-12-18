@@ -1,5 +1,6 @@
 package com.blacklabs.cantera.admin.ui.torneos
 
+import com.blacklabs.cantera.admin.ui.components.Escudo
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
@@ -201,6 +202,8 @@ internal fun EquipoFila(
             Surface(shape = CircleShape, color = color.copy(alpha = 0.16f), contentColor = color, modifier = Modifier.size(36.dp)) {
                 Box(contentAlignment = Alignment.Center) { Text("$posicion", style = MaterialTheme.typography.labelLarge) }
             }
+            // Escudo de color del equipo (igual que en la web)
+            Escudo(nombre, ancho = 28.dp, modifier = Modifier.padding(start = 10.dp))
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
                 Text(nombre, style = MaterialTheme.typography.titleMedium.merge(TeamNameStyle), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(

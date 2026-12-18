@@ -1,5 +1,7 @@
 package com.blacklabs.cantera.admin.ui.cobros
 
+import com.blacklabs.cantera.admin.ui.components.guardarMetodo
+import com.blacklabs.cantera.admin.ui.components.ultimoMetodo
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -16,6 +18,7 @@ import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.EventAvailable
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material.icons.filled.SportsTennis
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -75,20 +78,24 @@ enum class PestanaCobros(val label: String, val icon: ImageVector, val soloAdmin
     Rentas("Rentas", Icons.Default.EventAvailable),
     /** Rentas de pádel (canchas Negra y Azul): solo el admin. */
     Padel("Pádel", Icons.Default.SportsTennis, soloAdmin = true),
+    /** Horas usadas de cada cancha contra su horario: solo el admin. */
+    Ocupacion("Ocupación", Icons.Default.PieChart, soloAdmin = true),
     Historial("Historial", Icons.Default.History),
 }
 
-/** Cuotas de los equipos de liga, rentas de cancha, pádel (solo admin) e historial de cobros (cajero y admin). */
+/** Cuotas de los equipos de liga, rentas de cancha, pádel (solo admin, también se cobra) e historial de cobros (cajero y admin). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CobrosScreen(
     usuario: Usuario,
     onLogout: () -> Unit,
     vm: CobrosViewModel = viewModel(key = "cobros-${usuario.uid}") { CobrosViewModel(usuario) },
+    /** Pestaña con la que abre (desde un acceso del Inicio); null: Equipos. */
+    pestanaInicial: PestanaCobros? = null,
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val pestanas = PestanaCobros.entries.filter { !it.soloAdmin || usuario.esAdmin }
-    var pestanaGuardada by rememberSaveable { mutableStateOf(PestanaCobros.Equipos) }
+    var pestanaGuardada by rememberSaveable { mutableStateOf(pestanaInicial ?: PestanaCobros.Equipos) }
     // Si le cambian el rol con la app abierta, cae en una pestaña que sí puede ver
     val pestana = pestanaGuardada.takeIf { it in pestanas } ?: PestanaCobros.Equipos
     val snackbar = remember { SnackbarHostState() }
@@ -107,8 +114,8 @@ fun CobrosScreen(
                     icono = { it.icon },
                 )
                 SeparadorBarra()
-                // El pádel no se cobra en caja: no aplica el aviso del turno
-                if (pestana != PestanaCobros.Padel) AvisoTurno(state, usuario)
+                // La ocupación no cobra nada: no aplica el aviso del turno
+                if (pestana != PestanaCobros.Ocupacion) AvisoTurno(state, usuario)
             }
         },
     ) { padding ->
@@ -116,7 +123,8 @@ fun CobrosScreen(
         when (pestana) {
             PestanaCobros.Equipos -> EquiposContenido(state, vm, usuario, mod)
             PestanaCobros.Rentas -> RentasContenido(state, vm, usuario, mod)
-            PestanaCobros.Padel -> PadelContenido(usuario, { snackbar.showSnackbar(it) }, mod)
+            PestanaCobros.Padel -> PadelContenido(usuario, state, vm, { snackbar.showSnackbar(it) }, mod)
+            PestanaCobros.Ocupacion -> OcupacionContenido(mod)
             PestanaCobros.Historial -> HistorialContenido(state, vm, usuario, mod)
         }
     }
@@ -156,7 +164,7 @@ internal fun CobroDialog(
     val context = LocalContext.current
     var concepto by remember { mutableStateOf(conceptos.first()) }
     var monto by rememberSaveable { mutableStateOf(textoMonto(sugeridoCent)) }
-    var metodo by remember { mutableStateOf(MetodoPago.Efectivo) }
+    var metodo by remember { mutableStateOf(ultimoMetodo(context)) }
     var nota by rememberSaveable { mutableStateOf("") }
     var guardado by remember { mutableStateOf<Cobro?>(null) }
 
@@ -188,11 +196,17 @@ internal fun CobroDialog(
                         conceptos.forEach { c -> ChipFiltro(selected = concepto == c, onClick = { concepto = c }, label = { Text(c.label) }) }
                     }
                 }
+                val montoMal = monto.isNotBlank() && parseCentavos(monto).let { it == null || it <= 0 }
                 OutlinedTextField(
                     value = monto, onValueChange = { monto = it },
                     label = { Text("Monto") }, prefix = { Text("$") }, singleLine = true,
-                    isError = monto.isNotBlank() && parseCentavos(monto).let { it == null || it <= 0 },
-                    supportingText = if (sugeridoCent > 0) ({ Text("Debe ${dinero(sugeridoCent)}") }) else null,
+                    isError = montoMal,
+                    // El porqué va junto al campo (mismo texto que el panel: «Escribe el monto.»)
+                    supportingText = when {
+                        montoMal -> ({ Text("Escribe el monto.") })
+                        sugeridoCent > 0 -> ({ Text("Debe ${dinero(sugeridoCent)}") })
+                        else -> null
+                    },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -204,7 +218,7 @@ internal fun CobroDialog(
         },
         confirmButton = {
             Button(
-                onClick = { vm.cobrar(pagador, concepto, parseCentavos(monto), metodo, nota) { guardado = it } },
+                onClick = { vm.cobrar(pagador, concepto, parseCentavos(monto), metodo, nota) { guardarMetodo(context, metodo); guardado = it } },
                 enabled = !state.op.guardando && vm.puedeCobrar,
             ) { Text(if (state.op.guardando) "Guardando…" else "Cobrar") }
         },

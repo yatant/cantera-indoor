@@ -1,5 +1,10 @@
 package com.blacklabs.cantera.admin.ui.tienda
 
+import com.blacklabs.cantera.admin.ui.components.FormularioVista
+import com.blacklabs.cantera.admin.ui.components.TarjetaPrevia
+import com.blacklabs.cantera.admin.ui.components.ChipsPrevia
+import androidx.compose.material.icons.filled.Payments
+import com.blacklabs.cantera.admin.ui.components.rememberErrorCampo
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.LocalShipping
@@ -79,6 +85,9 @@ fun ComprasContenido(
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     var nueva by remember { mutableStateOf(false) }
+    var pedido by remember { mutableStateOf(false) }
+    // Lo que manda el pedido sugerido a la nueva compra
+    var dePedido by remember { mutableStateOf<Pair<com.blacklabs.cantera.admin.data.Proveedor?, List<Pair<com.blacklabs.cantera.admin.data.Producto, Long>>>?>(null) }
     var detalleId by remember { mutableStateOf<String?>(null) }
     var abonar by remember { mutableStateOf<Compra?>(null) }
 
@@ -91,6 +100,15 @@ fun ComprasContenido(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.fillMaxSize(),
         ) {
+            item {
+                androidx.compose.material3.OutlinedButton(
+                    onClick = { vm.cargarVentasPedido(); pedido = true },
+                    modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth(),
+                ) {
+                    Icon(Icons.Default.AutoAwesome, null)
+                    Text("  Pedido sugerido")
+                }
+            }
             item { PorPagar(state, onAbrir = { detalleId = it.id; vm.cargarPagos(it.id) }, onAbonar = { vm.limpiarError(); abonar = it }) }
             item {
                 NavegadorPeriodo(
@@ -122,19 +140,31 @@ fun ComprasContenido(
                             modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth(),
                         )
                     }
-                    items(lista, key = { it.id }) { c -> CompraCard(c, onClick = { detalleId = c.id; vm.cargarPagos(c.id) }) }
+                    items(lista, key = { it.id }) { c -> Box(Modifier.animateItem()) { CompraCard(c, onClick = { detalleId = c.id; vm.cargarPagos(c.id) }) } }
                 }
             }
         }
         BotonFlotante(
-            onClick = { vm.limpiarError(); nueva = true },
+            onClick = { vm.limpiarError(); dePedido = null; nueva = true },
             icon = { Icon(Icons.Default.Add, null) },
             text = { Text("Nueva compra") },
             modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
         )
     }
 
-    if (nueva) NuevaCompraDialog(state, onRegistrar = { vm.registrarCompra(it) { nueva = false } }, onDismiss = { nueva = false })
+    if (pedido) PedidoSugeridoDialog(
+        state,
+        onReintentar = { vm.cargarVentasPedido() },
+        onCrear = { prov, items -> vm.limpiarError(); dePedido = prov to items; pedido = false; nueva = true },
+        onDismiss = { pedido = false },
+    )
+    if (nueva) NuevaCompraDialog(
+        state,
+        onRegistrar = { vm.registrarCompra(it) { nueva = false; dePedido = null } },
+        onDismiss = { nueva = false; dePedido = null },
+        proveedorInicial = dePedido?.first,
+        inicial = dePedido?.second.orEmpty(),
+    )
     abonar?.let { c ->
         AbonoDialog(state.compraActual(c.id) ?: c, state, onAbonar = { m, p, t -> vm.abonar(c, m, p, t) { abonar = null } }, onDismiss = { abonar = null })
     }
@@ -228,33 +258,49 @@ private fun AbonoDialog(c: Compra, state: ComprasUiState, onAbonar: (Long?, Pago
     var monto by rememberSaveable { mutableStateOf("%.2f".format(Locale.US, c.saldoCent / 100.0)) }
     var pago by remember { mutableStateOf(PagoGasto.Transferencia) }
     var turno by remember { mutableStateOf<Turno?>(null) }
-    AlertDialog(
-        onDismissRequest = { if (!state.op.guardando) onDismiss() },
-        title = { Text("Abonar") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("${c.proveedorNombre}${if (c.folio.isNotBlank()) " · ${c.folio}" else ""} · debe ${dinero(c.saldoCent)} de ${dinero(c.totalCent)}")
-                OutlinedTextField(
-                    monto, { monto = it }, label = { Text("Monto") }, singleLine = true,
-                    isError = parseCentavos(monto) == null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth(),
-                )
-                Text("¿Cómo se pagó?", style = MaterialTheme.typography.labelMedium)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PagoGasto.entries.forEach { p ->
-                        ChipFiltro(selected = pago == p, onClick = { pago = p; if (p == PagoGasto.Caja && turno == null) turno = state.turnosAbiertos.singleOrNull() }, label = { Text(p.label) })
-                    }
-                }
-                if (pago == PagoGasto.Caja) SelectorTurno(state.turnosAbiertos, turno) { turno = it }
-                state.op.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            }
+    val err = rememberErrorCampo(state.op.error, "monto", "turno", "pago")
+    val m = parseCentavos(monto)?.takeIf { it > 0 }
+    FormularioVista(
+        titulo = "Abonar",
+        onCerrar = onDismiss,
+        onGuardar = { err.alEnviar(); onAbonar(parseCentavos(monto), pago, turno.takeIf { pago == PagoGasto.Caja }) },
+        error = err.pie,
+        enviando = state.op.guardando,
+        textoGuardar = "Registrar abono",
+        previa = {
+            TarjetaPrevia(
+                icono = Icons.Default.Payments,
+                titulo = c.proveedorNombre,
+                vacio = m == null,
+                detalle = "Debe ${dinero(c.saldoCent)} de ${dinero(c.totalCent)}" + if (c.folio.isNotBlank()) " · ${c.folio}" else "",
+                dato = m?.let { dinero(it) } ?: "$—",
+                abajo = {
+                    ChipsPrevia(listOfNotNull(
+                        when {
+                            m == null -> null
+                            m == c.saldoCent -> "Liquida la compra"
+                            m < c.saldoCent -> "Queda debiendo ${dinero(c.saldoCent - m)}"
+                            else -> null
+                        },
+                        pago.label,
+                    ))
+                },
+            )
         },
-        confirmButton = {
-            Button(onClick = { onAbonar(parseCentavos(monto), pago, turno.takeIf { pago == PagoGasto.Caja }) }, enabled = !state.op.guardando) {
-                Text(if (state.op.guardando) "Guardando…" else "Registrar abono")
+    ) {
+        OutlinedTextField(
+            monto, { monto = it; err.alEscribir("monto") }, label = { Text("Monto") }, singleLine = true,
+            isError = err.es("monto"), supportingText = err.texto("monto"), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth(),
+        )
+        Text("¿Cómo se pagó?", style = MaterialTheme.typography.labelMedium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PagoGasto.entries.forEach { p ->
+                ChipFiltro(selected = pago == p, onClick = { pago = p; err.alEscribir("turno"); if (p == PagoGasto.Caja && turno == null) turno = state.turnosAbiertos.singleOrNull() }, label = { Text(p.label) })
             }
-        },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !state.op.guardando) { Text("Cancelar") } },
-    )
+        }
+        if (pago == PagoGasto.Caja) SelectorTurno(state.turnosAbiertos, turno) { turno = it; err.alEscribir("turno") }
+        if (err.es("turno")) Text(err.mensaje.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+    }
 }
 
 @Composable
@@ -274,8 +320,9 @@ private fun DetalleCompraDialog(
     if (cancelarCompra) {
         MotivoDialog(
             "Cancelar compra",
-            "${dinero(c.totalCent)} a ${c.proveedorNombre}. Se resta del stock lo que entró (${c.piezas} piezas), se cancelan sus pagos y deja de contar en lo que se debe. El costo de los productos no cambia. Si un pago salió del cajón de un turno ya cortado, ese corte no cambia.",
+            "Se resta del stock lo que entró, se cancelan sus pagos y deja de contar en lo que se debe. El costo de los productos no cambia. Si un pago salió del cajón de un turno ya cortado, ese corte no cambia.",
             "Cancelar compra", state,
+            previaTitulo = c.proveedorNombre, previaDetalle = "${c.piezas} piezas salen del stock", previaMonto = c.totalCent,
             onConfirmar = { m -> onCancelarCompra(m) { cancelarCompra = false } }, onDismiss = { cancelarCompra = false },
         )
         return
@@ -283,8 +330,9 @@ private fun DetalleCompraDialog(
     cancelarPago?.let { p ->
         MotivoDialog(
             "Cancelar pago",
-            "${dinero(p.montoCent)} a ${p.proveedorNombre}. La compra vuelve a deber ese monto." + if (p.pago == PagoGasto.Caja) " Si el turno ya hizo su corte, ese corte no cambia." else "",
+            "La compra vuelve a deber ese monto." + if (p.pago == PagoGasto.Caja) " Si el turno ya hizo su corte, ese corte no cambia." else "",
             "Cancelar pago", state,
+            previaTitulo = p.proveedorNombre, previaDetalle = "La compra vuelve a deber este monto", previaMonto = p.montoCent,
             onConfirmar = { m -> onCancelarPago(p, m) { cancelarPago = null } }, onDismiss = { cancelarPago = null },
         )
         return
@@ -298,6 +346,7 @@ private fun DetalleCompraDialog(
                 Text(
                     listOfNotNull(
                         fechaCompra(c.dia), c.folio.takeIf { it.isNotBlank() }?.let { "folio $it" }, c.proveedorRfc.takeIf { it.isNotBlank() }?.let { "RFC $it" },
+                        c.puntoNombre.takeIf { it.isNotBlank() }?.let { "entró a $it" },
                         if (c.credito) "a crédito, vence ${fechaCompra(c.vence)}" else "de contado", "registró ${c.registradoNombre}",
                     ).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall, color = col.onSurfaceVariant,
@@ -353,25 +402,26 @@ private fun DetalleCompraDialog(
     )
 }
 
+/** Cancelar una compra o un pago (no se deshace): tarjeta en rojo con lo que se cancela. */
 @Composable
-private fun MotivoDialog(titulo: String, texto: String, boton: String, state: ComprasUiState, onConfirmar: (String) -> Unit, onDismiss: () -> Unit) {
+private fun MotivoDialog(
+    titulo: String, texto: String, boton: String, state: ComprasUiState,
+    previaTitulo: String, previaDetalle: String, previaMonto: Long,
+    onConfirmar: (String) -> Unit, onDismiss: () -> Unit,
+) {
     var motivo by rememberSaveable { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = { if (!state.op.guardando) onDismiss() },
-        icon = { Icon(Icons.Default.Block, null) },
-        title = { Text(titulo) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(texto)
-                OutlinedTextField(motivo, { motivo = it.take(120) }, label = { Text("Motivo (opcional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                state.op.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onConfirmar(motivo) }, enabled = !state.op.guardando) {
-                Text(if (state.op.guardando) "Cancelando…" else boton, color = MaterialTheme.colorScheme.error)
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !state.op.guardando) { Text("Volver") } },
-    )
+    FormularioVista(
+        titulo = titulo,
+        onCerrar = onDismiss,
+        onGuardar = { onConfirmar(motivo) },
+        error = state.op.error,
+        enviando = state.op.guardando,
+        textoGuardar = boton,
+        textoCancelar = "Volver",
+        peligro = true,
+        previa = { TarjetaPrevia(icono = Icons.Default.Block, titulo = previaTitulo, vacio = false, peligro = true, detalle = previaDetalle, dato = dinero(previaMonto)) },
+    ) {
+        Text(texto)
+        OutlinedTextField(motivo, { motivo = it.take(120) }, label = { Text("Motivo (opcional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+    }
 }

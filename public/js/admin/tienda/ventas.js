@@ -2,7 +2,7 @@
 import { crearPagina } from '../comun/marco.js';
 import { fechaHora } from '../comun/formato.js';
 import { ventasDelDia, cancelarVenta } from './datos.js';
-import { METODOS, dinero, isoDia } from './resumen.js';
+import { METODOS, dinero, isoDia, etiquetaMetodo } from './resumen.js';
 
 const { reactive, watch } = Vue;
 
@@ -34,11 +34,11 @@ crearPagina({
                 const v = s.ventas.lista.find(x => x.id === c.venta.id);
                 if (v) v.estado = 'cancelada';
                 s.ventas.cancelar = null;
-                avisar(`Venta de ${dinero(c.venta.totalCent)} cancelada; el stock se regresó`);
+                avisar(c.venta.metodo === 'cortesia' ? 'Cortesía cancelada; el stock se regresó' : `Venta de ${dinero(c.venta.totalCent)} cancelada; el stock se regresó`);
             } catch (e) { c.error = msj(e); }
             finally { if (s.ventas.cancelar) s.ventas.cancelar.enviando = false; }
         }
 
-        return { s, hoy, cargarVentas, confirmarCancelacion, dinero, fechaHora, METODOS };
+        return { s, hoy, cargarVentas, confirmarCancelacion, dinero, fechaHora, METODOS, etiquetaMetodo };
     },
 });

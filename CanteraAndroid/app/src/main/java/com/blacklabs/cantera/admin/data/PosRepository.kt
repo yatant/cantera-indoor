@@ -35,6 +35,9 @@ class PosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
     private val turnosRef get() = db.collection("pos_turnos")
     private val gastosRef get() = db.collection("pos_gastos")
     private val personalRef get() = db.collection("pos_personal")
+    private val puntosRef get() = db.collection("pos_puntos")
+    private val categoriasRef get() = db.collection("pos_config").document("categorias")
+    private val pinesRef get() = db.collection("pos_pines")
     private fun resumenDiarioRef(dia: String) = db.collection("pos_resumen_diario").document(dia)
     private fun resumenMensualRef(mes: String) = db.collection("pos_resumen_mensual").document(mes)
 
@@ -49,6 +52,7 @@ class PosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
      */
     val catalogo: SharedFlow<Catalogo> = callbackFlow {
         val registration = productosRef.addSnapshotListener(MetadataChanges.INCLUDE) { snap, error ->
+            MedidorLecturas.contar("tienda", snap)
             if (error != null) {
                 close(error)
                 return@addSnapshotListener
@@ -65,6 +69,74 @@ class PosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
         .catch { e -> emit(Catalogo(emptyList(), delServidor = false, error = e)) }
         .shareIn(scope, SharingStarted.WhileSubscribed(5_000), replay = 1)
 
+    // ---------- Puntos de venta y categorías ----------
+
+    /** Puntos de venta guardados (también los inactivos), en vivo. Los lee también el cajero para abrir su turno. */
+    val puntos: SharedFlow<List<PuntoVenta>> = callbackFlow {
+        val registration = puntosRef.addSnapshotListener { snap, error ->
+            MedidorLecturas.contar("tienda", snap)
+            if (error != null) {
+                close(error)
+                return@addSnapshotListener
+            }
+            trySend(snap?.documents.orEmpty().map { puntoFrom(it.id, it.data.orEmpty()) })
+        }
+        awaitClose { registration.remove() }
+    }
+        // Sin permiso o sin conexión queda el principal (virtual): la caja sigue funcionando
+        .catch { emit(emptyList()) }
+        .shareIn(scope, SharingStarted.WhileSubscribed(5_000), replay = 1)
+
+    /** Alta o cambio de un punto de venta (admin). [p] con id vacío = punto nuevo. No se borran: se desactivan. */
+    suspend fun guardarPunto(p: PuntoVenta) {
+        val ref = if (p.id.isEmpty()) puntosRef.document() else puntosRef.document(p.id)
+        ref.set(
+            mapOf("nombre" to p.nombre.trim(), "activo" to p.activo, "actualizado" to FieldValue.serverTimestamp()),
+            SetOptions.merge(),
+        ).await()
+    }
+
+    /** Catálogo de categorías guardado (`pos_config/categorias.lista`), en vivo; null si aún no existe (admin). */
+    fun categorias(): Flow<List<String>?> = callbackFlow {
+        val registration = categoriasRef.addSnapshotListener { snap, error ->
+            MedidorLecturas.contar("tienda", snap)
+            if (error != null) {
+                close(error)
+                return@addSnapshotListener
+            }
+            trySend(if (snap?.exists() == true) (snap.get("lista") as? List<*>).orEmpty().filterIsInstance<String>() else null)
+        }
+        awaitClose { registration.remove() }
+    }
+
+    /** Agrega [categoria] al catálogo. Si la lista aún no existe, nace con las categorías base. */
+    suspend fun agregarCategoria(guardadas: List<String>?, categoria: String) {
+        val nuevas = (if (guardadas == null) Categorias.BASE else emptyList()) + categoria
+        categoriasRef.set(mapOf("lista" to FieldValue.arrayUnion(*nuevas.toTypedArray())), SetOptions.merge()).await()
+    }
+
+    /** Quita [categoria] del catálogo (solo las que ningún producto usa). */
+    suspend fun quitarCategoria(guardadas: List<String>?, categoria: String) {
+        if (guardadas == null) categoriasRef.set(mapOf("lista" to Categorias.BASE.filter { it != categoria })).await()
+        else categoriasRef.update("lista", FieldValue.arrayRemove(categoria)).await()
+    }
+
+    /**
+     * Pasa los productos de antes de los puntos de venta (solo `stock`) a `existencias.principal`, en transacciones
+     * (así no pisa una venta que entre al mismo tiempo). Lo hace el admin una vez; cuesta 1 lectura y 1 escritura
+     * por producto de antes.
+     */
+    suspend fun migrarExistencias(productos: List<Producto>) {
+        productos.filter { it.deAntes }.map { it.id }.chunked(100).forEach { grupo ->
+            db.runTransaction { tx ->
+                val snaps = grupo.map { tx.get(productosRef.document(it)) }
+                snaps.filter { it.exists() && it.get("existencias") == null }.forEach { snap ->
+                    tx.update(snap.reference, "existencias", mapOf(PuntosVenta.PRINCIPAL to (snap.getLong("stock") ?: 0L)))
+                }
+            }.await()
+        }
+    }
+
     // ---------- Caja ----------
 
     /**
@@ -72,13 +144,28 @@ class PosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
      * día y del mes, y el stock de cada producto. Funciona sin conexión: Firestore la guarda en el
      * dispositivo y la sube sola al volver la conexión.
      *
-     * Devuelve true si el servidor ya la confirmó y false si quedó guardada para subirse después.
+     * Devuelve el id de la venta (para el folio del ticket) y si el servidor ya la confirmó
+     * ([VentaRegistrada.confirmada] = false si quedó guardada para subirse después).
      * Si el servidor la rechaza más tarde (p. ej. le quitaron el permiso al cajero), se llama [onRechazoTardio].
+     * [productos]: los del carrito (con sus existencias), para saber cómo bajar el stock del punto de la venta.
+     * Una cortesía ([VentaNueva.cortesia]) va igual, con total $0 y su entrada en la bitácora (igual que la web).
      */
-    suspend fun registrarVenta(venta: VentaNueva, onRechazoTardio: (Exception) -> Unit): Boolean {
+    suspend fun registrarVenta(
+        venta: VentaNueva,
+        productos: Map<String, Producto>,
+        usuario: Usuario? = null,
+        onRechazoTardio: (Exception) -> Unit,
+    ): VentaRegistrada {
         val ventaRef = ventasRef.document()
         val batch = db.batch()
         batch.set(ventaRef, venta.toMap() + ("fecha" to FieldValue.serverTimestamp()))
+        val c = venta.cortesia
+        if (c != null && usuario != null) {
+            Bitacora.en(
+                batch, db, usuario, AccionBitacora.Cortesia,
+                PinCortesia.detalle(venta.items, venta.costoCent, c.autorizoNombre, c.motivo), "pos_ventas/${ventaRef.id}",
+            )
+        }
         // `ultimaVenta` liga cada resumen con este ticket: las reglas no aceptan uno sin el otro.
         batch.set(
             resumenDiarioRef(venta.dia),
@@ -90,16 +177,22 @@ class PosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
             incrementos(ResumenPos.mensual(venta)) + ("ultimaVenta" to ventaRef.id),
             SetOptions.merge(),
         )
+        val punto = venta.puntoId ?: PuntosVenta.PRINCIPAL
         venta.items.groupBy { it.productoId }.forEach { (id, items) ->
             val piezas = items.sumOf { it.cantidad }
+            val p = productos[id] ?: Producto(id = id, nombre = "", existencias = emptyMap())
+            val c = Existencias.cambiosVenta(p, punto, piezas)
             // `vendidos` ordena la caja (más vendidos primero); las reglas exigen que suba lo mismo que baja el stock
-            batch.update(productosRef.document(id), "stock", FieldValue.increment(-piezas), "vendidos", FieldValue.increment(piezas))
+            // del punto, y `puntoUltimaVenta` les dice de qué punto bajó.
+            val cambios: Map<String, Any> = c.campos + c.incrementos.mapValues { FieldValue.increment(it.value) } +
+                mapOf("vendidos" to FieldValue.increment(piezas), "puntoUltimaVenta" to punto)
+            batch.update(productosRef.document(id), cambios)
         }
 
         val task = batch.commit()
         val confirmada = withTimeoutOrNull(CONFIRMACION_MS) { task.await(); true } ?: false
         if (!confirmada) task.addOnFailureListener(onRechazoTardio)
-        return confirmada
+        return VentaRegistrada(ventaRef.id, confirmada)
     }
 
     /**
@@ -132,6 +225,7 @@ class PosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
     fun turnoAbierto(cajeroId: String): Flow<Turno?> = callbackFlow {
         val registration = turnosRef.whereEqualTo("cajeroId", cajeroId).whereEqualTo("estado", "abierto")
             .addSnapshotListener { snap, error ->
+                MedidorLecturas.contar("tienda", snap)
                 if (error != null) {
                     close(error)
                     return@addSnapshotListener
@@ -141,10 +235,12 @@ class PosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
         awaitClose { registration.remove() }
     }
 
-    /** Abre un turno con [fondoCent] en la caja. Sin conexión queda guardado y se sube después. */
-    suspend fun abrirTurno(usuario: Usuario, fondoCent: Long, momento: java.time.LocalDateTime) {
+    /** Abre un turno con [fondoCent] en la caja del punto [punto]. Sin conexión queda guardado y se sube después. */
+    suspend fun abrirTurno(usuario: Usuario, fondoCent: Long, momento: java.time.LocalDateTime, punto: PuntoVenta) {
         val task = turnosRef.document().set(
             mapOf(
+                "puntoId" to punto.id,
+                "puntoNombre" to punto.nombre,
                 "cajeroId" to usuario.uid,
                 "cajeroNombre" to usuario.nombreVisible,
                 "fondoCent" to fondoCent,
@@ -195,6 +291,7 @@ class PosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
     fun turnos(n: Long = 40): Flow<List<Turno>> = callbackFlow {
         val registration = turnosRef.orderBy("aperturaLocal", Query.Direction.DESCENDING).limit(n)
             .addSnapshotListener { snap, error ->
+                MedidorLecturas.contar("tienda", snap)
                 if (error != null) {
                     close(error)
                     return@addSnapshotListener
@@ -207,6 +304,7 @@ class PosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
     /** Turnos abiertos de todos los cajeros (admin): para pagar un gasto "del cajón" de uno de ellos. */
     fun turnosAbiertos(): Flow<List<Turno>> = callbackFlow {
         val registration = turnosRef.whereEqualTo("estado", "abierto").addSnapshotListener { snap, error ->
+            MedidorLecturas.contar("tienda", snap)
             if (error != null) {
                 close(error)
                 return@addSnapshotListener
@@ -226,6 +324,7 @@ class PosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
 
     private fun Query.comoGastos(): Flow<List<Gasto>> = callbackFlow {
         val registration = addSnapshotListener { snap, error ->
+            MedidorLecturas.contar("tienda", snap)
             if (error != null) {
                 close(error)
                 return@addSnapshotListener
@@ -274,6 +373,7 @@ class PosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
 
     fun personal(): Flow<List<Personal>> = callbackFlow {
         val registration = personalRef.addSnapshotListener { snap, error ->
+            MedidorLecturas.contar("tienda", snap)
             if (error != null) {
                 close(error)
                 return@addSnapshotListener
@@ -303,29 +403,37 @@ class PosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
         "actualizado" to FieldValue.serverTimestamp(),
     )
 
-    /** Alta de producto. Si trae stock inicial, queda también en el historial de inventario. */
-    suspend fun crearProducto(p: Producto, usuario: Usuario) {
+    /**
+     * Alta de producto con su stock inicial en [punto] (en los demás puntos empieza en 0). Si trae stock, queda
+     * en el historial. Una categoría nueva se agrega al catálogo en el mismo batch.
+     */
+    suspend fun crearProducto(p: Producto, punto: PuntoVenta, usuario: Usuario, categoriaNueva: List<String>? = null) {
         val ref = productosRef.document()
         db.runBatch { b ->
-            b.set(ref, productoCampos(p) + mapOf("stock" to p.stock, "creado" to FieldValue.serverTimestamp()))
+            b.set(ref, productoCampos(p) + mapOf("existencias" to mapOf(punto.id to p.stock), "creado" to FieldValue.serverTimestamp()))
             if (p.stock > 0) {
-                b.set(movimientosRef.document(), movimientoCampos(ref.id, p.nombre.trim(), TipoMovimiento.Inicial, p.stock, 0, p.stock, "", usuario, null))
+                b.set(movimientosRef.document(), movimientoCampos(ref.id, p.nombre.trim(), TipoMovimiento.Inicial, p.stock, 0, p.stock, "", usuario, null, punto))
             }
+            categoriaNueva?.let { b.set(categoriasRef, mapOf("lista" to FieldValue.arrayUnion(*it.toTypedArray())), SetOptions.merge()) }
         }.await()
     }
 
     /** Edita los datos del producto. El stock no: ese cambia con ventas y movimientos de inventario. */
-    suspend fun guardarProducto(p: Producto) {
-        productosRef.document(p.id).update(productoCampos(p)).await()
+    suspend fun guardarProducto(p: Producto, categoriaNueva: List<String>? = null) {
+        db.runBatch { b ->
+            b.update(productosRef.document(p.id), productoCampos(p))
+            categoriaNueva?.let { b.set(categoriasRef, mapOf("lista" to FieldValue.arrayUnion(*it.toTypedArray())), SetOptions.merge()) }
+        }.await()
     }
 
     // ---------- Inventario (admin) ----------
 
     private fun movimientoCampos(
         productoId: String, nombre: String, tipo: TipoMovimiento, cantidad: Long,
-        antes: Long, despues: Long, nota: String, usuario: Usuario, costoCent: Long?,
+        antes: Long, despues: Long, nota: String, usuario: Usuario, costoCent: Long?, punto: PuntoVenta,
     ) = buildMap {
         put("productoId", productoId); put("nombre", nombre); put("tipo", tipo.value)
+        put("puntoId", punto.id); put("puntoNombre", punto.nombre)
         put("cantidad", cantidad); put("stockAntes", antes); put("stockDespues", despues); put("nota", nota)
         costoCent?.let { put("costoCent", it) }
         put("usuarioId", usuario.uid); put("usuarioNombre", usuario.nombreVisible)
@@ -337,38 +445,59 @@ class PosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
      * - Entrada: suma [cantidad]; con [costoCent] actualiza el costo del producto.
      * - Merma: resta [cantidad].
      * - Ajuste: deja el stock en [cantidad] (lo que se contó).
+     * Todo en el stock de [punto]; se escribe el mapa de existencias completo (y así un producto de antes se migra).
      */
-    suspend fun moverInventario(productoId: String, tipo: TipoMovimiento, cantidad: Long, nota: String, usuario: Usuario, costoCent: Long? = null) {
+    suspend fun moverInventario(
+        productoId: String, punto: PuntoVenta, tipo: TipoMovimiento, cantidad: Long, nota: String, usuario: Usuario, costoCent: Long? = null,
+    ) {
         val ref = productosRef.document(productoId)
         db.runTransaction { tx ->
             val snap = tx.get(ref)
             if (!snap.exists()) error("El producto ya no existe")
-            val antes = snap.getLong("stock") ?: 0
-            val delta = when (tipo) {
-                TipoMovimiento.Entrada, TipoMovimiento.Inicial -> cantidad
-                TipoMovimiento.Merma, TipoMovimiento.CompraCancelada -> -cantidad
-                TipoMovimiento.Ajuste -> cantidad - antes
-            }
+            val p = productoFrom(snap.id, snap.data.orEmpty())
+            val antes = Existencias.en(p, punto.id)
+            val delta = Existencias.delta(tipo, cantidad, antes)
             if (delta == 0L) error("El stock ya es $antes; no hay nada que ajustar")
-            val cambios = mutableMapOf<String, Any>("stock" to FieldValue.increment(delta), "actualizado" to FieldValue.serverTimestamp())
+            val cambios = mutableMapOf<String, Any>("existencias" to Existencias.con(p, punto.id, delta), "actualizado" to FieldValue.serverTimestamp())
             if (tipo == TipoMovimiento.Entrada && costoCent != null) cambios["costoCent"] = costoCent
             tx.update(ref, cambios)
-            val nombre = snap.getString("nombre").orEmpty()
-            tx.set(movimientosRef.document(), movimientoCampos(productoId, nombre, tipo, delta, antes, antes + delta, nota, usuario, costoCent))
+            tx.set(movimientosRef.document(), movimientoCampos(productoId, p.nombre, tipo, delta, antes, antes + delta, nota, usuario, costoCent, punto))
             // Las entradas (compras) son normales; mermas y ajustes son lo que conviene revisar
             if (tipo == TipoMovimiento.Merma || tipo == TipoMovimiento.Ajuste) {
                 Bitacora.en(
                     tx, db, usuario, AccionBitacora.Inventario,
-                    "${tipo.label} de $nombre: $antes → ${antes + delta}" + nota.trim().takeIf { it.isNotEmpty() }?.let { ". $it" }.orEmpty(),
+                    "${tipo.label} de ${p.nombre} en ${punto.nombre}: $antes → ${antes + delta}" + nota.trim().takeIf { it.isNotEmpty() }?.let { ". $it" }.orEmpty(),
                     "pos_productos/$productoId",
                 )
             }
         }.await()
     }
 
+    /**
+     * Traspaso de [cantidad] piezas de [origen] a [destino], en una transacción: baja en uno, sube en el otro y
+     * deja dos movimientos (salida y entrada). No deja pasar más de lo que hay en el origen.
+     */
+    suspend fun traspasar(productoId: String, origen: PuntoVenta, destino: PuntoVenta, cantidad: Long, nota: String, usuario: Usuario) {
+        val ref = productosRef.document(productoId)
+        db.runTransaction { tx ->
+            val snap = tx.get(ref)
+            if (!snap.exists()) error("El producto ya no existe")
+            val p = productoFrom(snap.id, snap.data.orEmpty())
+            val enOrigen = Existencias.en(p, origen.id)
+            Existencias.errorTraspaso(origen.id, destino.id, cantidad, enOrigen, origen.nombre)?.let { error(it) }
+            val enDestino = Existencias.en(p, destino.id)
+            val existencias = Existencias.de(p) + mapOf(origen.id to enOrigen - cantidad, destino.id to enDestino + cantidad)
+            tx.update(ref, mapOf("existencias" to existencias, "actualizado" to FieldValue.serverTimestamp()))
+            val texto = nota.trim().ifEmpty { "${origen.nombre} → ${destino.nombre}" }
+            tx.set(movimientosRef.document(), movimientoCampos(productoId, p.nombre, TipoMovimiento.TraspasoSalida, -cantidad, enOrigen, enOrigen - cantidad, texto, usuario, null, origen))
+            tx.set(movimientosRef.document(), movimientoCampos(productoId, p.nombre, TipoMovimiento.TraspasoEntrada, cantidad, enDestino, enDestino + cantidad, texto, usuario, null, destino))
+        }.await()
+    }
+
     fun movimientos(n: Long = 40): Flow<List<Movimiento>> = callbackFlow {
         val registration = movimientosRef.orderBy("fecha", Query.Direction.DESCENDING).limit(n)
             .addSnapshotListener { snap, error ->
+                MedidorLecturas.contar("tienda", snap)
                 if (error != null) {
                     close(error)
                     return@addSnapshotListener
@@ -405,6 +534,9 @@ class PosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
             if (!snap.exists()) error("La venta no existe")
             val v = ventaFrom(snap.id, snap.data.orEmpty())
             if (v.cancelada) error("Esta venta ya estaba cancelada")
+            // Las lecturas van antes que las escrituras: los productos, para regresar el stock a su punto
+            val piezas = v.items.groupBy { it.productoId }.mapValues { (_, l) -> l.sumOf { it.cantidad } }
+            val prods = piezas.keys.map { tx.get(productosRef.document(it)) }.filter { it.exists() }
 
             tx.update(
                 ref,
@@ -413,20 +545,58 @@ class PosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
                     "canceladaEn" to FieldValue.serverTimestamp(), "motivoCancelacion" to motivo.trim(),
                 ),
             )
-            val cancelacion = mapOf("cancelaciones" to mapOf("tickets" to 1L, "cent" to v.totalCent))
+            val cancelacion = ResumenPos.cancelacion(v)
             tx.set(resumenDiarioRef(v.dia), incrementos(ResumenPos.diario(v, -1) + cancelacion), SetOptions.merge())
             tx.set(resumenMensualRef(v.mes), incrementos(ResumenPos.mensual(v, -1) + cancelacion), SetOptions.merge())
-            v.items.groupBy { it.productoId }.forEach { (id, items) ->
-                val piezas = items.sumOf { it.cantidad }
-                tx.update(productosRef.document(id), "stock", FieldValue.increment(piezas), "vendidos", FieldValue.increment(-piezas))
+            val punto = v.puntoId ?: PuntosVenta.PRINCIPAL
+            prods.forEach { ps ->
+                val n = piezas[ps.id] ?: 0L
+                val p = productoFrom(ps.id, ps.data.orEmpty())
+                tx.update(ps.reference, "existencias", Existencias.con(p, punto, n), "vendidos", FieldValue.increment(-n))
             }
             Bitacora.en(
                 tx, db, usuario, AccionBitacora.VentaCancelada,
-                "Ticket ${v.id.take(8)} de ${v.cajeroNombre} por ${dinero(v.totalCent)} (${v.dia} ${v.horaTexto})" +
+                (if (v.esCortesia) "Cortesía ${v.id.take(8)} de ${v.cajeroNombre} (autorizó ${v.autorizoNombre}, costo ${dinero(v.costoCent)})"
+                else "Ticket ${v.id.take(8)} de ${v.cajeroNombre} por ${dinero(v.totalCent)}") + " (${v.dia} ${v.horaTexto})" +
                     motivo.trim().takeIf { it.isNotEmpty() }?.let { ". Motivo: $it" }.orEmpty(),
                 "pos_ventas/${v.id}",
             )
         }.await()
+    }
+
+    // ---------- PIN de cortesías (`pos_pines/{uid}`) ----------
+    // Cada admin crea su PIN en Cuenta; la caja lo pide para dar una cortesía. Igual que la web (escucharPines, guardarPin, quitarPin).
+
+    /** PIN de los admins (solo su hash), en vivo; sin permiso la lista queda vacía. Sin conexión sale de la copia local. */
+    fun pines(): Flow<List<PinAdmin>> = callbackFlow {
+        val registration = pinesRef.addSnapshotListener { snap, error ->
+            MedidorLecturas.contar("tienda", snap)
+            if (error != null) {
+                trySend(emptyList())
+                return@addSnapshotListener
+            }
+            trySend(snap?.documents.orEmpty().map { pinAdminFrom(it.id, it.data.orEmpty()) })
+        }
+        awaitClose { registration.remove() }
+    }
+
+    /** Guarda el PIN de [usuario] (admin) con su hash. Queda en la bitácora. */
+    suspend fun guardarPin(usuario: Usuario, pin: String, nuevo: Boolean) {
+        val b = db.batch()
+        b.set(pinesRef.document(usuario.uid), PinCortesia.datos(pin, usuario.nombreVisible) + ("actualizado" to FieldValue.serverTimestamp()))
+        Bitacora.en(b, db, usuario, AccionBitacora.PinCortesia, if (nuevo) "Creó su PIN de cortesías" else "Cambió su PIN de cortesías", "pos_pines/${usuario.uid}")
+        b.commit().await()
+    }
+
+    /** Quita el PIN de un admin (el propio, o el de otro que lo olvidó). Queda en la bitácora. */
+    suspend fun quitarPin(pin: PinAdmin, usuario: Usuario) {
+        val b = db.batch()
+        b.delete(pinesRef.document(pin.uid))
+        Bitacora.en(
+            b, db, usuario, AccionBitacora.PinCortesia,
+            if (pin.uid == usuario.uid) "Quitó su PIN de cortesías" else "Quitó el PIN de cortesías de ${pin.nombre}", "pos_pines/${pin.uid}",
+        )
+        b.commit().await()
     }
 
     // ---------- Resúmenes (estadísticas) ----------

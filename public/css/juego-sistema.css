@@ -1,0 +1,335 @@
+/* =========================================================
+   Copa Cantera · sistema de diseño del juego (/juego)
+   Tokens (colores, rarezas, radios, sombras, tipografía y movimiento) y componentes compartidos.
+   La referencia visual es el home del gacha (#p-gacha-menu): fondo azul marino con luz, paneles azul
+   profundo, rojo/naranja para competir, morado para modos especiales, oro para premios y verde para lo bueno.
+   Se carga antes de juego.css: ahí van solo los estilos propios de cada pantalla y usan estos tokens.
+   No escribas colores sueltos en las pantallas: si falta uno, agrégalo aquí.
+   ========================================================= */
+
+:root {
+  /* ---------- Fondos (azul marino) ---------- */
+  --cc-fondo-0: #050913;
+  --cc-fondo-1: #0b1324;
+  --cc-fondo-2: #12203b;
+  --cc-fondo-luz: #1e3a5f;
+  --cc-grad-fondo: radial-gradient(120% 80% at 50% 0%, var(--cc-fondo-luz) 0%, var(--cc-fondo-1) 55%, var(--cc-fondo-0) 100%);
+
+  /* ---------- Superficies (paneles y tarjetas, azul profundo) ---------- */
+  --cc-sup-1: #101b33;
+  --cc-sup-2: #172645;
+  --cc-sup-3: #203357;
+  --cc-sup-velo: rgba(2, 6, 23, .6);
+  --cc-grad-panel: linear-gradient(180deg, rgba(30, 48, 84, .92), rgba(16, 27, 51, .94));
+  --cc-borde: rgba(147, 197, 253, .16);
+  --cc-borde-fuerte: rgba(147, 197, 253, .34);
+  --cc-luz-borde: inset 0 1px 0 rgba(255, 255, 255, .08);
+
+  /* ---------- Texto ---------- */
+  --cc-texto-1: #f8fafc;
+  --cc-texto-2: #b8c4d9;
+  --cc-texto-3: #7d8aa5;
+
+  /* ---------- Identidad ---------- */
+  --cc-rojo: #e23b3e;          /* acción principal y competencia */
+  --cc-rojo-vivo: #ef4444;
+  --cc-rojo-osc: #b91c1c;
+  --cc-naranja: #f59e0b;
+  --cc-naranja-vivo: #f97316;
+  --cc-morado: #7c3aed;        /* modos especiales y progresión */
+  --cc-morado-claro: #a855f7;
+  --cc-morado-texto: #d8b4fe;
+  --cc-morado-suave: #e9d5ff;
+  --cc-oro: #facc15;           /* monedas, premios y recompensas */
+  --cc-oro-claro: #fde68a;
+  --cc-oro-osc: #b45309;
+  --cc-verde: #22c55e;         /* positivo, energía y confirmación */
+  --cc-verde-claro: #86efac;
+  --cc-verde-osc: #16a34a;
+  --cc-azul: #3b82f6;          /* navegación y equipo rival */
+  --cc-azul-claro: #93c5fd;
+  --cc-azul-osc: #1d4ed8;
+  --cc-peligro: #f87171;
+  --cc-peligro-claro: #fca5a5;
+  --cc-bloqueado: #334155;     /* secundario y bloqueado (gris azulado) */
+  --cc-bloqueado-texto: #94a3b8;
+
+  /* ---------- Degradados de identidad ---------- */
+  --cc-grad-accion: linear-gradient(120deg, var(--cc-rojo-osc) 0%, #dc2626 40%, var(--cc-naranja) 100%);
+  --cc-grad-especial: linear-gradient(120deg, #1e1b4b, #4c1d95 55%, var(--cc-morado));
+  --cc-grad-premio: linear-gradient(180deg, #fde047, var(--cc-naranja));
+  --cc-grad-ok: linear-gradient(180deg, #4ade80, var(--cc-verde-osc));
+  --cc-grad-nav: linear-gradient(180deg, rgba(30, 58, 138, .85), rgba(15, 23, 42, .92));
+  --cc-grad-claro: linear-gradient(150deg, rgba(248, 250, 252, .96), rgba(203, 213, 225, .92));
+  --cc-grad-bloqueado: linear-gradient(150deg, rgba(51, 65, 85, .9), rgba(30, 41, 59, .9));
+
+  /* ---------- Rarezas: una sola tabla para fichas, plataformas, insignias, cartas y sobres ---------- */
+  --rar-C: #94a3b8;
+  --rar-B: #4ade80;
+  --rar-A: #60a5fa;
+  --rar-S: #c084fc;
+  --rar-SR: #fbbf24;
+  --rar-SSR: #fbbf24;
+  --rar-UR: #f472b6;
+  --rar-SP: #f472b6;
+  --rar-SS: #f97316;
+  --rar-SSS: #c084fc;
+  --rar-normal: #60a5fa;
+  --rar-epico: #c084fc;
+  --rar-leyenda: #fbbf24;
+  --rar-mvp: #fde047;
+  --cc-grad-prisma: linear-gradient(120deg, #facc15, #f472b6 30%, #a855f7 55%, #22d3ee 80%, #4ade80);
+
+  /* ---------- Marcos de carta por categoría (efectos.js → marcoDe) ---------- */
+  --marco-bronce: linear-gradient(145deg, #fed7aa, #b45309 45%, #7c2d12 70%, #fdba74);
+  --marco-plata: linear-gradient(145deg, #f8fafc, #94a3b8 45%, #475569 70%, #e2e8f0);
+  --marco-oro: linear-gradient(145deg, #fef9c3, #facc15 40%, #b45309 70%, #fde68a);
+  --marco-rubi: linear-gradient(145deg, #fecdd3, #e11d48 40%, #881337 70%, #f9a8d4);
+  --marco-prisma: var(--cc-grad-prisma);
+
+  /* ---------- Partículas por categoría (efectos.js → particulasDe) ---------- */
+  --part-chispas: #fde047;
+  --part-petalos: #f9a8d4;
+  --part-llamas: #f97316;
+  --part-estrellas: #e9d5ff;
+
+  /* ---------- Fondo de la carta por posición (efectos.js → posicionDe) ---------- */
+  --pos-portero: #f59e0b;
+  --pos-defensa: #3b82f6;
+  --pos-medio: #22c55e;
+  --pos-delantero: #ef4444;
+
+  /* ---------- Formación (secciones.js → pintarFormacion) ---------- */
+  --form-pasto-1: #15803d;
+  --form-pasto-2: #16a34a;
+  --form-linea: rgba(255, 255, 255, .55);
+  --form-destino: #fde047;   /* a dónde cae el jugador que arrastras */
+  --cc-seleccion: #38bdf8;   /* opción elegida en menús y listas */
+
+  /* ---------- Almas de leyenda por estrellas (secciones.js → pintarAlmas) ---------- */
+  --alma-1: #94a3b8;
+  --alma-2: #22c55e;
+  --alma-3: #3b82f6;
+  --alma-4: #a855f7;
+  --alma-5: #f59e0b;
+  --alma-6: #ef4444;
+  --alma-7: #f472b6;
+
+  /* ---------- Forma ---------- */
+  --r-xs: 6px;
+  --r-s: 10px;
+  --r-m: 14px;
+  --r-l: 18px;
+  --r-pill: 999px;
+  --sombra-1: 0 2px 6px rgba(0, 0, 0, .35);
+  --sombra-2: 0 6px 16px rgba(0, 0, 0, .42);
+  --sombra-3: 0 14px 36px rgba(0, 0, 0, .55);
+  --sombra-boton: 0 4px 0 rgba(0, 0, 0, .35);
+  --e-1: 4px;
+  --e-2: 8px;
+  --e-3: 12px;
+  --e-4: 16px;
+  --e-5: 24px;
+
+  /* ---------- Tipografía ---------- */
+  --t-titulo: 'Saira Condensed', 'Saira', sans-serif;   /* deportiva: cursiva, mayúsculas, 800–900 */
+  --t-cuerpo: 'Saira', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --fs-xs: 11px;
+  --fs-s: 13px;
+  --fs-m: 15px;
+  --fs-l: 18px;
+  --fs-xl: 24px;
+  --fs-xxl: 32px;
+
+  /* ---------- Movimiento ---------- */
+  --dur-r: .12s;
+  --dur-m: .25s;
+  --dur-l: .45s;
+  --curva: cubic-bezier(.2, .9, .3, 1);
+  --curva-rebote: cubic-bezier(.2, 1.4, .4, 1);
+
+  color-scheme: dark;
+}
+
+/* ---------- Base ---------- */
+html, body { background: var(--cc-fondo-1); color: var(--cc-texto-1); font-family: var(--t-cuerpo); }
+body { background: var(--cc-grad-fondo) fixed, var(--cc-fondo-1); }
+
+/* ---------- Tipografía ---------- */
+.cc-titulo { font-family: var(--t-titulo); font-weight: 900; font-style: italic; text-transform: uppercase; letter-spacing: .02em; line-height: 1; margin: 0; }
+.cc-subtitulo { font-family: var(--t-titulo); font-weight: 800; font-style: italic; text-transform: uppercase; font-size: var(--fs-l); letter-spacing: .02em; color: var(--cc-oro); margin: var(--e-4) 0 var(--e-2); }
+.cc-numero { font-family: var(--t-titulo); font-weight: 800; font-variant-numeric: tabular-nums; }
+
+/* ---------- Fondo del juego (el del home, como capa reutilizable) ---------- */
+.cc-fondo { position: absolute; inset: 0; z-index: -1; overflow: hidden; background: var(--cc-grad-fondo); pointer-events: none; }
+.cc-fondo::before { content: ''; position: absolute; left: 50%; top: -30%; width: 120%; height: 90%; transform: translateX(-50%); background: conic-gradient(from 180deg at 50% 0%, transparent 150deg, rgba(125, 211, 252, .10) 165deg, transparent 172deg, rgba(167, 139, 250, .10) 185deg, transparent 195deg, rgba(125, 211, 252, .08) 205deg, transparent 215deg); }
+
+/* ---------- Botones ----------
+   .btn                 secundario (panel azul)
+   .btn.primario        acción principal (rojo → naranja)
+   .btn.especial        modos especiales (morado)      · .btn.gacha es el mismo
+   .btn.premio          cobrar o reclamar (oro)
+   .btn.ok              confirmar (verde)
+   .btn.fantasma        sin fondo
+   .btn:disabled        bloqueado (gris azulado)
+   .btn.grande / .chico tamaños */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; padding: 0 20px; border-radius: var(--r-m); background: var(--cc-grad-panel); border: 1px solid var(--cc-borde-fuerte); box-shadow: var(--cc-luz-borde), var(--sombra-1); font-weight: 700; font-size: 16px; text-decoration: none; color: var(--cc-texto-1); transition: transform var(--dur-r), filter var(--dur-m), border-color var(--dur-m); }
+.btn:not(:disabled):hover { border-color: var(--cc-azul-claro); filter: brightness(1.08); }
+.btn:active { transform: scale(.97); }
+.btn:not(:disabled):active { transform: translateY(2px) scale(.97); filter: brightness(.94); box-shadow: inset 0 2px 5px rgba(0, 0, 0, .35); }
+.btn:focus-visible { outline: 2px solid var(--cc-oro); outline-offset: 2px; }
+.btn:disabled { cursor: default; background: var(--cc-grad-bloqueado); border-color: rgba(255, 255, 255, .1); color: var(--cc-bloqueado-texto); box-shadow: none; filter: none; opacity: .75; }
+.btn.primario { background: var(--cc-grad-accion); border-color: var(--cc-oro-claro); color: #fff; text-shadow: 0 1px 0 rgba(0, 0, 0, .3); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 4px 12px rgba(220, 38, 38, .3); }
+.btn.especial, .btn.gacha { background: var(--cc-grad-especial); border-color: #c4b5fd; color: #fff; }
+.btn.premio { background: var(--cc-grad-premio); border-color: #fff7c2; color: #3b1d00; text-shadow: none; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 0 14px rgba(250, 204, 21, .45); }
+.btn.ok { background: var(--cc-grad-ok); border-color: var(--cc-verde-claro); color: #fff; }
+.btn.fantasma { background: transparent; box-shadow: none; }
+.btn.grande { min-height: 58px; font-size: 20px; font-family: var(--t-titulo); font-weight: 800; font-style: italic; text-transform: uppercase; letter-spacing: .03em; }
+.btn.chico { height: 34px; min-height: 34px; padding: 0 10px; font-size: 13px; border-radius: var(--r-s); }
+.btn.primario:disabled, .btn.especial:disabled, .btn.gacha:disabled, .btn.premio:disabled, .btn.ok:disabled { background: var(--cc-grad-bloqueado); border-color: rgba(255, 255, 255, .1); color: var(--cc-bloqueado-texto); text-shadow: none; box-shadow: none; }
+/* Botón redondo o cuadrado solo con icono (volver, música…) */
+.icono { width: 44px; height: 44px; border-radius: var(--r-m); display: grid; place-items: center; font-size: 18px; color: var(--cc-texto-1); background: var(--cc-sup-velo); border: 1px solid var(--cc-borde-fuerte); transition: transform var(--dur-r), border-color var(--dur-m); }
+.icono:hover { border-color: var(--cc-azul-claro); }
+.icono:active { transform: scale(.94); }
+
+/* ---------- Paneles y tarjetas ---------- */
+.cc-panel { background: var(--cc-grad-panel); border: 1px solid var(--cc-borde); border-radius: var(--r-m); box-shadow: var(--cc-luz-borde), var(--sombra-1); padding: var(--e-3) var(--e-4); }
+.cc-tarjeta { position: relative; overflow: hidden; display: flex; align-items: center; gap: var(--e-3); padding: var(--e-3) var(--e-4); border-radius: var(--r-l); background: var(--cc-grad-panel); border: 1px solid var(--cc-borde-fuerte); box-shadow: var(--cc-luz-borde), var(--sombra-2); color: var(--cc-texto-1); text-align: left; transition: transform var(--dur-r), border-color var(--dur-m); }
+.cc-tarjeta.accion { background: var(--cc-grad-accion); border: 2px solid var(--cc-oro-claro); }
+.cc-tarjeta.especial { background: var(--cc-grad-especial); border: 2px solid #c4b5fd; }
+.cc-tarjeta.premio { border-color: var(--cc-oro); box-shadow: 0 0 0 1px rgba(250, 204, 21, .25), 0 0 18px rgba(250, 204, 21, .25); }
+.cc-tarjeta.bloqueada { background: var(--cc-grad-bloqueado); border-color: rgba(255, 255, 255, .1); color: var(--cc-bloqueado-texto); box-shadow: none; }
+button.cc-tarjeta:not(:disabled):active { transform: scale(.98); }
+
+/* ---------- Insignia de categoría (rareza) ---------- */
+.gacha-cat { --c: var(--rar-C); width: 44px; height: 44px; border-radius: var(--r-s); display: grid; place-items: center; font-family: var(--t-titulo); font-weight: 900; font-size: 18px; background: color-mix(in srgb, var(--c) 22%, var(--cc-fondo-1)); color: color-mix(in srgb, var(--c) 55%, #fff); border: 1px solid color-mix(in srgb, var(--c) 55%, transparent); }
+.cat-C { --c: var(--rar-C); } .cat-B { --c: var(--rar-B); } .cat-A { --c: var(--rar-A); } .cat-S { --c: var(--rar-S); }
+.cat-SR { --c: var(--rar-SR); } .cat-SSR { --c: var(--rar-SSR); } .cat-UR { --c: var(--rar-UR); } .cat-SP { --c: var(--rar-SP); }
+.cat-SS { --c: var(--rar-SS); } .cat-SSS { --c: var(--rar-SSS); }
+.rareza-normal { --c: var(--rar-normal); } .rareza-epico { --c: var(--rar-epico); } .rareza-leyenda { --c: var(--rar-leyenda); } .rareza-mvp { --c: var(--rar-mvp); }
+
+/* ---------- Barra de progreso ---------- */
+.cc-progreso, .gacha-barra { --v: 0%; --c1: var(--cc-morado); --c2: var(--cc-morado-claro); display: block; height: 8px; border-radius: var(--r-pill); background: rgba(2, 6, 23, .55); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .5); overflow: hidden; }
+.cc-progreso::before, .gacha-barra::before { content: ''; display: block; height: 100%; width: var(--v); border-radius: inherit; background: linear-gradient(90deg, var(--c1), var(--c2)); transition: width var(--dur-l) var(--curva); }
+.cc-progreso.ok { --c1: var(--cc-verde-osc); --c2: #4ade80; }
+.cc-progreso.premio { --c1: var(--cc-naranja); --c2: var(--cc-oro); }
+.cc-progreso.accion { --c1: var(--cc-rojo-vivo); --c2: var(--cc-naranja-vivo); }
+.cc-progreso.lleno::before { background: var(--cc-grad-premio); }
+
+/* ---------- Indicador de nivel ---------- */
+.cc-nivel, .gacha-nivel { font-family: var(--t-titulo); font-weight: 800; font-style: italic; color: var(--cc-morado-texto); font-size: 22px; line-height: 1; }
+
+/* ---------- Etiquetas (oferta, nuevo, MVP, límite…) ---------- */
+.cc-etiqueta { --c: var(--cc-oro); display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: var(--r-pill); font-size: var(--fs-xs); font-weight: 900; letter-spacing: .04em; text-transform: uppercase; color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); white-space: nowrap; }
+.cc-etiqueta.oferta { --c: var(--cc-verde-claro); }
+.cc-etiqueta.nuevo { --c: var(--cc-peligro-claro); }
+.cc-etiqueta.especial { --c: var(--cc-morado-texto); }
+.cc-etiqueta.llena { color: #1c1917; background: var(--cc-grad-premio); border-color: transparent; }
+.cc-etiqueta.rareza-normal { --c: var(--rar-normal); } .cc-etiqueta.rareza-epico { --c: var(--rar-epico); } .cc-etiqueta.rareza-leyenda { --c: var(--rar-leyenda); } .cc-etiqueta.rareza-mvp { --c: var(--rar-mvp); }
+
+/* ---------- Aviso (punto rojo de novedades) ---------- */
+.cc-punto, .gh-punto { position: absolute; top: -2px; right: -2px; width: 11px; height: 11px; border-radius: 50%; background: var(--cc-rojo-vivo); border: 2px solid #fff; box-shadow: 0 0 6px rgba(239, 68, 68, .8); animation: cc-punto 1.6s ease-out infinite; }
+/* Onda que sale del punto para llamar la atención */
+@keyframes cc-punto { 0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, .75), 0 0 6px rgba(239, 68, 68, .8); transform: scale(1); } 15% { transform: scale(1.25); } 30% { transform: scale(1); } 70%, 100% { box-shadow: 0 0 0 9px rgba(239, 68, 68, 0), 0 0 6px rgba(239, 68, 68, .8); } }
+
+/* ---------- Bloqueado ---------- */
+.cc-candado, .gacha-candado { display: flex; align-items: center; gap: var(--e-2); color: var(--cc-bloqueado-texto); background: var(--cc-grad-bloqueado); border: 1px solid rgba(255, 255, 255, .1); border-radius: var(--r-m); padding: var(--e-3) var(--e-4); margin: 0; }
+.cc-candado > i:first-child, .gacha-candado > i:first-child { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: var(--r-s); background: var(--cc-bloqueado); color: var(--cc-bloqueado-texto); }
+
+/* ---------- Pestañas y selectores ---------- */
+.chips, .cc-pestanas { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.chip, .cc-pestana { white-space: nowrap; padding: 0 14px; height: 40px; border-radius: var(--r-pill); background: var(--cc-sup-velo); border: 1px solid var(--cc-borde-fuerte); font-weight: 700; font-size: 14px; color: var(--cc-texto-2); transition: background var(--dur-m), color var(--dur-m), border-color var(--dur-m); }
+.chip:hover, .cc-pestana:hover { border-color: var(--cc-azul-claro); color: var(--cc-texto-1); }
+.chip.on, .cc-pestana.on { background: var(--cc-grad-nav); border-color: var(--cc-azul-claro); color: #fff; box-shadow: 0 0 0 2px rgba(56, 189, 248, .25), 0 0 12px rgba(56, 189, 248, .25); }
+.gacha-select, .gacha-input, .gacha-llave-input { border-radius: var(--r-s); border: 1px solid var(--cc-borde-fuerte); background: var(--cc-fondo-0); color: var(--cc-texto-1); }
+.gacha-select:focus, .gacha-input:focus, .gacha-llave-input:focus { border-color: var(--cc-morado-claro); outline: none; }
+
+/* ---------- Listas y rankings ---------- */
+.cc-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.cc-fila { display: flex; align-items: center; gap: var(--e-3); padding: var(--e-2) var(--e-3); border-radius: var(--r-m); background: var(--cc-grad-panel); border: 1px solid var(--cc-borde); box-shadow: var(--cc-luz-borde); }
+.cc-fila.mio { border-color: var(--cc-morado-claro); background: linear-gradient(90deg, rgba(168, 85, 247, .22), var(--cc-sup-1)); }
+.cc-fila.hecha { opacity: .7; }
+.cc-fila.cerrada { opacity: .6; }
+
+/* ---------- Píldora de recurso (contadores de energía, monedas, diamantes y poder) ---------- */
+.ccg-ico { width: 1.25em; height: 1.25em; vertical-align: -0.28em; flex: none; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .45)); }
+.ccg-barra-recursos { display: flex; gap: 8px; align-items: center; flex-wrap: nowrap; }
+.ccg-pildora { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px 0 4px; border-radius: var(--r-pill); background: linear-gradient(180deg, rgba(15, 23, 42, .95), rgba(30, 41, 59, .9)); border: 1px solid rgba(255, 255, 255, .14); box-shadow: var(--cc-luz-borde), var(--sombra-1); color: #fff; font: inherit; font-weight: 900; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ccg-pildora[hidden] { display: none; }
+.ccg-pildora .ccg-ico { width: 26px; height: 26px; margin: 0 0 0 -2px; }
+.ccg-pildora b { font-size: 15px; min-width: 3ch; }
+.ccg-pildora small { font-size: .7rem; color: var(--cc-texto-2); font-weight: 700; }
+.ccg-pildora small:empty { display: none; }
+button.ccg-pildora { cursor: pointer; }
+.ccg-pildora .cc-mas { width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; background: var(--cc-verde-osc); color: #fff; font-size: 10px; box-shadow: 0 0 0 2px rgba(255, 255, 255, .15); }
+.ccg-pildora.poca b { color: var(--cc-peligro-claro); }
+.ccg-pildora.poder b { color: var(--cc-morado-suave); }
+.ccg-pildora.ccg-golpe { animation: ccg-golpe .28s ease-out; }
+@keyframes ccg-golpe { 40% { transform: scale(1.14); box-shadow: 0 0 18px rgba(250, 204, 21, .7); } }
+
+/* ---------- Barra superior global ----------
+   Home: .gh-top (completa). Secciones: .barra.cc-barra (compacta): volver, título, chip de cuenta y recursos.
+   Las dos usan el mismo chip de cuenta (barra.js → chipCuenta) y las mismas píldoras. */
+.barra { display: flex; align-items: center; gap: var(--e-2); padding: calc(8px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left)); background: linear-gradient(180deg, rgba(5, 9, 19, .92), rgba(11, 19, 36, .78)); border-bottom: 1px solid var(--cc-borde); box-shadow: 0 6px 18px rgba(0, 0, 0, .3); flex: none; position: relative; z-index: 3; }
+.barra-titulo { font-family: var(--t-titulo); font-weight: 800; font-style: italic; text-transform: uppercase; font-size: var(--fs-xl); letter-spacing: .02em; display: flex; align-items: baseline; gap: 10px; min-width: 0; text-shadow: 0 2px 0 rgba(0, 0, 0, .35); }
+.barra-titulo small { font-family: var(--t-cuerpo); font-style: normal; font-size: 14px; color: var(--cc-oro); font-weight: 700; text-transform: none; }
+.cc-barra .barra-titulo { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+.cc-barra .ccg-barra-recursos { margin-left: auto; }
+.cc-cuenta { display: inline-flex; align-items: center; gap: 8px; padding: 3px 12px 3px 3px; border-radius: 12px 30px 30px 12px; background: linear-gradient(90deg, rgba(30, 41, 59, .95), rgba(30, 41, 59, .55)); border: 0; color: #fff; font: inherit; cursor: pointer; flex: none; }
+.cc-cuenta-avatar { width: 34px; height: 34px; flex: none; border-radius: var(--r-s); overflow: hidden; border: 2px solid var(--cc-oro-claro); background: linear-gradient(160deg, #334155, #0f172a); box-shadow: 0 0 10px rgba(250, 204, 21, .3); }
+.cc-cuenta-avatar svg, .cc-cuenta-avatar img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.cc-cuenta-datos { display: grid; gap: 3px; min-width: 64px; }
+.cc-cuenta-datos .cc-nivel { font-size: 16px; }
+.cc-cuenta-datos .gacha-barra { height: 5px; }
+/* Ventana angosta: el chip queda solo con el avatar y la energía sin reloj */
+@media (max-width: 680px) {
+  .cc-barra { gap: 6px; }
+  .cc-barra .barra-titulo { font-size: var(--fs-l); }
+  .cc-barra .cc-cuenta { padding-right: 3px; }
+  .cc-barra .cc-cuenta-datos, .cc-barra .cc-energia small, .cc-barra .cc-energia .cc-mas { display: none; }
+  .cc-barra .ccg-barra-recursos { gap: 5px; }
+  .cc-barra .ccg-pildora { padding-right: 8px; }
+}
+@media (max-width: 420px) {
+  .cc-barra { flex-wrap: wrap; }
+  .cc-barra .ccg-barra-recursos { width: 100%; justify-content: flex-end; }
+}
+/* Teléfono acostado: barra bajita */
+@media (orientation: landscape) and (max-height: 500px) {
+  .barra { padding-top: calc(4px + env(safe-area-inset-top)); padding-bottom: 4px; }
+  .barra .icono { width: 38px; height: 38px; }
+  .cc-cuenta-avatar { width: 30px; height: 30px; }
+  .ccg-pildora { height: 30px; }
+}
+
+/* ---------- Modales y ventanas emergentes ---------- */
+.modal { position: fixed; inset: 0; z-index: 50; background: rgba(2, 6, 23, .72); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); display: grid; place-items: center; padding: 16px; }
+.modal:not([hidden]) .caja { animation: cc-abrir var(--dur-m) var(--curva-rebote); }
+.modal .caja { background: var(--cc-grad-panel); border: 1px solid var(--cc-borde-fuerte); border-radius: var(--r-l); box-shadow: var(--cc-luz-borde), var(--sombra-3); padding: 18px; width: min(340px, 100%); display: grid; gap: 10px; text-align: center; }
+.modal h2 { font-family: var(--t-titulo); font-style: italic; text-transform: uppercase; margin: 0 0 4px; font-size: var(--fs-xxl); }
+
+/* ---------- Notificación flotante ---------- */
+.toast { position: fixed; z-index: 70; top: calc(10px + env(safe-area-inset-top)); left: 50%; transform: translate(-50%, calc(-100% - 30px)); opacity: 0; background: linear-gradient(180deg, rgba(23, 38, 69, .97), rgba(11, 19, 36, .97)); border: 1px solid var(--cc-oro); color: var(--cc-oro-claro); border-radius: var(--r-m); box-shadow: var(--sombra-2); padding: 8px 14px; font-weight: 700; font-size: 14px; transition: transform var(--dur-m) var(--curva-rebote), opacity var(--dur-m); pointer-events: none; max-width: 90vw; }
+.toast.ver { transform: translate(-50%, 0); opacity: 1; }
+.toast i { margin-right: 6px; color: var(--cc-oro); }
+
+/* ---------- Animaciones del sistema ---------- */
+.cc-entrar { animation: cc-entrar var(--dur-l) var(--curva) both; animation-delay: calc(var(--i, 0) * 50ms); }
+.cc-brillo { position: relative; overflow: hidden; }
+.cc-brillo::after { content: ''; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%; background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .45), transparent); transform: skewX(-20deg); animation: ccg-destello 3.2s ease-in-out infinite; pointer-events: none; }
+.cc-listo { animation: cc-latido 1.4s ease-in-out infinite; }
+.cc-desbloqueo { animation: cc-desbloqueo .6s var(--curva-rebote) both; }
+@keyframes cc-entrar { from { opacity: 0; transform: translateY(12px) scale(.97); } }
+@keyframes cc-abrir { from { opacity: 0; transform: scale(.9); } }
+@keyframes cc-latido { 50% { box-shadow: 0 0 0 3px rgba(250, 204, 21, .35), 0 0 18px rgba(250, 204, 21, .45); } }
+@keyframes cc-desbloqueo { 0% { transform: scale(.6); opacity: 0; filter: brightness(2); } 60% { transform: scale(1.08); opacity: 1; } 100% { transform: none; filter: none; } }
+@keyframes ccg-destello { 0%, 70% { left: -60%; } 100% { left: 130%; } }
+
+/* Hundirse al tocar: las piezas táctiles del gacha (los .btn ya lo hacen) */
+.gh-op:not(:disabled):active .gh-op-ico, .gh-ficha:active .gh-figura, .cc-sobre:active .cc-sobre-arte, .cc-producto:active .cc-producto-ico,
+.gacha-cap:not(:disabled):active, .gacha-nivel-historia:not(:disabled):active, .chip:active, .cc-pestana:active, .gh-evento-mvp:active, button.ccg-pildora:active { transform: translateY(1px) scale(.93); filter: brightness(.92); }
+
+@media (prefers-reduced-motion: reduce) {
+  .cc-entrar, .cc-listo, .cc-desbloqueo, .cc-brillo::after, .modal:not([hidden]) .caja, .cc-punto, .gh-punto { animation: none; }
+  .btn, .chip, .cc-tarjeta, .toast { transition: none; }
+}

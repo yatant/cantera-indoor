@@ -10,8 +10,41 @@ export const DIAS_CREDITO_DEFAULT = 7;
 /** RFC de México: 12 caracteres (empresa) o 13 (persona física). Vacío también se acepta. */
 export const rfcValido = (rfc) => !rfc || /^[A-ZÑ&]{3,4}[0-9]{6}[A-Z0-9]{3}$/.test(rfc);
 
+/** Pasos del formulario de proveedor (más de 5 campos): lo que se revisa va en el primero. Espejo: ComprasCalc.PASOS_PROVEEDOR. */
+export const PASOS_PROVEEDOR = ['Proveedor', 'Contacto'];
+
+/** Primer error del proveedor ('' si está bien); [dias] es el texto de días de crédito (vacío = contado). Espejo: ComprasCalc.errorProveedor. */
+export function errorProveedor(nombre, rfc, dias) {
+    const d = String(dias ?? '').trim() ? Number(String(dias).trim()) : 0;
+    return !String(nombre ?? '').trim() ? 'Escribe el nombre del proveedor.'
+        : !rfcValido(String(rfc ?? '').trim().toUpperCase()) ? 'El RFC no tiene el formato correcto (12 o 13 caracteres).'
+        : !Number.isInteger(d) || d < 0 || d > 365 ? 'Los días de crédito deben ser un número entero entre 0 y 365.'
+        : '';
+}
+
 /** Folio fiscal (UUID del CFDI): 36 caracteres, p. ej. 6F9619FF-8B86-D011-B42D-00C04FC964FF. Vacío también se acepta. */
 export const folioFiscalValido = (uuid) => !uuid || /^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$/.test(uuid);
+
+/** Pasos del formulario de gasto (más de 5 campos). Espejo: ComprasCalc.PASOS_GASTO. */
+export const PASOS_GASTO = ['Gasto', 'Pago', 'Factura'];
+/** En qué paso está cada campo del gasto. Espejo: ComprasCalc.pasoDeCampoGasto. */
+export const pasoDeCampoGasto = (c) => (c === 'turno' ? 2 : c === 'rfc' || c === 'folioFiscal' ? 3 : 1);
+
+/**
+ * Primer error del gasto y el campo al que va ({ error: '', campo: '' } si está bien). Espejo: ComprasCalc.errorGasto.
+ * Campos: monto, dia, persona, descripcion, turno, rfc, folioFiscal.
+ */
+export function errorGasto({ montoCent, fechaFutura, sueldo, hayPersona, descripcion, pagoCaja, hayTurno, rfc, folioFiscal }) {
+    const r = (error, campo) => ({ error, campo });
+    if (!(montoCent > 0)) return r('Escribe el monto.', 'monto');
+    if (fechaFutura) return r('Elige una fecha que no sea futura.', 'dia');
+    if (sueldo && !hayPersona) return r('Elige a quién se le paga el sueldo.', 'persona');
+    if (!sueldo && !String(descripcion ?? '').trim()) return r('Escribe en qué se gastó.', 'descripcion');
+    if (pagoCaja && !hayTurno) return r('Elige de qué caja (turno abierto) salió el dinero.', 'turno');
+    if (!rfcValido(String(rfc ?? '').trim().toUpperCase())) return r('El RFC no tiene el formato correcto (12 o 13 caracteres).', 'rfc');
+    if (!folioFiscalValido(String(folioFiscal ?? '').trim().toUpperCase())) return r('El folio fiscal debe tener 36 caracteres con guiones (está en la factura).', 'folioFiscal');
+    return r('', '');
+}
 
 /** Total de los renglones [{ cantidad, costoCent }] en centavos. */
 export const totalCompra = (items) => (items || []).reduce((t, i) => t + i.cantidad * i.costoCent, 0);
@@ -60,6 +93,13 @@ export function errorCompra(c) {
     }
     return '';
 }
+
+/** Pasos del formulario de compra (más de 5 campos). Espejo: ComprasCalc.PASOS_COMPRA. */
+export const PASOS_COMPRA = ['Proveedor', 'Productos', 'Pago'];
+/** Campos de la compra a los que va un error (ver campos.js). */
+export const CAMPOS_COMPRA = ['proveedor', 'dia', 'productos', 'vence', 'turno', 'pago'];
+/** En qué paso está cada campo de la compra. Espejo: ComprasCalc.pasoDeCampoCompra. */
+export const pasoDeCampoCompra = (c) => (c === 'productos' ? 2 : c === 'vence' || c === 'turno' || c === 'pago' ? 3 : 1);
 
 /** Revisa un abono a una compra a crédito. '' si está bien. */
 export function errorAbono(compra, montoCent, pago, turno) {

@@ -7,14 +7,15 @@
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#000000">
   <link rel="icon" href="/icons/icono.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="preload" href="/fonts/saira.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/saira-italica.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/fuentes.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
   <link rel="stylesheet" href="/css/cantera.css">
   <link rel="stylesheet" href="/css/admin.css">
+  <link rel="stylesheet" href="/css/admin-pantallas.css">
   <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
-  <script>try { var t = localStorage.getItem('tema'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+  <script src="/js/tema.js"></script>
 </head>
 <body>
 <div id="app" v-cloak>
@@ -25,10 +26,10 @@
       <div class="toolbar" style="margin:0">
         <label class="field" style="flex:0 0 170px">Mes<input type="month" v-model="s.gastos.mes" :max="mesActual"></label>
         <button class="btn" style="align-self:flex-end" @click="s.gastos.verPersonal = true"><i class="fa-solid fa-users"></i> Personal</button>
-        <button class="btn primary" style="align-self:flex-end" @click="abrirGasto"><i class="fa-solid fa-plus"></i> Nuevo gasto</button>
+        <button class="btn primary" style="align-self:flex-end" @click="abrirGasto" data-atajo="n" title="Atajo: N"><i class="fa-solid fa-plus"></i> Nuevo gasto</button>
       </div>
     </div>
-    <div v-if="s.gastos.lista === null" class="spinner"></div>
+    <div v-if="s.gastos.lista === null" class="esqueleto" role="status" aria-label="Cargando…"></div>
     <template v-else>
       <div v-if="!s.gastos.lista.length" class="card empty"><i class="fa-solid fa-money-bill-wave"></i><h3>Sin gastos este mes</h3><p>Registra renta, servicios, insumos o sueldos con «Nuevo gasto».</p></div>
       <div v-else class="grid2" style="margin-top:0">
@@ -70,56 +71,59 @@
       </div>
     </template>
   </section>
-<div v-if="s.gastos.nuevo" class="modal-bg" @click.self="s.gastos.nuevo = null">
-  <form class="card modal" @submit.prevent="guardarGasto">
-    <h3>Nuevo gasto</h3>
-    <div class="form">
-      <div class="field full">Categoría
-        <div class="chips"><button type="button" v-for="(nom, id) in CATEGORIAS_GASTO" :key="id" :class="{ on: s.gastos.nuevo.categoria === id }" @click="s.gastos.nuevo.categoria = id">{{ nom }}</button></div>
-      </div>
-      <p v-if="s.gastos.nuevo.categoria === 'insumos'" class="aviso-compras full"><i class="fa-solid fa-circle-info"></i> Insumos son cosas que se usan (hielo, vasos, servilletas, balones). La mercancía para vender (refrescos, botanas, dulces) se registra en <a href="/admin/tienda/compras">Compras</a>: si se pone aquí, la ganancia la resta dos veces.</p>
-      <template v-if="s.gastos.nuevo.categoria === 'sueldos'">
-        <div class="field full">¿A quién?
-          <div v-if="!personalActivo.length" class="error" style="margin:0">Primero da de alta al personal con el botón «Personal».</div>
-          <div class="chips"><button type="button" v-for="p in personalActivo" :key="p.id" :class="{ on: s.gastos.nuevo.personaId === p.id }" @click="elegirPersona(p.id)">{{ p.nombre }}<template v-if="p.puesto"> · {{ p.puesto }}</template></button></div>
-        </div>
-        <label class="field full">Periodo que cubre<input v-model="s.gastos.nuevo.periodo" maxlength="60" placeholder="Ej. Semana 2–7 nov"></label>
-      </template>
-      <label class="field">Monto<input v-model="s.gastos.nuevo.monto" inputmode="decimal" placeholder="0.00" required></label>
-      <label class="field">Fecha<input type="date" v-model="s.gastos.nuevo.dia" :max="hoy" required></label>
-      <label class="field full">{{ s.gastos.nuevo.categoria === 'sueldos' ? 'Nota (opcional)' : 'Descripción' }}<input v-model="s.gastos.nuevo.descripcion" maxlength="200" :placeholder="s.gastos.nuevo.categoria === 'sueldos' ? '' : 'Ej. Recibo de luz de octubre'"></label>
-      <div class="field full">¿Cómo se pagó?
-        <div class="chips"><button type="button" v-for="(nom, id) in PAGOS_GASTO" :key="id" :class="{ on: s.gastos.nuevo.pago === id }" @click="s.gastos.nuevo.pago = id">{{ nom }}</button></div>
-      </div>
-      <div v-if="s.gastos.nuevo.pago === 'caja'" class="field full">¿De qué caja? Se resta en el corte de ese turno.
-        <div v-if="!s.gastos.abiertos.length" class="error" style="margin:0">No hay ningún turno de caja abierto.</div>
-        <div class="chips"><button type="button" v-for="t in s.gastos.abiertos" :key="t.id" :class="{ on: s.gastos.nuevo.turnoId === t.id }" @click="s.gastos.nuevo.turnoId = t.id">{{ t.cajeroNombre }} · desde {{ horaDe(t.aperturaLocal) }}</button></div>
-      </div>
-      <p class="faint full" style="margin:0;font-size:13px">Si hay factura, anota sus datos para el contador (opcional):</p>
-      <label class="field">RFC de quien factura<input v-model="s.gastos.nuevo.rfc" maxlength="13" placeholder="Ej. CFE370814QI0" autocapitalize="characters"></label>
-      <label class="field">Folio fiscal (UUID)<input v-model="s.gastos.nuevo.folioFiscal" maxlength="36" placeholder="36 caracteres con guiones" autocapitalize="characters"></label>
+<form-vista v-if="s.gastos.nuevo" titulo="Nuevo gasto" :pasos="PASOS_GASTO" v-model:paso="s.gastos.nuevo.paso" texto-guardar="Registrar" texto-guardando="Registrando…"
+  :error="s.gastos.nuevo.campo ? '' : s.gastos.nuevo.error" :enviando="s.gastos.nuevo.enviando" @siguiente="siguienteGasto" @guardar="guardarGasto" @cerrar="s.gastos.nuevo = null">
+  <template v-slot:previa>
+    <tarjeta-previa icono="fa-solid fa-receipt" :titulo="previaGasto.titulo || (s.gastos.nuevo.categoria === 'sueldos' ? '¿A quién se le paga?' : 'Descripción del gasto')" :vacio="!previaGasto.titulo"
+      :detalle="previaGasto.detalle" :dato="previaGasto.montoCent ? dinero(previaGasto.montoCent) : '$—'">
+      <span v-if="previaGasto.turno" class="chip-cat"><i class="fa-solid fa-cash-register"></i> {{ previaGasto.turno }}</span>
+      <span v-if="s.gastos.nuevo.periodo.trim() && s.gastos.nuevo.categoria === 'sueldos'" class="chip-cat">{{ s.gastos.nuevo.periodo.trim() }}</span>
+      <span v-if="s.gastos.nuevo.rfc.trim() || s.gastos.nuevo.folioFiscal.trim()" class="chip-cat"><i class="fa-solid fa-file-invoice"></i> Con factura</span>
+    </tarjeta-previa>
+  </template>
+  <section v-show="s.gastos.nuevo.paso === 1" class="form">
+    <div class="field full">Categoría
+      <div class="chips"><button type="button" v-for="(nom, id) in CATEGORIAS_GASTO" :key="id" :class="{ on: s.gastos.nuevo.categoria === id }" @click="s.gastos.nuevo.categoria = id; limpiarCampo(s.gastos.nuevo, 'descripcion'); limpiarCampo(s.gastos.nuevo, 'persona')">{{ nom }}</button></div>
     </div>
-    <div v-if="s.gastos.nuevo.error" class="error">{{ s.gastos.nuevo.error }}</div>
-    <div class="acciones">
-      <button type="button" class="btn" @click="s.gastos.nuevo = null">Cancelar</button>
-      <button class="btn primary" :disabled="s.gastos.nuevo.enviando">{{ s.gastos.nuevo.enviando ? 'Guardando…' : 'Registrar' }}</button>
+    <p v-if="s.gastos.nuevo.categoria === 'insumos'" class="aviso-compras full"><i class="fa-solid fa-circle-info"></i> Insumos son cosas que se usan (hielo, vasos, servilletas, balones). La mercancía para vender (refrescos, botanas, dulces) se registra en <a href="/admin/tienda/compras">Compras</a>: si se pone aquí, la ganancia la resta dos veces.</p>
+    <template v-if="s.gastos.nuevo.categoria === 'sueldos'">
+      <div class="field full">¿A quién?
+        <div v-if="!personalActivo.length" class="error" style="margin:0">Primero da de alta al personal con el botón «Personal».</div>
+        <div class="chips"><button type="button" v-for="p in personalActivo" :key="p.id" :class="{ on: s.gastos.nuevo.personaId === p.id }" @click="elegirPersona(p.id); limpiarCampo(s.gastos.nuevo, 'persona')">{{ p.nombre }}<template v-if="p.puesto"> · {{ p.puesto }}</template></button></div>
+        <error-campo :f="s.gastos.nuevo" campo="persona"></error-campo>
+      </div>
+      <label class="field full">Periodo que cubre<input v-model="s.gastos.nuevo.periodo" maxlength="60" placeholder="Ej. Semana 2–7 nov"></label>
+    </template>
+    <label class="field">Monto<input v-model="s.gastos.nuevo.monto" inputmode="decimal" placeholder="0.00" :aria-invalid="s.gastos.nuevo.campo === 'monto'" aria-describedby="error-monto" @input="limpiarCampo(s.gastos.nuevo, 'monto')"><error-campo :f="s.gastos.nuevo" campo="monto"></error-campo></label>
+    <label class="field">Fecha<input type="date" v-model="s.gastos.nuevo.dia" :max="hoy" :aria-invalid="s.gastos.nuevo.campo === 'dia'" aria-describedby="error-dia" @input="limpiarCampo(s.gastos.nuevo, 'dia')"><error-campo :f="s.gastos.nuevo" campo="dia"></error-campo></label>
+    <label class="field full">{{ s.gastos.nuevo.categoria === 'sueldos' ? 'Nota (opcional)' : 'Descripción' }}<input v-model="s.gastos.nuevo.descripcion" maxlength="200" :placeholder="s.gastos.nuevo.categoria === 'sueldos' ? '' : 'Ej. Recibo de luz de octubre'" :aria-invalid="s.gastos.nuevo.campo === 'descripcion'" aria-describedby="error-descripcion" @input="limpiarCampo(s.gastos.nuevo, 'descripcion')"><error-campo :f="s.gastos.nuevo" campo="descripcion"></error-campo></label>
+  </section>
+  <section v-show="s.gastos.nuevo.paso === 2" class="form">
+    <div class="field full">¿Cómo se pagó?
+      <div class="chips"><button type="button" v-for="(nom, id) in PAGOS_GASTO" :key="id" :class="{ on: s.gastos.nuevo.pago === id }" @click="s.gastos.nuevo.pago = id; limpiarCampo(s.gastos.nuevo, 'turno')">{{ nom }}</button></div>
     </div>
-  </form>
-</div>
+    <div v-if="s.gastos.nuevo.pago === 'caja'" class="field full">¿De qué caja? Se resta en el corte de ese turno.
+      <div v-if="!s.gastos.abiertos.length" class="error" style="margin:0">No hay ningún turno de caja abierto.</div>
+      <div class="chips"><button type="button" v-for="t in s.gastos.abiertos" :key="t.id" :class="{ on: s.gastos.nuevo.turnoId === t.id }" @click="s.gastos.nuevo.turnoId = t.id; limpiarCampo(s.gastos.nuevo, 'turno')">{{ [t.cajeroNombre, t.puntoNombre, 'desde ' + horaDe(t.aperturaLocal)].filter(Boolean).join(' · ') }}</button></div>
+      <error-campo :f="s.gastos.nuevo" campo="turno"></error-campo>
+    </div>
+  </section>
+  <section v-show="s.gastos.nuevo.paso === 3" class="form">
+    <p class="faint full" style="margin:0;font-size:13px">Si hay factura, anota sus datos para el contador (opcional):</p>
+    <label class="field">RFC de quien factura<input v-model="s.gastos.nuevo.rfc" maxlength="13" placeholder="Ej. CFE370814QI0" autocapitalize="characters" :aria-invalid="s.gastos.nuevo.campo === 'rfc'" aria-describedby="error-rfc" @input="limpiarCampo(s.gastos.nuevo, 'rfc')"><error-campo :f="s.gastos.nuevo" campo="rfc"></error-campo></label>
+    <label class="field">Folio fiscal (UUID)<input v-model="s.gastos.nuevo.folioFiscal" maxlength="36" placeholder="36 caracteres con guiones" autocapitalize="characters" :aria-invalid="s.gastos.nuevo.campo === 'folioFiscal'" aria-describedby="error-folioFiscal" @input="limpiarCampo(s.gastos.nuevo, 'folioFiscal')"><error-campo :f="s.gastos.nuevo" campo="folioFiscal"></error-campo></label>
+  </section>
+</form-vista>
 
 <!-- Cancelar gasto -->
-<div v-if="s.gastos.cancelar" class="modal-bg" @click.self="s.gastos.cancelar = null">
-  <form class="card modal" @submit.prevent="confirmarCancelarGasto">
-    <h3>Cancelar gasto</h3>
-    <p class="muted" style="margin-top:-6px">{{ dinero(s.gastos.cancelar.gasto.montoCent) }} · {{ s.gastos.cancelar.gasto.descripcion }}. Deja de contar en los gastos y las estadísticas.<template v-if="s.gastos.cancelar.gasto.pago === 'caja'"> Si el turno ya hizo su corte, ese corte no cambia.</template></p>
-    <label class="field">Motivo<input v-model="s.gastos.cancelar.motivo" maxlength="120" placeholder="Opcional"></label>
-    <div v-if="s.gastos.cancelar.error" class="error">{{ s.gastos.cancelar.error }}</div>
-    <div class="acciones">
-      <button type="button" class="btn" @click="s.gastos.cancelar = null">Volver</button>
-      <button class="btn primary" :disabled="s.gastos.cancelar.enviando">{{ s.gastos.cancelar.enviando ? 'Cancelando…' : 'Cancelar gasto' }}</button>
-    </div>
-  </form>
-</div>
+<form-vista v-if="s.gastos.cancelar" titulo="Cancelar gasto" peligro texto-cancelar="Volver" texto-guardar="Cancelar gasto" texto-guardando="Cancelando…"
+  :error="s.gastos.cancelar.error" :enviando="s.gastos.cancelar.enviando" @guardar="confirmarCancelarGasto" @cerrar="s.gastos.cancelar = null">
+  <template v-slot:previa>
+    <tarjeta-previa icono="fa-solid fa-ban" tono="peligro" :titulo="s.gastos.cancelar.gasto.descripcion" :detalle="(CATEGORIAS_GASTO[s.gastos.cancelar.gasto.categoria] || '') + ' · deja de contar'" :dato="dinero(s.gastos.cancelar.gasto.montoCent)"></tarjeta-previa>
+  </template>
+  <p class="muted" style="margin:0 0 12px">Deja de contar en los gastos y las estadísticas.<template v-if="s.gastos.cancelar.gasto.pago === 'caja'"> Si el turno ya hizo su corte, ese corte no cambia.</template></p>
+  <label class="field">Motivo<input v-model="s.gastos.cancelar.motivo" maxlength="120" placeholder="Opcional" v-foco></label>
+</form-vista>
 
 <!-- Personal -->
 <div v-if="s.gastos.verPersonal && !s.gastos.persona" class="modal-bg" @click.self="s.gastos.verPersonal = false">
@@ -141,23 +145,23 @@
     </div>
   </div>
 </div>
-<div v-if="s.gastos.persona" class="modal-bg" @click.self="s.gastos.persona = null">
-  <form class="card modal" @submit.prevent="guardarPersona">
-    <h3>{{ s.gastos.persona.id ? 'Editar persona' : 'Agregar persona' }}</h3>
-    <div class="form">
-      <label class="field full">Nombre<input v-model="s.gastos.persona.nombre" maxlength="60" required></label>
-      <label class="field full">Puesto<input v-model="s.gastos.persona.puesto" maxlength="40" placeholder="Ej. Cajero, Árbitro, Mantenimiento"></label>
-      <label class="field">Sueldo de referencia<input v-model="s.gastos.persona.sueldo" inputmode="decimal" placeholder="Opcional"></label>
-      <label class="field">Periodicidad<select v-model="s.gastos.persona.periodicidad"><option v-for="(nom, id) in PERIODICIDADES" :key="id" :value="id">{{ nom }}</option></select></label>
-      <label class="check full"><input type="checkbox" v-model="s.gastos.persona.activo"> Activo (aparece al pagar sueldos)</label>
-    </div>
-    <div v-if="s.gastos.persona.error" class="error">{{ s.gastos.persona.error }}</div>
-    <div class="acciones">
-      <button type="button" class="btn" @click="s.gastos.persona = null">Volver</button>
-      <button class="btn primary" :disabled="s.gastos.persona.enviando">{{ s.gastos.persona.enviando ? 'Guardando…' : 'Guardar' }}</button>
-    </div>
-  </form>
-</div>
+<form-vista v-if="s.gastos.persona" :titulo="s.gastos.persona.id ? 'Editar persona' : 'Agregar persona'" texto-cancelar="Volver"
+  :error="s.gastos.persona.campo ? '' : s.gastos.persona.error" :enviando="s.gastos.persona.enviando" @guardar="guardarPersona" @cerrar="s.gastos.persona = null">
+  <template v-slot:previa>
+    <tarjeta-previa icono="fa-solid fa-user-tie" :titulo="s.gastos.persona.nombre.trim() || 'Nombre'" :vacio="!s.gastos.persona.nombre.trim()"
+      :detalle="[s.gastos.persona.puesto.trim() || 'Sin puesto', s.gastos.persona.activo ? '' : 'inactivo'].filter(Boolean).join(' · ')"
+      :dato="parseCentavos(s.gastos.persona.sueldo) ? dinero(parseCentavos(s.gastos.persona.sueldo)) : ''">
+      <span v-if="parseCentavos(s.gastos.persona.sueldo)" class="chip-cat">{{ PERIODICIDADES[s.gastos.persona.periodicidad] }}</span>
+    </tarjeta-previa>
+  </template>
+  <div class="form">
+    <label class="field full">Nombre<input v-model="s.gastos.persona.nombre" maxlength="60" v-foco :aria-invalid="s.gastos.persona.campo === 'nombre'" aria-describedby="error-nombre" @input="limpiarCampo(s.gastos.persona, 'nombre')"><error-campo :f="s.gastos.persona" campo="nombre"></error-campo></label>
+    <label class="field full">Puesto<input v-model="s.gastos.persona.puesto" maxlength="40" placeholder="Ej. Cajero, Árbitro, Mantenimiento"></label>
+    <label class="field">Sueldo de referencia<input v-model="s.gastos.persona.sueldo" inputmode="decimal" placeholder="Opcional" :aria-invalid="s.gastos.persona.campo === 'sueldo'" aria-describedby="error-sueldo" @input="limpiarCampo(s.gastos.persona, 'sueldo')"><error-campo :f="s.gastos.persona" campo="sueldo"></error-campo></label>
+    <label class="field">Periodicidad<select v-model="s.gastos.persona.periodicidad"><option v-for="(nom, id) in PERIODICIDADES" :key="id" :value="id">{{ nom }}</option></select></label>
+    <label class="check full"><input type="checkbox" v-model="s.gastos.persona.activo"> Activo (aparece al pagar sueldos)</label>
+  </div>
+</form-vista>
 
 <!-- Cancelar venta -->
 </pos-marco>

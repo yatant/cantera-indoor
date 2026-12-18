@@ -1,13 +1,19 @@
 // Tienda · Compras (admin/tienda/compras): compras a proveedores (suben el stock), cuentas por pagar y abonos.
+import { campoDeError } from '../comun/campos.js';
+import { avanzarPaso } from '../comun/formulario.js';
 import { crearPagina } from '../comun/marco.js';
 import { horaDe, diaDe, normalizar } from '../comun/formato.js';
 import {
     escucharProductos, escucharProveedores, escucharComprasMes, escucharComprasPendientes, escucharTurnosAbiertos,
-    registrarCompra, abonarCompra, cancelarCompra, pagosDeCompra, cancelarPagoProveedor,
+    registrarCompra, abonarCompra, cancelarCompra, pagosDeCompra, cancelarPagoProveedor, escucharPuntos,
 } from './datos.js';
+import { puntosDisponibles, existencia } from './puntos-calc.js';
 import { dinero, isoDia, parseCentavos, centavosATexto } from './resumen.js';
+import { leerResumenes } from './datos.js';
+import { DIAS_COBERTURA_DEFAULT, mesesPedido, ventasParaPedido, ultimoProveedorPorProducto, pedidoSugerido, totalPedido } from './pedido-calc.js';
 import {
     PAGOS_PROVEEDOR, totalCompra, piezasCompra, saldoCompra, venceSugerido, errorCompra, errorAbono, cuentasPorPagar, resumenCompras,
+    PASOS_COMPRA, CAMPOS_COMPRA, pasoDeCampoCompra,
 } from './compras-calc.js';
 
 const { reactive, computed, watch } = Vue;
@@ -18,7 +24,7 @@ crearPagina({
         const hoy = isoDia(new Date());
         const s = reactive({
             mes: hoy.slice(0, 7), lista: null, pendientes: [], productos: [], proveedores: [], abiertos: [],
-            nueva: null, abono: null, detalle: null, cancelar: null,
+            nueva: null, abono: null, detalle: null, cancelar: null, puntosGuardados: [], pedido: null,
         });
         let quitarMes = null, activa = false;
 
@@ -35,6 +41,7 @@ crearPagina({
                 escucharProductos((l) => (s.productos = l.filter(p => p.activo !== false).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))), (e) => avisar(msj(e), true)),
                 escucharProveedores((l) => (s.proveedores = l), (e) => avisar(msj(e), true)),
                 escucharTurnosAbiertos((l) => (s.abiertos = l.sort((a, b) => (a.cajeroNombre || '').localeCompare(b.cajeroNombre || '', 'es'))), () => {}),
+                escucharPuntos((l) => (s.puntosGuardados = l)),
                 () => { activa = false; quitarMes?.(); quitarMes = null; },
             ];
         });
@@ -43,13 +50,21 @@ crearPagina({
         const porPagar = computed(() => cuentasPorPagar(s.pendientes, hoy));
         const resumenMes = computed(() => resumenCompras(s.lista || []));
         const proveedoresActivos = computed(() => s.proveedores.filter(p => p.activo !== false));
+        const puntos = computed(() => puntosDisponibles(s.puntosGuardados));
+        /** Punto al que entra la nueva compra. */
+        const puntoNueva = computed(() => puntos.value.find(p => p.id === s.nueva?.puntoId) || puntos.value[0]);
+        /** Stock del producto [id] en el punto de la nueva compra. */
+        const stockEn = (id) => existencia(s.productos.find(p => p.id === id), puntoNueva.value.id);
+        /** "Ana · Barra cancha · desde 14:05" (el punto solo si el turno lo tiene). */
+        const etiquetaTurno = (t) => [t.cajeroNombre, t.puntoNombre, 'desde ' + horaDe(t.aperturaLocal)].filter(Boolean).join(' · ');
 
         // ----- Nueva compra -----
         function abrirNueva() {
             s.nueva = {
                 proveedorId: proveedoresActivos.value.length === 1 ? proveedoresActivos.value[0].id : '',
                 folio: '', dia: hoy, nota: '', busqueda: '', renglones: [], credito: false, vence: '', venceTocado: false,
-                pago: 'transferencia', turnoId: s.abiertos.length === 1 ? s.abiertos[0].id : '', error: '', enviando: false,
+                pago: 'transferencia', turnoId: s.abiertos.length === 1 ? s.abiertos[0].id : '', error: '', campo: '', enviando: false,
+                puntoId: puntos.value[0].id, paso: 1,
             };
         }
         const proveedorNueva = computed(() => s.proveedores.find(p => p.id === s.nueva?.proveedorId) || null);
@@ -86,11 +101,20 @@ crearPagina({
         const costoCambia = (r) => { const c = parseCentavos(r.costo || ''); return c != null && c !== r.costoAntes; };
         const subtotal = (r) => { const c = parseCentavos(r.costo || '0'), n = Number(r.cantidad); return c != null && Number.isFinite(n) ? c * n : 0; };
 
-        async function guardarNueva() {
+        function compraDeNueva() {
             const n = s.nueva;
             const turno = !n.credito && n.pago === 'caja' ? s.abiertos.find(t => t.id === n.turnoId) : null;
-            const c = { proveedor: proveedorNueva.value, folio: n.folio, nota: n.nota, dia: n.dia, hoy, items: itemsNueva.value, credito: n.credito, vence: n.vence, pago: n.pago, turno };
+            return {
+                proveedor: proveedorNueva.value, folio: n.folio, nota: n.nota, dia: n.dia, hoy, items: itemsNueva.value, credito: n.credito, vence: n.vence, pago: n.pago, turno,
+                punto: { id: puntoNueva.value.id, nombre: puntoNueva.value.nombre },
+            };
+        }
+        const siguienteNueva = () => avanzarPaso(s.nueva, PASOS_COMPRA.length, errorCompra(compraDeNueva()), CAMPOS_COMPRA, pasoDeCampoCompra);
+        async function guardarNueva() {
+            const n = s.nueva, c = compraDeNueva();
             n.error = errorCompra(c);
+            n.campo = campoDeError(n.error, CAMPOS_COMPRA);
+            if (n.campo) n.paso = pasoDeCampoCompra(n.campo);
             if (n.error) return;
             n.enviando = true;
             try {
@@ -101,14 +125,68 @@ crearPagina({
             } catch (e) { n.error = msj(e); n.enviando = false; }
         }
 
+        // ----- Pedido sugerido -----
+        // Lee 2 resúmenes mensuales (mes pasado y este) la primera vez que se abre; lo demás ya está en la pantalla.
+        let ventasPedido = null;
+        async function abrirPedido() {
+            s.pedido = {
+                proveedorId: proveedoresActivos.value.length === 1 ? proveedoresActivos.value[0].id : '',
+                cobertura: String(DIAS_COBERTURA_DEFAULT), cargando: !ventasPedido, error: '', cambios: {},
+            };
+            if (ventasPedido) return;
+            try {
+                const [desde, hasta] = mesesPedido(hoy);
+                ventasPedido = ventasParaPedido(await leerResumenes('mensual', desde, hasta), hoy);
+            } catch (e) { if (s.pedido) s.pedido.error = msj(e); }
+            finally { if (s.pedido) s.pedido.cargando = false; }
+        }
+        /** Proveedor de la compra más reciente de cada producto (con las compras que ya están cargadas). */
+        const ultimoProveedor = computed(() => ultimoProveedorPorProducto([...(s.lista || []), ...s.pendientes]));
+        const sugerido = computed(() => {
+            const pe = s.pedido;
+            if (!pe || pe.cargando || !ventasPedido) return [];
+            return pedidoSugerido({
+                productos: s.productos, unidades: ventasPedido.unidades, dias: ventasPedido.dias, diasCobertura: Number(pe.cobertura),
+                numPuntos: puntos.value.length, ultimoProveedor: ultimoProveedor.value, proveedorId: pe.proveedorId,
+            }).map(r => {
+                const c = pe.cambios[r.productoId] || {};
+                return { ...r, elegido: c.elegido ?? true, cantidadTxt: c.cantidad ?? String(r.cantidad) };
+            });
+        });
+        // Al cambiar los días se recalculan las piezas (se conserva qué está palomeado)
+        watch(() => s.pedido?.cobertura, () => {
+            if (s.pedido) Object.values(s.pedido.cambios).forEach(c => delete c.cantidad);
+        });
+        const cambiarPedido = (r, campo, valor) => {
+            const c = s.pedido.cambios[r.productoId] || (s.pedido.cambios[r.productoId] = {});
+            c[campo] = valor;
+        };
+        const elegidosPedido = computed(() => sugerido.value.filter(r => r.elegido && Number(r.cantidadTxt) > 0)
+            .map(r => ({ ...r, cantidad: Math.floor(Number(r.cantidadTxt)) })));
+        const totalSugerido = computed(() => totalPedido(elegidosPedido.value));
+        const nombreProveedor = (id) => s.proveedores.find(p => p.id === id)?.nombre || '';
+        /** Abre la nueva compra con lo palomeado (y el proveedor elegido). */
+        function crearCompraDePedido() {
+            const pe = s.pedido, elegidos = elegidosPedido.value;
+            if (!elegidos.length) return;
+            abrirNueva();
+            if (pe.proveedorId) s.nueva.proveedorId = pe.proveedorId;
+            s.nueva.renglones = elegidos.map(r => ({
+                productoId: r.productoId, nombre: r.nombre, stock: r.stock, costoAntes: r.costoCent,
+                cantidad: String(r.cantidad), costo: centavosATexto(r.costoCent),
+            }));
+            s.pedido = null;
+        }
+
         // ----- Abonos, detalle y cancelaciones -----
         const abrirAbono = (c) => (s.abono = {
-            compra: c, monto: centavosATexto(saldoCompra(c)), pago: 'transferencia', turnoId: s.abiertos.length === 1 ? s.abiertos[0].id : '', error: '', enviando: false,
+            compra: c, monto: centavosATexto(saldoCompra(c)), pago: 'transferencia', turnoId: s.abiertos.length === 1 ? s.abiertos[0].id : '', error: '', campo: '', enviando: false,
         });
         async function guardarAbono() {
             const a = s.abono, m = parseCentavos(a.monto);
             const turno = a.pago === 'caja' ? s.abiertos.find(t => t.id === a.turnoId) : null;
             a.error = errorAbono(a.compra, m, a.pago, turno);
+            a.campo = campoDeError(a.error, ['monto', 'turno', 'pago']);
             if (a.error) return;
             a.enviando = true;
             try {
@@ -154,6 +232,9 @@ crearPagina({
             s, hoy, mesActual: hoy.slice(0, 7), porPagar, resumenMes, proveedoresActivos, proveedorNueva, sugerencias, itemsNueva, totalNueva,
             abrirNueva, agregarProducto, enterBusqueda, subtotal, costoCambia, guardarNueva, abrirAbono, guardarAbono, verDetalle, pedirCancelar, confirmarCancelar,
             fecha, vencimiento, estadoTxt, saldoCompra, piezasCompra, dinero, horaDe, PAGOS_PROVEEDOR,
+            puntos, puntoNueva, stockEn, etiquetaTurno,
+            abrirPedido, sugerido, cambiarPedido, elegidosPedido, totalSugerido, crearCompraDePedido, nombreProveedor,
+            siguienteNueva, PASOS_COMPRA, parseCentavos,
         };
     },
 });

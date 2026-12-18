@@ -60,6 +60,15 @@ class ResumenPosTest {
     }
 
     @Test
+    fun `las ventas con punto de venta suman a su punto, las de antes no`() {
+        assertNull(ResumenPos.diario(venta)["puntos"])
+        val conPunto = venta.copy(puntoId = "cancha", puntoNombre = "Barra cancha")
+        assertEquals(mapOf("cancha" to mapOf("nombre" to "Barra cancha", "cent" to 8_500L, "tickets" to 1L)), ResumenPos.diario(conPunto)["puntos"])
+        assertEquals("cancha", conPunto.toMap()["puntoId"])
+        assertEquals("Barra cancha", conPunto.toMap()["puntoNombre"])
+    }
+
+    @Test
     fun `el resumen mensual agrega día del mes, día de la semana y día-hora`() {
         val r = ResumenPos.mensual(venta)
         val par = mapOf("cent" to 8_500L, "tickets" to 1L)

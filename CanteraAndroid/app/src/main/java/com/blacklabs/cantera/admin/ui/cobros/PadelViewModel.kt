@@ -2,7 +2,10 @@ package com.blacklabs.cantera.admin.ui.cobros
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.blacklabs.cantera.admin.data.Cobro
+import com.blacklabs.cantera.admin.data.CobrosRepository
 import com.blacklabs.cantera.admin.data.PadelRepository
+import com.blacklabs.cantera.admin.data.TipoCobro
 import com.blacklabs.cantera.admin.data.Usuario
 import com.blacklabs.cantera.admin.data.mensajeDeError
 import com.blacklabs.cantera.admin.domain.ApartadoPadel
@@ -31,8 +34,13 @@ data class PadelUiState(
     val fecha: LocalDate = LocalDate.now(),
     val config: ConfigPadel? = null,
     val apartados: List<ApartadoPadel>? = null,
+    /** Cobros de pádel del mes (por la fecha del apartado, no del pago). */
+    val cobros: List<Cobro> = emptyList(),
     val op: Operacion = Operacion(),
 ) {
+    /** Pagado de cada apartado (id → centavos). */
+    val pagado: Map<String, Long> get() = Padel.pagadoPorApartado(apartados.orEmpty(), cobros)
+
     val tabla: List<RenglonPadel>
         get() = if (config != null && apartados != null) Padel.tablaDelDia(config, apartados, fecha.toString()) else emptyList()
 
@@ -50,6 +58,7 @@ data class PadelUiState(
 class PadelViewModel(
     private val usuario: Usuario,
     private val repo: PadelRepository = PadelRepository.instance,
+    private val cobrosRepo: CobrosRepository = CobrosRepository.instance,
 ) : ViewModel() {
     private val _state = MutableStateFlow(PadelUiState())
     val state = _state.asStateFlow()
@@ -67,6 +76,13 @@ class PadelViewModel(
                 .flatMapLatest { mes -> _state.update { it.copy(apartados = null) }; repo.apartados(mes) }
                 .catch { e -> _mensajes.emit("No se pudieron cargar los apartados: ${mensajeDeError(e)}"); _state.update { it.copy(apartados = emptyList()) } }
                 .collect { l -> _state.update { it.copy(apartados = l) } }
+        }
+        viewModelScope.launch {
+            _state.map { Padel.mesDe(it.fecha.toString()) }.distinctUntilChanged()
+                .flatMapLatest { mes -> cobrosRepo.cobrosDeRentas("$mes-01", "$mes-31") }
+                .map { l -> l.filter { it.tipo == TipoCobro.Padel } }
+                .catch { e -> _mensajes.emit("No se pudieron cargar los cobros del pádel: ${mensajeDeError(e)}") }
+                .collect { l -> _state.update { it.copy(cobros = l) } }
         }
     }
 
@@ -91,8 +107,8 @@ class PadelViewModel(
     }
 
     fun apartar(cancha: CanchaPadel, fecha: String, inicio: String, nombre: String, telefono: String, precioCent: Long?, onDone: () -> Unit) {
-        Padel.errorApartado(nombre, telefono)?.let { return fallo(it) }
-        if (precioCent == null || precioCent < 0) return fallo("El precio no es válido.")
+        Padel.errorApartado(nombre, telefono)?.let { e -> return _state.update { it.copy(op = Operacion(error = e, campo = Padel.campoApartado(nombre, telefono))) } }
+        if (precioCent == null || precioCent < 0) return _state.update { it.copy(op = Operacion(error = "El precio no es válido.", campo = "precio")) }
         ejecutar("Apartado: ${cancha.nombre} a las $inicio", onDone) {
             repo.apartar(cancha, fecha, inicio, nombre, telefono, precioCent, usuario)
         }

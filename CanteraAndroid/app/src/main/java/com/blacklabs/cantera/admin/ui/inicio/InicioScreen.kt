@@ -1,0 +1,601 @@
+package com.blacklabs.cantera.admin.ui.inicio
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.EditCalendar
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.EventAvailable
+import androidx.compose.material.icons.filled.EventBusy
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.LocalShipping
+import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PointOfSale
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Scoreboard
+import androidx.compose.material.icons.filled.ShowChart
+import androidx.compose.material.icons.filled.SportsSoccer
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import com.blacklabs.cantera.admin.data.Cancha
+import com.blacklabs.cantera.admin.data.Canchas
+import com.blacklabs.cantera.admin.data.ComprasCalc
+import com.blacklabs.cantera.admin.data.ComprasRepository
+import com.blacklabs.cantera.admin.data.EnVivoRepository
+import com.blacklabs.cantera.admin.data.Horarios
+import com.blacklabs.cantera.admin.data.PartidoSemana
+import com.blacklabs.cantera.admin.data.PosRepository
+import com.blacklabs.cantera.admin.data.Rol
+import com.blacklabs.cantera.admin.data.Torneo
+import com.blacklabs.cantera.admin.data.TorneoStatus
+import com.blacklabs.cantera.admin.data.Usuario
+import com.blacklabs.cantera.admin.data.dinero
+import com.blacklabs.cantera.admin.domain.Inicio
+import com.blacklabs.cantera.admin.ui.components.AccountMenu
+import com.blacklabs.cantera.admin.ui.components.Avatar
+import com.blacklabs.cantera.admin.ui.components.ChipRol
+import com.blacklabs.cantera.admin.ui.components.Escudo
+import com.blacklabs.cantera.admin.ui.components.Esqueleto
+import com.blacklabs.cantera.admin.ui.components.LocalAcento
+import com.blacklabs.cantera.admin.ui.components.MaxWidth
+import com.blacklabs.cantera.admin.ui.components.Pill
+import com.blacklabs.cantera.admin.ui.components.Visual
+import com.blacklabs.cantera.admin.ui.components.colorDeSeccion
+import com.blacklabs.cantera.admin.ui.components.mezcla
+import com.blacklabs.cantera.admin.ui.partidos.PartidoCard
+import com.blacklabs.cantera.admin.ui.theme.Emerald500
+import com.blacklabs.cantera.admin.ui.theme.TeamNameStyle
+import com.blacklabs.cantera.admin.ui.theme.torneoColor
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+/** Partidos próximos que se ven en la tarjeta (los demás, en Partidos). Igual que MAX_PROXIMOS en la web. */
+private const val MAX_PROXIMOS = 4
+
+/**
+ * Datos del Inicio que no comparte con otras pantallas, según el rol (lo mismo que lee admin/inicio.js):
+ * admin y árbitro, el marcador en vivo de las canchas (Realtime Database); admin, ventas de hoy y del mes
+ * (2 lecturas, una vez), turnos abiertos y compras pendientes; cajero, su turno abierto. La jornada y los
+ * torneos llegan de AdminApp (las mismas escuchas que Partidos y Torneos: sin lecturas extra).
+ */
+class InicioViewModel(
+    private val usuario: Usuario,
+    private val pos: PosRepository = PosRepository.instance,
+    compras: ComprasRepository = ComprasRepository.instance,
+    enVivo: EnVivoRepository = EnVivoRepository.instance,
+) : ViewModel() {
+    data class Ventas(val hoyCent: Long, val hoyTickets: Long, val mesCent: Long)
+
+    private val veLiga = usuario.rol != Rol.Cajero
+    private val esAdmin = usuario.esAdmin
+    private fun <T> StateFlowDe(f: kotlinx.coroutines.flow.Flow<T>, inicial: T): StateFlow<T> =
+        f.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), inicial)
+
+    val transmisiones: StateFlow<List<EnVivoRepository.Transmision>> = StateFlowDe(
+        if (veLiga) combine(Canchas.todas.map { c -> enVivo.transmision(c).catch { emit(null) } }) { it.filterNotNull() }
+        else flowOf(emptyList()),
+        emptyList(),
+    )
+
+    val turnosAbiertos = StateFlowDe(if (esAdmin) pos.turnosAbiertos().catch { emit(emptyList()) } else flowOf(emptyList()), emptyList())
+
+    val cuentas = StateFlowDe(
+        if (esAdmin) compras.comprasPendientes().map { ComprasCalc.cuentasPorPagar(it, LocalDate.now()) }.catch { } else emptyFlow(),
+        null,
+    )
+
+    /** Turno del cajero: null mientras no se sabe; Optional vacío si no tiene. */
+    val miTurno = StateFlowDe(
+        if (usuario.rol == Rol.Cajero) pos.turnoAbierto(usuario.uid).map { java.util.Optional.ofNullable(it) }.catch { } else emptyFlow(),
+        null,
+    )
+
+    private val _ventas = kotlinx.coroutines.flow.MutableStateFlow<Ventas?>(null)
+    val ventas: StateFlow<Ventas?> = _ventas
+    var errorVentas by mutableStateOf<String?>(null)
+        private set
+
+    init {
+        if (esAdmin) leerVentas()
+    }
+
+    fun leerVentas() {
+        viewModelScope.launch {
+            errorVentas = null
+            runCatching {
+                val hoy = LocalDate.now()
+                val d = pos.leerResumenes(mensual = false, hoy.toString(), hoy.toString()).firstOrNull()?.datos.orEmpty()
+                val mes = hoy.toString().take(7)
+                val m = pos.leerResumenes(mensual = true, mes, mes).firstOrNull()?.datos.orEmpty()
+                Ventas((d["ventasCent"] as? Number)?.toLong() ?: 0, (d["numTickets"] as? Number)?.toLong() ?: 0, (m["ventasCent"] as? Number)?.toLong() ?: 0)
+            }.onSuccess { _ventas.value = it }.onFailure { errorVentas = "No se pudo leer" }
+        }
+    }
+}
+
+/**
+ * Inicio (espejo de admin/index.html): saludo, en vivo, indicadores, próximos partidos, torneos de la semana,
+ * pendientes y accesos directos, según el rol. [partidos]: jornada publicada de la cancha elegida (null: cargando).
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun InicioScreen(
+    usuario: Usuario,
+    onLogout: () -> Unit,
+    cancha: Cancha,
+    partidos: Map<String, PartidoSemana>?,
+    torneos: List<Torneo>,
+    vm: InicioViewModel,
+    puede: (Inicio.Destino) -> Boolean,
+    onAbrir: (Inicio.Destino) -> Unit,
+    onAbrirPartido: (Cancha, String) -> Unit,
+) {
+    val veLiga = usuario.rol != Rol.Cajero
+    val esAdmin = usuario.esAdmin
+    // La hora avanza sola cada minuto (siguiente partido, atrasados) sin volver a leer nada
+    var ahora by remember { mutableStateOf(LocalDateTime.now()) }
+    LaunchedEffect(Unit) { while (true) { delay(60_000); ahora = LocalDateTime.now() } }
+    val esDomingo = ahora.dayOfWeek == java.time.DayOfWeek.SUNDAY
+    val dia = Horarios.diaDeHoy()
+
+    val transmisiones by vm.transmisiones.collectAsStateWithLifecycle()
+    val ventas by vm.ventas.collectAsStateWithLifecycle()
+    val turnos by vm.turnosAbiertos.collectAsStateWithLifecycle()
+    val cuentas by vm.cuentas.collectAsStateWithLifecycle()
+    val miTurno by vm.miTurno.collectAsStateWithLifecycle()
+
+    val enVivoKey = transmisiones.firstOrNull { it.cancha.id == cancha.id }?.partidoKey.takeUnless { esDomingo }
+    val lista = partidos?.values.orEmpty()
+    val hoy = Inicio.resumenDelDia(lista, dia, if (esDomingo) null else ahora.hour * 60 + ahora.minute, enVivoKey)
+    val semana = Inicio.actividadTorneos(lista)
+    val avisos = Inicio.avisos(
+        rol = usuario.rol,
+        dia = hoy.takeIf { veLiga && partidos != null && !esDomingo },
+        turnosAbiertos = turnos.map { it.cajeroNombre },
+        vencidoCent = cuentas?.vencidoCent ?: 0,
+        semanaCent = cuentas?.semanaCent ?: 0,
+        tieneTurno = miTurno?.isPresent,
+    )
+    val accesos = Inicio.accesosPara(puede)
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val ancho = maxWidth >= 840.dp
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            MaxWidth {
+                Column(Modifier.padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Cabecera(usuario, ahora, onLogout)
+
+                    if (veLiga) transmisiones.forEach { t ->
+                        TarjetaEnVivo(t, onClick = { t.partidoKey?.let { onAbrirPartido(t.cancha, it) } })
+                    }
+
+                    // Indicadores: dos por fila en teléfono, más en pantalla ancha
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        maxItemsInEachRow = if (ancho) 5 else 2,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        val k = Modifier.weight(1f)
+                        val colores = listOf(LocalAcento.current, Color(0xFF0EA5E9), Emerald500, Color(0xFFD97706))
+                        var n = 0
+                        val siguiente = { colores[n++ % colores.size] }
+                        if (veLiga) {
+                            Indicador(
+                                Icons.Default.SportsSoccer, if (esDomingo) "Partidos del lunes" else "Partidos de hoy",
+                                if (partidos == null) "—" else "${hoy.total}", "${hoy.jugados} jugados · ${hoy.pendientes} por jugar", siguiente(), k,
+                                onClick = { onAbrir(Inicio.Destino("partidos", "index")) },
+                            )
+                            Indicador(
+                                Icons.Default.Schedule, "Siguiente partido", hoy.siguiente?.hora ?: "—",
+                                hoy.siguiente?.let { "${it.local} vs ${it.visitor}" } ?: "Sin partidos pendientes", siguiente(), k,
+                                onClick = { hoy.siguiente?.let { onAbrirPartido(cancha, it.key) } ?: onAbrir(Inicio.Destino("partidos", "index")) },
+                            )
+                            val programados = semana.sumOf { it.programados }
+                            val jugados = semana.sumOf { it.jugados }
+                            Indicador(
+                                Icons.Default.DateRange, "Semana ${cancha.corto}", "$jugados/$programados", "partidos jugados", siguiente(), k,
+                                avance = Inicio.porcentaje(jugados, programados),
+                            )
+                        }
+                        if (esAdmin) {
+                            Indicador(
+                                Icons.Default.PointOfSale, "Ventas de hoy", ventas?.let { dinero(it.hoyCent) } ?: "—",
+                                ventas?.let { "${it.hoyTickets} tickets" } ?: vm.errorVentas ?: "Cargando…", siguiente(), k,
+                                onClick = { onAbrir(Inicio.Destino("tienda", "ventas")) },
+                            )
+                            Indicador(
+                                Icons.Default.ShowChart, "Ventas del mes", ventas?.let { dinero(it.mesCent) } ?: "—",
+                                "Tienda · " + ahora.format(DateTimeFormatter.ofPattern("MMMM", Locale.forLanguageTag("es-MX"))), siguiente(), k,
+                                onClick = { onAbrir(Inicio.Destino("tienda", "tablero")) },
+                            )
+                        }
+                        if (usuario.rol == Rol.Cajero) {
+                            val t = miTurno?.orElse(null)
+                            Indicador(
+                                Icons.Default.PointOfSale, "Mi turno", when { miTurno == null -> "—"; t != null -> "Abierto"; else -> "Cerrado" },
+                                when { miTurno == null -> "Revisando…"; t != null -> "Desde ${t.horaApertura} · ${t.puntoNombre.ifBlank { "Caja" }}"; else -> "Ábrelo en Caja para cobrar" },
+                                siguiente(), k, colorValor = if (t != null) Emerald500 else null,
+                                onClick = { onAbrir(Inicio.Destino("tienda", "caja")) },
+                            )
+                        }
+                    }
+
+                    val principal: @Composable ColumnScope.() -> Unit = {
+                        if (veLiga) {
+                            Bloque(
+                                if (esDomingo) "Partidos del lunes" else "Próximos de hoy",
+                                cantidad = hoy.proximos.size,
+                                accion = { TextButton(onClick = { onAbrir(Inicio.Destino("partidos", "index")) }) { Text("Ver todos"); Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.padding(start = 4.dp).size(16.dp)) } },
+                            ) {
+                                when {
+                                    partidos == null -> Esqueleto(Modifier.heightIn(max = 220.dp), filas = 2)
+                                    hoy.proximos.isEmpty() -> Vacio(
+                                        if (hoy.total > 0) "Ya se jugó todo" else "Sin partidos",
+                                        (if (hoy.total > 0) "No quedan partidos pendientes " else "No hay partidos programados ") + (if (esDomingo) "el lunes" else "hoy") + " en ${cancha.corto}.",
+                                        accion = if (esAdmin) ({ onAbrir(Inicio.Destino("jornada")) }) else null,
+                                    )
+                                    else -> {
+                                        hoy.proximos.take(MAX_PROXIMOS).forEach { p ->
+                                            PartidoCard(
+                                                p,
+                                                destacado = p.key == hoy.siguiente?.key,
+                                                enVivo = p.key == hoy.enJuego?.key,
+                                                puedeProgramar = esAdmin,
+                                                onClick = {
+                                                    if (p.visitor != null) onAbrirPartido(cancha, p.key)
+                                                    else onAbrir(Inicio.Destino(if (esAdmin) "jornada" else "partidos", if (esAdmin) null else "index"))
+                                                },
+                                            )
+                                        }
+                                        if (hoy.proximos.size > MAX_PROXIMOS) {
+                                            Text("y ${hoy.proximos.size - MAX_PROXIMOS} más en Partidos", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    }
+                                }
+                            }
+                            if (semana.isNotEmpty()) {
+                                Bloque("Torneos esta semana") {
+                                    semana.forEach { t -> FilaTorneo(t, torneos.firstOrNull { it.id == t.id }?.status) }
+                                }
+                            }
+                        }
+                    }
+                    val lateral: @Composable ColumnScope.() -> Unit = {
+                        Bloque("Pendientes") {
+                            if (avisos.isEmpty()) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Default.CheckCircle, null, tint = Emerald500)
+                                    Text("Todo en orden por ahora.", Modifier.padding(start = 10.dp), style = MaterialTheme.typography.bodyMedium)
+                                }
+                            } else avisos.forEach { a -> FilaAviso(a, onClick = { onAbrir(a.destino) }) }
+                        }
+                        Bloque("Accesos directos") { Accesos(accesos, columnas = if (ancho && !veLiga) 4 else 2, onAbrir = onAbrir) }
+                    }
+
+                    if (ancho && veLiga) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp), content = principal)
+                            Column(Modifier.width(360.dp), verticalArrangement = Arrangement.spacedBy(16.dp), content = lateral)
+                        }
+                    } else {
+                        principal()
+                        lateral()
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Cabecera(usuario: Usuario, ahora: LocalDateTime, onLogout: () -> Unit) {
+    val fecha = ahora.format(DateTimeFormatter.ofPattern("EEEE, d 'de' MMMM", Locale.forLanguageTag("es-MX"))).replaceFirstChar { it.uppercase() }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Avatar(usuario.nombreVisible, tamano = 56.dp)
+        Column(Modifier.padding(start = 14.dp).weight(1f)) {
+            // Saludo según la hora (Visual.saludo; en la web, saludo() de comun/visual.js)
+            Text(Visual.saludo(ahora.hour), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Text(
+                usuario.nombreVisible.uppercase(),
+                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic),
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.semantics { heading() },
+            )
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+                ChipRol(usuario.rol.value)
+                Text(fecha, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        AccountMenu(onLogout)
+    }
+}
+
+/** Partido que transmite la TV de una cancha, con su marcador grande (.inicio-vivo en la web). */
+@Composable
+private fun TarjetaEnVivo(t: EnVivoRepository.Transmision, onClick: () -> Unit) {
+    val colores = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        enabled = t.partidoKey != null,
+        shape = RoundedCornerShape(20.dp),
+        color = colores.surfaceContainerLow.mezcla(colores.primary, 0.08f),
+        border = BorderStroke(1.dp, colores.primary.copy(alpha = 0.45f)),
+        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
+            liveRegion = LiveRegionMode.Polite
+            contentDescription = "En vivo en ${t.cancha.corto}: ${t.local} ${t.golesLocal}, ${t.visitor} ${t.golesVisitor}"
+        },
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Pill("En vivo", background = colores.primary, content = colores.onPrimary, punto = true, late = true)
+                Text(
+                    t.cancha.corto + if (t.torneo.isNotBlank()) " · ${t.torneo}" else "",
+                    Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodySmall, color = colores.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    Escudo(t.local, ancho = 26.dp)
+                    Text(t.local, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleSmall.merge(TeamNameStyle), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Text(
+                    "${t.golesLocal} – ${t.golesVisitor}",
+                    Modifier.padding(horizontal = 12.dp),
+                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic),
+                )
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
+                    Text(t.visitor, Modifier.padding(end = 8.dp), style = MaterialTheme.typography.titleSmall.merge(TeamNameStyle), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Escudo(t.visitor, ancho = 26.dp)
+                }
+            }
+            if (t.partidoKey != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Scoreboard, null, Modifier.size(18.dp), tint = colores.primary)
+                Text("Abrir marcador", Modifier.padding(start = 6.dp), style = MaterialTheme.typography.labelLarge, color = colores.primary)
+            }
+        }
+    }
+}
+
+/** Indicador con barrita de color arriba (.kpi en la web). [avance]: barra de 0 a 100 al pie. */
+@Composable
+private fun Indicador(
+    icono: ImageVector,
+    etiqueta: String,
+    valor: String,
+    detalle: String,
+    color: Color,
+    modifier: Modifier = Modifier,
+    avance: Int? = null,
+    colorValor: Color? = null,
+    onClick: (() -> Unit)? = null,
+) {
+    val contenido: @Composable () -> Unit = {
+        Column {
+            Box(Modifier.fillMaxWidth().height(3.dp).background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(color, color.copy(alpha = 0.3f)))))
+            Column(Modifier.padding(14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(icono, null, Modifier.size(14.dp), tint = color)
+                    Text(etiqueta.uppercase(), Modifier.padding(start = 6.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Text(
+                    valor, Modifier.padding(top = 6.dp),
+                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
+                    color = colorValor ?: MaterialTheme.colorScheme.onSurface, maxLines = 1,
+                )
+                Text(detalle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (avance != null) {
+                    LinearProgressIndicator(
+                        progress = { avance / 100f }, color = color, trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        modifier = Modifier.padding(top = 10.dp).fillMaxWidth().height(6.dp).clip(CircleShape),
+                    )
+                }
+            }
+        }
+    }
+    if (onClick != null) ElevatedCard(onClick = onClick, modifier = modifier) { contenido() }
+    else ElevatedCard(modifier = modifier) { contenido() }
+}
+
+/** Tarjeta con título de sección (h2.sec en la web), número en pastilla y acción a la derecha. */
+@Composable
+private fun Bloque(
+    titulo: String,
+    cantidad: Int? = null,
+    accion: (@Composable () -> Unit)? = null,
+    contenido: @Composable ColumnScope.() -> Unit,
+) {
+    val acento = LocalAcento.current
+    ElevatedCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 40.dp)) {
+                Box(Modifier.size(4.dp, 14.dp).clip(RoundedCornerShape(3.dp)).background(acento))
+                Text(titulo.uppercase(), Modifier.padding(start = 8.dp).semantics { heading() }, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (cantidad != null && cantidad > 0) {
+                    Pill("$cantidad", background = MaterialTheme.colorScheme.surfaceContainerHighest, content = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(start = 8.dp))
+                }
+                Spacer(Modifier.weight(1f))
+                accion?.invoke()
+            }
+            contenido()
+        }
+    }
+}
+
+@Composable
+private fun Vacio(titulo: String, texto: String, accion: (() -> Unit)?) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier.size(56.dp).clip(RoundedCornerShape(18.dp)).background(LocalAcento.current),
+            contentAlignment = Alignment.Center,
+        ) { Icon(Icons.Default.EventBusy, null, tint = Color.White) }
+        Text(titulo.uppercase(), Modifier.padding(top = 10.dp), style = MaterialTheme.typography.labelLarge)
+        Text(texto, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (accion != null) TextButton(onClick = accion) {
+            Icon(Icons.Default.CalendarMonth, null, Modifier.size(18.dp)); Text("Ir a Jornada", Modifier.padding(start = 6.dp))
+        }
+    }
+}
+
+@Composable
+private fun FilaTorneo(t: Inicio.ActividadTorneo, status: TorneoStatus?) {
+    val color = torneoColor(t.id)
+    Column(Modifier.semantics(mergeDescendants = true) { contentDescription = "${t.nombre}: ${t.jugados} de ${t.programados} partidos jugados" }) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(10.dp).clip(CircleShape).background(color))
+            Text(t.nombre, Modifier.padding(start = 10.dp), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (status != null) Text(
+                " · " + if (status == TorneoStatus.Liguilla) "Liguilla" else "Fase regular",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+            )
+            Spacer(Modifier.weight(1f))
+            Text("${t.jugados}/${t.programados}", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold))
+        }
+        LinearProgressIndicator(
+            progress = { t.pct / 100f }, color = color, trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            modifier = Modifier.padding(start = 20.dp, top = 6.dp).fillMaxWidth().height(6.dp).clip(CircleShape),
+        )
+    }
+}
+
+private fun iconoDe(d: Inicio.Destino): ImageVector = when (d.seccion to d.pestana) {
+    "partidos" to "index" -> Icons.Default.Scoreboard
+    "partidos" to null -> Icons.Default.Scoreboard
+    "jornada" to null -> Icons.Default.EditCalendar
+    "torneos" to null -> Icons.Default.EmojiEvents
+    "tienda" to "caja" -> Icons.Default.PointOfSale
+    "tienda" to "tablero" -> Icons.Default.Speed
+    "tienda" to "compras" -> Icons.Default.LocalShipping
+    "tienda" to "cortes" -> Icons.Default.PointOfSale
+    "cobros" to "equipos" -> Icons.Default.Groups
+    "cobros" to "rentas" -> Icons.Default.EventAvailable
+    "cobros" to "historial" -> Icons.Default.History
+    "jugadores" to "index" -> Icons.Default.Person
+    "cuenta" to "index" -> Icons.Default.AccountCircle
+    else -> Icons.Default.LockOpen
+}
+
+/** Fila de pendiente: alerta en rojo suave, información neutra (.inicio-avisos en la web). 48 dp de alto. */
+@Composable
+private fun FilaAviso(a: Inicio.Aviso, onClick: () -> Unit) {
+    val colores = MaterialTheme.colorScheme
+    val alerta = a.tono == Inicio.Tono.Alerta
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(14.dp),
+        color = if (alerta) colores.primaryContainer else colores.surfaceContainerHigh,
+        contentColor = if (alerta) colores.onPrimaryContainer else colores.onSurface,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+    ) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(colores.surface), contentAlignment = Alignment.Center) {
+                Icon(iconoDe(a.destino), null, Modifier.size(18.dp), tint = if (alerta) colores.primary else colores.onSurfaceVariant)
+            }
+            Text(a.texto, Modifier.padding(start = 10.dp).weight(1f), style = MaterialTheme.typography.labelLarge)
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = colores.onSurfaceVariant)
+        }
+    }
+}
+
+/** Mosaico de accesos con el color de cada sección (.inicio-accesos en la web). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Accesos(accesos: List<Inicio.Acceso>, columnas: Int, onAbrir: (Inicio.Destino) -> Unit) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        maxItemsInEachRow = columnas,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        accesos.forEach { x ->
+            val ac = colorDeSeccion(x.destino.seccion)
+            Surface(
+                onClick = { onAbrir(x.destino) },
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow.mezcla(ac, 0.08f),
+                border = BorderStroke(1.dp, ac.copy(alpha = 0.3f)),
+                modifier = Modifier.weight(1f).heightIn(min = 84.dp),
+            ) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(ac), contentAlignment = Alignment.Center) {
+                        Icon(iconoDe(x.destino), null, Modifier.size(20.dp), tint = Color.White)
+                    }
+                    Text(x.nombre, style = MaterialTheme.typography.labelLarge, maxLines = 2)
+                }
+            }
+        }
+        // Relleno para que la última fila no estire su único acceso
+        repeat((columnas - accesos.size % columnas) % columnas) { Spacer(Modifier.weight(1f)) }
+    }
+}

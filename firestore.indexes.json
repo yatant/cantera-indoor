@@ -13,6 +13,34 @@
           "order": "DESCENDING"
         }
       ]
+    },
+    {
+      "collectionGroup": "juego_reto",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "dia",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "puntos",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "jugadores",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "prefijos",
+          "arrayConfig": "CONTAINS"
+        },
+        {
+          "fieldPath": "goles",
+          "order": "DESCENDING"
+        }
+      ]
     }
   ],
   "fieldOverrides": [
@@ -109,6 +137,41 @@
     {
       "collectionGroup": "pos_resumen_mensual",
       "fieldPath": "diaHora",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "torneos",
+      "fieldPath": "games",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "torneos",
+      "fieldPath": "equipos",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "torneos",
+      "fieldPath": "configLiguilla",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "torneos",
+      "fieldPath": "horariosPermitidos",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "torneos",
+      "fieldPath": "cuotas",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "jornadas_semanales",
+      "fieldPath": "partidos",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "resumen",
+      "fieldPath": "jugadores",
       "indexes": []
     }
   ]

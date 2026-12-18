@@ -23,6 +23,7 @@ class EscuelaRepository(private val db: FirebaseFirestore = Firebase.firestore) 
 
     fun alumnos(): Flow<List<Alumno>> = callbackFlow {
         val reg = alumnosRef.addSnapshotListener { snap, e ->
+            MedidorLecturas.contar("escuela", snap)
             if (e != null) { close(e); return@addSnapshotListener }
             trySend(snap?.documents.orEmpty().map { alumnoFrom(it.id, it.data.orEmpty()) }.sortedBy { normalizarNombre(it.nombre) })
         }
@@ -35,6 +36,7 @@ class EscuelaRepository(private val db: FirebaseFirestore = Firebase.firestore) 
             .whereGreaterThanOrEqualTo(FieldPath.documentId(), desde.toString())
             .whereLessThanOrEqualTo(FieldPath.documentId(), hasta.toString())
             .addSnapshotListener { snap, e ->
+                MedidorLecturas.contar("escuela", snap)
                 if (e != null) { close(e); return@addSnapshotListener }
                 trySend(snap?.documents.orEmpty().associate { it.id to pagosFrom(it.data) })
             }
@@ -46,6 +48,7 @@ class EscuelaRepository(private val db: FirebaseFirestore = Firebase.firestore) 
 
     fun config(): Flow<ConfigEscuela> = callbackFlow {
         val reg = configRef.addSnapshotListener { snap, e ->
+            MedidorLecturas.contar("escuela", snap)
             if (e != null) { close(e); return@addSnapshotListener }
             trySend(configEscuelaFrom(snap?.data))
         }

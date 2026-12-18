@@ -3,7 +3,7 @@
 // esta prueba falla hasta que exista también en el otro (ver BEST_PRACTICES.md → «Paridad app ↔ panel web»).
 //
 // Lee el código como texto: AdminApp.kt (enum Seccion), TiendaScreen.kt (PestanaTienda),
-// CobrosScreen.kt (PestanaCobros) y marco.js (SECCIONES y LISTAS).
+// CobrosScreen.kt (PestanaCobros), JugadoresScreen.kt (PestanaJugadores) y marco.js (SECCIONES y LISTAS).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
@@ -65,6 +65,7 @@ test('cada sección la ven los mismos roles en la app y en la web', () => {
 for (const [seccion, archivo, enumNombre] of [
     ['tienda', 'tienda/TiendaScreen.kt', 'PestanaTienda'],
     ['cobros', 'cobros/CobrosScreen.kt', 'PestanaCobros'],
+    ['jugadores', 'jugadores/JugadoresScreen.kt', 'PestanaJugadores'],
 ]) {
     test(`las pestañas de ${seccion} son las mismas en la app y en la web`, () => {
         const app = enumKotlin(leer(UI + archivo), enumNombre).map(p => p.etiqueta);
@@ -73,12 +74,25 @@ for (const [seccion, archivo, enumNombre] of [
     });
 }
 
+test('los grupos de pestañas de tienda son los mismos en la app y en la web, y cada pestaña va en el mismo grupo', () => {
+    const codigo = leer(UI + 'tienda/TiendaScreen.kt');
+    const tienda = seccionWeb('tienda');
+    const grupos = enumKotlin(codigo, 'GrupoTienda');
+    assert.deepEqual(tienda.grupos.map(g => g.nombre), grupos.map(g => g.etiqueta));
+    assert.deepEqual(tienda.grupos.map(g => !!g.soloIcono), grupos.map(g => /soloIcono = true/.test(g.resto)));
+    const idDe = Object.fromEntries(grupos.map((g, i) => [g.id, tienda.grupos[i].id]));
+    const app = enumKotlin(codigo, 'PestanaTienda').map(p => [p.etiqueta, idDe[/GrupoTienda\.(\w+)/.exec(p.resto)?.[1]]]);
+    assert.deepEqual(tienda.subs.map(s => [s.nombre, s.grupo]), app);
+});
+
 test('cada página de la navegación web existe y está publicada', () => {
     for (const sec of SECCIONES) {
         const paginas = sec.subs.length ? sec.subs.map(s => `${sec.id}/${s.id}`) : [sec.id];
         for (const p of paginas) {
             assert.ok(LISTAS.has(p), `${p} no está en LISTAS de marco.js: no sale en la navegación`);
-            const html = p.endsWith('/index') || !p.includes('/') ? `public/admin/${p.replace(/\/index$/, '')}/index.html` : `public/admin/${p}.html`;
+            // El inicio es la raíz del panel (/admin/)
+            const html = p === 'inicio' ? 'public/admin/index.html'
+                : p.endsWith('/index') || !p.includes('/') ? `public/admin/${p.replace(/\/index$/, '')}/index.html` : `public/admin/${p}.html`;
             assert.ok(existsSync(new URL(html, raiz)), `Falta ${html}`);
         }
     }

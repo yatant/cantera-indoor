@@ -20,7 +20,7 @@
   --a-amber: #f59e0b; --a-amber-soft: #fef3c7; --a-red: #ef4444; --a-yellow: #facc15;
   position: relative; width: 100%; height: 560px; border-radius: 36px; border: 9px solid #111; background: var(--a-bg);
   box-shadow: 0 18px 50px rgba(0, 0, 0, .22); overflow: hidden; text-align: left; color: var(--a-text);
-  font-family: 'Inter', system-ui, sans-serif; font-size: 12px; display: flex; flex-direction: column; color-scheme: light;
+  font-family: 'Saira', system-ui, sans-serif; font-size: 12px; display: flex; flex-direction: column; color-scheme: light;
 }
 .tel::before { content: ""; position: absolute; top: 7px; left: 50%; transform: translateX(-50%); width: 64px; height: 16px; background: #111; border-radius: 10px; z-index: 5; }
 .tel .estado { height: 28px; flex: none; display: flex; justify-content: space-between; align-items: center; padding: 0 18px; font-size: 10px; font-weight: 700; color: var(--a-text-2); }
@@ -36,7 +36,7 @@
 
 /* Encabezado de la app */
 .a-top { display: flex; align-items: center; gap: 8px; padding: 6px 0 10px; }
-.a-top h4 { margin: 0; font-family: 'Barlow Condensed', sans-serif; font-weight: 900; font-style: italic; font-size: 22px; text-transform: uppercase; line-height: 1; flex: 1; }
+.a-top h4 { margin: 0; font-family: 'Saira Condensed', sans-serif; font-weight: 900; font-style: italic; font-size: 22px; text-transform: uppercase; line-height: 1; flex: 1; }
 .a-top .ico { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; color: var(--a-text-2); }
 .a-sub { font-size: 11px; color: var(--a-text-3); margin: -6px 0 10px; }
 
@@ -73,7 +73,7 @@
 .a-tabs div.on { color: var(--a-primary); border-color: var(--a-primary); }
 .a-kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
 .a-kpis .a-card { margin: 0; }
-.a-kpis b { display: block; font-family: 'Barlow Condensed', sans-serif; font-size: 22px; font-weight: 800; line-height: 1.1; }
+.a-kpis b { display: block; font-family: 'Saira Condensed', sans-serif; font-size: 22px; font-weight: 800; line-height: 1.1; }
 .a-up { color: #047857; font-size: 9px; font-weight: 800; }
 .a-barras { display: flex; align-items: flex-end; gap: 4px; height: 70px; }
 .a-barras span { flex: 1; background: var(--a-primary); border-radius: 4px 4px 0 0; opacity: .85; }
@@ -97,7 +97,7 @@
 .mc-head .meta { font-size: 9px; color: rgba(255,255,255,.55); text-align: center; }
 .mc-marc { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 6px; margin-top: 6px; text-align: center; }
 .mc-marc .eq { font-weight: 800; font-size: 11px; }
-.mc-marc .goles { font-family: 'Barlow Condensed', sans-serif; font-size: 40px; font-weight: 800; line-height: 1; }
+.mc-marc .goles { font-family: 'Saira Condensed', sans-serif; font-size: 40px; font-weight: 800; line-height: 1; }
 .mc-vivo { display: inline-flex; align-items: center; gap: 5px; margin-top: 6px; padding: 2px 8px; border-radius: 999px; background: #e5172f; font-size: 8px; font-weight: 800; letter-spacing: .06em; }
 .mc-jug { display: flex; align-items: center; gap: 6px; padding: 7px 0; border-bottom: 1px solid var(--a-border); }
 .mc-jug .nom { flex: 1; min-width: 0; font-weight: 700; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -127,7 +127,7 @@
 .cj-linea .crece { flex: 1; }
 .cj-linea button { width: 20px; height: 20px; border-radius: 6px; border: 1px solid var(--a-border); background: var(--a-surface); cursor: pointer; font-weight: 800; line-height: 1; padding: 0; color: var(--a-text); }
 .cj-total { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
-.cj-total b { font-family: 'Barlow Condensed', sans-serif; font-size: 24px; }
+.cj-total b { font-family: 'Saira Condensed', sans-serif; font-size: 24px; }
 .cj-metodos { display: flex; gap: 5px; margin: 8px 0; }
 .cj-metodos button { flex: 1; padding: 7px 0; border-radius: 10px; border: 1px solid var(--a-border); background: var(--a-surface); font-size: 10px; font-weight: 800; cursor: pointer; font-family: inherit; color: var(--a-text-2); }
 .cj-metodos button.on { background: var(--a-primary-soft); color: var(--a-primary); border-color: transparent; }

@@ -44,6 +44,15 @@
         ]
       },
       {
+        "source": "/juego",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          }
+        ]
+      },
+      {
         "source": "/privacidad",
         "headers": [
           {
@@ -87,11 +96,72 @@
             "value": "no-cache"
           }
         ]
+      },
+      {
+        "source": "/@(robots.txt|sitemap.xml)",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=3600"
+          }
+        ]
       }
     ],
     "rewrites": [
       {
-        "source": "**",
+        "source": "/tv/**",
+        "destination": "/tv.html"
+      },
+      {
+        "source": "/jugador/**",
+        "destination": "/index.html"
+      },
+      {
+        "source": "/equipo/**",
+        "destination": "/index.html"
+      },
+      {
+        "source": "/torneo/**",
+        "destination": "/index.html"
+      },
+      {
+        "source": "/cancha/**",
+        "destination": "/index.html"
+      },
+      {
+        "source": "/partido/**",
+        "destination": "/index.html"
+      },
+      {
+        "source": "/torneos/**",
+        "destination": "/index.html"
+      },
+      {
+        "source": "/torneos",
+        "destination": "/index.html"
+      },
+      {
+        "source": "/vivo/**",
+        "destination": "/index.html"
+      },
+      {
+        "source": "/quiniela/**",
+        "destination": "/index.html"
+      },
+      {
+        "source": "/jugadores",
+        "destination": "/index.html"
+      },
+      {
+        "source": "/salon",
+        "destination": "/index.html"
+      },
+      {
+        "source": "/actividad",
+        "destination": "/index.html"
+      },
+      {
+        "source": "/renta",
         "destination": "/index.html"
       }
     ],

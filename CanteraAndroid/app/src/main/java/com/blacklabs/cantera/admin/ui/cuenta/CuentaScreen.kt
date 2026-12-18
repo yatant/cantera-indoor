@@ -1,5 +1,10 @@
 package com.blacklabs.cantera.admin.ui.cuenta
 
+import com.blacklabs.cantera.admin.ui.components.rememberErrorCampo
+import com.blacklabs.cantera.admin.ui.components.ErrorCampo
+import com.blacklabs.cantera.admin.ui.components.Visual
+import com.blacklabs.cantera.admin.ui.components.ChipRol
+import com.blacklabs.cantera.admin.ui.components.Avatar
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -86,6 +91,7 @@ fun CuentaScreen(usuario: Usuario, onLogout: () -> Unit, vm: CuentaViewModel = v
     var nuevoUsuario by remember { mutableStateOf(false) }
     var editando by remember { mutableStateOf<Usuario?>(null) }
     var verBitacora by remember { mutableStateOf(false) }
+    var verPatrocinadores by remember { mutableStateOf(false) }
 
     LaunchedEffect(usuariosVm) {
         merge(vm.mensajes, usuariosVm?.mensajes ?: kotlinx.coroutines.flow.emptyFlow()).collect { snackbar.showSnackbar(it) }
@@ -109,8 +115,14 @@ fun CuentaScreen(usuario: Usuario, onLogout: () -> Unit, vm: CuentaViewModel = v
                 item {
                     SectionCard(title = "Mi perfil") {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Avatar(usuario.nombreVisible, Modifier.size(56.dp))
+                            Avatar(usuario.nombreVisible, tamano = 64.dp)
                             Column(Modifier.padding(start = 16.dp).weight(1f)) {
+                                // Saludo según la hora (Visual.saludo; en la web, saludo() de comun/visual.js)
+                                Text(
+                                    Visual.saludo(java.time.LocalTime.now().hour),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
                                 Text(usuario.nombreVisible, style = MaterialTheme.typography.titleLarge)
                                 Text(
                                     usuario.email,
@@ -153,14 +165,26 @@ fun CuentaScreen(usuario: Usuario, onLogout: () -> Unit, vm: CuentaViewModel = v
                     }
                 }
                 if (usuario.esAdmin) {
+                    item { PinCortesiaSeccion(usuario, snackbar) }
+                    item { ContactoSeccion(usuario, snackbar) }
                     item {
                         SectionCard(title = "Bitácora") {
                             Text(
-                                "Quién canceló ventas, gastos, cobros o rentas, ajustó inventario, cambió usuarios o cuotas, o autorizó jugadores fuera de regla.",
+                                "Quién canceló ventas, gastos, cobros o rentas, ajustó inventario, dio cortesías, cambió usuarios o cuotas, o autorizó jugadores fuera de regla.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             FilledTonalButton(onClick = { verBitacora = true }, modifier = Modifier.fillMaxWidth()) { Text("Ver bitácora") }
+                        }
+                    }
+                    item {
+                        SectionCard(title = "Patrocinadores") {
+                            Text(
+                                "Logos que salen en la TV y al pie de la web pública.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            FilledTonalButton(onClick = { verPatrocinadores = true }, modifier = Modifier.fillMaxWidth()) { Text("Administrar patrocinadores") }
                         }
                     }
                 }
@@ -180,19 +204,20 @@ fun CuentaScreen(usuario: Usuario, onLogout: () -> Unit, vm: CuentaViewModel = v
                             }
                         }
                     }
-                    items(usuariosState.usuarios, key = { it.uid }) { u ->
+                    items(usuariosState.usuarios, key = { it.uid }) { u -> Box(Modifier.animateItem()) {
                         UsuarioFila(
                             u,
                             esYo = u.uid == usuario.uid,
                             onClick = { usuariosVm.limpiarError(); editando = u },
                         )
-                    }
+                    } }
                 }
             }
         }
     }
 
     if (verBitacora) BitacoraDialog(onDismiss = { verBitacora = false })
+    if (verPatrocinadores) PatrocinadoresDialog(usuario, onDismiss = { verPatrocinadores = false })
     if (editarNombre) {
         NombreDialog(
             actual = usuario.nombre,
@@ -232,22 +257,12 @@ fun CuentaScreen(usuario: Usuario, onLogout: () -> Unit, vm: CuentaViewModel = v
 // ---------- Piezas ----------
 
 @Composable
-private fun Avatar(nombre: String, modifier: Modifier = Modifier) {
-    val iniciales = nombre.split(' ', '.', '_').filter { it.isNotBlank() }.take(2).joinToString("") { it.first().uppercase() }
-    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, modifier = modifier) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(iniciales.ifBlank { "?" }, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
-        }
-    }
-}
-
-@Composable
 private fun RolPill(rol: Rol, activo: Boolean = true) {
     val c = MaterialTheme.colorScheme
     when {
         !activo -> Pill("Desactivado", background = c.errorContainer, content = c.onErrorContainer)
-        rol == Rol.Admin -> Pill(rol.label, background = c.primaryContainer, content = c.onPrimaryContainer)
-        else -> Pill(rol.label, background = c.secondaryContainer, content = c.onSecondaryContainer)
+        // Cada rol con su color, igual que .chip-rol en la web
+        else -> ChipRol(rol.value)
     }
 }
 
@@ -261,7 +276,7 @@ private fun UsuarioFila(u: Usuario, esYo: Boolean, onClick: () -> Unit) {
     ) {
         ListItem(
             colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-            leadingContent = { Avatar(u.nombreVisible, Modifier.size(40.dp)) },
+            leadingContent = { Avatar(u.nombreVisible, tamano = 40.dp) },
             headlineContent = { Text(if (esYo) "${u.nombreVisible} (tú)" else u.nombreVisible) },
             supportingContent = { Text(u.email) },
             trailingContent = { RolPill(u.rol, u.activo) },
@@ -270,12 +285,16 @@ private fun UsuarioFila(u: Usuario, esYo: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun CampoPassword(valor: String, onChange: (String) -> Unit, label: String, ver: Boolean, onVer: (() -> Unit)? = null) {
+private fun CampoPassword(
+    valor: String, onChange: (String) -> Unit, label: String, ver: Boolean, onVer: (() -> Unit)? = null,
+    err: ErrorCampo? = null, campo: String = "",
+) {
     OutlinedTextField(
         value = valor,
-        onValueChange = onChange,
+        onValueChange = { onChange(it); err?.alEscribir(campo) },
         label = { Text(label) },
         singleLine = true,
+        isError = err?.es(campo) == true, supportingText = err?.texto(campo),
         visualTransformation = if (ver) VisualTransformation.None else PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
         trailingIcon = onVer?.let {
@@ -286,8 +305,8 @@ private fun CampoPassword(valor: String, onChange: (String) -> Unit, label: Stri
 }
 
 @Composable
-private fun ErrorTexto(op: Operacion) {
-    op.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+private fun ErrorTexto(err: ErrorCampo) {
+    err.pie?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
 }
 
 @Composable
@@ -315,6 +334,7 @@ private fun SelectorRol(rol: Rol, onRol: (Rol) -> Unit, habilitado: Boolean = tr
 @Composable
 private fun NombreDialog(actual: String, op: Operacion, onGuardar: (String) -> Unit, onDismiss: () -> Unit) {
     var nombre by rememberSaveable { mutableStateOf(actual) }
+    val err = rememberErrorCampo(op.error, "nombre")
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Default.Badge, null) },
@@ -323,16 +343,17 @@ private fun NombreDialog(actual: String, op: Operacion, onGuardar: (String) -> U
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
                     value = nombre,
-                    onValueChange = { nombre = it.take(60) },
+                    onValueChange = { nombre = it.take(60); err.alEscribir("nombre") },
                     label = { Text("Nombre") },
                     singleLine = true,
+                    isError = err.es("nombre"), supportingText = err.texto("nombre"),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                ErrorTexto(op)
+                ErrorTexto(err)
             }
         },
         confirmButton = {
-            TextButton(onClick = { onGuardar(nombre) }, enabled = !op.guardando) { Text(if (op.guardando) "Guardando…" else "Guardar") }
+            TextButton(onClick = { err.alEnviar(); onGuardar(nombre) }, enabled = !op.guardando) { Text(if (op.guardando) "Guardando…" else "Guardar") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
     )
@@ -344,20 +365,21 @@ private fun PasswordDialog(op: Operacion, onGuardar: (String, String, String) ->
     var nueva by rememberSaveable { mutableStateOf("") }
     var confirmacion by rememberSaveable { mutableStateOf("") }
     var ver by rememberSaveable { mutableStateOf(false) }
+    val err = rememberErrorCampo(op.error, "actual", "password", "confirmacion")
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Default.Key, null) },
         title = { Text("Cambiar contraseña") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                CampoPassword(actual, { actual = it }, "Contraseña actual", ver, onVer = { ver = !ver })
-                CampoPassword(nueva, { nueva = it }, "Contraseña nueva (mínimo $PASSWORD_MINIMO)", ver)
-                CampoPassword(confirmacion, { confirmacion = it }, "Repite la contraseña nueva", ver)
-                ErrorTexto(op)
+                CampoPassword(actual, { actual = it }, "Contraseña actual", ver, onVer = { ver = !ver }, err = err, campo = "actual")
+                CampoPassword(nueva, { nueva = it }, "Contraseña nueva (mínimo $PASSWORD_MINIMO)", ver, err = err, campo = "password")
+                CampoPassword(confirmacion, { confirmacion = it }, "Repite la contraseña nueva", ver, err = err, campo = "confirmacion")
+                ErrorTexto(err)
             }
         },
         confirmButton = {
-            TextButton(onClick = { onGuardar(actual, nueva, confirmacion) }, enabled = !op.guardando) {
+            TextButton(onClick = { err.alEnviar(); onGuardar(actual, nueva, confirmacion) }, enabled = !op.guardando) {
                 Text(if (op.guardando) "Guardando…" else "Cambiar")
             }
         },
@@ -372,6 +394,7 @@ private fun NuevoUsuarioDialog(op: Operacion, onCrear: (String, String, String, 
     var password by rememberSaveable { mutableStateOf("") }
     var ver by rememberSaveable { mutableStateOf(true) }
     var rol by rememberSaveable { mutableStateOf(Rol.Arbitro) }
+    val err = rememberErrorCampo(op.error, "nombre", "email", "password")
     AlertDialog(
         onDismissRequest = { if (!op.guardando) onDismiss() },
         icon = { Icon(Icons.Default.PersonAdd, null) },
@@ -380,31 +403,33 @@ private fun NuevoUsuarioDialog(op: Operacion, onCrear: (String, String, String, 
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
                     value = nombre,
-                    onValueChange = { nombre = it.take(60) },
+                    onValueChange = { nombre = it.take(60); err.alEscribir("nombre") },
                     label = { Text("Nombre") },
                     singleLine = true,
+                    isError = err.es("nombre"), supportingText = err.texto("nombre"),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
                     value = email,
-                    onValueChange = { email = it },
+                    onValueChange = { email = it; err.alEscribir("email") },
                     label = { Text("Correo") },
                     singleLine = true,
+                    isError = err.es("email"), supportingText = err.texto("email"),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                CampoPassword(password, { password = it }, "Contraseña (mínimo $PASSWORD_MINIMO)", ver, onVer = { ver = !ver })
+                CampoPassword(password, { password = it }, "Contraseña (mínimo $PASSWORD_MINIMO)", ver, onVer = { ver = !ver }, err = err, campo = "password")
                 Text(
                     "Compártele su correo y contraseña; podrá cambiarla en su pestaña Cuenta.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 SelectorRol(rol, onRol = { rol = it })
-                ErrorTexto(op)
+                ErrorTexto(err)
             }
         },
         confirmButton = {
-            TextButton(onClick = { onCrear(nombre, email, password, rol) }, enabled = !op.guardando) {
+            TextButton(onClick = { err.alEnviar(); onCrear(nombre, email, password, rol) }, enabled = !op.guardando) {
                 Text(if (op.guardando) "Creando…" else "Crear")
             }
         },
@@ -424,6 +449,7 @@ private fun EditarUsuarioDialog(
     var nombre by rememberSaveable(usuario.uid) { mutableStateOf(usuario.nombre) }
     var rol by rememberSaveable(usuario.uid) { mutableStateOf(usuario.rol) }
     var activo by rememberSaveable(usuario.uid) { mutableStateOf(usuario.activo) }
+    val err = rememberErrorCampo(op.error, "nombre")
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Default.Edit, null) },
@@ -432,9 +458,10 @@ private fun EditarUsuarioDialog(
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
                     value = nombre,
-                    onValueChange = { nombre = it.take(60) },
+                    onValueChange = { nombre = it.take(60); err.alEscribir("nombre") },
                     label = { Text("Nombre") },
                     singleLine = true,
+                    isError = err.es("nombre"), supportingText = err.texto("nombre"),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 SelectorRol(rol, onRol = { rol = it }, habilitado = !esYo)
@@ -461,12 +488,12 @@ private fun EditarUsuarioDialog(
                     Spacer(Modifier.width(8.dp))
                     Text("Enviarle correo para cambiar contraseña")
                 }
-                ErrorTexto(op)
+                ErrorTexto(err)
             }
         },
         confirmButton = {
             TextButton(
-                onClick = { onGuardar(usuario.copy(nombre = nombre, rol = rol, activo = activo)) },
+                onClick = { err.alEnviar(); onGuardar(usuario.copy(nombre = nombre, rol = rol, activo = activo)) },
                 enabled = !op.guardando,
             ) { Text(if (op.guardando) "Guardando…" else "Guardar") }
         },

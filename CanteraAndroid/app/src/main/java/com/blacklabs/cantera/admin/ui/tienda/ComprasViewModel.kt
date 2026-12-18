@@ -37,6 +37,11 @@ data class ComprasUiState(
     val proveedores: List<Proveedor>? = null,
     val productos: List<Producto> = emptyList(),
     val turnosAbiertos: List<Turno> = emptyList(),
+    /** Puntos de venta guardados; la compra elige a cuál entra la mercancía. */
+    val puntosGuardados: List<com.blacklabs.cantera.admin.data.PuntoVenta> = emptyList(),
+    /** Ventas del mes pasado y este para el pedido sugerido (null hasta que se abre la primera vez). */
+    val ventasPedido: com.blacklabs.cantera.admin.data.PedidoSugerido.Ventas? = null,
+    val errorPedido: String? = null,
     /** Pagos de la compra abierta en el detalle (null mientras se leen). */
     val pagosDetalle: List<PagoProveedor>? = null,
     val op: Operacion = Operacion(),
@@ -46,6 +51,7 @@ data class ComprasUiState(
     val esMesActual get() = mes == YearMonth.now()
     val proveedoresActivos get() = proveedores.orEmpty().filter { it.activo }
     val productosActivos get() = productos.filter { it.activo }
+    val puntos get() = com.blacklabs.cantera.admin.data.PuntosVenta.disponibles(puntosGuardados)
 
     /** La compra con sus datos más recientes (de la lista del mes o de las pendientes). */
     fun compraActual(id: String) = compras?.firstOrNull { it.id == id } ?: pendientes.firstOrNull { it.id == id }
@@ -80,6 +86,9 @@ class ComprasViewModel(
         }
         viewModelScope.launch {
             pos.catalogo.collect { c -> if (c.error == null) _state.update { it.copy(productos = c.productos) } }
+        }
+        viewModelScope.launch {
+            pos.puntos.collect { l -> _state.update { it.copy(puntosGuardados = l) } }
         }
         viewModelScope.launch {
             pos.turnosAbiertos().catch { }.collect { l -> _state.update { it.copy(turnosAbiertos = l) } }
@@ -126,6 +135,23 @@ class ComprasViewModel(
         }) { repo.abonar(compra, monto, pago, turno.takeIf { pago == PagoGasto.Caja }, usuario) }
     }
 
+    /** Lee los 2 resúmenes mensuales del pedido sugerido, solo la primera vez. */
+    fun cargarVentasPedido() {
+        if (_state.value.ventasPedido != null) return
+        _state.update { it.copy(errorPedido = null) }
+        viewModelScope.launch {
+            val hoy = LocalDate.now()
+            val (desde, hasta) = com.blacklabs.cantera.admin.data.PedidoSugerido.meses(hoy)
+            runCatching { pos.leerResumenes(mensual = true, desde = desde, hasta = hasta) }
+                .onSuccess { l ->
+                    @Suppress("UNCHECKED_CAST")
+                    val resumenes = l.map { r -> r.id to ((r.datos["productos"] as? Map<String, Any?>) ?: emptyMap()) }
+                    _state.update { it.copy(ventasPedido = com.blacklabs.cantera.admin.data.PedidoSugerido.ventas(resumenes, hoy)) }
+                }
+                .onFailure { e -> _state.update { it.copy(errorPedido = mensajeDeError(e)) } }
+        }
+    }
+
     fun cargarPagos(compraId: String) {
         _state.update { it.copy(pagosDetalle = null) }
         viewModelScope.launch {
@@ -143,11 +169,7 @@ class ComprasViewModel(
 
     fun guardarProveedor(p: Proveedor, onDone: () -> Unit) {
         val rfc = p.rfc.trim().uppercase()
-        when {
-            p.nombre.isBlank() -> return fallo("Escribe el nombre del proveedor.")
-            !ComprasCalc.rfcValido(rfc) -> return fallo("El RFC no tiene el formato correcto (12 o 13 caracteres).")
-            p.diasCredito !in 0..365 -> return fallo("Los días de crédito deben estar entre 0 y 365.")
-        }
+        ComprasCalc.errorProveedor(p.nombre, rfc, p.diasCredito.toString())?.let { return fallo(it) }
         ejecutar(if (p.id.isEmpty()) "${p.nombre.trim()} agregado" else "Proveedor guardado", onDone) { repo.guardarProveedor(p.copy(rfc = rfc)) }
     }
 }

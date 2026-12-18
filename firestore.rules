@@ -69,35 +69,76 @@ service cloud.firestore {
       allow update: if esAdmin() || (puedeArbitrar() && soloCambia(['partidos']));
     }
 
-    // Equipos de distintas canchas que comparten jugadores: no juegan a la misma hora (ver Jornada).
-    // Los liga el admin; el árbitro los lee para ver los avisos de empalme en la Jornada.
-    match /equipos_ligados/{grupoId} {
-      allow read: if puedeArbitrar();
-      allow delete: if esAdmin();
-      allow create, update: if esAdmin()
-        && request.resource.data.keys().hasOnly(['nombre', 'miembros'])
-        && request.resource.data.nombre is string
-        && request.resource.data.nombre.size() > 0 && request.resource.data.nombre.size() <= 60
-        && request.resource.data.miembros is list
-        && request.resource.data.miembros.size() >= 2 && request.resource.data.miembros.size() <= 10;
-    }
-
     // Fichas y estadísticas acumuladas de los jugadores (año de nacimiento, nunca la fecha completa).
-    // Solo las leen administradores y árbitros; la web lee `resumen/jugadores`.
+    // Solo las leen administradores y árbitros; la web lee `resumen/jugadores_0..3`.
     // El árbitro crea jugadores (refuerzos) y suma estadísticas al finalizar un partido.
+    // Lectura pública: la web pública abre la ficha de un jugador (1 lectura) y lo busca al dar Enter
+    // por `prefijos` (a lo más 5). Por eso aquí solo van datos públicos: nombre, año de nacimiento
+    // (nunca la fecha completa, que el panel y la app borran) y estadísticas.
     match /jugadores/{jugadorId} {
-      allow read: if puedeArbitrar();
+      allow get: if true;
+      allow list: if (request.query.limit != null && request.query.limit <= 5) || puedeArbitrar();
       allow create, update: if puedeArbitrar();
       allow delete: if esAdmin();
     }
 
-    // Lo que la web muestra de todos los jugadores, en un solo documento (1 lectura en vez de una por
-    // jugador): nombre, año de nacimiento y estadísticas. La app lo actualiza junto con `jugadores`.
-    match /resumen/jugadores {
-      allow read: if true;
-      allow create, update: if puedeArbitrar()
+    // Lo que la web muestra de los jugadores (nombre, año de nacimiento y estadísticas), repartido en
+    // 4 documentos según la primera letra del id (1 lectura por parte en vez de una por jugador).
+    // La app lo actualiza junto con `jugadores`. Misma regla que public-index/partes-jugadores.js y
+    // PartesJugadores.kt: si cambias los tramos de letras, cambia los tres.
+    function parteResumen(jugadorId) {
+      return jugadorId.matches('[G-U].*') ? 'jugadores_1'
+        : jugadorId.matches('[V-Za-k].*') ? 'jugadores_2'
+        : jugadorId.matches('[l-z].*') ? 'jugadores_3'
+        : 'jugadores_0';
+    }
+
+    function jugadorRegistrado(jugadorId) {
+      return jugadorId in get(/databases/$(database)/documents/resumen/$(parteResumen(jugadorId))).data.jugadores;
+    }
+
+    match /resumen/{parte} {
+      allow read: if parte.matches('jugadores_[0-3]');
+      allow create, update: if parte.matches('jugadores_[0-3]') && puedeArbitrar()
         && request.resource.data.keys().hasOnly(['jugadores', 'actualizado'])
         && request.resource.data.jugadores is map;
+      allow delete: if parte.matches('jugadores_[0-3]') && esAdmin();
+    }
+
+    // Líderes de la web pública (public-index/jugadores-web.js ↔ JugadoresWeb.kt): los primeros de cada
+    // categoría y la referencia de la carta de Copa. Lo actualizan quien suma estadísticas (árbitro o
+    // admin) y la revisión del panel o de la app.
+    match /resumen/lideres {
+      allow read: if true;
+      allow create, update: if puedeArbitrar()
+        && request.resource.data.keys().hasOnly(['listas', 'jugadores', 'copa', 'version', 'actualizado'])
+        && request.resource.data.listas is map
+        && request.resource.data.jugadores is map;
+      allow delete: if esAdmin();
+    }
+
+    // El documento único de antes de repartir: ya nadie escribe en él (una app sin actualizar falla
+    // al guardar en vez de dejar la web desfasada). Se lee mientras se reparte y luego se borra.
+    match /resumen/jugadores {
+      allow read: if true;
+      allow delete: if esAdmin();
+    }
+
+    // Resúmenes de torneos cerrados para la web pública, que así no descarga torneos archivados
+    // (public-index/resumenes-torneo.js ↔ ResumenesTorneo.kt). Los escribe el admin al cerrar la final
+    // o con «Recalcular resúmenes».
+    match /resumen/salon {
+      allow read: if true;
+      allow create, update: if esAdmin()
+        && request.resource.data.keys().hasOnly(['torneos', 'actualizado'])
+        && request.resource.data.torneos is map;
+      allow delete: if esAdmin();
+    }
+    match /historial_jugadores/{jugadorId} {
+      allow read: if true;
+      allow create, update: if esAdmin()
+        && request.resource.data.keys().hasOnly(['torneos'])
+        && request.resource.data.torneos is map;
       allow delete: if esAdmin();
     }
 
@@ -117,6 +158,26 @@ service cloud.firestore {
         && existsAfter(rutaUsuario(request.auth.uid))
         && getAfter(rutaUsuario(request.auth.uid)).data.rol == 'admin';
       allow update, delete: if false;
+    }
+
+    // Patrocinadores que salen en la TV y al pie de la web pública (Cuenta → Patrocinadores).
+    // Un solo documento con la lista; lo lee cualquiera y solo el admin lo cambia.
+    match /publico/patrocinadores {
+      allow read: if true;
+      allow write: if esAdmin()
+        && request.resource.data.keys().hasOnly(['lista', 'actualizado', 'actualizadoPor'])
+        && request.resource.data.lista is list
+        && request.resource.data.lista.size() <= 20;
+    }
+
+    // WhatsApp del negocio para la web pública (Cuenta → WhatsApp del negocio). Lo lee cualquiera y
+    // solo el admin lo cambia: 10 dígitos o vacío (quita el WhatsApp de la web).
+    match /publico/contacto {
+      allow read: if true;
+      allow write: if esAdmin()
+        && request.resource.data.keys().hasOnly(['whatsapp', 'actualizado', 'actualizadoPor'])
+        && request.resource.data.whatsapp is string
+        && request.resource.data.whatsapp.matches('^([0-9]{10})?$');
     }
 
     // Usuarios y sus roles.
@@ -168,33 +229,115 @@ service cloud.firestore {
         && d.totalCent is int && d.totalCent >= 0
         && d.costoCent is int && d.costoCent >= 0
         && d.unidades is int && d.unidades > 0
-        && d.metodo in ['efectivo', 'tarjeta', 'transferencia']
+        // Cortesía: sale sin cobrarse con el PIN de un admin (ver cortesiaValida)
+        && (d.metodo in ['efectivo', 'tarjeta', 'transferencia'] || (d.metodo == 'cortesia' && cortesiaValida(d)))
         && d.cajeroId == request.auth.uid
         && d.estado == 'ok'
         && (!('turnoId' in d) || d.turnoId is string)
+        // Punto de venta donde se cobró (las versiones viejas de la app no lo mandan)
+        && (!('puntoId' in d) || (d.puntoId is string && d.puntoNombre is string && d.puntoNombre.size() <= 40))
         // Se registra junto con sus dos resúmenes (en el mismo batch): ambos apuntan a esta venta.
         && getAfter(rutaPos('pos_resumen_diario', d.dia)).data.ultimaVenta == ventaId
         && getAfter(rutaPos('pos_resumen_mensual', d.mes)).data.ultimaVenta == ventaId;
     }
 
     /**
-     * Lo que la caja puede hacer en un resumen: sumar exactamente un ticket, junto con la venta que
+     * Cortesía: total $0, sin pago, y la autoriza un admin activo que tiene PIN (`pos_pines/{uid}`). El PIN se revisa
+     * en la caja contra su hash (las reglas no pueden calcular PBKDF2); aquí se exige que el autorizador exista y sea admin.
+     */
+    function cortesiaValida(d) {
+      return d.totalCent == 0
+        && !('pagoConCent' in d) && !('cambioCent' in d)
+        && d.autorizoId is string
+        && exists(rutaPos('pos_pines', d.autorizoId))
+        && exists(rutaUsuario(d.autorizoId))
+        && get(rutaUsuario(d.autorizoId)).data.rol == 'admin'
+        && get(rutaUsuario(d.autorizoId)).data.activo == true
+        && d.autorizoNombre is string && d.autorizoNombre.size() > 0 && d.autorizoNombre.size() <= 60
+        && d.motivo is string && d.motivo.size() <= 120;
+    }
+
+    /**
+     * Lo que la caja puede hacer en un resumen: sumar exactamente un ticket (o una cortesía), junto con la venta que
      * lo origina (`ultimaVenta`, que debe existir al terminar el batch). El admin además resta al cancelar.
      */
     function cajaSumaUnTicket() {
-      return request.resource.data.numTickets == (resource == null ? 0 : resource.data.numTickets) + 1
+      let antes = resource == null ? {} : resource.data;
+      let d = request.resource.data;
+      return (d.get('numTickets', 0) == antes.get('numTickets', 0) + 1
+              || d.get('cortesias', {}).get('tickets', 0) == antes.get('cortesias', {}).get('tickets', 0) + 1)
         && request.resource.data.ultimaVenta is string
         && existsAfter(rutaPos('pos_ventas', request.resource.data.ultimaVenta));
     }
 
-    // Catálogo: nombre, código de barras, categoría, precio, costo, stock.
-    // La caja solo descuenta stock al vender; el resto lo edita el admin desde la web (pos/).
+    // Puntos de venta: cada uno tiene su stock (`pos_productos.existencias.{puntoId}`) y su caja (los turnos se
+    // abren en un punto). El "principal" existe aunque no tenga documento. No se borran: se desactivan.
+    match /pos_puntos/{puntoId} {
+      allow read: if puedeVender();
+      allow create, update: if esAdmin()
+        && request.resource.data.keys().hasOnly(['nombre', 'activo', 'actualizado'])
+        && request.resource.data.nombre is string
+        && request.resource.data.nombre.size() > 0 && request.resource.data.nombre.size() <= 40
+        && request.resource.data.activo is bool;
+      allow delete: if false;
+    }
+
+    /** El punto existe y está activo, o es el principal sin documento. */
+    function puntoAbierto(id) {
+      return id is string && (exists(rutaPos('pos_puntos', id))
+        ? get(rutaPos('pos_puntos', id)).data.activo == true
+        : id == 'principal');
+    }
+
+    // PIN de cortesías de cada admin: solo su hash PBKDF2 (nunca el PIN). Lo lee la caja para revisar el PIN; cada admin
+    // escribe el suyo y cualquier admin puede quitar uno (si alguien lo olvida). Ver POS.md → «Cortesías».
+    match /pos_pines/{uid} {
+      allow read: if puedeVender();
+      allow create, update: if esAdmin() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['nombre', 'sal', 'hash', 'iteraciones', 'actualizado'])
+        && request.resource.data.nombre is string
+        && request.resource.data.nombre.size() > 0 && request.resource.data.nombre.size() <= 60
+        && request.resource.data.sal is string && request.resource.data.sal.matches('^[0-9a-f]{32}$')
+        && request.resource.data.hash is string && request.resource.data.hash.matches('^[0-9a-f]{64}$')
+        && request.resource.data.iteraciones is int
+        && request.resource.data.iteraciones >= 10000 && request.resource.data.iteraciones <= 1000000
+        && request.resource.data.actualizado == request.time;
+      allow delete: if esAdmin();
+    }
+
+    // Configuración del punto de venta. `categorias`: catálogo de categorías de productos (`lista`). Solo el admin.
+    match /pos_config/{docId} {
+      allow read: if esAdmin();
+      allow write: if esAdmin() && docId == 'categorias'
+        && request.resource.data.keys().hasOnly(['lista'])
+        && request.resource.data.lista is list && request.resource.data.lista.size() <= 300;
+    }
+
+    /**
+     * La caja vende en un punto: baja solo `existencias.{punto}` (el punto va en `puntoUltimaVenta`) y sube
+     * `vendidos` exactamente lo mismo. Un producto de antes (sin `existencias`) tiene todo su `stock` en el principal.
+     */
+    function cajaBajaExistencia() {
+      let p = request.resource.data.puntoUltimaVenta;
+      let antes = resource.data.get('existencias', {'principal': resource.data.get('stock', 0)});
+      let despues = request.resource.data.get('existencias', {});
+      return soloCambia(['existencias', 'vendidos', 'puntoUltimaVenta'])
+        && p is string && despues is map
+        && despues.diff(antes).affectedKeys().hasOnly([p])
+        && despues.get(p, null) is int
+        && despues[p] < antes.get(p, 0)
+        && request.resource.data.get('vendidos', 0) == resource.data.get('vendidos', 0) + antes.get(p, 0) - despues[p];
+    }
+
+    // Catálogo: nombre, código de barras, categoría, precio, costo y existencias por punto de venta.
+    // La caja solo descuenta stock al vender; el resto lo edita el admin.
     match /pos_productos/{productoId} {
       allow read: if puedeVender();
       allow create, delete: if esAdmin();
-      // La caja solo baja el stock. Si además manda `vendidos` (orden de "más vendidos" en la caja),
-      // debe subir exactamente lo que bajó el stock. Las versiones viejas de la app solo mandan stock.
+      // La caja solo baja el stock del punto donde vende (cajaBajaExistencia). Las versiones viejas de la app
+      // bajan `stock` (y quizá `vendidos`, que debe subir exactamente lo que bajó).
       allow update: if esAdmin()
+        || (puedeVender() && cajaBajaExistencia())
         || (puedeVender() && soloCambia(['stock', 'vendidos'])
             && request.resource.data.stock is int
             && request.resource.data.stock < resource.data.stock
@@ -235,7 +378,11 @@ service cloud.firestore {
     match /pos_turnos/{turnoId} {
       allow read: if esAdmin() || (puedeVender() && resource.data.cajeroId == request.auth.uid);
       allow create: if puedeVender()
-        && request.resource.data.keys().hasOnly(['cajeroId', 'cajeroNombre', 'fondoCent', 'estado', 'apertura', 'aperturaLocal'])
+        && request.resource.data.keys().hasOnly(['cajeroId', 'cajeroNombre', 'fondoCent', 'estado', 'apertura', 'aperturaLocal',
+                                                 'puntoId', 'puntoNombre'])
+        // El turno se abre en un punto de venta activo (las versiones viejas de la app no lo mandan)
+        && (!('puntoId' in request.resource.data) || (puntoAbierto(request.resource.data.puntoId)
+            && request.resource.data.puntoNombre is string && request.resource.data.puntoNombre.size() <= 40))
         && request.resource.data.cajeroId == request.auth.uid
         && request.resource.data.cajeroNombre is string
         && request.resource.data.fondoCent is int && request.resource.data.fondoCent >= 0
@@ -343,6 +490,8 @@ service cloud.firestore {
         && d.credito is bool
         && d.vence is string && d.vence.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && d.vence >= d.dia
         && d.registradoPor == request.auth.uid
+        // Punto de venta al que entra la mercancía (opcional en las compras de antes)
+        && (!('puntoId' in d) || (d.puntoId is string && d.puntoNombre is string))
         // De contado nace pagada (con su pago en el mismo batch); a crédito, pendiente y sin pagos.
         && (d.credito
             ? (d.estado == 'pendiente' && d.pagadoCent == 0)
@@ -425,9 +574,10 @@ service cloud.firestore {
     function cobroValido(d) {
       return d.keys().hasAll(['tipo', 'concepto', 'montoCent', 'metodo', 'fecha', 'fechaLocal', 'dia', 'mes',
                               'registradoPor', 'registradoNombre', 'estado'])
-        && d.tipo in ['equipo', 'renta']
-        && d.concepto in ['inscripcion', 'arbitraje', 'abono', 'renta']
+        && d.tipo in ['equipo', 'renta', 'padel']
+        && d.concepto in ['inscripcion', 'arbitraje', 'abono', 'renta', 'padel']
         && (d.tipo == 'renta') == (d.concepto == 'renta')
+        && (d.tipo == 'padel') == (d.concepto == 'padel')
         && d.montoCent is int && d.montoCent > 0 && d.montoCent <= 10000000
         && d.metodo in ['efectivo', 'tarjeta', 'transferencia']
         && d.fecha == request.time
@@ -442,6 +592,13 @@ service cloud.firestore {
                                    && d.equipo is string && d.equipo.size() > 0 && d.equipo.size() <= 60))
         && (d.tipo != 'renta' || (d.rentaId is string && exists(/databases/$(database)/documents/rentas/$(d.rentaId))
                                   && d.rentaFecha is string))
+        // Pádel: solo el admin, y el apartado debe existir en el documento de su mes
+        && (d.tipo != 'padel' || (esAdmin()
+            && d.padelId is string && d.padelId.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{4}_(negra|azul)$')
+            && d.rentaFecha == d.padelId[0:10]
+            && d.cliente is string && d.cliente.size() <= 60
+            && (!('padelClave' in d) || (d.padelClave is string && d.padelClave.size() <= 20))
+            && d.padelId in get(/databases/$(database)/documents/padel_apartados/$(d.padelId[0:7])).data.apartados))
         // Con turno: debe ser un turno abierto de quien cobra
         && ('turnoId' in d) == ('cajeroId' in d)
         && (!('turnoId' in d) || (d.cajeroId == request.auth.uid
@@ -537,6 +694,144 @@ service cloud.firestore {
         && request.resource.data.detalle is string && request.resource.data.detalle.size() <= 500
         && request.resource.data.ref is string && request.resource.data.ref.size() <= 200;
       allow update, delete: if false;
+    }
+
+    // ---------------- Copa Cantera (juego de la web pública, /juego) ----------------
+    // Veces que se ha elegido a cada jugador: un solo documento
+    // { veces: { jugadorId: n }, ultimos: [ids del último equipo elegido] }.
+    // Cualquiera (sin sesión) suma 1 a los jugadores de `ultimos` (de 1 a 6, sin repetir, que existan en
+    // resumen/jugadores_0..3) y a nadie más; no se puede restar, borrar ni poner otro número.
+    function sumaUno(nuevo, viejo, k) {
+      return nuevo[k] == viejo.get(k, 0) + 1
+        && jugadorRegistrado(k);
+    }
+
+    function eleccionesValidas(d, viejo) {
+      let ids = d.ultimos;
+      let nuevo = d.veces;
+      return d.keys().hasOnly(['veces', 'ultimos'])
+        && nuevo is map && ids is list
+        && ids.size() >= 1 && ids.size() <= 6
+        && ids.toSet().size() == ids.size()
+        && nuevo.diff(viejo).affectedKeys().hasOnly(ids)
+        && nuevo.diff(viejo).affectedKeys().size() == ids.size()
+        && sumaUno(nuevo, viejo, ids[0])
+        && (ids.size() < 2 || sumaUno(nuevo, viejo, ids[1]))
+        && (ids.size() < 3 || sumaUno(nuevo, viejo, ids[2]))
+        && (ids.size() < 4 || sumaUno(nuevo, viejo, ids[3]))
+        && (ids.size() < 5 || sumaUno(nuevo, viejo, ids[4]))
+        && (ids.size() < 6 || sumaUno(nuevo, viejo, ids[5]));
+    }
+
+    match /juego/elecciones {
+      allow read: if true;
+      allow create: if eleccionesValidas(request.resource.data, {});
+      allow update: if eleccionesValidas(request.resource.data, resource.data.veces);
+      allow delete: if esAdmin();
+    }
+
+    // Goleadores de la Copa: un solo documento { goles: { jugadorId: n }, ultimos: [ids que anotaron] }.
+    // Al terminar el torneo o el reto cualquiera (sin sesión) suma de 1 a 60 goles a los jugadores de `ultimos`
+    // (de 1 a 6, sin repetir, que existan en resumen/jugadores_0..3) y a nadie más; no se puede restar ni borrar.
+    function sumaGoles(nuevo, viejo, k) {
+      return nuevo[k] is int
+        && nuevo[k] > viejo.get(k, 0)
+        && nuevo[k] <= viejo.get(k, 0) + 60
+        && jugadorRegistrado(k);
+    }
+
+    function golesValidos(d, viejo) {
+      let ids = d.ultimos;
+      let nuevo = d.goles;
+      return d.keys().hasOnly(['goles', 'ultimos'])
+        && nuevo is map && ids is list
+        && ids.size() >= 1 && ids.size() <= 6
+        && ids.toSet().size() == ids.size()
+        && nuevo.diff(viejo).affectedKeys().hasOnly(ids)
+        && nuevo.diff(viejo).affectedKeys().size() == ids.size()
+        && sumaGoles(nuevo, viejo, ids[0])
+        && (ids.size() < 2 || sumaGoles(nuevo, viejo, ids[1]))
+        && (ids.size() < 3 || sumaGoles(nuevo, viejo, ids[2]))
+        && (ids.size() < 4 || sumaGoles(nuevo, viejo, ids[3]))
+        && (ids.size() < 5 || sumaGoles(nuevo, viejo, ids[4]))
+        && (ids.size() < 6 || sumaGoles(nuevo, viejo, ids[5]));
+    }
+
+    match /juego/goleadores {
+      allow read: if true;
+      allow create: if golesValidos(request.resource.data, {});
+      allow update: if golesValidos(request.resource.data, resource.data.goles);
+      allow delete: if esAdmin();
+    }
+
+    // Mejores puntuaciones. Se crean sin sesión con forma y rangos fijos (la puntuación se calcula en
+    // el teléfono): cada partido jugado deja su marcador "gf-gc" (todos los del torneo, que cuadran
+    // con los ganados), `goles` debe ser la suma de los goles a favor y los puntos no pueden pasar de
+    // 5,000 por gol + 15,000 por partido + el bono de campeón (puntosMaximos en js/juego/puntos.js).
+    // Nadie las cambia y solo el admin las borra (p. ej. una puntuación falsa).
+    function marcadorValido(m) {
+      return m is string && m.matches('^[0-9]{1,2}-[0-9]{1,2}$');
+    }
+
+    function golesDe(m) {
+      return int(m.split('-')[0]);
+    }
+
+    function marcadoresValidos(d) {
+      let ms = d.marcadores;
+      let n = ms.size();
+      return ms is list
+        && n == (d.campeon ? 5 : d.ganados + 1)
+        && marcadorValido(ms[0])
+        && (n < 2 || marcadorValido(ms[1]))
+        && (n < 3 || marcadorValido(ms[2]))
+        && (n < 4 || marcadorValido(ms[3]))
+        && (n < 5 || marcadorValido(ms[4]))
+        && d.goles == golesDe(ms[0])
+          + (n < 2 ? 0 : golesDe(ms[1]))
+          + (n < 3 ? 0 : golesDe(ms[2]))
+          + (n < 4 ? 0 : golesDe(ms[3]))
+          + (n < 5 ? 0 : golesDe(ms[4]));
+    }
+
+    match /juego_puntuaciones/{puntuacionId} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(['nombre', 'puntos', 'ganados', 'campeon', 'equipo', 'marcadores', 'goles', 'fecha'])
+        && request.resource.data.keys().hasAll(['nombre', 'puntos', 'ganados', 'campeon', 'equipo', 'marcadores', 'goles', 'fecha'])
+        && request.resource.data.nombre is string
+        && request.resource.data.nombre.size() >= 1 && request.resource.data.nombre.size() <= 16
+        && request.resource.data.ganados is int
+        && request.resource.data.ganados >= 0 && request.resource.data.ganados <= 5
+        && request.resource.data.campeon == (request.resource.data.ganados == 5)
+        && request.resource.data.goles is int && request.resource.data.goles >= 0
+        && marcadoresValidos(request.resource.data)
+        && request.resource.data.puntos is int && request.resource.data.puntos > 0
+        && request.resource.data.puntos <= (request.resource.data.ganados + 1) * 60000 + (request.resource.data.campeon ? 5000 : 0)
+        && request.resource.data.puntos <= request.resource.data.goles * 5000 + (request.resource.data.ganados + 1) * 15000 + (request.resource.data.campeon ? 5000 : 0)
+        && request.resource.data.equipo is string && request.resource.data.equipo.size() <= 200
+        && request.resource.data.fecha == request.time;
+      allow update: if false;
+      allow delete: if esAdmin();
+    }
+
+    // Reto del día: cualquiera guarda su puntuación del día (`dia` = AAAAMMDD en hora UTC, el de hoy)
+    // con un solo partido: su marcador, los goles que cuadran con él y el mismo tope de puntos
+    // (5,000 por gol + 15,000). Nadie la cambia; solo el admin la borra.
+    match /juego_reto/{retoId} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(['nombre', 'puntos', 'goles', 'marcador', 'dia', 'fecha'])
+        && request.resource.data.keys().hasAll(['nombre', 'puntos', 'goles', 'marcador', 'dia', 'fecha'])
+        && request.resource.data.nombre is string
+        && request.resource.data.nombre.size() >= 1 && request.resource.data.nombre.size() <= 16
+        && marcadorValido(request.resource.data.marcador)
+        && request.resource.data.goles is int
+        && request.resource.data.goles == golesDe(request.resource.data.marcador)
+        && request.resource.data.puntos is int && request.resource.data.puntos > 0
+        && request.resource.data.puntos <= request.resource.data.goles * 5000 + 15000
+        && request.resource.data.dia == request.time.year() * 10000 + request.time.month() * 100 + request.time.day()
+        && request.resource.data.fecha == request.time;
+      allow update: if false;
+      allow delete: if esAdmin();
     }
 
     // Cualquier otra colección (incluida la antigua `admins`) queda cerrada.

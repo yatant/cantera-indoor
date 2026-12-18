@@ -1,5 +1,10 @@
 package com.blacklabs.cantera.admin.ui.torneos
 
+import androidx.compose.foundation.clickable
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -98,7 +103,7 @@ fun TorneoEditor(
                 onAtras = if (mostrarAtras) onBack else null,
             ) {
                 if (!draft.esNuevo) {
-                    IconButton(onClick = { confirmarBorrado = true }) { Icon(Icons.Default.DeleteOutline, "Eliminar torneo") }
+                    IconButton(onClick = { confirmarBorrado = true }) { Icon(Icons.Default.DeleteOutline, "Eliminar torneo", tint = MaterialTheme.colorScheme.error) }
                 }
             }
         },
@@ -117,16 +122,24 @@ fun TorneoEditor(
     ) { padding ->
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding).imePaddingVisible()) {
             val ancho = maxWidth >= 720.dp
+            // Tocar un paso pendiente lleva a su sección (en el panel, los enlaces de la lista de pasos)
+            val aNombre = remember { BringIntoViewRequester() }
+            val aHorarios = remember { BringIntoViewRequester() }
+            val aEquipos = remember { BringIntoViewRequester() }
+            val scopePasos = rememberCoroutineScope()
+            val irAPaso: (String) -> Unit = { paso ->
+                scopePasos.launch { when (paso) { "Nombre" -> aNombre; "Horarios" -> aHorarios; else -> aEquipos }.bringIntoView() }
+            }
             val izquierda: @Composable () -> Unit = {
                 state.avisoTamano?.let { AvisoTamano(it) }
-                EncabezadoTorneo(draft, vm)
-                EstadoSection(draft, vm)
+                EncabezadoTorneo(draft, vm, onPaso = irAPaso)
+                Box(Modifier.bringIntoViewRequester(aNombre)) { EstadoSection(draft, vm) }
                 CobranzaSection(draft, vm)
-                HorariosSection(draft, vm, otrosTorneos)
+                Box(Modifier.bringIntoViewRequester(aHorarios)) { HorariosSection(draft, vm, otrosTorneos) }
                 state.torneoEditado?.let { LiguillaSection(it, state.hayCambios, vm) }
             }
             val derecha: @Composable () -> Unit = {
-                EquiposSection(draft, vm, onOpenEquipo = { equipoAbierto = it })
+                Box(Modifier.bringIntoViewRequester(aEquipos)) { EquiposSection(draft, vm, onOpenEquipo = { equipoAbierto = it }) }
             }
             if (ancho) {
                 Row(
@@ -242,7 +255,7 @@ private fun BarraGuardar(
 
 /** Nombre grande con el color del torneo, resumen y lista de lo que falta configurar. */
 @Composable
-private fun EncabezadoTorneo(draft: TorneoDraft, vm: TorneosViewModel) {
+private fun EncabezadoTorneo(draft: TorneoDraft, vm: TorneosViewModel, onPaso: (String) -> Unit = {}) {
     val colores = MaterialTheme.colorScheme
     val color = colorDe(draft)
     val pasos = listOf(
@@ -317,7 +330,10 @@ private fun EncabezadoTorneo(draft: TorneoDraft, vm: TorneosViewModel) {
                 // Si no caben en una línea, bajan a la siguiente (antes se cortaba "Plantillas")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     pasos.forEach { (nombre, ok) ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = if (ok) Modifier else Modifier.clickable(onClickLabel = "Ir a $nombre") { onPaso(nombre) },
+                        ) {
                             Icon(
                                 if (ok) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
                                 null,

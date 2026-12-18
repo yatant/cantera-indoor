@@ -1,0 +1,80 @@
+/* =========================================================
+   Marco común de la web pública: lo comparten la portada (index.html),
+   el aviso de privacidad y la página 404. Se carga después de cantera.css
+   y antes de la hoja de cada página.
+
+   - Barra superior con el logo y «Cantera Indoor» (la segunda palabra en el color de la marca).
+   - Título de página en Saira Condensed cursiva con la franja doble de la marca.
+   - Títulos de sección (h2.sec y .sec-titulo h2) con la raya inclinada.
+   - Botones (.boton y .boton.sec), enlaces (.enlace) y pie (.footer, .pie-*).
+   Medidas, sombras y colores: los tokens de cantera.css.
+   ========================================================= */
+
+/* ---------- Barra superior ---------- */
+.wrap { max-width: 1100px; margin: 0 auto; padding: 0 16px; }
+.topbar { position: sticky; top: 0; z-index: 40; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--border); }
+.topbar::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--primary) 60%, transparent), transparent); pointer-events: none; }
+.topbar .wrap { display: flex; align-items: center; gap: 16px; height: 64px; }
+.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: inherit; }
+.brand-mark { width: 44px; height: 44px; flex: none; display: block; object-fit: contain; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .25)); transition: transform .3s cubic-bezier(.3, 1.6, .5, 1); }
+.brand:hover .brand-mark { transform: rotate(-8deg) scale(1.06); }
+.brand-name { font-family: var(--display); font-weight: 900; font-style: italic; font-size: 24px; letter-spacing: .02em; text-transform: uppercase; line-height: 1; }
+.brand-name span { color: var(--primary); background: linear-gradient(100deg, var(--primary), color-mix(in srgb, var(--primary) 60%, #ff9a5a)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; padding-right: .08em; margin-right: -.08em; }
+.topbar-der { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.icon-btn { width: 40px; height: 40px; border-radius: var(--radius-sm); display: grid; place-items: center; color: var(--text-2); text-decoration: none; transition: background .2s, color .2s, transform .15s; }
+.icon-btn:hover { background: var(--surface-2); color: var(--text); }
+
+/* ---------- Título de página ---------- */
+.page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin: 28px 0 18px; }
+.page-head h1 { margin: 0; font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: clamp(30px, 6vw, 44px); line-height: .95; position: relative; padding-bottom: 10px; }
+.page-head h1::after { content: ""; position: absolute; left: 0; bottom: 0; width: 56px; height: 5px; border-radius: 2px; background: linear-gradient(90deg, var(--acento, var(--primary)) 0 70%, transparent 70% 76%, var(--acento-2, var(--primary)) 76%); transform: skewX(-18deg); transform-origin: left; }
+.page-head p { margin: 6px 0 0; color: var(--text-2); max-width: 60ch; }
+
+/* ---------- Títulos de sección: uno solo para toda la web ----------
+   h2.sec (secciones y hojas) y .sec-titulo h2 (con enlace «Completa» a la derecha) se ven igual:
+   Saira Condensed cursiva y mayúsculas, con la raya inclinada de la marca en el color de la sección. */
+h2.sec, .sec-titulo h2 { margin: 32px 0 12px; min-width: 0; display: flex; align-items: baseline; gap: 6px; font-family: var(--display); font-style: italic; font-weight: 900; text-transform: uppercase; letter-spacing: .01em; font-size: 24px; line-height: 1; color: var(--text); position: relative; padding-bottom: 9px; }
+h2.sec::after, .sec-titulo h2::after { content: ""; flex: none; position: absolute; left: 0; bottom: 0; width: 38px; height: 4px; border-radius: 2px; background: var(--acento, var(--primary)); transform: skewX(-18deg); transform-origin: left; }
+.sec-titulo { display: flex; align-items: flex-end; gap: 10px; margin: 0 0 12px; min-width: 0; }
+.sec-titulo h2 { margin: 0; }
+.sec-titulo h2 .truncate { min-width: 0; }
+h2.sec .sec-cuenta { font-family: var(--font); font-style: normal; font-weight: 600; font-size: 13px; text-transform: none; letter-spacing: 0; color: var(--text-3); margin-left: 6px; }
+h2.sec.primero { margin-top: 8px; }
+/* En las hojas, más chico y pegado a su contenido */
+.sheet h2.sec { font-size: 19px; margin: 4px 0 0; padding-bottom: 8px; }
+.sheet h2.sec::after { width: 30px; height: 3px; background: var(--tc, var(--primary)); }
+.sec-mas { margin-left: auto; flex: none; font-size: 13px; font-weight: 800; color: var(--primary); display: inline-flex; gap: 6px; align-items: center; padding: 6px 4px; }
+.sec-mas i { font-size: 11px; transition: transform .2s; }
+.sec-mas:hover i { transform: translateX(3px); }
+@media (max-width: 520px) { h2.sec, .sec-titulo h2 { font-size: 21px; } .sheet h2.sec { font-size: 18px; } }
+
+/* ---------- Botones y enlaces ---------- */
+.boton { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 0 18px; border-radius: var(--radius-sm); font-family: inherit; font-weight: 800; font-size: 14px; text-decoration: none; cursor: pointer; color: var(--on-primary); background: linear-gradient(135deg, var(--primary), color-mix(in srgb, var(--primary) 70%, #000)); border: 1px solid transparent; box-shadow: 0 8px 20px color-mix(in srgb, var(--primary) 28%, transparent); transition: transform .15s, box-shadow .2s; }
+.boton:hover { transform: translateY(-1px); }
+.boton:active { transform: scale(.97); }
+.boton.sec { color: var(--text); background: var(--surface); border-color: var(--border); box-shadow: var(--shadow); }
+.boton.sec:hover { border-color: color-mix(in srgb, var(--primary) 40%, var(--border)); color: var(--primary); }
+.enlace { color: var(--primary); font-weight: 700; }
+
+/* ---------- Pie ---------- */
+.footer { margin-top: 36px; padding-top: 28px; padding-bottom: 10px; border-top: 1px solid var(--border); color: var(--text-3); font-size: 13px; }
+.footer h3 { margin: 0 0 10px; font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); }
+.footer a { color: var(--primary); font-weight: 700; text-decoration: none; }
+.pie-grid { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1.2fr; gap: 24px; }
+@media (max-width: 900px) { .pie-grid { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 560px) { .pie-grid { grid-template-columns: 1fr; } }
+.pie-grid.corto { grid-template-columns: 1.4fr 1fr 1fr; }
+@media (max-width: 720px) { .pie-grid.corto { grid-template-columns: 1fr 1fr; } .pie-grid.corto > .pie-marca { grid-column: 1 / -1; } }
+.pie-marca { display: flex; gap: 12px; align-items: flex-start; }
+.pie-marca img { flex: none; }
+.pie-marca .brand-name { font-size: 22px; display: block; color: var(--text); }
+.pie-marca p { margin: 6px 0 0; color: var(--text-2); font-size: 13px; }
+.pie-horario, .pie-enlaces { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.pie-enlaces a { color: var(--text-2); font-weight: 700; display: inline-flex; gap: 8px; align-items: center; }
+.pie-enlaces a:hover { color: var(--primary); }
+.pie-enlaces .fa-whatsapp { color: #25d366; }
+.pie-legal { text-align: center; color: var(--text-3); font-size: 13px; margin-top: 22px; }
+.pie-enlaces a, .pie-legal a { background: linear-gradient(currentColor, currentColor) 0 100% / 0 2px no-repeat; transition: background-size .25s, color .2s; text-decoration: none; }
+.pie-enlaces a:hover, .pie-legal a:hover { background-size: 100% 2px; }
+
+@media print { .topbar, .footer { display: none !important; } }

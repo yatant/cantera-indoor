@@ -122,7 +122,7 @@ internal fun JugadoresSheet(equipoIndex: Int, draft: TorneoDraft, vm: TorneosVie
                         },
                         trailingContent = {
                             IconButton(onClick = { vm.eliminarJugador(equipoIndex, j) }) {
-                                Icon(Icons.Default.Close, "Quitar jugador")
+                                Icon(Icons.Default.Close, "Quitar a ${jugador.nombre}", tint = MaterialTheme.colorScheme.error)
                             }
                         },
                         modifier = if (jugador.jugadorId == null) Modifier.clickable { vincular = j } else Modifier,
