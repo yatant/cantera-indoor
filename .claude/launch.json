@@ -62,6 +62,18 @@
         "gacha-worker/servidor-local.mjs"
       ],
       "port": 8787
+    },
+    {
+      "name": "web-construida",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "5082",
+        "--directory",
+        "dist"
+      ],
+      "port": 5082
     }
   ]
 }

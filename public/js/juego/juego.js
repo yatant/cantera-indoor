@@ -7,7 +7,8 @@ import {
     calcularEstadisticas, armarRivales, ordenarConPortero, mediaEquipo, leyendas, POR_EQUIPO, NIVELES,
     RIVALES, dificultadDe, DIFICULTAD, mediaDe,
 } from './estadisticas.js';
-import { crearGacha } from './gacha/pantallas.js';
+// Las pantallas del gacha (gacha/pantallas.js y lo que arrastra, ~530 KB) se descargan aparte: ver cargarGacha()
+import { urlApi } from './gacha/config.js';
 import { destinoAlRecargar, leerPantalla, guardarPantalla } from './recargar.js';
 import { iniciarPartidoTurnos } from './gacha/vistaTurnos.js';
 import { morfar } from './reactivo.js';
@@ -1816,16 +1817,54 @@ function empezarDueloGacha({ jugador, rival, titulo, nivel = 3, alPartido, alTer
     iniciarPenales(partido);
 }
 
-const gacha = crearGacha({
-    $, esc, fmt, ir, sonar, toast, corto, mediaDe,
-    base: () => estado.base,
-    empezarCopa: empezarCopaGacha,
-    empezarPartido: empezarPartidoGacha,
-    empezarDuelo: empezarDueloGacha,
-    irVestidor: () => ir('vestidor'),
-    uniforme: () => uniformeMio(),
-});
+/**
+ * El gacha se descarga solo cuando hace falta (al abrirlo, al volver a él tras recargar o en un rato libre
+ * después de arrancar), así el torneo normal no espera sus ~530 KB. `gacha` tiene la misma interfaz que
+ * crearGacha(); `disponible` sale de la configuración sin descargar nada.
+ */
+let gachaCreado = null;
+let gachaCargando = null;
+function cargarGacha() {
+    gachaCargando ??= import('./gacha/pantallas.js').then(({ crearGacha }) => (gachaCreado = crearGacha({
+        $, esc, fmt, ir, sonar, toast, corto, mediaDe,
+        base: () => estado.base,
+        empezarCopa: empezarCopaGacha,
+        empezarPartido: empezarPartidoGacha,
+        empezarDuelo: empezarDueloGacha,
+        irVestidor: () => ir('vestidor'),
+        uniforme: () => uniformeMio(),
+    }))).catch((e) => { gachaCargando = null; throw e; });
+    return gachaCargando;
+}
+const gacha = {
+    disponible: !!urlApi(),
+    abrir(destino) {
+        if (!this.disponible) return null;
+        return cargarGacha().then(g => g.abrir(destino))
+            .catch(() => toast('No se pudo abrir el juego gacha. Revisa tu conexión e inténtalo otra vez.'));
+    },
+    seccionActual: () => gachaCreado?.seccionActual() ?? null,
+    alEntrar(pantalla) {
+        if (gachaCreado) gachaCreado.alEntrar(pantalla);
+        else cargarGacha().then(g => g.alEntrar(pantalla)).catch(() => {});
+    },
+};
 seccionGacha = () => gacha.seccionActual();
+// Los botones «Juego gacha» los conecta crearGacha(); si se tocan antes de que termine de descargarse,
+// se abre desde aquí (una sola vez aunque se toque varias)
+let abriendoGacha = false;
+for (const id of ['btn-entrar-gacha', 'btn-gacha-desde-inicio']) {
+    $(id).addEventListener('click', () => {
+        if (gachaCreado || abriendoGacha) return;
+        abriendoGacha = true;
+        Promise.resolve(gacha.abrir()).finally(() => { abriendoGacha = false; });
+    });
+}
+// En un rato libre se descarga de una vez para que «Juego gacha» abra sin esperar
+if (gacha.disponible) {
+    const precargar = () => cargarGacha().catch(() => {});
+    if ('requestIdleCallback' in window) requestIdleCallback(precargar, { timeout: 8000 }); else setTimeout(precargar, 3000);
+}
 // Con el Worker conectado se abre primero la pantalla de entrada (Torneo actual / Juego gacha);
 // si se recargó la página, se vuelve a donde estaba (recargar.js)
 const recargo = destinoAlRecargar(leerPantalla());

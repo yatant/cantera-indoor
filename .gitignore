@@ -86,3 +86,7 @@ herramientas/modelos/*.png
 
 # Copias comprimidas sueltas
 /public.zip
+
+# Web construida para publicar (npm run construir) y su configuración de despliegue
+/dist/
+/.firebase-produccion.json

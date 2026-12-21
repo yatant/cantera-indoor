@@ -306,6 +306,13 @@ const modulos = new Map();
 let precargas = 0;
 
 const esDelPanel = (u) => u.origin === location.origin && /^\/admin(\/|$)/.test(u.pathname);
+/**
+ * Carpeta de versión del código: `/v/<hash>` en lo publicado con `herramientas/construir-web.mjs`, vacía en
+ * local. Si la página nueva trae otra (se publicó mientras el panel estaba abierto), se abre recargando para
+ * no mezclar módulos de dos versiones (Firebase, sesión y marco se crearían dos veces).
+ */
+const carpetaVersion = (href) => (new URL(href).pathname.match(/^\/v\/[^/]+/) || [''])[0];
+const MI_VERSION = carpetaVersion(import.meta.url);
 const scriptDe = (doc, u) => {
     const src = doc.querySelector('script[type="module"][src]')?.getAttribute('src');
     return src ? new URL(src, u).href : null;
@@ -332,7 +339,7 @@ export function precargar(url) {
     if (ruta === location.pathname + location.search) return;
     traerHtml(ruta).then(texto => {
         const script = scriptDe(new DOMParser().parseFromString(texto, 'text/html'), u);
-        if (!script || modulos.has(script)) return;
+        if (!script || modulos.has(script) || carpetaVersion(script) !== MI_VERSION) return;
         const m = new URL(script);
         m.searchParams.set('nav', 'p' + (++precargas));
         const link = document.createElement('link');
@@ -375,6 +382,7 @@ async function abrirPagina(url, reemplazar, historial) {
         const nuevo = html.getElementById('app');
         const script = scriptDe(html, u);
         if (!nuevo || !script) throw new Error('No es una página del panel');
+        if (carpetaVersion(script) !== MI_VERSION) throw new Error('Hay una versión nueva del panel');
 
         if (pagina) guardarScroll(pagina.url);  // para volver al mismo lugar con el botón atrás
         if (historial) history[reemplazar ? 'replaceState' : 'pushState'](null, '', u.href);
