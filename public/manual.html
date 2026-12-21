@@ -110,7 +110,7 @@
           <li data-roles="admin arbitro"><b>Torneos esta semana:</b> cada torneo con partidos en la cancha, si va en fase regular o liguilla y cuántos partidos lleva jugados.</li>
           <li data-roles="admin"><b>Ventas de hoy y del mes</b> de la tienda.</li>
           <li data-roles="cajero"><b>Mi turno:</b> si tu turno de caja está abierto, desde qué hora y en qué punto.</li>
-          <li><b>Pendientes:</b> lo que conviene atender, con un toque para ir a resolverlo. Al árbitro y al administrador: partidos de hoy que empezaron hace más de una hora y siguen sin resultado. Al administrador además: partidos sin rival, compras vencidas o por pagar esta semana y turnos de caja abiertos. Al cajero: si no tiene turno abierto.</li>
+          <li><b>Pendientes:</b> lo que conviene atender, con un toque para ir a resolverlo. Al árbitro y al administrador: partidos de hoy que empezaron hace más de una hora y siguen sin resultado, y cada <b>jugador suspendido por roja que juega hoy</b> (por ejemplo «Juan (Tigres) no puede jugar a las 18:00: roja contra Pumas»), para avisarle al equipo antes del partido. Al administrador además: partidos sin rival, compras vencidas o por pagar esta semana y turnos de caja abiertos. Al cajero: si no tiene turno abierto.</li>
           <li><b>Accesos directos</b> a lo que más se usa (solo lo que tu rol puede abrir), con el color de cada sección.</li>
         </ul>
 
@@ -189,6 +189,7 @@
           <li><b>Renombrar</b> cambia también el nombre en los partidos jugados, la liguilla y la jornada de la semana, así el equipo no pierde su historial.</li>
           <li>Si sales con <b>cambios sin guardar</b>, la app te pregunta si quieres descartarlos.</li>
           <li>En el panel web también puedes <b>arrastrar</b> un equipo para cambiar su orden; en la app usa las flechas.</li>
+          <li><b>Juego limpio:</b> debajo de la liguilla, cada equipo que ya jugó con sus faltas, amarillas, rojas y puntos por partido (3 a 5 faltas de un jugador en un partido = amarilla, 1 punto; 6 o más, o roja = roja, 3 puntos). Primero el más limpio. Abajo, los 5 jugadores <b>más castigados</b>. Sale de los partidos del torneo, sin cargar nada más.</li>
         </ul>
         <h3>Plantillas (jugadores de cada equipo)</h3>
         <ol>
@@ -322,6 +323,7 @@
           <li><b>Tarjetas automáticas:</b> 3 faltas = amarilla; 6 faltas o 2 amarillas = roja (expulsado). También puedes marcar <span class="ui">Amarilla</span> o <span class="ui">Roja</span> a mano desde las opciones del jugador (toca su nombre).</li>
           <li><b>Suspendidos:</b> quien vio la roja en el partido anterior de su equipo en el torneo no puede jugar este. Sale en rojo con <i>Suspendido: roja contra …</i> y no se puede marcar como presente. Cumple con un partido de su equipo; no se acumulan amarillas.</li>
           <li><span class="ui">Deshacer</span> revierte el último cambio.</li>
+          <li><b>Cédula para imprimir:</b> el icono de impresora (arriba en la app) o <span class="ui">Cédula</span> (en el panel web) imprime la hoja del partido: las dos plantillas con los suspendidos marcados, casillas de asistencia, goles, faltas y tarjetas, 3 renglones por equipo para refuerzos, marcador final, MVP y firmas del árbitro y los capitanes. En la app se imprime con el servicio de impresión de Android (o «Guardar como PDF»).</li>
           <li>En teléfono cambias entre <b>LOCAL</b> y <b>VISITANTE</b> con pestañas; en tablet ves ambos lados.</li>
         </ul>
         <h3>Refuerzos</h3>
@@ -580,7 +582,7 @@
         <ul>
           <li><span class="ui">Proveedores</span>: da de alta a quien te surte (refrescos, botanas, dulces…) en 2 pasos: <b>Proveedor</b> (nombre, RFC opcional y <b>días de crédito</b>) y <b>Contacto</b> (contacto, teléfono y nota). Al tocarlo ves cuánto se le debe. No se borran: se desactivan.</li>
           <li><span class="ui">Compras → Nueva compra</span> va en 3 pasos (<b>Proveedor</b>, <b>Productos</b> y <b>Pago</b>) y arriba siempre ves la compra: proveedor, productos, piezas y total. Elige el proveedor, la fecha, el folio de la nota o factura y, si hay varios, <b>a qué punto de venta entra</b> la mercancía. Busca o escanea cada producto y pon las piezas y el <b>costo por pieza</b>. Al registrarla <b>sube el stock</b> y se actualiza el costo de cada producto (así la ganancia sale bien).</li>
-          <li><span class="ui">Pedido sugerido</span>: la app calcula qué comprar según lo que se vendió el mes pasado y este, para que alcance los <b>días que pongas</b> (14 si no cambias nada), más el <b>stock mínimo</b> de cada punto de venta. Elige el proveedor para ver primero lo que le compraste la última vez. Cada producto dice cuánto hay, para cuántos días alcanza y cuánto se vende al día. Palomea lo que vas a pedir, ajusta las piezas y toca <span class="ui">Crear compra con esto</span>: se abre la nueva compra ya llena para revisarla y registrarla. Con varios puntos se calcula con el stock de todos; después traspasa en Inventario.</li>
+          <li><span class="ui">Pedido sugerido</span>: la app calcula qué comprar según lo que se vendió el mes pasado y este, para que alcance los <b>días que pongas</b> (14 si no cambias nada), más el <b>stock mínimo</b> de cada punto de venta. Elige el proveedor para ver primero lo que le compraste la última vez. Cada producto dice cuánto hay, para cuántos días alcanza y cuánto se vende al día; los que <b>no llegan a una semana</b> salen en rojo y arriba se dice cuántos son. Palomea lo que vas a pedir, ajusta las piezas y toca <span class="ui">Crear compra con esto</span>: se abre la nueva compra ya llena para revisarla y registrarla. Con varios puntos se calcula con el stock de todos; después traspasa en Inventario.</li>
           <li><b>De contado</b>: elige cómo se pagó. Si salió <b>del cajón</b>, elige el turno abierto y se resta en su corte.</li>
           <li><b>A crédito</b>: se queda debiendo hasta la fecha límite (se calcula con los días de crédito del proveedor). Arriba ves <b>Por pagar</b>, lo <b>vencido</b> y lo que vence en 7 días; toca <span class="ui">Abonar</span> cuando le pagues, en uno o varios pagos. Al escribir el monto ves si <b>liquida</b> la compra o cuánto <b>queda debiendo</b>.</li>
           <li>Una compra mal registrada no se borra: ábrela y toca <span class="ui">Cancelar compra</span>. Se resta del stock del punto donde había entrado y se cancelan sus pagos. Un abono equivocado también se puede cancelar.</li>
@@ -590,6 +592,7 @@
         <h3>Cortes</h3>
         <ul>
           <li>Turnos de todos los cajeros, con el punto de venta de cada uno: fondo, lo que debía haber, lo contado y si <b>cuadra</b>, <b>sobra</b> o <b>falta</b>, con las ventas por forma de pago, las salidas de efectivo, las cortesías (piezas y costo) y la nota del cajero.</li>
+          <li>Arriba, el total de <b>faltantes</b> y <b>sobrantes</b> de los últimos cortes y la tabla <b>Por cajero</b>: cuántos cortes hizo cada uno, cuántos cuadraron, cuánto faltó, cuánto sobró y el neto. Primero a quien más le faltó, para ver si es algo que se repite.</li>
         </ul>
         <h3>Puntos de venta</h3>
         <ul>
@@ -656,11 +659,12 @@
           <li>Con el pago registrado, <span class="ui">Enviar recibo</span> lo manda como imagen por WhatsApp.</li>
           <li>Si te equivocaste, <span class="ui">Quitar pago (si fue un error)</span> (queda en la bitácora).</li>
           <li>En la lista, quien debe el mes tiene el botón <span class="ui">Cobrar</span> para registrar el pago sin abrir su ficha.</li>
-          <li>En la ficha del alumno, junto a <span class="ui">Llamar</span>, está <span class="ui">WhatsApp</span> con un saludo para el tutor.</li>
+          <li>En la ficha del alumno, junto a <span class="ui">Llamar</span>, está <span class="ui">WhatsApp</span> con un saludo para el tutor. Si el alumno debe meses, el botón dice <span class="ui">Recordar pago</span> y el mensaje ya trae los meses que debe y el total (con la cuota actual).</li>
           <li>La forma de pago empieza en la última que usaste en ese dispositivo (igual en Cobros).</li>
         </ol>
         <ul>
           <li>Filtro <span class="ui">Faltan</span>: primero quien debe más meses.</li>
+          <li><b>Categorías:</b> si hay alumnos de varios años de nacimiento, debajo de los filtros sale un botón por año con cuántos inscritos tiene y cuántos no han pagado (por ejemplo «2016 (8 · 2 sin pagar)»). Tócalo para ver solo esa categoría; <span class="ui">Todas las categorías</span> quita el filtro.</li>
           <li><span class="ui">Compartir pendientes</span>: manda la lista por WhatsApp u otra app.</li>
         </ul>
         <div class="ojo"><i class="fa-solid fa-shield-halved"></i><span>Son datos de menores: solo los administradores los pueden ver. Captura tutor y teléfono solo si los vas a usar.</span></div>
@@ -699,6 +703,7 @@
           <li>En <span class="ui">Rentas</span> toca <span class="ui">Apartar renta</span>: cancha, fecha, hora, duración, a nombre de quién y teléfono.</li>
           <li>La app muestra lo que ya está ocupado ese día (partidos de liga y otras rentas) y <b>no deja apartar si choca</b>.</li>
           <li>Cobra el anticipo y luego el resto con <span class="ui">Cobrar</span> en la renta. Cada renta muestra cuánto falta.</li>
+          <li>Si la renta tiene teléfono, <span class="ui">Recordar</span> abre WhatsApp con el mensaje ya escrito: cancha, día, horario y lo que falta por pagar (o que ya está pagada).</li>
           <li><span class="ui">Cambiar</span> y <span class="ui">Cancelar</span> quedan registrados en la bitácora.</li>
         </ol>
         <div data-roles="admin">
@@ -713,7 +718,7 @@
             <li><b>Cancelar un cobro</b> (si se registró mal o se devolvió): Historial → <span class="ui">Cancelar</span>. Queda en la bitácora.</li>
           <li><b>Historial</b>: en el mes actual filtra con <span class="ui">Hoy</span>, <span class="ui">Esta semana</span> o <span class="ui">Todo el mes</span>; las fechas recientes dicen «Hoy» y «Ayer».</li>
             <li><b>Tienda → Tablero:</b> el mes de un vistazo. Ingresos y utilidad, cómo vas contra el <b>mes anterior al mismo día</b> (por ejemplo, del 1 al 19 de cada mes), la <b>proyección al cierre</b> si sigues al mismo ritmo, lo que entró <b>hoy</b>, una barra por fuente (tienda, inscripciones, arbitrajes, rentas, pádel y escuelita) contra el mes anterior, y los 5 productos que más <b>ganancia</b> dejan. Usa las mismas cuentas que Resultados. Desliza hacia abajo (app) o toca Actualizar (web) para recalcular.</li>
-            <li><b>Tienda → Resultados:</b> todo lo que entró en el mes (tienda, cuotas, rentas, pádel, escuelita) menos costo y gastos, cuánto entró y salió por <b>forma de pago</b> (para cuadrar con el banco) y <span class="ui">Exportar libro del mes (CSV)</span> para mandarlo al contador o abrirlo en Excel (en la app se comparte; en el panel web se descarga). El libro trae las ventas de la tienda <b>por día y forma de pago</b> (para la factura global), cada cobro, pago de la escuelita y gasto, y cada <b>compra a proveedor</b> con su RFC, folio y si ya se pagó, más las columnas <b>RFC</b> y <b>Folio fiscal</b>. Las filas de tipo <b>Compra</b> son mercancía: su costo ya va en «Costo de lo vendido», así que no se suman a los egresos.</li>
+            <li><b>Tienda → Resultados:</b> todo lo que entró en el mes (tienda, cuotas, rentas, pádel, escuelita) menos costo, <b>cortesías</b> (lo regalado, a costo) y gastos, cuánto entró y salió por <b>forma de pago</b> (para cuadrar con el banco) y <span class="ui">Exportar libro del mes (CSV)</span> para mandarlo al contador o abrirlo en Excel (en la app se comparte; en el panel web se descarga). El libro trae las ventas de la tienda <b>por día y forma de pago</b> (para la factura global), cada cobro, pago de la escuelita y gasto, y cada <b>compra a proveedor</b> con su RFC, folio y si ya se pagó, más las columnas <b>RFC</b> y <b>Folio fiscal</b>. Las filas de tipo <b>Compra</b> son mercancía: su costo ya va en «Costo de lo vendido», así que no se suman a los egresos.</li>
             <li><b>Cuenta → Bitácora:</b> quién canceló, ajustó, dio cortesías (y quién las autorizó), cambió usuarios o cuotas, o autorizó a un jugador fuera de regla.</li>
           <li>La bitácora va agrupada por día («Hoy», «Ayer»…). Toca el nombre de una persona (o elígela en <span class="ui">Persona</span> en el panel) para ver solo lo suyo.</li>
           <li>Se ven las 100 entradas más recientes (se actualizan solas). Al final, <span class="ui">Cargar más</span> trae las 100 anteriores; el filtro y la búsqueda solo revisan lo que ya está cargado.</li>

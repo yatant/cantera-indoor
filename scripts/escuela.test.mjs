@@ -21,3 +21,13 @@ test('pago y cuota con su campo', () => {
     assert.equal(validarCuota(50000, 29).campo, 'dia');
     assert.equal(validarCuota(0, 28), null);
 });
+
+import { categoriasEscuela } from '../public/js/admin/escuela/categorias.js';
+
+test('categorías por año de nacimiento: inscritos y cuántos faltan, sin bajas', () => {
+    const sit = (anio, estado) => ({ alumno: { anioNacimiento: anio }, estado });
+    assert.deepEqual(categoriasEscuela([
+        sit(2016, 'pagado'), sit(2016, 'vencido'), sit(2014, 'pendiente'), sit(2016, 'pagado'), sit(2015, 'noAplica'),
+    ]), [{ anio: 2014, inscritos: 1, faltan: 1 }, { anio: 2016, inscritos: 3, faltan: 1 }]);
+    assert.deepEqual(categoriasEscuela([]), []);
+});

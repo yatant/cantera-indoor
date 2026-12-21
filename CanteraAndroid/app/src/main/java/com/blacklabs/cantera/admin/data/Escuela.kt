@@ -75,7 +75,20 @@ data class SituacionAlumno(
     val mesesQueDebe: List<String>,
 )
 
+/** Alumnos de un año de nacimiento inscritos en el mes y cuántos faltan de pagar. */
+data class CategoriaEscuela(val anio: Int, val inscritos: Int, val faltan: Int)
+
 object Cobranza {
+
+    /**
+     * Inscritos del mes por categoría (año de nacimiento), de la más grande (año menor) a la más chica.
+     * Sin lecturas: usa las situaciones ya calculadas. Igual que categoriasEscuela del panel.
+     */
+    fun categorias(situaciones: List<SituacionAlumno>): List<CategoriaEscuela> =
+        situaciones.filter { it.estado != EstadoPago.NoAplica }
+            .groupBy { it.alumno.anioNacimiento }
+            .map { (anio, l) -> CategoriaEscuela(anio, l.size, l.count { it.estado != EstadoPago.Pagado }) }
+            .sortedBy { it.anio }
 
     /** Si un mes ya venció hoy: meses pasados siempre; el mes actual, después del día límite. */
     fun vencido(mes: YearMonth, hoy: LocalDate, diaLimite: Int): Boolean {

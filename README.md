@@ -37,7 +37,7 @@ La administración se hace desde la app Android o desde el panel web `/admin`, q
 
 ### Inicio (app y panel)
 
-Lo primero que ve cada usuario al entrar (`/admin/` en la web; primera sección de la app). Muestra lo del día según el rol, solo con datos que ya existen: marcador en vivo de las canchas, partidos de hoy y siguiente partido, avance de la semana por torneo (admin y árbitro); ventas de hoy y del mes, compras por pagar y turnos abiertos (admin); su turno (cajero); pendientes con enlace y accesos directos a lo que su rol puede abrir. Cálculos en `admin/inicio-calc.js` (pruebas en `scripts/inicio.test.mjs`). Costo: admin ≈ 6 lecturas + 1 por torneo activo; árbitro 1 + 1 por torneo activo; cajero 1. El marcador en vivo sale de Realtime Database y se cierra con la pestaña oculta.
+Lo primero que ve cada usuario al entrar (`/admin/` en la web; primera sección de la app). Muestra lo del día según el rol, solo con datos que ya existen: marcador en vivo de las canchas, partidos de hoy y siguiente partido, avance de la semana por torneo (admin y árbitro); ventas de hoy y del mes, compras por pagar y turnos abiertos (admin); su turno (cajero); pendientes con enlace (incluye a los suspendidos por roja que juegan hoy) y accesos directos a lo que su rol puede abrir. Cálculos en `admin/inicio-calc.js` (pruebas en `scripts/inicio.test.mjs`). Costo: admin ≈ 6 lecturas + 1 por torneo activo; árbitro 1 + 1 por torneo activo; cajero 1. El marcador en vivo sale de Realtime Database y se cierra con la pestaña oculta.
 
 ### Canchas
 Cada cancha tiene sus propios torneos, jornada y marcador en vivo:
@@ -57,6 +57,8 @@ Definidas en `public/js/public-index/canchas.js` y `CanteraAndroid/…/data/Canc
 - Al finalizar un partido el árbitro elige al **jugador del partido (MVP)** (opcional, `ui/partidos/MatchMvp.kt`): se guarda en el partido (`games[].mvp`), suma 1 a `mvp` del jugador y aparece en la TV, la web y la imagen del resultado.
 - Renombrar un equipo actualiza partidos, liguilla y jornada (`domain/RenombrarEquipos.kt`).
 - Aviso de tamaño cerca del límite de 1 MiB por documento (`domain/TamanoTorneo.kt`).
+- **Juego limpio** en el editor (app y panel): faltas, amarillas, rojas y puntos por partido de cada equipo, y los 5 jugadores más castigados (`domain/JuegoLimpio.kt` ↔ `admin/torneos/juego-limpio.js`). 0 lecturas.
+- **Cédula arbitral** para imprimir desde el marcador: plantillas con suspendidos marcados, casillas, refuerzos, marcador, MVP y firmas (`domain/Cedula.kt` ↔ `admin/partidos/cedula.js`; la app imprime con el servicio de impresión de Android).
 
 ### Jornada semanal (app)
 - Un documento por semana y cancha (`2026-W45`, `2026-W45_f7`).
@@ -182,7 +184,7 @@ Juego de fútbol arcade para celular (en horizontal) con los jugadores reales de
 - **Puntos de venta dinámicos** (Tienda → Puntos, admin): cada punto tiene su **propio stock** y su **caja**; los productos y precios se comparten. El cajero elige el punto al abrir su turno, las compras eligen a qué punto entran y en Inventario hay **traspasos** entre puntos. El stock de antes quedó en el punto **Principal**.
 - **Pedido sugerido** (Tienda → Compras, app y web): cuánto comprar de cada producto para cubrir N días según lo vendido el mes pasado y este, más el stock mínimo; crea la compra ya llena. 2 lecturas. Ver [POS.md](POS.md#pedido-sugerido).
 - **Catálogo de categorías**: al dar de alta un producto se elige la categoría de una lista; si no existe se escribe y queda guardada como disponible.
-- **Caja** en la app y en el panel web (cajero y admin), también **sin conexión** (ver «Sin conexión» abajo). Se cobra dentro de un **turno** y al cerrarlo se hace el **corte de caja**: el cajero cuenta el efectivo y la app le dice si cuadra con el fondo + ventas en efectivo. El admin ve los cortes en Tienda → Cortes.
+- **Caja** en la app y en el panel web (cajero y admin), también **sin conexión** (ver «Sin conexión» abajo). Se cobra dentro de un **turno** y al cerrarlo se hace el **corte de caja**: el cajero cuenta el efectivo y la app le dice si cuadra con el fondo + ventas en efectivo. El admin ve los cortes en Tienda → Cortes, con faltantes y sobrantes en total y **por cajero** (`domain/CortesCajeros.kt` ↔ `tienda/cortes-calc.js`).
 - **Ticket impreso** (Caja → Impresora, app y web): impresora térmica ESC/POS de 80 o 58 mm; la app imprime por Bluetooth y la web con la impresora del sistema (USB). Imprimir al cobrar, prueba y reimprimir el último. Ver [`POS.md`](POS.md#ticket-impreso).
 - **Cortesías** (Caja → Cortesía): lo que sale sin cobrarse (p. ej. lo que toma el jefe) con el **PIN de un admin**. Baja del inventario, no descuadra el corte, va a la bitácora y Estadísticas muestra su costo y quién autorizó. Cada admin crea su PIN en Cuenta. Ver [`POS.md`](POS.md#cortesías).
 - **Gastos y sueldos** (Tienda → Gastos, admin): renta, servicios, compras, sueldos por persona; las salidas de efectivo de la caja se restan en el corte. Estadísticas muestra la ganancia real (ventas − costo − gastos).

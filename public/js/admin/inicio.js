@@ -16,7 +16,7 @@ import { coloresDeTorneos } from '../public-index/utils.js';
 import { leerResumenes, escucharTurnosAbiertos, escucharComprasPendientes, escucharMiTurno } from './tienda/datos.js';
 import { cuentasPorPagar } from './tienda/compras-calc.js';
 import { dinero, isoDia, isoMes } from './tienda/resumen.js';
-import { resumenDelDia, actividadTorneos, avisosInicio, accesosPara, porcentaje, minutosDe } from './inicio-calc.js';
+import { resumenDelDia, actividadTorneos, avisosInicio, accesosPara, porcentaje, minutosDe, suspendidosHoy } from './inicio-calc.js';
 import { ref, onValue } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-database.js';
 
 const { reactive, computed, watch } = Vue;
@@ -119,9 +119,11 @@ crearPagina({
         })));
 
         const cuentas = computed(() => (s.compras ? cuentasPorPagar(s.compras, isoDia(s.ahora)) : null));
+        const diaAviso = computed(() => (veLiga.value && !s.cargandoJornada && !esDomingo.value ? hoy.value : null));
         const avisos = computed(() => avisosInicio({
-            rol: rol.value, dia: veLiga.value && !s.cargandoJornada && !esDomingo.value ? hoy.value : null,
+            rol: rol.value, dia: diaAviso.value,
             turnosAbiertos: s.turnosAbiertos, cuentas: cuentas.value, miTurno: s.miTurno,
+            suspendidos: suspendidosHoy(diaAviso.value, s.torneos),
         }));
         const accesos = computed(() => accesosPara(seccionesPara(rol.value)));
 

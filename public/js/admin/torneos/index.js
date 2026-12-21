@@ -16,6 +16,7 @@ import {
     tablaPosiciones, descripcionLiguilla, iniciarLiguilla, avanzarLiguilla, estadisticasAlCerrar, ganadorDelCruce, partidosDe,
     equiposEsperando, elegibilidad, registrarRenombre, estimarTamano, avisoTamano, MIN_EQUIPOS, MAX_EQUIPOS,
 } from './dominio.js';
+import { juegoLimpioEquipos, juegoLimpioJugadores } from './juego-limpio.js';
 
 const { reactive, computed, watch } = Vue;
 const ESTADOS = { activo: 'Activo', liguilla: 'Liguilla', inactivo: 'Inactivo' };
@@ -229,6 +230,8 @@ crearPagina({
 
         // ----- Liguilla -----
         const tabla = computed(() => (torneo.value ? tablaPosiciones(torneo.value) : []));
+        // Juego limpio con los partidos del torneo abierto (0 lecturas). Igual que JuegoLimpioSection en la app.
+        const limpio = computed(() => (torneo.value ? { equipos: juegoLimpioEquipos(torneo.value), jugadores: juegoLimpioJugadores(torneo.value) } : null));
         const abrirLiguilla = () => (s.liguilla = { cantidad: Math.min(8, Math.max(MIN_EQUIPOS, torneo.value.equipos.length)) });
         async function confirmarIniciar() {
             const n = Number(s.liguilla.cantidad);
@@ -309,7 +312,7 @@ crearPagina({
             agregarEquipo, soltarEquipo, pasos, pasosListos, irASeccion, abrirVarios, abrirRenombrar, aceptarDialogo, quitarEquipo, moverEquipo,
             abrirPlantilla, equipoPlantilla, resultados, intentar, forzar, crearYAgregar, quitarJugador,
             tieneHorario, toggleHorario, toggleDia, atajo, copiarDe, guardarDraft, eliminar,
-            tabla, abrirLiguilla, confirmarIniciar, prepararAvance, prepararArchivo, ejecutarConfirmar, ganadorDelCruce, partidosDe, equiposEsperando,
+            tabla, limpio, abrirLiguilla, confirmarIniciar, prepararAvance, prepararArchivo, ejecutarConfirmar, ganadorDelCruce, partidosDe, equiposEsperando,
             descripcionLiguilla, MIN_EQUIPOS, MAX_EQUIPOS, avisoEspacio, totalJugadores, dinero,
         };
     },

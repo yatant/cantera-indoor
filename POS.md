@@ -109,7 +109,7 @@ App: **Tienda → Puntos** (`ui/tienda/PuntosScreen.kt`) y **Tienda → Inventar
    - debe haber = fondo + ventas en efectivo (sin canceladas),
    - diferencia = contado − debe haber (positiva sobra, negativa falta),
    - ventas con tarjeta y transferencia, y canceladas aparte.
-4. **Cerrar turno:** guarda el corte en el turno y ya no se puede modificar. El admin lo ve en **Tienda → Cortes**.
+4. **Cerrar turno:** guarda el corte en el turno y ya no se puede modificar. El admin lo ve en **Tienda → Cortes**, con el total de faltantes y sobrantes y la tabla **Por cajero** (cortes, cuántos cuadraron, faltó, sobró y neto; `tienda/cortes-calc.js` ↔ `domain/CortesCajeros.kt`, sin lecturas extra).
 
 Las **salidas de efectivo** (gastos pagados con el dinero de la caja) se restan y las **cuotas de equipos y rentas** cobradas en efectivo durante el turno se suman: *debe haber = fondo + ventas en efectivo + cuotas/rentas en efectivo − salidas − pagos a proveedores del cajón*. Por eso lo esperado puede quedar por debajo del fondo. Los cobros se guardan en `cobros` ([COBROS.md](COBROS.md)) y el corte guarda `cobros`, `cobrosCent` y `cobrosEfectivoCent` dentro de `ventas`.
 
@@ -128,7 +128,7 @@ Lo que sale de la tienda **sin cobrarse** (por ejemplo, el refresco que toma el 
 - **Se guarda como una venta** con `metodo: cortesia`, `totalCent: 0`, `autorizoId`, `autorizoNombre` y `motivo`, en el mismo batch que baja el stock del punto (y sube `vendidos`), los resúmenes y la entrada `cortesia` de la bitácora.
 - **Resúmenes:** una cortesía **no** suma tickets, ventas, piezas vendidas ni métodos; solo `cortesias` y `cortesiasPor.{uid}`. Cancelarla resta eso y regresa el stock, sin contar en `cancelaciones`.
 - **Corte:** no toca el efectivo esperado; el turno guarda `cortesias`, `cortesiasUnidades` y `cortesiasCostoCent` en `ventas`, y Cortes lo muestra.
-- **Estadísticas:** KPI **Cortesías** (costo y valor) y **Cortesías por quién autorizó**; la **ganancia real** resta su costo. *Resultados* (estado de resultados mensual) todavía no las incluye.
+- **Estadísticas:** KPI **Cortesías** (costo y valor) y **Cortesías por quién autorizó**; la **ganancia real** resta su costo. *Resultados* y el *Tablero* también restan su costo (renglón «Cortesías (a costo)», de `pos_resumen_mensual.cortesias.costoCent`) y el libro CSV trae una fila «Cortesías» de tipo Costo.
 - **Seguridad:** las reglas exigen total $0, sin pago, y que `autorizoId` sea un admin activo con PIN guardado. Las reglas no pueden calcular PBKDF2, así que el PIN se revisa en la caja: alguien que manipule la app podría saltárselo, pero la cortesía quedaría a nombre de un admin en la bitácora y en Estadísticas.
 - Cálculos espejo: `data/Cortesias.kt` y `ResumenPos`/`CorteCaja` (`Pos.kt`), pruebas `CortesiasTest`; web `public/js/admin/tienda/cortesias-calc.js` y `deltasVenta` (`resumen.js`), pruebas `scripts/cortesias.test.mjs`. Mismo vector de prueba del hash en los dos lados.
 
@@ -166,6 +166,7 @@ Botón **Pedido sugerido** en Compras (app: `ui/tienda/PedidoSugeridoDialog.kt`;
 - **Proveedor:** el de la compra más reciente de cada producto, con las compras que la pantalla ya tiene (mes y pendientes). Los del proveedor elegido van primero; después los que se acaban antes.
 - **Crear compra con esto** abre la nueva compra con el proveedor y los renglones (piezas y último costo) ya puestos; ahí se revisa y se registra igual que siempre.
 - **Costo:** 2 lecturas (los dos resúmenes mensuales), solo la primera vez que se abre en la pantalla.
+- **Urgentes:** los renglones que no llegan a `DIAS_URGENTE` (7) días con lo que hay salen en rojo y arriba se cuentan (`esUrgente`/`cuantosUrgentes` ↔ `PedidoSugerido.urgente`/`cuantosUrgentes`).
 - Cálculo espejo: `data/PedidoSugerido.kt` (pruebas `PedidoSugeridoTest`) y `public/js/admin/tienda/pedido-calc.js` (pruebas `scripts/pedido.test.mjs`, mismos casos). **Si cambias uno, cambia el otro.**
 
 ## Reglas (`firestore.rules`)

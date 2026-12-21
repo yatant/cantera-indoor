@@ -219,13 +219,16 @@ fun InicioScreen(
     val lista = partidos?.values.orEmpty()
     val hoy = Inicio.resumenDelDia(lista, dia, if (esDomingo) null else ahora.hour * 60 + ahora.minute, enVivoKey)
     val semana = Inicio.actividadTorneos(lista)
+    val diaAviso = hoy.takeIf { veLiga && partidos != null && !esDomingo }
     val avisos = Inicio.avisos(
         rol = usuario.rol,
-        dia = hoy.takeIf { veLiga && partidos != null && !esDomingo },
+        dia = diaAviso,
         turnosAbiertos = turnos.map { it.cajeroNombre },
         vencidoCent = cuentas?.vencidoCent ?: 0,
         semanaCent = cuentas?.semanaCent ?: 0,
         tieneTurno = miTurno?.isPresent,
+        // Suspendidos por roja que juegan hoy, con los torneos activos que ya llegan (0 lecturas)
+        suspendidos = Inicio.suspendidosHoy(diaAviso, torneos),
     )
     val accesos = Inicio.accesosPara(puede)
 

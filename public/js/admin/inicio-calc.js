@@ -3,6 +3,7 @@
 // No lee Firestore: inicio.js le pasa lo que ya escucha.
 import { ESQUEMA, diaDeSlot, horaDeSlot } from './comun/horarios.js';
 import { dinero } from './tienda/resumen.js';
+import { suspendidosPendientes } from './partidos/suspensiones.js';
 
 /** Minutos después de su hora de inicio en que un partido sin resultado se avisa como pendiente. */
 export const ATRASO_MIN = 60;
@@ -72,19 +73,45 @@ export function actividadTorneos(partidos) {
 export const porcentaje = (parte, total) => (total > 0 ? Math.round(parte * 100 / total) : 0);
 
 /**
+ * Jugadores suspendidos por roja que tienen partido hoy (de los que faltan por jugar, con rival). Sale de los
+ * torneos activos que Inicio ya escucha: 0 lecturas. [dia]: lo que regresa resumenDelDia. [torneos]: con `games`.
+ * → [{ hora, torneo, equipo, nombre, rival }] en el orden del horario. Igual que Inicio.suspendidosHoy en la app.
+ */
+export function suspendidosHoy(dia, torneos) {
+    if (!dia) return [];
+    const r = [];
+    const pendientes = [...dia.atrasados, ...dia.proximos].filter(p => p.visitor)
+        .sort((a, b) => minutosDe(a.hora) - minutosDe(b.hora));
+    for (const p of pendientes) {
+        const t = (torneos || []).find(x => x.id === p.torneoId);
+        if (!t) continue;
+        for (const equipo of [p.local, p.visitor]) {
+            suspendidosPendientes(t.games, equipo).forEach(e => r.push({ hora: p.hora, torneo: t.nombre || p.torneo, equipo, nombre: e.nombre, rival: e.rival }));
+        }
+    }
+    return r;
+}
+
+/**
  * Avisos del inicio según el rol. Solo con lo que ese rol ya puede ver:
- * - admin y árbitro: partidos de hoy sin resultado;
+ * - admin y árbitro: partidos de hoy sin resultado y suspendidos por roja que juegan hoy ([suspendidos]: suspendidosHoy);
  * - admin: partidos de hoy sin rival, turnos de caja abiertos y compras vencidas o por vencer;
  * - cajero: si no tiene turno abierto.
  * [cuentas]: resultado de cuentasPorPagar (tienda/compras-calc.js) o null. [miTurno]: undefined si no se sabe aún.
  * Cada aviso: { tono: 'alerta' | 'info', icono, texto, url }. Primero las alertas.
  */
-export function avisosInicio({ rol, dia = null, turnosAbiertos = [], cuentas = null, miTurno } = {}) {
+export function avisosInicio({ rol, dia = null, turnosAbiertos = [], cuentas = null, miTurno, suspendidos = [] } = {}) {
     const a = [];
     const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
     if ((rol === 'admin' || rol === 'arbitro') && dia?.atrasados.length) {
         const n = dia.atrasados.length;
         a.push({ tono: 'alerta', icono: 'fa-stopwatch', url: '/admin/partidos', texto: `${plural(n, 'partido', 'partidos')} de hoy sin resultado` });
+    }
+    if (rol === 'admin' || rol === 'arbitro') {
+        suspendidos.forEach(x => a.push({
+            tono: 'alerta', icono: 'fa-ban', url: '/admin/partidos',
+            texto: `${x.nombre} (${x.equipo}) no puede jugar a las ${x.hora}: roja contra ${x.rival}`,
+        }));
     }
     if (rol === 'admin') {
         if (dia?.sinRival) a.push({ tono: 'alerta', icono: 'fa-calendar-plus', url: '/admin/jornada', texto: `${plural(dia.sinRival, 'partido', 'partidos')} de hoy sin rival` });

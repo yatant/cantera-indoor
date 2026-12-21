@@ -35,6 +35,7 @@ El botón compartir de **Por cobrar** manda por WhatsApp la lista de equipos que
 - El precio se sugiere con `rentas_config/general.precioHoraCent.{cancha}` (botón de etiqueta en Rentas, solo admin) y se puede cambiar.
 - Se cobra con uno o varios cobros (anticipo y resto). Lo pagado se busca por `rentaFecha`, así una renta pagada días antes aparece en su semana.
 - Cancelar o cambiar una renta queda en la bitácora. Si ya había pagado y se le regresa el dinero, el admin cancela ese cobro en Historial.
+- **Recordar** (si hay teléfono): abre WhatsApp con cancha, día, horario y saldo (`mensajeRenta` en `admin/comun/recordatorios.js` ↔ `domain/Recordatorios.kt`; pruebas `scripts/recordatorios.test.mjs` ↔ `RecordatoriosTest`). Usa los cobros que la pantalla ya escucha: 0 lecturas.
 - **En la Jornada** (solo el admin, que es quien puede leer las rentas): los horarios con renta apartada aparecen como **Rentada** con el cliente y la hora; un partido puesto encima de una renta se marca en rojo, el resumen de la semana cuenta los choques, el editor del horario avisa y al publicar se pide confirmar ("Publicar de todos modos") con la lista. El autogenerador no usa horarios rentados. Cálculo en `AgendaRentas.rentasPorSlot`; el árbitro no ve estos avisos.
 
 ## Rentas de pádel (solo admin)
@@ -92,7 +93,7 @@ Folio del recibo: los primeros 8 caracteres del id del cobro.
 | Inscripciones / Arbitrajes y abonos / Rentas de cancha / Rentas de pádel | `cobros` con `mes` = ese mes, no cancelados |
 | Escuelita | `escuela_pagos/{mes}` (las cuotas **de ese mes**, aunque se hayan pagado en otro) |
 
-Menos el **costo de lo vendido** (`pos_resumen_mensual.costoCent`) y los **gastos** del mes (`pos_gastos`, sin cancelados). Cuesta 1 + cobros del mes + gastos del mes + 1 lecturas. Por ahora solo está en la app; la web `/pos` sigue mostrando la ganancia de la tienda.
+Menos el **costo de lo vendido** (`pos_resumen_mensual.costoCent`), el costo de las **cortesías** (`pos_resumen_mensual.cortesias.costoCent`, lo regalado con PIN de admin) y los **gastos** del mes (`pos_gastos`, sin cancelados). Cuesta 1 + cobros del mes + gastos del mes + 1 lecturas. Por ahora solo está en la app; la web `/pos` sigue mostrando la ganancia de la tienda.
 
 También muestra **por forma de pago** lo que entró (tienda por `pos_resumen_mensual.metodos`, cobros y escuelita) y lo que salió en gastos, y **exporta el libro del mes en CSV** (`EstadoResultados.libroCsv` y `libroCsv` en `resultados-calc.js`). Columnas: Fecha, Tipo, Concepto, Detalle, Forma de pago, Ingreso, Egreso, Folio, RFC, Folio fiscal.
 
@@ -100,6 +101,7 @@ También muestra **por forma de pago** lo que entró (tienda por `pos_resumen_me
 |---|---|
 | Tienda, **una por día y forma de pago** (con tickets), para la factura global | `pos_resumen_diario` del mes (`ventasPorDia`); si no hay, una por forma de pago del mes |
 | Costo de lo vendido | `pos_resumen_mensual.costoCent` |
+| Cortesías (tipo Costo, solo si hubo) | `pos_resumen_mensual.cortesias.costoCent` |
 | Cobros, escuelita y gastos (gastos con su RFC y folio fiscal si los tienen) | Lo ya leído para la pantalla |
 | **Compras a proveedor** (Tipo «Compra»): proveedor, piezas, si se pagó o cuánto debe, RFC y folio del proveedor | `pos_compras` con `mes` (sin canceladas) |
 
@@ -139,6 +141,8 @@ Aplica en el editor de plantillas y en los refuerzos del marcador. El **árbitro
 - Partidos guardados antes del campo `rojas`: cuenta como roja llegar a 6 faltas (la regla automática).
 - Solo rojas (las amarillas no se acumulan) y no pasan de un torneo a otro.
 - El marcador no deja marcarlo presente (ni sumarle gol o falta). El **admin** puede autorizarlo y queda en la bitácora (`elegibilidad_forzada`, "jugó suspendido").
+- **Inicio** avisa al admin y al árbitro de cada suspendido que juega hoy (`suspendidosHoy` en `inicio-calc.js` ↔ `Inicio.suspendidosHoy`), con los torneos activos que ya escucha.
+- La **cédula arbitral** que se imprime desde el marcador marca a los suspendidos (`partidos/cedula.js` ↔ `domain/Cedula.kt`; la misma huella del HTML en `scripts/cedula.test.mjs` y `CedulaTest`).
 
 ## Bitácora (`bitacora/{id}`)
 

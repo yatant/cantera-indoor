@@ -26,8 +26,22 @@
     </div>
     <div v-if="totalesCortes.cerrados" class="resumen-cortes">
       <span>Últimos <b>{{ totalesCortes.cerrados }}</b> cortes</span>
-      <span>Faltantes: <b class="estado-corte falta">{{ dinero(-totalesCortes.faltante) }}</b></span>
-      <span>Sobrantes: <b class="estado-corte sobra">{{ dinero(totalesCortes.sobrante) }}</b></span>
+      <span>Faltantes: <b class="estado-corte falta">{{ dinero(totalesCortes.faltanteCent) }}</b></span>
+      <span>Sobrantes: <b class="estado-corte sobra">{{ dinero(totalesCortes.sobranteCent) }}</b></span>
+    </div>
+    <div v-if="porCajero.length > 1 || (porCajero.length && porCajero[0].cortes !== porCajero[0].cuadraron)" class="card tabla-wrap" style="margin-bottom:12px">
+      <h2 class="sec" style="padding:12px 12px 0">Por cajero</h2>
+      <table class="tabla">
+        <thead><tr><th>Cajero</th><th class="r">Cortes</th><th class="r">Cuadraron</th><th class="r">Faltó</th><th class="r">Sobró</th><th class="r">Neto</th></tr></thead>
+        <tbody>
+          <tr v-for="c in porCajero" :key="c.cajeroId || c.nombre">
+            <td><b>{{ c.nombre }}</b></td><td class="r">{{ c.cortes }}</td><td class="r">{{ c.cuadraron }}</td>
+            <td class="r"><span v-if="c.faltanteCent" class="estado-corte falta">{{ dinero(c.faltanteCent) }}</span><template v-else>—</template></td>
+            <td class="r"><span v-if="c.sobranteCent" class="estado-corte sobra">{{ dinero(c.sobranteCent) }}</span><template v-else>—</template></td>
+            <td class="r"><b :class="c.netoCent < 0 ? 'bajo' : ''">{{ dinero(c.netoCent) }}</b></td>
+          </tr>
+        </tbody>
+      </table>
     </div>
     <div class="card tabla-wrap">
       <div v-if="s.cortes.cargando" class="esqueleto" role="status" aria-label="Cargando…"></div>

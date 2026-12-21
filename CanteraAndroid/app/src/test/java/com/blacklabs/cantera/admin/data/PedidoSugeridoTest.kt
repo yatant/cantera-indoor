@@ -108,4 +108,16 @@ class PedidoSugeridoTest {
         assertEquals(180L + 6 - 10, PedidoSugerido.calcular(listOf(productos[0]), ventas, diasCobertura = 500)[0].cantidad)
         assertEquals(24L, PedidoSugerido.calcular(listOf(productos[0]), ventas, diasCobertura = 0)[0].cantidad)
     }
+
+    @Test
+    fun `urgentes - lo que no llega a una semana con lo que hay`() {
+        assertEquals(7L, PedidoSugerido.DIAS_URGENTE)
+        fun r(alcanza: Long?) = PedidoSugerido.Renglon("p", "P", 0, 0, 0, 0, alcanza, 1, 0, "", false)
+        assertEquals(true, PedidoSugerido.urgente(r(0)))
+        assertEquals(true, PedidoSugerido.urgente(r(6)))
+        assertEquals(false, PedidoSugerido.urgente(r(7)))
+        assertEquals(false, PedidoSugerido.urgente(r(null))) // no se vende
+        assertEquals(2, PedidoSugerido.cuantosUrgentes(listOf(r(2), r(10), r(null), r(6))))
+        assertEquals(0, PedidoSugerido.cuantosUrgentes(emptyList()))
+    }
 }

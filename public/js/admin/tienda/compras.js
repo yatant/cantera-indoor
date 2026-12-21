@@ -10,7 +10,7 @@ import {
 import { puntosDisponibles, existencia } from './puntos-calc.js';
 import { dinero, isoDia, parseCentavos, centavosATexto } from './resumen.js';
 import { leerResumenes } from './datos.js';
-import { DIAS_COBERTURA_DEFAULT, mesesPedido, ventasParaPedido, ultimoProveedorPorProducto, pedidoSugerido, totalPedido } from './pedido-calc.js';
+import { DIAS_COBERTURA_DEFAULT, mesesPedido, ventasParaPedido, ultimoProveedorPorProducto, pedidoSugerido, totalPedido, esUrgente, cuantosUrgentes } from './pedido-calc.js';
 import {
     PAGOS_PROVEEDOR, totalCompra, piezasCompra, saldoCompra, venceSugerido, errorCompra, errorAbono, cuentasPorPagar, resumenCompras,
     PASOS_COMPRA, CAMPOS_COMPRA, pasoDeCampoCompra,
@@ -233,7 +233,7 @@ crearPagina({
             abrirNueva, agregarProducto, enterBusqueda, subtotal, costoCambia, guardarNueva, abrirAbono, guardarAbono, verDetalle, pedirCancelar, confirmarCancelar,
             fecha, vencimiento, estadoTxt, saldoCompra, piezasCompra, dinero, horaDe, PAGOS_PROVEEDOR,
             puntos, puntoNueva, stockEn, etiquetaTurno,
-            abrirPedido, sugerido, cambiarPedido, elegidosPedido, totalSugerido, crearCompraDePedido, nombreProveedor,
+            abrirPedido, sugerido, esUrgente, cuantosUrgentes, cambiarPedido, elegidosPedido, totalSugerido, crearCompraDePedido, nombreProveedor,
             siguienteNueva, PASOS_COMPRA, parseCentavos,
         };
     },

@@ -4,6 +4,7 @@ import { confirmar } from '../comun/dialogo.js';
 import { ultimoMetodo, guardarMetodo } from '../comun/gestos.js';
 import { enlaceWhatsApp } from '../../public-index/contacto.js';
 import { mensajeEscuela } from '../comun/recordatorios.js';
+import { categoriasEscuela } from './categorias.js';
 import { crearPagina } from '../comun/marco.js';
 import { normalizarNombre } from '../comun/liga.js';
 import { dinero, parseCentavos, centavosATexto, isoDia } from '../tienda/resumen.js';
@@ -24,7 +25,7 @@ crearPagina({
         const meses12 = ventana(hoy);
         const s = reactive({
             cargando: true, errorCarga: '', alumnos: [], config: { cuotaCent: 0, diaLimite: 10 }, mes: mesDe(hoy), pagosVentana: {}, pagosFuera: null,
-            filtro: 'faltan', busqueda: '', detalle: null, alumno: null, pago: null, cuota: null, recibo: null,
+            filtro: 'faltan', categoria: 0, busqueda: '', detalle: null, alumno: null, pago: null, cuota: null, recibo: null,
         });
         let quitarFuera = null, activa = false;
 
@@ -57,12 +58,15 @@ crearPagina({
         }));
         const recaudado = computed(() => Object.values(pagosMes.value).reduce((t, p) => t + (p.montoCent || 0), 0));
         const mesVencido = computed(() => vencido(s.mes, hoy, s.config.diaLimite));
+        /** Inscritos del mes por año de nacimiento (igual que Cobranza.categorias en la app). */
+        const categorias = computed(() => categoriasEscuela(situaciones.value));
         const lista = computed(() => {
             const q = normalizarNombre(s.busqueda);
             const base = s.filtro === 'faltan' ? [...faltan.value].sort((a, b) => (b.debe.length - a.debe.length) || normalizarNombre(a.alumno.nombre).localeCompare(normalizarNombre(b.alumno.nombre)))
                 : s.filtro === 'pagados' ? inscritos.value.filter(x => x.estado === 'pagado')
                 : s.filtro === 'todos' ? inscritos.value : situaciones.value.filter(x => !x.alumno.activo);
-            return base.filter(x => !q || normalizarNombre(x.alumno.nombre).includes(q) || normalizarNombre(x.alumno.tutor).includes(q));
+            return base.filter(x => (!s.categoria || x.alumno.anioNacimiento === s.categoria)
+                && (!q || normalizarNombre(x.alumno.nombre).includes(q) || normalizarNombre(x.alumno.tutor).includes(q)));
         });
         const detalle = computed(() => (s.detalle ? situaciones.value.find(x => x.alumno.id === s.detalle) : null));
 
@@ -141,7 +145,7 @@ crearPagina({
         // Reintentar tras un error de carga: recarga la página (vuelve a abrir las escuchas)
         const recargar = () => location.reload();
         return { recargar,
-            s, FILTROS, METODOS, anio, conteos, recaudado, mesVencido, lista, detalle, inscritos, faltan, moverMes, nombreMes,
+            s, FILTROS, METODOS, anio, conteos, categorias, recaudado, mesVencido, lista, detalle, inscritos, faltan, moverMes, nombreMes,
             whatsTutor, abrirAlumno, guardarAlumnoDlg, abrirPago, guardarPago, quitar, verRecibo, compartirRecibo, compartirPendientes,
             abrirCuota, guardarCuota, dinero, mesActual: mesDe(hoy), imprimirRecibo: () => window.print(),
         };

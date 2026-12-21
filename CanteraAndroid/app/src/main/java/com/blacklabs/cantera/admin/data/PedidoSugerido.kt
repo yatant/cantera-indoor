@@ -113,5 +113,13 @@ object PedidoSugerido {
     }
 
     /** Total en centavos de los renglones elegidos. */
+    /** Un renglón que no llega a [DIAS_URGENTE] días con lo que hay se marca en rojo (se acaba esta semana). */
+    const val DIAS_URGENTE = 7L
+
+    fun urgente(r: Renglon) = r.alcanzaDias != null && r.alcanzaDias < DIAS_URGENTE
+
+    /** Cuántos renglones se acaban antes de una semana. */
+    fun cuantosUrgentes(renglones: List<Renglon>) = renglones.count(::urgente)
+
     fun total(renglones: List<Renglon>) = renglones.sumOf { it.cantidad * it.costoCent }
 }

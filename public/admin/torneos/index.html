@@ -148,6 +148,21 @@
           </table>
         </div>
 
+        <div v-if="limpio && limpio.equipos.length" class="card panel tabla-wrap">
+          <h2 class="sec">Juego limpio</h2>
+          <p class="faint" style="font-size:12px;margin:-4px 0 8px">Por partido: 3 a 5 faltas de un jugador = amarilla (1 punto); 6 o más, o roja = roja (3 puntos). Primero el que menos puntos tiene por partido.</p>
+          <table class="tabla">
+            <thead><tr><th>#</th><th>Equipo</th><th class="r">PJ</th><th class="r">Faltas</th><th class="r">Amarillas</th><th class="r">Rojas</th><th class="r">Pts/PJ</th></tr></thead>
+            <tbody><tr v-for="(e, i) in limpio.equipos" :key="e.nombre"><td>{{ i + 1 }}</td><td><b>{{ e.nombre }}</b></td><td class="r">{{ e.pj }}</td><td class="r">{{ e.faltas }}</td><td class="r">{{ e.amarillas }}</td><td class="r">{{ e.rojas }}</td><td class="r"><b>{{ (e.puntos / e.pj).toFixed(1) }}</b></td></tr></tbody>
+          </table>
+          <template v-if="limpio.jugadores.length">
+            <div class="label" style="margin-top:12px">Más castigados</div>
+            <div v-for="x in limpio.jugadores" :key="x.equipo + x.nombre" class="faint" style="font-size:13px">
+              <b>{{ x.nombre }}</b> ({{ x.equipo }}) · {{ x.faltas }} faltas<template v-if="x.amarillas"> · {{ x.amarillas }} amarilla{{ x.amarillas === 1 ? '' : 's' }}</template><template v-if="x.rojas"> · {{ x.rojas }} roja{{ x.rojas === 1 ? '' : 's' }}</template>
+            </div>
+          </template>
+        </div>
+
         <div v-if="s.draft.id" style="text-align:center;margin:8px 0 24px"><button class="btn peligro-suave" @click="eliminar"><i class="fa-solid fa-trash"></i> Eliminar torneo</button></div>
       </div>
     </div>

@@ -24,6 +24,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.blacklabs.cantera.admin.data.PosRepository
 import com.blacklabs.cantera.admin.data.Turno
 import com.blacklabs.cantera.admin.data.dinero
+import com.blacklabs.cantera.admin.domain.CortesCajeros
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.layout.width
 import com.blacklabs.cantera.admin.ui.components.EmptyState
 import com.blacklabs.cantera.admin.ui.components.LoadingBox
 import com.blacklabs.cantera.admin.ui.theme.Emerald500
@@ -50,7 +54,45 @@ fun CortesContenido(modifier: Modifier = Modifier, repo: PosRepository = PosRepo
             verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            // Totales y por cajero de los cortes cargados (igual que «Por cajero» en el panel)
+            val totales = CortesCajeros.totales(lista)
+            val porCajero = CortesCajeros.porCajero(lista)
+            if (totales.cerrados > 0) item(key = "resumen") { ResumenCortes(totales, porCajero) }
             items(lista, key = { it.id }) { Box(Modifier.animateItem()) { TurnoCard(it) } }
+        }
+    }
+}
+
+@Composable
+private fun ResumenCortes(totales: CortesCajeros.Totales, porCajero: List<CortesCajeros.Cajero>) {
+    val c = MaterialTheme.colorScheme
+    ElevatedCard(Modifier.widthIn(max = 720.dp).fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Dato("Últimos cortes", "${totales.cerrados}", Modifier.weight(1f))
+                Dato("Faltantes", dinero(totales.faltanteCent), Modifier.weight(1f))
+                Dato("Sobrantes", dinero(totales.sobranteCent), Modifier.weight(1f))
+            }
+            // Solo si aporta: más de un cajero, o uno con diferencias
+            if (porCajero.size > 1 || porCajero.any { it.cortes != it.cuadraron }) {
+                HorizontalDivider()
+                Text("Por cajero", style = MaterialTheme.typography.titleSmall)
+                Row {
+                    Text("Cajero", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, modifier = Modifier.weight(1f))
+                    listOf("Cuadró", "Faltó", "Sobró", "Neto").forEach {
+                        Text(it, style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, textAlign = TextAlign.End, modifier = Modifier.width(72.dp))
+                    }
+                }
+                porCajero.forEach { x ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(x.nombre, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                        Text("${x.cuadraron}/${x.cortes}", style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End, modifier = Modifier.width(72.dp))
+                        Text(if (x.faltanteCent > 0) dinero(x.faltanteCent) else "—", style = MaterialTheme.typography.bodySmall, color = if (x.faltanteCent > 0) c.error else c.onSurfaceVariant, textAlign = TextAlign.End, modifier = Modifier.width(72.dp))
+                        Text(if (x.sobranteCent > 0) dinero(x.sobranteCent) else "—", style = MaterialTheme.typography.bodySmall, color = if (x.sobranteCent > 0) Amber500 else c.onSurfaceVariant, textAlign = TextAlign.End, modifier = Modifier.width(72.dp))
+                        Text(dinero(x.netoCent), style = MaterialTheme.typography.bodySmall, color = if (x.netoCent < 0) c.error else c.onSurface, textAlign = TextAlign.End, modifier = Modifier.width(72.dp))
+                    }
+                }
+            }
         }
     }
 }

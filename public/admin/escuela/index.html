@@ -45,6 +45,10 @@
       </div>
       <div class="toolbar">
         <div class="chips"><button v-for="(n, k) in FILTROS" :key="k" :class="{ on: s.filtro === k }" @click="s.filtro = k">{{ n }} ({{ conteos[k] }})</button></div>
+        <div v-if="categorias.length > 1" class="chips" role="group" aria-label="Categoría (año de nacimiento)">
+          <button :class="{ on: !s.categoria }" @click="s.categoria = 0">Todas las categorías</button>
+          <button v-for="c in categorias" :key="c.anio" :class="{ on: s.categoria === c.anio }" @click="s.categoria = s.categoria === c.anio ? 0 : c.anio">{{ c.anio }} ({{ c.inscritos }}<template v-if="c.faltan"> · {{ c.faltan }} sin pagar</template>)</button>
+        </div>
         <div class="search"><i class="fa-solid fa-magnifying-glass"></i><input class="input" v-model="s.busqueda" placeholder="Buscar alumno o tutor…"></div>
         <button v-if="faltan.length" class="btn sm" @click="compartirPendientes"><i class="fa-solid fa-share-nodes"></i> Pendientes</button>
       </div>

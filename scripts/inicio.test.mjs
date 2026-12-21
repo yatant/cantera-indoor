@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    ATRASO_MIN, minutosDe, partidosDelDia, resumenDelDia, actividadTorneos, porcentaje, avisosInicio, accesosPara,
+    ATRASO_MIN, minutosDe, partidosDelDia, resumenDelDia, actividadTorneos, porcentaje, avisosInicio, accesosPara, suspendidosHoy,
 } from '../public/js/admin/inicio-calc.js';
 
 const PARTIDOS = {
@@ -130,4 +130,30 @@ test('accesos directos: solo los que el usuario puede abrir', () => {
     ];
     assert.deepEqual(accesosPara(admin, 4).map(a => a.nombre), ['Llevar marcador', 'Caja', 'Cuotas de equipos', 'Rentas']);
     assert.deepEqual(accesosPara([]), []);
+});
+
+test('suspendidos por roja que juegan hoy, solo de partidos pendientes con rival', () => {
+    const lado = (nombre, ...js) => ({ nombre, jugadores: js });
+    const torneos = [{
+        id: 'a', nombre: 'Liga A', games: [
+            // Tigres: Ana fue expulsada pero ya jugaron otro después → cumplió
+            { local: lado('Tigres', { nombre: 'Ana', faltas: 6 }), visitor: lado('Pumas') },
+            { local: lado('Halcones'), visitor: lado('Tigres', { nombre: 'Juan', faltas: 6 }, { nombre: 'Luis', faltas: 2 }) },
+            { local: lado('Lobos', { nombre: 'Leo', faltas: 1, rojas: 1 }), visitor: lado('Pumas') },
+        ],
+    }];
+    const dia = resumenDelDia(PARTIDOS, 'Lunes');
+    assert.deepEqual(suspendidosHoy(dia, torneos), [
+        { hora: '17:30', torneo: 'Liga A', equipo: 'Tigres', nombre: 'Juan', rival: 'Halcones' },
+        { hora: '17:30', torneo: 'Liga A', equipo: 'Lobos', nombre: 'Leo', rival: 'Pumas' },
+    ]);
+    assert.deepEqual(suspendidosHoy(null, torneos), []);
+    assert.deepEqual(suspendidosHoy(dia, []), []);
+    const avisos = avisosInicio({ rol: 'arbitro', suspendidos: suspendidosHoy(dia, torneos) });
+    assert.deepEqual(avisos.map(a => a.texto), [
+        'Juan (Tigres) no puede jugar a las 17:30: roja contra Halcones',
+        'Leo (Lobos) no puede jugar a las 17:30: roja contra Pumas',
+    ]);
+    assert.equal(avisos[0].tono, 'alerta');
+    assert.deepEqual(avisosInicio({ rol: 'cajero', suspendidos: suspendidosHoy(dia, torneos) }), []);
 });

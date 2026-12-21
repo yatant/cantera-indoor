@@ -58,7 +58,11 @@ data class EscuelaUiState(
     val porCobrarCent get() = faltan.size * config.cuotaCent
     val vencido get() = Cobranza.vencido(mes, hoy, config.diaLimite)
 
-    fun filtrar(f: FiltroEscuela, texto: String): List<SituacionAlumno> {
+    /** Inscritos del mes por año de nacimiento (igual que categoriasEscuela del panel). */
+    val categorias get() = Cobranza.categorias(situaciones)
+
+    /** [categoria]: año de nacimiento, o 0 para todas. */
+    fun filtrar(f: FiltroEscuela, texto: String, categoria: Int = 0): List<SituacionAlumno> {
         val q = normalizarNombre(texto)
         val base = when (f) {
             FiltroEscuela.Faltan -> faltan.sortedWith(compareByDescending<SituacionAlumno> { it.mesesQueDebe.size }.thenBy { normalizarNombre(it.alumno.nombre) })
@@ -66,7 +70,8 @@ data class EscuelaUiState(
             FiltroEscuela.Todos -> inscritos
             FiltroEscuela.Bajas -> situaciones.filter { !it.alumno.activo }
         }
-        return base.filter { q.isEmpty() || normalizarNombre(it.alumno.nombre).contains(q) || normalizarNombre(it.alumno.tutor).contains(q) }
+        return base.filter { categoria == 0 || it.alumno.anioNacimiento == categoria }
+            .filter { q.isEmpty() || normalizarNombre(it.alumno.nombre).contains(q) || normalizarNombre(it.alumno.tutor).contains(q) }
     }
 }
 

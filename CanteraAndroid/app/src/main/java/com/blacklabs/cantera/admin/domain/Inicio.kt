@@ -3,6 +3,7 @@ package com.blacklabs.cantera.admin.domain
 import com.blacklabs.cantera.admin.data.Horarios
 import com.blacklabs.cantera.admin.data.PartidoSemana
 import com.blacklabs.cantera.admin.data.Rol
+import com.blacklabs.cantera.admin.data.Torneo
 import com.blacklabs.cantera.admin.data.dinero
 
 /**
@@ -84,6 +85,23 @@ object Inicio {
     /** Porcentaje entero de [parte] sobre [total] (0 si no hay total). */
     fun porcentaje(parte: Int, total: Int): Int = if (total > 0) Math.round(parte * 100.0 / total).toInt() else 0
 
+    data class SuspendidoHoy(val hora: String, val torneo: String, val equipo: String, val nombre: String, val rival: String)
+
+    /**
+     * Jugadores suspendidos por roja que tienen partido hoy (de los que faltan por jugar, con rival). Sale de los
+     * torneos activos que Inicio ya tiene: 0 lecturas. En el orden del horario. Igual que suspendidosHoy del panel.
+     */
+    fun suspendidosHoy(dia: ResumenDia?, torneos: List<Torneo>): List<SuspendidoHoy> {
+        if (dia == null) return emptyList()
+        val pendientes = (dia.atrasados + dia.proximos).filter { it.visitor != null }.sortedBy { minutosDe(it.hora) }
+        return pendientes.flatMap { p ->
+            val t = torneos.firstOrNull { it.id == p.torneoId } ?: return@flatMap emptyList()
+            listOfNotNull(p.local, p.visitor).flatMap { equipo ->
+                Suspensiones.pendientes(t.games, equipo).map { SuspendidoHoy(p.hora, t.nombre.ifBlank { p.nombreTorneo }, equipo, it.nombre, it.rival) }
+            }
+        }
+    }
+
     enum class Tono { Alerta, Info }
 
     /** A dónde lleva un aviso o un acceso: sección y, si la tiene, pestaña (mismos ids que la web). */
@@ -95,7 +113,7 @@ object Inicio {
 
     /**
      * Avisos del inicio según el rol, solo con lo que ese rol ya puede ver:
-     * admin y árbitro, partidos de hoy sin resultado; admin, partidos sin rival, compras vencidas o por vencer y
+     * admin y árbitro, partidos de hoy sin resultado y suspendidos que juegan hoy ([suspendidos]); admin, partidos sin rival, compras vencidas o por vencer y
      * turnos abiertos ([turnosAbiertos]: nombres de sus cajeros); cajero, si no tiene turno ([tieneTurno] null: no se sabe).
      * Primero las alertas.
      */
@@ -106,10 +124,16 @@ object Inicio {
         vencidoCent: Long = 0,
         semanaCent: Long = 0,
         tieneTurno: Boolean? = null,
+        suspendidos: List<SuspendidoHoy> = emptyList(),
     ): List<Aviso> {
         val a = mutableListOf<Aviso>()
         if ((rol == Rol.Admin || rol == Rol.Arbitro) && dia != null && dia.atrasados.isNotEmpty()) {
             a += Aviso(Tono.Alerta, Destino("partidos"), "${plural(dia.atrasados.size, "partido", "partidos")} de hoy sin resultado")
+        }
+        if (rol == Rol.Admin || rol == Rol.Arbitro) {
+            suspendidos.forEach { x ->
+                a += Aviso(Tono.Alerta, Destino("partidos"), "${x.nombre} (${x.equipo}) no puede jugar a las ${x.hora}: roja contra ${x.rival}")
+            }
         }
         if (rol == Rol.Admin) {
             if (dia != null && dia.sinRival > 0) a += Aviso(Tono.Alerta, Destino("jornada"), "${plural(dia.sinRival, "partido", "partidos")} de hoy sin rival")

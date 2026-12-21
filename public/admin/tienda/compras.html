@@ -109,6 +109,7 @@
     <div v-else-if="s.pedido.error" class="error">{{ s.pedido.error }}</div>
     <div v-else-if="!sugerido.length" class="empty"><i class="fa-solid fa-circle-check"></i><h3>No hace falta comprar nada</h3><p>Con lo que hay alcanza para esos días y nada está bajo su mínimo.</p></div>
     <div v-else class="tabla-wrap">
+      <p v-if="cuantosUrgentes(sugerido)" class="bajo" style="margin:0 0 8px;font-size:13px;font-weight:700"><i class="fa-solid fa-triangle-exclamation"></i> {{ cuantosUrgentes(sugerido) === 1 ? '1 producto se acaba' : cuantosUrgentes(sugerido) + ' productos se acaban' }} en menos de una semana</p>
       <table class="renglones">
         <thead><tr><th></th><th>Producto</th><th class="r opc">Stock</th><th class="r opc">Vende al día</th><th>Piezas</th><th class="r opc">Subtotal</th></tr></thead>
         <tbody>
@@ -116,7 +117,7 @@
             <td><input type="checkbox" :checked="r.elegido" @change="cambiarPedido(r, 'elegido', $event.target.checked)" :aria-label="'Pedir ' + r.nombre"></td>
             <td>{{ r.nombre }}
               <div class="faint" style="font-size:12px">
-                <template v-if="r.alcanzaDias != null">alcanza {{ r.alcanzaDias }} {{ r.alcanzaDias === 1 ? 'día' : 'días' }}</template><template v-else>no se ha vendido</template>
+                <template v-if="r.alcanzaDias != null"><b v-if="esUrgente(r)" class="bajo">alcanza {{ r.alcanzaDias }} {{ r.alcanzaDias === 1 ? 'día' : 'días' }}</b><template v-else>alcanza {{ r.alcanzaDias }} {{ r.alcanzaDias === 1 ? 'día' : 'días' }}</template></template><template v-else>no se ha vendido</template>
                 <template v-if="r.minimo"> · mínimo {{ r.minimo }}</template>
                 <template v-if="r.proveedorId && r.proveedorId !== s.pedido.proveedorId"> · la última vez a {{ nombreProveedor(r.proveedorId) }}</template>
               </div></td>

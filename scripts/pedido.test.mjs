@@ -92,3 +92,16 @@ test('sin ventas registradas solo cuenta el mÃ­nimo; la cobertura se limita a 1â
     const cero = pedidoSugerido({ productos: [productos[0]], unidades, dias: 44, diasCobertura: 0 });
     assert.equal(cero[0].cantidad, 24);
 });
+
+import { DIAS_URGENTE, esUrgente, cuantosUrgentes } from '../public/js/admin/tienda/pedido-calc.js';
+
+test('urgentes: lo que no llega a una semana con lo que hay', () => {
+    assert.equal(DIAS_URGENTE, 7);
+    const r = (alcanzaDias) => ({ alcanzaDias });
+    assert.equal(esUrgente(r(0)), true);
+    assert.equal(esUrgente(r(6)), true);
+    assert.equal(esUrgente(r(7)), false);
+    assert.equal(esUrgente(r(null)), false); // no se vende
+    assert.equal(cuantosUrgentes([r(2), r(10), r(null), r(6)]), 2);
+    assert.equal(cuantosUrgentes([]), 0);
+});

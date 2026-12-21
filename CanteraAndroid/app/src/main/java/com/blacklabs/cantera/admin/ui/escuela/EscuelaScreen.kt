@@ -1,6 +1,5 @@
 package com.blacklabs.cantera.admin.ui.escuela
 
-import java.time.LocalDate
 import com.blacklabs.cantera.admin.domain.Padel
 import com.blacklabs.cantera.admin.domain.Recordatorios
 import android.content.Intent
@@ -62,6 +61,7 @@ import com.blacklabs.cantera.admin.ui.components.Pill
 import com.blacklabs.cantera.admin.ui.theme.Amber100
 import com.blacklabs.cantera.admin.ui.theme.Amber900
 import com.blacklabs.cantera.admin.ui.theme.Emerald100
+import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -92,11 +92,12 @@ fun EscuelaScreen(
     val context = LocalContext.current
     var filtro by rememberSaveable { mutableStateOf(FiltroEscuela.Faltan) }
     var texto by rememberSaveable { mutableStateOf("") }
+    var categoria by rememberSaveable { mutableStateOf(0) }
     var editar by remember { mutableStateOf<Alumno?>(null) }
     var abiertoId by rememberSaveable { mutableStateOf<String?>(null) }
     var pagar by remember { mutableStateOf<Pair<Alumno, YearMonth>?>(null) }
     var config by remember { mutableStateOf(false) }
-    val lista = state.filtrar(filtro, texto)
+    val lista = state.filtrar(filtro, texto, categoria)
     val abierto = abiertoId?.let { id -> state.situaciones.firstOrNull { it.alumno.id == id } }
 
     LaunchedEffect(Unit) { vm.mensajes.collect { snackbar.showSnackbar(it) } }
@@ -162,6 +163,19 @@ fun EscuelaScreen(
                                 FiltroEscuela.Bajas -> state.alumnos.count { !it.activo }
                             }
                             ChipFiltro(selected = filtro == f, onClick = { filtro = f }, label = { Text("${f.label} ($n)") })
+                        }
+                    }
+                }
+                val categorias = state.categorias
+                if (categorias.size > 1) item {
+                    LazyRow(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        item(key = "todas") { ChipFiltro(selected = categoria == 0, onClick = { categoria = 0 }, label = { Text("Todas las categorías") }) }
+                        items(categorias, key = { it.anio }) { c ->
+                            ChipFiltro(
+                                selected = categoria == c.anio,
+                                onClick = { categoria = if (categoria == c.anio) 0 else c.anio },
+                                label = { Text("${c.anio} (${c.inscritos}${if (c.faltan > 0) " · ${c.faltan} sin pagar" else ""})") },
+                            )
                         }
                     }
                 }

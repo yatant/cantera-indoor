@@ -39,6 +39,7 @@
       <div v-if="s.terminado" class="card aviso-turno" style="justify-content:space-between">Partido finalizado. <a class="btn sm" href="/admin/partidos">Volver a partidos</a></div>
       <div v-else class="barra-editor card" style="top:72px;margin:12px 0 16px">
         <button class="btn sm" :disabled="!s.historial.length" @click="deshacer"><i class="fa-solid fa-rotate-left"></i><span class="opc-txt">Deshacer</span></button>
+        <button class="btn sm" @click="imprimirCedula" title="Hoja para anotar a mano y firmar"><i class="fa-solid fa-print"></i><span class="opc-txt">Cédula</span></button>
         <span style="flex:1"></span>
         <button v-if="!s.enVivo" class="btn sm" @click="iniciarTV"><i class="fa-solid fa-tv"></i> Pasar a TV</button>
         <button class="btn sm primary" :disabled="s.guardando || s.pendienteSinConexion" @click="empezarFinalizar" :aria-busy="s.guardando">{{ s.guardando ? 'Guardando…' : s.pendienteSinConexion ? 'Esperando conexión…' : 'Finalizar ' + goles('local') + '–' + goles('visitor') }}</button>

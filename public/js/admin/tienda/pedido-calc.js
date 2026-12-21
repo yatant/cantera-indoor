@@ -89,5 +89,11 @@ export function pedidoSugerido({ productos, unidades = {}, dias = 0, diasCobertu
     return lista.sort((a, b) => Number(b.delProveedor) - Number(a.delProveedor) || alcanza(a) - alcanza(b) || a.nombre.localeCompare(b.nombre, 'es'));
 }
 
+/** Un renglón que no llega a [DIAS_URGENTE] días con lo que hay se marca en rojo (se acaba esta semana). */
+export const DIAS_URGENTE = 7;
+export const esUrgente = (r) => r?.alcanzaDias != null && r.alcanzaDias < DIAS_URGENTE;
+/** Cuántos renglones se acaban antes de una semana. */
+export const cuantosUrgentes = (renglones) => (renglones || []).filter(esUrgente).length;
+
 /** Total en centavos de los renglones elegidos. */
 export const totalPedido = (renglones) => (renglones || []).reduce((t, r) => t + r.cantidad * r.costoCent, 0);

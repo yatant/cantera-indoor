@@ -20,7 +20,7 @@ Para el mes elegido, cada alumno activo e inscrito queda como:
 - **Pendiente**: no ha pagado, pero aún no pasa el día límite.
 - **Vencido**: no pagó y el mes ya pasó, o ya pasó el día límite del mes actual.
 
-Además, cada alumno muestra los otros meses vencidos que debe (desde su mes de alta, de los últimos 12). El filtro **Faltan** ordena primero a quien más meses debe. El botón de compartir manda la lista de pendientes por WhatsApp u otra app. Dar de baja a un alumno (desmarcar "Inscrito") hace que ya no se le cobre.
+Además, cada alumno muestra los otros meses vencidos que debe (desde su mes de alta, de los últimos 12). El filtro **Faltan** ordena primero a quien más meses debe. El botón de compartir manda la lista de pendientes por WhatsApp u otra app. El WhatsApp al tutor, si el alumno debe meses, dice cuáles y el total con la cuota actual («Recordar pago»; `mensajeEscuela` ↔ `Recordatorios.mensajeEscuela`). Con alumnos de varios años sale un filtro por **categoría** (año de nacimiento) con inscritos y cuántos faltan (`escuela/categorias.js` ↔ `Cobranza.categorias`). Dar de baja a un alumno (desmarcar "Inscrito") hace que ya no se le cobre.
 
 En el detalle de un alumno que ya pagó, **Enviar recibo** comparte una imagen del recibo (folio `E{mes}-{alumno}`). **Quitar pago** queda en la bitácora con el monto ([COBROS.md](COBROS.md)). Los pagos del mes cuentan en el estado de resultados (Tienda → Resultados).
 

@@ -6,7 +6,10 @@ import { crearPagina } from '../comun/marco.js';
 import { expandirTorneo } from '../../public-index/partidos-compactos.js';
 import { jornadaRef, torneosRef, escucharJugadores, escucharTorneosActivos, crearJugador, registrarEnBitacora, getDoc, doc, coincide } from '../comun/liga.js';
 import { normalizarNombre, limpiarNombre } from '../comun/nombres.js';
-import { obtenerIdSemana } from '../comun/horarios.js';
+import { obtenerIdSemana, diaDeSlot, horaDeSlot } from '../comun/horarios.js';
+import { fechasDeLaSemana } from '../../public-index/utils.js';
+import { cedulaHtml } from './cedula.js';
+import { imprimirHtml } from '../comun/imprimir.js';
 import { canchaDe } from '../../public-index/canchas.js';
 import { isoDia } from '../tienda/resumen.js';
 import { elegibilidad, avisoTamano } from '../torneos/dominio.js';
@@ -248,6 +251,16 @@ crearPagina({
             } finally { s.guardando = false; }
         }
 
+        /** Cédula arbitral para imprimir con las plantillas de este partido (igual que Imprimir cédula en la app). */
+        function imprimirCedula() {
+            const p = s.partido; if (!p) return;
+            const dia = diaDeSlot(p.key), f = fechasDeLaSemana()[dia];
+            const equipo = (nombre, lista) => ({ nombre, jugadores: lista.map(j => ({ nombre: j.nombre, suspension: j.suspension || null })) });
+            imprimirHtml(cedulaHtml({
+                torneo: s.torneo?.nombre || p.nombreTorneo, cancha: canchaDe(canchaId).nombre, fecha: f ? isoDia(f) : '', hora: horaDeSlot(p.key),
+                local: equipo(p.local, s.local), visitor: p.visitor ? equipo(p.visitor, s.visitor) : null,
+            }));
+        }
         const abrirJugador = (lado, i) => (s.abierto = { lado, i });
         const jugadorAbierto = computed(() => (s.abierto ? s[s.abierto.lado][s.abierto.i] : null));
         const desempateTexto = canchaDe(canchaId).desempate === 'penales' ? '¿Quién ganó los penales?' : '¿Quién ganó los shootouts?';
@@ -257,7 +270,7 @@ crearPagina({
             s, canchaId, goles, faltas, presentes, cambiarStat, agregarTarjeta, quitarTarjeta, toggleAsistencia, deshacer,
             abrirRefuerzo, resultados, ocupados, agregarRefuerzo, crearRefuerzo, forzarRefuerzo, forzarSuspendido, esAdmin, iniciarTV,
             empezarFinalizar, elegirDesempate, empatarDesempate, enLiguilla, finalizar, abrirJugador, jugadorAbierto, desempateTexto, canchaDe,
-            candidatosMvp, esSugerido, textoFinalizar, etiquetaSumar, textoTarjetas,
+            candidatosMvp, esSugerido, textoFinalizar, etiquetaSumar, textoTarjetas, imprimirCedula,
         };
     },
 });

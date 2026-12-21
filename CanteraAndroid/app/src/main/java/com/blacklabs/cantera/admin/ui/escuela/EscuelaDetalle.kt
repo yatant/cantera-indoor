@@ -69,7 +69,7 @@ internal fun DetalleAlumno(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(listOf(a.tutor, a.telefono).filter { it.isNotBlank() }.joinToString(" · "), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                 if (a.telefono.isNotBlank()) OutlinedButton(onClick = onLlamar) { Icon(Icons.Default.Call, null); Text("  Llamar") }
-                if (a.telefono.isNotBlank()) OutlinedButton(onClick = onWhatsApp) { Text("WhatsApp") }
+                if (a.telefono.isNotBlank()) OutlinedButton(onClick = onWhatsApp) { Text(if (s.mesesQueDebe.isNotEmpty()) "Recordar pago" else "WhatsApp") }
             }
         }
         HorizontalDivider()

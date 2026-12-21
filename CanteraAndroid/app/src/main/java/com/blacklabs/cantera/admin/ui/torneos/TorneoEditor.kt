@@ -137,6 +137,7 @@ fun TorneoEditor(
                 CobranzaSection(draft, vm)
                 Box(Modifier.bringIntoViewRequester(aHorarios)) { HorariosSection(draft, vm, otrosTorneos) }
                 state.torneoEditado?.let { LiguillaSection(it, state.hayCambios, vm) }
+                state.torneoEditado?.let { JuegoLimpioSection(it) }
             }
             val derecha: @Composable () -> Unit = {
                 Box(Modifier.bringIntoViewRequester(aEquipos)) { EquiposSection(draft, vm, onOpenEquipo = { equipoAbierto = it }) }

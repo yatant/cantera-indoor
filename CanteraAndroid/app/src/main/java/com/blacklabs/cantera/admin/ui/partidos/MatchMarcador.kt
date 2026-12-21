@@ -23,6 +23,7 @@ import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.filled.Print
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -50,6 +51,7 @@ internal fun Scoreboard(
     onLado: (Lado) -> Unit,
     onClose: () -> Unit,
     onDeshacer: () -> Unit,
+    onImprimir: () -> Unit = {},
 ) {
     val p = state.partido
     Column(
@@ -86,6 +88,7 @@ internal fun Scoreboard(
                     Text("${p.dia} · ${p.hora}", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.5f))
                 }
             }
+            IconButton(onClick = onImprimir, enabled = p != null) { Icon(Icons.Default.Print, "Imprimir cédula", tint = Color.White) }
             IconButton(onClick = onDeshacer, enabled = state.puedeDeshacer) {
                 Icon(
                     Icons.AutoMirrored.Filled.Undo,

@@ -152,6 +152,11 @@ internal fun PedidoSugeridoDialog(
                             subtitle = "Con lo que hay alcanza para esos días y nada está bajo su mínimo.",
                         )
                         else -> {
+                            val urgentes = PedidoSugerido.cuantosUrgentes(lista)
+                            if (urgentes > 0) Text(
+                                "${if (urgentes == 1) "1 producto se acaba" else "$urgentes productos se acaban"} en menos de una semana",
+                                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error,
+                            )
                             OutlinedCard(Modifier.fillMaxWidth()) {
                                 lista.forEachIndexed { i, r ->
                                     if (i > 0) HorizontalDivider()
@@ -167,7 +172,10 @@ internal fun PedidoSugeridoDialog(
                                                 if (r.minimo > 0) add("mínimo ${r.minimo}")
                                                 if (r.proveedorId.isNotEmpty() && r.proveedorId != proveedor?.id) add("la última vez a ${nombreProveedor(r.proveedorId)}")
                                             }.joinToString(" · ")
-                                            Text(detalle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text(
+                                                detalle, style = MaterialTheme.typography.bodySmall,
+                                                color = if (PedidoSugerido.urgente(r)) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
                                             Text(dinero(cantidad(r) * r.costoCent), style = MaterialTheme.typography.bodySmall)
                                         }
                                         // − y + junto a las piezas (igual que el panel)

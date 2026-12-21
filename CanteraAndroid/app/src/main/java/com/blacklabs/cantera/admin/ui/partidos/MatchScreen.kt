@@ -85,6 +85,7 @@ fun MatchScreen(
     vm: MatchViewModel = viewModel(),
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
+    val contexto = androidx.compose.ui.platform.LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     var confirmarSalir by remember { mutableStateOf(false) }
     var confirmarTV by remember { mutableStateOf(false) }
@@ -119,6 +120,20 @@ fun MatchScreen(
                         onLado = { ladoVisible = it },
                         onClose = pedirSalir,
                         onDeshacer = vm::deshacer,
+                        // Cédula arbitral con las plantillas de este partido (igual que «Cédula» en el panel)
+                        onImprimir = {
+                            val p = state.partido
+                            if (p != null) {
+                                fun equipo(nombre: String, l: List<JugadorPartido>) =
+                                    com.blacklabs.cantera.admin.domain.Cedula.EquipoCedula(nombre, l.map { com.blacklabs.cantera.admin.domain.Cedula.JugadorCedula(it.nombre, it.suspension) })
+                                val html = com.blacklabs.cantera.admin.domain.Cedula.html(
+                                    torneo = state.nombreTorneo.ifBlank { p.nombreTorneo }, cancha = state.cancha.nombre,
+                                    fecha = runCatching { com.blacklabs.cantera.admin.data.Horarios.fechaDe(p.dia).toString() }.getOrDefault(""),
+                                    hora = p.hora, local = equipo(p.local, state.local), visitor = p.visitor?.let { equipo(it, state.visitor) },
+                                )
+                                com.blacklabs.cantera.admin.ui.components.imprimirHtml(contexto, html, "Cédula ${p.local} vs ${p.visitor ?: "por definir"}")
+                            }
+                        },
                     )
                 },
                 bottomBar = {

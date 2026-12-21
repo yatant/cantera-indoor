@@ -1,6 +1,12 @@
 package com.blacklabs.cantera.admin.domain
 
+import com.blacklabs.cantera.admin.data.Equipo
+import com.blacklabs.cantera.admin.data.Game
+import com.blacklabs.cantera.admin.data.GamePlayer
+import com.blacklabs.cantera.admin.data.GameTeam
 import com.blacklabs.cantera.admin.data.PartidoSemana
+import com.blacklabs.cantera.admin.data.Torneo
+import com.blacklabs.cantera.admin.data.TorneoStatus
 import com.blacklabs.cantera.admin.data.Rol
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -128,5 +134,42 @@ class InicioTest {
             Inicio.accesosPara({ true }, 4).map { it.nombre },
         )
         assertEquals(emptyList<Inicio.Acceso>(), Inicio.accesosPara({ false }))
+    }
+
+    @Test
+    fun `suspendidos por roja que juegan hoy, solo de partidos pendientes con rival`() {
+        fun lado(nombre: String, vararg js: GamePlayer) = GameTeam(nombre, js.toList())
+        val torneos = listOf(
+            Torneo(
+                "a", "Liga A", TorneoStatus.Activo, listOf(Equipo("Tigres")), emptyList(),
+                listOf(
+                    // Tigres: Ana fue expulsada pero ya jugaron otro después → cumplió
+                    Game(lado("Tigres", GamePlayer("Ana", faltas = 6)), lado("Pumas")),
+                    Game(lado("Halcones"), lado("Tigres", GamePlayer("Juan", faltas = 6), GamePlayer("Luis", faltas = 2))),
+                    Game(lado("Lobos", GamePlayer("Leo", faltas = 1, rojas = 1)), lado("Pumas")),
+                ),
+                null,
+            ),
+        )
+        val dia = Inicio.resumenDelDia(partidos, "Lunes")
+        assertEquals(
+            listOf(
+                Inicio.SuspendidoHoy("17:30", "Liga A", "Tigres", "Juan", "Halcones"),
+                Inicio.SuspendidoHoy("17:30", "Liga A", "Lobos", "Leo", "Pumas"),
+            ),
+            Inicio.suspendidosHoy(dia, torneos),
+        )
+        assertEquals(emptyList<Inicio.SuspendidoHoy>(), Inicio.suspendidosHoy(null, torneos))
+        assertEquals(emptyList<Inicio.SuspendidoHoy>(), Inicio.suspendidosHoy(dia, emptyList()))
+        val avisos = Inicio.avisos(Rol.Arbitro, suspendidos = Inicio.suspendidosHoy(dia, torneos))
+        assertEquals(
+            listOf(
+                "Juan (Tigres) no puede jugar a las 17:30: roja contra Halcones",
+                "Leo (Lobos) no puede jugar a las 17:30: roja contra Pumas",
+            ),
+            avisos.map { it.texto },
+        )
+        assertEquals(Inicio.Tono.Alerta, avisos[0].tono)
+        assertEquals(emptyList<Inicio.Aviso>(), Inicio.avisos(Rol.Cajero, suspendidos = Inicio.suspendidosHoy(dia, torneos)))
     }
 }
