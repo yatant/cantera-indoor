@@ -73,13 +73,21 @@
       <template v-if="esAdmin">
         <a class="card kpi tocable" href="/admin/tienda/ventas" title="Ver ventas de hoy">
           <div class="label"><i class="fa-solid fa-cash-register"></i> Ventas de hoy</div>
-          <div class="valor">{{ s.ventas ? dinero(s.ventas.hoyCent) : '—' }}</div>
-          <div class="vs">{{ s.ventas ? s.ventas.hoyTickets + ' tickets' : s.errorVentas || 'Cargando…' }}</div>
+          <div class="valor">{{ tienda ? dinero(tienda.hoyCent) : '—' }}</div>
+          <div class="vs" :title="tienda ? tienda.hoyTickets + ' tickets · ganancia ' + dinero(tienda.hoyGananciaCent) : null">{{ tienda ? tienda.hoyTickets + ' tickets · ganancia ' + dinero(tienda.hoyGananciaCent) : s.errorVentas || 'Cargando…' }}</div>
         </a>
         <a class="card kpi tocable" href="/admin/tienda/tablero" title="Ver el tablero del mes">
           <div class="label"><i class="fa-solid fa-chart-line"></i> Ventas del mes</div>
-          <div class="valor">{{ s.ventas ? dinero(s.ventas.mesCent) : '—' }}</div>
-          <div class="vs">Tienda · {{ mesTxt }}</div>
+          <div class="valor">{{ tienda ? dinero(tienda.mesCent) : '—' }}</div>
+          <div v-if="tienda && tienda.variacionPct != null" class="vs" :title="'Al mismo día: ' + dinero(tienda.mismoDiaCent) + ' contra ' + dinero(tienda.anteriorMismoDiaCent)">
+            <span :class="tienda.variacionPct >= 0 ? 'up' : 'down'"><i class="fa-solid" :class="tienda.variacionPct >= 0 ? 'fa-arrow-trend-up' : 'fa-arrow-trend-down'" aria-hidden="true"></i> {{ tienda.variacionPct >= 0 ? '+' : '' }}{{ tienda.variacionPct }}%</span> vs. {{ mesAnteriorTxt }} al mismo día
+          </div>
+          <div v-else class="vs">Tienda · {{ mesTxt }}</div>
+        </a>
+        <a class="card kpi tocable" href="/admin/tienda/resultados" title="Ver resultados del mes">
+          <div class="label"><i class="fa-solid fa-sack-dollar"></i> Ganancia del mes</div>
+          <div class="valor">{{ tienda ? dinero(tienda.mesGananciaCent) : '—' }}</div>
+          <div class="vs">{{ tienda && tienda.mesMargenPct != null ? 'Margen ' + tienda.mesMargenPct + '% · sin gastos' : 'Ventas menos costo' }}</div>
         </a>
       </template>
       <a v-if="esCajero" class="card kpi tocable" href="/admin/tienda/caja" title="Ir a la caja">
@@ -131,6 +139,51 @@
             </li>
           </ul>
         </div>
+
+        <!-- Cómo va cada torneo activo (fase regular: líder y avance de la primera vuelta; liguilla: ronda) -->
+        <div v-if="veLiga && estados.length" class="card panel">
+          <div class="panel-tope">
+            <h2 class="sec">Cómo van los torneos</h2>
+            <a class="btn sm" href="/admin/torneos">Torneos <i class="fa-solid fa-arrow-right"></i></a>
+          </div>
+          <ul class="inicio-torneos">
+            <li v-for="t in estados" :key="t.id" :style="{ '--t': colorTorneo(t.id) }">
+              <span class="punto-torneo" aria-hidden="true"></span>
+              <span class="truncate"><b>{{ t.nombre }}</b>
+                <small class="faint" v-if="t.fase === 'campeon'"> · Campeón: {{ t.campeon }}</small>
+                <small class="faint" v-else-if="t.fase === 'liguilla'"> · Liguilla, {{ t.ronda }}{{ t.pendientes ? ' · ' + t.pendientes + (t.pendientes === 1 ? ' cruce' : ' cruces') + ' por jugar' : ' · lista para avanzar' }}</small>
+                <small class="faint" v-else-if="t.lider"> · Líder: {{ t.lider }} ({{ t.liderPts }} pts)</small>
+                <small class="faint" v-else> · Sin partidos jugados</small>
+              </span>
+              <span v-if="t.fase === 'regular'" class="inicio-torneo-cifra" :title="'Partidos jugados de ' + t.vuelta + ' de una vuelta'">{{ t.jugados }}/{{ t.vuelta }}</span>
+              <span v-else class="pill-siguiente">{{ t.fase === 'campeon' ? 'Terminado' : 'Liguilla' }}</span>
+              <template v-if="t.fase === 'regular'">
+                <span class="barra-avance" role="progressbar" :aria-valuenow="t.pct" aria-valuemin="0" aria-valuemax="100" :aria-label="t.nombre + ': ' + t.pct + '% de la primera vuelta'"><span :style="{ width: t.pct + '%' }"></span></span>
+                <small v-if="t.aviso" class="inicio-torneo-aviso">{{ t.aviso }}</small>
+              </template>
+            </li>
+          </ul>
+        </div>
+
+        <!-- Figuras de la semana (partidos jugados desde el lunes en los torneos activos) -->
+        <div v-if="veLiga && figuras.partidos" class="card panel">
+          <h2 class="sec">Figuras de la semana</h2>
+          <p class="faint inicio-nota">{{ figuras.partidos }} {{ figuras.partidos === 1 ? 'partido' : 'partidos' }} · {{ figuras.goles }} {{ figuras.goles === 1 ? 'gol' : 'goles' }} desde el lunes</p>
+          <ol v-if="figuras.goleadores.length" class="inicio-ranking">
+            <li v-for="(g, i) in figuras.goleadores" :key="g.nombre + g.equipo + g.torneo">
+              <span class="pos">{{ i + 1 }}</span>
+              <escudo-equipo :nombre="g.equipo" tam="chico"></escudo-equipo>
+              <span class="truncate"><b>{{ g.nombre }}</b><small class="faint"> · {{ g.equipo }}<template v-if="estados.length > 1"> · {{ g.torneo }}</template></small></span>
+              <b class="cifra"><i class="fa-solid fa-futbol" aria-hidden="true"></i> {{ g.goles }}</b>
+            </li>
+          </ol>
+          <template v-if="figuras.expulsados.length">
+            <h3 class="inicio-subtitulo"><i class="fa-solid fa-square roja" aria-hidden="true"></i> Expulsados ({{ figuras.expulsados.length }})</h3>
+            <ul class="inicio-lista-simple">
+              <li v-for="e in figuras.expulsados" :key="e.nombre + e.equipo + e.rival"><b>{{ e.nombre }}</b> <span class="faint">({{ e.equipo }}) contra {{ e.rival }}</span></li>
+            </ul>
+          </template>
+        </div>
       </div>
 
       <aside class="inicio-lateral">
@@ -141,6 +194,44 @@
             <li v-for="a in avisos" :key="a.texto"><a :href="a.url" :class="a.tono"><i class="fa-solid" :class="a.icono" aria-hidden="true"></i><span>{{ a.texto }}</span><i class="fa-solid fa-chevron-right flecha" aria-hidden="true"></i></a></li>
           </ul>
           <p v-else class="inicio-todo-bien"><i class="fa-solid fa-circle-check"></i>Todo en orden por ahora.</p>
+        </div>
+        <!-- Tienda de hoy: lo más vendido, métodos de pago y hora pico (del resumen diario) -->
+        <div v-if="esAdmin && tienda" class="card panel">
+          <div class="panel-tope">
+            <h2 class="sec">Tienda hoy</h2>
+            <a class="btn sm" href="/admin/tienda/estadisticas">Más <i class="fa-solid fa-arrow-right"></i></a>
+          </div>
+          <p v-if="!tienda.hoyTickets" class="inicio-todo-bien"><i class="fa-solid fa-store"></i>Sin ventas hoy todavía.</p>
+          <template v-else>
+            <h3 class="inicio-subtitulo">Lo más vendido</h3>
+            <ol class="inicio-ranking">
+              <li v-for="(p, i) in tienda.masVendidos" :key="p.id">
+                <span class="pos">{{ i + 1 }}</span>
+                <span class="truncate"><b>{{ p.nombre }}</b></span>
+                <span class="cifra">{{ p.unidades }} pzs · {{ dinero(p.cent) }}</span>
+              </li>
+            </ol>
+            <h3 class="inicio-subtitulo">Cómo pagaron</h3>
+            <ul class="inicio-metodos">
+              <li v-for="m in tienda.metodos" :key="m.id">
+                <span>{{ m.nombre }}</span><span class="cifra">{{ dinero(m.cent) }} · {{ m.pct }}%</span>
+                <span class="barra-avance" role="progressbar" :aria-valuenow="m.pct" aria-valuemin="0" aria-valuemax="100" :aria-label="m.nombre + ': ' + m.pct + '% de lo vendido'"><span :style="{ width: m.pct + '%' }"></span></span>
+              </li>
+            </ul>
+            <template v-if="tienda.horaPico">
+              <h3 class="inicio-subtitulo">Hora pico: {{ textoHora(tienda.horaPico.hora) }} <small class="faint">({{ tienda.horaPico.tickets }} tickets)</small></h3>
+              <div class="mini-barras" role="img" :aria-label="'Ventas por hora; la hora pico es ' + textoHora(tienda.horaPico.hora)">
+                <span v-for="h in tienda.porHora" :key="h.hora" class="mb" :class="{ pico: h.hora === tienda.horaPico.hora }" :title="textoHora(h.hora) + ': ' + dinero(h.cent) + ' · ' + h.tickets + ' tickets'"><i :style="{ height: (h.cent * 100 / maxHora) + '%' }"></i><small>{{ h.hora }}</small></span>
+              </div>
+            </template>
+          </template>
+        </div>
+        <!-- Ventas de cada día del mes (del resumen mensual) -->
+        <div v-if="esAdmin && tienda && tienda.mesCent" class="card panel">
+          <h2 class="sec">Ventas por día · {{ mesTxt }}</h2>
+          <div class="mini-barras dias" role="img" :aria-label="'Ventas por día de ' + mesTxt + ': ' + dinero(tienda.mesCent) + ' en total'">
+            <span v-for="d in tienda.porDia" :key="d.dia" class="mb" :class="{ pico: d.dia === tienda.porDia.length }" :title="d.dia + ' de ' + mesTxt + ': ' + dinero(d.cent)"><i :style="{ height: (d.cent * 100 / maxDia) + '%' }"></i><small v-if="d.dia === 1 || d.dia % 5 === 0 || d.dia === tienda.porDia.length">{{ d.dia }}</small></span>
+          </div>
         </div>
         <!-- Accesos directos (solo lo que el rol puede abrir) -->
         <div class="card panel">

@@ -8,6 +8,11 @@ import com.blacklabs.cantera.admin.data.PartidoSemana
 import com.blacklabs.cantera.admin.data.Torneo
 import com.blacklabs.cantera.admin.data.TorneoStatus
 import com.blacklabs.cantera.admin.data.Rol
+import com.blacklabs.cantera.admin.data.ConfigLiguilla
+import com.blacklabs.cantera.admin.data.Cruce
+import com.blacklabs.cantera.admin.data.Ronda
+import java.time.Instant
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -171,5 +176,156 @@ class InicioTest {
         )
         assertEquals(Inicio.Tono.Alerta, avisos[0].tono)
         assertEquals(emptyList<Inicio.Aviso>(), Inicio.avisos(Rol.Cajero, suspendidos = Inicio.suspendidosHoy(dia, torneos)))
+    }
+    // ---------- Tienda (Inicio.tienda): mismos casos que scripts/inicio.test.mjs ----------
+
+    private fun par(cent: Long, tickets: Long = 0) = mapOf("cent" to cent, "tickets" to tickets)
+    private val diario: Map<String, Any?> = mapOf(
+        "ventasCent" to 100000L, "costoCent" to 60000L, "numTickets" to 20L,
+        "productos" to mapOf(
+            "a" to mapOf("nombre" to "Agua", "unidades" to 10L, "cent" to 15000L),
+            "r" to mapOf("nombre" to "Refresco", "unidades" to 10L, "cent" to 25000L),
+            "p" to mapOf("nombre" to "Papas", "unidades" to 4L, "cent" to 8000L),
+            "x" to mapOf("nombre" to "Chicle", "unidades" to 2L, "cent" to 1000L),
+            "z" to mapOf("nombre" to "Cero", "unidades" to 0L, "cent" to 0L),
+        ),
+        "metodos" to mapOf("efectivo" to par(70000, 15), "tarjeta" to par(30000, 5), "transferencia" to par(0, 0)),
+        "horas" to mapOf("17" to par(30000, 6), "19" to par(40000, 6), "15" to par(30000, 8)),
+        "cancelaciones" to mapOf("tickets" to 2L, "cent" to 4500L),
+        "cortesias" to mapOf("tickets" to 1L, "costoCent" to 1200L),
+    )
+    private val mensual: Map<String, Any?> = mapOf("ventasCent" to 500000L, "costoCent" to 300000L, "dias" to mapOf("01" to par(100000), "03" to par(150000), "05" to par(250000)))
+    private val anterior: Map<String, Any?> = mapOf("ventasCent" to 900000L, "dias" to mapOf("01" to par(200000), "04" to par(200000), "06" to par(500000)))
+
+    @Test
+    fun `tienda ganancia y margen de hoy y del mes`() {
+        val t = Inicio.tienda(diario, mensual, anterior, "2026-12-05")
+        assertEquals(100000L, t.hoyCent)
+        assertEquals(20L, t.hoyTickets)
+        assertEquals(40000L, t.hoyGananciaCent)
+        assertEquals(40, t.hoyMargenPct)
+        assertEquals(200000L, t.mesGananciaCent)
+        assertEquals(40, t.mesMargenPct)
+    }
+
+    @Test
+    fun `tienda contra el mes anterior al mismo dia`() {
+        val t = Inicio.tienda(diario, mensual, anterior, "2026-12-05")
+        assertEquals(500000L, t.mismoDiaCent)
+        assertEquals(400000L, t.anteriorMismoDiaCent)
+        assertEquals(25, t.variacionPct)
+        assertNull(Inicio.tienda(null, mensual, null, "2026-12-05").variacionPct)
+        val feb = mapOf<String, Any?>("dias" to mapOf("28" to par(1000)))
+        assertEquals(100, Inicio.tienda(null, mapOf("dias" to mapOf("31" to par(2000))), feb, "2027-03-31").variacionPct)
+    }
+
+    @Test
+    fun `tienda lo mas vendido de hoy por piezas empate por dinero`() {
+        val t = Inicio.tienda(diario, null, null, "2026-12-05")
+        assertEquals(listOf("Refresco", "Agua", "Papas"), t.masVendidos.map { it.nombre })
+        assertEquals(Inicio.MAX_MAS_VENDIDOS, t.masVendidos.size)
+    }
+
+    @Test
+    fun `tienda metodos hora pico y ventas por hora`() {
+        val t = Inicio.tienda(diario, null, null, "2026-12-05")
+        assertEquals(listOf("Efectivo" to 70, "Tarjeta" to 30), t.metodos.map { it.nombre to it.pct })
+        assertEquals(Inicio.Hora(15, 30000, 8), t.horaPico)
+        assertEquals(listOf(15 to 8L, 16 to 0L, 17 to 6L, 18 to 0L, 19 to 6L), t.porHora.map { it.hora to it.tickets })
+        assertEquals("09:00", Inicio.textoHora(9))
+        val e = Inicio.tienda(mapOf("horas" to mapOf("12" to par(10, 2), "13" to par(20, 2))), null, null, "2026-12-05")
+        assertEquals(13, e.horaPico?.hora)
+    }
+
+    @Test
+    fun `tienda ventas por dia del mes hasta hoy`() {
+        assertEquals(listOf(100000L, 0L, 150000L, 0L, 250000L), Inicio.tienda(null, mensual, null, "2026-12-05").porDia.map { it.cent })
+    }
+
+    @Test
+    fun `tienda sin resumenes todo en cero`() {
+        val t = Inicio.tienda(null, null, null, "2026-12-02")
+        assertEquals(0L, t.hoyCent)
+        assertNull(t.hoyMargenPct)
+        assertNull(t.horaPico)
+        assertTrue(t.masVendidos.isEmpty())
+        assertTrue(t.porHora.isEmpty())
+        assertEquals(listOf(0L, 0L), t.porDia.map { it.cent })
+        assertEquals(Inicio.Conteo(0, 0), t.cancelaciones)
+    }
+
+    @Test
+    fun `avisos de cancelaciones y cortesias de hoy solo para admin`() {
+        val tienda = Inicio.tienda(diario, null, null, "2026-12-05")
+        val textos = Inicio.avisos(Rol.Admin, tienda = tienda).map { it.texto }
+        assertTrue(textos.joinToString(" | "), textos.any { it.startsWith("2 ventas canceladas hoy por") })
+        assertTrue(textos.any { it.startsWith("1 cortesía hoy (costo") })
+        assertEquals(emptyList<Inicio.Aviso>(), Inicio.avisos(Rol.Arbitro, tienda = tienda))
+    }
+
+    // ---------- Liga (estadoTorneos, figurasSemana) ----------
+
+    private fun jug(nombre: String, goles: Int = 0, faltas: Int = 0, rojas: Int = 0) = GamePlayer(nombre, goles = goles, faltas = faltas, rojas = rojas)
+    private fun juego(ts: String, local: GameTeam, visitor: GameTeam) = Game(local, visitor, timestamp = ts)
+    private val eq4 = listOf("A", "B", "C", "D").map { Equipo(it) }
+    private fun torneo(id: String, nombre: String, status: TorneoStatus = TorneoStatus.Activo, games: List<Game> = emptyList(), config: ConfigLiguilla? = null) =
+        Torneo(id, nombre, status, eq4, emptyList(), games, config)
+
+    @Test
+    fun `estado de torneos fase regular con lider y avance de la vuelta`() {
+        val games = listOf(
+            juego("2026-12-14T20:00:00Z", GameTeam("A", listOf(jug("Ana", 2))), GameTeam("B", listOf(jug("Beto")))),
+            juego("2026-12-15T20:00:00Z", GameTeam("C", listOf(jug("Caro", 1))), GameTeam("D", emptyList())),
+            juego("2026-12-16T20:00:00Z", GameTeam("A", listOf(jug("Ana", 1))), GameTeam("C", emptyList())),
+            juego("2026-12-17T20:00:00Z", GameTeam("B", listOf(jug("Beto", 1))), GameTeam("D", emptyList())),
+            juego("2026-12-18T20:00:00Z", GameTeam("A", emptyList()), GameTeam("D", listOf(jug("Dani", 1)))),
+        )
+        val t = Inicio.estadoTorneos(listOf(torneo("t", "Liga", games = games))).single()
+        assertEquals(Inicio.Fase.Regular, t.fase)
+        assertEquals(6, t.vuelta)
+        assertEquals(5, t.jugados)
+        assertEquals(83, t.pct)
+        assertEquals("Vuelta por cerrar", t.aviso)
+        assertEquals("A", t.lider)
+        assertEquals(6, t.liderPts)
+        val vacio = Inicio.estadoTorneos(listOf(torneo("v", "Nuevo"))).single()
+        assertNull(vacio.lider)
+        assertNull(vacio.aviso)
+    }
+
+    @Test
+    fun `estado de torneos liguilla y campeon van primero`() {
+        val lig = torneo("l", "Copa", TorneoStatus.Liguilla, config = ConfigLiguilla(
+            "Semifinales", emptyList(), listOf("A", "B", "C", "D"),
+            mapOf("Semifinales" to Ronda(listOf(Cruce("A", "D"), Cruce("B", "C")))),
+        ))
+        val camp = torneo("c", "Clausura", TorneoStatus.Liguilla, config = ConfigLiguilla("Final", emptyList(), emptyList(), emptyMap(), campeon = "B"))
+        val l = Inicio.estadoTorneos(listOf(torneo("r", "Apertura"), camp, lig))
+        assertEquals(listOf(Inicio.Fase.Liguilla, Inicio.Fase.Campeon, Inicio.Fase.Regular), l.map { it.fase })
+        assertEquals("Semifinales", l[0].ronda)
+        assertEquals(2, l[0].pendientes)
+        assertEquals("B", l[1].campeon)
+    }
+
+    @Test
+    fun `figuras de la semana goleadores y expulsados desde el lunes`() {
+        val games = listOf(
+            juego("2026-12-10T20:00:00Z", GameTeam("A", listOf(jug("Viejo", 9))), GameTeam("B", emptyList())),
+            juego("2026-12-15T20:00:00Z", GameTeam("A", listOf(jug("Ana", 2), jug("Bruno", 1))), GameTeam("B", listOf(jug("Beto", 1, rojas = 1)))),
+            juego("2026-12-16T20:00:00Z", GameTeam("a ", listOf(jug("ana", 1))), GameTeam("C", listOf(jug("Caro", 3), jug("Ciro", faltas = 6)))),
+            juego("sin fecha", GameTeam("A", listOf(jug("Ana", 5))), GameTeam("C", emptyList())),
+        )
+        val f = Inicio.figurasSemana(listOf(torneo("t", "Liga", games = games)), Instant.parse("2026-12-14T06:00:00Z"))
+        assertEquals(2, f.partidos)
+        assertEquals(8, f.goles)
+        assertEquals(listOf("Ana" to 3, "Caro" to 3, "Beto" to 1), f.goleadores.map { it.nombre to it.goles })
+        assertEquals(Inicio.MAX_GOLEADORES, f.goleadores.size)
+        assertEquals(listOf("Beto" to "A", "Ciro" to "a "), f.expulsados.map { it.nombre to it.rival })
+    }
+
+    @Test
+    fun `lunes de la semana el domingo cuenta en la que termina`() {
+        assertEquals(LocalDate.of(2026, 12, 14), Inicio.lunesDe(LocalDate.of(2026, 12, 20)))
+        assertEquals(LocalDate.of(2026, 12, 21), Inicio.lunesDe(LocalDate.of(2026, 12, 21)))
     }
 }

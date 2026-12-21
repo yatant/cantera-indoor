@@ -332,7 +332,7 @@ a.card.kpi:hover::after, a.card.kpi:focus-visible::after { opacity: 1; transform
 .inicio-vivo .partido-accion { justify-self: start; }
 
 /* Indicadores: icono en la etiqueta y cifra "de" más chica */
-.inicio-kpis { margin-bottom: 16px; }
+.inicio-kpis { margin-bottom: 16px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 .inicio-kpis .label i { color: var(--k, var(--acento)); margin-right: 4px; }
 .inicio-kpis .kpi .valor .de { font-size: 18px; color: var(--text-3); font-weight: 700; }
 .inicio-kpis .kpi .vs { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -395,6 +395,29 @@ a.card.kpi:hover::after, a.card.kpi:focus-visible::after { opacity: 1; transform
 @media (hover: hover) { .inicio-accesos a:hover { transform: translateY(-2px); border-color: var(--ac); } }
 @media (max-width: 900px) { .inicio-accesos { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); } }
 @media (prefers-reduced-motion: reduce) { .barra-avance > span, .inicio-accesos a { transition: none; } }
+
+/* Torneos, figuras y tienda de hoy en el Inicio (espejo de InicioScreen.kt) */
+.inicio-torneo-aviso { grid-column: 2 / -1; color: var(--gold); font-weight: 700; font-size: 12px; }
+.inicio-nota { margin: -4px 0 12px; font-size: 13px; }
+.inicio-subtitulo { font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: .03em; color: var(--text-2); margin: 14px 0 8px; }
+.inicio-subtitulo:first-child, .panel-tope + .inicio-subtitulo { margin-top: 0; }
+.inicio-subtitulo .roja { color: var(--live); }
+.inicio-ranking { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.inicio-ranking li { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.inicio-ranking li > .truncate { flex: 1; min-width: 0; }
+.inicio-ranking .pos { width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center; flex: none; background: var(--surface-2); font-weight: 800; font-size: 12px; }
+.inicio-ranking li:first-child .pos { background: var(--gold); color: #000; }
+.inicio .cifra { font-family: var(--display); font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 14px; }
+.inicio-lista-simple { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14px; }
+.inicio-metodos { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.inicio-metodos li { display: grid; grid-template-columns: minmax(0, 1fr) auto; font-size: 14px; font-weight: 600; }
+.inicio-metodos .barra-avance { grid-column: 1 / -1; margin-top: 4px; }
+.mini-barras { display: flex; align-items: flex-end; gap: 3px; height: 84px; padding-bottom: 16px; }
+.mini-barras .mb { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; position: relative; }
+.mini-barras .mb i { display: block; width: 100%; max-width: 22px; min-height: 2px; border-radius: 3px 3px 0 0; background: color-mix(in srgb, var(--acento) 45%, var(--surface-2)); }
+.mini-barras .mb.pico i { background: var(--acento); }
+.mini-barras .mb small { position: absolute; bottom: -16px; font-size: 10px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.mini-barras.dias { gap: 2px; }
 
 /* Jornada · editor: aviso de torneo fuera de horario con la opción de agregar el horario (espejo de JornadaSlotEditor.kt) */
 .aviso-horario { flex-direction: column; align-items: flex-start; gap: 8px; margin-bottom: 0; }

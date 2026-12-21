@@ -28,6 +28,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.CardGiftcard
+import androidx.compose.material.icons.filled.Receipt
+import androidx.compose.material.icons.filled.Savings
+import androidx.compose.material.icons.filled.Storefront
+import androidx.compose.material.icons.automirrored.filled.TrendingDown
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DateRange
@@ -125,8 +133,8 @@ private const val MAX_PROXIMOS = 4
 
 /**
  * Datos del Inicio que no comparte con otras pantallas, según el rol (lo mismo que lee admin/inicio.js):
- * admin y árbitro, el marcador en vivo de las canchas (Realtime Database); admin, ventas de hoy y del mes
- * (2 lecturas, una vez), turnos abiertos y compras pendientes; cajero, su turno abierto. La jornada y los
+ * admin y árbitro, el marcador en vivo de las canchas (Realtime Database); admin, los resúmenes de la tienda
+ * de hoy, del mes y del mes anterior (3 lecturas, una vez), turnos abiertos y compras pendientes; cajero, su turno abierto. La jornada y los
  * torneos llegan de AdminApp (las mismas escuchas que Partidos y Torneos: sin lecturas extra).
  */
 class InicioViewModel(
@@ -135,7 +143,8 @@ class InicioViewModel(
     compras: ComprasRepository = ComprasRepository.instance,
     enVivo: EnVivoRepository = EnVivoRepository.instance,
 ) : ViewModel() {
-    data class Ventas(val hoyCent: Long, val hoyTickets: Long, val mesCent: Long)
+    /** Resúmenes de la tienda tal como llegan (null si el documento no existe). */
+    data class Resumenes(val diario: Map<String, Any?>?, val mensual: Map<String, Any?>?, val anterior: Map<String, Any?>?)
 
     private val veLiga = usuario.rol != Rol.Cajero
     private val esAdmin = usuario.esAdmin
@@ -161,8 +170,8 @@ class InicioViewModel(
         null,
     )
 
-    private val _ventas = kotlinx.coroutines.flow.MutableStateFlow<Ventas?>(null)
-    val ventas: StateFlow<Ventas?> = _ventas
+    private val _resumenes = kotlinx.coroutines.flow.MutableStateFlow<Resumenes?>(null)
+    val resumenes: StateFlow<Resumenes?> = _resumenes
     var errorVentas by mutableStateOf<String?>(null)
         private set
 
@@ -175,11 +184,13 @@ class InicioViewModel(
             errorVentas = null
             runCatching {
                 val hoy = LocalDate.now()
-                val d = pos.leerResumenes(mensual = false, hoy.toString(), hoy.toString()).firstOrNull()?.datos.orEmpty()
+                val d = pos.leerResumenes(mensual = false, hoy.toString(), hoy.toString()).firstOrNull()?.datos
                 val mes = hoy.toString().take(7)
-                val m = pos.leerResumenes(mensual = true, mes, mes).firstOrNull()?.datos.orEmpty()
-                Ventas((d["ventasCent"] as? Number)?.toLong() ?: 0, (d["numTickets"] as? Number)?.toLong() ?: 0, (m["ventasCent"] as? Number)?.toLong() ?: 0)
-            }.onSuccess { _ventas.value = it }.onFailure { errorVentas = "No se pudo leer" }
+                val antes = java.time.YearMonth.parse(mes).minusMonths(1).toString()
+                // El mes anterior va en la misma consulta que el actual (2 documentos)
+                val m = pos.leerResumenes(mensual = true, antes, mes)
+                Resumenes(d, m.firstOrNull { it.id == mes }?.datos, m.firstOrNull { it.id == antes }?.datos)
+            }.onSuccess { _resumenes.value = it }.onFailure { errorVentas = "No se pudo leer" }
         }
     }
 }
@@ -210,7 +221,7 @@ fun InicioScreen(
     val dia = Horarios.diaDeHoy()
 
     val transmisiones by vm.transmisiones.collectAsStateWithLifecycle()
-    val ventas by vm.ventas.collectAsStateWithLifecycle()
+    val resumenes by vm.resumenes.collectAsStateWithLifecycle()
     val turnos by vm.turnosAbiertos.collectAsStateWithLifecycle()
     val cuentas by vm.cuentas.collectAsStateWithLifecycle()
     val miTurno by vm.miTurno.collectAsStateWithLifecycle()
@@ -219,6 +230,9 @@ fun InicioScreen(
     val lista = partidos?.values.orEmpty()
     val hoy = Inicio.resumenDelDia(lista, dia, if (esDomingo) null else ahora.hour * 60 + ahora.minute, enVivoKey)
     val semana = Inicio.actividadTorneos(lista)
+    // Tienda con los resúmenes ya leídos (sin lecturas extra al moverse la hora)
+    val hoyIso = ahora.toLocalDate().toString()
+    val tienda = remember(resumenes, hoyIso) { resumenes?.let { Inicio.tienda(it.diario, it.mensual, it.anterior, hoyIso) } }
     val diaAviso = hoy.takeIf { veLiga && partidos != null && !esDomingo }
     val avisos = Inicio.avisos(
         rol = usuario.rol,
@@ -229,8 +243,16 @@ fun InicioScreen(
         tieneTurno = miTurno?.isPresent,
         // Suspendidos por roja que juegan hoy, con los torneos activos que ya llegan (0 lecturas)
         suspendidos = Inicio.suspendidosHoy(diaAviso, torneos),
+        tienda = tienda,
     )
     val accesos = Inicio.accesosPara(puede)
+    // Liga con los torneos activos que ya llegan (0 lecturas)
+    val estados = remember(torneos) { Inicio.estadoTorneos(torneos) }
+    val lunes = Inicio.lunesDe(ahora.toLocalDate())
+    val figuras = remember(torneos, lunes) { Inicio.figurasSemana(torneos, lunes.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant()) }
+    val es = Locale.forLanguageTag("es-MX")
+    val mesTxt = ahora.format(DateTimeFormatter.ofPattern("MMMM", es))
+    val mesAnteriorTxt = ahora.minusMonths(1).format(DateTimeFormatter.ofPattern("MMMM", es))
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val ancho = maxWidth >= 840.dp
@@ -247,7 +269,7 @@ fun InicioScreen(
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
-                        maxItemsInEachRow = if (ancho) 5 else 2,
+                        maxItemsInEachRow = if (ancho) 6 else 2,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         val k = Modifier.weight(1f)
@@ -274,14 +296,22 @@ fun InicioScreen(
                         }
                         if (esAdmin) {
                             Indicador(
-                                Icons.Default.PointOfSale, "Ventas de hoy", ventas?.let { dinero(it.hoyCent) } ?: "—",
-                                ventas?.let { "${it.hoyTickets} tickets" } ?: vm.errorVentas ?: "Cargando…", siguiente(), k,
+                                Icons.Default.PointOfSale, "Ventas de hoy", tienda?.let { dinero(it.hoyCent) } ?: "—",
+                                tienda?.let { "${it.hoyTickets} tickets · ganancia ${dinero(it.hoyGananciaCent)}" } ?: vm.errorVentas ?: "Cargando…", siguiente(), k,
                                 onClick = { onAbrir(Inicio.Destino("tienda", "ventas")) },
                             )
+                            val v = tienda?.variacionPct
                             Indicador(
-                                Icons.Default.ShowChart, "Ventas del mes", ventas?.let { dinero(it.mesCent) } ?: "—",
-                                "Tienda · " + ahora.format(DateTimeFormatter.ofPattern("MMMM", Locale.forLanguageTag("es-MX"))), siguiente(), k,
+                                Icons.Default.ShowChart, "Ventas del mes", tienda?.let { dinero(it.mesCent) } ?: "—",
+                                if (v != null) "${if (v >= 0) "+" else ""}$v% vs. $mesAnteriorTxt al mismo día" else "Tienda · $mesTxt", siguiente(), k,
+                                colorDetalle = v?.let { if (it >= 0) Emerald500 else MaterialTheme.colorScheme.error },
+                                iconoDetalle = v?.let { if (it >= 0) Icons.AutoMirrored.Filled.TrendingUp else Icons.AutoMirrored.Filled.TrendingDown },
                                 onClick = { onAbrir(Inicio.Destino("tienda", "tablero")) },
+                            )
+                            Indicador(
+                                Icons.Default.Savings, "Ganancia del mes", tienda?.let { dinero(it.mesGananciaCent) } ?: "—",
+                                tienda?.mesMargenPct?.let { "Margen $it% · sin gastos" } ?: "Ventas menos costo", siguiente(), k,
+                                onClick = { onAbrir(Inicio.Destino("tienda", "resultados")) },
                             )
                         }
                         if (usuario.rol == Rol.Cajero) {
@@ -333,6 +363,15 @@ fun InicioScreen(
                                     semana.forEach { t -> FilaTorneo(t, torneos.firstOrNull { it.id == t.id }?.status) }
                                 }
                             }
+                            if (estados.isNotEmpty()) {
+                                Bloque(
+                                    "Cómo van los torneos",
+                                    accion = { TextButton(onClick = { onAbrir(Inicio.Destino("torneos")) }) { Text("Torneos"); Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.padding(start = 4.dp).size(16.dp)) } },
+                                ) { estados.forEach { FilaEstadoTorneo(it) } }
+                            }
+                            if (figuras.partidos > 0) {
+                                Bloque("Figuras de la semana") { FigurasSemana(figuras, variosTorneos = estados.size > 1) }
+                            }
                         }
                     }
                     val lateral: @Composable ColumnScope.() -> Unit = {
@@ -343,6 +382,21 @@ fun InicioScreen(
                                     Text("Todo en orden por ahora.", Modifier.padding(start = 10.dp), style = MaterialTheme.typography.bodyMedium)
                                 }
                             } else avisos.forEach { a -> FilaAviso(a, onClick = { onAbrir(a.destino) }) }
+                        }
+                        if (esAdmin && tienda != null) {
+                            Bloque(
+                                "Tienda hoy",
+                                accion = { TextButton(onClick = { onAbrir(Inicio.Destino("tienda", "estadisticas")) }) { Text("Más"); Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.padding(start = 4.dp).size(16.dp)) } },
+                            ) { TiendaHoy(tienda) }
+                            if (tienda.mesCent > 0) {
+                                Bloque("Ventas por día · $mesTxt") {
+                                    MiniBarras(
+                                        tienda.porDia.map { it.cent }, resaltar = tienda.porDia.lastIndex,
+                                        etiqueta = { i -> (i + 1).let { d -> if (d == 1 || d % 5 == 0 || d == tienda.porDia.size) "$d" else null } },
+                                        descripcion = "Ventas por día de $mesTxt: ${dinero(tienda.mesCent)} en total",
+                                    )
+                                }
+                            }
                         }
                         Bloque("Accesos directos") { Accesos(accesos, columnas = if (ancho && !veLiga) 4 else 2, onAbrir = onAbrir) }
                     }
@@ -442,6 +496,8 @@ private fun Indicador(
     modifier: Modifier = Modifier,
     avance: Int? = null,
     colorValor: Color? = null,
+    colorDetalle: Color? = null,
+    iconoDetalle: ImageVector? = null,
     onClick: (() -> Unit)? = null,
 ) {
     val contenido: @Composable () -> Unit = {
@@ -457,7 +513,10 @@ private fun Indicador(
                     style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
                     color = colorValor ?: MaterialTheme.colorScheme.onSurface, maxLines = 1,
                 )
-                Text(detalle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (iconoDetalle != null) Icon(iconoDetalle, null, Modifier.padding(end = 4.dp).size(14.dp), tint = colorDetalle ?: MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(detalle, style = MaterialTheme.typography.bodySmall, color = colorDetalle ?: MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
                 if (avance != null) {
                     LinearProgressIndicator(
                         progress = { avance / 100f }, color = color, trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -541,6 +600,8 @@ private fun iconoDe(d: Inicio.Destino): ImageVector = when (d.seccion to d.pesta
     "tienda" to "tablero" -> Icons.Default.Speed
     "tienda" to "compras" -> Icons.Default.LocalShipping
     "tienda" to "cortes" -> Icons.Default.PointOfSale
+    "tienda" to "ventas" -> Icons.Default.Receipt
+    "tienda" to "estadisticas" -> Icons.Default.CardGiftcard
     "cobros" to "equipos" -> Icons.Default.Groups
     "cobros" to "rentas" -> Icons.Default.EventAvailable
     "cobros" to "historial" -> Icons.Default.History
@@ -600,5 +661,153 @@ private fun Accesos(accesos: List<Inicio.Acceso>, columnas: Int, onAbrir: (Inici
         }
         // Relleno para que la última fila no estire su único acceso
         repeat((columnas - accesos.size % columnas) % columnas) { Spacer(Modifier.weight(1f)) }
+    }
+}
+
+/** Torneo activo: líder y avance de la primera vuelta, o su ronda de liguilla (espejo de «Cómo van los torneos» en la web). */
+@Composable
+private fun FilaEstadoTorneo(t: Inicio.EstadoTorneo) {
+    val color = torneoColor(t.id)
+    val colores = MaterialTheme.colorScheme
+    val detalle = when (t.fase) {
+        Inicio.Fase.Campeon -> "Campeón: ${t.campeon}"
+        Inicio.Fase.Liguilla -> "Liguilla, ${t.ronda}" + if (t.pendientes > 0) " · ${t.pendientes} ${if (t.pendientes == 1) "cruce" else "cruces"} por jugar" else " · lista para avanzar"
+        Inicio.Fase.Regular -> t.lider?.let { "Líder: $it (${t.liderPts} pts)" } ?: "Sin partidos jugados"
+    }
+    Column(Modifier.semantics(mergeDescendants = true) {
+        contentDescription = "${t.nombre}: $detalle" + if (t.fase == Inicio.Fase.Regular) ", ${t.jugados} de ${t.vuelta} partidos de la primera vuelta" else ""
+    }) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(10.dp).clip(CircleShape).background(color))
+            Column(Modifier.padding(start = 10.dp).weight(1f)) {
+                Text(t.nombre, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(detalle, style = MaterialTheme.typography.bodySmall, color = colores.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (t.fase == Inicio.Fase.Regular) Text("${t.jugados}/${t.vuelta}", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold))
+            else Pill(if (t.fase == Inicio.Fase.Campeon) "Terminado" else "Liguilla", background = colores.surfaceContainerHighest, content = colores.onSurface)
+        }
+        if (t.fase == Inicio.Fase.Regular) {
+            LinearProgressIndicator(
+                progress = { t.pct / 100f }, color = color, trackColor = colores.surfaceContainerHighest,
+                modifier = Modifier.padding(start = 20.dp, top = 6.dp).fillMaxWidth().height(6.dp).clip(CircleShape),
+            )
+            t.aviso?.let { Text(it, Modifier.padding(start = 20.dp, top = 4.dp), style = MaterialTheme.typography.labelMedium, color = Color(0xFFD97706)) }
+        }
+    }
+}
+
+/** Número de lugar en un ranking; el primero en dorado (.inicio-ranking .pos en la web). */
+@Composable
+private fun Lugar(n: Int) {
+    val primero = n == 1
+    Box(
+        Modifier.size(24.dp).clip(RoundedCornerShape(8.dp)).background(if (primero) Color(0xFFF5B400) else MaterialTheme.colorScheme.surfaceContainerHighest),
+        contentAlignment = Alignment.Center,
+    ) { Text("$n", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold), color = if (primero) Color.Black else MaterialTheme.colorScheme.onSurface) }
+}
+
+@Composable
+private fun Subtitulo(texto: String, extra: String? = null) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+        Text(texto.uppercase(), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (extra != null) Text(" $extra", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Goleadores y expulsados desde el lunes (espejo de «Figuras de la semana» en la web). */
+@Composable
+private fun FigurasSemana(f: Inicio.Figuras, variosTorneos: Boolean) {
+    val colores = MaterialTheme.colorScheme
+    Text(
+        "${f.partidos} ${if (f.partidos == 1) "partido" else "partidos"} · ${f.goles} ${if (f.goles == 1) "gol" else "goles"} desde el lunes",
+        style = MaterialTheme.typography.bodySmall, color = colores.onSurfaceVariant,
+    )
+    f.goleadores.forEachIndexed { i, g ->
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics(mergeDescendants = true) {}) {
+            Lugar(i + 1)
+            Escudo(g.equipo, ancho = 22.dp, modifier = Modifier.padding(start = 10.dp))
+            Column(Modifier.padding(start = 8.dp).weight(1f)) {
+                Text(g.nombre, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(g.equipo + if (variosTorneos) " · ${g.torneo}" else "", style = MaterialTheme.typography.bodySmall, color = colores.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Icon(Icons.Default.SportsSoccer, null, Modifier.size(14.dp), tint = colores.onSurfaceVariant)
+            Text(" ${g.goles}", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold), modifier = Modifier.semantics { contentDescription = "${g.goles} goles" })
+        }
+    }
+    if (f.expulsados.isNotEmpty()) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+            Icon(Icons.Default.Block, null, Modifier.size(14.dp), tint = colores.error)
+            Text(" EXPULSADOS (${f.expulsados.size})", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold), color = colores.onSurfaceVariant)
+        }
+        f.expulsados.forEach { e ->
+            Text("• ${e.nombre} (${e.equipo}) contra ${e.rival}", style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+/** Lo más vendido, cómo pagaron y la hora pico de hoy (espejo de «Tienda hoy» en la web). */
+@Composable
+private fun TiendaHoy(t: Inicio.Tienda) {
+    val colores = MaterialTheme.colorScheme
+    if (t.hoyTickets == 0L) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.Storefront, null, tint = Emerald500)
+            Text("Sin ventas hoy todavía.", Modifier.padding(start = 10.dp), style = MaterialTheme.typography.bodyMedium)
+        }
+        return
+    }
+    Subtitulo("Lo más vendido")
+    t.masVendidos.forEachIndexed { i, p ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Lugar(i + 1)
+            Text(p.nombre, Modifier.padding(start = 10.dp).weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("${p.unidades} pzs · ${dinero(p.cent)}", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold))
+        }
+    }
+    Subtitulo("Cómo pagaron")
+    t.metodos.forEach { m ->
+        Column(Modifier.semantics(mergeDescendants = true) { contentDescription = "${m.nombre}: ${dinero(m.cent)}, ${m.pct}% de lo vendido" }) {
+            Row {
+                Text(m.nombre, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                Text("${dinero(m.cent)} · ${m.pct}%", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold))
+            }
+            LinearProgressIndicator(
+                progress = { m.pct / 100f }, color = LocalAcento.current, trackColor = colores.surfaceContainerHighest,
+                modifier = Modifier.padding(top = 4.dp).fillMaxWidth().height(6.dp).clip(CircleShape),
+            )
+        }
+    }
+    t.horaPico?.let { pico ->
+        Subtitulo("Hora pico: ${Inicio.textoHora(pico.hora)}", "(${pico.tickets} tickets)")
+        MiniBarras(
+            t.porHora.map { it.cent }, resaltar = t.porHora.indexOfFirst { it.hora == pico.hora },
+            etiqueta = { i -> "${t.porHora[i].hora}" },
+            descripcion = "Ventas por hora; la hora pico es ${Inicio.textoHora(pico.hora)}",
+        )
+    }
+}
+
+/** Barritas verticales sin ejes (.mini-barras en la web). [resaltar]: índice en el color de la sección. */
+@Composable
+private fun MiniBarras(valores: List<Long>, resaltar: Int, etiqueta: (Int) -> String?, descripcion: String) {
+    val max = maxOf(1L, valores.maxOrNull() ?: 0L)
+    val acento = LocalAcento.current
+    val suave = acento.copy(alpha = 0.4f)
+    Row(
+        Modifier.fillMaxWidth().height(84.dp).semantics { contentDescription = descripcion },
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        valores.forEachIndexed { i, v ->
+            Column(Modifier.weight(1f).fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
+                Box(
+                    Modifier.widthIn(max = 22.dp).fillMaxWidth()
+                        .height(maxOf(2f, 64f * v / max).dp)
+                        .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
+                        .background(if (i == resaltar) acento else suave),
+                )
+                Text(etiqueta(i).orEmpty(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            }
+        }
     }
 }

@@ -3,7 +3,9 @@
 // - admin y árbitro: la jornada de la semana de la cancha elegida (1 lectura, la misma que Partidos), los torneos
 //   activos (la misma escucha de Jornada; con la copia local solo cobra lo que cambió) y el marcador en vivo de
 //   las canchas (Realtime Database, se cierra con la pestaña oculta);
-// - admin: resúmenes de la tienda de hoy y del mes (2 lecturas, una vez), turnos abiertos y compras pendientes;
+// - admin: resúmenes de la tienda de hoy, del mes y del mes anterior (3 lecturas, una vez), turnos abiertos y
+//   compras pendientes. De los resúmenes salen ganancia, lo más vendido, métodos, hora pico, cancelaciones,
+//   cortesías, ventas por día y la comparación con el mes pasado; de los torneos, su estado y las figuras de la semana;
 // - cajero: su turno abierto (la misma consulta que Caja).
 // Los cálculos van en inicio-calc.js (con pruebas en scripts/inicio.test.mjs).
 import { crearPagina, guardado, guardar, seccionesPara } from './comun/marco.js';
@@ -16,7 +18,11 @@ import { coloresDeTorneos } from '../public-index/utils.js';
 import { leerResumenes, escucharTurnosAbiertos, escucharComprasPendientes, escucharMiTurno } from './tienda/datos.js';
 import { cuentasPorPagar } from './tienda/compras-calc.js';
 import { dinero, isoDia, isoMes } from './tienda/resumen.js';
-import { resumenDelDia, actividadTorneos, avisosInicio, accesosPara, porcentaje, minutosDe, suspendidosHoy } from './inicio-calc.js';
+import { mesAnterior } from './tienda/pedido-calc.js';
+import {
+    resumenDelDia, actividadTorneos, avisosInicio, accesosPara, porcentaje, minutosDe, suspendidosHoy,
+    tiendaInicio, textoHora, estadoTorneos, figurasSemana, lunesDe,
+} from './inicio-calc.js';
 import { ref, onValue } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-database.js';
 
 const { reactive, computed, watch } = Vue;
@@ -32,7 +38,7 @@ crearPagina({
             partidos: {}, cargandoJornada: true,
             torneos: [],
             vivos: {},              // cancha → datos de en_vivo
-            ventas: null, errorVentas: '',
+            resumenes: null, errorVentas: '',   // { diario, mensual, anterior } de la tienda
             turnosAbiertos: [], compras: null,
             miTurno: undefined,     // undefined: no se sabe aún; null: sin turno
             ahora: new Date(),
@@ -69,10 +75,11 @@ crearPagina({
 
         async function leerVentas() {
             s.errorVentas = '';
-            const hoy = new Date();
+            const hoy = new Date(), mes = isoMes(hoy), antes = mesAnterior(mes);
             try {
-                const [d, m] = await Promise.all([leerResumenes('diario', isoDia(hoy), isoDia(hoy)), leerResumenes('mensual', isoMes(hoy), isoMes(hoy))]);
-                s.ventas = { hoyCent: d[0]?.ventasCent || 0, hoyTickets: d[0]?.numTickets || 0, mesCent: m[0]?.ventasCent || 0 };
+                // El mes anterior va en la misma consulta que el actual (2 documentos)
+                const [d, m] = await Promise.all([leerResumenes('diario', isoDia(hoy), isoDia(hoy)), leerResumenes('mensual', antes, mes)]);
+                s.resumenes = { diario: d[0] || null, mensual: m.find(x => x.id === mes) || null, anterior: m.find(x => x.id === antes) || null };
             } catch (e) { s.errorVentas = 'No se pudo leer: ' + msj(e); }
         }
 
@@ -118,12 +125,22 @@ crearPagina({
             local: v.local?.nombre || 'Local', visitor: v.visitor?.nombre || 'Visitante', golesLocal: v.local?.goles ?? 0, golesVisitor: v.visitor?.goles ?? 0,
         })));
 
+        // Tienda con los resúmenes ya leídos (sin lecturas extra al moverse la hora)
+        const tienda = computed(() => (s.resumenes ? tiendaInicio({ ...s.resumenes, hoy: isoDia(s.ahora) }) : null));
+        const maxHora = computed(() => Math.max(1, ...(tienda.value?.porHora || []).map(h => h.cent)));
+        const maxDia = computed(() => Math.max(1, ...(tienda.value?.porDia || []).map(d => d.cent)));
+        const mesAnteriorTxt = computed(() => { const d = new Date(s.ahora); d.setDate(1); d.setMonth(d.getMonth() - 1); return d.toLocaleDateString('es-MX', { month: 'long' }); });
+        // Liga con los torneos activos que ya llegan
+        const estados = computed(() => estadoTorneos(s.torneos));
+        const figuras = computed(() => figurasSemana(s.torneos, lunesDe(s.ahora).getTime()));
+
         const cuentas = computed(() => (s.compras ? cuentasPorPagar(s.compras, isoDia(s.ahora)) : null));
         const diaAviso = computed(() => (veLiga.value && !s.cargandoJornada && !esDomingo.value ? hoy.value : null));
         const avisos = computed(() => avisosInicio({
             rol: rol.value, dia: diaAviso.value,
             turnosAbiertos: s.turnosAbiertos, cuentas: cuentas.value, miTurno: s.miTurno,
             suspendidos: suspendidosHoy(diaAviso.value, s.torneos),
+            tienda: tienda.value,
         }));
         const accesos = computed(() => accesosPara(seccionesPara(rol.value)));
 
@@ -131,7 +148,7 @@ crearPagina({
         const fechaTxt = computed(() => { const t = s.ahora.toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' }); return t[0].toUpperCase() + t.slice(1); });
         const mesTxt = computed(() => s.ahora.toLocaleDateString('es-MX', { month: 'long' }));
         const diaTxt = computed(() => (esDomingo.value ? 'el lunes' : 'hoy'));
-        const cargandoAlgo = computed(() => (veLiga.value && s.cargandoJornada) || (esAdmin.value && !s.ventas && !s.errorVentas));
+        const cargandoAlgo = computed(() => (veLiga.value && s.cargandoJornada) || (esAdmin.value && !s.resumenes && !s.errorVentas));
         const nombreCancha = (id) => canchaDe(id).corto;
         const urlMarcador = (cancha, key) => `/admin/partidos/marcador?c=${encodeURIComponent(cancha)}&k=${encodeURIComponent(key)}`;
         // "2026-12-14T17:30:05" → "17:30"
@@ -141,6 +158,7 @@ crearPagina({
             s, CANCHAS, MAX_PROXIMOS, rol, esAdmin, esCajero, veLiga, puedeMarcador, nombre, esDomingo, hoy, torneosSemana, semana,
             colorTorneo, estadoTorneo, enVivo, avisos, accesos, saludoTxt, fechaTxt, mesTxt, diaTxt, cargandoAlgo,
             nombreCancha, urlMarcador, horaDe, dinero, colorSeccion, minutosDe,
+            tienda, maxHora, maxDia, mesAnteriorTxt, textoHora, estados, figuras,
         };
     },
 });
