@@ -13,8 +13,10 @@ const deMayorAMenor = (mapa) => Object.entries(mapa).sort((a, b) => b[1] - a[1])
 /**
  * [ventasCent], [costoCent] y [ventasPorMetodo] ({ efectivo: cent, … }): del resumen mensual del POS (ya sin canceladas).
  * [cobros]: los del mes (`cobros` con `mes`). [pagosEscuela]: lista de pagos de `escuela_pagos/{mes}`. [gastos]: los del mes.
+ * [cortesiasCostoCent]: lo regalado a costo (`pos_resumen_mensual.cortesias.costoCent`); se resta como costo, igual
+ * que la «ganancia real» de Estadísticas.
  */
-export function estadoResultados({ ventasCent = 0, costoCent = 0, cobros = [], pagosEscuela = [], gastos = [], ventasPorMetodo = {} }) {
+export function estadoResultados({ ventasCent = 0, costoCent = 0, cortesiasCostoCent = 0, cobros = [], pagosEscuela = [], gastos = [], ventasPorMetodo = {} }) {
     const ok = cobros.filter(c => c.estado === 'ok');
     const suma = (...conceptos) => ok.filter(c => conceptos.includes(c.concepto)).reduce((t, c) => t + c.montoCent, 0);
     const ingresos = [
@@ -40,16 +42,19 @@ export function estadoResultados({ ventasCent = 0, costoCent = 0, cobros = [], p
     }
     const ingresosCent = ingresos.reduce((t, i) => t + i.cent, 0);
     const gastosCent = gastosOk.reduce((t, g) => t + g.montoCent, 0);
-    const utilidadCent = ingresosCent - costoCent - gastosCent;
+    const cortesias = Math.max(0, cortesiasCostoCent || 0);
+    const utilidadCent = ingresosCent - costoCent - cortesias - gastosCent;
     return {
         ingresos,
         costoVentasCent: costoCent,
+        /** Costo de lo regalado en cortesías (no es venta, pero sí salió del inventario). */
+        cortesiasCostoCent: cortesias,
         gastos: deMayorAMenor(porCat).map(([id, cent]) => ({ id, etiqueta: CATEGORIAS_GASTO[id] || id, cent })),
         entradasPorMetodo: deMayorAMenor(entradas).map(([etiqueta, cent]) => ({ etiqueta, cent })),
         salidasPorMetodo: deMayorAMenor(salidas).map(([etiqueta, cent]) => ({ etiqueta, cent })),
         ingresosCent,
         gastosCent,
-        utilidadBrutaCent: ingresosCent - costoCent,
+        utilidadBrutaCent: ingresosCent - costoCent - cortesias,
         utilidadCent,
         /** Margen sobre los ingresos, en porcentaje; null si no hubo ingresos. */
         margenPct: ingresosCent > 0 ? utilidadCent * 100 / ingresosCent : null,
@@ -83,8 +88,9 @@ const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
  * Igual que EstadoResultados.libroCsv en la app: pesos con punto decimal, separador coma, UTF-8 con BOM.
  * [pagosEscuela]: { alumnoId: pago }. [alumnos]: { alumnoId: nombre } (si se conoce).
  * [dias]: lo que regresa ventasPorDia. [compras]: las del mes (`pos_compras` con `mes`).
+ * [cortesiasCostoCent]: costo de las cortesías del mes (renglón «Cortesías», tipo Costo).
  */
-export function libroCsv({ mes, ventasPorMetodo = {}, dias = [], costoCent = 0, cobros = [], pagosEscuela = {}, gastos = [], compras = [], alumnos = {} }) {
+export function libroCsv({ mes, ventasPorMetodo = {}, dias = [], costoCent = 0, cortesiasCostoCent = 0, cobros = [], pagosEscuela = {}, gastos = [], compras = [], alumnos = {} }) {
     const filas = [];
     const fila = (fecha, tipo, concepto, detalle, metodo, ingreso, egreso, folio, rfc = '', folioFiscal = '') =>
         filas.push({ fecha, tipo, concepto, detalle, metodo, ingreso, egreso, folio, rfc, folioFiscal });
@@ -96,6 +102,7 @@ export function libroCsv({ mes, ventasPorMetodo = {}, dias = [], costoCent = 0, 
         });
     }
     if (costoCent) fila(mes, 'Costo', 'Costo de lo vendido', 'Tienda', '', 0, costoCent, '');
+    if (cortesiasCostoCent > 0) fila(mes, 'Costo', 'Cortesías', 'Tienda · regalado a costo', '', 0, cortesiasCostoCent, '');
     cobros.filter(c => c.estado === 'ok').forEach(c => {
         const detalle = c.tipo === 'renta' ? `${c.cliente || ''} · renta ${c.rentaFecha || ''}`.trim()
             : c.tipo === 'padel' ? `${c.cliente || ''} · pádel ${c.rentaFecha || ''} ${horaYCanchaPadel(c.padelId)}`.trim()

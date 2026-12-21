@@ -62,6 +62,7 @@ import com.blacklabs.cantera.admin.ui.components.BotonFlotante
 import com.blacklabs.cantera.admin.ui.components.EmptyState
 import com.blacklabs.cantera.admin.ui.components.ImagenProducto
 import com.blacklabs.cantera.admin.ui.components.LoadingBox
+import com.blacklabs.cantera.admin.ui.components.rememberErrorCampo
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -201,14 +202,20 @@ private fun PatrocinadorDialog(inicial: Patrocinador, guardando: Boolean, onGuar
     var enlace by remember { mutableStateOf(inicial.enlace) }
     var activo by remember { mutableStateOf(inicial.activo) }
     var error by remember { mutableStateOf<String?>(null) }
+    // El error va junto a su campo (nombre, logo o enlace), como en el panel
+    val err = rememberErrorCampo(error, "nombre", "imagenUrl", "enlace")
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (inicial.id.isEmpty()) "Nuevo patrocinador" else "Editar patrocinador") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(nombre, { nombre = it.take(Patrocinadores.MAX_NOMBRE) }, label = { Text("Nombre") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(
-                    imagen, { imagen = it.take(Patrocinadores.MAX_URL) }, label = { Text("Dirección del logo (https://…)") }, singleLine = true,
+                    nombre, { nombre = it.take(Patrocinadores.MAX_NOMBRE); err.alEscribir("nombre") }, label = { Text("Nombre") }, singleLine = true,
+                    isError = err.es("nombre"), supportingText = err.texto("nombre"), modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    imagen, { imagen = it.take(Patrocinadores.MAX_URL); err.alEscribir("imagenUrl") }, label = { Text("Dirección del logo (https://…)") }, singleLine = true,
+                    isError = err.es("imagenUrl"), supportingText = err.texto("imagenUrl"),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth(),
                 )
                 if (Patrocinadores.urlValida(imagen, soloHttps = true)) ImagenProducto(imagen.trim(), 96.dp, Modifier.align(Alignment.CenterHorizontally))
@@ -217,18 +224,19 @@ private fun PatrocinadorDialog(inicial: Patrocinador, guardando: Boolean, onGuar
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 OutlinedTextField(
-                    enlace, { enlace = it.take(Patrocinadores.MAX_URL) }, label = { Text("Enlace al tocar el logo (opcional)") }, singleLine = true,
+                    enlace, { enlace = it.take(Patrocinadores.MAX_URL); err.alEscribir("enlace") }, label = { Text("Enlace al tocar el logo (opcional)") }, singleLine = true,
+                    isError = err.es("enlace"), supportingText = err.texto("enlace"),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth(),
                 )
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { activo = !activo }) {
                     Checkbox(checked = activo, onCheckedChange = { activo = it })
                     Text("Mostrar en la TV y la web")
                 }
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                err.pie?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
         },
         confirmButton = {
-            TextButton(onClick = { onGuardar(inicial.copy(nombre = nombre, imagenUrl = imagen, enlace = enlace, activo = activo)) { error = it } }, enabled = !guardando) {
+            TextButton(onClick = { err.alEnviar(); onGuardar(inicial.copy(nombre = nombre, imagenUrl = imagen, enlace = enlace, activo = activo)) { error = it } }, enabled = !guardando) {
                 Text(if (guardando) "Guardando…" else "Guardar")
             }
         },

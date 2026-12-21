@@ -43,6 +43,18 @@ export const REGLAS_CAMPO = [
     [/^(Agrega al menos un producto|Cada producto necesita|Revisa el costo de cada producto|Hay un producto repetido|La compra no puede ser de \$0)/, 'productos'],
     [/^Elige de qué caja/, 'turno'],
     [/^Elige cómo se pagó/, 'pago'],
+    // WhatsApp del negocio y patrocinadores (Cuenta)
+    [/^Escribe el número a 10 dígitos/, 'telefono'],
+    [/^Pega la dirección del logo/, 'imagenUrl'],
+    [/^El enlace debe empezar con https:\/\//, 'enlace'],
+    // Rentas y pádel (Cobros)
+    [/^Escribe a nombre de quién es la renta/, 'cliente'],
+    [/^Escribe la hora como/, 'inicio'],
+    [/^La renta debe durar entre/, 'minutos'],
+    [/^La fecha ya pasó/, 'fecha'],
+    [/^El precio no es válido/, 'precio'],
+    [/^El precio de .+ no es válido/, 'precios'],
+    [/^[^:]+: (escribe las horas como|cierra al menos 1 hora)/, 'horario'],
 ];
 
 /** Campo de [campos] al que va [error], o '' si va al pie. */

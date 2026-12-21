@@ -101,3 +101,26 @@ test('errores de la compra van a su campo (mismos casos en CamposErrorTest.kt)',
     ];
     for (const [m, c] of casos) assert.equal(campoDeError(m, C), c, m);
 });
+
+test('Cuenta (WhatsApp y patrocinadores), rentas y pádel (mismos casos en CamposErrorTest.kt)', () => {
+    const C = ['telefono', 'nombre', 'imagenUrl', 'enlace', 'cliente', 'inicio', 'minutos', 'fecha', 'precio', 'precios', 'horario'];
+    const casos = [
+        ['Escribe el número a 10 dígitos, por ejemplo 627 123 4567.', 'telefono'],
+        ['Escribe el nombre del patrocinador.', 'nombre'],
+        ['El nombre es muy largo (máximo 40 letras).', 'nombre'],
+        ['Pega la dirección del logo; debe empezar con https://', 'imagenUrl'],
+        ['El enlace debe empezar con https:// (o déjalo vacío).', 'enlace'],
+        ['Caben hasta 12 patrocinadores.', ''],
+        ['Escribe a nombre de quién es la renta.', 'cliente'],
+        ['Escribe la hora como 18:00.', 'inicio'],
+        ['La renta debe durar entre 30 minutos y 6 horas.', 'minutos'],
+        ['El precio no es válido.', 'precio'],
+        ['Choca con Liga 19:00–20:00.', ''],
+        ['La fecha ya pasó.', 'fecha'],
+        ['El precio de Fútbol rápido no es válido.', 'precios'],
+        ['Lunes: escribe las horas como 08:00.', 'horario'],
+        ['Sábado: cierra al menos 1 hora después de abrir.', 'horario'],
+        ['Sin conexión. Intenta de nuevo.', ''],
+    ];
+    for (const [m, c] of casos) assert.equal(campoDeError(m, C), c, m);
+});

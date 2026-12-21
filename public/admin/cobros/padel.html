@@ -102,8 +102,8 @@
     <form class="card modal" @submit.prevent="guardarConfig">
       <h3>Horario y precio</h3>
       <p class="muted" style="margin-top:-6px">Rentas de 1 hora. La última empieza 1 hora antes de cerrar.</p>
-      <label class="field">Precio por hora<input v-model="s.editarConfig.precio" inputmode="decimal"></label>
-      <div class="horario-padel">
+      <label class="field">Precio por hora<input v-model="s.editarConfig.precio" inputmode="decimal" :aria-invalid="s.editarConfig.campo === 'precio'" aria-describedby="error-precio" @input="limpiarCampo(s.editarConfig, 'precio')"><error-campo :f="s.editarConfig" campo="precio"></error-campo></label>
+      <div class="horario-padel" @input="limpiarCampo(s.editarConfig, 'horario')" @change="limpiarCampo(s.editarConfig, 'horario')">
         <div v-for="d in DIAS_PADEL" :key="d.id" class="dia-padel">
           <label class="check"><input type="checkbox" v-model="s.editarConfig.horario[d.id].abierto"> {{ d.nombre }}</label>
           <template v-if="s.editarConfig.horario[d.id].abierto">
@@ -114,7 +114,8 @@
           <span v-else class="faint" style="grid-column:2 / -1">Cerrado</span>
         </div>
       </div>
-      <div v-if="s.editarConfig.error" class="error">{{ s.editarConfig.error }}</div>
+      <error-campo :f="s.editarConfig" campo="horario"></error-campo>
+      <div v-if="s.editarConfig.error && !s.editarConfig.campo" class="error">{{ s.editarConfig.error }}</div>
       <div class="acciones"><button type="button" class="btn" @click="s.editarConfig = null" :disabled="s.editarConfig.enviando">Cancelar</button><button class="btn primary" :disabled="s.editarConfig.enviando" :aria-busy="s.editarConfig.enviando">{{ s.editarConfig.enviando ? 'Guardando…' : 'Guardar' }}</button></div>
     </form>
   </div>

@@ -6,6 +6,7 @@ import { db } from '../comun/firebase.js';
 import { doc, setDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
 // Lecturas medidas por módulo (?medir → lecturasPanel() en la consola)
 import { onSnapshot } from '../comun/lecturas.js';
+import { fijarError } from '../comun/campos.js';
 import {
     RUTA_PATROCINADORES, patrocinadoresDe, errorPatrocinador, conPatrocinador, moverPatrocinador, urlValida,
 } from '../../public-index/patrocinadores.js';
@@ -31,10 +32,10 @@ crearPagina({
             finally { s.guardando = false; }
         }
 
-        const abrir = (p = null) => (s.editar = p ? { ...p, error: '' } : { nombre: '', imagenUrl: '', enlace: '', activo: true, error: '' });
+        const abrir = (p = null) => (s.editar = p ? { ...p, error: '', campo: '' } : { nombre: '', imagenUrl: '', enlace: '', activo: true, error: '', campo: '' });
         async function guardar() {
             const e = s.editar;
-            e.error = errorPatrocinador(e, s.lista) || '';
+            fijarError(e, errorPatrocinador(e, s.lista), ['nombre', 'imagenUrl', 'enlace']);
             if (e.error) return;
             if (await escribir(conPatrocinador(s.lista, e, nuevoId()), e.id ? 'Patrocinador guardado' : `${e.nombre.trim()} agregado`)) s.editar = null;
         }

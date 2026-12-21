@@ -48,12 +48,12 @@
 <div v-if="s.editar" class="modal-bg" @click.self="s.editar = null">
   <form class="card modal" @submit.prevent="guardar">
     <h3>{{ s.editar.id ? 'Editar patrocinador' : 'Nuevo patrocinador' }}</h3>
-    <label class="field">Nombre<input v-model="s.editar.nombre" maxlength="60" required placeholder="Ej. Refaccionaria Pérez"></label>
-    <label class="field">Dirección del logo<input v-model="s.editar.imagenUrl" maxlength="500" required placeholder="https://…/logo.png" inputmode="url"></label>
+    <label class="field">Nombre<input v-model="s.editar.nombre" maxlength="60" required placeholder="Ej. Refaccionaria Pérez" :aria-invalid="s.editar.campo === 'nombre'" aria-describedby="error-nombre" @input="limpiarCampo(s.editar, 'nombre')"><error-campo :f="s.editar" campo="nombre"></error-campo></label>
+    <label class="field">Dirección del logo<input v-model="s.editar.imagenUrl" maxlength="500" required placeholder="https://…/logo.png" inputmode="url" :aria-invalid="s.editar.campo === 'imagenUrl'" aria-describedby="error-imagenUrl" @input="limpiarCampo(s.editar, 'imagenUrl')"><error-campo :f="s.editar" campo="imagenUrl"></error-campo></label>
     <div v-if="urlValida(s.editar.imagenUrl, true)" class="patro-logo grande"><img :src="s.editar.imagenUrl.trim()" alt="Vista previa" referrerpolicy="no-referrer"></div>
-    <label class="field">Enlace al tocar el logo (opcional)<input v-model="s.editar.enlace" maxlength="500" placeholder="https://facebook.com/…" inputmode="url"></label>
+    <label class="field">Enlace al tocar el logo (opcional)<input v-model="s.editar.enlace" maxlength="500" placeholder="https://facebook.com/…" inputmode="url" :aria-invalid="s.editar.campo === 'enlace'" aria-describedby="error-enlace" @input="limpiarCampo(s.editar, 'enlace')"><error-campo :f="s.editar" campo="enlace"></error-campo></label>
     <label class="check"><input type="checkbox" v-model="s.editar.activo"> Mostrar en la TV y la web</label>
-    <div v-if="s.editar.error" class="error">{{ s.editar.error }}</div>
+    <div v-if="s.editar.error && !s.editar.campo" class="error">{{ s.editar.error }}</div>
     <div class="acciones">
       <button type="button" class="btn" @click="s.editar = null">Cancelar</button>
       <button class="btn primary" :disabled="s.guardando" :aria-busy="s.guardando">{{ s.guardando ? 'Guardando…' : 'Guardar' }}</button>

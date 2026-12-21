@@ -6,7 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.Button
+import com.blacklabs.cantera.admin.ui.components.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.TopAppBarDefaults
@@ -72,6 +72,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.blacklabs.cantera.admin.ui.theme.RellenoPrimario
 import com.blacklabs.cantera.admin.ui.theme.TeamNameStyle
 import androidx.compose.runtime.getValue
 
@@ -381,7 +382,7 @@ fun BotonFlotante(
     expanded: Boolean = true,
 ) {
     // Degradado y sombra de su color, y se hunde al presionar (.btn.primary en la web, mejoras 11 y 14)
-    val p = MaterialTheme.colorScheme.primary
+    val p = RellenoPrimario
     val forma = FloatingActionButtonDefaults.extendedFabShape
     val interaccion = remember { MutableInteractionSource() }
     ExtendedFloatingActionButton(
@@ -416,7 +417,7 @@ fun BotonPrincipal(
     enabled: Boolean = true,
     content: @Composable RowScope.() -> Unit,
 ) {
-    val p = MaterialTheme.colorScheme.primary
+    val p = RellenoPrimario
     val forma = CircleShape
     val interaccion = remember { MutableInteractionSource() }
     Button(

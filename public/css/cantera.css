@@ -16,9 +16,12 @@
   --text-2: #4a4a4a;
   --text-3: #6b6966;
   --primary: #d22a2d;
-  --primary-soft: #fdecec;
+  --primary-soft: #fdeeee;
+  /* Relleno de botones, chips y píldoras con texto --on-primary. En claro es el mismo --primary; en oscuro
+     es más oscuro, porque el --primary oscuro está hecho para texto sobre fondo oscuro (blanco encima no da AA). */
+  --primary-fill: #d22a2d;
   --on-primary: #ffffff;
-  --live: #e5172f;
+  --live: #cf1229;
   --live-soft: #ffe4ea;
   --win: #047857;
   --win-soft: #dcfce7;
@@ -57,7 +60,8 @@
     --text-2: #b5b3b1;
     --text-3: #8f8d8b;
     --primary: #f0484c;
-    --primary-soft: #3a1315;
+    --primary-soft: #351113;
+    --primary-fill: #d22a2d;
     --on-primary: #ffffff;
     --live: #fb7185;
     --live-soft: #3a1420;
@@ -81,7 +85,8 @@
   --text-2: #b5b3b1;
   --text-3: #8f8d8b;
   --primary: #f0484c;
-  --primary-soft: #3a1315;
+  --primary-soft: #351113;
+  --primary-fill: #d22a2d;
   --on-primary: #ffffff;
   --live: #fb7185;
   --live-soft: #3a1420;

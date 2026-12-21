@@ -23,7 +23,7 @@ async function leerMes(mes, completo) {
     ]);
     const r = resumenes[0] || {};
     return {
-        mes, ventasCent: r.ventasCent || 0, costoCent: r.costoCent || 0, ventasPorMetodo: centDe(r.metodos), ventasPorDia: centDe(r.dias),
+        mes, ventasCent: r.ventasCent || 0, costoCent: r.costoCent || 0, cortesiasCostoCent: r.cortesias?.costoCent || 0, ventasPorMetodo: centDe(r.metodos), ventasPorDia: centDe(r.dias),
         productos: r.productos || {}, cobros, pagosEscuela: Object.values(pagos), gastos,
     };
 }

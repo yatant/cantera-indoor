@@ -72,7 +72,7 @@
       <div class="muted" style="margin-top:-8px">{{ detalle.alumno.anioNacimiento }} · {{ anio - detalle.alumno.anioNacimiento }} años<template v-if="detalle.alumno.tutor"> · {{ detalle.alumno.tutor }}</template></div>
       <div class="acciones" style="justify-content:flex-start;margin-top:12px">
         <a v-if="detalle.alumno.telefono" class="btn sm" :href="'tel:' + detalle.alumno.telefono"><i class="fa-solid fa-phone"></i> {{ detalle.alumno.telefono }}</a>
-        <a v-if="whatsTutor(detalle.alumno)" class="btn sm" :href="whatsTutor(detalle.alumno)" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> WhatsApp</a>
+        <a v-if="whatsTutor(detalle)" class="btn sm" :href="whatsTutor(detalle)" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> {{ detalle.debe.length ? 'Recordar pago' : 'WhatsApp' }}</a>
         <button class="btn sm" @click="abrirAlumno(detalle.alumno); s.detalle = null"><i class="fa-solid fa-pen"></i> Editar</button>
       </div>
       <h2 class="sec" style="margin:18px 0 8px;text-transform:uppercase">{{ nombreMes(s.mes) }}</h2>

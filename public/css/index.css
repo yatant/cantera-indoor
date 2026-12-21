@@ -59,7 +59,7 @@ main.wrap { padding-bottom: 110px; }
 .day .d-num { font-family: var(--display); font-weight: 800; font-size: 26px; line-height: 1; }
 .day .d-count { font-size: 11px; color: var(--text-3); font-weight: 600; }
 .day.today .d-name { color: var(--primary); }
-.day.on { background: var(--primary); border-color: var(--primary); color: var(--on-primary); box-shadow: 0 8px 20px color-mix(in srgb, var(--primary) 35%, transparent); }
+.day.on { background: var(--primary-fill); border-color: var(--primary-fill); color: var(--on-primary); box-shadow: 0 8px 20px color-mix(in srgb, var(--primary-fill) 35%, transparent); }
 .day.on .d-name, .day.on .d-count { color: color-mix(in srgb, var(--on-primary) 80%, transparent); }
 
 /* ---------- Tarjeta de partido ---------- */
@@ -766,7 +766,7 @@ input { caret-color: var(--primary); }
 /* 49. El día marca su borde al pasar */
 .day:not(.on):hover { border-color: color-mix(in srgb, var(--primary) 40%, var(--border)); }
 /* 50. Día elegido con degradado y número más grande */
-.day.on { background: linear-gradient(160deg, color-mix(in srgb, var(--primary) 85%, #fff) 0%, var(--primary) 60%); }
+.day.on { background: linear-gradient(160deg, color-mix(in srgb, var(--primary-fill) 85%, #fff) 0%, var(--primary-fill) 60%); }
 .con-equipo .day.on { background: linear-gradient(160deg, color-mix(in srgb, var(--mi) 85%, #fff) 0%, var(--mi) 60%); }
 .day .d-num { transition: transform .2s; }
 .day.on .d-num { transform: scale(1.08); }
@@ -927,7 +927,7 @@ button.podio-lugar:hover .podio-avatar { transform: translateY(-4px); }
 /* Colores de cada sección y curvas de movimiento (las usa todo el bloque) */
 :root { --acento: var(--primary); --acento-2: #f97316; --resorte: cubic-bezier(.34, 1.4, .64, 1); --suave: cubic-bezier(.2, .8, .2, 1); }
 :root[data-seccion="torneos"] { --acento: #d97706; --acento-2: #dc2626; }
-:root[data-seccion="jugadores"] { --acento: #7c3aed; --acento-2: #2563eb; }
+:root[data-seccion="jugadores"] { --acento: #7c3aed; --acento-2: #2563eb; --pildora: #6d28d9; }
 
 /* ---------- Ilustraciones en vez de iconos sólidos (1–15) ---------- */
 /* 1. Ilustraciones a dos tonos: toman el color del texto y un tercer color de acento */
@@ -983,7 +983,9 @@ button.podio-lugar:hover .podio-avatar { transform: translateY(-4px); }
 .tabs button, .canchas button, .bottom-nav button { position: relative; z-index: 1; justify-content: center; }
 .pildora { position: absolute; z-index: 0; top: var(--pad); bottom: var(--pad); left: var(--pad); width: calc((100% - 2 * var(--pad) - (var(--n, 3) - 1) * var(--gap)) / var(--n, 3)); border-radius: var(--radius-xs); transform: translateX(calc(var(--i, 0) * (100% + var(--gap)))); transition: transform .5s var(--resorte), background .4s, box-shadow .4s; pointer-events: none; }
 /* 17. La píldora lleva el degradado de la sección */
-.tabs .pildora, .bottom-nav .pildora { background: linear-gradient(135deg, var(--acento), var(--acento-2)); box-shadow: 0 6px 16px color-mix(in srgb, var(--acento) 38%, transparent), inset 0 1px 0 rgba(255, 255, 255, .25); }
+/* Píldora de la sección elegida: lleva texto blanco, así que va en el relleno de la cancha (--primary-fill) o de
+   la sección (--pildora), con un degradado que solo oscurece para que los dos extremos pasen AA. */
+.tabs .pildora, .bottom-nav .pildora { --p: var(--pildora, var(--primary-fill)); background: linear-gradient(135deg, var(--p), color-mix(in srgb, var(--p) 78%, #000)); box-shadow: 0 6px 16px color-mix(in srgb, var(--p) 38%, transparent), inset 0 1px 0 rgba(255, 255, 255, .25); }
 /* 18. Texto blanco sobre la píldora (ya no hace falta el fondo ni la rayita de antes) */
 .tabs button.on, .bottom-nav button.on, .con-equipo .bottom-nav button.on { background: transparent; box-shadow: none; color: #fff; }
 .tabs button::after, .bottom-nav button::before { display: none; }
@@ -1075,7 +1077,7 @@ body { background-image: radial-gradient(900px 480px at 15% -200px, color-mix(in
 .share-btn i { transition: transform .35s var(--resorte); }
 .share-btn:hover i { transform: rotate(-15deg) scale(1.15); }
 /* 51. «Compartir imagen del resultado» en degradado */
-.img-btn:not([style]) { background: linear-gradient(135deg, var(--tc, var(--primary)), color-mix(in srgb, var(--tc, var(--primary)) 55%, var(--acento-2))); color: #fff; border-color: transparent; }
+.img-btn:not([style]) { background: linear-gradient(135deg, var(--tc, var(--primary-fill)), color-mix(in srgb, var(--tc, var(--primary-fill)) 55%, var(--acento-2))); color: #fff; border-color: transparent; }
 .img-btn:not([style]):hover { color: #fff; }
 /* 52. Botones de icono con aro al pasar */
 .icon-btn:hover { box-shadow: inset 0 0 0 1px var(--border); }
@@ -1208,24 +1210,24 @@ button, a, .day, .t-chip { touch-action: manipulation; }
 /* ---------- Color de cada cancha: Fútbol rápido verde, 6vs6 (SOCCA) rojo, 7vs7 azul ----------
    La página toma el color del piso de la cancha elegida (Jugadores no tiene canchas: se queda igual). */
 :root[data-cancha="rapido"]:not([data-seccion="jugadores"]) {
-  --primary: #15803d; --primary-soft: #e3f5e9; --acento: #16a34a; --acento-2: #84cc16;
+  --primary: #15803d; --primary-fill: #15803d; --primary-soft: #eaf8ef; --acento: #16a34a; --acento-2: #84cc16;
   --cancha-luz: rgba(132, 204, 22, .3); --cancha-a: #0f2414; --cancha-b: #0a170d; --cancha-c: #050806;
 }
 :root[data-cancha="mini6"]:not([data-seccion="jugadores"]) {
-  --primary: #d22a2d; --primary-soft: #fdecec; --acento: #d22a2d; --acento-2: #f97316;
+  --primary: #d22a2d; --primary-fill: #d22a2d; --primary-soft: #fdeeee; --acento: #d22a2d; --acento-2: #f97316;
   --cancha-luz: rgba(249, 115, 22, .26); --cancha-a: #2a1011; --cancha-b: #1a0a0b; --cancha-c: #080505;
 }
 :root[data-cancha="f7"]:not([data-seccion="jugadores"]) {
-  --primary: #1d4ed8; --primary-soft: #e6edfd; --acento: #2563eb; --acento-2: #06b6d4;
+  --primary: #1d4ed8; --primary-fill: #1d4ed8; --primary-soft: #e6edfd; --acento: #2563eb; --acento-2: #06b6d4;
   --cancha-luz: rgba(6, 182, 212, .28); --cancha-a: #0f1a33; --cancha-b: #0a1122; --cancha-c: #05070e;
 }
-:root[data-theme="dark"][data-cancha="rapido"]:not([data-seccion="jugadores"]) { --primary: #22c55e; --primary-soft: #0f2a19; --acento: #22c55e; --acento-2: #a3e635; }
-:root[data-theme="dark"][data-cancha="mini6"]:not([data-seccion="jugadores"]) { --primary: #f0484c; --primary-soft: #3a1315; --acento: #f0484c; --acento-2: #fb923c; }
-:root[data-theme="dark"][data-cancha="f7"]:not([data-seccion="jugadores"]) { --primary: #3b82f6; --primary-soft: #10203f; --acento: #3b82f6; --acento-2: #22d3ee; }
+:root[data-theme="dark"][data-cancha="rapido"]:not([data-seccion="jugadores"]) { --primary: #22c55e; --primary-fill: #15803d; --primary-soft: #0f2a19; --acento: #22c55e; --acento-2: #a3e635; }
+:root[data-theme="dark"][data-cancha="mini6"]:not([data-seccion="jugadores"]) { --primary: #f0484c; --primary-fill: #d22a2d; --primary-soft: #351113; --acento: #f0484c; --acento-2: #fb923c; }
+:root[data-theme="dark"][data-cancha="f7"]:not([data-seccion="jugadores"]) { --primary: #3b82f6; --primary-fill: #2563eb; --primary-soft: #0c1a35; --acento: #3b82f6; --acento-2: #22d3ee; }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"])[data-cancha="rapido"]:not([data-seccion="jugadores"]) { --primary: #22c55e; --primary-soft: #0f2a19; --acento: #22c55e; --acento-2: #a3e635; }
-  :root:not([data-theme="light"])[data-cancha="mini6"]:not([data-seccion="jugadores"]) { --primary: #f0484c; --primary-soft: #3a1315; --acento: #f0484c; --acento-2: #fb923c; }
-  :root:not([data-theme="light"])[data-cancha="f7"]:not([data-seccion="jugadores"]) { --primary: #3b82f6; --primary-soft: #10203f; --acento: #3b82f6; --acento-2: #22d3ee; }
+  :root:not([data-theme="light"])[data-cancha="rapido"]:not([data-seccion="jugadores"]) { --primary: #22c55e; --primary-fill: #15803d; --primary-soft: #0f2a19; --acento: #22c55e; --acento-2: #a3e635; }
+  :root:not([data-theme="light"])[data-cancha="mini6"]:not([data-seccion="jugadores"]) { --primary: #f0484c; --primary-fill: #d22a2d; --primary-soft: #351113; --acento: #f0484c; --acento-2: #fb923c; }
+  :root:not([data-theme="light"])[data-cancha="f7"]:not([data-seccion="jugadores"]) { --primary: #3b82f6; --primary-fill: #2563eb; --primary-soft: #0c1a35; --acento: #3b82f6; --acento-2: #22d3ee; }
 }
 /* La portada se pinta como el piso de la cancha */
 :root[data-cancha]:not([data-seccion="jugadores"]) .hero {
@@ -1278,7 +1280,7 @@ main:focus { outline: none; }
 .buscar-head .search input { color: var(--text); }
 
 /* Portada: insignia con los pronósticos que faltan */
-.hero-insignia { min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--pill); background: var(--primary); color: #fff; font-size: 11px; font-weight: 900; display: inline-grid; place-items: center; }
+.hero-insignia { min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--pill); background: var(--primary-fill); color: #fff; font-size: 11px; font-weight: 900; display: inline-grid; place-items: center; }
 
 /* Invitación a votar por el MVP de la afición */
 .voto-cta { margin-top: 18px; width: 100%; display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: var(--radius); text-align: left; color: var(--text); background: linear-gradient(120deg, var(--gold-soft), var(--surface)); border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent); }

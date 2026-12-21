@@ -33,7 +33,7 @@ import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.DoorFront
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import com.blacklabs.cantera.admin.ui.components.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -78,6 +78,7 @@ import com.blacklabs.cantera.admin.domain.Padel
 import com.blacklabs.cantera.admin.ui.components.EmptyState
 import com.blacklabs.cantera.admin.ui.components.LoadingBox
 import com.blacklabs.cantera.admin.ui.components.NavegadorPeriodo
+import com.blacklabs.cantera.admin.ui.components.rememberErrorCampo
 import com.blacklabs.cantera.admin.ui.torneos.textoMonto
 import java.time.Instant
 import java.time.LocalDate
@@ -366,6 +367,8 @@ private fun DetallePadelDialog(
 private fun ConfigPadelDialog(c: ConfigPadel, state: PadelUiState, vm: PadelViewModel, onDismiss: () -> Unit) {
     var precio by rememberSaveable { mutableStateOf(textoMonto(c.precioHoraCent)) }
     val horario = remember { mutableStateMapOf<DiaPadel, HorarioDiaPadel>().apply { putAll(c.horario) } }
+    // El error va junto al precio o bajo el horario (como en el panel)
+    val err = rememberErrorCampo(state.op.error, "precio", "horario")
     AlertDialog(
         onDismissRequest = { if (!state.op.guardando) onDismiss() },
         title = { Text("Horario y precio") },
@@ -373,22 +376,23 @@ private fun ConfigPadelDialog(c: ConfigPadel, state: PadelUiState, vm: PadelView
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Rentas de 1 hora. La última empieza 1 hora antes de cerrar.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(
-                    precio, { precio = it }, label = { Text("Precio por hora") }, prefix = { Text("$") }, singleLine = true,
+                    precio, { precio = it; err.alEscribir("precio") }, label = { Text("Precio por hora") }, prefix = { Text("$") }, singleLine = true,
+                    isError = err.es("precio"), supportingText = err.texto("precio"),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth(),
                 )
                 DiaPadel.entries.forEach { d ->
                     val h = horario[d] ?: HorarioDiaPadel()
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = h.abierto, onCheckedChange = { horario[d] = h.copy(abierto = it) })
+                        Checkbox(checked = h.abierto, onCheckedChange = { horario[d] = h.copy(abierto = it); err.alEscribir("horario") })
                         Text(d.nombre, Modifier.width(84.dp), style = MaterialTheme.typography.bodyMedium)
                         if (h.abierto) {
                             OutlinedTextField(
-                                h.abre, { horario[d] = h.copy(abre = it.take(5)) }, singleLine = true, placeholder = { Text("08:00") },
+                                h.abre, { horario[d] = h.copy(abre = it.take(5)); err.alEscribir("horario") }, singleLine = true, placeholder = { Text("08:00") },
                                 modifier = Modifier.weight(1f),
                             )
                             Text("a", Modifier.padding(horizontal = 6.dp))
                             OutlinedTextField(
-                                h.cierra, { horario[d] = h.copy(cierra = it.take(5)) }, singleLine = true, placeholder = { Text("22:00") },
+                                h.cierra, { horario[d] = h.copy(cierra = it.take(5)); err.alEscribir("horario") }, singleLine = true, placeholder = { Text("22:00") },
                                 modifier = Modifier.weight(1f),
                             )
                         } else {
@@ -396,12 +400,14 @@ private fun ConfigPadelDialog(c: ConfigPadel, state: PadelUiState, vm: PadelView
                         }
                     }
                 }
-                state.op.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                if (err.es("horario")) Text(err.mensaje.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                err.pie?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
         confirmButton = {
             Button(
                 onClick = {
+                    err.alEnviar()
                     val p = if (precio.isBlank()) 0L else parseCentavos(precio)
                     vm.guardarConfig(p, DiaPadel.entries.associateWith { horario[it] ?: HorarioDiaPadel() }, onDismiss)
                 },

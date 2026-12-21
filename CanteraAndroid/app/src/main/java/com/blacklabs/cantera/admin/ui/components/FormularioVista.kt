@@ -29,7 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.Button
+import com.blacklabs.cantera.admin.ui.components.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -126,7 +126,7 @@ fun FormularioVista(
                     } else {
                         Button(
                             onClick = onGuardar, enabled = !enviando && puedeGuardar,
-                            colors = if (peligro) ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error) else ButtonDefaults.buttonColors(),
+                            colors = if (peligro) ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error) else botonRelleno(),
                         ) { Text(if (enviando) "Guardando…" else textoGuardar) }
                     }
                 }

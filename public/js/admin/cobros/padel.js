@@ -9,6 +9,7 @@ import {
 } from './padel-calc.js';
 import { escucharCobrosDeRentas } from './datos.js';
 import { usarCobros } from './comun.js';
+import { fijarError } from '../comun/campos.js';
 import { dinero, isoDia, deIso, sumarDias, parseCentavos, centavosATexto } from '../tienda/resumen.js';
 
 const { reactive, computed, watch } = Vue;
@@ -107,16 +108,16 @@ crearPagina({
             s.editarConfig = {
                 precio: centavosATexto(c?.precioHoraCent || 0),
                 horario: Object.fromEntries(DIAS_PADEL.map(d => [d.id, { ...(c?.horario[d.id] || { abierto: true, abre: '08:00', cierra: '22:00' }) }])),
-                error: '', enviando: false,
+                error: '', campo: '', enviando: false,
             };
         };
         async function guardarConfig() {
             const d = s.editarConfig, precioHoraCent = parseCentavos(d.precio || '0');
-            d.error = precioHoraCent == null ? 'El precio no es válido.' : errorHorarioPadel(d.horario) || '';
+            fijarError(d, precioHoraCent == null ? 'El precio no es válido.' : errorHorarioPadel(d.horario), ['precio', 'horario']);
             if (d.error) return;
             d.enviando = true;
             try { await guardarConfigPadel({ precioHoraCent, horario: d.horario }); avisar('Horario y precio guardados'); s.editarConfig = null; }
-            catch (e) { d.error = msj(e); d.enviando = false; }
+            catch (e) { fijarError(d, msj(e), []); d.enviando = false; }
         }
 
         return {

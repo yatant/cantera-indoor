@@ -101,6 +101,7 @@ class TableroViewModel(
             mes = m,
             ventasCent = (r["ventasCent"] as? Number)?.toLong() ?: 0,
             costoCent = (r["costoCent"] as? Number)?.toLong() ?: 0,
+            cortesiasCostoCent = ((r["cortesias"] as? Map<*, *>)?.get("costoCent") as? Number)?.toLong() ?: 0,
             ventasPorMetodo = porMetodo,
             ventasPorDia = Tablero.ventasPorDia(r),
             productos = Tablero.productos(r),

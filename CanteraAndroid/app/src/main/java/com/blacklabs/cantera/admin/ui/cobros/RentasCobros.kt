@@ -24,7 +24,7 @@ import androidx.compose.material.icons.filled.EventAvailable
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Sell
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import com.blacklabs.cantera.admin.ui.components.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ElevatedCard
@@ -69,6 +69,7 @@ import java.time.format.DateTimeFormatter
 import com.blacklabs.cantera.admin.ui.components.BotonFlotante
 import com.blacklabs.cantera.admin.ui.components.NavegadorPeriodo
 import com.blacklabs.cantera.admin.ui.components.ControlSegmentado
+import com.blacklabs.cantera.admin.ui.components.rememberErrorCampo
 import androidx.compose.runtime.setValue
 
 /** Rentas de la semana (todas las canchas), con lo pagado y lo que falta. */
@@ -119,6 +120,12 @@ internal fun RentasContenido(state: CobrosUiState, vm: CobrosViewModel, usuario:
                             onEditar = { vm.limpiarError(); editar = r },
                             onCancelar = { vm.limpiarError(); cancelarRenta = r },
                             onLlamar = { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${r.telefono}"))) },
+                            // Recordatorio con cancha, horario y saldo (igual que whatsRenta en el panel)
+                            enlaceRecordar = com.blacklabs.cantera.admin.domain.Recordatorios.enlaceWhatsApp(
+                                r.telefono,
+                                com.blacklabs.cantera.admin.domain.Recordatorios.mensajeRenta(r.cliente, r.cancha.nombre, r.fecha, r.inicio, r.fin, r.precioCent, pagado[r.id] ?: 0),
+                            ),
+                            onRecordar = { url -> context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) },
                         )
                     } }
                 }
@@ -155,7 +162,10 @@ internal fun RentasContenido(state: CobrosUiState, vm: CobrosViewModel, usuario:
 }
 
 @Composable
-private fun RentaCard(r: Renta, pagadoCent: Long, puedeCobrar: Boolean, onCobrar: () -> Unit, onEditar: () -> Unit, onCancelar: () -> Unit, onLlamar: () -> Unit) {
+private fun RentaCard(
+    r: Renta, pagadoCent: Long, puedeCobrar: Boolean, onCobrar: () -> Unit, onEditar: () -> Unit, onCancelar: () -> Unit, onLlamar: () -> Unit,
+    enlaceRecordar: String? = null, onRecordar: (String) -> Unit = {},
+) {
     val c = MaterialTheme.colorScheme
     val falta = r.precioCent - pagadoCent
     ElevatedCard(Modifier.widthIn(max = 720.dp).fillMaxWidth()) {
@@ -183,6 +193,7 @@ private fun RentaCard(r: Renta, pagadoCent: Long, puedeCobrar: Boolean, onCobrar
             if (!r.cancelada) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (r.telefono.isNotBlank()) IconButton(onClick = onLlamar) { Icon(Icons.Default.Phone, "Llamar") }
+                    if (enlaceRecordar != null) TextButton(onClick = { onRecordar(enlaceRecordar) }) { Text("Recordar") }
                     TextButton(onClick = onEditar) { Text("Cambiar") }
                     TextButton(onClick = onCancelar) { Text("Cancelar", color = c.error) }
                     androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
@@ -219,6 +230,8 @@ private fun RentaDialog(original: Renta, state: CobrosUiState, vm: CobrosViewMod
         if (!precioTocado) precio = textoMonto(state.configRentas.precio(canchaId, minutos))
     }
     val choques = ocupado?.let { AgendaRentas.choques(inicio, minutos, it) }.orEmpty()
+    // El error va junto a su campo, como en el panel (CamposError)
+    val err = rememberErrorCampo(state.op.error, "cliente", "inicio", "minutos", "precio", "fecha")
 
     AlertDialog(
         onDismissRequest = { if (!state.op.guardando) onDismiss() },
@@ -228,24 +241,29 @@ private fun RentaDialog(original: Renta, state: CobrosUiState, vm: CobrosViewMod
                 ControlSegmentado(Canchas.todas, Canchas.todas.firstOrNull { it.id == canchaId }, { canchaId = it.id }, { it.corto }, estiloEquipo = true)
                 OutlinedTextField(
                     value = fechaLarga(fecha.toString()), onValueChange = {}, readOnly = true, label = { Text("Fecha") },
+                    isError = err.es("fecha"), supportingText = err.texto("fecha"),
                     trailingIcon = { TextButton(onClick = { calendario = true }) { Text("Cambiar") } },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
-                        inicio, { inicio = it.take(5) }, label = { Text("Hora") }, placeholder = { Text("18:00") }, singleLine = true,
-                        isError = !Regex("^([01][0-9]|2[0-3]):[0-5][0-9]$").matches(inicio),
+                        inicio, { inicio = it.take(5); err.alEscribir("inicio") }, label = { Text("Hora") }, placeholder = { Text("18:00") }, singleLine = true,
+                        isError = !Regex("^([01][0-9]|2[0-3]):[0-5][0-9]$").matches(inicio) || err.es("inicio"), supportingText = err.texto("inicio"),
                         modifier = Modifier.weight(1f),
                     )
                     OutlinedTextField(
-                        precio, { precio = it; precioTocado = true }, label = { Text("Precio") }, prefix = { Text("$") }, singleLine = true,
-                        isError = precio.isNotBlank() && parseCentavos(precio) == null,
+                        precio, { precio = it; precioTocado = true; err.alEscribir("precio") }, label = { Text("Precio") }, prefix = { Text("$") }, singleLine = true,
+                        isError = precio.isNotBlank() && parseCentavos(precio) == null || err.es("precio"), supportingText = err.texto("precio"),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.weight(1f),
                     )
                 }
-                ControlSegmentado(listOf(60, 90, 120, 180), minutos, { minutos = it }, { duracion(it) })
-                OutlinedTextField(cliente, { cliente = it.take(60) }, label = { Text("A nombre de") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                ControlSegmentado(listOf(60, 90, 120, 180), minutos, { minutos = it; err.alEscribir("minutos") }, { duracion(it) })
+                if (err.es("minutos")) Text(err.mensaje.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(
+                    cliente, { cliente = it.take(60); err.alEscribir("cliente") }, label = { Text("A nombre de") }, singleLine = true,
+                    isError = err.es("cliente"), supportingText = err.texto("cliente"), modifier = Modifier.fillMaxWidth(),
+                )
                 OutlinedTextField(
                     telefono, { telefono = it.filter { ch -> ch.isDigit() || ch == ' ' || ch == '+' }.take(20) }, label = { Text("Teléfono (opcional)") },
                     singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), modifier = Modifier.fillMaxWidth(),
@@ -265,13 +283,14 @@ private fun RentaDialog(original: Renta, state: CobrosUiState, vm: CobrosViewMod
                     }
                 }
                 if (choques.isNotEmpty()) Text("Ese horario choca. Elige otra hora o duración.", color = MaterialTheme.colorScheme.error)
-                state.op.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                err.pie?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
         confirmButton = {
             Button(
                 onClick = {
-                    val p = if (precio.isBlank()) 0L else parseCentavos(precio) ?: return@Button
+                    err.alEnviar()
+                    val p = if (precio.isBlank()) 0L else parseCentavos(precio) ?: return@Button vm.errorFormulario("El precio no es válido.")
                     vm.guardarRenta(
                         original.copy(canchaId = canchaId, fecha = fecha.toString(), inicio = inicio, minutos = minutos, cliente = cliente, telefono = telefono, nota = nota, precioCent = p),
                         choques, original.takeIf { !nueva }, onDismiss,
@@ -289,7 +308,7 @@ private fun RentaDialog(original: Renta, state: CobrosUiState, vm: CobrosViewMod
             onDismissRequest = { calendario = false },
             confirmButton = {
                 TextButton(onClick = {
-                    dp.selectedDateMillis?.let { fecha = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate() }
+                    dp.selectedDateMillis?.let { fecha = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate(); err.alEscribir("fecha") }
                     calendario = false
                 }) { Text("Elegir") }
             },
@@ -328,6 +347,9 @@ private fun CancelarRentaDialog(r: Renta, pagadoCent: Long, state: CobrosUiState
 @Composable
 private fun PreciosDialog(state: CobrosUiState, vm: CobrosViewModel, onDismiss: () -> Unit) {
     val textos = remember { Canchas.todas.associate { it.id to mutableStateOf(textoMonto(state.configRentas.precioHora(it.id))) } }
+    // «El precio de X no es válido.» va bajo el precio de esa cancha (como en el panel)
+    var canchaMala by remember { mutableStateOf<String?>(null) }
+    val err = rememberErrorCampo(state.op.error, "precios")
     AlertDialog(
         onDismissRequest = { if (!state.op.guardando) onDismiss() },
         title = { Text("Precio por hora") },
@@ -336,18 +358,23 @@ private fun PreciosDialog(state: CobrosUiState, vm: CobrosViewModel, onDismiss: 
                 Canchas.todas.forEach { ch ->
                     val t = textos.getValue(ch.id)
                     OutlinedTextField(
-                        t.value, { t.value = it }, label = { Text(ch.nombre) }, prefix = { Text("$") }, singleLine = true,
+                        t.value, { t.value = it; err.alEscribir("precios") }, label = { Text(ch.nombre) }, prefix = { Text("$") }, singleLine = true,
                         isError = t.value.isNotBlank() && parseCentavos(t.value) == null,
+                        supportingText = if (canchaMala == ch.id) err.texto("precios") else null,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                state.op.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                err.pie?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
         confirmButton = {
             Button(onClick = {
+                err.alEnviar()
                 val mapa = textos.mapValues { (_, t) -> if (t.value.isBlank()) 0L else parseCentavos(t.value) ?: -1L }
-                if (mapa.values.any { it < 0 }) return@Button
+                Canchas.todas.firstOrNull { (mapa[it.id] ?: 0L) < 0 }?.let { mala ->
+                    canchaMala = mala.id
+                    return@Button vm.errorFormulario("El precio de ${mala.nombre} no es válido.")
+                }
                 vm.guardarPrecios(ConfigRentas(mapa.filterValues { it > 0 }), onDismiss)
             }, enabled = !state.op.guardando) { Text("Guardar") }
         },

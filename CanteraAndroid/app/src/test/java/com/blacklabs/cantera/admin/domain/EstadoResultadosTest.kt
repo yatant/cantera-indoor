@@ -138,4 +138,21 @@ class EstadoResultadosTest {
         assertEquals("2026-11-06,Ingreso,Tienda,Ventas del día · 3 tickets,Efectivo,30.00,,,,", csv[4])
         assertEquals("2026-11-07,Ingreso,Tienda,Ventas del día · 1 ticket,Efectivo,10.00,,,,", csv[5])
     }
+
+    @Test
+    fun `las cortesias se restan a costo en la utilidad y salen en el libro`() {
+        val r = EstadoResultados.calcular(
+            ventasCent = 100_000, costoCent = 40_000, cobros = emptyList(), pagosEscuela = emptyList(),
+            gastos = listOf(gasto(CategoriaGasto.Otros, 10_000)), cortesiasCostoCent = 5_000,
+        )
+        assertEquals(5_000L, r.cortesiasCostoCent)
+        assertEquals(55_000L, r.utilidadBrutaCent)
+        assertEquals(45_000L, r.utilidadCent)
+        assertEquals(100_000L, r.ingresosCent) // una cortesía no es ingreso
+        val sin = EstadoResultados.calcular(100_000, 40_000, emptyList(), emptyList(), emptyList())
+        assertEquals(0L, sin.cortesiasCostoCent)
+        val csv = EstadoResultados.libroCsv("2026-11", mapOf("efectivo" to 100_000L), 40_000, emptyList(), emptyMap(), emptyList(), cortesiasCostoCent = 5_000)
+        assert(csv.contains("2026-11,Costo,Cortesías,Tienda · regalado a costo,,,50.00,"))
+        assert(!EstadoResultados.libroCsv("2026-11", emptyMap(), 1, emptyList(), emptyMap(), emptyList()).contains("Cortesías"))
+    }
 }

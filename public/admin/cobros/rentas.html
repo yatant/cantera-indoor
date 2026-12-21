@@ -56,6 +56,7 @@
             <div v-if="r.estado !== 'cancelada'" class="acciones" style="margin-top:8px">
               <button class="btn sm" @click="abrirRenta(r)">Cambiar</button>
               <button class="btn sm danger" @click="abrirCancelarRenta(r)">Cancelar</button>
+              <a v-if="whatsRenta(r)" class="btn sm" :href="whatsRenta(r)" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> Recordar</a>
               <button class="btn sm primary" :disabled="!puedeCobrar()" @click="cobrarRenta(r)">Cobrar</button>
             </div>
           </div>
@@ -68,12 +69,12 @@
       <h3>{{ s.editar.original ? 'Cambiar renta' : 'Apartar renta' }}</h3>
       <div class="form">
         <div class="field full">Cancha<div class="chips"><button type="button" v-for="ch in CANCHAS" :key="ch.id" :class="{ on: s.editar.canchaId === ch.id }" @click="s.editar.canchaId = ch.id">{{ ch.corto }}</button></div></div>
-        <label class="field">Fecha<input type="date" v-model="s.editar.fecha" :min="s.editar.original ? null : hoy"></label>
-        <label class="field">Hora<input v-model="s.editar.inicio" placeholder="18:00" maxlength="5"></label>
-        <div class="field full">Duración<div class="chips"><button type="button" v-for="m in DURACIONES" :key="m" :class="{ on: Number(s.editar.minutos) === m }" @click="s.editar.minutos = m">{{ duracion(m) }}</button></div></div>
-        <label class="field">Precio<input v-model="s.editar.precio" inputmode="decimal" @input="s.editar.precioTocado = true"></label>
+        <label class="field">Fecha<input type="date" v-model="s.editar.fecha" :min="s.editar.original ? null : hoy" :aria-invalid="s.editar.campo === 'fecha'" aria-describedby="error-fecha" @change="limpiarCampo(s.editar, 'fecha')"><error-campo :f="s.editar" campo="fecha"></error-campo></label>
+        <label class="field">Hora<input v-model="s.editar.inicio" placeholder="18:00" maxlength="5" :aria-invalid="s.editar.campo === 'inicio'" aria-describedby="error-inicio" @input="limpiarCampo(s.editar, 'inicio')"><error-campo :f="s.editar" campo="inicio"></error-campo></label>
+        <div class="field full">Duración<div class="chips"><button type="button" v-for="m in DURACIONES" :key="m" :class="{ on: Number(s.editar.minutos) === m }" @click="s.editar.minutos = m; limpiarCampo(s.editar, 'minutos')">{{ duracion(m) }}</button></div><error-campo :f="s.editar" campo="minutos"></error-campo></div>
+        <label class="field">Precio<input v-model="s.editar.precio" inputmode="decimal" :aria-invalid="s.editar.campo === 'precio'" aria-describedby="error-precio" @input="s.editar.precioTocado = true; limpiarCampo(s.editar, 'precio')"><error-campo :f="s.editar" campo="precio"></error-campo></label>
         <label class="field">Teléfono (opcional)<input v-model="s.editar.telefono" inputmode="tel" maxlength="20"></label>
-        <label class="field full">A nombre de<input v-model="s.editar.cliente" maxlength="60"></label>
+        <label class="field full">A nombre de<input v-model="s.editar.cliente" maxlength="60" :aria-invalid="s.editar.campo === 'cliente'" aria-describedby="error-cliente" @input="limpiarCampo(s.editar, 'cliente')"><error-campo :f="s.editar" campo="cliente"></error-campo></label>
         <label class="field full">Nota (opcional)<input v-model="s.editar.nota" maxlength="200"></label>
       </div>
       <h2 class="sec" style="margin:16px 0 8px">Ocupado ese día en {{ canchaDe(s.editar.canchaId).corto }}</h2>
@@ -81,7 +82,7 @@
       <div v-else-if="!s.editar.ocupado.length" class="faint">Libre todo el día.</div>
       <div v-else class="ocupado"><div v-for="o in s.editar.ocupado" :key="o.etiqueta" :class="{ bajo: choquesEdicion.includes(o) }">{{ o.etiqueta }}</div></div>
       <div v-if="choquesEdicion.length" class="error">Ese horario choca. Elige otra hora o duración.</div>
-      <div v-if="s.editar.error" class="error">{{ s.editar.error }}</div>
+      <div v-if="s.editar.error && !s.editar.campo" class="error">{{ s.editar.error }}</div>
       <div class="acciones"><button type="button" class="btn" @click="s.editar = null" :disabled="s.editar.enviando">Cancelar</button><button class="btn primary" :disabled="s.editar.enviando" :aria-busy="s.editar.enviando">{{ s.editar.enviando ? 'Guardando…' : 'Guardar' }}</button></div>
     </form>
   </div>
@@ -97,8 +98,8 @@
   <div v-if="s.verPrecios" class="modal-bg" @click.self="s.verPrecios = null">
     <form class="card modal" @submit.prevent="guardarPrecios">
       <h3>Precio por hora</h3>
-      <div style="display:grid;gap:14px"><label v-for="ch in CANCHAS" :key="ch.id" class="field">{{ ch.nombre }}<input v-model="s.verPrecios.valores[ch.id]" inputmode="decimal"></label></div>
-      <div v-if="s.verPrecios.error" class="error">{{ s.verPrecios.error }}</div>
+      <div style="display:grid;gap:14px"><label v-for="ch in CANCHAS" :key="ch.id" class="field">{{ ch.nombre }}<input v-model="s.verPrecios.valores[ch.id]" inputmode="decimal" :aria-invalid="s.verPrecios.campo === 'precios' && s.verPrecios.cancha === ch.id" :aria-describedby="s.verPrecios.cancha === ch.id ? 'error-precios' : null" @input="limpiarCampo(s.verPrecios, 'precios')"><error-campo v-if="s.verPrecios.cancha === ch.id" :f="s.verPrecios" campo="precios"></error-campo></label></div>
+      <div v-if="s.verPrecios.error && !s.verPrecios.campo" class="error">{{ s.verPrecios.error }}</div>
       <div class="acciones"><button type="button" class="btn" @click="s.verPrecios = null">Cancelar</button><button class="btn primary" :disabled="s.verPrecios.enviando" :aria-busy="s.verPrecios.enviando">Guardar</button></div>
     </form>
   </div>

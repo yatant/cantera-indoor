@@ -6,8 +6,11 @@ import {
     ocupado, choques, finDe, minutosDe,
 } from './datos.js';
 import { usarCobros } from './comun.js';
+import { fijarError } from '../comun/campos.js';
 import { dinero, isoDia, deIso, sumarDias, parseCentavos, centavosATexto } from '../tienda/resumen.js';
 import { CANCHAS, canchaDe } from '../../public-index/canchas.js';
+import { enlaceWhatsApp } from '../../public-index/contacto.js';
+import { mensajeRenta } from '../comun/recordatorios.js';
 
 const { reactive, computed, watch } = Vue;
 const lunesDe = (d) => sumarDias(d, -((d.getDay() + 6) % 7));
@@ -60,7 +63,7 @@ crearPagina({
             const base = r || { id: '', canchaId: CANCHAS[0].id, fecha: hoy >= s.lunes && hoy <= domingo.value ? hoy : s.lunes, inicio: '18:00', minutos: 60, cliente: '', telefono: '', nota: '' };
             s.editar = {
                 original: r, ...base, precio: r ? centavosATexto(r.precioCent) : centavosATexto(precioSugerido(base.canchaId, base.minutos)),
-                precioTocado: !!r, ocupado: null, error: '', enviando: false,
+                precioTocado: !!r, ocupado: null, error: '', campo: '', enviando: false,
             };
             revisar();
         }
@@ -82,12 +85,12 @@ crearPagina({
         async function guardarEdicion() {
             const e = s.editar, precioCent = parseCentavos(e.precio || '0');
             const o = e.original;
-            e.error = !e.cliente.trim() ? 'Escribe a nombre de quién es la renta.'
+            fijarError(e, !e.cliente.trim() ? 'Escribe a nombre de quién es la renta.'
                 : !/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(e.inicio) ? 'Escribe la hora como 18:00.'
                 : e.minutos < 30 || e.minutos > 360 ? 'La renta debe durar entre 30 minutos y 6 horas.'
                 : precioCent == null ? 'El precio no es válido.'
                 : choquesEdicion.value.length ? `Choca con ${choquesEdicion.value.map(c => c.etiqueta).join(', ')}.`
-                : !o && e.fecha < hoy ? 'La fecha ya pasó.' : '';
+                : !o && e.fecha < hoy ? 'La fecha ya pasó.' : '', ['cliente', 'inicio', 'minutos', 'precio', 'fecha']);
             if (e.error) return;
             const r = { id: o?.id || '', canchaId: e.canchaId, fecha: e.fecha, inicio: e.inicio, minutos: Number(e.minutos), cliente: e.cliente, telefono: e.telefono, precioCent, nota: e.nota, estado: 'apartada' };
             const cambios = o ? [
@@ -101,7 +104,7 @@ crearPagina({
                 avisar(o ? 'Renta actualizada' : 'Renta apartada');
                 s.editar = null;
                 s.lunes = isoDia(lunesDe(deIso(r.fecha)));
-            } catch (err) { e.error = msj(err); e.enviando = false; }
+            } catch (err) { fijarError(e, msj(err), []); e.enviando = false; }
         }
 
         // ----- Cancelar, cobrar, precios -----
@@ -115,22 +118,28 @@ crearPagina({
             const falta = Math.max(0, r.precioCent - (pagado.value[r.id] || 0));
             cob.abrirCobro({ titulo: `Cobrar renta de ${r.cliente}`, pagador: { rentaId: r.id, rentaFecha: r.fecha, cliente: r.cliente }, conceptos: ['renta'], sugeridoCent: falta });
         }
-        const abrirPrecios = () => (s.verPrecios = { valores: Object.fromEntries(CANCHAS.map(c => [c.id, centavosATexto(s.precios[c.id] || 0)])), error: '', enviando: false });
+        /** Recordatorio por WhatsApp con la cancha, el horario y el saldo; '' si no hay teléfono. Igual que RentasCobros.kt. */
+        const whatsRenta = (r) => enlaceWhatsApp(r.telefono || '', mensajeRenta({
+            cliente: r.cliente, canchaNombre: canchaDe(r.canchaId).nombre, fecha: r.fecha, inicio: r.inicio, fin: finDe(r),
+            precioCent: r.precioCent, pagadoCent: pagado.value[r.id] || 0,
+        }));
+        const abrirPrecios = () => (s.verPrecios = { valores: Object.fromEntries(CANCHAS.map(c => [c.id, centavosATexto(s.precios[c.id] || 0)])), error: '', campo: '', cancha: '', enviando: false });
         async function guardarPrecios() {
             const d = s.verPrecios, p = {};
             for (const c of CANCHAS) {
                 const v = parseCentavos(d.valores[c.id] || '0');
-                if (v == null) { d.error = `El precio de ${c.nombre} no es válido.`; return; }
+                if (v == null) { fijarError(d, `El precio de ${c.nombre} no es válido.`, ['precios']); d.cancha = c.id; return; }
                 p[c.id] = v;
             }
+            fijarError(d, '', []);
             d.enviando = true;
             try { await guardarConfigRentas(p); avisar('Precios guardados'); s.verPrecios = null; }
-            catch (e) { d.error = msj(e); d.enviando = false; }
+            catch (e) { fijarError(d, msj(e), []); d.enviando = false; }
         }
 
         return {
             ...cob, s, hoy, etiquetaSemana, moverSemana, pagado, porDia, abrirRenta, choquesEdicion, guardarEdicion,
-            abrirCancelarRenta, confirmarCancelarRenta, cobrarRenta, abrirPrecios, guardarPrecios,
+            abrirCancelarRenta, confirmarCancelarRenta, cobrarRenta, whatsRenta, abrirPrecios, guardarPrecios,
             dinero, canchaDe, CANCHAS, DURACIONES, duracion, finDe, irAHoy: () => (s.lunes = isoDia(lunesDe(new Date()))),
         };
     },

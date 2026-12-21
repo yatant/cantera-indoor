@@ -22,7 +22,7 @@
 <pos-marco>
   <section>
     <div class="page-head">
-      <div><h1>Resultados</h1><p>Todo lo que entró en el mes (tienda, cuotas, rentas y escuelita) menos el costo de lo vendido y los gastos.</p></div>
+      <div><h1>Resultados</h1><p>Todo lo que entró en el mes (tienda, cuotas, rentas y escuelita) menos el costo de lo vendido, las cortesías y los gastos.</p></div>
       <div class="toolbar" style="margin:0">
         <label class="field" style="flex:0 0 170px">Mes<input type="month" v-model="s.mes" :max="mesActual"></label>
         <span style="align-self:flex-end"><button class="btn" :disabled="s.cargando" @click="cargar(false)" title="Actualizar" aria-label="Actualizar"><i class="fa-solid fa-rotate" :class="{ 'fa-spin': s.cargando }"></i></button></span>
@@ -50,8 +50,9 @@
         <h2 class="sec">Costos y gastos</h2>
         <div class="corte-filas">
           <div><span>Costo de lo vendido en la tienda</span><b>{{ dinero(r.costoVentasCent) }}</b></div>
+          <div v-if="r.cortesiasCostoCent"><span>Cortesías (a costo)</span><b>{{ dinero(r.cortesiasCostoCent) }}</b></div>
           <div v-for="g in r.gastos" :key="g.id"><span>{{ g.etiqueta }}</span><b>{{ dinero(g.cent) }}</b></div>
-          <div class="fuerte"><span>Total</span><b>{{ dinero(r.costoVentasCent + r.gastosCent) }}</b></div>
+          <div class="fuerte"><span>Total</span><b>{{ dinero(r.costoVentasCent + r.cortesiasCostoCent + r.gastosCent) }}</b></div>
         </div>
       </div>
       <div v-if="r.entradasPorMetodo.length || r.salidasPorMetodo.length" class="card panel full">

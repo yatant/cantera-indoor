@@ -90,4 +90,27 @@ class CamposErrorTest {
             "Sin conexión. Intenta de nuevo." to null,
         ).forEach { (m, campo) -> assertEquals(m, campo, CamposError.campo(m, c)) }
     }
+
+    @Test
+    fun `Cuenta, rentas y pádel`() {
+        val c = listOf("telefono", "nombre", "imagenUrl", "enlace", "cliente", "inicio", "minutos", "fecha", "precio", "precios", "horario")
+        listOf(
+            "Escribe el número a 10 dígitos, por ejemplo 627 123 4567." to "telefono",
+            "Escribe el nombre del patrocinador." to "nombre",
+            "El nombre es muy largo (máximo 40 letras)." to "nombre",
+            "Pega la dirección del logo; debe empezar con https://" to "imagenUrl",
+            "El enlace debe empezar con https:// (o déjalo vacío)." to "enlace",
+            "Caben hasta 12 patrocinadores." to null,
+            "Escribe a nombre de quién es la renta." to "cliente",
+            "Escribe la hora como 18:00." to "inicio",
+            "La renta debe durar entre 30 minutos y 6 horas." to "minutos",
+            "El precio no es válido." to "precio",
+            "Choca con Liga 19:00–20:00." to null,
+            "La fecha ya pasó." to "fecha",
+            "El precio de Fútbol rápido no es válido." to "precios",
+            "Lunes: escribe las horas como 08:00." to "horario",
+            "Sábado: cierra al menos 1 hora después de abrir." to "horario",
+            "Sin conexión. Intenta de nuevo." to null,
+        ).forEach { (m, esperado) -> assertEquals(m, esperado, CamposError.campo(m, c)) }
+    }
 }

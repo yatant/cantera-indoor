@@ -34,6 +34,7 @@ import com.blacklabs.cantera.admin.data.ContactoRepository
 import com.blacklabs.cantera.admin.data.Usuario
 import com.blacklabs.cantera.admin.data.mensajeDeError
 import com.blacklabs.cantera.admin.ui.components.SectionCard
+import com.blacklabs.cantera.admin.ui.components.rememberErrorCampo
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -80,6 +81,7 @@ class ContactoViewModel(private val repo: ContactoRepository = ContactoRepositor
 @Composable
 fun ContactoSeccion(usuario: Usuario, snackbar: SnackbarHostState, vm: ContactoViewModel = viewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
+    val err = rememberErrorCampo(state.op.error, "telefono")
     var texto by rememberSaveable { mutableStateOf("") }
     var cargado by remember { mutableStateOf(false) }
 
@@ -98,22 +100,23 @@ fun ContactoSeccion(usuario: Usuario, snackbar: SnackbarHostState, vm: ContactoV
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
                 value = texto,
-                onValueChange = { v -> texto = v.filter { it.isDigit() || it in " +()-" }.take(20) },
+                onValueChange = { v -> texto = v.filter { it.isDigit() || it in " +()-" }.take(20); err.alEscribir("telefono") },
                 label = { Text("Número a 10 dígitos") },
                 placeholder = { Text("627 123 4567") },
                 singleLine = true,
                 enabled = !state.cargando,
-                isError = state.op.error != null,
+                isError = err.es("telefono"),
+                supportingText = err.texto("telefono"),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                 modifier = Modifier.weight(1f),
             )
-            FilledTonalButton(onClick = { vm.guardar(texto, usuario) }, enabled = !state.cargando && !state.op.guardando) {
+            FilledTonalButton(onClick = { err.alEnviar(); vm.guardar(texto, usuario) }, enabled = !state.cargando && !state.op.guardando) {
                 Icon(Icons.Default.Phone, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(if (state.op.guardando) "Guardando…" else "Guardar")
             }
         }
-        state.op.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+        err.pie?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         Text(
             if (state.whatsapp.isEmpty()) "Ahora la web no muestra WhatsApp." else "Ahora la web muestra ${Contacto.telefonoBonito(state.whatsapp)}.",
             style = MaterialTheme.typography.bodySmall,

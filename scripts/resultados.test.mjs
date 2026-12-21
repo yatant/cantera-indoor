@@ -103,3 +103,16 @@ test('libro csv con ventas por día, compras a proveedor y datos de la factura d
     assert.equal(lineas[4], '2026-11-06,Ingreso,Tienda,Ventas del día · 3 tickets,Efectivo,30.00,,,,');
     assert.equal(lineas[5], '2026-11-07,Ingreso,Tienda,Ventas del día · 1 ticket,Efectivo,10.00,,,,');
 });
+
+test('las cortesías se restan a costo en la utilidad y salen en el libro', () => {
+    const r = estadoResultados({ ventasCent: 100_000, costoCent: 40_000, cortesiasCostoCent: 5_000, gastos: [gasto('otros', 10_000)] });
+    assert.equal(r.cortesiasCostoCent, 5_000);
+    assert.equal(r.utilidadBrutaCent, 55_000);
+    assert.equal(r.utilidadCent, 45_000);
+    assert.equal(r.ingresosCent, 100_000); // una cortesía no es ingreso
+    const sin = estadoResultados({ ventasCent: 100_000, costoCent: 40_000 });
+    assert.equal(sin.cortesiasCostoCent, 0);
+    const csv = libroCsv({ mes: '2026-11', ventasPorMetodo: { efectivo: 100_000 }, costoCent: 40_000, cortesiasCostoCent: 5_000 });
+    assert.ok(csv.includes('2026-11,Costo,Cortesías,Tienda · regalado a costo,,,50.00,'));
+    assert.ok(!libroCsv({ mes: '2026-11', costoCent: 1 }).includes('Cortesías'));
+});

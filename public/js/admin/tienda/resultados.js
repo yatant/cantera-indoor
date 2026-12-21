@@ -32,7 +32,7 @@ crearPagina({
                 const r = resumenes[0] || {};
                 const ventasPorMetodo = Object.fromEntries(Object.entries(r.metodos || {})
                     .filter(([, v]) => typeof v?.cent === 'number').map(([k, v]) => [k, v.cent]));
-                if (s.mes === mes) s.datos = { mes, ventasCent: r.ventasCent || 0, costoCent: r.costoCent || 0, ventasPorMetodo, cobros, pagos, gastos };
+                if (s.mes === mes) s.datos = { mes, ventasCent: r.ventasCent || 0, costoCent: r.costoCent || 0, cortesiasCostoCent: r.cortesias?.costoCent || 0, ventasPorMetodo, cobros, pagos, gastos };
             } catch (e) { if (s.mes === mes) s.error = msj(e); }
             finally { if (s.mes === mes) s.cargando = false; }
         }
@@ -50,7 +50,7 @@ crearPagina({
             } catch (e) { s.exportando = false; avisar(`No se pudo armar el libro: ${msj(e)}`, true); return; }
             if (Object.keys(d.pagos).length) { try { alumnos = await nombresAlumnos(); } catch { /* va el id corto */ } }
             const csv = libroCsv({
-                mes: d.mes, ventasPorMetodo: d.ventasPorMetodo, dias: ventasPorDia(diarios), costoCent: d.costoCent,
+                mes: d.mes, ventasPorMetodo: d.ventasPorMetodo, dias: ventasPorDia(diarios), costoCent: d.costoCent, cortesiasCostoCent: d.cortesiasCostoCent,
                 cobros: d.cobros, pagosEscuela: d.pagos, gastos: d.gastos, compras, alumnos,
             });
             const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));

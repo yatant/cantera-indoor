@@ -12,7 +12,7 @@ import com.blacklabs.cantera.admin.data.ResumenGastos
 
 /**
  * Estado de resultados de un mes: todo lo que entró (tienda, cuotas de equipos, rentas, pádel, escuelita)
- * menos el costo de lo vendido y los gastos. Lecturas: 1 resumen mensual del POS + los cobros y los
+ * menos el costo de lo vendido, las cortesías y los gastos. Lecturas: 1 resumen mensual del POS + los cobros y los
  * gastos del mes + 1 documento de pagos de la escuelita.
  */
 object EstadoResultados {
@@ -28,10 +28,12 @@ object EstadoResultados {
         val entradasPorMetodo: List<Pair<String, Long>> = emptyList(),
         /** Gastos por cómo se pagaron (transferencia, efectivo aparte, del cajón…), de mayor a menor. */
         val salidasPorMetodo: List<Pair<String, Long>> = emptyList(),
+        /** Costo de lo regalado en cortesías (no es venta, pero sí salió del inventario). */
+        val cortesiasCostoCent: Long = 0,
     ) {
         val ingresosCent get() = ingresos.sumOf { it.cent }
         val gastosCent get() = gastos.sumOf { it.second }
-        val utilidadBrutaCent get() = ingresosCent - costoVentasCent
+        val utilidadBrutaCent get() = ingresosCent - costoVentasCent - cortesiasCostoCent
         val utilidadCent get() = utilidadBrutaCent - gastosCent
 
         /** Margen sobre los ingresos, en porcentaje; null si no hubo ingresos. */
@@ -50,6 +52,11 @@ object EstadoResultados {
         gastos: List<Gasto>,
         /** Ventas de la tienda por método (`pos_resumen_mensual.metodos.{metodo}.cent`). */
         ventasPorMetodo: Map<String, Long> = emptyMap(),
+        /**
+         * Lo regalado a costo (`pos_resumen_mensual.cortesias.costoCent`); se resta como costo, igual que
+         * la «ganancia real» de Estadísticas.
+         */
+        cortesiasCostoCent: Long = 0,
     ): Resultado {
         val ok = cobros.filterNot { it.cancelado }
         fun suma(vararg c: ConceptoCobro) = ok.filter { it.concepto in c }.sumOf { it.montoCent }
@@ -72,6 +79,7 @@ object EstadoResultados {
             ingresos, costoCent, ResumenGastos.de(gastos).porCategoria,
             entradasPorMetodo = entradas.toList().sortedByDescending { it.second },
             salidasPorMetodo = salidas.toList().sortedByDescending { it.second },
+            cortesiasCostoCent = cortesiasCostoCent.coerceAtLeast(0),
         )
     }
 
@@ -115,6 +123,8 @@ object EstadoResultados {
         dias: List<VentaDia> = emptyList(),
         /** Compras del mes (`pos_compras` con `mes`). */
         compras: List<Compra> = emptyList(),
+        /** Costo de las cortesías del mes (renglón «Cortesías», tipo Costo). */
+        cortesiasCostoCent: Long = 0,
     ): String {
         data class Fila(
             val fecha: String, val tipo: String, val concepto: String, val detalle: String, val metodo: String,
@@ -131,6 +141,7 @@ object EstadoResultados {
             }
         }
         if (costoCent != 0L) filas += Fila(mes, "Costo", "Costo de lo vendido", "Tienda", "", 0, costoCent, "")
+        if (cortesiasCostoCent > 0) filas += Fila(mes, "Costo", "Cortesías", "Tienda · regalado a costo", "", 0, cortesiasCostoCent, "")
         cobros.filterNot { it.cancelado }.forEach { c ->
             val detalle = when (c.tipo) {
                 com.blacklabs.cantera.admin.data.TipoCobro.Renta -> "${c.cliente} · renta ${c.rentaFecha}".trim()

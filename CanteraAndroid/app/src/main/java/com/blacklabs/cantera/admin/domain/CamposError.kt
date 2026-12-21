@@ -46,6 +46,18 @@ object CamposError {
         Regex("^(Agrega al menos un producto|Cada producto necesita|Revisa el costo de cada producto|Hay un producto repetido|La compra no puede ser de \\$0)") to "productos",
         Regex("^Elige de qué caja") to "turno",
         Regex("^Elige cómo se pagó") to "pago",
+        // WhatsApp del negocio y patrocinadores (Cuenta)
+        Regex("^Escribe el número a 10 dígitos") to "telefono",
+        Regex("^Pega la dirección del logo") to "imagenUrl",
+        Regex("^El enlace debe empezar con https://") to "enlace",
+        // Rentas y pádel (Cobros)
+        Regex("^Escribe a nombre de quién es la renta") to "cliente",
+        Regex("^Escribe la hora como") to "inicio",
+        Regex("^La renta debe durar entre") to "minutos",
+        Regex("^La fecha ya pasó") to "fecha",
+        Regex("^El precio no es válido") to "precio",
+        Regex("^El precio de .+ no es válido") to "precios",
+        Regex("^[^:]+: (escribe las horas como|cierra al menos 1 hora)") to "horario",
     )
 
     /** Campo de [campos] al que va [error], o null si va al pie. */

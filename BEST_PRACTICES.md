@@ -143,6 +143,7 @@ La app Android y el panel web `/admin` hacen **lo mismo**: cualquier usuario deb
 | UI de caja y corte | `CanteraAndroid/app/src/test/.../ui/caja/CajaUiTest.kt` (Compose + Robolectric, mismo comando, sin emulador) | Todo cambio en cobrar, corte o salidas de efectivo |
 | Recalculo de resúmenes del POS | `scripts/` (`npm test`) | Todo cambio en `deltasVenta` o en el formato de los resúmenes |
 | Cálculos espejo de la web y paridad app ↔ web | `scripts/` (`npm test`: `compras`, `resultados`, `paridad`…) | Todo cambio en un cálculo espejo, o al agregar o quitar una sección o pestaña |
+| Contraste AA de los temas (web y app) | `scripts/contraste.test.mjs` (`npm test`) | Todo cambio de color en `cantera.css`, `index.css` (color por cancha), `Color.kt` o `Theme.kt`. Fondos con texto blanco: `--primary-fill` / `RellenoPrimario`, nunca `--primary` |
 | Manual en emuladores | `firebase emulators:start` + app / `/admin/?emulador` | Flujos nuevos de escritura |
 
 - Todo lo que toca **dinero** (POS, cobranza) o **estadísticas acumuladas** necesita prueba unitaria, incluidos casos borde (cancelaciones, meses sin pago, empates, refuerzos).
@@ -177,7 +178,7 @@ Checklist antes de `firebase deploy`:
 - [ ] Si cambió un cálculo espejo, web y app actualizados juntos.
 - [ ] Si cambió el modelo de datos: compatibilidad con documentos existentes o migración lista.
 - [ ] Documentación (`README.md`, `POS.md`, `ESCUELA.md`, `CanteraAndroid/README.md`) al día.
-- [ ] Desplegar solo lo que cambió: `--only hosting`, `--only firestore:rules`, `--only firestore:indexes`, `--only database` (reglas del marcador en vivo).
+- [ ] La web se publica con `npm run desplegar:web` (construye `dist/` y hace `--only hosting`); lo demás, solo lo que cambió: `--only firestore:rules`, `--only firestore:indexes`, `--only database` (reglas del marcador en vivo).
 
 Después de desplegar, abre la web, la TV y la app y verifica el flujo tocado.
 

@@ -22,7 +22,7 @@ const { reactive, computed } = Vue;
 crearPagina({
     seccion: 'cuenta', sub: 'index',
     setup({ ses, msj, avisar, usuario, alEntrar }) {
-        const s = reactive({ nombre: null, password: null, pines: [], pin: null, contacto: { cargando: true, whatsapp: '', texto: '', error: '', enviando: false } });
+        const s = reactive({ nombre: null, password: null, pines: [], pin: null, contacto: { cargando: true, whatsapp: '', texto: '', error: '', campo: '', enviando: false } });
         const esAdmin = computed(() => usuario()?.rol === 'admin');
         alEntrar((u) => (u.rol === 'admin' ? escucharPines((l) => (s.pines = l)) : null));
 
@@ -36,14 +36,14 @@ crearPagina({
         }, (e) => { s.contacto.cargando = false; avisar(msj(e), true); }) : null));
         async function guardarContacto() {
             const c = s.contacto;
-            c.error = errorTelefono(c.texto) || '';
+            fijarError(c, errorTelefono(c.texto), ['telefono']);
             if (c.error) return;
             c.enviando = true;
             try {
                 const whatsapp = limpiarTelefono(c.texto);
                 await setDoc(refContacto, { whatsapp, actualizado: serverTimestamp(), actualizadoPor: usuario().uid });
                 avisar(whatsapp ? 'WhatsApp guardado' : 'Se quitó el WhatsApp de la web');
-            } catch (e) { c.error = msj(e); }
+            } catch (e) { fijarError(c, msj(e), []); }
             c.enviando = false;
         }
         const miPin = computed(() => s.pines.find(p => p.id === usuario()?.uid) || null);

@@ -65,6 +65,7 @@ import com.blacklabs.cantera.admin.ui.components.FranjaTorneo
 import com.blacklabs.cantera.admin.ui.components.Pill
 import com.blacklabs.cantera.admin.ui.components.TorneoDot
 import com.blacklabs.cantera.admin.ui.components.TorneoEtiqueta
+import com.blacklabs.cantera.admin.ui.theme.RellenoPrimario
 import com.blacklabs.cantera.admin.ui.theme.TeamNameStyle
 import com.blacklabs.cantera.admin.ui.theme.torneoColor
 
@@ -351,7 +352,7 @@ internal fun EquiposPanel(
                     headlineContent = { Text(eq.nombre, style = MaterialTheme.typography.titleSmall.merge(TeamNameStyle)) },
                     supportingContent = { Text(eq.nombreTorneo, color = torneoColor(eq.torneoId)) },
                     trailingContent = {
-                        if (eq.juegos > 0) Badge(containerColor = MaterialTheme.colorScheme.primary) { Text("${eq.juegos}") }
+                        if (eq.juegos > 0) Badge(containerColor = RellenoPrimario) { Text("${eq.juegos}") }
                         else Text("LIBRE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
                     },
                 )

@@ -1,6 +1,8 @@
 package com.blacklabs.cantera.admin.ui.escuela
 
+import java.time.LocalDate
 import com.blacklabs.cantera.admin.domain.Padel
+import com.blacklabs.cantera.admin.domain.Recordatorios
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
@@ -204,11 +206,11 @@ fun EscuelaScreen(
                 onEditar = { abiertoId = null; editar = s.alumno },
                 onLlamar = { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${s.alumno.telefono}"))) },
                 onWhatsApp = {
-                    // Mismo mensaje que el panel web (escuela/index.js · whatsTutor)
-                    val num = Padel.limpiarTelefono(s.alumno.telefono).let { if (it.length == 10) "52$it" else it }
-                    val saludo = s.alumno.tutor.trim().split(" ").firstOrNull().orEmpty().let { if (it.isBlank()) "" else " $it" }
-                    val texto = Uri.encode("Hola$saludo, le escribimos de la escuelita de La Cantera sobre ${s.alumno.nombre}.")
-                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$num?text=$texto")))
+                    // Mismo mensaje que el panel web (escuela/index.js · whatsTutor): si debe meses, los dice con el total
+                    val texto = Recordatorios.mensajeEscuela(s.alumno.nombre, s.alumno.tutor, s.mesesQueDebe, state.config.cuotaCent, LocalDate.now().year)
+                    val url = Recordatorios.enlaceWhatsApp(s.alumno.telefono, texto)
+                        ?: "https://wa.me/${Padel.limpiarTelefono(s.alumno.telefono)}?text=${Uri.encode(texto)}"
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                 },
             )
         }

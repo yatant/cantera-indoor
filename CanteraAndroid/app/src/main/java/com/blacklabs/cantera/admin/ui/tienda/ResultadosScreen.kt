@@ -66,6 +66,7 @@ data class ResultadosUiState(
 data class DatosMes(
     val ventasPorMetodo: Map<String, Long>,
     val costoCent: Long,
+    val cortesiasCostoCent: Long = 0,
     val cobros: List<com.blacklabs.cantera.admin.data.Cobro>,
     val pagosEscuela: Map<String, com.blacklabs.cantera.admin.data.PagoMes>,
     val gastos: List<com.blacklabs.cantera.admin.data.Gasto>,
@@ -113,6 +114,7 @@ class ResultadosViewModel(
                 val datos = DatosMes(
                     ventasPorMetodo = porMetodo,
                     costoCent = (r["costoCent"] as? Number)?.toLong() ?: 0,
+                    cortesiasCostoCent = ((r["cortesias"] as? Map<*, *>)?.get("costoCent") as? Number)?.toLong() ?: 0,
                     cobros = cobrosMes.await(),
                     pagosEscuela = pagos.await(),
                     gastos = gastos.await(),
@@ -124,6 +126,7 @@ class ResultadosViewModel(
                     pagosEscuela = datos.pagosEscuela.values,
                     gastos = datos.gastos,
                     ventasPorMetodo = porMetodo,
+                    cortesiasCostoCent = datos.cortesiasCostoCent,
                 )
             }.onSuccess { (datos, res) -> _state.update { if (it.mes == mes) it.copy(resultado = res, datos = datos, error = null, cargando = false) else it } }
                 .onFailure { e -> _state.update { if (it.mes == mes) it.copy(error = mensajeDeError(e), cargando = false) else it } }
@@ -159,6 +162,7 @@ class ResultadosViewModel(
                 m, d.ventasPorMetodo, d.costoCent, d.cobros, d.pagosEscuela, d.gastos, alumnos,
                 dias = EstadoResultados.ventasPorDia(diarios.map { it.id to it.datos }),
                 compras = comprasMes,
+                cortesiasCostoCent = d.cortesiasCostoCent,
             )
             _state.update { it.copy(exportando = false) }
             listo("cantera-libro-${s.mes}.csv", csv)
@@ -230,9 +234,10 @@ fun ResultadosContenido(modifier: Modifier = Modifier, vm: ResultadosViewModel =
                     item {
                         SectionCard("Costos y gastos", Modifier.widthIn(max = 720.dp)) {
                             Renglon("Costo de lo vendido en la tienda", dinero(r.costoVentasCent))
+                            if (r.cortesiasCostoCent > 0) Renglon("Cortesías (a costo)", dinero(r.cortesiasCostoCent))
                             r.gastos.forEach { (cat, cent) -> Renglon(cat.label, dinero(cent)) }
                             HorizontalDivider()
-                            Renglon("Total", dinero(r.costoVentasCent + r.gastosCent), fuerte = true)
+                            Renglon("Total", dinero(r.costoVentasCent + r.cortesiasCostoCent + r.gastosCent), fuerte = true)
                         }
                     }
                     if (r.entradasPorMetodo.isNotEmpty() || r.salidasPorMetodo.isNotEmpty()) {

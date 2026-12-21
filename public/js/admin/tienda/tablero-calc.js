@@ -73,7 +73,7 @@ export function tablero({ actual, anterior, hoy }) {
     const antesPorFuente = ingresosHastaDia({ ...anterior, dia: corteAnterior });
     const antesMismoDia = antesPorFuente.reduce((t, i) => t + i.cent, 0);
     const ahoraMismoDia = ahoraPorFuente.reduce((t, i) => t + i.cent, 0);
-    const anteriorCompleto = estadoResultados({ ...anterior, costoCent: 0, gastos: [] }).ingresosCent;
+    const anteriorCompleto = estadoResultados({ ...anterior, costoCent: 0, cortesiasCostoCent: 0, gastos: [] }).ingresosCent;
     const hoyDia = enCurso ? corte : null;
     const hoyPorFuente = hoyDia ? ingresosHoy(actual, hoyDia) : null;
     return {

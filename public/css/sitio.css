@@ -49,7 +49,7 @@ h2.sec.primero { margin-top: 8px; }
 @media (max-width: 520px) { h2.sec, .sec-titulo h2 { font-size: 21px; } .sheet h2.sec { font-size: 18px; } }
 
 /* ---------- Botones y enlaces ---------- */
-.boton { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 0 18px; border-radius: var(--radius-sm); font-family: inherit; font-weight: 800; font-size: 14px; text-decoration: none; cursor: pointer; color: var(--on-primary); background: linear-gradient(135deg, var(--primary), color-mix(in srgb, var(--primary) 70%, #000)); border: 1px solid transparent; box-shadow: 0 8px 20px color-mix(in srgb, var(--primary) 28%, transparent); transition: transform .15s, box-shadow .2s; }
+.boton { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 0 18px; border-radius: var(--radius-sm); font-family: inherit; font-weight: 800; font-size: 14px; text-decoration: none; cursor: pointer; color: var(--on-primary); background: linear-gradient(135deg, var(--primary-fill), color-mix(in srgb, var(--primary-fill) 70%, #000)); border: 1px solid transparent; box-shadow: 0 8px 20px color-mix(in srgb, var(--primary-fill) 28%, transparent); transition: transform .15s, box-shadow .2s; }
 .boton:hover { transform: translateY(-1px); }
 .boton:active { transform: scale(.97); }
 .boton.sec { color: var(--text); background: var(--surface); border-color: var(--border); box-shadow: var(--shadow); }

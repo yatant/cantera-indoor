@@ -139,6 +139,9 @@ class CobrosViewModel(
 
     private fun fallo(msg: String) = _state.update { it.copy(op = Operacion(error = msg)) }
 
+    /** Error que encuentra el propio diálogo (un precio que no se puede leer): va junto a su campo. */
+    fun errorFormulario(msg: String) = fallo(msg)
+
     private fun ejecutar(exito: String, onDone: () -> Unit, bloque: suspend () -> Unit) {
         if (_state.value.op.guardando) return
         viewModelScope.launch {

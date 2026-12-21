@@ -3,6 +3,7 @@ import { validarAlumno, validarPago, validarCuota } from './validar.js';
 import { confirmar } from '../comun/dialogo.js';
 import { ultimoMetodo, guardarMetodo } from '../comun/gestos.js';
 import { enlaceWhatsApp } from '../../public-index/contacto.js';
+import { mensajeEscuela } from '../comun/recordatorios.js';
 import { crearPagina } from '../comun/marco.js';
 import { normalizarNombre } from '../comun/liga.js';
 import { dinero, parseCentavos, centavosATexto, isoDia } from '../tienda/resumen.js';
@@ -83,8 +84,13 @@ crearPagina({
         }
 
         // ----- Pagos -----
-        /** Enlace de WhatsApp al tutor (mismo número que «Llamar»); vacío si no hay teléfono válido. */
-        const whatsTutor = (a) => enlaceWhatsApp(a.telefono || '', `Hola${a.tutor ? ' ' + a.tutor.split(' ')[0] : ''}, le escribimos de la escuelita de La Cantera sobre ${a.nombre}.`);
+        /**
+         * Enlace de WhatsApp al tutor (mismo número que «Llamar»); vacío si no hay teléfono válido. Si debe meses,
+         * el mensaje los dice con el total (igual que Recordatorios.mensajeEscuela en la app).
+         */
+        const whatsTutor = (sit) => enlaceWhatsApp(sit.alumno.telefono || '', mensajeEscuela({
+            alumno: sit.alumno.nombre, tutor: sit.alumno.tutor, debe: sit.debe, cuotaCent: s.config.cuotaCent, anio,
+        }));
         const abrirPago = (a, mes) => (s.pago = { a, mes, monto: s.config.cuotaCent ? centavosATexto(s.config.cuotaCent) : '', metodo: ultimoMetodo(), nota: '', error: '', enviando: false });
         async function guardarPago() {
             const d = s.pago, montoCent = parseCentavos(d.monto);

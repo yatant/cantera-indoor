@@ -25,6 +25,8 @@ object Tablero {
         val mes: String,
         val ventasCent: Long = 0,
         val costoCent: Long = 0,
+        /** `pos_resumen_mensual.cortesias.costoCent`: se resta en la utilidad, igual que Resultados. */
+        val cortesiasCostoCent: Long = 0,
         val ventasPorMetodo: Map<String, Long> = emptyMap(),
         /** "06" → centavos (`pos_resumen_mensual.dias.{dd}.cent`). */
         val ventasPorDia: Map<String, Long> = emptyMap(),
@@ -110,7 +112,7 @@ object Tablero {
 
     /** Tablero de un mes. [hoy]: "2026-11-19". */
     fun calcular(actual: Mes, anterior: Mes, hoy: String): Resultado {
-        val res = EstadoResultados.calcular(actual.ventasCent, actual.costoCent, actual.cobros, actual.pagosEscuela, actual.gastos, actual.ventasPorMetodo)
+        val res = EstadoResultados.calcular(actual.ventasCent, actual.costoCent, actual.cobros, actual.pagosEscuela, actual.gastos, actual.ventasPorMetodo, actual.cortesiasCostoCent)
         val dias = diasDelMes(actual.mes)
         val corte = diaDeCorte(actual.mes, hoy)
         val enCurso = actual.mes == hoy.take(7)
