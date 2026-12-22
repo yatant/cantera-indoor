@@ -194,8 +194,10 @@ class TransmisionService : Service(), ConnectChecker {
         asegurarFiltros()
     }
 
+    /** Sin transmitir, al quitar la vista (pantalla apagada) se suelta el video con sus capas: al volver se ponen otra vez. */
     fun ocultarVista() {
         if (stream.isOnPreview) stream.stopPreview()
+        if (!stream.isStreaming) capas.quitar()
     }
 
     /**
