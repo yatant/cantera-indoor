@@ -38,6 +38,8 @@ import com.blacklabs.cantera.admin.data.PartidoSemana
 import com.blacklabs.cantera.admin.data.PreferenciasTransmision
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.retryWhen
 import com.blacklabs.cantera.admin.ui.cuenta.ClavesTransmisionDialog
 import com.blacklabs.cantera.admin.data.Usuario
 import com.blacklabs.cantera.admin.data.ConfigTransmision
@@ -109,14 +111,18 @@ fun TransmisionScreen(
     var config by remember(usuario.uid) { mutableStateOf(PreferenciasTransmision.leer(context, usuario.uid)) }
     val guardarConfig = { c: ConfigTransmision -> config = c; PreferenciasTransmision.guardar(context, usuario.uid, c) }
     // Claves que guardó el admin (1 lectura al abrir); la elegida se pone al día si el admin la cambia o la borra
-    val claves by remember { ClavesTransmisionRepository.instance.lista().catch { emit(emptyList()) } }
-        .collectAsStateWithLifecycle(initialValue = null)
+    // Si falla (sin internet o sin permiso) lo vuelve a intentar 3 veces; al cerrar «Administrar claves» se escucha de nuevo
+    var administrarClaves by remember { mutableStateOf(false) }
+    val claves by remember(administrarClaves) {
+        ClavesTransmisionRepository.instance.lista()
+            .retryWhen { _, intento -> (intento < 3).also { if (it) delay(5_000) } }
+            .catch { emit(emptyList()) }
+    }.collectAsStateWithLifecycle(initialValue = null)
     LaunchedEffect(claves) {
         val lista = claves ?: return@LaunchedEffect
         val puesta = ClavesTransmision.aplicar(config, lista)
         if (puesta != config) guardarConfig(puesta)
     }
-    var administrarClaves by remember { mutableStateOf(false) }
     // Lo último elegido en «Controles»: la pestaña y cómo repetir (lo usa también el botón rápido «Repetir»)
     var pestana by rememberSaveable { mutableStateOf(PestanaControles.EnJuego) }
     var segundosRepeticion by rememberSaveable { mutableIntStateOf(com.blacklabs.cantera.admin.domain.MemoriaRepeticion.DURACION_S) }
