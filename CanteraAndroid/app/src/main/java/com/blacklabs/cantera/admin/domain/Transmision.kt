@@ -241,6 +241,36 @@ object Transmision {
     fun subidaLenta(bitsPorSegundo: Long, calidad: Calidad): Boolean =
         bitsPorSegundo in 1 until calidad.bitrate / 2
 
+    /** Foco de la señal en la consola: verde, amarillo, rojo o cortada. */
+    enum class Senal(val etiqueta: String) { Buena("Señal buena"), Regular("Señal regular"), Debil("Señal débil"), Cortada("Sin señal") }
+
+    /** Segundos que se ve «Volvió la señal» después de reconectar. */
+    const val DURACION_SENAL_RECUPERADA = 5
+
+    /**
+     * Qué tan bien sale el video: compara lo que de verdad se envía con lo que pide la [calidad]. Null cuando no
+     * se está transmitiendo. Sin medición todavía cuenta como buena (pasa el primer segundo al conectar).
+     */
+    fun senal(estado: Estado, enviando: Long, calidad: Calidad): Senal? = when (estado) {
+        Estado.Lista, Estado.Conectando -> null
+        Estado.Reconectando -> Senal.Cortada
+        Estado.EnVivo -> when {
+            enviando <= 0 || enviando >= calidad.bitrate * 3L / 4 -> Senal.Buena
+            enviando >= calidad.bitrate / 2L -> Senal.Regular
+            else -> Senal.Debil
+        }
+    }
+
+    /**
+     * Nombre del archivo de la copia del video: «Cantera 2026-12-22 18-50 AMA vs FER.mp4», o sin equipos si se
+     * transmite sin marcador.
+     */
+    fun nombreCopia(fecha: java.time.LocalDateTime, local: String?, visitor: String?): String {
+        val cuando = "%04d-%02d-%02d %02d-%02d".format(fecha.year, fecha.monthValue, fecha.dayOfMonth, fecha.hour, fecha.minute)
+        val partido = if (local != null && visitor != null) " ${abreviatura(local)} vs ${abreviatura(visitor)}" else ""
+        return "Cantera $cuando$partido.mp4"
+    }
+
     /** Traduce el motivo de un fallo de conexión de la librería a un mensaje para el usuario. */
     fun mensajeFallo(razon: String?): String {
         val r = razon.orEmpty().lowercase()

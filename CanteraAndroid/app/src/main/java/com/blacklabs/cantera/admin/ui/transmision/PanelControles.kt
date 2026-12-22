@@ -1,0 +1,441 @@
+package com.blacklabs.cantera.admin.ui.transmision
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Cameraswitch
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.HourglassTop
+import androidx.compose.material.icons.filled.Leaderboard
+import androidx.compose.material.icons.filled.Summarize
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MicOff
+import androidx.compose.material.icons.filled.PanTool
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PauseCircle
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.SportsSoccer
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.Update
+import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.text.TextAutoSize
+import com.blacklabs.cantera.admin.domain.AvisosVideo
+import com.blacklabs.cantera.admin.domain.PantallasVideo
+import com.blacklabs.cantera.admin.domain.RelojPartido
+import com.blacklabs.cantera.admin.ui.components.ControlSegmentado
+import com.blacklabs.cantera.admin.ui.components.BotonPrincipal
+import com.blacklabs.cantera.admin.ui.components.Button
+import com.blacklabs.cantera.admin.ui.components.botonRelleno
+import com.blacklabs.cantera.admin.ui.theme.RellenoPrimario
+
+/**
+ * Todos los controles de la transmisión juntos, en un panel a la derecha y en dos columnas: a la izquierda el
+ * reloj del partido, el audio y la cámara y el partido; a la derecha las pantallas de espera. Cada parte va en su
+ * propia caja con su icono en un círculo de color y un título chico en mayúsculas (no se confunde con un botón);
+ * los botones van rellenos. El reloj se pinta de rojo con un punto que late mientras corre.
+ * Se abre con «Controles» de la consola; tocar fuera, la X o «atrás» lo cierra. Iniciar/Finalizar no está aquí:
+ * queda siempre a la vista en la consola.
+ */
+@Composable
+internal fun PanelControles(
+    info: InfoTransmision,
+    onCerrar: () -> Unit,
+    onReloj: () -> Unit,
+    onReiniciarReloj: () -> Unit,
+    /** Tiempo en que van (1 a 4). */
+    onPeriodo: (Int) -> Unit,
+    onEspera: (AvisosVideo.Espera?) -> Unit,
+    /** Alineaciones, resumen o tabla del torneo; null la quita. */
+    onTablero: (PantallasVideo.Tablero?) -> Unit,
+    onSilenciar: () -> Unit,
+    onCambiarCamara: () -> Unit,
+    onCambiarPartido: () -> Unit,
+    /** Repite los últimos segundos (10, 15 o 20); verdadero en cámara lenta. */
+    onRepetir: (segundos: Int, lenta: Boolean) -> Unit,
+    onCortarRepeticion: () -> Unit,
+) {
+    val colores = MaterialTheme.colorScheme
+    BackHandler(onBack = onCerrar)
+    Box(
+        Modifier.fillMaxSize()
+            .background(colores.scrim.copy(alpha = 0.35f))
+            .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onCerrar),
+    ) {
+        Surface(
+            color = colores.surface,
+            shape = RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp),
+            modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(0.66f).widthIn(max = 760.dp)
+                // Que tocar dentro del panel no lo cierre
+                .clickable(remember { MutableInteractionSource() }, indication = null) {},
+        ) {
+            Column(Modifier.safeDrawingPadding().padding(start = 16.dp, end = 8.dp, top = 4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // Franja roja de marca junto al título, como en el resto de la app
+                    Box(Modifier.size(width = 4.dp, height = 22.dp).background(RellenoPrimario, CircleShape))
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        "Controles",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Black,
+                        modifier = Modifier.weight(1f).semantics { heading() },
+                    )
+                    IconButton(onClick = onCerrar, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.Default.Close, contentDescription = "Cerrar controles")
+                    }
+                }
+                // Dos columnas para que todo quepa a la vista en horizontal (se desplaza solo si no alcanza)
+                Row(
+                    Modifier.verticalScroll(rememberScrollState()).padding(end = 8.dp, top = 4.dp, bottom = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Caja(Icons.Default.Timer, "Reloj del partido", colores.primaryContainer, colores.onPrimaryContainer) {
+                            Reloj(info, onReloj, onReiniciarReloj, onPeriodo)
+                        }
+                        Caja(Icons.Default.Replay, "Repetición", colores.primaryContainer, colores.onPrimaryContainer) {
+                            CajaRepeticion(info, onRepetir, onCortarRepeticion)
+                        }
+                        Caja(Icons.Default.SportsSoccer, "Partido en el video", colores.tertiaryContainer, colores.onTertiaryContainer) {
+                            Partido(info, onCambiarPartido)
+                        }
+                        Caja(Icons.Default.Videocam, "Audio y cámara", colores.secondaryContainer, colores.onSecondaryContainer) {
+                            // Uno debajo del otro: lado a lado no caben con letra grande
+                            BotonTonal(
+                                if (info.silenciado) Icons.Default.MicOff else Icons.Default.Mic,
+                                if (info.silenciado) "Activar micrófono" else "Silenciar micrófono",
+                                onSilenciar,
+                                Modifier.fillMaxWidth(),
+                                peligro = info.silenciado,
+                            )
+                            BotonTonal(Icons.Default.Cameraswitch, "Voltear cámara", onCambiarCamara, Modifier.fillMaxWidth())
+                        }
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Caja(Icons.Default.PauseCircle, "Pantalla de espera", colores.primaryContainer, colores.onPrimaryContainer) {
+                            Esperas(info.espera, onEspera)
+                        }
+                        Caja(Icons.Default.Leaderboard, "Pantallas del partido", colores.tertiaryContainer, colores.onTertiaryContainer) {
+                            Tableros(info, onTablero)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Caja de una sección: su icono en un círculo de color, título chico en mayúsculas y el contenido debajo. */
+@Composable
+private fun Caja(
+    icono: ImageVector,
+    titulo: String,
+    fondoIcono: Color,
+    colorIcono: Color,
+    contenido: @Composable ColumnScope.() -> Unit,
+) {
+    val colores = MaterialTheme.colorScheme
+    Surface(color = colores.surfaceContainerHigh, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics(mergeDescendants = true) { heading() }) {
+                Box(Modifier.size(30.dp).background(fondoIcono, CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(icono, null, Modifier.size(17.dp), tint = colorIcono)
+                }
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    titulo.uppercase(),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = colores.onSurfaceVariant,
+                    letterSpacing = MaterialTheme.typography.labelMedium.letterSpacing * 1.6f,
+                )
+            }
+            contenido()
+        }
+    }
+}
+
+@Composable
+private fun Reloj(info: InfoTransmision, onReloj: () -> Unit, onReiniciarReloj: () -> Unit, onPeriodo: (Int) -> Unit) {
+    val colores = MaterialTheme.colorScheme
+    val reloj = info.reloj
+    // Rojo de marca mientras corre, amarillo en pausa y gris sin iniciar; cambia con una transición suave
+    val fondo by animateColorAsState(
+        when {
+            reloj.corriendo -> RellenoPrimario
+            reloj.enUso -> colores.tertiaryContainer
+            else -> colores.surfaceContainerHighest
+        },
+        label = "fondoReloj",
+    )
+    val texto = when {
+        reloj.corriendo -> Color.White
+        reloj.enUso -> colores.onTertiaryContainer
+        else -> colores.onSurface
+    }
+    Row(
+        Modifier.fillMaxWidth().background(fondo, RoundedCornerShape(16.dp)).padding(horizontal = 14.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            info.relojTexto,
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Black,
+            color = texto,
+            modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        if (reloj.corriendo) {
+            // Punto que late, como el «EN VIVO»
+            val latido by rememberInfiniteTransition(label = "latido").animateFloat(
+                initialValue = 1f, targetValue = 0.25f,
+                animationSpec = infiniteRepeatable(tween(700), RepeatMode.Reverse),
+                label = "punto",
+            )
+            Box(Modifier.size(10.dp).alpha(latido).background(texto, CircleShape))
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(
+            when {
+                reloj.corriendo -> "CORRIENDO"
+                reloj.enUso -> "EN PAUSA"
+                else -> "SIN INICIAR"
+            },
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = texto,
+        )
+    }
+    // Tiempo en que van: sale en el marcador junto al reloj («2T · 12:34»)
+    ControlSegmentado(
+        opciones = (1..RelojPartido.PERIODOS).toList(),
+        seleccionada = reloj.periodo,
+        onSelect = onPeriodo,
+        etiqueta = { "${it}T" },
+        modifier = Modifier.fillMaxWidth(),
+    )
+    // Cada botón a todo lo ancho y uno debajo del otro: lado a lado el texto se partía con letra grande
+    if (reloj.corriendo) {
+        // Pausar no es la acción de marca: botón tonal para que se distinga de «Iniciar»
+        BotonTonal(Icons.Default.Pause, "Pausar", onReloj, Modifier.fillMaxWidth())
+    } else {
+        BotonPrincipal(onClick = onReloj, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Icon(Icons.Default.PlayArrow, null, Modifier.size(20.dp), tint = Color.White)
+            Spacer(Modifier.width(6.dp))
+            Text(
+                if (reloj.enUso) "Seguir" else "Iniciar reloj",
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+    if (reloj.enUso) {
+        TextButton(onClick = onReiniciarReloj, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Icon(Icons.Default.RestartAlt, null, Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Poner en cero", maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun Partido(info: InfoTransmision, onCambiarPartido: () -> Unit) {
+    val m = info.marcador
+    if (m != null) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(m.abrevLocal, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+            Text(
+                m.goles,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Black,
+                color = MaterialTheme.colorScheme.inverseOnSurface,
+                modifier = Modifier.padding(horizontal = 10.dp)
+                    .background(MaterialTheme.colorScheme.inverseSurface, RoundedCornerShape(8.dp))
+                    .padding(horizontal = 10.dp, vertical = 2.dp),
+            )
+            Text(m.abrevVisitor, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+        }
+    }
+    if (m == null) Text(
+        "Sin partido: el video va sin marcador",
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+    BotonTonal(
+        Icons.Default.SwapHoriz,
+        if (info.partido != null) "Cambiar partido" else "Elegir partido",
+        onCambiarPartido,
+        Modifier.fillMaxWidth(),
+    )
+}
+
+private fun iconoEspera(e: AvisosVideo.Espera) = when (e) {
+    AvisosVideo.Espera.EmpiezaEnBreve -> Icons.Default.Schedule
+    AvisosVideo.Espera.MedioTiempo -> Icons.Default.HourglassTop
+    AvisosVideo.Espera.TiempoFuera -> Icons.Default.PanTool
+    AvisosVideo.Espera.VolvemosEnseguida -> Icons.Default.Update
+}
+
+/** Las pantallas de espera como botones con su icono: la puesta va en rojo de marca con «Puesta»; tocarla la quita. */
+@Composable
+private fun Esperas(espera: AvisosVideo.Espera?, onEspera: (AvisosVideo.Espera?) -> Unit) {
+    AvisosVideo.Espera.entries.forEach { e ->
+        val puesta = e == espera
+        BotonPantalla(iconoEspera(e), e.titulo, puesta) { onEspera(if (puesta) null else e) }
+    }
+    Text(
+        if (espera != null) "En el video. Tócala otra vez para quitarla." else "Tapa la cámara con el logo y el partido. El reloj se pausa solo, salvo en el tiempo fuera.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+private fun iconoTablero(t: PantallasVideo.Tablero) = when (t) {
+    PantallasVideo.Tablero.Alineaciones -> Icons.Default.Groups
+    PantallasVideo.Tablero.Resumen -> Icons.Default.Summarize
+    PantallasVideo.Tablero.Tabla -> Icons.Default.Leaderboard
+}
+
+/** Alineaciones, resumen y tabla del torneo: igual que las pantallas de espera, una a la vez. */
+@Composable
+private fun Tableros(info: InfoTransmision, onTablero: (PantallasVideo.Tablero?) -> Unit) {
+    val hayPartido = info.partido != null
+    PantallasVideo.Tablero.entries.forEach { t ->
+        val puesta = t == info.tablero
+        BotonPantalla(iconoTablero(t), t.boton, puesta, enabled = hayPartido) { onTablero(if (puesta) null else t) }
+    }
+    Text(
+        when {
+            !hayPartido -> "Elige un partido para mostrar sus datos."
+            info.tablero != null -> "En el video. Se actualiza sola con cada gol o tarjeta; tócala otra vez para quitarla."
+            else -> "Datos del partido en pantalla completa. El reloj no se pausa."
+        },
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/** Botón de una pantalla completa: la puesta va en rojo de marca con una palomita. */
+@Composable
+private fun BotonPantalla(icono: ImageVector, titulo: String, puesta: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        shape = RoundedCornerShape(14.dp),
+        colors = if (puesta) botonRelleno() else ButtonDefaults.filledTonalButtonColors(),
+        // Menos relleno a los lados que el de Material: con letra grande el título no cabía
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+    ) {
+        Icon(icono, null, Modifier.size(20.dp))
+        Spacer(Modifier.width(8.dp))
+        TextoBoton(titulo, Modifier.weight(1f), fontWeight = if (puesta) FontWeight.Bold else FontWeight.Normal)
+        // Solo la palomita: con la palabra «Puesta» el título no cabe en una línea con letra grande
+        if (puesta) Icon(Icons.Default.CheckCircle, contentDescription = "Puesta", modifier = Modifier.size(20.dp))
+    }
+}
+
+@Composable
+internal fun BotonTonal(
+    icono: ImageVector,
+    texto: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    peligro: Boolean = false,
+) {
+    val colores = MaterialTheme.colorScheme
+    FilledTonalButton(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = 48.dp),
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+        colors = if (peligro) ButtonDefaults.filledTonalButtonColors(containerColor = colores.errorContainer, contentColor = colores.onErrorContainer)
+        else ButtonDefaults.filledTonalButtonColors(),
+    ) {
+        Icon(icono, null, Modifier.size(18.dp))
+        Spacer(Modifier.width(6.dp))
+        TextoBoton(texto)
+    }
+}
+
+/**
+ * Texto de un botón en un solo renglón: si con la letra del teléfono no cabe, se achica un poco (hasta 12 sp) en vez
+ * de cortarse con «…» o pasarse a otro renglón.
+ */
+@Composable
+internal fun TextoBoton(
+    texto: String,
+    modifier: Modifier = Modifier,
+    fontWeight: FontWeight? = null,
+    color: Color = Color.Unspecified,
+) {
+    val tamano = LocalTextStyle.current.fontSize
+    Text(
+        texto,
+        modifier = modifier,
+        color = color,
+        fontWeight = fontWeight,
+        maxLines = 1,
+        autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = if (tamano.isSp) tamano else 14.sp),
+    )
+}

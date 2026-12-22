@@ -10,11 +10,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -29,6 +31,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
@@ -40,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -189,6 +193,20 @@ internal fun ConfigTransmisionDialog(
                     Ayuda(
                         "Cada uno sale ${Transmision.DURACION_ANUNCIO} segundos abajo a la derecha, por turnos. " +
                             "Se agregan en Cuenta → Patrocinadores.",
+                    )
+                    Titulo("5. Copia del video")
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            .toggleable(config.guardarCopia, role = Role.Switch) { cambiar(config.copy(guardarCopia = it)) },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("Guardar copia en el teléfono", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                        Switch(checked = config.guardarCopia, onCheckedChange = null)
+                    }
+                    Ayuda(
+                        if (!puedeCambiarCalidad) "Se aplica desde la próxima transmisión."
+                        else "Graba lo mismo que sale al aire y al terminar queda en Galería › Movies › La Cantera. " +
+                            "Una hora ocupa de 1 a 2 GB.",
                     )
                 }
             }

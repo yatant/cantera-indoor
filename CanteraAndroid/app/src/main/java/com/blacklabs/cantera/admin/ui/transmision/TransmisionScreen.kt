@@ -95,6 +95,8 @@ fun TransmisionScreen(
     val info by (servicio?.info ?: sinServicio).collectAsState()
     var config by remember { mutableStateOf(PreferenciasTransmision.leer(context)) }
     var configurando by remember { mutableStateOf(false) }
+    /** Panel con todos los controles abierto. */
+    var controles by remember { mutableStateOf(false) }
     var tutorial by remember { mutableStateOf(false) }
     val faltaClave = com.blacklabs.cantera.admin.domain.Transmision.mostrarTutorial(config.destino, config.servidor, config.clave)
     var confirmarSalir by remember { mutableStateOf(false) }
@@ -162,21 +164,36 @@ fun TransmisionScreen(
                 onIniciar = {
                     if (faltaClave) tutorial = true
                     else if (config.error != null) configurando = true
-                    else servicio?.iniciarTransmision(config.url, config.anunciosCada)
+                    else servicio?.iniciarTransmision(config.url, config.anunciosCada, config.guardarCopia)
                 },
                 onFinalizar = { confirmarFinalizar = true },
-                onSilenciar = { servicio?.silenciar(!info.silenciado) },
-                onCambiarCamara = { servicio?.cambiarCamara() },
+                onControles = { controles = true },
                 onCambiarPartido = { eligiendo = true },
                 modifier = Modifier.fillMaxSize(),
             )
+            if (controles) {
+                PanelControles(
+                    info = info,
+                    onCerrar = { controles = false },
+                    onReloj = { servicio?.alternarReloj() },
+                    onReiniciarReloj = { servicio?.reiniciarReloj() },
+                    onPeriodo = { servicio?.cambiarPeriodo(it) },
+                    onEspera = { servicio?.ponerEspera(it) },
+                    onTablero = { servicio?.ponerTablero(it) },
+                    onRepetir = { segundos, lenta -> servicio?.repetir(segundos, lenta) },
+                    onCortarRepeticion = { servicio?.cortarRepeticion() },
+                    onSilenciar = { servicio?.silenciar(!info.silenciado) },
+                    onCambiarCamara = { servicio?.cambiarCamara() },
+                    onCambiarPartido = { controles = false; eligiendo = true },
+                )
+            }
             if (eligiendo) {
                 ElegirPartido(
                     cancha = cancha,
                     partidos = partidos,
                     elegido = elegido?.key,
                     onElegir = { p ->
-                        elegido = PartidoElegido(p.key, p.local, p.visitor.orEmpty(), p.nombreTorneo)
+                        elegido = PartidoElegido(p.key, p.local, p.visitor.orEmpty(), p.nombreTorneo, p.torneoId)
                         // La primera vez sin clave, sale solo el tutorial
                         if (!yaEligio && faltaClave) tutorial = true
                         yaEligio = true

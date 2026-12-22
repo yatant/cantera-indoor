@@ -13,6 +13,8 @@ data class ConfigTransmision(
     val calidad: Transmision.Calidad = Transmision.Calidad.Media,
     /** Cada cuántos minutos sale un anuncio de patrocinador (0 = apagados). */
     val anunciosCada: Int = 5,
+    /** Guardar en el teléfono una copia de lo que sale al aire (apagado si no se elige). */
+    val guardarCopia: Boolean = false,
 ) {
     val url get() = Transmision.url(destino, servidor, clave)
     val error get() = Transmision.errorConfig(destino, servidor, clave)
@@ -34,6 +36,7 @@ object PreferenciasTransmision {
             clave = p.getString("clave", null).orEmpty(),
             calidad = Transmision.Calidad.entries.firstOrNull { it.name == p.getString("calidad", null) } ?: Transmision.Calidad.Media,
             anunciosCada = p.getInt("anunciosCada", 5).takeIf { it in Transmision.INTERVALOS_ANUNCIOS } ?: 5,
+            guardarCopia = p.getBoolean("guardarCopia", false),
         )
     }
 
@@ -44,6 +47,7 @@ object PreferenciasTransmision {
             putString("clave", c.clave.trim())
             putString("calidad", c.calidad.name)
             putInt("anunciosCada", c.anunciosCada)
+            putBoolean("guardarCopia", c.guardarCopia)
         }
     }
 }

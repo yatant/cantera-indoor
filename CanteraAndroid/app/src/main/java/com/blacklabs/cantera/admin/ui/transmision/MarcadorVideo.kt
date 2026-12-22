@@ -10,6 +10,7 @@ import android.graphics.Typeface
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.drawable.toBitmap
 import com.blacklabs.cantera.admin.R
+import com.blacklabs.cantera.admin.domain.RelojPartido
 import com.blacklabs.cantera.admin.domain.Transmision
 import com.blacklabs.cantera.admin.ui.components.Visual
 
@@ -32,14 +33,22 @@ internal object MarcadorVideo {
     private const val TEXTO_GOLES = 0xFF0A0A0A.toInt()
     private const val FONDO_FALTAS = 0xE6262626.toInt()
     private const val TEXTO_FALTAS = 0xFFD4D4D4.toInt()
+    private const val RELOJ_PAUSADO = 0xFFFACC15.toInt()
 
     private var fuente: Typeface? = null
 
-    private fun fuente(context: Context): Typeface =
+    /** Color del equipo ya opaco: [Visual.colorEquipo] viene como 0xRRGGBB y sin alfa saldría transparente. */
+    fun colorEquipo(nombre: String): Int = (0xFF000000L or Visual.colorEquipo(nombre)).toInt()
+
+    fun fuente(context: Context): Typeface =
         fuente ?: (runCatching { ResourcesCompat.getFont(context, R.font.saira_condensada_800) }.getOrNull() ?: Typeface.DEFAULT_BOLD)
             .also { fuente = it }
 
-    fun dibujar(context: Context, m: Transmision.Marcador): Bitmap {
+    /**
+     * [reloj]: lo que va al centro de la franja de abajo («2T · 12:34» o «1T», ver [RelojPartido.textoMarcador]),
+     * o null para dejar ahí «FALTAS»; [pausado] lo pinta en amarillo para que se note que está detenido.
+     */
+    fun dibujar(context: Context, m: Transmision.Marcador, reloj: String? = null, pausado: Boolean = false): Bitmap {
         val bmp = Bitmap.createBitmap(ANCHO, ALTO, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -51,9 +60,9 @@ internal object MarcadorVideo {
 
         // Franjas de color de cada equipo en las orillas
         val franja = 12f
-        p.color = Visual.colorEquipo(m.local).toInt()
+        p.color = colorEquipo(m.local)
         c.drawRect(0f, 0f, franja, ALTO.toFloat(), p)
-        p.color = Visual.colorEquipo(m.visitor).toInt()
+        p.color = colorEquipo(m.visitor)
         c.drawRect(ANCHO - franja, 0f, ANCHO.toFloat(), ALTO.toFloat(), p)
 
         // Caja blanca de los goles al centro
@@ -82,11 +91,24 @@ internal object MarcadorVideo {
         p.textSize = 28f
         p.letterSpacing = 0.08f
         val baseFaltas = ALTO_GOLES + ALTO_FALTAS / 2f - (p.descent() + p.ascent()) / 2
-        p.color = TEXTO_FALTAS
-        c.drawText("FALTAS", ANCHO / 2f, baseFaltas, p)
-        p.color = TEXTO
-        c.drawText("${m.faltasLocal}", centroEquipo, baseFaltas, p)
-        c.drawText("${m.faltasVisitor}", ANCHO - centroEquipo, baseFaltas, p)
+        if (reloj == null) {
+            p.color = TEXTO_FALTAS
+            c.drawText("FALTAS", ANCHO / 2f, baseFaltas, p)
+            p.color = TEXTO
+            c.drawText("${m.faltasLocal}", centroEquipo, baseFaltas, p)
+            c.drawText("${m.faltasVisitor}", ANCHO - centroEquipo, baseFaltas, p)
+        } else {
+            // Con reloj: el tiempo al centro y «FALTAS 3» debajo de cada equipo
+            p.textSize = 22f
+            p.color = TEXTO_FALTAS
+            val baseChica = ALTO_GOLES + ALTO_FALTAS / 2f - (p.descent() + p.ascent()) / 2
+            c.drawText("FALTAS ${m.faltasLocal}", centroEquipo, baseChica, p)
+            c.drawText("FALTAS ${m.faltasVisitor}", ANCHO - centroEquipo, baseChica, p)
+            p.textSize = 32f
+            p.letterSpacing = 0.04f
+            p.color = if (pausado) RELOJ_PAUSADO else TEXTO
+            c.drawText(reloj, ANCHO / 2f, ALTO_GOLES + ALTO_FALTAS / 2f - (p.descent() + p.ascent()) / 2, p)
+        }
         p.letterSpacing = 0f
         return bmp
     }

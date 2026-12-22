@@ -17,14 +17,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Cameraswitch
 import androidx.compose.material.icons.filled.FiberManualRecord
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.SaveAlt
+import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -46,6 +48,9 @@ import com.blacklabs.cantera.admin.data.ConfigTransmision
 import com.blacklabs.cantera.admin.domain.Transmision
 import com.blacklabs.cantera.admin.domain.Transmision.Estado
 import com.blacklabs.cantera.admin.ui.theme.RellenoPrimario
+import com.blacklabs.cantera.admin.ui.theme.Emerald500
+import com.blacklabs.cantera.admin.ui.theme.Amber400
+import com.blacklabs.cantera.admin.ui.theme.Red500
 
 /** Velo oscuro detrás de los controles para que se lean sobre cualquier imagen de la cámara. */
 @Composable
@@ -53,7 +58,7 @@ private fun velo() = MaterialTheme.colorScheme.scrim.copy(alpha = 0.55f)
 
 /**
  * Controles encima de la vista previa (sin estado): arriba el estado y la configuración, a la derecha
- * iniciar/finalizar, micrófono y cámara; abajo el medidor del micrófono y el marcador que lleva el video.
+ * «Controles» (abre [PanelControles]) e iniciar/finalizar; abajo el medidor del micrófono y el marcador que lleva el video.
  */
 @Composable
 internal fun ConsolaControles(
@@ -63,8 +68,8 @@ internal fun ConsolaControles(
     onConfigurar: () -> Unit,
     onIniciar: () -> Unit,
     onFinalizar: () -> Unit,
-    onSilenciar: () -> Unit,
-    onCambiarCamara: () -> Unit,
+    /** Abre el panel con todos los controles (reloj, pantallas de espera, micrófono, cámara y partido). */
+    onControles: () -> Unit,
     onCambiarPartido: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -79,17 +84,31 @@ internal fun ConsolaControles(
             BotonRedondo(Icons.AutoMirrored.Filled.ArrowBack, "Salir de la transmisión", onAtras)
             EstadoPildora(info)
             Pildora {
-                Text(
-                    "${config.destino.etiqueta} · ${info.calidad.etiqueta}" +
-                        (if (alAire) " · ${Transmision.velocidad(info.enviando)}" else "") +
-                        when {
-                            info.anuncio != null -> " · Anuncio: ${info.anuncio}"
-                            config.anunciosCada > 0 && info.patrocinadores > 0 -> " · Anuncios cada ${config.anunciosCada} min"
-                            else -> ""
-                        },
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // Foco de la señal: verde, amarillo o rojo según lo que de verdad sale
+                    Transmision.senal(info.estado, info.enviando, info.calidad)?.let { senal ->
+                        Icon(Icons.Default.FiberManualRecord, null, Modifier.size(12.dp), tint = colorSenal(senal))
+                        Spacer(Modifier.width(6.dp))
+                        Text("${senal.etiqueta} · ", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
+                    }
+                    if (info.grabandoCopia) {
+                        Icon(Icons.Default.SaveAlt, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurface)
+                        Text(" Copia · ", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
+                    }
+                    Text(
+                        "${config.destino.etiqueta} · ${info.calidad.etiqueta}" +
+                            (if (alAire) " · ${Transmision.velocidad(info.enviando)}" else "") +
+                            when {
+                                info.espera != null -> " · En pantalla: ${info.espera.titulo}"
+                                info.tablero != null -> " · En pantalla: ${info.tablero.titulo}"
+                                info.anuncio != null -> " · Anuncio: ${info.anuncio}"
+                                config.anunciosCada > 0 && info.patrocinadores > 0 -> " · Anuncios cada ${config.anunciosCada} min"
+                                else -> ""
+                            },
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
             }
             BotonRedondo(Icons.Default.Settings, "Configurar transmisión", onConfigurar)
         }
@@ -117,20 +136,42 @@ internal fun ConsolaControles(
             }
         }
 
+        // Avisos buenos: volvió la señal o dónde quedó la copia (si no hay un error que mostrar)
+        val nota = when {
+            aviso != null -> null
+            info.senalRecuperada -> "Volvió la señal: el video sigue al aire."
+            else -> info.avisoCopia
+        }
+        if (nota != null) {
+            Surface(
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 64.dp).widthIn(max = 520.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
+            ) {
+                Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        if (info.senalRecuperada) Icons.Default.Wifi else Icons.Default.SaveAlt, null,
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
+                    Text(
+                        nota,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.padding(start = 10.dp),
+                    )
+                }
+            }
+        }
+
         // Derecha: iniciar/finalizar, micrófono y cámara
         Column(
             Modifier.align(Alignment.CenterEnd),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            BotonRedondo(
-                if (info.silenciado) Icons.Default.MicOff else Icons.Default.Mic,
-                if (info.silenciado) "Activar micrófono" else "Silenciar micrófono",
-                onSilenciar,
-                peligro = info.silenciado,
-            )
+            BotonControles(onControles)
             BotonAlAire(alAire = alAire, onIniciar = onIniciar, onFinalizar = onFinalizar)
-            BotonRedondo(Icons.Default.Cameraswitch, "Cambiar de cámara", onCambiarCamara)
         }
 
         // Abajo: medidor del micrófono y marcador que va en el video
@@ -151,7 +192,9 @@ internal fun ConsolaControles(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    info.marcador?.let { "${it.abrevLocal} ${it.goles} ${it.abrevVisitor}" } ?: "Sin marcador",
+                    (info.marcador?.let { "${it.abrevLocal} ${it.goles} ${it.abrevVisitor}" } ?: "Sin marcador") +
+                        " · ${info.reloj.etiquetaPeriodo}" +
+                        (if (info.reloj.enUso) " ${info.relojTexto}" + (if (info.reloj.corriendo) "" else " (pausa)") else ""),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -169,6 +212,13 @@ internal fun ConsolaControles(
             }
         }
     }
+}
+
+/** Verde, amarillo o rojo del tema para el foco de la señal. */
+private fun colorSenal(s: Transmision.Senal) = when (s) {
+    Transmision.Senal.Buena -> Emerald500
+    Transmision.Senal.Regular -> Amber400
+    Transmision.Senal.Debil, Transmision.Senal.Cortada -> Red500
 }
 
 @Composable
@@ -195,6 +245,22 @@ private fun EstadoPildora(info: InfoTransmision) {
             Text("EN VIVO · ${Transmision.duracion(info.segundos)}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Black, color = texto)
         } else {
             Text(Transmision.textoEstado(info.estado, info.segundos), style = MaterialTheme.typography.labelLarge, color = texto)
+        }
+    }
+}
+
+/** Botón «Controles» con su texto, para que se entienda a la primera. */
+@Composable
+private fun BotonControles(onClick: () -> Unit) {
+    val colores = MaterialTheme.colorScheme
+    FilledIconButton(
+        onClick = onClick,
+        modifier = Modifier.size(72.dp),
+        colors = IconButtonDefaults.filledIconButtonColors(containerColor = velo(), contentColor = colores.onSurface),
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(Icons.Default.Tune, contentDescription = null, Modifier.size(26.dp))
+            Text("Controles", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
         }
     }
 }

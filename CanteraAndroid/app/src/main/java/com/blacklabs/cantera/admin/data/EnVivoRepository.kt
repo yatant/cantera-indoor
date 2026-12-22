@@ -1,5 +1,6 @@
 package com.blacklabs.cantera.admin.data
 
+import com.blacklabs.cantera.admin.domain.AvisosVideo
 import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.FirebaseDatabase
@@ -166,6 +167,52 @@ class EnVivoRepository(private val db: FirebaseDatabase = FirebaseDatabase.getIn
                         golesVisitor = goles("visitor"),
                         faltasLocal = faltas("local"),
                         faltasVisitor = faltas("visitor"),
+                    )
+                )
+            }
+            override fun onCancelled(error: DatabaseError) { trySend(null) }
+        }
+        ref.addValueEventListener(escucha)
+        awaitClose { ref.removeEventListener(escucha) }
+    }
+
+    /**
+     * Todo lo que publica el árbitro en `en_vivo/{cancha}` (partido en curso con sus jugadores, o el final con
+     * ganador y jugador del partido), para la transmisión a redes. null si no hay nada. Misma conexión que
+     * [transmision]: Realtime Database no cobra por lectura.
+     */
+    fun estadoVivo(cancha: Cancha): Flow<AvisosVideo.EstadoVivo?> = callbackFlow {
+        val ref = liveRef(cancha)
+        val escucha = object : ValueEventListener {
+            override fun onDataChange(s: DataSnapshot) {
+                val status = s.child("status").getValue(String::class.java)
+                if (status != "live" && status != "finished") { trySend(null); return }
+                val numero = { d: DataSnapshot, campo: String -> (d.child(campo).value as? Number)?.toInt() ?: 0 }
+                val equipo = { lado: String, nombre: String ->
+                    val e = s.child(lado)
+                    AvisosVideo.EquipoVivo(
+                        nombre = e.child("nombre").getValue(String::class.java) ?: nombre,
+                        goles = numero(e, "goles"),
+                        jugadores = e.child("jugadores").children.map { j ->
+                            AvisosVideo.JugadorVivo(
+                                nombre = j.child("nombre").getValue(String::class.java).orEmpty(),
+                                goles = numero(j, "goles"), faltas = numero(j, "faltas"),
+                                amarillas = numero(j, "amarillas"), rojas = numero(j, "rojas"),
+                            )
+                        },
+                    )
+                }
+                trySend(
+                    AvisosVideo.EstadoVivo(
+                        enCurso = status == "live",
+                        partidoKey = s.child("partidoKey").getValue(String::class.java),
+                        local = equipo("local", "Local"),
+                        visitor = equipo("visitor", "Visitante"),
+                        ganador = s.child("winner").getValue(String::class.java),
+                        mvp = s.child("mvp").child("nombre").getValue(String::class.java),
+                        mvpEquipo = s.child("mvp").child("equipo").getValue(String::class.java),
+                        empate = s.child("empate").getValue(Boolean::class.java) == true,
+                        desempate = if (status == "finished") s.child("desempate").getValue(String::class.java) else null,
                     )
                 )
             }

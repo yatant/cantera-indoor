@@ -206,6 +206,25 @@ class TransmisionTest {
     }
 
     @Test
+    fun `foco de la senal segun lo que se envia`() {
+        assertNull(Transmision.senal(Estado.Lista, 0, Calidad.Media))
+        assertNull(Transmision.senal(Estado.Conectando, 0, Calidad.Media))
+        assertEquals(Transmision.Senal.Cortada, Transmision.senal(Estado.Reconectando, 2_500_000, Calidad.Media))
+        assertEquals(Transmision.Senal.Buena, Transmision.senal(Estado.EnVivo, 0, Calidad.Media)) // aún no hay medición
+        assertEquals(Transmision.Senal.Buena, Transmision.senal(Estado.EnVivo, 2_000_000, Calidad.Media))
+        assertEquals(Transmision.Senal.Regular, Transmision.senal(Estado.EnVivo, 1_500_000, Calidad.Media))
+        assertEquals(Transmision.Senal.Debil, Transmision.senal(Estado.EnVivo, 1_000_000, Calidad.Media))
+        assertEquals(Transmision.Senal.Debil, Transmision.senal(Estado.EnVivo, 2_000_000, Calidad.Alta))
+    }
+
+    @Test
+    fun `nombre de la copia del video`() {
+        val fecha = java.time.LocalDateTime.of(2026, 12, 22, 18, 5)
+        assertEquals("Cantera 2026-12-22 18-05 AMA vs FER.mp4", Transmision.nombreCopia(fecha, "Amaya", "Ferro FC"))
+        assertEquals("Cantera 2026-12-22 18-05.mp4", Transmision.nombreCopia(fecha, null, null))
+    }
+
+    @Test
     fun `mensajes de fallo en espanol`() {
         assertTrue(Transmision.mensajeFallo("Error configure stream, auth error").startsWith("El servidor rechazó la clave"))
         assertEquals("La dirección del servidor no es válida.", Transmision.mensajeFallo("Endpoint malformed, should be: rtmp://ip:port/appname/streamname"))
