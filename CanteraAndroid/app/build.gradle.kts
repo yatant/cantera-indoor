@@ -85,6 +85,9 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
 
+    // Transmisión en vivo a Facebook, YouTube u otro servidor RTMP (ui/transmision/): cámara, micrófono y envío.
+    implementation(libs.rootencoder.library)
+
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.ext.junit)

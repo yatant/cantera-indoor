@@ -79,6 +79,8 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import com.blacklabs.cantera.admin.ui.components.BarraSuperior
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.runtime.getValue
 
 /** Partidos publicados de una cancha; hay una instancia por cancha. */
@@ -105,6 +107,8 @@ fun PartidosScreen(
     cambiosSinPublicar: Int,
     onIrAJornada: (slotKey: String?) -> Unit,
     onOpenMatch: (String) -> Unit,
+    /** Abre la consola para transmitir en vivo a Facebook o YouTube (solo en la app, sin espejo en la web). */
+    onTransmitir: (() -> Unit)? = null,
     /** Admin: puede ir a Jornada a programar. El árbitro solo ve y abre los partidos. */
     puedeProgramar: Boolean = true,
     vm: PartidosViewModel = viewModel(),
@@ -116,7 +120,14 @@ fun PartidosScreen(
             BarraSuperior(
                 titulo = "Partidos",
                 subtitulo = "Semana ${vm.semanaId} · marcador y resultados",
-            ) { AccountMenu(onLogout) }
+            ) {
+                if (onTransmitir != null) {
+                    IconButton(onClick = onTransmitir) {
+                        Icon(Icons.Default.Videocam, contentDescription = "Transmitir en vivo")
+                    }
+                }
+                AccountMenu(onLogout)
+            }
         },
     ) { padding ->
         val lista = partidos

@@ -136,6 +136,9 @@ class EnVivoRepository(private val db: FirebaseDatabase = FirebaseDatabase.getIn
         val visitor: String,
         val golesLocal: Int,
         val golesVisitor: Int,
+        /** Faltas de cada equipo: la suma de las de sus jugadores. */
+        val faltasLocal: Int = 0,
+        val faltasVisitor: Int = 0,
     )
 
     /**
@@ -149,6 +152,9 @@ class EnVivoRepository(private val db: FirebaseDatabase = FirebaseDatabase.getIn
             override fun onDataChange(s: DataSnapshot) {
                 if (s.child("status").getValue(String::class.java) != "live") { trySend(null); return }
                 val goles = { lado: String -> (s.child(lado).child("goles").value as? Number)?.toInt() ?: 0 }
+                val faltas = { lado: String ->
+                    s.child(lado).child("jugadores").children.sumOf { (it.child("faltas").value as? Number)?.toInt() ?: 0 }
+                }
                 trySend(
                     Transmision(
                         cancha = cancha,
@@ -158,6 +164,8 @@ class EnVivoRepository(private val db: FirebaseDatabase = FirebaseDatabase.getIn
                         visitor = s.child("visitor").child("nombre").getValue(String::class.java) ?: "Visitante",
                         golesLocal = goles("local"),
                         golesVisitor = goles("visitor"),
+                        faltasLocal = faltas("local"),
+                        faltasVisitor = faltas("visitor"),
                     )
                 )
             }

@@ -70,6 +70,14 @@ Definidas en `public/js/public-index/canchas.js` y `CanteraAndroid/…/data/Canc
 - El árbitro lleva goles, faltas y asistencia desde la sección **Partidos**.
 - Se publica en **Realtime Database** `en_vivo/{partido|mini6|f7}` (no en Firestore: no cobra por lectura); la TV (`/tv`) y el banner "En vivo" de la web lo leen en tiempo real. Reglas en [`database.rules.json`](database.rules.json): lectura pública, escribe cualquier usuario con sesión de la app.
 
+### Transmisión en vivo a redes (solo app)
+- En **Partidos**, el icono de cámara abre una consola a pantalla completa que manda la cámara y el micrófono del teléfono a **Facebook, YouTube u otro servidor RTMP**, con el marcador de la cancha encima del video (goles y faltas por equipo, leídos de `en_vivo/{cancha}` con `EnVivoRepository.transmision`; no escribe nada).
+- Flujo: primero se elige el partido (`ElegirPartido.kt`, reusa el `PartidosViewModel` de la semana: sin lecturas extra); si falta la clave se abre el tutorial (`TutorialClave.kt`); la configuración es una pantalla completa en dos columnas (`ConfigTransmisionDialog.kt`).
+- Capas del video: marcador arriba a la izquierda (`MarcadorVideo.kt`), logo de La Cantera arriba a la derecha y anuncios de patrocinadores abajo a la derecha cada 3, 5 o 10 min (`Transmision.anuncioEnTurno`; logos bajados con Coil).
+- Librería [RootEncoder](https://github.com/pedroSG94/RootEncoder) (JitPack, solo el grupo `com.github.pedroSG94`). La transmisión vive en un servicio en primer plano (`ui/transmision/TransmisionService.kt`) para seguir con la pantalla apagada; reintenta sola si se corta la señal y ajusta el bitrate a la subida.
+- La clave de transmisión se guarda solo en el teléfono (`data/PreferenciasTransmision.kt`; las preferencias están fuera del respaldo en la nube).
+- Lógica pura y pruebas: `domain/Transmision.kt` / `TransmisionTest.kt`. Sin espejo en el panel web: excepción registrada en `BEST_PRACTICES.md` → «5.1 Paridad app ↔ panel web».
+
 ### Pantalla de TV (`/tv`)
 - Lógica pura en `public-index/tv-pantalla.js` (pruebas en `scripts/tv-pantalla.test.mjs`); la TV solo existe en la web, sin espejo en la app.
 - **En vivo:** marcador, línea del partido (goles, tarjetas y 6.ª falta, sin minuto; se guarda en `localStorage` para no perder el orden al recargar; si la TV se abre a medio partido se arma con lo que ya trae el marcador) y plantillas.

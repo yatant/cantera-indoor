@@ -9,6 +9,15 @@
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
 
+    <!-- Transmisión en vivo a Facebook, YouTube u otro servidor RTMP (ui/transmision/). Solo se piden al abrirla. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+
     <application
         android:name=".CanteraApp"
         android:allowBackup="true"
@@ -31,6 +40,12 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Mantiene la transmisión en vivo con la pantalla apagada o en otra app (ui/transmision/TransmisionService.kt) -->
+        <service
+            android:name=".ui.transmision.TransmisionService"
+            android:exported="false"
+            android:foregroundServiceType="camera|microphone" />
 
         <!-- Recibos (imagen) que se comparten por WhatsApp u otra app: ui/components/Recibo.kt -->
         <provider

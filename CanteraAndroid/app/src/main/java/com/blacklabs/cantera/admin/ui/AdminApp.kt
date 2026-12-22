@@ -207,6 +207,8 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
     val veLiga = usuario.rol != Rol.Cajero
     // Clave del partido abierto en el marcador ("Lunes-15:00"); sobrevive a la rotación.
     var partidoAbierto by rememberSaveable { mutableStateOf<String?>(null) }
+    // Consola de transmisión en vivo abierta (solo Android: el navegador no puede enviar RTMP)
+    var transmitiendo by rememberSaveable { mutableStateOf(false) }
     var dia by rememberSaveable { mutableStateOf(Horarios.diaDeHoy()) }
     var torneoFiltro by rememberSaveable { mutableStateOf<String?>(null) }
     // Horario que Jornada debe abrir al llegar desde otra pestaña
@@ -262,6 +264,13 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
         val partidoKey = partidoAbierto
         if (partidoKey != null) {
             MatchScreen(partidoKey = partidoKey, cancha = cancha, usuario = usuario, onClose = { partidoAbierto = null })
+            return@CompositionLocalProvider
+        }
+        if (transmitiendo) {
+            // Mismo ViewModel que la sección Partidos: la lista de partidos no cuesta lecturas extra
+            val partidosVm = viewModel(key = "partidos-${cancha.id}-$semana") { PartidosViewModel(cancha) }
+            val partidos by partidosVm.partidos.collectAsStateWithLifecycle()
+            com.blacklabs.cantera.admin.ui.transmision.TransmisionScreen(cancha = cancha, partidos = partidos, onClose = { transmitiendo = false })
             return@CompositionLocalProvider
         }
 
@@ -399,6 +408,7 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
                                     seccionGuardada = Seccion.Jornada
                                 },
                                 onOpenMatch = { partidoAbierto = it },
+                                onTransmitir = { transmitiendo = true },
                                 puedeProgramar = esAdmin,
                                 vm = viewModel(key = "partidos-${cancha.id}-$semana") { PartidosViewModel(cancha) },
                             )

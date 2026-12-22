@@ -129,6 +129,9 @@ La app Android y el panel web `/admin` hacen **lo mismo**: cualquier usuario deb
 - Las secciones van en el mismo orden y con los mismos roles: `AdminApp.kt · Seccion` ↔ `marco.js · SECCIONES`. Las pestañas de Tienda y Cobros, igual: `PestanaTienda` / `PestanaCobros` ↔ `subs` de esa sección.
 - Los cálculos van en funciones puras espejo (ver arriba) con los mismos casos de prueba en Kotlin y en JS.
 - Mismos textos visibles donde se pueda (títulos, botones, avisos de error), para que el manual sirva para ambos.
+- **Excepciones registradas (solo en un lado):**
+  - **Transmisión en vivo a redes** (`ui/transmision/` + `domain/Transmision.kt`, botón de cámara en Partidos): solo Android. El navegador no puede enviar video por RTMP a Facebook o YouTube sin un servidor intermedio de paga. No agrega sección ni pestaña, así que `paridad.test.mjs` no cambia; sus pruebas están solo en Kotlin (`TransmisionTest.kt`). Si algún día el panel necesita algo, lo natural es mostrar el enlace del partido en vivo, no transmitir.
+  - **Pantalla de TV** (`/tv`): solo web.
 - `scripts/paridad.test.mjs` revisa en CI que secciones, roles y pestañas coincidan y que cada página web exista. No revisa lo de dentro de cada pantalla: eso es responsabilidad del PR.
 - Al revisar un PR, pregunta: «¿esto ya está en el otro lado?».
 
