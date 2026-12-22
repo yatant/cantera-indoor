@@ -49,6 +49,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import com.blacklabs.cantera.admin.data.ClaveGuardada
 import com.blacklabs.cantera.admin.data.ConfigTransmision
 import com.blacklabs.cantera.admin.domain.AnimacionVideo
 import com.blacklabs.cantera.admin.domain.EquipoTransmision
@@ -64,6 +65,10 @@ import com.blacklabs.cantera.admin.ui.components.ControlSegmentado
 @Composable
 internal fun ConfigTransmisionDialog(
     inicial: ConfigTransmision,
+    /** Claves que guardó el admin, para elegir una en lugar de pegarla. */
+    claves: List<ClaveGuardada>,
+    /** Abre la administración de las claves guardadas; null si no es admin. */
+    onAdministrarClaves: (() -> Unit)?,
     puedeCambiarCalidad: Boolean,
     /** Abre el tutorial paso a paso de la clave. */
     onTutorial: () -> Unit,
@@ -99,65 +104,71 @@ internal fun ConfigTransmisionDialog(
                 // Izquierda: a dónde y la clave
                 Columna(Modifier.weight(1f)) {
                     Titulo("1. ¿A dónde transmites?")
-                    ControlSegmentado(
-                        opciones = Transmision.Destino.entries,
-                        seleccionada = config.destino,
-                        onSelect = { cambiar(config.copy(destino = it)) },
-                        etiqueta = { it.etiqueta },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    // Título de la clave con el tutorial a un lado; «Pegar» va dentro del campo
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.weight(1f)) {
-                            Titulo(
-                                if (config.destino == Transmision.Destino.Otro) "2. Servidor y clave"
-                                else "2. Clave de ${config.destino.etiqueta}",
+                    // Con claves guardadas (o siendo admin) se elige una; si no, se escribe a mano como siempre
+                    if (claves.isNotEmpty() || onAdministrarClaves != null) {
+                        ElegirClave(config, claves, onAdministrarClaves, cambiar)
+                    }
+                    if (config.claveId.isEmpty()) {
+                        ControlSegmentado(
+                            opciones = Transmision.Destino.entries,
+                            seleccionada = config.destino,
+                            onSelect = { cambiar(config.copy(destino = it)) },
+                            etiqueta = { it.etiqueta },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        // Título de la clave con el tutorial a un lado; «Pegar» va dentro del campo
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.weight(1f)) {
+                                Titulo(
+                                    if (config.destino == Transmision.Destino.Otro) "2. Servidor y clave"
+                                    else "2. Clave de ${config.destino.etiqueta}",
+                                )
+                            }
+                            TextButton(onClick = onTutorial) {
+                                Icon(Icons.AutoMirrored.Filled.HelpOutline, null, Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("¿Cómo la consigo?")
+                            }
+                        }
+                        if (config.destino == Transmision.Destino.Otro) {
+                            OutlinedTextField(
+                                value = config.servidor,
+                                onValueChange = { cambiar(config.copy(servidor = it)) },
+                                label = { Text("Servidor") },
+                                placeholder = { Text("rtmp://…") },
+                                singleLine = true,
+                                isError = error?.campo == Transmision.CAMPO_SERVIDOR,
+                                supportingText = error?.takeIf { it.campo == Transmision.CAMPO_SERVIDOR }?.let { e -> { Text(e.mensaje) } },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                                modifier = Modifier.fillMaxWidth(),
                             )
                         }
-                        TextButton(onClick = onTutorial) {
-                            Icon(Icons.AutoMirrored.Filled.HelpOutline, null, Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("¿Cómo la consigo?")
-                        }
-                    }
-                    if (config.destino == Transmision.Destino.Otro) {
                         OutlinedTextField(
-                            value = config.servidor,
-                            onValueChange = { cambiar(config.copy(servidor = it)) },
-                            label = { Text("Servidor") },
-                            placeholder = { Text("rtmp://…") },
+                            value = config.clave,
+                            onValueChange = { cambiar(config.copy(clave = it)) },
+                            label = { Text(if (config.destino == Transmision.Destino.Otro) "Clave (opcional)" else "Clave de transmisión") },
                             singleLine = true,
-                            isError = error?.campo == Transmision.CAMPO_SERVIDOR,
-                            supportingText = error?.takeIf { it.campo == Transmision.CAMPO_SERVIDOR }?.let { e -> { Text(e.mensaje) } },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                            visualTransformation = if (verClave) VisualTransformation.None else PasswordVisualTransformation(),
+                            isError = error?.campo == Transmision.CAMPO_CLAVE,
+                            supportingText = error?.takeIf { it.campo == Transmision.CAMPO_CLAVE }?.let { e -> { Text(e.mensaje) } }
+                                ?: { Text("Se guarda solo para ti, en este teléfono") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            trailingIcon = {
+                                Row {
+                                    IconButton(onClick = { portapapeles.getText()?.text?.let { cambiar(config.copy(clave = it.trim())) } }) {
+                                        Icon(Icons.Default.ContentPaste, contentDescription = "Pegar clave")
+                                    }
+                                    IconButton(onClick = { verClave = !verClave }) {
+                                        Icon(
+                                            if (verClave) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                            contentDescription = if (verClave) "Ocultar clave" else "Mostrar clave",
+                                        )
+                                    }
+                                }
+                            },
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
-                    OutlinedTextField(
-                        value = config.clave,
-                        onValueChange = { cambiar(config.copy(clave = it)) },
-                        label = { Text(if (config.destino == Transmision.Destino.Otro) "Clave (opcional)" else "Clave de transmisión") },
-                        singleLine = true,
-                        visualTransformation = if (verClave) VisualTransformation.None else PasswordVisualTransformation(),
-                        isError = error?.campo == Transmision.CAMPO_CLAVE,
-                        supportingText = error?.takeIf { it.campo == Transmision.CAMPO_CLAVE }?.let { e -> { Text(e.mensaje) } }
-                            ?: { Text("Se guarda solo en este teléfono") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        trailingIcon = {
-                            Row {
-                                IconButton(onClick = { portapapeles.getText()?.text?.let { cambiar(config.copy(clave = it.trim())) } }) {
-                                    Icon(Icons.Default.ContentPaste, contentDescription = "Pegar clave")
-                                }
-                                IconButton(onClick = { verClave = !verClave }) {
-                                    Icon(
-                                        if (verClave) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                        contentDescription = if (verClave) "Ocultar clave" else "Mostrar clave",
-                                    )
-                                }
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
                     if (config.error == null) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.CheckCircle, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)

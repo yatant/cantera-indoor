@@ -89,6 +89,8 @@ export const SECCIONES = [
             { id: 'bitacora', nombre: 'Bitácora', icono: 'fa-list-check' },
             // Logos de la TV y de la web pública
             { id: 'patrocinadores', nombre: 'Patrocinadores', icono: 'fa-handshake' },
+            // Claves para transmitir en vivo desde la app (la transmisión es solo de Android)
+            { id: 'claves', nombre: 'Claves de transmisión', icono: 'fa-key' },
         ],
     },
 ];
@@ -96,7 +98,7 @@ export const SECCIONES = [
 /** Páginas que ya existen en la web. Las demás no salen en la navegación. */
 const LISTAS = new Set([
     'inicio', 'torneos', 'jornada', 'partidos/index', 'partidos/marcador', 'cobros/equipos', 'cobros/rentas', 'cobros/padel', 'cobros/ocupacion', 'cobros/historial',
-    'escuela', 'jugadores/index', 'jugadores/edades', 'jugadores/duplicados', 'cuenta/index', 'cuenta/usuarios', 'cuenta/bitacora', 'cuenta/patrocinadores',
+    'escuela', 'jugadores/index', 'jugadores/edades', 'jugadores/duplicados', 'cuenta/index', 'cuenta/usuarios', 'cuenta/bitacora', 'cuenta/patrocinadores', 'cuenta/claves',
     'tienda/caja', 'tienda/tablero', 'tienda/estadisticas', 'tienda/ventas', 'tienda/cortes', 'tienda/gastos', 'tienda/resultados', 'tienda/catalogo', 'tienda/inventario', 'tienda/compras', 'tienda/proveedores', 'tienda/puntos',
 ]);
 

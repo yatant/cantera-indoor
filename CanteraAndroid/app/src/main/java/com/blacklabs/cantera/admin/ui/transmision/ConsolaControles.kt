@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -62,7 +63,8 @@ internal fun velo() = MaterialTheme.colorScheme.scrim.copy(alpha = 0.55f)
 
 /**
  * Controles encima de la vista previa (sin estado): arriba el estado y la configuración, a la derecha
- * «Controles» (abre [PanelControles]) e iniciar/finalizar; abajo el medidor del micrófono y el marcador que lleva el video.
+ * «Controles» (abre [PanelControles]) e iniciar/finalizar; abajo a la izquierda el medidor del micrófono y el
+ * marcador que lleva el video y, en el mismo renglón, los [BotonesRapidos] (reloj, repetir y tiempo fuera).
  */
 @Composable
 internal fun ConsolaControles(
@@ -75,6 +77,12 @@ internal fun ConsolaControles(
     /** Abre el panel con todos los controles (reloj, pantallas de espera, micrófono, cámara y partido). */
     onControles: () -> Unit,
     onCambiarPartido: () -> Unit,
+    /** Botones rápidos: segundos que repite, reloj, repetir, volver a la cámara y tiempo fuera. */
+    segundosRepeticion: Int,
+    onReloj: () -> Unit,
+    onRepetir: () -> Unit,
+    onCortarRepeticion: () -> Unit,
+    onTiempoFuera: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val alAire = info.estado != Estado.Lista
@@ -195,41 +203,46 @@ internal fun ConsolaControles(
         }
 
         // Abajo: medidor del micrófono y marcador que va en el video
+        // En un solo renglón con los botones rápidos: si no cabe, se recorta el nombre de los equipos
         Row(
-            Modifier.align(Alignment.BottomStart),
+            Modifier.align(Alignment.BottomStart).fillMaxWidth(),
             verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            MedidorMicrofono(info.nivel, info.silenciado)
-            // Partido elegido: tocarlo deja cambiarlo (también al aire, p. ej. para seguir con el siguiente)
-            Row(
-                Modifier.clip(CircleShape).background(velo()).clickable(onClick = onCambiarPartido)
-                    .padding(start = 14.dp, end = 6.dp).height(48.dp)
-                    .semantics(mergeDescendants = true) {
-                        contentDescription = info.marcador?.let { "Partido en el video: ${it.texto}. Cambiar partido" }
-                            ?: "Sin marcador en el video. Elegir partido"
-                    },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    (info.marcador?.let { "${it.abrevLocal} ${it.goles} ${it.abrevVisitor}" } ?: "Sin marcador") +
-                        " · ${info.reloj.etiquetaPeriodo}" +
-                        (if (info.reloj.enUso) " ${info.relojTexto}" + (if (info.reloj.corriendo) "" else " (pausa)") else ""),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    info.partido?.let { " · ${it.local} vs ${it.visitor}" }.orEmpty(),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    modifier = Modifier.widthIn(max = 280.dp),
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                )
-                Icon(Icons.Default.SwapHoriz, null, Modifier.padding(start = 8.dp).size(20.dp), tint = MaterialTheme.colorScheme.onSurface)
-                Text("Cambiar", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(start = 4.dp, end = 8.dp))
+            // Izquierda: medidor y partido en lo que sobra; los botones rápidos siempre completos a la derecha
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                MedidorMicrofono(info.nivel, info.silenciado)
+                // Partido elegido: tocarlo deja cambiarlo (también al aire, p. ej. para seguir con el siguiente)
+                Row(
+                    Modifier.weight(1f, fill = false).clip(CircleShape).background(velo()).clickable(onClick = onCambiarPartido)
+                        .padding(start = 14.dp, end = 6.dp).height(48.dp)
+                        .semantics(mergeDescendants = true) {
+                            contentDescription = info.marcador?.let { "Partido en el video: ${it.texto}. Cambiar partido" }
+                                ?: "Sin marcador en el video. Elegir partido"
+                        },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        (info.marcador?.let { "${it.abrevLocal} ${it.goles} ${it.abrevVisitor}" } ?: "Sin marcador") +
+                            " · ${info.reloj.etiquetaPeriodo}" +
+                            (if (info.reloj.enUso) " ${info.relojTexto}" + (if (info.reloj.corriendo) "" else " (pausa)") else ""),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        info.partido?.let { " · ${it.local} vs ${it.visitor}" }.orEmpty(),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        modifier = Modifier.weight(1f, fill = false).widthIn(max = 280.dp),
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
+                    Icon(Icons.Default.SwapHoriz, null, Modifier.padding(start = 8.dp).size(20.dp), tint = MaterialTheme.colorScheme.onSurface)
+                    Text("Cambiar", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(start = 4.dp, end = 8.dp))
+                }
             }
+            BotonesRapidos(info, segundosRepeticion, onReloj, onRepetir, onCortarRepeticion, onTiempoFuera)
         }
     }
 }

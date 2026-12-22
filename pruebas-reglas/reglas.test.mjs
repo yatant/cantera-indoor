@@ -539,6 +539,19 @@ await caso('el WhatsApp debe ser de 10 dígitos', () => assertFails(setDoc(doc(d
 await caso('el contacto no acepta otros campos', () => assertFails(setDoc(doc(db('ana'), 'publico/contacto'), { ...contacto, extra: 1 })));
 await caso('no hay otros documentos públicos escribibles',() => assertFails(setDoc(doc(db('ana'), 'publico/otro'), { lista: [] })));
 
+console.log('Claves de transmisión (admin las guarda, admin y árbitros las leen)');
+const claves = { lista: [{ id: 'a', descripcion: 'Página de La Cantera', destino: 'Facebook', servidor: '', clave: 'FB-123' }], actualizado: serverTimestamp(), actualizadoPor: 'ana' };
+await caso('el admin guarda las claves de transmisión', () => assertSucceeds(setDoc(doc(db('ana'), 'transmision/claves'), claves)));
+await caso('el árbitro lee las claves de transmisión', () => assertSucceeds(getDoc(doc(db('rafa'), 'transmision/claves'))));
+await caso('el árbitro no cambia las claves de transmisión', () => assertFails(setDoc(doc(db('rafa'), 'transmision/claves'), claves)));
+await caso('el cajero no lee las claves de transmisión', () => assertFails(getDoc(doc(db('caja'), 'transmision/claves'))));
+await caso('sin sesión no se leen las claves de transmisión', () => assertFails(getDoc(doc(db(null), 'transmision/claves'))));
+await caso('caben hasta 20 claves de transmisión', () =>
+  assertFails(setDoc(doc(db('ana'), 'transmision/claves'), { lista: Array.from({ length: 21 }, (_, i) => ({ id: 'c' + i })) })));
+await caso('el documento de claves no acepta otros campos', () =>
+  assertFails(setDoc(doc(db('ana'), 'transmision/claves'), { ...claves, extra: 1 })));
+await caso('no hay otros documentos de transmisión', () => assertFails(setDoc(doc(db('ana'), 'transmision/otro'), { lista: [] })));
+
 console.log('Pádel (solo admin)');
 const horarioPadel = Object.fromEntries(['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo'].map(d => [d, { abierto: true, abre: '08:00', cierra: '22:00' }]));
 const apartadoPadel = { cancha: 'negra', fecha: '2026-11-14', inicio: '18:00', minutos: 60, nombre: 'Ana', telefono: '5512345678', precioCent: 30000, creadoPor: 'ana', creadoNombre: 'ana' };

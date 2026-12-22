@@ -23,7 +23,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -34,6 +36,13 @@ import androidx.core.content.ContextCompat
 import com.blacklabs.cantera.admin.data.Cancha
 import com.blacklabs.cantera.admin.data.PartidoSemana
 import com.blacklabs.cantera.admin.data.PreferenciasTransmision
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.catch
+import com.blacklabs.cantera.admin.ui.cuenta.ClavesTransmisionDialog
+import com.blacklabs.cantera.admin.data.Usuario
+import com.blacklabs.cantera.admin.data.ConfigTransmision
+import com.blacklabs.cantera.admin.data.ClavesTransmisionRepository
+import com.blacklabs.cantera.admin.data.ClavesTransmision
 import com.blacklabs.cantera.admin.domain.Transmision.Estado
 import com.blacklabs.cantera.admin.ui.components.ConfirmDialog
 import com.blacklabs.cantera.admin.ui.components.EstadoError
@@ -70,6 +79,8 @@ fun TransmisionScreen(
     cancha: Cancha,
     /** Partidos de la semana de la cancha (los mismos de la sección Partidos); null mientras cargan. */
     partidos: Map<String, PartidoSemana>?,
+    /** Quien transmite: su clave y su narrador se guardan aparte en el teléfono; el admin administra las claves guardadas. */
+    usuario: Usuario,
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -95,7 +106,21 @@ fun TransmisionScreen(
     val servicio by TransmisionService.servicio.collectAsState()
     val sinServicio = remember { MutableStateFlow(InfoTransmision()) }
     val info by (servicio?.info ?: sinServicio).collectAsState()
-    var config by remember { mutableStateOf(PreferenciasTransmision.leer(context)) }
+    var config by remember(usuario.uid) { mutableStateOf(PreferenciasTransmision.leer(context, usuario.uid)) }
+    val guardarConfig = { c: ConfigTransmision -> config = c; PreferenciasTransmision.guardar(context, usuario.uid, c) }
+    // Claves que guardó el admin (1 lectura al abrir); la elegida se pone al día si el admin la cambia o la borra
+    val claves by remember { ClavesTransmisionRepository.instance.lista().catch { emit(emptyList()) } }
+        .collectAsStateWithLifecycle(initialValue = null)
+    LaunchedEffect(claves) {
+        val lista = claves ?: return@LaunchedEffect
+        val puesta = ClavesTransmision.aplicar(config, lista)
+        if (puesta != config) guardarConfig(puesta)
+    }
+    var administrarClaves by remember { mutableStateOf(false) }
+    // Lo último elegido en «Controles»: la pestaña y cómo repetir (lo usa también el botón rápido «Repetir»)
+    var pestana by rememberSaveable { mutableStateOf(PestanaControles.EnJuego) }
+    var segundosRepeticion by rememberSaveable { mutableIntStateOf(com.blacklabs.cantera.admin.domain.MemoriaRepeticion.DURACION_S) }
+    var repeticionLenta by rememberSaveable { mutableStateOf(true) }
     var configurando by remember { mutableStateOf(false) }
     /** Panel con todos los controles abierto. */
     var controles by remember { mutableStateOf(false) }
@@ -183,12 +208,26 @@ fun TransmisionScreen(
                 onFinalizar = { if (info.despedida != null) servicio?.finalizar() else confirmarFinalizar = true },
                 onControles = { controles = true },
                 onCambiarPartido = { eligiendo = true },
+                segundosRepeticion = segundosRepeticion,
+                onReloj = { servicio?.alternarReloj() },
+                onRepetir = { servicio?.repetir(segundosRepeticion, repeticionLenta) },
+                onCortarRepeticion = { servicio?.cortarRepeticion() },
+                onTiempoFuera = {
+                    val fuera = info.espera == com.blacklabs.cantera.admin.domain.AvisosVideo.Espera.TiempoFuera
+                    servicio?.ponerEspera(if (fuera) null else com.blacklabs.cantera.admin.domain.AvisosVideo.Espera.TiempoFuera)
+                },
                 modifier = Modifier.fillMaxSize(),
             )
             IndicadoresCamara(info, toque, onQuitarZoom = { servicio?.quitarZoom() })
             if (controles) {
                 PanelControles(
                     info = info,
+                    pestana = pestana,
+                    onPestana = { pestana = it },
+                    segundosRepeticion = segundosRepeticion,
+                    repeticionLenta = repeticionLenta,
+                    onSegundosRepeticion = { segundosRepeticion = it },
+                    onRepeticionLenta = { repeticionLenta = it },
                     onCerrar = { controles = false },
                     onReloj = { servicio?.alternarReloj() },
                     onReiniciarReloj = { servicio?.reiniciarReloj() },
@@ -205,11 +244,8 @@ fun TransmisionScreen(
                     narrador = config.narrador,
                     onCinta = { servicio?.tiras?.cinta(it) },
                     onMensaje = { servicio?.tiras?.mensaje(it) },
-                    onNarrador = { nombre ->
-                        config = config.copy(narrador = nombre.trim())
-                        PreferenciasTransmision.guardar(context, config)
-                        servicio?.tiras?.narrador(nombre)
-                    },
+                    onNombreNarrador = { nombre -> guardarConfig(config.copy(narrador = nombre)) },
+                    onPresentarNarrador = { servicio?.tiras?.narrador(config.narrador) },
                 )
             }
             if (eligiendo) {
@@ -220,12 +256,12 @@ fun TransmisionScreen(
                     onElegir = { p ->
                         elegido = PartidoElegido(p.key, p.local, p.visitor.orEmpty(), p.nombreTorneo, p.torneoId)
                         // La primera vez sin clave, sale solo el tutorial
-                        if (!yaEligio && faltaClave) tutorial = true
+                        if (!yaEligio && faltaClave) { if (claves.isNullOrEmpty()) tutorial = true else configurando = true }
                         yaEligio = true
                         eligiendo = false
                     },
                     onSinMarcador = {
-                        if (!yaEligio && faltaClave) tutorial = true
+                        if (!yaEligio && faltaClave) { if (claves.isNullOrEmpty()) tutorial = true else configurando = true }
                         elegido = null; yaEligio = true; eligiendo = false
                     },
                     onAtras = { if (yaEligio) eligiendo = false else if (alAire) confirmarSalir = true else salir() },
@@ -234,11 +270,12 @@ fun TransmisionScreen(
             if (configurando) {
                 ConfigTransmisionDialog(
                     inicial = config,
+                    claves = claves.orEmpty(),
+                    onAdministrarClaves = if (usuario.esAdmin) ({ administrarClaves = true }) else null,
                     onTutorial = { configurando = false; tutorial = true },
                     puedeCambiarCalidad = !alAire,
                     onGuardar = {
-                        config = it
-                        PreferenciasTransmision.guardar(context, it)
+                        guardarConfig(it)
                         servicio?.cambiarCalidad(it.calidad, vista)
                         servicio?.cambiarAnuncios(it.anunciosCada)
                         configurando = false
@@ -252,13 +289,14 @@ fun TransmisionScreen(
             TutorialClave(
                 inicial = config,
                 onListo = {
-                    config = it
-                    PreferenciasTransmision.guardar(context, it)
+                    // Con la clave pegada en el tutorial ya no se usa la guardada que tenía elegida
+                    guardarConfig(if (it.clave != config.clave) it.copy(claveId = "") else it)
                     tutorial = false
                 },
                 onCerrar = { tutorial = false },
             )
         }
+        if (administrarClaves) ClavesTransmisionDialog(usuario, onDismiss = { administrarClaves = false })
         if (confirmarFinalizar) {
             ConfirmDialog(
                 title = "¿Finalizar transmisión?",

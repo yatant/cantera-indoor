@@ -16,26 +16,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.blacklabs.cantera.admin.domain.TirasVideo
 
-/**
- * Contenido de la caja «Tiras en el video» de [PanelControles]: la cinta de resultados de hoy, el mensaje libre y
- * el nombre del narrador. [narrador]: el nombre guardado en este teléfono.
+/*
+ * Contenido de las cajas de la pestaña «Textos» de [PanelControles]: la cinta de resultados de hoy, el mensaje
+ * libre y el nombre del narrador.
  */
+
 @Composable
-internal fun ControlesTiras(
-    info: InfoTransmision,
-    narrador: String,
-    onCinta: (Boolean) -> Unit,
-    /** Pone el mensaje, o lo quita con null. */
-    onMensaje: (String?) -> Unit,
-    /** Presenta al narrador con ese nombre (y lo guarda). */
-    onNarrador: (String) -> Unit,
-) {
+internal fun ControlesCinta(info: InfoTransmision, onCinta: (Boolean) -> Unit) {
     BotonPantalla(Icons.Default.ViewDay, "Resultados de hoy", info.cinta) { onCinta(!info.cinta) }
     Ayuda(
         if (info.cinta) "Corre abajo del video. Tócala otra vez para quitarla."
-        else "Cinta abajo del video con los marcadores de los partidos que ya terminaron hoy.",
+        else "Cinta abajo del video con los marcadores de los partidos que ya terminaron hoy en todos los torneos.",
     )
+}
 
+/** [onMensaje] pone el mensaje, o lo quita con null. */
+@Composable
+internal fun ControlesMensaje(info: InfoTransmision, onMensaje: (String?) -> Unit) {
     var mensaje by rememberSaveable { mutableStateOf(info.mensaje.orEmpty()) }
     OutlinedTextField(
         mensaje,
@@ -59,11 +56,18 @@ internal fun ControlesTiras(
         if (puesto != null) "En el video, abajo a la izquierda. Tócalo otra vez para quitarlo."
         else "Se queda abajo a la izquierda hasta que lo quites. Si sale un gol o una tarjeta, se hace a un lado y regresa.",
     )
+}
 
-    var nombre by rememberSaveable(narrador) { mutableStateOf(narrador) }
+/**
+ * [narrador]: el nombre guardado en este teléfono; [onNombre] lo guarda con cada cambio (borrarlo también: así deja
+ * de salir solo al empezar). [onPresentar] lo pone en el video.
+ */
+@Composable
+internal fun ControlesNarrador(info: InfoTransmision, narrador: String, onNombre: (String) -> Unit, onPresentar: () -> Unit) {
+    val nombre = narrador
     OutlinedTextField(
         nombre,
-        { nombre = it.take(TirasVideo.MAX_NARRADOR) },
+        { onNombre(it.take(TirasVideo.MAX_NARRADOR)) },
         label = { Text("Narrador") },
         placeholder = { Text("Su nombre") },
         singleLine = true,
@@ -75,8 +79,12 @@ internal fun ControlesTiras(
         if (info.narrando) "En el video" else "Presentar narrador",
         puesta = info.narrando,
         enabled = nombre.isNotBlank() && !info.narrando,
-    ) { onNarrador(nombre) }
-    Ayuda("Sale ${TirasVideo.DURACION_NARRADOR} segundos. Al iniciar la transmisión sale solo, después de la presentación.")
+        onClick = onPresentar,
+    )
+    Ayuda(
+        "Sale ${TirasVideo.DURACION_NARRADOR} segundos. El nombre se queda guardado y sale solo al iniciar la transmisión, " +
+            "después de la presentación; bórralo si hoy no hay narrador.",
+    )
 }
 
 @Composable

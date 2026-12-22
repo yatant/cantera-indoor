@@ -31,6 +31,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import com.blacklabs.cantera.admin.ui.components.PestanasPildora
+import androidx.compose.material.icons.filled.RecordVoiceOver
+import androidx.compose.material.icons.filled.Campaign
+import androidx.compose.material.icons.filled.Subtitles
+import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material.icons.filled.Cameraswitch
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
@@ -73,6 +78,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -92,17 +98,27 @@ import com.blacklabs.cantera.admin.ui.components.Button
 import com.blacklabs.cantera.admin.ui.components.botonRelleno
 import com.blacklabs.cantera.admin.ui.theme.RellenoPrimario
 
+/** Pestañas del panel, por momento del partido. */
+internal enum class PestanaControles(val titulo: String, val icono: ImageVector) {
+    EnJuego("En juego", Icons.Default.SportsSoccer),
+    Pantallas("Pantallas", Icons.Default.Tv),
+    Textos("Textos", Icons.Default.Subtitles),
+    Equipo("Audio y cámara", Icons.Default.Videocam),
+}
+
 /**
- * Todos los controles de la transmisión juntos, en un panel a la derecha y en dos columnas: a la izquierda el
- * reloj del partido, el audio y la cámara y el partido; a la derecha las pantallas de espera. Cada parte va en su
- * propia caja con su icono en un círculo de color y un título chico en mayúsculas (no se confunde con un botón);
- * los botones van rellenos. El reloj se pinta de rojo con un punto que late mientras corre.
- * Se abre con «Controles» de la consola; tocar fuera, la X o «atrás» lo cierra. Iniciar/Finalizar no está aquí:
- * queda siempre a la vista en la consola.
+ * Todos los controles de la transmisión en un panel ancho a la derecha, en pestañas por momento del partido
+ * ([PestanaControles]); cada pestaña acomoda sus cajas en columnas para que quepan sin desplazarse. Cada parte va
+ * en su propia caja con su icono en un círculo de color y un título chico en mayúsculas (no se confunde con un
+ * botón); los botones van rellenos. El reloj se pinta de rojo con un punto que late mientras corre.
+ * Se abre con «Controles» de la consola en la última pestaña usada ([pestana], la guarda la consola); tocar fuera,
+ * la X o «atrás» lo cierra. Iniciar/Finalizar no está aquí: queda siempre a la vista en la consola.
  */
 @Composable
 internal fun PanelControles(
     info: InfoTransmision,
+    pestana: PestanaControles,
+    onPestana: (PestanaControles) -> Unit,
     onCerrar: () -> Unit,
     onReloj: () -> Unit,
     onReiniciarReloj: () -> Unit,
@@ -111,21 +127,27 @@ internal fun PanelControles(
     onEspera: (AvisosVideo.Espera?) -> Unit,
     /** Vuelve a pasar «La Cantera presenta» (unos segundos, se quita sola). */
     onPresentar: () -> Unit,
-    /** Alineaciones, resumen o tabla del torneo; null la quita. */
+    /** Alineaciones, resumen, tabla del torneo o goleadores; null la quita. */
     onTablero: (PantallasVideo.Tablero?) -> Unit,
     onSilenciar: () -> Unit,
     onCambiarCamara: () -> Unit,
     /** Elige el micrófono (del teléfono, cable, USB o Bluetooth). */
     onMicrofono: (EquipoTransmision.Microfono) -> Unit,
     onCambiarPartido: () -> Unit,
-    /** Repite los últimos segundos (10, 15 o 20); verdadero en cámara lenta. */
+    /** Segundos (10, 15 o 20) y cámara lenta de la repetición: los guarda la consola para su botón rápido. */
+    segundosRepeticion: Int,
+    repeticionLenta: Boolean,
+    onSegundosRepeticion: (Int) -> Unit,
+    onRepeticionLenta: (Boolean) -> Unit,
     onRepetir: (segundos: Int, lenta: Boolean) -> Unit,
     onCortarRepeticion: () -> Unit,
     /** Nombre del narrador guardado y las tiras: cinta de resultados, mensaje (null lo quita) y narrador. */
     narrador: String,
     onCinta: (Boolean) -> Unit,
     onMensaje: (String?) -> Unit,
-    onNarrador: (String) -> Unit,
+    /** Guarda el nombre del narrador (con cada cambio). */
+    onNombreNarrador: (String) -> Unit,
+    onPresentarNarrador: () -> Unit,
 ) {
     val colores = MaterialTheme.colorScheme
     BackHandler(onBack = onCerrar)
@@ -137,76 +159,100 @@ internal fun PanelControles(
         Surface(
             color = colores.surface,
             shape = RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp),
-            modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(0.66f).widthIn(max = 760.dp)
+            // Ancho: así caben tres columnas; a la izquierda queda a la vista una franja del video
+            modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(0.86f).widthIn(max = 1080.dp)
                 // Que tocar dentro del panel no lo cierre
                 .clickable(remember { MutableInteractionSource() }, indication = null) {},
         ) {
             // Con el teclado abierto (mensaje, narrador) el panel se encoge y el campo queda a la vista
             Column(Modifier.safeDrawingPadding().imePaddingVisible().padding(start = 16.dp, end = 8.dp, top = 4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    // Franja roja de marca junto al título, como en el resto de la app
-                    Box(Modifier.size(width = 4.dp, height = 22.dp).background(RellenoPrimario, CircleShape))
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        "Controles",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Black,
-                        modifier = Modifier.weight(1f).semantics { heading() },
+                    // Sin título a la vista: las pestañas ocupan el renglón (con él no cabían las cuatro); la franja roja
+                    // de marca se queda y el título sigue para los lectores de pantalla
+                    Box(
+                        Modifier.size(width = 4.dp, height = 22.dp).background(RellenoPrimario, CircleShape)
+                            .semantics { heading(); contentDescription = "Controles" },
+                    )
+                    PestanasPildora(
+                        opciones = PestanaControles.entries,
+                        seleccionada = pestana,
+                        onSelect = onPestana,
+                        etiqueta = { it.titulo },
+                        icono = { it.icono },
+                        modifier = Modifier.weight(1f),
                     )
                     IconButton(onClick = onCerrar, modifier = Modifier.size(48.dp)) {
                         Icon(Icons.Default.Close, contentDescription = "Cerrar controles")
                     }
                 }
-                // Dos columnas para que todo quepa a la vista en horizontal (se desplaza solo si no alcanza)
+                // Las cajas de la pestaña lado a lado (se desplaza solo si no alcanza la altura)
                 Row(
                     Modifier.verticalScroll(rememberScrollState()).padding(end = 8.dp, top = 4.dp, bottom = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Caja(Icons.Default.Timer, "Reloj del partido", colores.primaryContainer, colores.onPrimaryContainer) {
-                            Reloj(info, onReloj, onReiniciarReloj, onPeriodo)
+                    val columna = Modifier.weight(1f)
+                    when (pestana) {
+                        PestanaControles.EnJuego -> {
+                            Caja(Icons.Default.Timer, "Reloj del partido", colores.primaryContainer, colores.onPrimaryContainer, columna) {
+                                Reloj(info, onReloj, onReiniciarReloj, onPeriodo)
+                            }
+                            Caja(Icons.Default.Replay, "Repetición", colores.primaryContainer, colores.onPrimaryContainer, columna) {
+                                CajaRepeticion(
+                                    info, segundosRepeticion, repeticionLenta, onSegundosRepeticion, onRepeticionLenta,
+                                    onRepetir, onCortarRepeticion,
+                                )
+                            }
+                            Caja(Icons.Default.SportsSoccer, "Partido en el video", colores.tertiaryContainer, colores.onTertiaryContainer, columna) {
+                                Partido(info, onCambiarPartido)
+                            }
                         }
-                        Caja(Icons.Default.Replay, "Repetición", colores.primaryContainer, colores.onPrimaryContainer) {
-                            CajaRepeticion(info, onRepetir, onCortarRepeticion)
+                        PestanaControles.Pantallas -> {
+                            Caja(Icons.Default.PauseCircle, "Pantalla de espera", colores.primaryContainer, colores.onPrimaryContainer, columna) {
+                                Esperas(info.espera, onEspera)
+                            }
+                            Caja(Icons.Default.Leaderboard, "Pantallas del partido", colores.tertiaryContainer, colores.onTertiaryContainer, columna) {
+                                Tableros(info, onTablero)
+                            }
+                            Caja(Icons.Default.Movie, "Presentación", colores.secondaryContainer, colores.onSecondaryContainer, columna) {
+                                BotonPantalla(Icons.Default.Movie, "Presentación", info.presentando, enabled = !info.presentando, onClick = onPresentar)
+                                Text(
+                                    "«La Cantera presenta» con los equipos por unos segundos; se quita sola. Sirve, por ejemplo, al empezar el segundo tiempo.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colores.onSurfaceVariant,
+                                )
+                            }
                         }
-                        Caja(Icons.Default.SportsSoccer, "Partido en el video", colores.tertiaryContainer, colores.onTertiaryContainer) {
-                            Partido(info, onCambiarPartido)
+                        PestanaControles.Textos -> {
+                            Caja(Icons.Default.ViewDay, "Resultados de hoy", colores.tertiaryContainer, colores.onTertiaryContainer, columna) {
+                                ControlesCinta(info, onCinta)
+                            }
+                            Caja(Icons.Default.Campaign, "Mensaje", colores.primaryContainer, colores.onPrimaryContainer, columna) {
+                                ControlesMensaje(info, onMensaje)
+                            }
+                            Caja(Icons.Default.RecordVoiceOver, "Narrador", colores.secondaryContainer, colores.onSecondaryContainer, columna) {
+                                ControlesNarrador(info, narrador, onNombreNarrador, onPresentarNarrador)
+                            }
                         }
-                        Caja(Icons.Default.Videocam, "Audio y cámara", colores.secondaryContainer, colores.onSecondaryContainer) {
-                            // Uno debajo del otro: lado a lado no caben con letra grande
-                            BotonTonal(
-                                if (info.silenciado) Icons.Default.MicOff else Icons.Default.Mic,
-                                if (info.silenciado) "Activar micrófono" else "Silenciar micrófono",
-                                onSilenciar,
-                                Modifier.fillMaxWidth(),
-                                peligro = info.silenciado,
-                            )
-                            BotonTonal(Icons.Default.Cameraswitch, "Voltear cámara", onCambiarCamara, Modifier.fillMaxWidth())
-                            Text(
-                                "Pellizca la imagen con dos dedos para acercar; tócala para enfocar ahí.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colores.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Caja(Icons.Default.PauseCircle, "Pantalla de espera", colores.primaryContainer, colores.onPrimaryContainer) {
-                            Esperas(info.espera, onEspera)
-                            BotonPantalla(Icons.Default.Movie, "Presentación", info.presentando, enabled = !info.presentando, onClick = onPresentar)
-                            Text(
-                                "«La Cantera presenta» con los equipos por unos segundos; se quita sola.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colores.onSurfaceVariant,
-                            )
-                        }
-                        Caja(Icons.Default.Leaderboard, "Pantallas del partido", colores.tertiaryContainer, colores.onTertiaryContainer) {
-                            Tableros(info, onTablero)
-                        }
-                        Caja(Icons.Default.ViewDay, "Tiras en el video", colores.tertiaryContainer, colores.onTertiaryContainer) {
-                            ControlesTiras(info, narrador, onCinta, onMensaje, onNarrador)
-                        }
-                        Caja(Icons.Default.Mic, "Micrófono", colores.secondaryContainer, colores.onSecondaryContainer) {
-                            ElegirMicrofono(info, onMicrofono)
+                        PestanaControles.Equipo -> {
+                            Caja(Icons.Default.Videocam, "Audio y cámara", colores.secondaryContainer, colores.onSecondaryContainer, columna) {
+                                // Uno debajo del otro: lado a lado no caben con letra grande
+                                BotonTonal(
+                                    if (info.silenciado) Icons.Default.MicOff else Icons.Default.Mic,
+                                    if (info.silenciado) "Activar micrófono" else "Silenciar micrófono",
+                                    onSilenciar,
+                                    Modifier.fillMaxWidth(),
+                                    peligro = info.silenciado,
+                                )
+                                BotonTonal(Icons.Default.Cameraswitch, "Voltear cámara", onCambiarCamara, Modifier.fillMaxWidth())
+                                Text(
+                                    "Pellizca la imagen con dos dedos para acercar; tócala para enfocar ahí.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colores.onSurfaceVariant,
+                                )
+                            }
+                            Caja(Icons.Default.Mic, "Micrófono", colores.secondaryContainer, colores.onSecondaryContainer, columna) {
+                                ElegirMicrofono(info, onMicrofono)
+                            }
                         }
                     }
                 }
@@ -222,10 +268,11 @@ private fun Caja(
     titulo: String,
     fondoIcono: Color,
     colorIcono: Color,
+    modifier: Modifier = Modifier,
     contenido: @Composable ColumnScope.() -> Unit,
 ) {
     val colores = MaterialTheme.colorScheme
-    Surface(color = colores.surfaceContainerHigh, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+    Surface(color = colores.surfaceContainerHigh, shape = RoundedCornerShape(20.dp), modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics(mergeDescendants = true) { heading() }) {
                 Box(Modifier.size(30.dp).background(fondoIcono, CircleShape), contentAlignment = Alignment.Center) {
@@ -406,69 +453,5 @@ private fun Tableros(info: InfoTransmision, onTablero: (PantallasVideo.Tablero?)
         },
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-}
-
-/** Botón de una pantalla completa: la puesta va en rojo de marca con una palomita. */
-@Composable
-internal fun BotonPantalla(icono: ImageVector, titulo: String, puesta: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-        shape = RoundedCornerShape(14.dp),
-        colors = if (puesta) botonRelleno() else ButtonDefaults.filledTonalButtonColors(),
-        // Menos relleno a los lados que el de Material: con letra grande el título no cabía
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-    ) {
-        Icon(icono, null, Modifier.size(20.dp))
-        Spacer(Modifier.width(8.dp))
-        TextoBoton(titulo, Modifier.weight(1f), fontWeight = if (puesta) FontWeight.Bold else FontWeight.Normal)
-        // Solo la palomita: con la palabra «Puesta» el título no cabe en una línea con letra grande
-        if (puesta) Icon(Icons.Default.CheckCircle, contentDescription = "Puesta", modifier = Modifier.size(20.dp))
-    }
-}
-
-@Composable
-internal fun BotonTonal(
-    icono: ImageVector,
-    texto: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    peligro: Boolean = false,
-) {
-    val colores = MaterialTheme.colorScheme
-    FilledTonalButton(
-        onClick = onClick,
-        modifier = modifier.heightIn(min = 48.dp),
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-        colors = if (peligro) ButtonDefaults.filledTonalButtonColors(containerColor = colores.errorContainer, contentColor = colores.onErrorContainer)
-        else ButtonDefaults.filledTonalButtonColors(),
-    ) {
-        Icon(icono, null, Modifier.size(18.dp))
-        Spacer(Modifier.width(6.dp))
-        TextoBoton(texto)
-    }
-}
-
-/**
- * Texto de un botón en un solo renglón: si con la letra del teléfono no cabe, se achica un poco (hasta 12 sp) en vez
- * de cortarse con «…» o pasarse a otro renglón.
- */
-@Composable
-internal fun TextoBoton(
-    texto: String,
-    modifier: Modifier = Modifier,
-    fontWeight: FontWeight? = null,
-    color: Color = Color.Unspecified,
-) {
-    val tamano = LocalTextStyle.current.fontSize
-    Text(
-        texto,
-        modifier = modifier,
-        color = color,
-        fontWeight = fontWeight,
-        maxLines = 1,
-        autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = if (tamano.isSp) tamano else 14.sp),
     )
 }

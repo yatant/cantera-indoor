@@ -18,11 +18,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -44,9 +39,16 @@ import com.blacklabs.cantera.admin.ui.theme.RellenoPrimario
  * y unos segundos después de empezar (antes no hay video guardado).
  */
 @Composable
-internal fun CajaRepeticion(info: InfoTransmision, onRepetir: (segundos: Int, lenta: Boolean) -> Unit, onCortar: () -> Unit) {
-    var segundos by rememberSaveable { mutableIntStateOf(MemoriaRepeticion.DURACION_S) }
-    var lenta by rememberSaveable { mutableStateOf(true) }
+internal fun CajaRepeticion(
+    info: InfoTransmision,
+    /** Segundos y cámara lenta elegidos: los guarda la consola, que también los usa en su botón rápido «Repetir». */
+    segundos: Int,
+    lenta: Boolean,
+    onSegundos: (Int) -> Unit,
+    onLenta: (Boolean) -> Unit,
+    onRepetir: (segundos: Int, lenta: Boolean) -> Unit,
+    onCortar: () -> Unit,
+) {
     if (info.repitiendo) {
         Row(
             Modifier.fillMaxWidth().background(RellenoPrimario, RoundedCornerShape(16.dp)).padding(horizontal = 14.dp, vertical = 10.dp),
@@ -70,7 +72,7 @@ internal fun CajaRepeticion(info: InfoTransmision, onRepetir: (segundos: Int, le
     ControlSegmentado(
         opciones = MemoriaRepeticion.DURACIONES,
         seleccionada = segundos,
-        onSelect = { segundos = it },
+        onSelect = onSegundos,
         etiqueta = { "$it s" },
         modifier = Modifier.fillMaxWidth(),
     )
@@ -84,7 +86,7 @@ internal fun CajaRepeticion(info: InfoTransmision, onRepetir: (segundos: Int, le
         TextoBoton("Repetir $segundos s", color = Color.White, fontWeight = FontWeight.Bold)
     }
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(lenta, role = Role.Switch) { lenta = it },
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(lenta, role = Role.Switch, onValueChange = onLenta),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text("Cámara lenta", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)

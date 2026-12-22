@@ -11,6 +11,8 @@ data class ConfigTransmision(
     /** Solo para «Otro». */
     val servidor: String = "",
     val clave: String = "",
+    /** Clave guardada por el admin que eligió el usuario (Cuenta → Claves de transmisión); vacío si la escribió a mano. */
+    val claveId: String = "",
     val calidad: Transmision.Calidad = Transmision.Calidad.Media,
     /** Cada cuántos minutos sale un anuncio de patrocinador (0 = apagados). */
     val anunciosCada: Int = 5,
@@ -43,19 +45,37 @@ data class ConfigTransmision(
 }
 
 /**
- * Guarda la última configuración de transmisión en este teléfono, para no pegar la clave cada partido.
- * La clave nunca sale del teléfono: no va a Firestore y las preferencias están fuera del respaldo en la nube
- * (res/xml/data_extraction_rules.xml y backup_rules.xml).
+ * Guarda la última configuración de transmisión de cada usuario en este teléfono (un archivo por usuario), para no
+ * pegar la clave cada partido: si otro usuario entra en el mismo teléfono, ve su propia clave y su narrador.
+ * La clave escrita a mano nunca sale del teléfono: no va a Firestore y las preferencias están fuera del respaldo en
+ * la nube (res/xml/data_extraction_rules.xml y backup_rules.xml). Las claves guardadas por el admin viven en
+ * Firestore ([ClavesTransmision]); aquí solo se recuerda cuál eligió ([ConfigTransmision.claveId]).
  */
 object PreferenciasTransmision {
-    private const val ARCHIVO = "transmision"
+    /** Archivo de antes, de todo el teléfono: se pasa al primer usuario que abre la transmisión y se borra. */
+    private const val ARCHIVO_VIEJO = "transmision"
 
-    fun leer(context: Context): ConfigTransmision {
-        val p = context.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE)
+    private fun archivo(uid: String) = "transmision_$uid"
+
+    fun leer(context: Context, uid: String): ConfigTransmision {
+        val p = context.getSharedPreferences(archivo(uid), Context.MODE_PRIVATE)
+        if (p.all.isEmpty()) {
+            val viejo = context.getSharedPreferences(ARCHIVO_VIEJO, Context.MODE_PRIVATE)
+            if (viejo.all.isNotEmpty()) {
+                guardar(context, uid, leerDe(viejo))
+                viejo.edit { clear() }
+                return leerDe(p)
+            }
+        }
+        return leerDe(p)
+    }
+
+    private fun leerDe(p: android.content.SharedPreferences): ConfigTransmision {
         return ConfigTransmision(
             destino = Transmision.Destino.entries.firstOrNull { it.name == p.getString("destino", null) } ?: Transmision.Destino.Facebook,
             servidor = p.getString("servidor", null).orEmpty(),
             clave = p.getString("clave", null).orEmpty(),
+            claveId = p.getString("claveId", null).orEmpty(),
             calidad = Transmision.Calidad.entries.firstOrNull { it.name == p.getString("calidad", null) } ?: Transmision.Calidad.Media,
             anunciosCada = p.getInt("anunciosCada", 5).takeIf { it in Transmision.INTERVALOS_ANUNCIOS } ?: 5,
             guardarCopia = p.getBoolean("guardarCopia", false),
@@ -69,11 +89,12 @@ object PreferenciasTransmision {
         )
     }
 
-    fun guardar(context: Context, c: ConfigTransmision) {
-        context.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE).edit {
+    fun guardar(context: Context, uid: String, c: ConfigTransmision) {
+        context.getSharedPreferences(archivo(uid), Context.MODE_PRIVATE).edit {
             putString("destino", c.destino.name)
             putString("servidor", c.servidor.trim())
             putString("clave", c.clave.trim())
+            putString("claveId", c.claveId)
             putString("calidad", c.calidad.name)
             putInt("anunciosCada", c.anunciosCada)
             putBoolean("guardarCopia", c.guardarCopia)

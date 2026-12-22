@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Claves de transmisión · Cantera Panel</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="/icons/icono.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/saira.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/saira-italica.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/fuentes.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
+  <link rel="stylesheet" href="/css/cantera.css">
+  <link rel="stylesheet" href="/css/admin.css">
+  <link rel="stylesheet" href="/css/admin-pantallas.css">
+  <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
+  <script src="/js/tema.js"></script>
+</head>
+<body>
+<div id="app" v-cloak>
+<pos-marco>
+  <section>
+    <div class="page-head">
+      <div><h1>Claves de transmisión</h1><p>Claves de Facebook, YouTube u otro servidor con su descripción. Al transmitir en vivo desde la app, los administradores y los árbitros eligen una sin tener que pegarla (sale casi toda oculta). Solo el administrador las agrega, cambia o quita.</p></div>
+      <button class="btn primary" style="align-self:flex-end" :disabled="s.lista == null" @click="abrir()"><i class="fa-solid fa-plus"></i> Agregar</button>
+    </div>
+    <div v-if="s.lista == null" class="esqueleto" role="status" aria-label="Cargando…"></div>
+    <div v-else-if="!s.lista.length" class="card empty"><i class="fa-solid fa-key"></i><h3>Sin claves guardadas</h3><p>Agrega la clave de transmisión de cada página o canal con una descripción.</p></div>
+    <div v-else class="card">
+      <div v-for="c in s.lista" :key="c.id" class="patro-fila">
+        <div class="grow" style="min-width:0">
+          <b><i class="fa-solid fa-key faint"></i> {{ c.descripcion }}</b>
+          <div class="faint truncate" style="font-size:13px">{{ resumenClave(c) }}</div>
+        </div>
+        <div class="patro-acciones">
+          <button class="icon-btn" :title="'Editar ' + c.descripcion" @click="abrir(c)"><i class="fa-solid fa-pen"></i></button>
+          <button class="icon-btn peligro-icono" :title="'Quitar ' + c.descripcion" @click="s.quitar = c"><i class="fa-solid fa-trash"></i></button>
+        </div>
+      </div>
+    </div>
+    <p class="faint" style="font-size:13px;margin-top:12px">La clave se consigue en Facebook (Live Producer → «Usar clave de transmisión») o en YouTube (YouTube Studio → Transmitir en vivo → «Clave de transmisión»); la app trae el paso a paso en «¿Cómo la consigo?». Si cambias una clave, quien la tenga elegida usa la nueva la próxima vez que abra la transmisión.</p>
+  </section>
+<div v-if="s.editar" class="modal-bg" @click.self="s.editar = null">
+  <form class="card modal" @submit.prevent="guardar">
+    <h3>{{ s.editar.id ? 'Editar clave' : 'Nueva clave' }}</h3>
+    <label class="field">Descripción<input v-model="s.editar.descripcion" maxlength="60" required placeholder="Ej. Página de La Cantera" :aria-invalid="s.editar.campo === 'descripcion'" aria-describedby="error-descripcion" @input="limpiarCampo(s.editar, 'descripcion')"><error-campo :f="s.editar" campo="descripcion"></error-campo></label>
+    <div class="field">A dónde transmite
+      <div class="chips"><button type="button" v-for="d in DESTINOS" :key="d.id" :class="{ on: s.editar.destino === d.id }" :aria-pressed="s.editar.destino === d.id" @click="s.editar.destino = d.id; limpiarCampo(s.editar, 'servidor'); limpiarCampo(s.editar, 'clave')">{{ d.etiqueta }}</button></div>
+    </div>
+    <label v-if="s.editar.destino === 'Otro'" class="field">Servidor<input v-model="s.editar.servidor" maxlength="300" placeholder="rtmp://…" inputmode="url" :aria-invalid="s.editar.campo === 'servidor'" aria-describedby="error-servidor" @input="limpiarCampo(s.editar, 'servidor')"><error-campo :f="s.editar" campo="servidor"></error-campo></label>
+    <label class="field">{{ s.editar.destino === 'Otro' ? 'Clave (opcional)' : 'Clave de transmisión' }}
+      <span style="display:flex;gap:6px">
+        <input v-model="s.editar.clave" :type="s.verClave ? 'text' : 'password'" maxlength="300" autocomplete="off" class="grow" :aria-invalid="s.editar.campo === 'clave'" aria-describedby="error-clave" @input="limpiarCampo(s.editar, 'clave')">
+        <button type="button" class="icon-btn" :title="s.verClave ? 'Ocultar clave' : 'Mostrar clave'" @click="s.verClave = !s.verClave"><i class="fa-solid" :class="s.verClave ? 'fa-eye-slash' : 'fa-eye'"></i></button>
+      </span>
+      <error-campo :f="s.editar" campo="clave"></error-campo>
+    </label>
+    <div v-if="s.editar.error && !s.editar.campo" class="error">{{ s.editar.error }}</div>
+    <div class="acciones">
+      <button type="button" class="btn" @click="s.editar = null">Cancelar</button>
+      <button class="btn primary" :disabled="s.guardando" :aria-busy="s.guardando">{{ s.guardando ? 'Guardando…' : 'Guardar' }}</button>
+    </div>
+  </form>
+</div>
+<div v-if="s.quitar" class="modal-bg" @click.self="s.quitar = null">
+  <div class="card modal">
+    <h3>Quitar clave</h3>
+    <p class="muted">¿Quitar «{{ s.quitar.descripcion }}»? Quien la tenga elegida tendrá que elegir otra o pegarla a mano.</p>
+    <div class="acciones">
+      <button type="button" class="btn" @click="s.quitar = null">Volver</button>
+      <button type="button" class="btn peligro" :disabled="s.guardando" @click="quitar">Quitar</button>
+    </div>
+  </div>
+</div>
+</pos-marco>
+</div>
+<script type="module" src="/js/admin/cuenta/claves.js"></script>
+</body>
+</html>

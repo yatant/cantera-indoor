@@ -270,7 +270,7 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
             // Mismo ViewModel que la sección Partidos: la lista de partidos no cuesta lecturas extra
             val partidosVm = viewModel(key = "partidos-${cancha.id}-$semana") { PartidosViewModel(cancha) }
             val partidos by partidosVm.partidos.collectAsStateWithLifecycle()
-            com.blacklabs.cantera.admin.ui.transmision.TransmisionScreen(cancha = cancha, partidos = partidos, onClose = { transmitiendo = false })
+            com.blacklabs.cantera.admin.ui.transmision.TransmisionScreen(cancha = cancha, partidos = partidos, usuario = usuario, onClose = { transmitiendo = false })
             return@CompositionLocalProvider
         }
 

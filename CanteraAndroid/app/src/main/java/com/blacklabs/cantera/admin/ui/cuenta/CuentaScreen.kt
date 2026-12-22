@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
@@ -92,6 +91,7 @@ fun CuentaScreen(usuario: Usuario, onLogout: () -> Unit, vm: CuentaViewModel = v
     var editando by remember { mutableStateOf<Usuario?>(null) }
     var verBitacora by remember { mutableStateOf(false) }
     var verPatrocinadores by remember { mutableStateOf(false) }
+    var verClaves by remember { mutableStateOf(false) }
 
     LaunchedEffect(usuariosVm) {
         merge(vm.mensajes, usuariosVm?.mensajes ?: kotlinx.coroutines.flow.emptyFlow()).collect { snackbar.showSnackbar(it) }
@@ -177,16 +177,8 @@ fun CuentaScreen(usuario: Usuario, onLogout: () -> Unit, vm: CuentaViewModel = v
                             FilledTonalButton(onClick = { verBitacora = true }, modifier = Modifier.fillMaxWidth()) { Text("Ver bitácora") }
                         }
                     }
-                    item {
-                        SectionCard(title = "Patrocinadores") {
-                            Text(
-                                "Logos que salen en la TV y al pie de la web pública.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            FilledTonalButton(onClick = { verPatrocinadores = true }, modifier = Modifier.fillMaxWidth()) { Text("Administrar patrocinadores") }
-                        }
-                    }
+                    item { TarjetaAdministrar("Patrocinadores", "Logos que salen en la TV y al pie de la web pública.", "Administrar patrocinadores") { verPatrocinadores = true } }
+                    item { TarjetaAdministrar("Claves de transmisión", "Claves de Facebook, YouTube u otro servidor, para elegirlas al transmitir en vivo.", "Administrar claves") { verClaves = true } }
                 }
                 if (usuariosVm != null && usuariosState != null) {
                     item {
@@ -218,6 +210,7 @@ fun CuentaScreen(usuario: Usuario, onLogout: () -> Unit, vm: CuentaViewModel = v
 
     if (verBitacora) BitacoraDialog(onDismiss = { verBitacora = false })
     if (verPatrocinadores) PatrocinadoresDialog(usuario, onDismiss = { verPatrocinadores = false })
+    if (verClaves) ClavesTransmisionDialog(usuario, onDismiss = { verClaves = false })
     if (editarNombre) {
         NombreDialog(
             actual = usuario.nombre,
