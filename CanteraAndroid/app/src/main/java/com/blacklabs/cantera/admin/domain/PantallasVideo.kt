@@ -1,11 +1,12 @@
 package com.blacklabs.cantera.admin.domain
 
 import com.blacklabs.cantera.admin.data.Torneo
+import com.blacklabs.cantera.admin.data.normalizarNombre
 
 /**
  * Pantallas completas con datos del partido que se ponen encima del video desde «Controles»: las alineaciones
- * (plantillas del torneo), el resumen (goles y tarjetas que publica el árbitro en `en_vivo`) y la tabla del
- * torneo. Los torneos salen de la escucha que ya comparte toda la app: no cuestan lecturas extra.
+ * (plantillas del torneo), el resumen (goles y tarjetas que publica el árbitro en `en_vivo`), la tabla del
+ * torneo y sus goleadores. Los torneos salen de la escucha que ya comparte toda la app: no cuestan lecturas extra.
  */
 object PantallasVideo {
 
@@ -14,6 +15,7 @@ object PantallasVideo {
         Alineaciones("Alineaciones", "Los jugadores de cada equipo", "Alineaciones"),
         Resumen("Resumen del partido", "Goles y tarjetas hasta ahora", "Resumen"),
         Tabla("Tabla del torneo", "Cómo van los equipos", "Tabla del torneo"),
+        Goleadores("Goleadores", "Los que más goles llevan en el torneo", "Goleadores"),
     }
 
     /** Jugadores por equipo que caben en las alineaciones; el resto se resume en «y N más». */
@@ -24,6 +26,9 @@ object PantallasVideo {
 
     /** Filas de la tabla del torneo. */
     const val MAX_FILAS = 8
+
+    /** Goleadores en pantalla: menos que la tabla para que abajo quepan el mensaje y la cinta de resultados. */
+    const val MAX_GOLEADORES = 6
 
     private fun clave(nombre: String?) = nombre.orEmpty().trim().uppercase()
 
@@ -78,6 +83,33 @@ object PantallasVideo {
         val marcadas = todas.filter { it.delPartido }
         val resto = todas.filterNot { it.delPartido }.take((MAX_FILAS - marcadas.size).coerceAtLeast(0))
         return (resto + marcadas).sortedBy { it.lugar }
+    }
+
+    data class Goleador(val lugar: Int, val nombre: String, val equipo: String, val goles: Int, val delPartido: Boolean)
+
+    /**
+     * Los que más goles llevan en los partidos ya jugados del torneo (hasta [MAX_GOLEADORES]). Un jugador se junta por
+     * su id o, en datos viejos, por su nombre en el mismo equipo. Empatados en goles comparten lugar. Los de los
+     * dos equipos del partido van marcados con [Goleador.delPartido].
+     */
+    fun goleadores(torneo: Torneo?, local: String, visitor: String): List<Goleador> {
+        if (torneo == null) return emptyList()
+        data class Suma(val nombre: String, val equipo: String, val goles: Int)
+        val sumas = LinkedHashMap<String, Suma>()
+        torneo.games.forEach { g ->
+            listOf(g.local, g.visitor).forEach { lado ->
+                lado.jugadores.filter { it.goles > 0 && it.nombre.isNotBlank() }.forEach { j ->
+                    val k = j.jugadorId ?: "${normalizarNombre(j.nombre)}|${clave(lado.nombre)}"
+                    val antes = sumas[k]
+                    sumas[k] = Suma(antes?.nombre ?: j.nombre.trim(), lado.nombre, (antes?.goles ?: 0) + j.goles)
+                }
+            }
+        }
+        val orden = sumas.values.sortedWith(compareByDescending<Suma> { it.goles }.thenBy { normalizarNombre(it.nombre) })
+        val delPartido = setOf(clave(local), clave(visitor))
+        return orden.take(MAX_GOLEADORES).map { s ->
+            Goleador(1 + orden.count { it.goles > s.goles }, s.nombre, s.equipo, s.goles, clave(s.equipo) in delPartido)
+        }
     }
 
     /** «+3» o «-2» o «0». */

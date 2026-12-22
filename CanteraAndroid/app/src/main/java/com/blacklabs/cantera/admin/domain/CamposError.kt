@@ -50,6 +50,7 @@ object CamposError {
         Regex("^Escribe el número a 10 dígitos") to "telefono",
         Regex("^Pega la dirección del logo") to "imagenUrl",
         Regex("^El enlace debe empezar con https://") to "enlace",
+        Regex("^La descripción es muy larga") to "descripcion",
         // Rentas y pádel (Cobros)
         Regex("^Escribe a nombre de quién es la renta") to "cliente",
         Regex("^Escribe la hora como") to "inicio",

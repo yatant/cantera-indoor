@@ -32,10 +32,10 @@ crearPagina({
             finally { s.guardando = false; }
         }
 
-        const abrir = (p = null) => (s.editar = p ? { ...p, error: '', campo: '' } : { nombre: '', imagenUrl: '', enlace: '', activo: true, error: '', campo: '' });
+        const abrir = (p = null) => (s.editar = p ? { ...p, error: '', campo: '' } : { nombre: '', imagenUrl: '', enlace: '', descripcion: '', activo: true, error: '', campo: '' });
         async function guardar() {
             const e = s.editar;
-            fijarError(e, errorPatrocinador(e, s.lista), ['nombre', 'imagenUrl', 'enlace']);
+            fijarError(e, errorPatrocinador(e, s.lista), ['nombre', 'imagenUrl', 'enlace', 'descripcion']);
             if (e.error) return;
             if (await escribir(conPatrocinador(s.lista, e, nuevoId()), e.id ? 'Patrocinador guardado' : `${e.nombre.trim()} agregado`)) s.editar = null;
         }

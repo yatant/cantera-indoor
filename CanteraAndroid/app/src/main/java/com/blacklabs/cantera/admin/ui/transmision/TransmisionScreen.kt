@@ -175,9 +175,12 @@ fun TransmisionScreen(
                 onIniciar = {
                     if (faltaClave) tutorial = true
                     else if (config.error != null) configurando = true
-                    else servicio?.iniciarTransmision(config.url, config.anunciosCada, config.guardarCopia, config.url2)
+                    else servicio?.iniciarTransmision(
+                        config.url, config.anunciosCada, config.guardarCopia, config.url2, config.presentacion, config.narrador,
+                    )
                 },
-                onFinalizar = { confirmarFinalizar = true },
+                // Durante la despedida ya se confirmó: tocar otra vez corta enseguida
+                onFinalizar = { if (info.despedida != null) servicio?.finalizar() else confirmarFinalizar = true },
                 onControles = { controles = true },
                 onCambiarPartido = { eligiendo = true },
                 modifier = Modifier.fillMaxSize(),
@@ -191,6 +194,7 @@ fun TransmisionScreen(
                     onReiniciarReloj = { servicio?.reiniciarReloj() },
                     onPeriodo = { servicio?.cambiarPeriodo(it) },
                     onEspera = { servicio?.ponerEspera(it) },
+                    onPresentar = { servicio?.presentar() },
                     onTablero = { servicio?.ponerTablero(it) },
                     onRepetir = { segundos, lenta -> servicio?.repetir(segundos, lenta) },
                     onCortarRepeticion = { servicio?.cortarRepeticion() },
@@ -198,6 +202,14 @@ fun TransmisionScreen(
                     onCambiarCamara = { servicio?.cambiarCamara() },
                     onMicrofono = { servicio?.elegirMicrofono(it) },
                     onCambiarPartido = { controles = false; eligiendo = true },
+                    narrador = config.narrador,
+                    onCinta = { servicio?.tiras?.cinta(it) },
+                    onMensaje = { servicio?.tiras?.mensaje(it) },
+                    onNarrador = { nombre ->
+                        config = config.copy(narrador = nombre.trim())
+                        PreferenciasTransmision.guardar(context, config)
+                        servicio?.tiras?.narrador(nombre)
+                    },
                 )
             }
             if (eligiendo) {

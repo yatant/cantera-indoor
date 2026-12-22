@@ -11,6 +11,8 @@ export const RUTA_PATROCINADORES = ['publico', 'patrocinadores'];
 export const MAX_PATROCINADORES = 20;
 export const MAX_NOMBRE = 60;
 export const MAX_URL = 500;
+/** La descripción sale junto al logo en la transmisión en vivo de la app. */
+export const MAX_DESCRIPCION = 90;
 /** Cada cuánto la web pública vuelve a pedir la lista al servidor. */
 export const VIGENCIA_MS = 6 * 60 * 60 * 1000;
 /** Cada cuánto cambia el logo en la TV. */
@@ -33,27 +35,29 @@ export function patrocinadoresDe(datos) {
         if (!id || vistos.has(id) || !nombre || !urlValida(imagenUrl, true)) return [];
         vistos.add(id);
         const enlace = typeof p?.enlace === 'string' && urlValida(p.enlace) ? p.enlace.trim() : '';
-        return [{ id, nombre, imagenUrl, enlace, activo: p.activo !== false }];
+        const descripcion = typeof p?.descripcion === 'string' ? p.descripcion.trim().slice(0, MAX_DESCRIPCION) : '';
+        return [{ id, nombre, imagenUrl, enlace, descripcion, activo: p.activo !== false }];
     }).slice(0, MAX_PATROCINADORES);
 }
 
 /** Los que se muestran (activos), en el orden que puso el admin. */
 export const activos = (lista) => (lista || []).filter(p => p.activo);
 
-/** Error al guardar [p] (`{ id?, nombre, imagenUrl, enlace }`) en [lista], o null si está bien. */
+/** Error al guardar [p] (`{ id?, nombre, imagenUrl, enlace, descripcion }`) en [lista], o null si está bien. */
 export function errorPatrocinador(p, lista) {
     const nombre = String(p?.nombre || '').trim();
     if (!nombre) return 'Escribe el nombre del patrocinador.';
     if (nombre.length > MAX_NOMBRE) return `El nombre es muy largo (máximo ${MAX_NOMBRE} letras).`;
     if (!urlValida(p.imagenUrl, true)) return 'Pega la dirección del logo; debe empezar con https://';
     if (String(p.enlace || '').trim() && !urlValida(p.enlace)) return 'El enlace debe empezar con https:// (o déjalo vacío).';
+    if (String(p.descripcion || '').trim().length > MAX_DESCRIPCION) return `La descripción es muy larga (máximo ${MAX_DESCRIPCION} letras).`;
     if (!p.id && (lista || []).length >= MAX_PATROCINADORES) return `Caben hasta ${MAX_PATROCINADORES} patrocinadores.`;
     return null;
 }
 
 /** [lista] con [p] agregado (sin id) o reemplazado (con id). [nuevoId]: id para uno nuevo. */
 export function conPatrocinador(lista, p, nuevoId) {
-    const limpio = { nombre: p.nombre.trim(), imagenUrl: p.imagenUrl.trim(), enlace: String(p.enlace || '').trim(), activo: p.activo !== false };
+    const limpio = { nombre: p.nombre.trim(), imagenUrl: p.imagenUrl.trim(), enlace: String(p.enlace || '').trim(), descripcion: String(p.descripcion || '').trim(), activo: p.activo !== false };
     if (!p.id) return [...(lista || []), { id: nuevoId, ...limpio }];
     return (lista || []).map(x => (x.id === p.id ? { id: p.id, ...limpio } : x));
 }

@@ -93,13 +93,14 @@ class CamposErrorTest {
 
     @Test
     fun `Cuenta, rentas y pádel`() {
-        val c = listOf("telefono", "nombre", "imagenUrl", "enlace", "cliente", "inicio", "minutos", "fecha", "precio", "precios", "horario")
+        val c = listOf("telefono", "nombre", "imagenUrl", "enlace", "descripcion", "cliente", "inicio", "minutos", "fecha", "precio", "precios", "horario")
         listOf(
             "Escribe el número a 10 dígitos, por ejemplo 627 123 4567." to "telefono",
             "Escribe el nombre del patrocinador." to "nombre",
             "El nombre es muy largo (máximo 40 letras)." to "nombre",
             "Pega la dirección del logo; debe empezar con https://" to "imagenUrl",
             "El enlace debe empezar con https:// (o déjalo vacío)." to "enlace",
+            "La descripción es muy larga (máximo 90 letras)." to "descripcion",
             "Caben hasta 12 patrocinadores." to null,
             "Escribe a nombre de quién es la renta." to "cliente",
             "Escribe la hora como 18:00." to "inicio",

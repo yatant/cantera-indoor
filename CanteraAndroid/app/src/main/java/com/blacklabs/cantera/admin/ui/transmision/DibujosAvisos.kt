@@ -9,15 +9,13 @@ import com.blacklabs.cantera.admin.domain.AvisosVideo
 import com.blacklabs.cantera.admin.domain.Transmision
 
 /**
- * Dibujos que salen encima del video además del marcador: el aviso de gol o tarjeta (abajo a la izquierda), el
- * resultado final (al centro) y la pantalla de espera (todo el video). Igual que [MarcadorVideo], son Bitmaps
+ * Dibujos que salen encima del video además del marcador: el resultado final (al centro) y la pantalla de espera
+ * (todo el video). Los que entran animados están en [DibujosPresentacion]. Igual que [MarcadorVideo], son Bitmaps
  * con colores fijos porque los pinta la GPU dentro del video que se envía.
  */
 internal object DibujosAvisos {
-    const val ANCHO_AVISO = 760
-    const val ALTO_AVISO = 120
     const val ANCHO_FINAL = 1000
-    const val ALTO_FINAL = 470
+    const val ALTO_FINAL = 340
     /** La pantalla de espera cubre todo el video (16:9 en las dos calidades). */
     const val ANCHO_ESPERA = 1280
     const val ALTO_ESPERA = 720
@@ -47,37 +45,7 @@ internal object DibujosAvisos {
     /** Línea base para centrar el texto en vertical alrededor de [centroY]. */
     internal fun Paint.base(centroY: Float) = centroY - (descent() + ascent()) / 2
 
-    /** «GOL · Juan Pérez · AMAYA», con la franja del color del equipo o de la tarjeta. */
-    fun aviso(context: Context, a: AvisosVideo.Aviso): Bitmap {
-        val bmp = Bitmap.createBitmap(ANCHO_AVISO, ALTO_AVISO, Bitmap.Config.ARGB_8888)
-        val c = Canvas(bmp)
-        val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        p.color = FONDO
-        c.drawRoundRect(RectF(0f, 0f, ANCHO_AVISO.toFloat(), ALTO_AVISO.toFloat()), 18f, 18f, p)
-
-        // Bloque de la izquierda: color del equipo (gol) o de la tarjeta
-        val anchoBloque = 210f
-        val (fondoBloque, textoBloque) = when (a.tipo) {
-            AvisosVideo.Tipo.Gol -> MarcadorVideo.colorEquipo(a.equipo) to BLANCO
-            AvisosVideo.Tipo.Amarilla -> AMARILLO to NEGRO
-            AvisosVideo.Tipo.Roja -> ROJO to BLANCO
-        }
-        p.color = fondoBloque
-        c.drawRoundRect(RectF(10f, 10f, anchoBloque, ALTO_AVISO - 10f), 12f, 12f, p)
-        val etiqueta = pincel(context, 52f, textoBloque, centro = true).ajustar(a.tipo.etiqueta, anchoBloque - 34f)
-        c.drawText(a.tipo.etiqueta, (10f + anchoBloque) / 2, etiqueta.base(ALTO_AVISO / 2f), etiqueta)
-
-        // Jugador y equipo
-        val izq = anchoBloque + 26f
-        val ancho = ANCHO_AVISO - izq - 24f
-        val nombre = pincel(context, 50f, BLANCO).ajustar(a.jugador, ancho)
-        c.drawText(a.jugador, izq, nombre.base(ALTO_AVISO * 0.38f), nombre)
-        val equipo = pincel(context, 30f, GRIS).ajustar(a.equipo.uppercase(), ancho)
-        c.drawText(a.equipo.uppercase(), izq, equipo.base(ALTO_AVISO * 0.76f), equipo)
-        return bmp
-    }
-
-    /** Tarjeta del resultado: «FINAL», marcador, quién ganó y el jugador del partido. */
+    /** Tarjeta del resultado: «FINAL», marcador y quién ganó (el jugador del partido sale después, aparte). */
     fun final(context: Context, f: AvisosVideo.EstadoVivo): Bitmap {
         val bmp = Bitmap.createBitmap(ANCHO_FINAL, ALTO_FINAL, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
@@ -113,16 +81,6 @@ internal object DibujosAvisos {
         val lineaGanador = pincel(context, 44f, BLANCO, centro = true).ajustar(ganador, w - 80f)
         c.drawText(ganador, w / 2, lineaGanador.base(300f), lineaGanador)
 
-        // Jugador del partido
-        if (f.mvp != null) {
-            p.color = 0x33F5B301
-            c.drawRoundRect(RectF(60f, 350f, w - 60f, ALTO_FINAL - 30f), 20f, 20f, p)
-            val titulo = pincel(context, 26f, ORO, centro = true).apply { letterSpacing = 0.15f }
-            c.drawText("JUGADOR DEL PARTIDO", w / 2, titulo.base(375f), titulo)
-            val mvp = listOfNotNull(f.mvp, f.mvpEquipo?.uppercase()).joinToString(" · ")
-            val nombre = pincel(context, 42f, BLANCO, centro = true).ajustar(mvp, w - 160f)
-            c.drawText(mvp, w / 2, nombre.base(415f), nombre)
-        }
         return bmp
     }
 

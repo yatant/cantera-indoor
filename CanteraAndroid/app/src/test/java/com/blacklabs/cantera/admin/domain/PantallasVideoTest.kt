@@ -79,4 +79,32 @@ class PantallasVideoTest {
         assertEquals("-9", PantallasVideo.diferencia(tabla.last().dg))
         assertTrue(PantallasVideo.tabla(null, "A", "B").isEmpty())
     }
+
+    @Test
+    fun `goleadores suman por jugador y comparten lugar al empatar`() {
+        val juego1 = Game(
+            GameTeam("Amaya", listOf(GamePlayer("Luis", 2, jugadorId = "l"), GamePlayer("Ana", 1))),
+            GameTeam("Ferro FC", listOf(GamePlayer("Beto", 3), GamePlayer("Sin gol"))),
+        )
+        val juego2 = Game(
+            GameTeam("Amaya", listOf(GamePlayer("Luis Pérez", 2, jugadorId = "l"), GamePlayer(" ana ", 2))),
+            GameTeam("Toros", listOf(GamePlayer("Ana", 1))),
+        )
+        val t = torneo(emptyList(), listOf(juego1, juego2))
+        val lista = PantallasVideo.goleadores(t, "Amaya", "Ferro FC")
+        // Luis junta 4 por su id; Ana de Amaya junta 3 por nombre; la Ana de Toros es otra
+        assertEquals(listOf("Luis" to 4, "Ana" to 3, "Beto" to 3, "Ana" to 1), lista.map { it.nombre to it.goles })
+        assertEquals(listOf(1, 2, 2, 4), lista.map { it.lugar })
+        assertEquals(listOf(true, true, true, false), lista.map { it.delPartido })
+        assertTrue(PantallasVideo.goleadores(null, "a", "b").isEmpty())
+    }
+
+    @Test
+    fun `goleadores hasta el maximo de filas`() {
+        val jugadores = (1..12).map { GamePlayer("J$it", it) }
+        val t = torneo(emptyList(), listOf(Game(GameTeam("A", jugadores), GameTeam("B", emptyList()))))
+        val lista = PantallasVideo.goleadores(t, "X", "Y")
+        assertEquals(PantallasVideo.MAX_GOLEADORES, lista.size)
+        assertEquals(12, lista.first().goles)
+    }
 }

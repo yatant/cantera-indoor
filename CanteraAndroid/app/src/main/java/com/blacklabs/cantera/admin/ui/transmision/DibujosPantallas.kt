@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
+import com.blacklabs.cantera.admin.data.Torneo
 import com.blacklabs.cantera.admin.domain.AvisosVideo
 import com.blacklabs.cantera.admin.domain.PantallasVideo
 import com.blacklabs.cantera.admin.ui.transmision.DibujosAvisos.ALTO_ESPERA
@@ -20,8 +21,8 @@ import com.blacklabs.cantera.admin.ui.transmision.DibujosAvisos.base
 import com.blacklabs.cantera.admin.ui.transmision.DibujosAvisos.pincel
 
 /**
- * Pantallas completas con datos del partido ([PantallasVideo.Tablero]): alineaciones, resumen y tabla del
- * torneo. Mismo tamaño y estilo que las pantallas de espera; colores fijos porque van dentro del video.
+ * Pantallas completas con datos del partido ([PantallasVideo.Tablero]): alineaciones, resumen, tabla del
+ * torneo y goleadores. Mismo tamaño y estilo que las pantallas de espera; colores fijos porque van dentro del video.
  */
 internal object DibujosPantallas {
     private const val W = ANCHO_ESPERA.toFloat()
@@ -150,6 +151,54 @@ internal object DibujosPantallas {
             listOf("${f.pj}", PantallasVideo.diferencia(f.dg), "${f.pts}").zip(cols).forEach { (v, col) ->
                 c.drawText(v, col.first - texto.measureText(v), texto.base(centro), texto)
             }
+        }
+        return bmp
+    }
+
+    /** La pantalla [t] del [partido] con los datos de su [torneo] y lo último de `en_vivo` ([estado]). */
+    fun de(context: Context, t: PantallasVideo.Tablero, partido: PartidoElegido, torneo: Torneo?, estado: AvisosVideo.EstadoVivo?): Bitmap =
+        when (t) {
+            PantallasVideo.Tablero.Alineaciones -> alineaciones(
+                context, partido, PantallasVideo.alineacion(torneo, partido.local), PantallasVideo.alineacion(torneo, partido.visitor),
+            )
+            PantallasVideo.Tablero.Resumen -> resumen(context, partido, estado)
+            PantallasVideo.Tablero.Tabla -> tabla(context, partido, PantallasVideo.tabla(torneo, partido.local, partido.visitor))
+            PantallasVideo.Tablero.Goleadores -> goleadores(context, partido, PantallasVideo.goleadores(torneo, partido.local, partido.visitor))
+        }
+
+    /** Goleadores del torneo: lugar, jugador con el color de su equipo, equipo y goles; los del partido resaltados. */
+    fun goleadores(context: Context, partido: PartidoElegido, filas: List<PantallasVideo.Goleador>): Bitmap {
+        val (bmp, c) = encabezado(context, PantallasVideo.Tablero.Goleadores.titulo, partido.torneo)
+        val izq = 200f
+        val der = W - 200f
+        val columnaEquipo = izq + 520f
+        val cabeza = pincel(context, 24f, GRIS)
+        c.drawText("#", izq + 10f, cabeza.base(200f), cabeza)
+        c.drawText("JUGADOR", izq + 80f, cabeza.base(200f), cabeza)
+        c.drawText("EQUIPO", columnaEquipo, cabeza.base(200f), cabeza)
+        c.drawText("GOLES", der - 20f - cabeza.measureText("GOLES"), cabeza.base(200f), cabeza)
+        if (filas.isEmpty()) {
+            val g = pincel(context, 30f, GRIS, centro = true)
+            c.drawText("Todavía no hay goles en el torneo", W / 2, g.base(380f), g)
+        }
+        filas.forEachIndexed { i, f ->
+            val arriba = 225f + i * 56f
+            val centro = arriba + 26f
+            if (f.delPartido) {
+                c.drawRoundRect(RectF(izq - 10f, arriba, der + 10f, arriba + 52f), 12f, 12f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = FILA_RESALTADA })
+            }
+            c.drawRoundRect(
+                RectF(izq + 56f, arriba + 10f, izq + 64f, arriba + 42f), 4f, 4f,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = MarcadorVideo.colorEquipo(f.equipo) },
+            )
+            val texto = pincel(context, 30f, BLANCO)
+            c.drawText("${f.lugar}", izq + 10f, texto.base(centro), texto)
+            val nombre = Paint(texto).ajustar(f.nombre.uppercase(), columnaEquipo - izq - 100f)
+            c.drawText(f.nombre.uppercase(), izq + 80f, nombre.base(centro), nombre)
+            val equipo = pincel(context, 26f, GRIS).ajustar(f.equipo.uppercase(), der - columnaEquipo - 140f)
+            c.drawText(f.equipo.uppercase(), columnaEquipo, equipo.base(centro), equipo)
+            val goles = pincel(context, 34f, BLANCO)
+            c.drawText("${f.goles}", der - 20f - goles.measureText("${f.goles}"), goles.base(centro), goles)
         }
         return bmp
     }

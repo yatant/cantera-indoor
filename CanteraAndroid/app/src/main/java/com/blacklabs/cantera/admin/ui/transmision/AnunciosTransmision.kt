@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 
 /**
- * Anuncios de patrocinadores para el video: baja los activos (1 lectura) y arma la tarjeta de cada uno con su logo
+ * Anuncios de patrocinadores para el video: baja los activos (1 lectura) y arma la tarjeta de cada uno con su logo y su descripción
  * (Coil, con caché), en el orden de Cuenta → Patrocinadores. [alCargar] recibe cuántos quedaron listos.
  */
 internal class AnunciosTransmision(private val context: Context) {
@@ -21,12 +21,29 @@ internal class AnunciosTransmision(private val context: Context) {
     var lista: List<Pair<String, Bitmap>> = emptyList()
         private set
 
+    /** El que se ve ahora (índice en [lista]), o null. */
+    private var actual: Int? = null
+
+    /** Muestra el anuncio [indice] (entra deslizándose) o lo quita con null; [alCambiar] recibe su nombre. */
+    fun mostrar(indice: Int?, capas: CapasVideo, alCambiar: (String?) -> Unit) {
+        if (indice == actual) return
+        actual = indice
+        val a = indice?.let { lista.getOrNull(it) }
+        capas.anuncio(a?.second)
+        alCambiar(a?.first)
+    }
+
+    /** Las capas se volvieron a poner: ya no se ve ninguno. */
+    fun olvidar() { actual = null }
+
     fun cargar(scope: CoroutineScope, alCargar: (Int) -> Unit) {
         scope.launch {
             PatrocinadoresRepository.instance.lista()
                 .catch { emit(emptyList()) }
                 .collect { todos ->
-                    lista = Patrocinadores.activos(todos).map { p -> p.nombre to MarcadorVideo.anuncio(context, p.nombre, bajarImagen(p.imagenUrl)) }
+                    lista = Patrocinadores.activos(todos).map { p ->
+                        p.nombre to DibujosPresentacion.anuncio(context, p.nombre, p.descripcion, bajarImagen(p.imagenUrl))
+                    }
                     alCargar(lista.size)
                 }
         }

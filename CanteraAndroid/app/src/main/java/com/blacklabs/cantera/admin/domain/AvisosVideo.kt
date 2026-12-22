@@ -9,8 +9,8 @@ object AvisosVideo {
     /** Segundos que se ve cada aviso de gol o tarjeta. */
     const val DURACION_AVISO = 6
 
-    /** Segundos que se ve el resultado final. */
-    const val DURACION_FINAL = 20
+    /** Segundos que se ve el resultado final (luego entra el jugador del partido). */
+    const val DURACION_FINAL = 12
 
     data class JugadorVivo(val nombre: String, val goles: Int = 0, val faltas: Int = 0, val amarillas: Int = 0, val rojas: Int = 0)
 

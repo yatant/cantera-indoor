@@ -103,13 +103,14 @@ test('errores de la compra van a su campo (mismos casos en CamposErrorTest.kt)',
 });
 
 test('Cuenta (WhatsApp y patrocinadores), rentas y pádel (mismos casos en CamposErrorTest.kt)', () => {
-    const C = ['telefono', 'nombre', 'imagenUrl', 'enlace', 'cliente', 'inicio', 'minutos', 'fecha', 'precio', 'precios', 'horario'];
+    const C = ['telefono', 'nombre', 'imagenUrl', 'enlace', 'descripcion', 'cliente', 'inicio', 'minutos', 'fecha', 'precio', 'precios', 'horario'];
     const casos = [
         ['Escribe el número a 10 dígitos, por ejemplo 627 123 4567.', 'telefono'],
         ['Escribe el nombre del patrocinador.', 'nombre'],
         ['El nombre es muy largo (máximo 40 letras).', 'nombre'],
         ['Pega la dirección del logo; debe empezar con https://', 'imagenUrl'],
         ['El enlace debe empezar con https:// (o déjalo vacío).', 'enlace'],
+        ['La descripción es muy larga (máximo 90 letras).', 'descripcion'],
         ['Caben hasta 12 patrocinadores.', ''],
         ['Escribe a nombre de quién es la renta.', 'cliente'],
         ['Escribe la hora como 18:00.', 'inicio'],

@@ -14,6 +14,7 @@ import androidx.core.content.ContextCompat
 import com.blacklabs.cantera.admin.data.Cancha
 import com.blacklabs.cantera.admin.data.Canchas
 import com.blacklabs.cantera.admin.data.EnVivoRepository
+import com.blacklabs.cantera.admin.domain.AnimacionVideo
 import com.blacklabs.cantera.admin.domain.AvisosVideo
 import com.blacklabs.cantera.admin.domain.EquipoTransmision
 import com.blacklabs.cantera.admin.domain.PantallasVideo
@@ -21,7 +22,6 @@ import com.blacklabs.cantera.admin.domain.RelojPartido
 import com.blacklabs.cantera.admin.domain.Transmision
 import com.blacklabs.cantera.admin.domain.Transmision.Estado
 import com.pedro.common.ConnectChecker
-import com.pedro.encoder.input.audio.AmplitudeEffect
 import com.pedro.encoder.input.sources.audio.MicrophoneSource
 import com.pedro.encoder.input.sources.video.Camera2Source
 import com.pedro.encoder.input.video.CameraHelper
@@ -86,14 +86,13 @@ class TransmisionService : Service(), ConnectChecker {
     private val telefono by lazy {
         CuidadoTelefono(this) { b, aviso -> _info.update { it.copy(bateria = b, avisoTelefono = aviso) } }
     }
-    private val capas by lazy { CapasVideo(this) }
+    private val capas by lazy { CapasVideo(this, scope) }
     private val anuncios by lazy { AnunciosTransmision(this) }
     private val copia by lazy { CopiaVideo(this) }
     /** Torneos activos (de la escucha que comparte toda la app): plantillas y tabla para las pantallas. */
     private var torneos: List<com.blacklabs.cantera.admin.data.Torneo> = emptyList()
     private var trabajoSenal: Job? = null
     private var anunciosCada = 5
-    private var anuncioActual: Int? = null
     private var escuchaCancha: Job? = null
     private var reloj: Job? = null
     private var canchaId: String? = null
@@ -103,8 +102,15 @@ class TransmisionService : Service(), ConnectChecker {
     private var delPartido: AvisosVideo.EstadoVivo? = null
     private val avisos by lazy { AvisosEnPantalla(this, capas, scope) { cambio -> _info.update(cambio) } }
     private val repeticion by lazy { RepeticionEnVivo(this, capas) }
+    private val presentacion by lazy { PresentacionVideo(this, capas, scope) { cambio -> _info.update(cambio) } }
+    /** Mensaje libre, narrador y cinta de resultados (la consola les habla directo). */
+    internal val tiras by lazy { TirasEnPantalla(this, capas, scope, { torneos }, { _info.value.partido }) { c -> _info.update(c) } }
+    /** Narrador que se presenta solo al empezar (null si no hay o ya salió). */
+    private var faltaNarrador: String? = null
+    /** Entrada y despedida animadas; [faltaPresentar]: la entrada sale al conectar. */
+    private var conPresentacion = true
+    private var faltaPresentar = false
     private var trabajoReloj: Job? = null
-    private var ultimoNivel = 0L
     /** Se detuvo a propósito: no hay que reconectar. */
     private var finalizando = false
 
@@ -124,18 +130,7 @@ class TransmisionService : Service(), ConnectChecker {
             // Guarda lo que sale al aire para la repetición (y sigue grabando la copia si se pide)
             setRecordController(repeticion.grabador)
         }
-        // Nivel del micrófono para el medidor (máximo ~10 veces por segundo, para no repintar de más)
-        (stream.audioSource as? MicrophoneSource)?.setAudioEffect(
-            AmplitudeEffect(object : AmplitudeEffect.Listener {
-                override fun onAmplitude(amplitude: Float) {
-                    val ahora = System.currentTimeMillis()
-                    if (ahora - ultimoNivel >= 100) {
-                        ultimoNivel = ahora
-                        _info.update { it.copy(nivel = Transmision.nivelMicrofono(amplitude)) }
-                    }
-                }
-            }).also { it.start() }
-        )
+        (stream.audioSource as? MicrophoneSource)?.medirNivel { n -> _info.update { it.copy(nivel = n) } }
         segundo.stream = stream
         principal().setReTries(REINTENTOS)
         microfonos.empezar(stream.audioSource as? MicrophoneSource)
@@ -148,7 +143,7 @@ class TransmisionService : Service(), ConnectChecker {
         scope.launch {
             com.blacklabs.cantera.admin.data.CanteraRepository.instance.torneos()
                 .catch { emit(emptyList()) }
-                .collect { torneos = it; redibujarTablero() }
+                .collect { torneos = it; redibujarTablero(); tiras.redibujarCinta() }
         }
         activo.value = this
     }
@@ -205,11 +200,17 @@ class TransmisionService : Service(), ConnectChecker {
 
     /**
      * Empieza a enviar a [url] (servidor + clave) y, si viene, también a [url2]. [anunciosCada]: minutos entre
-     * anuncios (0 = apagados).
+     * anuncios (0 = apagados). [presentar]: «La Cantera presenta» al conectar y «Gracias por ver» al finalizar.
+     * [narrador]: su nombre sale al empezar (después de la presentación).
      */
-    fun iniciarTransmision(url: String, anunciosCada: Int, guardarCopia: Boolean = false, url2: String? = null) {
+    fun iniciarTransmision(
+        url: String, anunciosCada: Int, guardarCopia: Boolean = false, url2: String? = null, presentar: Boolean = true, narrador: String = "",
+    ) {
         if (stream.isStreaming) return
         avisos.quitar()
+        conPresentacion = presentar
+        faltaPresentar = presentar
+        faltaNarrador = narrador.ifBlank { null }
         this.anunciosCada = anunciosCada
         finalizando = false
         adaptador.setMaxBitrate(_info.value.calidad.bitrate)
@@ -226,11 +227,22 @@ class TransmisionService : Service(), ConnectChecker {
         actualizarNotificacion()
     }
 
-    fun finalizar() = finalizar(avisar = true)
+    /** Con presentación, primero la despedida y luego corta; si ya se está despidiendo, corta enseguida. */
+    fun finalizar() {
+        val i = _info.value
+        if (conPresentacion && i.estado == Estado.EnVivo && i.despedida == null) {
+            presentacion.despedida(i.partido, delPartido) { finalizar(avisar = true) }
+        } else finalizar(avisar = true)
+    }
+
+    /** Vuelve a pasar la presentación (desde «Controles»). */
+    fun presentar() = presentacion.entrada(_info.value.partido)
 
     /** [avisar] falso al cerrar el servicio: volver a publicar la notificación la dejaría pegada. */
     private fun finalizar(avisar: Boolean) {
         finalizando = true
+        faltaPresentar = false
+        presentacion.quitar()
         reloj?.cancel()
         cortarRepeticion()
         repeticion.memoria.vaciar()
@@ -256,18 +268,11 @@ class TransmisionService : Service(), ConnectChecker {
         _info.update { it.copy(silenciado = mic.isMuted()) }
     }
 
+    // ---- Cámara (voltear, zoom con pellizco: multiplica por [factor], enfoque con toque) y micrófono ----
     fun cambiarCamara() = camara.cambiar()
-
-    // ---- Zoom, enfoque y micrófono ----
-
-    /** Pellizco sobre la vista previa: multiplica el zoom por [factor]. */
     fun zoomGesto(factor: Float) = camara.zoom(factor)
-
     fun quitarZoom() = camara.quitarZoom()
-
-    /** Toque sobre la vista previa: enfoca ahí. */
     fun enfocar(vista: View, evento: MotionEvent) = camara.enfocar(vista, evento)
-
     fun elegirMicrofono(m: EquipoTransmision.Microfono) = microfonos.usar(m)
 
     // ---- Marcador encima del video ----
@@ -280,6 +285,7 @@ class TransmisionService : Service(), ConnectChecker {
         avisos.quitar()
         _info.value.espera?.let(::ponerEspera)
         if (partido == null) ponerTablero(null) else redibujarTablero()
+        tiras.redibujarCinta()
         actualizarMarcador()
     }
 
@@ -299,10 +305,12 @@ class TransmisionService : Service(), ConnectChecker {
         enVivo = e
         val p = _info.value.partido ?: return
         if (AvisosVideo.esDelPartido(e, p.key, p.local, p.visitor)) {
-            avisos.encolar(AvisosVideo.avisosNuevos(antes, e))
+            avisos.encolar(AvisosVideo.avisosNuevos(antes, e), e?.let(AnimacionVideo::marcadorCorto))
         }
         delPartido = AvisosVideo.ultimoDelPartido(delPartido, e, p.key, p.local, p.visitor)
-        AvisosVideo.finalDe(e, p.key, p.local, p.visitor)?.let(avisos::mostrarFinal)
+        AvisosVideo.finalDe(e, p.key, p.local, p.visitor)?.let { f ->
+            avisos.mostrarFinal(f, AnimacionVideo.detalleJugador(delPartido, f.mvp.orEmpty()))
+        }
         actualizarMarcador()
         if (_info.value.tablero == PantallasVideo.Tablero.Resumen) redibujarTablero()
     }
@@ -366,16 +374,7 @@ class TransmisionService : Service(), ConnectChecker {
     private fun redibujarTablero() {
         val t = _info.value.tablero ?: return
         val p = _info.value.partido ?: return
-        val torneo = PantallasVideo.torneoDe(torneos, p.torneoId, p.torneo)
-        capas.espera(
-            when (t) {
-                PantallasVideo.Tablero.Alineaciones -> DibujosPantallas.alineaciones(
-                    this, p, PantallasVideo.alineacion(torneo, p.local), PantallasVideo.alineacion(torneo, p.visitor),
-                )
-                PantallasVideo.Tablero.Resumen -> DibujosPantallas.resumen(this, p, delPartido)
-                PantallasVideo.Tablero.Tabla -> DibujosPantallas.tabla(this, p, PantallasVideo.tabla(torneo, p.local, p.visitor))
-            },
-        )
+        capas.espera(DibujosPantallas.de(this, t, p, PantallasVideo.torneoDe(torneos, p.torneoId, p.torneo), delPartido))
     }
 
     /** Repite los últimos [segundos] a pantalla completa con la cámara en pequeño; [lenta] a media velocidad. */
@@ -387,10 +386,7 @@ class TransmisionService : Service(), ConnectChecker {
     }
 
     /** Regresa a la cámara en vivo. */
-    fun cortarRepeticion() {
-        repeticion.cortar()
-        _info.update { it.copy(repitiendo = false) }
-    }
+    fun cortarRepeticion() = repeticion.cortar().also { _info.update { it.copy(repitiendo = false) } }
 
     /** Cambia cada cuántos minutos salen los anuncios; se puede al aire. */
     fun cambiarAnuncios(minutos: Int) {
@@ -403,21 +399,16 @@ class TransmisionService : Service(), ConnectChecker {
     /** Pone las capas en el video (una sola vez por calidad) y les vuelve a poner lo que tenían. */
     private fun asegurarFiltros() {
         if (capas.puestas || !capas.poner(stream.getGlInterface(), _info.value.calidad)) return
-        anuncioActual = null
+        anuncios.olvidar()
         _info.update { it.copy(anuncio = null, aviso = null, conFinal = false) }
         actualizarMarcador()
         _info.value.espera?.let(::ponerEspera)
         redibujarTablero()
+        tiras.volver()
     }
 
     /** Muestra el anuncio [indice] de la lista, o lo quita con null. */
-    private fun mostrarAnuncio(indice: Int?) {
-        if (indice == anuncioActual) return
-        anuncioActual = indice
-        val a = indice?.let { anuncios.lista.getOrNull(it) }
-        capas.anuncio(a?.second)
-        _info.update { it.copy(anuncio = a?.first) }
-    }
+    private fun mostrarAnuncio(indice: Int?) = anuncios.mostrar(indice, capas) { n -> _info.update { it.copy(anuncio = n) } }
 
     // ---- ConnectChecker (llega desde hilos de la librería) ----
 
@@ -448,7 +439,14 @@ class TransmisionService : Service(), ConnectChecker {
                 }
             }
         }
-        scope.launch { actualizarNotificacion() }
+        scope.launch {
+            val presento = faltaPresentar
+            if (faltaPresentar) { faltaPresentar = false; presentacion.entrada(_info.value.partido) }
+            // El narrador, ya que se quitó la presentación
+            faltaNarrador?.let { tiras.narrador(it, if (presento) AnimacionVideo.DURACION_PRESENTACION * 1000L + 800 else 1500) }
+            faltaNarrador = null
+            actualizarNotificacion()
+        }
     }
 
     override fun onConnectionFailed(reason: String) {

@@ -17,8 +17,11 @@ data class Patrocinador(
     /** A dónde lleva el logo en la web; vacío si no lleva a ningún lado. */
     val enlace: String = "",
     val activo: Boolean = true,
+    /** Sale junto al logo en la transmisión en vivo; vacía si no hay. */
+    val descripcion: String = "",
 ) {
-    fun toMap(): Map<String, Any> = mapOf("id" to id, "nombre" to nombre, "imagenUrl" to imagenUrl, "enlace" to enlace, "activo" to activo)
+    fun toMap(): Map<String, Any> =
+        mapOf("id" to id, "nombre" to nombre, "imagenUrl" to imagenUrl, "enlace" to enlace, "descripcion" to descripcion, "activo" to activo)
 }
 
 /**
@@ -32,6 +35,7 @@ object Patrocinadores {
     const val MAX = 20
     const val MAX_NOMBRE = 60
     const val MAX_URL = 500
+    const val MAX_DESCRIPCION = 90
 
     private val HTTPS = Regex("^https://[^/]+\\.[^/]+", RegexOption.IGNORE_CASE)
     private val HTTP = Regex("^https?://[^/]+\\.[^/]+", RegexOption.IGNORE_CASE)
@@ -54,7 +58,8 @@ object Patrocinadores {
             if (id.isEmpty() || id in vistos || nombre.isEmpty() || !urlValida(imagen, soloHttps = true)) return@mapNotNull null
             vistos += id
             val enlace = (p["enlace"] as? String)?.takeIf { urlValida(it) }?.trim().orEmpty()
-            Patrocinador(id, nombre, imagen, enlace, p["activo"] != false)
+            val descripcion = (p["descripcion"] as? String)?.trim()?.take(MAX_DESCRIPCION).orEmpty()
+            Patrocinador(id, nombre, imagen, enlace, p["activo"] != false, descripcion)
         }.take(MAX)
     }
 
@@ -69,6 +74,7 @@ object Patrocinadores {
             nombre.length > MAX_NOMBRE -> "El nombre es muy largo (máximo $MAX_NOMBRE letras)."
             !urlValida(p.imagenUrl, soloHttps = true) -> "Pega la dirección del logo; debe empezar con https://"
             p.enlace.isNotBlank() && !urlValida(p.enlace) -> "El enlace debe empezar con https:// (o déjalo vacío)."
+            p.descripcion.trim().length > MAX_DESCRIPCION -> "La descripción es muy larga (máximo $MAX_DESCRIPCION letras)."
             p.id.isEmpty() && lista.size >= MAX -> "Caben hasta $MAX patrocinadores."
             else -> null
         }
@@ -76,7 +82,7 @@ object Patrocinadores {
 
     /** [lista] con [p] agregado (sin id, con [nuevoId]) o reemplazado (con id). */
     fun con(lista: List<Patrocinador>, p: Patrocinador, nuevoId: String): List<Patrocinador> {
-        val limpio = p.copy(nombre = p.nombre.trim(), imagenUrl = p.imagenUrl.trim(), enlace = p.enlace.trim())
+        val limpio = p.copy(nombre = p.nombre.trim(), imagenUrl = p.imagenUrl.trim(), enlace = p.enlace.trim(), descripcion = p.descripcion.trim())
         return if (p.id.isEmpty()) lista + limpio.copy(id = nuevoId) else lista.map { if (it.id == p.id) limpio else it }
     }
 

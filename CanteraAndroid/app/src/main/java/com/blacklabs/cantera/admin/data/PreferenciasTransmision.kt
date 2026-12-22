@@ -24,6 +24,10 @@ data class ConfigTransmision(
     val clave2: String = "",
     /** Bajar el brillo de la pantalla al aire tras un rato sin tocarla. */
     val ahorrarBrillo: Boolean = true,
+    /** «La Cantera presenta» al empezar y «Gracias por ver» al finalizar. */
+    val presentacion: Boolean = true,
+    /** Nombre del narrador: sale en el video al empezar y cuando se pida desde «Controles». Vacío si no hay. */
+    val narrador: String = "",
 ) {
     val url get() = Transmision.url(destino, servidor, clave)
 
@@ -60,6 +64,8 @@ object PreferenciasTransmision {
             servidor2 = p.getString("servidor2", null).orEmpty(),
             clave2 = p.getString("clave2", null).orEmpty(),
             ahorrarBrillo = p.getBoolean("ahorrarBrillo", true),
+            presentacion = p.getBoolean("presentacion", true),
+            narrador = p.getString("narrador", null).orEmpty(),
         )
     }
 
@@ -76,6 +82,8 @@ object PreferenciasTransmision {
             putString("servidor2", c.servidor2.trim())
             putString("clave2", c.clave2.trim())
             putBoolean("ahorrarBrillo", c.ahorrarBrillo)
+            putBoolean("presentacion", c.presentacion)
+            putString("narrador", c.narrador.trim())
         }
     }
 }

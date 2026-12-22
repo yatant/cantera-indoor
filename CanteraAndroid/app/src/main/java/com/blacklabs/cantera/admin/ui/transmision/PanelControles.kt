@@ -34,11 +34,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cameraswitch
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.ViewDay
 import androidx.compose.material.icons.filled.HourglassTop
 import androidx.compose.material.icons.filled.Leaderboard
 import androidx.compose.material.icons.filled.Summarize
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.PanTool
 import androidx.compose.material.icons.filled.Pause
@@ -79,6 +82,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.text.TextAutoSize
 import com.blacklabs.cantera.admin.domain.AvisosVideo
+import com.blacklabs.cantera.admin.ui.components.imePaddingVisible
 import com.blacklabs.cantera.admin.domain.EquipoTransmision
 import com.blacklabs.cantera.admin.domain.PantallasVideo
 import com.blacklabs.cantera.admin.domain.RelojPartido
@@ -105,6 +109,8 @@ internal fun PanelControles(
     /** Tiempo en que van (1 a 4). */
     onPeriodo: (Int) -> Unit,
     onEspera: (AvisosVideo.Espera?) -> Unit,
+    /** Vuelve a pasar «La Cantera presenta» (unos segundos, se quita sola). */
+    onPresentar: () -> Unit,
     /** Alineaciones, resumen o tabla del torneo; null la quita. */
     onTablero: (PantallasVideo.Tablero?) -> Unit,
     onSilenciar: () -> Unit,
@@ -115,6 +121,11 @@ internal fun PanelControles(
     /** Repite los últimos segundos (10, 15 o 20); verdadero en cámara lenta. */
     onRepetir: (segundos: Int, lenta: Boolean) -> Unit,
     onCortarRepeticion: () -> Unit,
+    /** Nombre del narrador guardado y las tiras: cinta de resultados, mensaje (null lo quita) y narrador. */
+    narrador: String,
+    onCinta: (Boolean) -> Unit,
+    onMensaje: (String?) -> Unit,
+    onNarrador: (String) -> Unit,
 ) {
     val colores = MaterialTheme.colorScheme
     BackHandler(onBack = onCerrar)
@@ -130,7 +141,8 @@ internal fun PanelControles(
                 // Que tocar dentro del panel no lo cierre
                 .clickable(remember { MutableInteractionSource() }, indication = null) {},
         ) {
-            Column(Modifier.safeDrawingPadding().padding(start = 16.dp, end = 8.dp, top = 4.dp)) {
+            // Con el teclado abierto (mensaje, narrador) el panel se encoge y el campo queda a la vista
+            Column(Modifier.safeDrawingPadding().imePaddingVisible().padding(start = 16.dp, end = 8.dp, top = 4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     // Franja roja de marca junto al título, como en el resto de la app
                     Box(Modifier.size(width = 4.dp, height = 22.dp).background(RellenoPrimario, CircleShape))
@@ -180,9 +192,18 @@ internal fun PanelControles(
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Caja(Icons.Default.PauseCircle, "Pantalla de espera", colores.primaryContainer, colores.onPrimaryContainer) {
                             Esperas(info.espera, onEspera)
+                            BotonPantalla(Icons.Default.Movie, "Presentación", info.presentando, enabled = !info.presentando, onClick = onPresentar)
+                            Text(
+                                "«La Cantera presenta» con los equipos por unos segundos; se quita sola.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colores.onSurfaceVariant,
+                            )
                         }
                         Caja(Icons.Default.Leaderboard, "Pantallas del partido", colores.tertiaryContainer, colores.onTertiaryContainer) {
                             Tableros(info, onTablero)
+                        }
+                        Caja(Icons.Default.ViewDay, "Tiras en el video", colores.tertiaryContainer, colores.onTertiaryContainer) {
+                            ControlesTiras(info, narrador, onCinta, onMensaje, onNarrador)
                         }
                         Caja(Icons.Default.Mic, "Micrófono", colores.secondaryContainer, colores.onSecondaryContainer) {
                             ElegirMicrofono(info, onMicrofono)
@@ -366,9 +387,10 @@ private fun iconoTablero(t: PantallasVideo.Tablero) = when (t) {
     PantallasVideo.Tablero.Alineaciones -> Icons.Default.Groups
     PantallasVideo.Tablero.Resumen -> Icons.Default.Summarize
     PantallasVideo.Tablero.Tabla -> Icons.Default.Leaderboard
+    PantallasVideo.Tablero.Goleadores -> Icons.Default.EmojiEvents
 }
 
-/** Alineaciones, resumen y tabla del torneo: igual que las pantallas de espera, una a la vez. */
+/** Alineaciones, resumen, tabla del torneo y goleadores: igual que las pantallas de espera, una a la vez. */
 @Composable
 private fun Tableros(info: InfoTransmision, onTablero: (PantallasVideo.Tablero?) -> Unit) {
     val hayPartido = info.partido != null

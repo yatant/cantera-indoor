@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material.icons.filled.Thermostat
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.BatteryAlert
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.FilledIconButton
@@ -148,6 +149,7 @@ internal fun ConsolaControles(
         // Avisos que no urgen: volvió la señal, batería o calor, o dónde quedó la copia (si no hay un error)
         val notaTelefono = telefono?.takeUnless { it.urgente }
         val nota = when {
+            info.despedida != null -> "Despedida al aire: la transmisión se corta en ${info.despedida} s. «Cortar ya» la corta ahora."
             aviso != null -> null
             info.senalRecuperada -> "Volvió la señal: el video sigue al aire."
             notaTelefono != null -> notaTelefono.texto
@@ -163,6 +165,7 @@ internal fun ConsolaControles(
                 Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         when {
+                            info.despedida != null -> Icons.Default.Timer
                             info.senalRecuperada -> Icons.Default.Wifi
                             notaTelefono?.calor == true -> Icons.Default.Thermostat
                             notaTelefono != null -> Icons.Default.BatteryAlert
@@ -188,7 +191,7 @@ internal fun ConsolaControles(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             BotonControles(onControles)
-            BotonAlAire(alAire = alAire, onIniciar = onIniciar, onFinalizar = onFinalizar)
+            BotonAlAire(alAire = alAire, despedida = info.despedida, onIniciar = onIniciar, onFinalizar = onFinalizar)
         }
 
         // Abajo: medidor del micrófono y marcador que va en el video
@@ -302,7 +305,7 @@ private fun BotonRedondo(
 
 /** Botón grande para salir al aire (rojo de marca, es la acción) o finalizar. */
 @Composable
-private fun BotonAlAire(alAire: Boolean, onIniciar: () -> Unit, onFinalizar: () -> Unit) {
+private fun BotonAlAire(alAire: Boolean, despedida: Int?, onIniciar: () -> Unit, onFinalizar: () -> Unit) {
     val colores = MaterialTheme.colorScheme
     FilledIconButton(
         onClick = if (alAire) onFinalizar else onIniciar,
@@ -314,7 +317,15 @@ private fun BotonAlAire(alAire: Boolean, onIniciar: () -> Unit, onFinalizar: () 
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(if (alAire) Icons.Default.Stop else Icons.Default.FiberManualRecord, contentDescription = null, Modifier.size(32.dp))
-            Text(if (alAire) "Finalizar" else "Iniciar", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+            Text(
+                when {
+                    !alAire -> "Iniciar"
+                    despedida != null -> "Cortar ya"
+                    else -> "Finalizar"
+                },
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+            )
         }
     }
 }

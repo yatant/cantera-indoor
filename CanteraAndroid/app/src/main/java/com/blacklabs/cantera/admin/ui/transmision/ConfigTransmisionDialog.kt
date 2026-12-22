@@ -50,6 +50,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.blacklabs.cantera.admin.data.ConfigTransmision
+import com.blacklabs.cantera.admin.domain.AnimacionVideo
 import com.blacklabs.cantera.admin.domain.EquipoTransmision
 import com.blacklabs.cantera.admin.domain.Transmision
 import com.blacklabs.cantera.admin.ui.components.BotonPrincipal
@@ -223,6 +224,20 @@ internal fun ConfigTransmisionDialog(
                     Ayuda(
                         "Al aire, si nadie toca la pantalla en ${EquipoTransmision.SEGUNDOS_BRILLO} segundos, se oscurece " +
                             "para gastar menos batería. Tócala para verla otra vez; el video no cambia.",
+                    )
+                    Titulo("8. Presentación y despedida")
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            .toggleable(config.presentacion, role = Role.Switch) { cambiar(config.copy(presentacion = it)) },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("Entrada y despedida animadas", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                        Switch(checked = config.presentacion, onCheckedChange = null)
+                    }
+                    Ayuda(
+                        "Al empezar sale «La Cantera presenta» con los equipos (${AnimacionVideo.DURACION_PRESENTACION} s). " +
+                            "Al tocar Finalizar sale «Gracias por ver» con el resultado y la transmisión se corta " +
+                            "${AnimacionVideo.DURACION_DESPEDIDA} s después (o al tocar «Cortar ya»).",
                     )
                 }
             }

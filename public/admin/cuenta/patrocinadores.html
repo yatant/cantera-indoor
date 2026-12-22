@@ -32,7 +32,7 @@
         <div class="patro-logo"><img :src="p.imagenUrl" :alt="p.nombre" referrerpolicy="no-referrer"></div>
         <div class="grow" style="min-width:0">
           <b>{{ p.nombre }}</b> <span v-if="!p.activo" class="chip">Oculto</span>
-          <div class="faint truncate" style="font-size:13px">{{ p.enlace || 'Sin enlace' }}</div>
+          <div class="faint truncate" style="font-size:13px">{{ p.descripcion || p.enlace || 'Sin descripción ni enlace' }}</div>
         </div>
         <div class="patro-acciones">
           <button class="icon-btn" title="Subir" :disabled="i === 0 || s.guardando" @click="mover(p, -1)"><i class="fa-solid fa-arrow-up"></i></button>
@@ -52,6 +52,7 @@
     <label class="field">Dirección del logo<input v-model="s.editar.imagenUrl" maxlength="500" required placeholder="https://…/logo.png" inputmode="url" :aria-invalid="s.editar.campo === 'imagenUrl'" aria-describedby="error-imagenUrl" @input="limpiarCampo(s.editar, 'imagenUrl')"><error-campo :f="s.editar" campo="imagenUrl"></error-campo></label>
     <div v-if="urlValida(s.editar.imagenUrl, true)" class="patro-logo grande"><img :src="s.editar.imagenUrl.trim()" alt="Vista previa" referrerpolicy="no-referrer"></div>
     <label class="field">Enlace al tocar el logo (opcional)<input v-model="s.editar.enlace" maxlength="500" placeholder="https://facebook.com/…" inputmode="url" :aria-invalid="s.editar.campo === 'enlace'" aria-describedby="error-enlace" @input="limpiarCampo(s.editar, 'enlace')"><error-campo :f="s.editar" campo="enlace"></error-campo></label>
+    <label class="field">Descripción (opcional)<input v-model="s.editar.descripcion" maxlength="90" placeholder="Ej. Todo para tu auto · 627 123 4567" :aria-invalid="s.editar.campo === 'descripcion'" aria-describedby="error-descripcion" @input="limpiarCampo(s.editar, 'descripcion')"><error-campo :f="s.editar" campo="descripcion"></error-campo><span class="faint" style="font-size:12px">Sale junto al logo cuando se transmite el partido en vivo. Hasta 90 letras.</span></label>
     <label class="check"><input type="checkbox" v-model="s.editar.activo"> Mostrar en la TV y la web</label>
     <div v-if="s.editar.error && !s.editar.campo" class="error">{{ s.editar.error }}</div>
     <div class="acciones">

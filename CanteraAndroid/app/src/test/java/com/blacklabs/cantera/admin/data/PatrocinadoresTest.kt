@@ -29,7 +29,7 @@ class PatrocinadoresTest {
         val l = Patrocinadores.de(
             mapOf(
                 "lista" to listOf(
-                    mapOf("id" to "a", "nombre" to " Refaccionaria Pérez ", "imagenUrl" to logo, "enlace" to "https://perez.mx", "activo" to true),
+                    mapOf("id" to "a", "nombre" to " Refaccionaria Pérez ", "imagenUrl" to logo, "enlace" to "https://perez.mx", "descripcion" to " Todo para tu auto ", "activo" to true),
                     mapOf("id" to "a", "nombre" to "Repetido", "imagenUrl" to logo),
                     mapOf("id" to "b", "nombre" to "Sin logo seguro", "imagenUrl" to "http://x.com/l.png"),
                     mapOf("id" to "c", "nombre" to "", "imagenUrl" to logo),
@@ -41,7 +41,7 @@ class PatrocinadoresTest {
         )
         assertEquals(
             listOf(
-                Patrocinador("a", "Refaccionaria Pérez", logo, "https://perez.mx", true),
+                Patrocinador("a", "Refaccionaria Pérez", logo, "https://perez.mx", true, "Todo para tu auto"),
                 Patrocinador("d", "Tacos Don Beto", logo, "", false),
             ),
             l,
@@ -63,6 +63,11 @@ class PatrocinadoresTest {
             Patrocinadores.error(Patrocinador(nombre = "Pérez", imagenUrl = logo, enlace = "perez.mx"), emptyList()),
         )
         assertNull(Patrocinadores.error(Patrocinador(nombre = "Pérez", imagenUrl = logo, enlace = ""), emptyList()))
+        assertEquals(
+            "La descripción es muy larga (máximo 90 letras).",
+            Patrocinadores.error(Patrocinador(nombre = "Pérez", imagenUrl = logo, descripcion = "x".repeat(91)), emptyList()),
+        )
+        assertNull(Patrocinadores.error(Patrocinador(nombre = "Pérez", imagenUrl = logo, descripcion = "x".repeat(90)), emptyList()))
         val llena = (0 until Patrocinadores.MAX).map { Patrocinador("p$it", "P", logo) }
         assertEquals("Caben hasta 20 patrocinadores.", Patrocinadores.error(Patrocinador(nombre = "Pérez", imagenUrl = logo), llena))
         // Editar uno existente sí se puede con la lista llena
@@ -74,8 +79,8 @@ class PatrocinadoresTest {
         var l = Patrocinadores.con(emptyList(), Patrocinador(nombre = " A ", imagenUrl = "$logo ", enlace = ""), "id1")
         l = Patrocinadores.con(l, Patrocinador(nombre = "B", imagenUrl = logo, activo = false), "id2")
         assertEquals(listOf(Patrocinador("id1", "A", logo, "", true), Patrocinador("id2", "B", logo, "", false)), l)
-        l = Patrocinadores.con(l, Patrocinador("id1", "A2", logo, "https://a.mx"), "no-se-usa")
-        assertEquals(Patrocinador("id1", "A2", logo, "https://a.mx", true), l[0])
+        l = Patrocinadores.con(l, Patrocinador("id1", "A2", logo, "https://a.mx", descripcion = " 2x1 los martes "), "no-se-usa")
+        assertEquals(Patrocinador("id1", "A2", logo, "https://a.mx", true, "2x1 los martes"), l[0])
         assertEquals(listOf("id2", "id1"), Patrocinadores.mover(l, "id2", -1).map { it.id })
         assertEquals(listOf("id1", "id2"), Patrocinadores.mover(l, "id1", -1).map { it.id })
         assertEquals(listOf("id1", "id2"), Patrocinadores.mover(l, "id2", 1).map { it.id })

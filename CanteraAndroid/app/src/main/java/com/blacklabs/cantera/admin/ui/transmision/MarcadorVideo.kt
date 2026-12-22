@@ -122,47 +122,4 @@ internal object MarcadorVideo {
         val d = androidx.core.content.ContextCompat.getDrawable(context, R.drawable.logo_cantera)
         return d?.toBitmap(LADO_LOGO, LADO_LOGO) ?: Bitmap.createBitmap(LADO_LOGO, LADO_LOGO, Bitmap.Config.ARGB_8888)
     }
-
-    // ---- Anuncio de patrocinador (abajo a la derecha) ----
-
-    const val ANCHO_ANUNCIO = 520
-    const val ALTO_ANUNCIO = 200
-    private const val TEXTO_ANUNCIO = 0xFF525252.toInt()
-
-    /**
-     * Tarjeta blanca con «PATROCINADOR» y el [logo] del patrocinador ajustado sin deformarse. Si no se pudo bajar
-     * su imagen, va su [nombre] en letras grandes.
-     */
-    fun anuncio(context: Context, nombre: String, logo: Bitmap?): Bitmap {
-        val bmp = Bitmap.createBitmap(ANCHO_ANUNCIO, ALTO_ANUNCIO, Bitmap.Config.ARGB_8888)
-        val c = Canvas(bmp)
-        val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-        p.color = CAJA_GOLES
-        c.drawRoundRect(RectF(0f, 0f, ANCHO_ANUNCIO.toFloat(), ALTO_ANUNCIO.toFloat()), 18f, 18f, p)
-
-        p.typeface = fuente(context)
-        p.textAlign = Paint.Align.LEFT
-        p.textSize = 24f
-        p.color = TEXTO_ANUNCIO
-        p.letterSpacing = 0.12f
-        c.drawText("PATROCINADOR", 22f, 38f, p)
-        p.letterSpacing = 0f
-
-        val area = RectF(22f, 52f, ANCHO_ANUNCIO - 22f, ALTO_ANUNCIO - 16f)
-        if (logo != null && logo.width > 0 && logo.height > 0) {
-            val escala = minOf(area.width() / logo.width, area.height() / logo.height)
-            val w = logo.width * escala
-            val h = logo.height * escala
-            val izq = area.centerX() - w / 2
-            val arriba = area.centerY() - h / 2
-            c.drawBitmap(logo, null, RectF(izq, arriba, izq + w, arriba + h), p)
-        } else {
-            p.color = TEXTO_GOLES
-            p.textAlign = Paint.Align.CENTER
-            p.textSize = 64f
-            while (p.measureText(nombre) > area.width() && p.textSize > 28f) p.textSize -= 4f
-            c.drawText(nombre, area.centerX(), area.centerY() - (p.descent() + p.ascent()) / 2, p)
-        }
-        return bmp
-    }
 }

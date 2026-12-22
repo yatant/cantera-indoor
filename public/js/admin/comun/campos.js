@@ -47,6 +47,7 @@ export const REGLAS_CAMPO = [
     [/^Escribe el número a 10 dígitos/, 'telefono'],
     [/^Pega la dirección del logo/, 'imagenUrl'],
     [/^El enlace debe empezar con https:\/\//, 'enlace'],
+    [/^La descripción es muy larga/, 'descripcion'],
     // Rentas y pádel (Cobros)
     [/^Escribe a nombre de quién es la renta/, 'cliente'],
     [/^Escribe la hora como/, 'inicio'],

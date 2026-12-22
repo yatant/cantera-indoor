@@ -37,6 +37,10 @@ data class InfoTransmision(
     val aviso: String? = null,
     /** Se ve la tarjeta del resultado final. */
     val conFinal: Boolean = false,
+    /** Se ve la presentación («La Cantera presenta»). */
+    val presentando: Boolean = false,
+    /** Segundos que faltan para cortar mientras sale la despedida; null si no hay despedida. */
+    val despedida: Int? = null,
     /** Reloj del partido; [relojTexto] es lo que marca ahora («12:34»). */
     val reloj: RelojPartido = RelojPartido.CERO,
     val relojTexto: String = "00:00",
@@ -54,6 +58,10 @@ data class InfoTransmision(
     val repitiendo: Boolean = false,
     /** La repetición va en cámara lenta. */
     val repeticionLenta: Boolean = false,
+    /** Mensaje libre que está en el video (null si no hay), si se está presentando al narrador y si va la cinta. */
+    val mensaje: String? = null,
+    val narrando: Boolean = false,
+    val cinta: Boolean = false,
     /** Zoom de la cámara y lo que permite (1 = sin zoom). */
     val zoom: Float = 1f,
     val zoomMinimo: Float = 1f,

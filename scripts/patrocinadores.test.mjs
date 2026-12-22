@@ -24,7 +24,7 @@ test('solo direcciones http(s) completas; el logo exige https', () => {
 test('la lista de Firestore se limpia: sin rotos, sin repetidos y con máximo', () => {
     const l = patrocinadoresDe({
         lista: [
-            { id: 'a', nombre: ' Refaccionaria Pérez ', imagenUrl: logo, enlace: 'https://perez.mx', activo: true },
+            { id: 'a', nombre: ' Refaccionaria Pérez ', imagenUrl: logo, enlace: 'https://perez.mx', descripcion: ' Todo para tu auto ', activo: true },
             { id: 'a', nombre: 'Repetido', imagenUrl: logo },
             { id: 'b', nombre: 'Sin logo seguro', imagenUrl: 'http://x.com/l.png' },
             { id: 'c', nombre: '', imagenUrl: logo },
@@ -34,8 +34,8 @@ test('la lista de Firestore se limpia: sin rotos, sin repetidos y con máximo', 
         ],
     });
     assert.deepEqual(l, [
-        { id: 'a', nombre: 'Refaccionaria Pérez', imagenUrl: logo, enlace: 'https://perez.mx', activo: true },
-        { id: 'd', nombre: 'Tacos Don Beto', imagenUrl: logo, enlace: '', activo: false },
+        { id: 'a', nombre: 'Refaccionaria Pérez', imagenUrl: logo, enlace: 'https://perez.mx', descripcion: 'Todo para tu auto', activo: true },
+        { id: 'd', nombre: 'Tacos Don Beto', imagenUrl: logo, enlace: '', descripcion: '', activo: false },
     ]);
     assert.deepEqual(activos(l).map(p => p.id), ['a']);
     assert.deepEqual(patrocinadoresDe(null), []);
@@ -50,6 +50,8 @@ test('errores al guardar', () => {
     assert.equal(errorPatrocinador({ nombre: 'Pérez', imagenUrl: 'logo.png' }, []), 'Pega la dirección del logo; debe empezar con https://');
     assert.equal(errorPatrocinador({ nombre: 'Pérez', imagenUrl: logo, enlace: 'perez.mx' }, []), 'El enlace debe empezar con https:// (o déjalo vacío).');
     assert.equal(errorPatrocinador({ nombre: 'Pérez', imagenUrl: logo, enlace: '' }, []), null);
+    assert.equal(errorPatrocinador({ nombre: 'Pérez', imagenUrl: logo, descripcion: 'x'.repeat(91) }, []), 'La descripción es muy larga (máximo 90 letras).');
+    assert.equal(errorPatrocinador({ nombre: 'Pérez', imagenUrl: logo, descripcion: 'x'.repeat(90) }, []), null);
     const llena = Array.from({ length: MAX_PATROCINADORES }, (_, i) => ({ id: 'p' + i }));
     assert.equal(errorPatrocinador({ nombre: 'Pérez', imagenUrl: logo }, llena), 'Caben hasta 20 patrocinadores.');
     // Editar uno existente sí se puede con la lista llena
@@ -60,11 +62,11 @@ test('agregar, editar y mover', () => {
     let l = conPatrocinador([], { nombre: ' A ', imagenUrl: logo + ' ', enlace: '' }, 'id1');
     l = conPatrocinador(l, { nombre: 'B', imagenUrl: logo, activo: false }, 'id2');
     assert.deepEqual(l, [
-        { id: 'id1', nombre: 'A', imagenUrl: logo, enlace: '', activo: true },
-        { id: 'id2', nombre: 'B', imagenUrl: logo, enlace: '', activo: false },
+        { id: 'id1', nombre: 'A', imagenUrl: logo, enlace: '', descripcion: '', activo: true },
+        { id: 'id2', nombre: 'B', imagenUrl: logo, enlace: '', descripcion: '', activo: false },
     ]);
-    l = conPatrocinador(l, { id: 'id1', nombre: 'A2', imagenUrl: logo, enlace: 'https://a.mx' }, 'no-se-usa');
-    assert.deepEqual(l[0], { id: 'id1', nombre: 'A2', imagenUrl: logo, enlace: 'https://a.mx', activo: true });
+    l = conPatrocinador(l, { id: 'id1', nombre: 'A2', imagenUrl: logo, enlace: 'https://a.mx', descripcion: ' 2x1 los martes ' }, 'no-se-usa');
+    assert.deepEqual(l[0], { id: 'id1', nombre: 'A2', imagenUrl: logo, enlace: 'https://a.mx', descripcion: '2x1 los martes', activo: true });
     assert.deepEqual(moverPatrocinador(l, 'id2', -1).map(p => p.id), ['id2', 'id1']);
     assert.deepEqual(moverPatrocinador(l, 'id1', -1).map(p => p.id), ['id1', 'id2']);
     assert.deepEqual(moverPatrocinador(l, 'id2', 1).map(p => p.id), ['id1', 'id2']);

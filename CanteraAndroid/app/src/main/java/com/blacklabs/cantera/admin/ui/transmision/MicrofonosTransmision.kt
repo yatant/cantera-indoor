@@ -10,6 +10,8 @@ import android.os.Looper
 import com.blacklabs.cantera.admin.domain.EquipoTransmision
 import com.blacklabs.cantera.admin.domain.EquipoTransmision.Microfono
 import com.blacklabs.cantera.admin.domain.EquipoTransmision.TipoMicrofono
+import com.blacklabs.cantera.admin.domain.Transmision
+import com.pedro.encoder.input.audio.AmplitudeEffect
 import com.pedro.encoder.input.sources.audio.MicrophoneSource
 
 /**
@@ -106,4 +108,23 @@ internal class MicrofonosTransmision(
             }
         }
     }
+}
+
+/**
+ * Avisa el nivel del micrófono (0 a 1, ver [Transmision.nivelMicrofono]) para el medidor de la consola, a lo más
+ * ~10 veces por segundo para no repintar de más.
+ */
+internal fun MicrophoneSource.medirNivel(alNivel: (Float) -> Unit) {
+    var ultimo = 0L
+    setAudioEffect(
+        AmplitudeEffect(object : AmplitudeEffect.Listener {
+            override fun onAmplitude(amplitude: Float) {
+                val ahora = System.currentTimeMillis()
+                if (ahora - ultimo >= 100) {
+                    ultimo = ahora
+                    alNivel(Transmision.nivelMicrofono(amplitude))
+                }
+            }
+        }).also { it.start() },
+    )
 }

@@ -150,7 +150,7 @@ fun PatrocinadoresDialog(usuario: Usuario, onDismiss: () -> Unit, vm: Patrocinad
                                 Spacer(Modifier.width(12.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(p.nombre + if (p.activo) "" else " · oculto", style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(p.enlace.ifEmpty { "Sin enlace" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(p.descripcion.ifEmpty { p.enlace.ifEmpty { "Sin descripción ni enlace" } }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                                 IconButton(onClick = { vm.guardar(Patrocinadores.mover(l, p.id, -1), usuario) }, enabled = i > 0 && !guardando) { Icon(Icons.Default.ArrowUpward, "Subir") }
                                 IconButton(onClick = { vm.guardar(Patrocinadores.mover(l, p.id, 1), usuario) }, enabled = i < l.lastIndex && !guardando) { Icon(Icons.Default.ArrowDownward, "Bajar") }
@@ -200,10 +200,11 @@ private fun PatrocinadorDialog(inicial: Patrocinador, guardando: Boolean, onGuar
     var nombre by remember { mutableStateOf(inicial.nombre) }
     var imagen by remember { mutableStateOf(inicial.imagenUrl) }
     var enlace by remember { mutableStateOf(inicial.enlace) }
+    var descripcion by remember { mutableStateOf(inicial.descripcion) }
     var activo by remember { mutableStateOf(inicial.activo) }
     var error by remember { mutableStateOf<String?>(null) }
     // El error va junto a su campo (nombre, logo o enlace), como en el panel
-    val err = rememberErrorCampo(error, "nombre", "imagenUrl", "enlace")
+    val err = rememberErrorCampo(error, "nombre", "imagenUrl", "enlace", "descripcion")
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (inicial.id.isEmpty()) "Nuevo patrocinador" else "Editar patrocinador") },
@@ -228,6 +229,13 @@ private fun PatrocinadorDialog(inicial: Patrocinador, guardando: Boolean, onGuar
                     isError = err.es("enlace"), supportingText = err.texto("enlace"),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth(),
                 )
+                OutlinedTextField(
+                    descripcion, { descripcion = it.take(Patrocinadores.MAX_DESCRIPCION); err.alEscribir("descripcion") },
+                    label = { Text("Descripción (opcional)") }, placeholder = { Text("Ej. Todo para tu auto · 627 123 4567") },
+                    singleLine = true, isError = err.es("descripcion"),
+                    supportingText = err.texto("descripcion") { Text("Sale junto al logo cuando se transmite el partido en vivo.") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { activo = !activo }) {
                     Checkbox(checked = activo, onCheckedChange = { activo = it })
                     Text("Mostrar en la TV y la web")
@@ -236,7 +244,7 @@ private fun PatrocinadorDialog(inicial: Patrocinador, guardando: Boolean, onGuar
             }
         },
         confirmButton = {
-            TextButton(onClick = { err.alEnviar(); onGuardar(inicial.copy(nombre = nombre, imagenUrl = imagen, enlace = enlace, activo = activo)) { error = it } }, enabled = !guardando) {
+            TextButton(onClick = { err.alEnviar(); onGuardar(inicial.copy(nombre = nombre, imagenUrl = imagen, enlace = enlace, descripcion = descripcion, activo = activo)) { error = it } }, enabled = !guardando) {
                 Text(if (guardando) "Guardando…" else "Guardar")
             }
         },
