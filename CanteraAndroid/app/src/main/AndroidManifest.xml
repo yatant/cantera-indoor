@@ -12,6 +12,8 @@
     <!-- Transmisión en vivo a Facebook, YouTube u otro servidor RTMP (ui/transmision/). Solo se piden al abrirla. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Micrófono Bluetooth en la transmisión: encender la vía de llamada (SCO) -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />

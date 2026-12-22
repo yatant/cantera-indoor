@@ -6,13 +6,16 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.view.MotionEvent
 import android.view.SurfaceView
+import android.view.View
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.blacklabs.cantera.admin.data.Cancha
 import com.blacklabs.cantera.admin.data.Canchas
 import com.blacklabs.cantera.admin.data.EnVivoRepository
 import com.blacklabs.cantera.admin.domain.AvisosVideo
+import com.blacklabs.cantera.admin.domain.EquipoTransmision
 import com.blacklabs.cantera.admin.domain.PantallasVideo
 import com.blacklabs.cantera.admin.domain.RelojPartido
 import com.blacklabs.cantera.admin.domain.Transmision
@@ -22,7 +25,8 @@ import com.pedro.encoder.input.audio.AmplitudeEffect
 import com.pedro.encoder.input.sources.audio.MicrophoneSource
 import com.pedro.encoder.input.sources.video.Camera2Source
 import com.pedro.encoder.input.video.CameraHelper
-import com.pedro.library.generic.GenericStream
+import com.pedro.library.multiple.MultiStream
+import com.pedro.library.multiple.MultiType
 import com.pedro.library.util.BitrateAdapter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -39,11 +43,10 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
- * Servicio en primer plano que tiene la cámara, el micrófono y la conexión RTMP (RootEncoder). Así la
- * transmisión sigue con la pantalla apagada o si se cambia de app; la consola ([TransmisionScreen]) solo
- * muestra la vista previa y manda órdenes. Encima del video pone el marcador del partido elegido (goles de
- * `en_vivo/{cancha}` con [EnVivoRepository.transmision]; no escribe nada en Firebase), el logo de La Cantera
- * arriba a la derecha y, cada cierto tiempo, el anuncio de un patrocinador abajo a la derecha.
+ * Servicio en primer plano con la cámara, el micrófono y la conexión RTMP (RootEncoder `MultiStream`: uno o dos
+ * destinos con el mismo video). Así la transmisión sigue con la pantalla apagada; la consola ([TransmisionScreen])
+ * solo muestra la vista previa y manda órdenes. Encima del video van el marcador (de `en_vivo/{cancha}`, solo
+ * lectura), el logo y los anuncios de patrocinadores.
  */
 class TransmisionService : Service(), ConnectChecker {
 
@@ -71,7 +74,18 @@ class TransmisionService : Service(), ConnectChecker {
     private val _info = MutableStateFlow(InfoTransmision())
     val info: StateFlow<InfoTransmision> = _info.asStateFlow()
 
-    private lateinit var stream: GenericStream
+    private lateinit var stream: MultiStream
+    /** El segundo destino (índice 1); el principal es el 0 y su estado es el de [info]. */
+    private val segundo = EnvioSegundo { e -> _info.update { it.copy(segundo = e) } }
+    private val microfonos by lazy {
+        MicrofonosTransmision(this) { lista, m -> _info.update { it.copy(microfonos = lista, microfono = m) } }
+    }
+    private val camara = ControlCamara({ stream.videoSource as? Camera2Source }) { z, minimo, frontal ->
+        _info.update { it.copy(zoom = z, zoomMinimo = minimo, camaraFrontal = frontal) }
+    }
+    private val telefono by lazy {
+        CuidadoTelefono(this) { b, aviso -> _info.update { it.copy(bateria = b, avisoTelefono = aviso) } }
+    }
     private val capas by lazy { CapasVideo(this) }
     private val anuncios by lazy { AnunciosTransmision(this) }
     private val copia by lazy { CopiaVideo(this) }
@@ -96,14 +110,17 @@ class TransmisionService : Service(), ConnectChecker {
 
     private val adaptador = BitrateAdapter { bitrate -> stream.setVideoBitrateOnFly(bitrate) }
 
+    /** El envío al destino principal. */
+    private fun principal() = stream.getStreamClient(MultiType.RTMP, 0)
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
         NotificacionTransmision.crearCanal(this)
-        stream = GenericStream(this, this).apply {
+        // El mismo video codificado una vez sirve para los dos destinos (el segundo solo si se elige)
+        stream = MultiStream(this, arrayOf<ConnectChecker>(this, segundo), emptyArray(), emptyArray(), emptyArray()).apply {
             getGlInterface().autoHandleOrientation = false
-            getStreamClient().setReTries(REINTENTOS)
             // Guarda lo que sale al aire para la repetición (y sigue grabando la copia si se pide)
             setRecordController(repeticion.grabador)
         }
@@ -119,6 +136,10 @@ class TransmisionService : Service(), ConnectChecker {
                 }
             }).also { it.start() }
         )
+        segundo.stream = stream
+        principal().setReTries(REINTENTOS)
+        microfonos.empezar(stream.audioSource as? MicrophoneSource)
+        telefono.empezar()
         preparar(_info.value.calidad)
         anuncios.cargar(scope) { n ->
             mostrarAnuncio(null)
@@ -182,8 +203,11 @@ class TransmisionService : Service(), ConnectChecker {
         if (stream.isOnPreview) stream.stopPreview()
     }
 
-    /** Empieza a enviar a [url] (servidor + clave). [anunciosCada]: minutos entre anuncios (0 = apagados). */
-    fun iniciarTransmision(url: String, anunciosCada: Int, guardarCopia: Boolean = false) {
+    /**
+     * Empieza a enviar a [url] (servidor + clave) y, si viene, también a [url2]. [anunciosCada]: minutos entre
+     * anuncios (0 = apagados).
+     */
+    fun iniciarTransmision(url: String, anunciosCada: Int, guardarCopia: Boolean = false, url2: String? = null) {
         if (stream.isStreaming) return
         avisos.quitar()
         this.anunciosCada = anunciosCada
@@ -191,7 +215,8 @@ class TransmisionService : Service(), ConnectChecker {
         adaptador.setMaxBitrate(_info.value.calidad.bitrate)
         adaptador.reset()
         _info.update { it.copy(estado = Estado.Conectando, error = null, segundos = 0, enviando = 0) }
-        stream.startStream(url)
+        stream.startStream(MultiType.RTMP, 0, url)
+        url2?.let(segundo::iniciar)
         if (guardarCopia) {
             val p = _info.value.partido
             val nombre = Transmision.nombreCopia(java.time.LocalDateTime.now(), p?.local, p?.visitor)
@@ -211,7 +236,12 @@ class TransmisionService : Service(), ConnectChecker {
         repeticion.memoria.vaciar()
         _info.update { it.copy(repeticionLista = false) }
         mostrarAnuncio(null)
-        if (::stream.isInitialized && stream.isStreaming) stream.stopStream()
+        if (::stream.isInitialized) {
+            // El segundo antes: el último en detenerse apaga el codificador
+            segundo.detener()
+            runCatching { stream.stopStream(MultiType.RTMP, 0) }
+            if (stream.isStreaming) stream.stopStream()
+        }
         if (::stream.isInitialized && copia.grabando) {
             copia.terminar(stream) { aviso -> _info.update { it.copy(avisoCopia = aviso) } }
             _info.update { it.copy(grabandoCopia = false, avisoCopia = "Guardando la copia del video…") }
@@ -226,11 +256,19 @@ class TransmisionService : Service(), ConnectChecker {
         _info.update { it.copy(silenciado = mic.isMuted()) }
     }
 
-    fun cambiarCamara() {
-        val camara = stream.videoSource as? Camera2Source ?: return
-        camara.switchCamera()
-        _info.update { it.copy(camaraFrontal = camara.getCameraFacing() == CameraHelper.Facing.FRONT) }
-    }
+    fun cambiarCamara() = camara.cambiar()
+
+    // ---- Zoom, enfoque y micrófono ----
+
+    /** Pellizco sobre la vista previa: multiplica el zoom por [factor]. */
+    fun zoomGesto(factor: Float) = camara.zoom(factor)
+
+    fun quitarZoom() = camara.quitarZoom()
+
+    /** Toque sobre la vista previa: enfoca ahí. */
+    fun enfocar(vista: View, evento: MotionEvent) = camara.enfocar(vista, evento)
+
+    fun elegirMicrofono(m: EquipoTransmision.Microfono) = microfonos.usar(m)
 
     // ---- Marcador encima del video ----
 
@@ -416,7 +454,7 @@ class TransmisionService : Service(), ConnectChecker {
     override fun onConnectionFailed(reason: String) {
         if (finalizando) return
         val mensaje = Transmision.mensajeFallo(reason)
-        if (stream.getStreamClient().reTry(5000, reason)) {
+        if (principal().reTry(5000, reason)) {
             _info.update { it.copy(estado = Estado.Reconectando, error = mensaje) }
         } else {
             scope.launch {
@@ -428,7 +466,7 @@ class TransmisionService : Service(), ConnectChecker {
     }
 
     override fun onNewBitrate(bitrate: Long) {
-        adaptador.adaptBitrate(bitrate, stream.getStreamClient().hasCongestion())
+        adaptador.adaptBitrate(bitrate, principal().hasCongestion() || segundo.congestion())
         _info.update { it.copy(enviando = bitrate) }
     }
 
@@ -451,6 +489,8 @@ class TransmisionService : Service(), ConnectChecker {
 
     override fun onDestroy() {
         finalizar(avisar = false)
+        microfonos.terminar()
+        telefono.terminar()
         if (stream.isOnPreview) stream.stopPreview()
         stream.release()
         activo.value = null

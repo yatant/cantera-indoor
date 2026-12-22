@@ -26,6 +26,8 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.SaveAlt
+import androidx.compose.material.icons.filled.Thermostat
+import androidx.compose.material.icons.filled.BatteryAlert
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -45,6 +47,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.blacklabs.cantera.admin.data.ConfigTransmision
+import com.blacklabs.cantera.admin.domain.EquipoTransmision
 import com.blacklabs.cantera.admin.domain.Transmision
 import com.blacklabs.cantera.admin.domain.Transmision.Estado
 import com.blacklabs.cantera.admin.ui.theme.RellenoPrimario
@@ -54,7 +57,7 @@ import com.blacklabs.cantera.admin.ui.theme.Red500
 
 /** Velo oscuro detrás de los controles para que se lean sobre cualquier imagen de la cámara. */
 @Composable
-private fun velo() = MaterialTheme.colorScheme.scrim.copy(alpha = 0.55f)
+internal fun velo() = MaterialTheme.colorScheme.scrim.copy(alpha = 0.55f)
 
 /**
  * Controles encima de la vista previa (sin estado): arriba el estado y la configuración, a la derecha
@@ -96,7 +99,9 @@ internal fun ConsolaControles(
                         Text(" Copia · ", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
                     }
                     Text(
-                        "${config.destino.etiqueta} · ${info.calidad.etiqueta}" +
+                        // Con dos destinos, cómo va el segundo («Facebook y YouTube: en vivo»)
+                        (info.segundo?.let { "${config.destinos}: ${it.etiqueta}" } ?: config.destinos) +
+                            " · ${info.calidad.etiqueta}" +
                             (if (alAire) " · ${Transmision.velocidad(info.enviando)}" else "") +
                             when {
                                 info.espera != null -> " · En pantalla: ${info.espera.titulo}"
@@ -113,10 +118,14 @@ internal fun ConsolaControles(
             BotonRedondo(Icons.Default.Settings, "Configurar transmisión", onConfigurar)
         }
 
-        // Avisos: error o subida lenta
-        val aviso = info.error ?: if (info.estado == Estado.EnVivo && Transmision.subidaLenta(info.enviando, info.calidad)) {
-            "El internet no alcanza: el video puede verse cortado. Acércate al módem o baja a 720p."
-        } else null
+        // Avisos: error, lo urgente del teléfono, subida lenta o el segundo destino caído
+        val telefono = info.avisoTelefono
+        val aviso = info.error ?: telefono?.takeIf { it.urgente }?.texto
+            ?: if (info.estado == Estado.EnVivo && Transmision.subidaLenta(info.enviando, info.calidad)) {
+                "El internet no alcanza: el video puede verse cortado. Acércate al módem o baja a 720p."
+            } else if (info.segundo == EquipoTransmision.EstadoSegundo.Cortado) {
+                "No se pudo seguir mandando a ${config.destino2.etiqueta}; ${config.destino.etiqueta} sigue al aire."
+            } else null
         if (aviso != null) {
             Surface(
                 color = MaterialTheme.colorScheme.errorContainer,
@@ -136,10 +145,12 @@ internal fun ConsolaControles(
             }
         }
 
-        // Avisos buenos: volvió la señal o dónde quedó la copia (si no hay un error que mostrar)
+        // Avisos que no urgen: volvió la señal, batería o calor, o dónde quedó la copia (si no hay un error)
+        val notaTelefono = telefono?.takeUnless { it.urgente }
         val nota = when {
             aviso != null -> null
             info.senalRecuperada -> "Volvió la señal: el video sigue al aire."
+            notaTelefono != null -> notaTelefono.texto
             else -> info.avisoCopia
         }
         if (nota != null) {
@@ -151,7 +162,13 @@ internal fun ConsolaControles(
             ) {
                 Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        if (info.senalRecuperada) Icons.Default.Wifi else Icons.Default.SaveAlt, null,
+                        when {
+                            info.senalRecuperada -> Icons.Default.Wifi
+                            notaTelefono?.calor == true -> Icons.Default.Thermostat
+                            notaTelefono != null -> Icons.Default.BatteryAlert
+                            else -> Icons.Default.SaveAlt
+                        },
+                        null,
                         tint = MaterialTheme.colorScheme.onSecondaryContainer,
                     )
                     Text(

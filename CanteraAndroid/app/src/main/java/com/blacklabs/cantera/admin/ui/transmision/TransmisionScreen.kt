@@ -7,6 +7,7 @@ import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.SystemClock
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import androidx.activity.compose.BackHandler
@@ -26,6 +27,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
@@ -51,7 +53,7 @@ private val OBLIGATORIOS = listOf(Manifest.permission.CAMERA, Manifest.permissio
 
 private fun Context.tienePermisos() = OBLIGATORIOS.all { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }
 
-private tailrec fun Context.actividad(): Activity? = when (this) {
+internal tailrec fun Context.actividad(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.actividad()
     else -> null
@@ -102,6 +104,8 @@ fun TransmisionScreen(
     var confirmarSalir by remember { mutableStateOf(false) }
     var confirmarFinalizar by remember { mutableStateOf(false) }
     var vista by remember { mutableStateOf<SurfaceView?>(null) }
+    /** Último toque para enfocar (dónde y cuándo), para dibujar el aro. */
+    var toque by remember { mutableStateOf<Pair<Offset, Long>?>(null) }
     // Primero se elige el partido; si se vuelve a una transmisión en marcha, se sigue con el que tenía
     var eligiendo by remember { mutableStateOf(TransmisionService.servicio.value?.info?.value?.partido == null) }
     var elegido by remember { mutableStateOf(TransmisionService.servicio.value?.info?.value?.partido) }
@@ -129,7 +133,7 @@ fun TransmisionScreen(
     }
 
     CanteraTheme(darkTheme = true) {
-        Box(Modifier.fillMaxSize().background(Neutral950)) {
+        Box(Modifier.fillMaxSize().background(Neutral950).ahorroBrillo(config.ahorrarBrillo, alAire)) {
             if (!permisos) {
                 EstadoError(
                     titulo = if (negados) "Sin permiso de cámara y micrófono" else "Pidiendo permisos…",
@@ -141,6 +145,13 @@ fun TransmisionScreen(
             AndroidView(
                 factory = { ctx ->
                     SurfaceView(ctx).apply {
+                        escucharGestos(
+                            onZoom = { TransmisionService.servicio.value?.zoomGesto(it) },
+                            onToque = { v, e ->
+                                TransmisionService.servicio.value?.enfocar(v, e)
+                                toque = Offset(e.x, e.y) to SystemClock.uptimeMillis()
+                            },
+                        )
                         holder.addCallback(object : SurfaceHolder.Callback {
                             override fun surfaceCreated(h: SurfaceHolder) { vista = this@apply }
                             override fun surfaceChanged(h: SurfaceHolder, f: Int, w: Int, a: Int) = Unit
@@ -164,13 +175,14 @@ fun TransmisionScreen(
                 onIniciar = {
                     if (faltaClave) tutorial = true
                     else if (config.error != null) configurando = true
-                    else servicio?.iniciarTransmision(config.url, config.anunciosCada, config.guardarCopia)
+                    else servicio?.iniciarTransmision(config.url, config.anunciosCada, config.guardarCopia, config.url2)
                 },
                 onFinalizar = { confirmarFinalizar = true },
                 onControles = { controles = true },
                 onCambiarPartido = { eligiendo = true },
                 modifier = Modifier.fillMaxSize(),
             )
+            IndicadoresCamara(info, toque, onQuitarZoom = { servicio?.quitarZoom() })
             if (controles) {
                 PanelControles(
                     info = info,
@@ -184,6 +196,7 @@ fun TransmisionScreen(
                     onCortarRepeticion = { servicio?.cortarRepeticion() },
                     onSilenciar = { servicio?.silenciar(!info.silenciado) },
                     onCambiarCamara = { servicio?.cambiarCamara() },
+                    onMicrofono = { servicio?.elegirMicrofono(it) },
                     onCambiarPartido = { controles = false; eligiendo = true },
                 )
             }
@@ -237,7 +250,7 @@ fun TransmisionScreen(
         if (confirmarFinalizar) {
             ConfirmDialog(
                 title = "¿Finalizar transmisión?",
-                text = "El video deja de llegar a ${config.destino.etiqueta}. Para seguir después hay que volver a iniciar.",
+                text = "El video deja de llegar a ${config.destinos}. Para seguir después hay que volver a iniciar.",
                 confirmLabel = "Finalizar",
                 icon = Icons.Default.VideocamOff,
                 destructive = true,

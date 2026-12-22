@@ -1,6 +1,7 @@
 package com.blacklabs.cantera.admin.ui.transmision
 
 import com.blacklabs.cantera.admin.domain.AvisosVideo
+import com.blacklabs.cantera.admin.domain.EquipoTransmision
 import com.blacklabs.cantera.admin.domain.PantallasVideo
 import com.blacklabs.cantera.admin.domain.RelojPartido
 import com.blacklabs.cantera.admin.domain.Transmision
@@ -53,4 +54,15 @@ data class InfoTransmision(
     val repitiendo: Boolean = false,
     /** La repetición va en cámara lenta. */
     val repeticionLenta: Boolean = false,
+    /** Zoom de la cámara y lo que permite (1 = sin zoom). */
+    val zoom: Float = 1f,
+    val zoomMinimo: Float = 1f,
+    /** Micrófonos conectados y el que se usa. */
+    val microfonos: List<EquipoTransmision.Microfono> = emptyList(),
+    val microfono: EquipoTransmision.Microfono? = null,
+    /** Batería en % (null si no se sabe) y el aviso de batería o calor, si hay. */
+    val bateria: Int? = null,
+    val avisoTelefono: EquipoTransmision.AvisoTelefono? = null,
+    /** Cómo va el segundo destino; null si no se usa. */
+    val segundo: EquipoTransmision.EstadoSegundo? = null,
 )

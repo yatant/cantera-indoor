@@ -7,7 +7,7 @@ import android.os.Environment
 import android.os.StatFs
 import android.provider.MediaStore
 import com.pedro.library.base.recording.RecordController
-import com.pedro.library.generic.GenericStream
+import com.pedro.library.base.StreamBase
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -37,7 +37,7 @@ internal class CopiaVideo(private val context: Context) {
     val grabando get() = archivo != null
 
     /** Empieza a grabar. Regresa null si arrancó, o el motivo en palabras si no se pudo. */
-    fun iniciar(stream: GenericStream, nombre: String): String? {
+    fun iniciar(stream: StreamBase, nombre: String): String? {
         if (grabando) return null
         val dir = context.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: return "No se pudo guardar la copia en este teléfono."
         if (StatFs(dir.path).availableBytes < ESPACIO_MINIMO) return "No hay espacio para la copia: libera al menos 1 GB."
@@ -62,7 +62,7 @@ internal class CopiaVideo(private val context: Context) {
      * Deja de grabar y pasa la copia a la galería. [listo] recibe el aviso para la consola (dónde quedó o por qué
      * no se guardó); llega desde otro hilo.
      */
-    fun terminar(stream: GenericStream, listo: (String) -> Unit) {
+    fun terminar(stream: StreamBase, listo: (String) -> Unit) {
         val f = archivo ?: return
         archivo = null
         if (stream.isRecording) stream.stopRecord()

@@ -50,6 +50,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.blacklabs.cantera.admin.data.ConfigTransmision
+import com.blacklabs.cantera.admin.domain.EquipoTransmision
 import com.blacklabs.cantera.admin.domain.Transmision
 import com.blacklabs.cantera.admin.ui.components.BotonPrincipal
 import com.blacklabs.cantera.admin.ui.components.ControlSegmentado
@@ -57,7 +58,7 @@ import com.blacklabs.cantera.admin.ui.components.ControlSegmentado
 /**
  * Configuración de la transmisión a pantalla completa (la consola siempre va en horizontal y una ventanita no cabe).
  * Dos columnas: a la izquierda a dónde se manda y la clave (con el tutorial a la mano); a la derecha la calidad y
- * los anuncios. «Listo» va arriba, siempre a la vista. [puedeCambiarCalidad]: falso mientras se transmite.
+ * los anuncios, la copia, el segundo destino y el ahorro de batería. «Listo» va arriba, siempre a la vista. [puedeCambiarCalidad]: falso mientras se transmite.
  */
 @Composable
 internal fun ConfigTransmisionDialog(
@@ -160,7 +161,7 @@ internal fun ConfigTransmisionDialog(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.CheckCircle, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
                             Text(
-                                "Lista para transmitir a ${config.destino.etiqueta}",
+                                "Lista para transmitir a ${config.destinos}",
                                 style = MaterialTheme.typography.bodyMedium,
                                 modifier = Modifier.padding(start = 6.dp),
                             )
@@ -207,6 +208,21 @@ internal fun ConfigTransmisionDialog(
                         if (!puedeCambiarCalidad) "Se aplica desde la próxima transmisión."
                         else "Graba lo mismo que sale al aire y al terminar queda en Galería › Movies › La Cantera. " +
                             "Una hora ocupa de 1 a 2 GB.",
+                    )
+                    Titulo("6. Segundo destino (opcional)")
+                    SegundoDestino(config, error, puedeCambiar = puedeCambiarCalidad, cambiar = cambiar)
+                    Titulo("7. Ahorro de batería")
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            .toggleable(config.ahorrarBrillo, role = Role.Switch) { cambiar(config.copy(ahorrarBrillo = it)) },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("Bajar el brillo al transmitir", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                        Switch(checked = config.ahorrarBrillo, onCheckedChange = null)
+                    }
+                    Ayuda(
+                        "Al aire, si nadie toca la pantalla en ${EquipoTransmision.SEGUNDOS_BRILLO} segundos, se oscurece " +
+                            "para gastar menos batería. Tócala para verla otra vez; el video no cambia.",
                     )
                 }
             }

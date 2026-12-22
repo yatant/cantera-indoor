@@ -79,6 +79,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.text.TextAutoSize
 import com.blacklabs.cantera.admin.domain.AvisosVideo
+import com.blacklabs.cantera.admin.domain.EquipoTransmision
 import com.blacklabs.cantera.admin.domain.PantallasVideo
 import com.blacklabs.cantera.admin.domain.RelojPartido
 import com.blacklabs.cantera.admin.ui.components.ControlSegmentado
@@ -108,6 +109,8 @@ internal fun PanelControles(
     onTablero: (PantallasVideo.Tablero?) -> Unit,
     onSilenciar: () -> Unit,
     onCambiarCamara: () -> Unit,
+    /** Elige el micrófono (del teléfono, cable, USB o Bluetooth). */
+    onMicrofono: (EquipoTransmision.Microfono) -> Unit,
     onCambiarPartido: () -> Unit,
     /** Repite los últimos segundos (10, 15 o 20); verdadero en cámara lenta. */
     onRepetir: (segundos: Int, lenta: Boolean) -> Unit,
@@ -167,6 +170,11 @@ internal fun PanelControles(
                                 peligro = info.silenciado,
                             )
                             BotonTonal(Icons.Default.Cameraswitch, "Voltear cámara", onCambiarCamara, Modifier.fillMaxWidth())
+                            Text(
+                                "Pellizca la imagen con dos dedos para acercar; tócala para enfocar ahí.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colores.onSurfaceVariant,
+                            )
                         }
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -175,6 +183,9 @@ internal fun PanelControles(
                         }
                         Caja(Icons.Default.Leaderboard, "Pantallas del partido", colores.tertiaryContainer, colores.onTertiaryContainer) {
                             Tableros(info, onTablero)
+                        }
+                        Caja(Icons.Default.Mic, "Micrófono", colores.secondaryContainer, colores.onSecondaryContainer) {
+                            ElegirMicrofono(info, onMicrofono)
                         }
                     }
                 }
@@ -378,7 +389,7 @@ private fun Tableros(info: InfoTransmision, onTablero: (PantallasVideo.Tablero?)
 
 /** Botón de una pantalla completa: la puesta va en rojo de marca con una palomita. */
 @Composable
-private fun BotonPantalla(icono: ImageVector, titulo: String, puesta: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
+internal fun BotonPantalla(icono: ImageVector, titulo: String, puesta: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
     Button(
         onClick = onClick,
         enabled = enabled,
