@@ -48,7 +48,7 @@ app/src/main/java/com/blacklabs/cantera/admin/
     ├── theme/                 ← colores (Color.kt), tipografía y formas
     ├── components/Common.kt   ← piezas reutilizables (chips, diálogos, pestañas…)
     ├── AdminApp.kt            ← secciones del menú (enum Seccion)
-    ├── login/                 ← inicio de sesión
+    ├── login/                 ← inicio de sesión (con contraseña o huella: data/AccesoHuella.kt)
     ├── inicio/                ← Inicio: resumen del día según el rol (cálculos en domain/Inicio.kt)
     ├── torneos/               ← lista y editor de torneos, plantillas, liguilla
     ├── jornada/               ← programación semanal

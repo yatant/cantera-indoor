@@ -131,6 +131,7 @@ La app Android y el panel web `/admin` hacen **lo mismo**: cualquier usuario deb
 - Mismos textos visibles donde se pueda (títulos, botones, avisos de error), para que el manual sirva para ambos.
 - **Excepciones registradas (solo en un lado):**
   - **Transmisión en vivo a redes** (`ui/transmision/` + `domain/Transmision.kt`, botón de cámara en Partidos): solo Android. El navegador no puede enviar video por RTMP a Facebook o YouTube sin un servidor intermedio de paga. No agrega sección ni pestaña, así que `paridad.test.mjs` no cambia; sus pruebas están solo en Kotlin (`TransmisionTest.kt`). Si algún día el panel necesita algo, lo natural es mostrar el enlace del partido en vivo, no transmitir.
+  - **Entrar con huella** (`data/AccesoHuella.kt`, `ui/login/`, interruptor en Cuenta → Seguridad): solo Android 10 o más, por decisión del dueño. Guarda en el teléfono la contraseña de una cuenta, cifrada con una llave del Keystore que exige la huella en cada uso; nunca la guardes en claro ni la mandes a Firestore. Si cambias cómo se cambia la contraseña, llama a `AccesoHuella.actualizar`. En el panel, la alternativa es el gestor de contraseñas del navegador.
   - **Pantalla de TV** (`/tv`): solo web.
 - `scripts/paridad.test.mjs` revisa en CI que secciones, roles y pestañas coincidan y que cada página web exista. No revisa lo de dentro de cada pantalla: eso es responsabilidad del PR.
 - Al revisar un PR, pregunta: «¿esto ya está en el otro lado?».

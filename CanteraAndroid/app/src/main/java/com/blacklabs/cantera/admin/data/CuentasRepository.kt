@@ -146,12 +146,20 @@ class CuentasRepository(
         usuariosRef.document(uid).update("nombre", nombre.trim()).await()
     }
 
-    /** Firebase pide confirmar la contraseña actual antes de cambiarla. */
-    suspend fun cambiarPassword(actual: String, nueva: String) {
+    /** Revisa con Firebase que [password] sea la del usuario con sesión; falla si no. Devuelve su correo. */
+    suspend fun confirmarPassword(password: String): String {
         val user = auth.currentUser ?: error("No hay sesión")
         val email = user.email ?: error("La cuenta no tiene correo")
-        user.reauthenticate(EmailAuthProvider.getCredential(email, actual)).await()
+        user.reauthenticate(EmailAuthProvider.getCredential(email, password)).await()
+        return email
+    }
+
+    /** Firebase pide confirmar la contraseña actual antes de cambiarla. Devuelve el correo de la cuenta. */
+    suspend fun cambiarPassword(actual: String, nueva: String): String {
+        val email = confirmarPassword(actual)
+        val user = auth.currentUser ?: error("No hay sesión")
         user.updatePassword(nueva).await()
+        return email
     }
 
     private fun perfilCampos(email: String, nombre: String, rol: Rol, activo: Boolean) = mapOf(

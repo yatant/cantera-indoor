@@ -75,14 +75,36 @@ import kotlinx.coroutines.launch
 import com.blacklabs.cantera.admin.ui.components.AltoBotonGrande
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material.icons.filled.Fingerprint
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.blacklabs.cantera.admin.data.AccesoHuella
+import com.blacklabs.cantera.admin.data.mensajeDeError
+import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
+import com.google.firebase.auth.FirebaseAuthInvalidUserException
+import javax.crypto.Cipher
 
 data class LoginUiState(val cargando: Boolean = false, val error: String? = null)
 
-class LoginViewModel(private val repo: CuentasRepository = CuentasRepository.instance) : ViewModel() {
+class LoginViewModel(
+    private val repo: CuentasRepository = CuentasRepository.instance,
+    private val huella: AccesoHuella = AccesoHuella.instance,
+) : ViewModel() {
     private val _state = MutableStateFlow(LoginUiState())
     val state = _state.asStateFlow()
 
-    fun entrar(email: String, password: String) {
+    /** Correo de la cuenta que entra con huella en este teléfono. */
+    val correoHuella = huella.correo
+
+    fun entrar(email: String, password: String, conHuella: Boolean) {
         if (email.isBlank() || password.isBlank()) {
             _state.update { it.copy(error = "Escribe tu correo y contraseña.") }
             return
@@ -91,7 +113,47 @@ class LoginViewModel(private val repo: CuentasRepository = CuentasRepository.ins
             _state.update { LoginUiState(cargando = true) }
             runCatching { repo.iniciarSesion(email.trim(), password) }
                 .onFailure { _state.update { LoginUiState(error = "Credenciales incorrectas. Intenta de nuevo.") } }
-                .onSuccess { _state.update { LoginUiState() } }
+                .onSuccess {
+                    _state.update { LoginUiState() }
+                    if (conHuella) huella.guardar(email, password) else huella.actualizar(email, password)
+                }
+        }
+    }
+
+    /** Prepara la llave y, si sigue sirviendo, llama a [pedir] para mostrar el aviso de huella. */
+    fun prepararHuella(pedir: (Cipher) -> Unit) {
+        if (_state.value.cargando) return
+        viewModelScope.launch {
+            _state.update { LoginUiState(cargando = true) }
+            val cifrador = huella.preparar()
+            if (cifrador == null) {
+                _state.update { LoginUiState(error = "Cambiaron las huellas de este teléfono. Entra con tu contraseña y activa la huella otra vez.") }
+            } else {
+                runCatching { pedir(cifrador) }.onFailure { errorHuella("No se pudo leer la huella.") }
+            }
+        }
+    }
+
+    /** [mensaje] null: el usuario canceló. */
+    fun errorHuella(mensaje: String?) = _state.update { LoginUiState(error = mensaje) }
+
+    /** Con la huella ya reconocida: abre la contraseña guardada e inicia sesión. */
+    fun entrarConHuella(cifrador: Cipher) {
+        viewModelScope.launch {
+            _state.update { LoginUiState(cargando = true) }
+            runCatching {
+                val c = huella.abrir(cifrador)
+                repo.iniciarSesion(c.email, c.password)
+            }.onSuccess { _state.update { LoginUiState() } }
+                .onFailure { e ->
+                    // La contraseña guardada ya no sirve (la cambió en otro lado o borraron la cuenta)
+                    val caduca = e is FirebaseAuthInvalidCredentialsException || e is FirebaseAuthInvalidUserException
+                    if (caduca) huella.olvidar()
+                    errorHuella(
+                        if (caduca) "Tu contraseña cambió o la cuenta ya no está activa. Entra con tu correo y contraseña."
+                        else mensajeDeError(e)
+                    )
+                }
         }
     }
 }
@@ -99,6 +161,18 @@ class LoginViewModel(private val repo: CuentasRepository = CuentasRepository.ins
 @Composable
 fun LoginScreen(vm: LoginViewModel = viewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
+    val correoHuella by vm.correoHuella.collectAsStateWithLifecycle()
+    val contexto = LocalContext.current
+    // Se revisa al volver a la app: pudo registrar su huella en los ajustes del teléfono
+    var hayHuella by remember { mutableStateOf(false) }
+    LifecycleResumeEffect(contexto) { hayHuella = AccesoHuella.disponible(contexto); onPauseOrDispose {} }
+    val formulario: @Composable () -> Unit = {
+        LoginForm(
+            state, hayHuella, correoHuella,
+            onSubmit = vm::entrar,
+            onHuella = { vm.prepararHuella { pedirHuella(contexto, it, vm::entrarConHuella, vm::errorHuella) } },
+        )
+    }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         if (maxWidth >= 840.dp) {
@@ -106,7 +180,7 @@ fun LoginScreen(vm: LoginViewModel = viewModel()) {
             Row(Modifier.fillMaxSize()) {
                 BrandPanel(Modifier.weight(1f).fillMaxHeight())
                 Box(Modifier.weight(1f).fillMaxHeight().safeDrawingPadding(), contentAlignment = Alignment.Center) {
-                    LoginForm(state, onSubmit = vm::entrar)
+                    formulario()
                     // Tema a la vista (espejo de .boton-tema en el inicio de sesión del panel web)
                     BotonTema(Modifier.align(Alignment.TopEnd).padding(8.dp))
                 }
@@ -117,7 +191,7 @@ fun LoginScreen(vm: LoginViewModel = viewModel()) {
             ) {
                 BrandPanel(Modifier.fillMaxWidth().height(340.dp))
                 Box(Modifier.fillMaxWidth().padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
-                    LoginForm(state, onSubmit = vm::entrar)
+                    formulario()
                 }
             }
             // Sobre el panel de marca (siempre oscuro): icono blanco
@@ -160,12 +234,23 @@ private fun BrandPanel(modifier: Modifier) {
 }
 
 @Composable
-private fun LoginForm(state: LoginUiState, onSubmit: (String, String) -> Unit) {
+internal fun LoginForm(
+    state: LoginUiState,
+    /** El teléfono tiene huellas registradas. */
+    hayHuella: Boolean,
+    /** Cuenta que ya entra con huella en este teléfono. */
+    correoHuella: String?,
+    onSubmit: (email: String, password: String, conHuella: Boolean) -> Unit,
+    onHuella: () -> Unit,
+) {
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     var verPassword by rememberSaveable { mutableStateOf(false) }
+    var activarHuella by rememberSaveable { mutableStateOf(false) }
+    // A la cuenta que ya la usa no se le vuelve a ofrecer
+    val ofrecerHuella = hayHuella && email.trim().lowercase() != correoHuella
     val focus = LocalFocusManager.current
-    val submit = { focus.clearFocus(); onSubmit(email, password) }
+    val submit = { focus.clearFocus(); onSubmit(email, password, ofrecerHuella && activarHuella) }
 
     Column(
         Modifier.widthIn(max = 420.dp).fillMaxWidth().padding(horizontal = 24.dp),
@@ -207,6 +292,17 @@ private fun LoginForm(state: LoginUiState, onSubmit: (String, String) -> Unit) {
             keyboardActions = KeyboardActions(onDone = { submit() }),
             modifier = Modifier.fillMaxWidth(),
         )
+        if (ofrecerHuella) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    .toggleable(activarHuella, role = Role.Checkbox) { activarHuella = it },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Checkbox(checked = activarHuella, onCheckedChange = null)
+                Text("Entrar con huella la próxima vez", style = MaterialTheme.typography.bodyMedium)
+            }
+        }
         if (state.error != null) {
             Text(state.error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
         }
@@ -220,6 +316,23 @@ private fun LoginForm(state: LoginUiState, onSubmit: (String, String) -> Unit) {
             } else {
                 Text("ENTRAR")
             }
+        }
+        if (hayHuella && correoHuella != null) {
+            OutlinedButton(
+                onClick = { focus.clearFocus(); onHuella() },
+                enabled = !state.cargando,
+                modifier = Modifier.fillMaxWidth().height(AltoBotonGrande),
+            ) {
+                Icon(Icons.Default.Fingerprint, null)
+                Spacer(Modifier.width(8.dp))
+                Text("ENTRAR CON HUELLA")
+            }
+            Text(
+                correoHuella,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            )
         }
     }
 }
