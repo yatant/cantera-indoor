@@ -1,6 +1,7 @@
 package com.blacklabs.cantera.admin
 
 import android.app.Application
+import com.blacklabs.cantera.admin.data.AccesoHuella
 import com.blacklabs.cantera.admin.data.Conexion
 import com.blacklabs.cantera.admin.data.FirebaseConfig
 import com.google.firebase.FirebaseApp
@@ -16,6 +17,7 @@ class CanteraApp : Application() {
         }
         // Estado de la red para el aviso «Sin conexión» y el marcador
         Conexion.iniciar(this)
+        AccesoHuella.iniciar(this)
         // Liga cada reporte de Crashlytics a la cuenta (uid) para saber en qué teléfono pasó.
         // Solo el uid: el correo y el nombre no se mandan.
         val crashlytics = FirebaseCrashlytics.getInstance()

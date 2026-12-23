@@ -60,7 +60,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.blacklabs.cantera.admin.data.AccesoHuella
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.blacklabs.cantera.admin.data.PASSWORD_MINIMO
 import com.blacklabs.cantera.admin.data.Rol
@@ -89,6 +92,12 @@ fun CuentaScreen(usuario: Usuario, onLogout: () -> Unit, vm: CuentaViewModel = v
     val usuariosState = usuariosVm?.state?.collectAsStateWithLifecycle()?.value
     var nuevoUsuario by remember { mutableStateOf(false) }
     var editando by remember { mutableStateOf<Usuario?>(null) }
+    var activarHuella by remember { mutableStateOf(false) }
+    val correoHuella by vm.correoHuella.collectAsStateWithLifecycle()
+    val contexto = LocalContext.current
+    // Se revisa al volver a la app: pudo registrar su huella en los ajustes del teléfono
+    var hayHuella by remember { mutableStateOf(false) }
+    LifecycleResumeEffect(contexto) { hayHuella = AccesoHuella.disponible(contexto); onPauseOrDispose {} }
     var verBitacora by remember { mutableStateOf(false) }
     var verPatrocinadores by remember { mutableStateOf(false) }
     var verClaves by remember { mutableStateOf(false) }
@@ -156,6 +165,11 @@ fun CuentaScreen(usuario: Usuario, onLogout: () -> Unit, vm: CuentaViewModel = v
                         TextButton(onClick = { vm.enviarmeRestablecer(usuario.email) }, modifier = Modifier.fillMaxWidth()) {
                             Text("¿Olvidaste tu contraseña? Envíame un correo")
                         }
+                        if (hayHuella) {
+                            InterruptorHuella(activa = correoHuella == usuario.email.trim().lowercase()) { activar ->
+                                if (activar) { vm.limpiarError(); activarHuella = true } else vm.desactivarHuella()
+                            }
+                        }
                         HorizontalDivider()
                         OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth()) {
                             Icon(Icons.AutoMirrored.Filled.Logout, null, Modifier.size(18.dp))
@@ -220,6 +234,13 @@ fun CuentaScreen(usuario: Usuario, onLogout: () -> Unit, vm: CuentaViewModel = v
             onDismiss = { editarNombre = false },
         )
     }
+    if (activarHuella) {
+        ActivarHuellaDialog(
+            op = op,
+            onActivar = { vm.activarHuella(it) { activarHuella = false } },
+            onDismiss = { activarHuella = false },
+        )
+    }
     if (cambiarPassword) {
         PasswordDialog(
             op = op,
@@ -279,7 +300,7 @@ private fun UsuarioFila(u: Usuario, esYo: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun CampoPassword(
+internal fun CampoPassword(
     valor: String, onChange: (String) -> Unit, label: String, ver: Boolean, onVer: (() -> Unit)? = null,
     err: ErrorCampo? = null, campo: String = "",
 ) {
@@ -299,7 +320,7 @@ private fun CampoPassword(
 }
 
 @Composable
-private fun ErrorTexto(err: ErrorCampo) {
+internal fun ErrorTexto(err: ErrorCampo) {
     err.pie?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
 }
 

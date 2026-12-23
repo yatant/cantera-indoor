@@ -4,6 +4,7 @@ import com.google.firebase.auth.auth
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.blacklabs.cantera.admin.data.AccesoHuella
 import com.blacklabs.cantera.admin.data.CuentasRepository
 import com.blacklabs.cantera.admin.data.PASSWORD_MINIMO
 import com.blacklabs.cantera.admin.data.Rol
@@ -31,7 +32,13 @@ data class Operacion(val guardando: Boolean = false, val error: String? = null, 
 
 // ---------- Mi cuenta ----------
 
-class CuentaViewModel(private val repo: CuentasRepository = CuentasRepository.instance) : ViewModel() {
+class CuentaViewModel(
+    private val repo: CuentasRepository = CuentasRepository.instance,
+    private val huella: AccesoHuella = AccesoHuella.instance,
+) : ViewModel() {
+    /** Correo de la cuenta que entra con huella en este teléfono. */
+    val correoHuella = huella.correo
+
     private val _op = MutableStateFlow(Operacion())
     val op = _op.asStateFlow()
 
@@ -68,7 +75,26 @@ class CuentaViewModel(private val repo: CuentasRepository = CuentasRepository.in
             _op.value = Operacion(error = error)
             return
         }
-        ejecutar("Contraseña actualizada", onDone) { repo.cambiarPassword(actual, nueva) }
+        ejecutar("Contraseña actualizada", onDone) {
+            huella.actualizar(repo.cambiarPassword(actual, nueva), nueva)
+        }
+    }
+
+    fun activarHuella(password: String, onDone: () -> Unit) {
+        if (password.isBlank()) {
+            _op.value = Operacion(error = "Escribe tu contraseña.")
+            return
+        }
+        ejecutar("Ya puedes entrar con tu huella", onDone) {
+            if (!huella.guardar(repo.confirmarPassword(password), password)) error("Este teléfono no pudo activar la huella.")
+        }
+    }
+
+    fun desactivarHuella() {
+        viewModelScope.launch {
+            huella.olvidar()
+            _mensajes.emit("Ya no se entra con huella en este teléfono")
+        }
     }
 
     fun enviarmeRestablecer(email: String) {
