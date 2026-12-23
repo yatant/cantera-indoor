@@ -8,6 +8,6 @@
     "test": "node --test $(ls *.test.mjs | grep -v emulador) && cd .. && firebase emulators:exec --only firestore --project demo-cantera \"node --test scripts/recalcular.emulador.test.mjs\""
   },
   "dependencies": {
-    "firebase-admin": "14.5.0"
+    "firebase-admin": "14.5.1"
   }
 }
