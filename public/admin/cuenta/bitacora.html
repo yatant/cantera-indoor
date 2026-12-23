@@ -7,14 +7,15 @@
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#000000">
   <link rel="icon" href="/icons/icono.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="preload" href="/fonts/saira.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/saira-italica.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/fuentes.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
   <link rel="stylesheet" href="/css/cantera.css">
   <link rel="stylesheet" href="/css/admin.css">
+  <link rel="stylesheet" href="/css/admin-pantallas.css">
   <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
-  <script>try { var t = localStorage.getItem('tema'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+  <script src="/js/tema.js"></script>
 </head>
 <body>
 <div id="app" v-cloak>
@@ -22,22 +23,28 @@
   <section>
     <div class="page-head"><div><h1>Bitácora</h1><p>Quién canceló ventas, gastos, cobros o rentas, ajustó inventario, cambió usuarios o cuotas, o autorizó jugadores fuera de regla.</p></div></div>
     <div class="toolbar">
-      <div class="search field"><i class="fa-solid fa-magnifying-glass"></i><input class="input" v-model="s.busqueda" placeholder="Buscar en el detalle o por persona"></div>
+      <div class="search field"><i class="fa-solid fa-magnifying-glass"></i><input class="input" type="search" v-model="s.busqueda" placeholder="Buscar en el detalle o por persona"></div>
+      <label class="field" v-if="personas.length > 1">Persona<select class="input" v-model="s.persona"><option value="">Todas</option><option v-for="p in personas" :key="p" :value="p">{{ p }}</option></select></label>
     </div>
     <div class="chips" style="margin-bottom:16px">
       <button :class="{ on: !s.filtro }" @click="s.filtro = ''">Todo</button>
       <button v-for="a in presentes" :key="a" :class="{ on: s.filtro === a }" @click="s.filtro = a">{{ etiqueta(a) }}</button>
     </div>
-    <div v-if="s.cargando" class="spinner"></div>
+    <div v-if="s.cargando" class="esqueleto" role="status" aria-label="Cargando…"></div>
     <div v-else-if="!filtradas.length" class="card empty"><i class="fa-solid fa-list-check"></i><h3>Sin entradas</h3></div>
-    <div v-else class="card">
-      <div v-for="e in filtradas" :key="e.id" class="entrada">
-        <div class="entrada-top"><b>{{ etiqueta(e.accion) }}</b><span class="faint">{{ fechaLarga(e.fecha) }}</span></div>
-        <div>{{ e.detalle }}</div>
-        <div class="faint" style="font-size:12px">Por {{ e.nombre }}</div>
-      </div>
-    </div>
-    <div v-if="s.lista.length >= s.n" style="text-align:center;margin-top:16px"><button class="btn" @click="s.n += 100">Cargar más</button></div>
+    <template v-else>
+      <template v-for="g in grupos" :key="g.dia">
+        <h2 class="sec" style="margin:16px 0 8px">{{ g.titulo }}</h2>
+        <div class="card">
+          <div v-for="e in g.entradas" :key="e.id" class="entrada" :class="'tono-' + tonoAccion(e.accion)">
+            <div class="entrada-top"><b>{{ etiqueta(e.accion) }}</b><span class="faint" :title="fechaLarga(e.fecha)">{{ horaDe(e.fecha) }}</span></div>
+            <div><resaltado :texto="e.detalle" :busqueda="s.busqueda"></resaltado></div>
+            <div class="faint" style="font-size:12px">Por <button type="button" class="enlace" @click="s.persona = s.persona === e.nombre ? '' : e.nombre" :title="'Ver solo lo de ' + e.nombre">{{ e.nombre }}</button></div>
+          </div>
+        </div>
+      </template>
+    </template>
+    <div v-if="!s.cargando && s.hayMas" style="text-align:center;margin-top:16px"><button class="btn" @click="cargarMas" :disabled="s.cargandoMas" :aria-busy="s.cargandoMas">{{ s.cargandoMas ? 'Cargando…' : 'Cargar más' }}</button></div>
   </section>
 </pos-marco>
 </div>

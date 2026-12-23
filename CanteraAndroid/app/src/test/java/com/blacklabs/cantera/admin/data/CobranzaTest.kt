@@ -52,4 +52,18 @@ class CobranzaTest {
         assertEquals(ConfigEscuela(0, 10), configEscuelaFrom(null))
         assertEquals(28, configEscuelaFrom(mapOf("diaLimite" to 31L)).diaLimite)
     }
+
+    @Test
+    fun `categorias por anio de nacimiento - inscritos y cuantos faltan, sin bajas`() {
+        var n = 0
+        fun sit(anio: Int, e: EstadoPago) = SituacionAlumno(Alumno("a${n++}", "X", anio, mesAlta = ""), e, null, emptyList())
+        assertEquals(
+            listOf(CategoriaEscuela(2014, 1, 1), CategoriaEscuela(2016, 3, 1)),
+            Cobranza.categorias(listOf(
+                sit(2016, EstadoPago.Pagado), sit(2016, EstadoPago.Vencido), sit(2014, EstadoPago.Pendiente),
+                sit(2016, EstadoPago.Pagado), sit(2015, EstadoPago.NoAplica),
+            )),
+        )
+        assertEquals(emptyList<CategoriaEscuela>(), Cobranza.categorias(emptyList()))
+    }
 }

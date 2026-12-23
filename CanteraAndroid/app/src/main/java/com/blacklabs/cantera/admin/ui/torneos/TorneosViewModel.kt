@@ -1,5 +1,7 @@
 package com.blacklabs.cantera.admin.ui.torneos
 
+import com.blacklabs.cantera.admin.domain.ResumenesTorneo
+import com.blacklabs.cantera.admin.domain.Interaccion
 import com.blacklabs.cantera.admin.data.Cancha
 import com.blacklabs.cantera.admin.data.Canchas
 import androidx.lifecycle.ViewModel
@@ -80,6 +82,8 @@ data class TorneosUiState(
     val inactivos: List<Torneo> = emptyList(),
     val mostrarInactivos: Boolean = false,
     val cargandoInactivos: Boolean = false,
+    /** Rehaciendo resumen/salon e historial_jugadores («Recalcular resúmenes»). */
+    val recalculando: Boolean = false,
     val draft: TorneoDraft? = null,
     val original: TorneoDraft? = null,
     val guardando: Boolean = false,
@@ -181,7 +185,8 @@ class TorneosViewModel(
         val limpio = nombre.trim().uppercase()
         val draft = _state.value.draft ?: return false
         if (limpio.isEmpty()) return false
-        if (draft.equipos.any { it.nombre == limpio }) {
+        // Sin importar acentos ni espacios ("ATLÉTICO" = "ATLETICO"), igual que el panel (Interaccion.repetidos)
+        if (Interaccion.repetidos(listOf(limpio), draft.equipos.map { it.nombre }).isNotEmpty()) {
             _mensajes.tryEmit("Ya existe un equipo llamado $limpio")
             return false
         }
@@ -192,9 +197,13 @@ class TorneosViewModel(
     /** Agrega varios equipos de una lista pegada (uno por línea o separados por coma). Devuelve cuántos entraron. */
     fun agregarEquipos(texto: String): Int {
         val draft = _state.value.draft ?: return 0
-        val existentes = draft.equipos.map { it.nombre }.toSet()
-        val nuevos = separarNombres(texto).filter { it !in existentes }
+        val existentes = draft.equipos.map { it.nombre }
+        val todos = separarNombres(texto)
+        val nuevos = mutableListOf<String>()
+        for (n in todos) if (Interaccion.repetidos(listOf(n), existentes + nuevos).isEmpty()) nuevos.add(n)
         if (nuevos.isNotEmpty()) editar { it.copy(equipos = it.equipos + nuevos.map(::Equipo)) }
+        val omitidos = todos.size - nuevos.size
+        if (omitidos > 0) _mensajes.tryEmit("$omitidos ya estaban")
         return nuevos.size
     }
 
@@ -202,7 +211,7 @@ class TorneosViewModel(
         val limpio = nombre.trim().uppercase()
         val draft = _state.value.draft ?: return false
         if (limpio.isEmpty()) return false
-        if (draft.equipos.withIndex().any { (i, eq) -> i != index && eq.nombre == limpio }) {
+        if (Interaccion.repetidos(listOf(limpio), draft.equipos.filterIndexed { i, _ -> i != index }.map { it.nombre }).isNotEmpty()) {
             _mensajes.tryEmit("Ya existe un equipo llamado $limpio")
             return false
         }
@@ -330,8 +339,8 @@ class TorneosViewModel(
         }
     }
 
-    private fun separarNombres(texto: String) =
-        texto.split('\n', ',', ';').map { it.trim().uppercase() }.filter { it.isNotEmpty() }.distinct()
+    /** Lista pegada: uno por renglón o separados por coma; quita números y viñetas (Interaccion.nombresPegados). */
+    private fun separarNombres(texto: String) = Interaccion.nombresPegados(texto).map { it.uppercase() }.distinct()
 
     fun eliminarJugador(equipoIndex: Int, jugadorIndex: Int) = editar { d ->
         d.copy(equipos = d.equipos.mapIndexed { i, eq ->
@@ -431,7 +440,7 @@ class TorneosViewModel(
                     exito
                 } else {
                     val cierre = EstadisticasTorneo.alCerrar(torneo, campeon)
-                    repo.cerrarLiguilla(torneo.id, config, cierre.stats)
+                    avisoSalon(repo.cerrarLiguilla(torneo.id, config, cierre.stats))
                     if (cierre.goleadores.isEmpty()) exito
                     else "$exito · Goleador: ${cierre.goleadores.joinToString(", ")} (${cierre.golesGoleador})"
                 }
@@ -446,6 +455,28 @@ class TorneosViewModel(
     }
 
     private var avanzando = false
+
+    /** Avisa si resumen/salon (Salón de la fama de la web) se acerca a 1 MiB o ya no cupo el torneo (como el panel). */
+    private fun avisoSalon(r: CanteraRepository.TamanoSalon) {
+        val kb = r.bytes / 1024
+        if (!r.cabe) _mensajes.tryEmit("El Salón de la fama ya está lleno ($kb KB): este torneo no se agregó. Usa «Recalcular resúmenes» para dejar los más recientes.")
+        else if (r.bytes > ResumenesTorneo.AVISO_SALON_BYTES) _mensajes.tryEmit("El Salón de la fama ocupa $kb KB de 1,024: se acerca al límite.")
+    }
+
+    /** Rehace los resúmenes de la web desde los torneos con campeón (1 lectura por torneo). Espejo de recalcularResumenes del panel. */
+    fun recalcularResumenes() {
+        if (_state.value.recalculando) return
+        _state.update { it.copy(recalculando = true) }
+        viewModelScope.launch {
+            runCatching { repo.recalcularResumenes() }
+                .onSuccess { r ->
+                    _mensajes.emit("Resúmenes listos: ${r.torneos} torneos y ${r.jugadores} jugadores (${r.bytes / 1024} KB)" +
+                        if (r.omitidos > 0) " · ${r.omitidos} torneos viejos no cupieron" else "")
+                }
+                .onFailure { _mensajes.emit("No se pudieron recalcular: ${it.message}") }
+            _state.update { it.copy(recalculando = false) }
+        }
+    }
 
     /** Archiva un torneo con campeón (ver CanteraRepository.archivarTorneo) y cierra el editor. */
     fun archivar(torneo: Torneo) {

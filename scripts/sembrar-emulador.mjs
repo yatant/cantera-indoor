@@ -1,6 +1,8 @@
 // Datos de prueba para los emuladores locales (no toca la base real).
 // Uso, con los emuladores corriendo:  node scripts/sembrar-emulador.mjs   (FIRESTORE_PUERTO=8180 si usas otro puerto)
-// Crea tres cuentas (admin, cajero y árbitro) con contraseña "prueba123" y unos productos.
+// Crea tres cuentas (admin, cajero y árbitro) con contraseña "prueba123", dos puntos de venta y unos productos.
+import { repartir, idParte } from '../public/js/public-index/partes-jugadores.js';
+
 const PROYECTO = 'cantera-indoor';
 const AUTH = 'http://127.0.0.1:9099';
 const FS = `http://127.0.0.1:${process.env.FIRESTORE_PUERTO || 8080}/v1/projects/${PROYECTO}/databases/(default)/documents`;
@@ -46,8 +48,13 @@ const productos = [
     ['gatorade', 'Gatorade', 'Bebidas', 3000, 1800, 3],
     ['papas', 'Papas', 'Botanas', 2000, 1100, 25],
 ];
-for (const [id, nombre, categoria, precioCent, costoCent, stock] of productos) {
-    await poner(`pos_productos/${id}`, { nombre, codigo: '', categoria, precioCent, costoCent, stock, stockMinimo: 5, activo: true, vendidos: 0 });
+// Dos puntos de venta. Los dos primeros productos quedan como «de antes» (solo `stock`, que es del principal)
+// para probar que el admin los migra solo; los otros ya traen existencias por punto.
+await poner('pos_puntos/principal', { nombre: 'Principal', activo: true });
+await poner('pos_puntos/cancha', { nombre: 'Barra cancha', activo: true });
+for (const [k, [id, nombre, categoria, precioCent, costoCent, stock]] of productos.entries()) {
+    const inventario = k < 2 ? { stock } : { existencias: { principal: stock, cancha: Math.ceil(stock / 2) } };
+    await poner(`pos_productos/${id}`, { nombre, codigo: '', categoria, precioCent, costoCent, ...inventario, stockMinimo: 5, activo: true, vendidos: 0 });
 }
 // Torneo con cuotas, equipos y un partido jugado (para Torneos, Jornada, Partidos y Cobros)
 const eq = (nombre, jugadores) => ({ nombre, jugadores: jugadores.map((n, i) => ({ nombre: n, jugadorId: `${nombre.slice(0, 3).toLowerCase()}${i}` })) });
@@ -70,5 +77,9 @@ for (const e of equipos) for (const j of e.jugadores) {
     jugadores[j.jugadorId] = { nombre: j.nombre, anioNacimiento: 2000, partidos: 0, goles: 0, faltas: 0, torneos: 0, campeonatos: 0, campeonGoleador: 0, mvp: 0 };
     await poner(`jugadores/${j.jugadorId}`, { ...jugadores[j.jugadorId], nombreBusqueda: j.nombre });
 }
-await poner('resumen/jugadores', { jugadores, actualizado: new Date().toISOString() });
+// Resumen de la web repartido en partes según la primera letra del id (public-index/partes-jugadores.js)
+const partes = repartir(jugadores);
+for (let n = 0; n < partes.length; n++) {
+    await poner(`resumen/${idParte(n)}`, { jugadores: partes[n], ...(n === 0 ? { actualizado: new Date().toISOString() } : {}) });
+}
 console.log('Listo');

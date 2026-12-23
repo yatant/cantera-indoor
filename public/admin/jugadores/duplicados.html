@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Posibles duplicados · Cantera Panel</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="/icons/icono.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/saira.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/saira-italica.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/fuentes.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
+  <link rel="stylesheet" href="/css/cantera.css">
+  <link rel="stylesheet" href="/css/admin.css">
+  <link rel="stylesheet" href="/css/admin-pantallas.css">
+  <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
+  <script src="/js/tema.js"></script>
+</head>
+<body>
+<div id="app" v-cloak>
+<pos-marco>
+  <section>
+    <div class="page-head">
+      <div><h1>Posibles duplicados</h1><p>Jugadores que pueden ser la misma persona. Toca uno para corregir su nombre o año, o usa «Unificar» si son la misma persona.</p></div>
+    </div>
+    <div v-if="s.cargando" class="esqueleto" role="status" aria-label="Cargando…"></div>
+    <template v-else>
+      <div class="toolbar">
+        <div class="seg">
+          <button :class="{ on: !s.fuerza }" @click="s.fuerza = 0; s.limite = 100">Todos ({{ parejas.length }})</button>
+          <button v-for="f in [3, 2, 1]" :key="f" :class="{ on: s.fuerza === f }" @click="s.fuerza = f; s.limite = 100">{{ FUERZAS[f] }} ({{ cuantas[f] }})</button>
+        </div>
+      </div>
+      <div v-if="!filtradas.length" class="card empty"><i class="fa-solid fa-circle-check" style="color:var(--win)"></i><h3>No encontramos jugadores repetidos</h3></div>
+      <div v-else class="duplicados">
+        <div v-for="p in visibles" :key="p.a.id + p.b.id" class="card duplicado">
+          <div class="duplicado-cabeza"><span class="fuerza" :class="clase(p.fuerza)">{{ FUERZAS[p.fuerza] }}</span><span class="muted">{{ p.motivo }}</span><button class="btn sm duplicado-unir" @click="abrirUnir(p)"><i class="fa-solid fa-code-merge"></i> Unificar</button></div>
+          <div class="duplicado-par">
+            <button v-for="j in [p.a, p.b]" :key="j.id" class="duplicado-jugador" @click="abrir(j)">
+              <span class="con-avatar"><avatar-ini :nombre="j.nombre" tam="chico"></avatar-ini><b class="truncate">{{ j.nombre }}</b></span>
+              <span class="faint">{{ j.anioNacimiento || 'Sin año' }} · {{ j.partidos }} PJ · {{ j.goles }} goles</span>
+            </button>
+          </div>
+        </div>
+      </div>
+      <div v-if="filtradas.length > s.limite" style="text-align:center;margin-top:16px"><button class="btn" @click="s.limite += 100">Ver más ({{ filtradas.length - s.limite }})</button></div>
+    </template>
+  </section>
+  <div v-if="s.dialogo" class="modal-bg" @click.self="s.dialogo = null">
+    <form class="card modal" @submit.prevent="guardar">
+      <h3>{{ s.dialogo.j ? 'Editar jugador' : 'Nuevo jugador' }}</h3>
+      <div style="display:grid;gap:14px">
+        <label class="field">Nombre completo<input v-model="s.dialogo.nombre" maxlength="60" style="text-transform:uppercase" :aria-invalid="s.dialogo.campo === 'nombre'" aria-describedby="error-nombre" @input="limpiarCampo(s.dialogo, 'nombre')"><span v-if="s.dialogo.campo === 'nombre'" id="error-nombre" class="error-campo" role="alert">{{ s.dialogo.error }}</span></label>
+        <p v-if="s.dialogo.j" class="faint" style="margin:-6px 0 0;font-size:12px">Si cambias el nombre, también cambia en las plantillas y partidos de los torneos activos.</p>
+        <label class="field">Año de nacimiento<input v-model="s.dialogo.anio" inputmode="numeric" maxlength="4" placeholder="Por ejemplo 2012" :aria-invalid="s.dialogo.campo === 'anio'" aria-describedby="error-anio" @input="limpiarCampo(s.dialogo, 'anio')"><span v-if="s.dialogo.campo === 'anio'" id="error-anio" class="error-campo" role="alert">{{ s.dialogo.error }}</span></label>
+        <p v-if="s.dialogo.campo !== 'anio'" class="faint" style="margin:-6px 0 0;font-size:12px">Solo el año: no guardamos la fecha completa.</p>
+        <div v-if="s.dialogo.j" class="stats-jugador">
+          <span><b>{{ s.dialogo.j.partidos }}</b> PJ</span><span><b>{{ s.dialogo.j.goles }}</b> goles</span><span><b>{{ s.dialogo.j.faltas }}</b> faltas</span>
+          <span><b>{{ s.dialogo.j.mvp }}</b> MVP</span><span><b>{{ s.dialogo.j.torneos }}</b> torneos</span><span><b>{{ s.dialogo.j.campeonatos }}</b> títulos</span><span><b>{{ s.dialogo.j.campeonGoleador }}</b> goleo</span>
+        </div>
+      </div>
+      <div v-if="s.dialogo.error && !s.dialogo.campo" class="error">{{ s.dialogo.error }}</div>
+      <div class="acciones"><button type="button" class="btn" @click="s.dialogo = null">Cancelar</button><button class="btn primary" :disabled="s.dialogo.enviando" :aria-busy="s.dialogo.enviando">{{ s.dialogo.enviando ? 'Guardando…' : 'Guardar' }}</button></div>
+    </form>
+  </div>
+  <div v-if="s.unir" class="modal-bg" @click.self="!s.unir.enviando && (s.unir = null)">
+    <form class="card modal" @submit.prevent="unificar">
+      <h3>Unificar jugadores</h3>
+      <p class="muted" style="margin:0 0 12px;font-size:13px">Elige la ficha que se queda: conserva su nombre y año, suma las estadísticas de la otra y la reemplaza en plantillas, partidos e historial. La otra ficha se borra.</p>
+      <div class="unir-opciones" role="radiogroup" aria-label="Ficha que se queda">
+        <label v-for="j in [s.unir.p.a, s.unir.p.b]" :key="j.id" class="unir-opcion" :class="{ on: s.unir.queda === j.id }">
+          <input type="radio" name="queda" :value="j.id" v-model="s.unir.queda">
+          <span class="con-avatar"><avatar-ini :nombre="j.nombre" tam="chico"></avatar-ini><b class="truncate">{{ j.nombre }}</b></span>
+          <span class="faint">{{ j.anioNacimiento || 'Sin año' }} · {{ j.partidos }} PJ · {{ j.goles }} goles</span>
+        </label>
+      </div>
+      <p class="faint" style="margin:12px 0 6px;font-size:12px">Así queda:</p>
+      <div class="stats-jugador">
+        <span><b>{{ resultado.partidos }}</b> PJ</span><span><b>{{ resultado.goles }}</b> goles</span><span><b>{{ resultado.faltas }}</b> faltas</span>
+        <span><b>{{ resultado.mvp }}</b> MVP</span><span><b>{{ resultado.torneos }}</b> torneos</span><span><b>{{ resultado.campeonatos }}</b> títulos</span><span><b>{{ resultado.campeonGoleador }}</b> goleo</span>
+      </div>
+      <p class="aviso-peligro"><i class="fa-solid fa-triangle-exclamation"></i> No se puede deshacer.</p>
+      <div v-if="s.unir.error" class="error">{{ s.unir.error }}</div>
+      <div class="acciones"><button type="button" class="btn" :disabled="s.unir.enviando" @click="s.unir = null">Cancelar</button><button class="btn danger" :disabled="s.unir.enviando" :aria-busy="s.unir.enviando">{{ s.unir.enviando ? 'Unificando…' : 'Unificar' }}</button></div>
+    </form>
+  </div>
+</pos-marco>
+</div>
+<script type="module" src="/js/admin/jugadores/duplicados.js"></script>
+</body>
+</html>

@@ -1,5 +1,13 @@
 {
+  "private": true,
+  "scripts": {
+    "construir": "node herramientas/construir-web.mjs",
+    "desplegar:web": "node herramientas/construir-web.mjs && firebase deploy --only hosting --config .firebase-produccion.json"
+  },
   "dependencies": {
     "puppeteer": "^25.16.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
   }
 }

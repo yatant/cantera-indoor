@@ -3,7 +3,9 @@ import { crearPagina } from '../comun/marco.js';
 import { horaDe, diaDe } from '../comun/formato.js';
 import { escucharTurnosAbiertos, escucharGastosMes, registrarGasto, cancelarGasto, escucharPersonal, guardarPersonal } from './datos.js';
 import { dinero, isoDia, parseCentavos, centavosATexto, CATEGORIAS_GASTO, PAGOS_GASTO, PERIODICIDADES, resumenGastos } from './resumen.js';
-import { rfcValido, folioFiscalValido } from './compras-calc.js';
+import { errorGasto, pasoDeCampoGasto, PASOS_GASTO } from './compras-calc.js';
+import { campoDeError } from '../comun/campos.js';
+import { siguientePaso } from '../comun/formulario.js';
 
 const { reactive, computed, watch } = Vue;
 
@@ -38,7 +40,7 @@ crearPagina({
         function abrirGasto() {
             s.gastos.nuevo = {
                 categoria: 'insumos', monto: '', descripcion: '', dia: hoy, pago: 'transferencia',
-                turnoId: s.gastos.abiertos.length === 1 ? s.gastos.abiertos[0].id : '', personaId: '', periodo: '', rfc: '', folioFiscal: '', error: '', enviando: false,
+                turnoId: s.gastos.abiertos.length === 1 ? s.gastos.abiertos[0].id : '', personaId: '', periodo: '', rfc: '', folioFiscal: '', error: '', campo: '', enviando: false, paso: 1,
             };
         }
         function elegirPersona(id) {
@@ -46,6 +48,34 @@ crearPagina({
             g.personaId = id;
             if (p?.sueldoCent) g.monto = centavosATexto(p.sueldoCent);
         }
+        /** Primer error del gasto y su campo (monto, dia, persona, descripcion, turno, rfc, folioFiscal). */
+        function revisarGasto(g) {
+            const sueldo = g.categoria === 'sueldos';
+            return errorGasto({
+                montoCent: parseCentavos(g.monto), fechaFutura: !g.dia || g.dia > hoy, sueldo,
+                hayPersona: sueldo && s.gastos.personal.some(p => p.id === g.personaId), descripcion: g.descripcion,
+                pagoCaja: g.pago === 'caja', hayTurno: s.gastos.abiertos.some(t => t.id === g.turnoId), rfc: g.rfc, folioFiscal: g.folioFiscal,
+            });
+        }
+        function siguienteGasto() {
+            const g = s.gastos.nuevo, { error, campo } = revisarGasto(g);
+            const ir = siguientePaso(g.paso, PASOS_GASTO.length, error, error ? pasoDeCampoGasto(campo) : 0);
+            if (ir > g.paso) { g.error = ''; g.campo = ''; } else { g.error = error; g.campo = campo; }
+            g.paso = ir;
+        }
+        /** Vista previa del gasto. */
+        const previaGasto = computed(() => {
+            const g = s.gastos.nuevo;
+            if (!g) return null;
+            const persona = s.gastos.personal.find(p => p.id === g.personaId);
+            const turno = s.gastos.abiertos.find(t => t.id === g.turnoId);
+            const titulo = g.categoria === 'sueldos' ? (persona ? 'Sueldo de ' + persona.nombre : '') : g.descripcion.trim();
+            return {
+                titulo, montoCent: parseCentavos(g.monto),
+                detalle: [CATEGORIAS_GASTO[g.categoria], PAGOS_GASTO[g.pago], g.dia === hoy ? 'hoy' : diaDe(g.dia + 'T12:00')].filter(Boolean).join(' · '),
+                turno: g.pago === 'caja' && turno ? [turno.cajeroNombre, turno.puntoNombre].filter(Boolean).join(' · ') : '',
+            };
+        });
         async function guardarGasto() {
             const g = s.gastos.nuevo;
             const montoCent = parseCentavos(g.monto);
@@ -53,15 +83,8 @@ crearPagina({
             const persona = sueldo ? s.gastos.personal.find(p => p.id === g.personaId) : null;
             const turno = g.pago === 'caja' ? s.gastos.abiertos.find(t => t.id === g.turnoId) : null;
             const rfc = g.rfc.trim().toUpperCase(), folioFiscal = g.folioFiscal.trim().toUpperCase();
-            g.error = !montoCent ? 'Escribe el monto.'
-                : !g.dia || g.dia > hoy ? 'Elige una fecha que no sea futura.'
-                : sueldo && !persona ? 'Elige a quién se le paga el sueldo.'
-                : !sueldo && !g.descripcion.trim() ? 'Escribe en qué se gastó.'
-                : g.pago === 'caja' && !turno ? 'Elige de qué caja (turno abierto) salió el dinero.'
-                : !rfcValido(rfc) ? 'El RFC no tiene el formato correcto (12 o 13 caracteres).'
-                : !folioFiscalValido(folioFiscal) ? 'El folio fiscal debe tener 36 caracteres con guiones (está en la factura).'
-                : '';
-            if (g.error) return;
+            ({ error: g.error, campo: g.campo } = revisarGasto(g));
+            if (g.error) { g.paso = pasoDeCampoGasto(g.campo); return; }
             g.enviando = true;
             try {
                 await registrarGasto({
@@ -71,7 +94,7 @@ crearPagina({
                 avisar(`Gasto de ${dinero(montoCent)} registrado`);
                 s.gastos.nuevo = null;
                 if (g.dia.slice(0, 7) !== s.gastos.mes) s.gastos.mes = g.dia.slice(0, 7);
-            } catch (e) { g.error = msj(e); g.enviando = false; }
+            } catch (e) { g.error = msj(e); g.campo = ''; g.enviando = false; }
         }
         async function confirmarCancelarGasto() {
             const c = s.gastos.cancelar;
@@ -91,6 +114,7 @@ crearPagina({
             const p = s.gastos.persona;
             const sueldoCent = p.sueldo.trim() ? parseCentavos(p.sueldo) : 0;
             p.error = !p.nombre.trim() ? 'Escribe el nombre.' : sueldoCent == null ? 'El sueldo no es válido.' : '';
+            p.campo = campoDeError(p.error, ['nombre', 'sueldo']);
             if (p.error) return;
             p.enviando = true;
             try {
@@ -102,7 +126,7 @@ crearPagina({
         const fechaGasto = (g) => diaDe(g.dia ? g.dia + 'T12:00' : '');
 
         return {
-            s, hoy, resumenMes, personalActivo, abrirGasto, elegirPersona, guardarGasto, confirmarCancelarGasto, editarPersona, guardarPersona, fechaGasto,
+            s, hoy, resumenMes, personalActivo, abrirGasto, elegirPersona, guardarGasto, siguienteGasto, previaGasto, PASOS_GASTO, parseCentavos, confirmarCancelarGasto, editarPersona, guardarPersona, fechaGasto,
             dinero, horaDe, diaDe, CATEGORIAS_GASTO, PAGOS_GASTO, PERIODICIDADES, mesActual: hoy.slice(0, 7),
         };
     },

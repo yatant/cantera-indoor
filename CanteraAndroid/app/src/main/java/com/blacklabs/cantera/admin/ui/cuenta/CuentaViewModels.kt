@@ -26,7 +26,8 @@ fun errorPassword(nueva: String, confirmacion: String): String? = when {
 }
 
 /** Operación en curso con su posible error, para mostrarlo dentro del diálogo. */
-data class Operacion(val guardando: Boolean = false, val error: String? = null)
+/** [campo]: a qué campo va [error] (se pinta junto a él); null = error general al pie. */
+data class Operacion(val guardando: Boolean = false, val error: String? = null, val campo: String? = null)
 
 // ---------- Mi cuenta ----------
 

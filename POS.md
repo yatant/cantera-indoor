@@ -13,16 +13,19 @@ Todos los importes van en **centavos** (enteros): $25.50 se guarda como `2550`. 
 
 | Colección | Un documento por | Contenido |
 |---|---|---|
-| `pos_productos/{id}` | producto | `nombre`, `codigo` (barras), `categoria`, `precioCent`, `costoCent`, `stock`, `stockMinimo`, `activo`, `vendidos` (piezas vendidas en la caja, para ordenar los más vendidos), `imagenUrl` (foto; vacía si no tiene) |
-| `pos_ventas/{id}` | venta (ticket) | `fecha` (servidor), `fechaLocal`, `dia`, `mes`, `hora`, `diaSemana`, `items[]`, `totalCent`, `costoCent`, `unidades`, `metodo`, `cajeroId`, `cajeroNombre`, `estado` (`ok`/`cancelada`), `pagoConCent`, `cambioCent`, `turnoId` |
+| `pos_productos/{id}` | producto | `nombre`, `codigo` (barras), `categoria`, `precioCent`, `costoCent`, `existencias` (piezas por punto de venta: `{ principal: 20, cancha: 8 }`), `stockMinimo` (por punto), `activo`, `vendidos` (piezas vendidas en la caja, para ordenar los más vendidos), `puntoUltimaVenta` (punto de la última venta, para las reglas), `imagenUrl` (foto; vacía si no tiene). Los productos de antes de los puntos solo tienen `stock` (es del principal) |
+| `pos_puntos/{id}` | punto de venta | `nombre`, `activo`. El `principal` existe aunque no tenga documento |
+| `pos_config/categorias` | catálogo de categorías | `lista` (textos). Si no existe se usan las base: Bebidas, Botanas, Dulces, Comida, Artículos deportivos |
+| `pos_ventas/{id}` | venta (ticket) | `fecha` (servidor), `fechaLocal`, `dia`, `mes`, `hora`, `diaSemana`, `items[]`, `totalCent`, `costoCent`, `unidades`, `metodo` (`efectivo`/`tarjeta`/`transferencia`, o `cortesia`), `cajeroId`, `cajeroNombre`, `estado` (`ok`/`cancelada`), `pagoConCent`, `cambioCent`, `turnoId`, `puntoId`, `puntoNombre`; las cortesías llevan `totalCent: 0`, `autorizoId`, `autorizoNombre` y `motivo` |
+| `pos_pines/{uid}` | admin con PIN de cortesías | `nombre`, `sal` (16 bytes en hex), `hash` (PBKDF2-SHA256 en hex), `iteraciones`, `actualizado`. Nunca el PIN |
 | `pos_resumen_diario/{2026-11-06}` | día | totales del día (ver abajo) |
 | `pos_resumen_mensual/{2026-11}` | mes | totales del mes, más `dias`, `diasSemana` y `diaHora` |
-| `pos_turnos/{id}` | turno de un cajero | `cajeroId`, `cajeroNombre`, `fondoCent`, `estado` (`abierto`/`cerrado`), `apertura` (servidor), `aperturaLocal`; al cerrar: `cierre`, `cierreLocal`, `cerradoPor`, `contadoCent`, `esperadoEfectivoCent`, `diferenciaCent`, `ventas` (resumen por método), `conteo` (piezas por denominación), `nota` |
+| `pos_turnos/{id}` | turno de un cajero | `puntoId`, `puntoNombre` (punto de venta donde vende), `cajeroId`, `cajeroNombre`, `fondoCent`, `estado` (`abierto`/`cerrado`), `apertura` (servidor), `aperturaLocal`; al cerrar: `cierre`, `cierreLocal`, `cerradoPor`, `contadoCent`, `esperadoEfectivoCent`, `diferenciaCent`, `ventas` (resumen por método), `conteo` (piezas por denominación), `nota` |
 | `pos_gastos/{id}` | gasto o sueldo | `fecha` (servidor), `fechaLocal`, `dia`, `mes`, `montoCent`, `categoria`, `descripcion`, `pago` (`caja`/`efectivo`/`transferencia`/`tarjeta`), `registradoPor`, `registradoNombre`, `estado` (`ok`/`cancelado`); si `pago` es `caja`: `turnoId` y `cajeroId` (el dueño del turno); sueldos: `personalId`, `personalNombre`, `periodo`; si hay factura (opcional): `rfc`, `folioFiscal` (UUID del CFDI, mayúsculas) |
 | `pos_personal/{id}` | persona con sueldo | `nombre`, `puesto`, `sueldoCent` (referencia), `periodicidad`, `activo` |
-| `pos_movimientos/{id}` | entrada, merma o ajuste | `productoId`, `tipo` (`entrada`, `merma`, `ajuste`, `inicial`, `compra_cancelada`), `cantidad` (+/−), `stockAntes`, `stockDespues`, `nota`, usuario y fecha; las de una compra llevan `compraId` |
+| `pos_movimientos/{id}` | entrada, merma, ajuste o traspaso | `productoId`, `puntoId`, `puntoNombre`, `tipo` (`entrada`, `merma`, `ajuste`, `inicial`, `compra_cancelada`, `traspaso_salida`, `traspaso_entrada`), `cantidad` (+/−), `stockAntes`, `stockDespues` (del punto), `nota`, usuario y fecha; las de una compra llevan `compraId` |
 | `pos_proveedores/{id}` | proveedor | `nombre`, `rfc`, `contacto`, `telefono`, `diasCredito` (0 = contado), `nota`, `activo` |
-| `pos_compras/{id}` | compra a un proveedor | `proveedorId`, `proveedorNombre`, `proveedorRfc`, `folio` (nota o folio fiscal), `nota`, `items[]` (`productoId`, `nombre`, `cantidad`, `costoCent` por pieza), `totalCent`, `fecha` (servidor), `fechaLocal`, `dia`, `mes`, `credito`, `vence` (día límite de pago), `pagadoCent`, `estado` (`pendiente`/`pagada`/`cancelada`), `registradoPor`, `registradoNombre` |
+| `pos_compras/{id}` | compra a un proveedor | `puntoId`, `puntoNombre` (punto al que entró la mercancía), `proveedorId`, `proveedorNombre`, `proveedorRfc`, `folio` (nota o folio fiscal), `nota`, `items[]` (`productoId`, `nombre`, `cantidad`, `costoCent` por pieza), `totalCent`, `fecha` (servidor), `fechaLocal`, `dia`, `mes`, `credito`, `vence` (día límite de pago), `pagadoCent`, `estado` (`pendiente`/`pagada`/`cancelada`), `registradoPor`, `registradoNombre` |
 | `pos_pagos_proveedor/{id}` | pago a un proveedor (contado o abono) | `compraId`, `proveedorId`, `proveedorNombre`, `folio`, `montoCent`, `pago` (`caja`/`efectivo`/`transferencia`/`tarjeta`), `fecha`, `fechaLocal`, `dia`, `mes`, `registradoPor`, `registradoNombre`, `estado` (`ok`/`cancelado`); si `pago` es `caja`: `turnoId` y `cajeroId` |
 
 Los productos no se borran: se desactivan, para que las ventas viejas sigan apuntando a ellos.
@@ -45,7 +48,10 @@ Contadores de cada resumen (todos con `cent` y `tickets`, o `unidades` y `cent`)
 | `productos.{id}` | `nombre`, `categoria`, `unidades`, `cent`, `costoCent`: más vendidos por piezas, dinero y ganancia |
 | `categorias.{nombre}` | reparto por categoría |
 | `cajeros.{uid}` | ventas por cajero |
-| `cancelaciones` | tickets y dinero cancelados |
+| `puntos.{puntoId}` | ventas por punto de venta (`nombre`, `cent`, `tickets`; las ventas de antes de los puntos no lo llevan) |
+| `cancelaciones` | tickets y dinero cancelados (las cortesías no cuentan aquí) |
+| `cortesias` | `tickets`, `unidades`, `costoCent`, `valorCent` (a precio de lista) de lo que salió sin cobrar |
+| `cortesiasPor.{uid}` | por admin que autorizó: `nombre`, `tickets`, `unidades`, `cent` (costo) |
 | solo mensual: `dias.{01-31}`, `diasSemana.{0-6}`, `diaHora.{dow_h}` | gráfica del mes, mapa de calor día × hora |
 
 Sumar 30 contadores en el mismo documento cuesta **1 escritura**. Cada venta cuesta 3 escrituras más 1 por producto distinto del ticket.
@@ -75,6 +81,26 @@ npm run recalcular -- --mes 2026-11 --corregir
 - Costo: 1 lectura por venta del periodo + 1 por resumen.
 - Pruebas: `cd scripts && npm test` (funciones puras y una prueba completa contra el emulador).
 
+## Puntos de venta
+
+App: **Tienda → Puntos** (`ui/tienda/PuntosScreen.kt`) y **Tienda → Inventario** (`InventarioScreen.kt`). Web: `/admin/tienda/puntos` e `/admin/tienda/inventario`. Solo admin (el cajero solo elige el punto al abrir su turno).
+
+- **Dinámicos:** el admin da de alta los que quiera (`pos_puntos`), los renombra o los desactiva. No se borran. Siempre queda al menos uno activo. El **Principal** existe aunque no tenga documento.
+- **Mismo catálogo, distinto stock:** los productos, precios y costos se comparten; cada producto guarda sus piezas por punto en `existencias.{puntoId}`. El stock mínimo aplica en cada punto. El catálogo muestra el total.
+- **Caja por punto:** al abrir el turno el cajero elige el punto (si hay uno solo, no pregunta). Las ventas del turno guardan `puntoId` y bajan `existencias.{punto}` con `increment` (también sin conexión). El corte es del turno, así que cada caja cuadra por separado.
+- **Compras:** cada compra elige a qué punto entra; cancelarla resta de ese punto.
+- **Traspasos (Inventario):** sale de un punto y entra a otro en una transacción, con dos movimientos (`traspaso_salida` y `traspaso_entrada`). No deja pasar más de lo que hay en el origen.
+- **Estadísticas:** cada venta suma también a `puntos.{puntoId}` de su resumen (sin escrituras extra); Estadísticas muestra **Por punto de venta** si hay más de uno.
+- **Migración:** los productos de antes solo tienen `stock`, que cuenta como del principal. La primera vez que un admin abre Catálogo o Inventario (app o web), se copian a `existencias.principal` en transacciones. Si un cajero vende un producto de antes, la caja escribe valores fijos (el principal con lo que tenía) para que nazca el mapa.
+- **Versiones viejas de la app:** siguen pudiendo bajar `stock`, pero eso ya no cuenta. **Actualiza la app en todos los teléfonos** antes de usar varios puntos.
+- Cálculos puros espejo: `data/Puntos.kt` (`PuntosVenta`, `Existencias`, `Categorias`; pruebas `PuntosTest`) y `public/js/admin/tienda/puntos-calc.js` (pruebas `scripts/puntos.test.mjs`, mismos casos). **Si cambias uno, cambia el otro.**
+
+## Catálogo de categorías
+
+- Al dar de alta o editar un producto, la categoría se elige de la lista: las de `pos_config/categorias` (o las base si aún no existe) más las que ya usan los productos.
+- Si se escribe una que no está, se guarda como categoría disponible en el mismo batch que el producto. Si ya existe una igual sin importar acentos ni mayúsculas («bebidas» → «Bebidas»), se usa esa.
+- **Catálogo → Categorías** lista las categorías con cuántos productos tiene cada una; ahí se agregan y se quitan las que ningún producto usa.
+
 ## Turnos y corte de caja
 
 1. **Abrir turno:** sin turno abierto la caja no cobra. El cajero escribe el fondo inicial (efectivo para dar cambio). El turno se busca por cajero, así que sirve en cualquier dispositivo.
@@ -83,7 +109,7 @@ npm run recalcular -- --mes 2026-11 --corregir
    - debe haber = fondo + ventas en efectivo (sin canceladas),
    - diferencia = contado − debe haber (positiva sobra, negativa falta),
    - ventas con tarjeta y transferencia, y canceladas aparte.
-4. **Cerrar turno:** guarda el corte en el turno y ya no se puede modificar. El admin lo ve en **Tienda → Cortes**.
+4. **Cerrar turno:** guarda el corte en el turno y ya no se puede modificar. El admin lo ve en **Tienda → Cortes**, con el total de faltantes y sobrantes y la tabla **Por cajero** (cortes, cuántos cuadraron, faltó, sobró y neto; `tienda/cortes-calc.js` ↔ `domain/CortesCajeros.kt`, sin lecturas extra).
 
 Las **salidas de efectivo** (gastos pagados con el dinero de la caja) se restan y las **cuotas de equipos y rentas** cobradas en efectivo durante el turno se suman: *debe haber = fondo + ventas en efectivo + cuotas/rentas en efectivo − salidas − pagos a proveedores del cajón*. Por eso lo esperado puede quedar por debajo del fondo. Los cobros se guardan en `cobros` ([COBROS.md](COBROS.md)) y el corte guarda `cobros`, `cobrosCent` y `cobrosEfectivoCent` dentro de `ventas`.
 
@@ -92,6 +118,19 @@ Los pagos a proveedores del cajón (`pos_pagos_proveedor` con `pago: caja`) se g
 El cálculo está en `data/Pos.kt` (`CorteCaja`) con pruebas en `CorteCajaTest.kt`. Leer las ventas del turno cuesta 1 lectura por ticket, solo al hacer el corte.
 
 Si una venta del turno se cancela **después** del corte, el corte guardado no cambia (refleja lo que había en ese momento).
+
+## Cortesías
+
+Lo que sale de la tienda **sin cobrarse** (por ejemplo, el refresco que toma el jefe) con el **PIN de un admin**. Así baja del inventario sin descuadrarle el corte al cajero. App: botón **Cortesía** del ticket (`ui/caja/CortesiaDialog.kt`) y Cuenta → **PIN de cortesías** (`ui/cuenta/PinCortesiaSeccion.kt`). Web: los mismos en `/admin/tienda/caja` y `/admin/cuenta`.
+
+- **PIN:** cada admin crea el suyo (4 a 6 números, no obvios) en Cuenta. Se guarda en `pos_pines/{uid}` solo como hash **PBKDF2-HMAC-SHA256** (100,000 iteraciones, sal propia). Cualquier admin puede quitar el PIN de otro que lo olvidó. Crear, cambiar o quitar queda en la bitácora (`pin_cortesia`).
+- **En la caja:** el cajero arma el ticket, toca **Cortesía**, elige quién autoriza y el admin escribe su PIN (y un motivo opcional). La caja revisa el PIN contra el hash (funciona sin conexión). Tras 5 fallos seguidos se bloquea 1 minuto en ese dispositivo.
+- **Se guarda como una venta** con `metodo: cortesia`, `totalCent: 0`, `autorizoId`, `autorizoNombre` y `motivo`, en el mismo batch que baja el stock del punto (y sube `vendidos`), los resúmenes y la entrada `cortesia` de la bitácora.
+- **Resúmenes:** una cortesía **no** suma tickets, ventas, piezas vendidas ni métodos; solo `cortesias` y `cortesiasPor.{uid}`. Cancelarla resta eso y regresa el stock, sin contar en `cancelaciones`.
+- **Corte:** no toca el efectivo esperado; el turno guarda `cortesias`, `cortesiasUnidades` y `cortesiasCostoCent` en `ventas`, y Cortes lo muestra.
+- **Estadísticas:** KPI **Cortesías** (costo y valor) y **Cortesías por quién autorizó**; la **ganancia real** resta su costo. *Resultados* y el *Tablero* también restan su costo (renglón «Cortesías (a costo)», de `pos_resumen_mensual.cortesias.costoCent`) y el libro CSV trae una fila «Cortesías» de tipo Costo.
+- **Seguridad:** las reglas exigen total $0, sin pago, y que `autorizoId` sea un admin activo con PIN guardado. Las reglas no pueden calcular PBKDF2, así que el PIN se revisa en la caja: alguien que manipule la app podría saltárselo, pero la cortesía quedaría a nombre de un admin en la bitácora y en Estadísticas.
+- Cálculos espejo: `data/Cortesias.kt` y `ResumenPos`/`CorteCaja` (`Pos.kt`), pruebas `CortesiasTest`; web `public/js/admin/tienda/cortesias-calc.js` y `deltasVenta` (`resumen.js`), pruebas `scripts/cortesias.test.mjs`. Mismo vector de prueba del hash en los dos lados.
 
 ## Gastos y sueldos
 
@@ -118,10 +157,25 @@ App: **Tienda → Compras** y **Tienda → Proveedores** (`ui/tienda/ComprasScre
 - Cálculos puros duplicados: `data/Compras.kt` (`ComprasCalc`, pruebas `ComprasCalcTest`) y `public/js/admin/tienda/compras-calc.js` (pruebas `scripts/compras.test.mjs`, mismos casos). **Si cambias uno, cambia el otro.**
 - Costo: abrir Compras = compras del mes + compras pendientes + proveedores. Registrar una compra = 1 lectura y 2 escrituras por producto, más 1 o 2.
 
+### Pedido sugerido
+
+Botón **Pedido sugerido** en Compras (app: `ui/tienda/PedidoSugeridoDialog.kt`; web: el mismo modal en `/admin/tienda/compras`). Solo admin.
+
+- **Cálculo** (por producto activo): *objetivo* = piezas que se venden en los días que pide el admin (14 por omisión, de 1 a 90; redondeado hacia arriba) + `stockMinimo` × puntos de venta activos; *sugerido* = objetivo − existencias de todos los puntos. Solo salen los que dan más de 0.
+- **Ventas:** `productos.{id}.unidades` de los resúmenes mensuales del mes pasado y del actual; el mes actual cuenta hasta hoy y un mes sin resumen no cuenta días. Las cortesías no cuentan (no suman `unidades`).
+- **Proveedor:** el de la compra más reciente de cada producto, con las compras que la pantalla ya tiene (mes y pendientes). Los del proveedor elegido van primero; después los que se acaban antes.
+- **Crear compra con esto** abre la nueva compra con el proveedor y los renglones (piezas y último costo) ya puestos; ahí se revisa y se registra igual que siempre.
+- **Costo:** 2 lecturas (los dos resúmenes mensuales), solo la primera vez que se abre en la pantalla.
+- **Urgentes:** los renglones que no llegan a `DIAS_URGENTE` (7) días con lo que hay salen en rojo y arriba se cuentan (`esUrgente`/`cuantosUrgentes` ↔ `PedidoSugerido.urgente`/`cuantosUrgentes`).
+- Cálculo espejo: `data/PedidoSugerido.kt` (pruebas `PedidoSugeridoTest`) y `public/js/admin/tienda/pedido-calc.js` (pruebas `scripts/pedido.test.mjs`, mismos casos). **Si cambias uno, cambia el otro.**
+
 ## Reglas (`firestore.rules`)
 
-- El catálogo lo leen admin y cajero; solo el admin lo edita. La caja solo puede **bajar** el stock.
-- La caja solo crea ventas a su nombre, con `fecha` del servidor y `estado: ok`. Además, cada venta tiene que ir con sus dos resúmenes en el mismo batch (`ultimaVenta` apunta a ella), y cada resumen solo puede sumar exactamente 1 ticket de una venta que exista.
+- El catálogo lo leen admin y cajero; solo el admin lo edita. La caja solo puede **bajar** el stock de **un** punto por venta (`existencias.{puntoUltimaVenta}`) y `vendidos` debe subir exactamente lo mismo.
+- Puntos de venta: los lee admin y cajero, los escribe el admin (`nombre` de 1 a 40 letras y `activo`); nadie los borra. Un turno solo se abre en un punto activo (o en el principal sin documento).
+- `pos_config/categorias`: solo el admin, con un solo campo `lista`.
+- La caja solo crea ventas a su nombre, con `fecha` del servidor y `estado: ok`. Una cortesía (`metodo: cortesia`) va con total 0, sin pago y autorizada por un admin activo con `pos_pines/{uid}`; su resumen suma 1 a `cortesias.tickets` en vez de `numTickets`.
+- `pos_pines`: lo leen admin y cajero; cada admin escribe solo el suyo (`nombre`, `sal` y `hash` en hex, `iteraciones`, `actualizado` del servidor); cualquier admin lo borra. Además, cada venta tiene que ir con sus dos resúmenes en el mismo batch (`ultimaVenta` apunta a ella), y cada resumen solo puede sumar exactamente 1 ticket de una venta que exista.
 - Los resúmenes los lee solo el admin. Las ventas las lee el admin, y cada cajero solo las suyas (para su corte). Nadie borra ventas; el admin solo las cancela.
 - Gastos: el admin registra cualquiera. El cajero solo salidas del cajón de **su** turno abierto, nunca sueldos ni renta. Un gasto del cajón debe apuntar a un turno abierto y a su cajero. Solo el admin cancela y nadie borra. `pos_personal` es solo del admin.
 - Turnos: cada cajero abre y cierra solo los suyos, con `apertura`/`cierre` del servidor y `diferenciaCent` igual a contado − esperado. Un turno cerrado no cambia y nadie los borra.
@@ -130,7 +184,7 @@ App: **Tienda → Compras** y **Tienda → Proveedores** (`ui/tienda/ComprasScre
 
 ## Sin conexión
 
-La caja guarda la venta en el dispositivo aunque no haya internet y la sube sola al volver la conexión ("guardada sin conexión; se subirá sola"). El catálogo también se sirve de la copia local.
+La caja (app y panel web) guarda la venta en el dispositivo aunque no haya internet y la sube sola al volver la conexión ("guardada sin conexión; se subirá sola"): se espera al servidor 4 s y, si no responde, sigue. Igual las cortesías, las salidas de efectivo y la apertura del turno. Si al subirse el servidor la rechaza, sale un aviso en rojo. El catálogo también se sirve de la copia local. Mientras no hay red se ve la franja «Sin conexión» en toda la app y el panel. Ver README → «Sin conexión».
 
 ## Alta con código de barras (Open Food Facts)
 
@@ -151,7 +205,16 @@ Con más de 20 productos activos, la caja abre en **Más vendidos**: los 20 con 
 ## Pendiente
 
 - **Lector de código de barras:** el buscador de la caja ya acepta cualquier lector USB o Bluetooth que funcione como teclado (escribe el código y manda Enter). Falta, si se quiere, leer con la cámara.
-- **Impresión de ticket:** falta elegir la impresora. En el código está marcado con `TODO(ticket)` en `CajaViewModel.kt`.
+- **Impresión de ticket:** falta probarla con la impresora real (acentos con la página 850, ancho y corte). Ver [Ticket impreso](#ticket-impreso).
+
+## Ticket impreso
+
+Caja → **Impresora** (app y web): elegir papel (80 o 58 mm), **Imprimir al cobrar**, **Imprimir prueba** y **Reimprimir último ticket**. Los ajustes son de cada dispositivo (app: `SharedPreferences` `impresora_ticket`; web: `localStorage` `impresoraTicket`); no se guardan en Firestore ni cuestan lecturas.
+
+- **Renglones del ticket** (lógica espejo, mismos casos de prueba): `data/Ticket.kt` (`Ticket.lineas`, `TicketTest.kt`) ↔ `public/js/admin/tienda/ticket-calc.js` (`lineasTicket`, `scripts/ticket.test.mjs`). Negocio, punto (si hay varios), folio (últimos 6 caracteres del id de la venta), fecha, cajero, productos, total, piezas y forma de pago, pagó con y cambio. 48 columnas en 80 mm y 32 en 58 mm.
+- **App:** impresora térmica **ESC/POS por Bluetooth** (perfil SPP, sin SDK del fabricante), ya vinculada en los ajustes de Android. `EscPos.ticket` arma los bytes (acentos en la página de códigos 850; opción **Sin acentos** si la impresora no la trae) y `data/ImpresoraBluetooth.kt` los manda. Pide el permiso «Dispositivos cercanos» (`BLUETOOTH_CONNECT`, Android 12+). Pantalla: `ui/caja/ImpresoraTicket.kt`.
+- **Web:** imprime los mismos renglones como HTML del ancho del papel con la impresora del sistema (USB con su driver), desde un iframe oculto (`ticket-imprimir.js`). El navegador muestra el cuadro de impresión; en Chrome con `--kiosk-printing` sale directo.
+- Las cortesías no imprimen ticket.
 
 ## Panel web (`/admin`)
 

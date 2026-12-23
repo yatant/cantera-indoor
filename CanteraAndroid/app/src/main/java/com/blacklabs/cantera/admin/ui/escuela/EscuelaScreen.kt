@@ -1,8 +1,11 @@
 package com.blacklabs.cantera.admin.ui.escuela
 
+import com.blacklabs.cantera.admin.domain.Padel
+import com.blacklabs.cantera.admin.domain.Recordatorios
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -51,12 +54,14 @@ import com.blacklabs.cantera.admin.data.Usuario
 import com.blacklabs.cantera.admin.data.dinero
 import com.blacklabs.cantera.admin.ui.components.AccountMenu
 import com.blacklabs.cantera.admin.ui.components.EmptyState
+import com.blacklabs.cantera.admin.ui.components.EstadoError
 import com.blacklabs.cantera.admin.ui.components.LoadingBox
 import com.blacklabs.cantera.admin.ui.components.MaxWidth
 import com.blacklabs.cantera.admin.ui.components.Pill
 import com.blacklabs.cantera.admin.ui.theme.Amber100
 import com.blacklabs.cantera.admin.ui.theme.Amber900
 import com.blacklabs.cantera.admin.ui.theme.Emerald100
+import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -87,11 +92,12 @@ fun EscuelaScreen(
     val context = LocalContext.current
     var filtro by rememberSaveable { mutableStateOf(FiltroEscuela.Faltan) }
     var texto by rememberSaveable { mutableStateOf("") }
+    var categoria by rememberSaveable { mutableStateOf(0) }
     var editar by remember { mutableStateOf<Alumno?>(null) }
     var abiertoId by rememberSaveable { mutableStateOf<String?>(null) }
     var pagar by remember { mutableStateOf<Pair<Alumno, YearMonth>?>(null) }
     var config by remember { mutableStateOf(false) }
-    val lista = state.filtrar(filtro, texto)
+    val lista = state.filtrar(filtro, texto, categoria)
     val abierto = abiertoId?.let { id -> state.situaciones.firstOrNull { it.alumno.id == id } }
 
     LaunchedEffect(Unit) { vm.mensajes.collect { snackbar.showSnackbar(it) } }
@@ -131,6 +137,10 @@ fun EscuelaScreen(
                 LoadingBox(message = "Cargando alumnos…")
                 return@MaxWidth
             }
+            state.errorCarga?.let { e ->
+                EstadoError("No se pudo cargar la escuelita", e, onReintentar = vm::reintentar)
+                return@MaxWidth
+            }
             LazyColumn(contentPadding = PaddingValues(bottom = 96.dp), modifier = Modifier.fillMaxSize()) {
                 item {
                     NavegadorPeriodo(
@@ -145,7 +155,7 @@ fun EscuelaScreen(
                 item { Resumen(state) }
                 item {
                     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(FiltroEscuela.entries) { f ->
+                        items(FiltroEscuela.entries, key = { it.name }) { f ->
                             val n = when (f) {
                                 FiltroEscuela.Faltan -> state.faltan.size
                                 FiltroEscuela.Pagados -> state.pagaron
@@ -153,6 +163,19 @@ fun EscuelaScreen(
                                 FiltroEscuela.Bajas -> state.alumnos.count { !it.activo }
                             }
                             ChipFiltro(selected = filtro == f, onClick = { filtro = f }, label = { Text("${f.label} ($n)") })
+                        }
+                    }
+                }
+                val categorias = state.categorias
+                if (categorias.size > 1) item {
+                    LazyRow(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        item(key = "todas") { ChipFiltro(selected = categoria == 0, onClick = { categoria = 0 }, label = { Text("Todas las categorías") }) }
+                        items(categorias, key = { it.anio }) { c ->
+                            ChipFiltro(
+                                selected = categoria == c.anio,
+                                onClick = { categoria = if (categoria == c.anio) 0 else c.anio },
+                                label = { Text("${c.anio} (${c.inscritos}${if (c.faltan > 0) " · ${c.faltan} sin pagar" else ""})") },
+                            )
                         }
                     }
                 }
@@ -179,9 +202,9 @@ fun EscuelaScreen(
                         )
                     }
                 } else {
-                    items(lista, key = { it.alumno.id }) { s ->
-                        AlumnoFila(s, state.mes, onClick = { vm.limpiarError(); abiertoId = s.alumno.id })
-                    }
+                    items(lista, key = { it.alumno.id }) { s -> Box(Modifier.animateItem()) {
+                        AlumnoFila(s, state.mes, onClick = { vm.limpiarError(); abiertoId = s.alumno.id }, onCobrar = { pagar = s.alumno to state.mes })
+                    } }
                 }
             }
         }
@@ -196,13 +219,20 @@ fun EscuelaScreen(
                 onQuitarPago = { vm.quitarPago(s.alumno, state.mes) },
                 onEditar = { abiertoId = null; editar = s.alumno },
                 onLlamar = { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${s.alumno.telefono}"))) },
+                onWhatsApp = {
+                    // Mismo mensaje que el panel web (escuela/index.js · whatsTutor): si debe meses, los dice con el total
+                    val texto = Recordatorios.mensajeEscuela(s.alumno.nombre, s.alumno.tutor, s.mesesQueDebe, state.config.cuotaCent, LocalDate.now().year)
+                    val url = Recordatorios.enlaceWhatsApp(s.alumno.telefono, texto)
+                        ?: "https://wa.me/${Padel.limpiarTelefono(s.alumno.telefono)}?text=${Uri.encode(texto)}"
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                },
             )
         }
     }
 
     pagar?.let { (a, m) ->
         PagoDialog(
-            alumno = a, mes = m, cuotaCent = state.config.cuotaCent, guardando = state.op.guardando, error = state.op.error,
+            alumno = a, mes = m, cuotaCent = state.config.cuotaCent, guardando = state.op.guardando, error = state.op.error, campo = state.op.campo,
             onGuardar = { monto, metodo, nota -> vm.registrarPago(a, m, monto, metodo, nota) { pagar = null } },
             onDismiss = { pagar = null },
         )
@@ -210,7 +240,7 @@ fun EscuelaScreen(
 
     editar?.let { a ->
         AlumnoDialog(
-            alumno = a, guardando = state.op.guardando, error = state.op.error,
+            alumno = a, guardando = state.op.guardando, error = state.op.error, campo = state.op.campo,
             onGuardar = { vm.guardarAlumno(it) { editar = null } },
             onDismiss = { editar = null },
         )
@@ -218,7 +248,7 @@ fun EscuelaScreen(
 
     if (config) {
         ConfigDialog(
-            cuotaCent = state.config.cuotaCent, diaLimite = state.config.diaLimite, guardando = state.op.guardando, error = state.op.error,
+            cuotaCent = state.config.cuotaCent, diaLimite = state.config.diaLimite, guardando = state.op.guardando, error = state.op.error, campo = state.op.campo,
             onGuardar = { c, d -> vm.guardarConfig(c, d) { config = false } },
             onDismiss = { config = false },
         )
@@ -269,7 +299,7 @@ private fun EstadoPill(estado: EstadoPago) {
 }
 
 @Composable
-private fun AlumnoFila(s: SituacionAlumno, mes: YearMonth, onClick: () -> Unit) {
+private fun AlumnoFila(s: SituacionAlumno, mes: YearMonth, onClick: () -> Unit, onCobrar: () -> Unit = {}) {
     val a = s.alumno
     ElevatedCard(onClick = onClick, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -291,6 +321,10 @@ private fun AlumnoFila(s: SituacionAlumno, mes: YearMonth, onClick: () -> Unit) 
             }
             Column(horizontalAlignment = Alignment.End) {
                 EstadoPill(if (a.activo) s.estado else EstadoPago.NoAplica)
+                // Cobrar con un toque desde la lista (en la web, el botón Cobrar de la fila)
+                if (a.activo && (s.estado == EstadoPago.Pendiente || s.estado == EstadoPago.Vencido)) {
+                    androidx.compose.material3.TextButton(onClick = onCobrar) { Text("Cobrar") }
+                }
                 s.pago?.let {
                     Text(dinero(it.montoCent), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
                 }

@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Tablero · Cantera Panel</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="/icons/icono.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/saira.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/saira-italica.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/fuentes.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
+  <link rel="stylesheet" href="/css/cantera.css">
+  <link rel="stylesheet" href="/css/admin.css">
+  <link rel="stylesheet" href="/css/admin-pantallas.css">
+  <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
+  <script src="/js/tema.js"></script>
+</head>
+<body>
+<div id="app" v-cloak>
+<pos-marco>
+  <section>
+    <div class="page-head">
+      <div><h1>Tablero</h1><p>El mes de un vistazo: cuánto entró, de dónde y cómo va contra el mes anterior.</p></div>
+      <div class="toolbar" style="margin:0">
+        <label class="field" style="flex:0 0 170px">Mes<input type="month" v-model="s.mes" :max="mesActual"></label>
+        <span style="align-self:flex-end"><button class="btn" :disabled="s.cargando" @click="cargar(false)" title="Actualizar" aria-label="Actualizar"><i class="fa-solid fa-rotate" :class="{ 'fa-spin': s.cargando }"></i></button></span>
+      </div>
+    </div>
+    <div v-if="s.error" class="card empty estado-error" role="alert"><i class="fa-solid fa-circle-exclamation"></i><h3>No se pudo calcular</h3><p>{{ s.error }}</p><button class="btn" @click="cargar()">Reintentar</button></div>
+    <div v-else-if="!t" class="esqueleto" role="status" aria-label="Cargando…"></div>
+    <template v-else>
+      <p v-if="s.cargando" class="actualizando" role="status"><i class="fa-solid fa-rotate fa-spin" aria-hidden="true"></i> Actualizando…</p>
+      <div class="kpis" :style="{ opacity: s.cargando ? .5 : 1 }" :aria-busy="s.cargando">
+        <a class="card kpi tocable" href="/admin/tienda/resultados.html" title="Ver resultados del mes">
+          <div class="label">Ingresos del mes</div>
+          <div class="valor">{{ dinero(t.ingresosCent) }}</div>
+          <div class="vs">
+            <span v-if="t.variacionPct != null" :class="t.variacionPct >= 0 ? 'up' : 'down'"><i class="fa-solid" :class="t.variacionPct >= 0 ? 'fa-arrow-up' : 'fa-arrow-down'"></i> {{ pct(t.variacionPct) }}</span>
+            vs. {{ nombreMes(mesAnterior(t.mes)) }} al día {{ t.diaCorte }} ({{ dinero(t.anteriorMismoDiaCent) }})
+          </div>
+        </a>
+        <a class="card kpi tocable" href="/admin/tienda/gastos.html" title="Ver gastos">
+          <div class="label">{{ t.utilidadCent >= 0 ? 'Utilidad' : 'Pérdida' }}</div>
+          <div class="valor" :class="t.utilidadCent >= 0 ? 'ok-txt' : 'bajo'">{{ dinero(t.utilidadCent) }}</div>
+          <div class="vs"><template v-if="t.margenPct != null">Margen {{ t.margenPct.toFixed(1) }}% · </template>gastos {{ dinero(t.gastosCent) }}</div>
+        </a>
+        <div v-if="t.proyeccionCent != null" class="card kpi">
+          <div class="label">Proyección al cierre</div>
+          <div class="valor">{{ dinero(t.proyeccionCent) }}</div>
+          <div class="vs">{{ dinero(t.promedioDiarioCent) }} por día · {{ nombreMes(mesAnterior(t.mes)) }} cerró en {{ dinero(t.anteriorCompletoCent) }}</div>
+        </div>
+        <div v-else class="card kpi">
+          <div class="label">Promedio por día</div>
+          <div class="valor">{{ dinero(t.promedioDiarioCent) }}</div>
+          <div class="vs">{{ t.diaCorte }} días</div>
+        </div>
+        <a v-if="t.hoyCent != null" class="card kpi tocable" href="/admin/tienda/ventas.html" title="Ver ventas de hoy">
+          <div class="label">Hoy</div>
+          <div class="valor">{{ dinero(t.hoyCent) }}</div>
+          <div class="vs">{{ t.hoyPorFuente.map(f => f.etiqueta + ' ' + dinero(f.cent)).join(' · ') || 'Aún no entra nada' }}</div>
+        </a>
+      </div>
+      <div class="grid2" :style="{ opacity: s.cargando ? .5 : 1 }" :aria-busy="s.cargando">
+        <div class="card panel">
+          <h2 class="sec">De dónde entra el dinero</h2>
+          <div class="fuentes">
+            <div v-for="f in t.fuentes" :key="f.etiqueta" class="fuente">
+              <div class="fuente-tit"><span>{{ f.etiqueta }}</span><b>{{ dinero(f.cent) }}</b></div>
+              <div class="fuente-barras">
+                <div class="b ahora" :style="{ width: (f.mismoDiaCent * 100 / maxFuente) + '%' }" role="img" :aria-label="'Este mes ' + dinero(f.mismoDiaCent)"></div>
+                <div class="b antes" :style="{ width: (f.anteriorMismoDiaCent * 100 / maxFuente) + '%' }" role="img" :aria-label="'Mes anterior ' + dinero(f.anteriorMismoDiaCent)"></div>
+              </div>
+              <div class="faint" style="font-size:12px">Al día {{ t.diaCorte }}: {{ dinero(f.mismoDiaCent) }} vs. {{ dinero(f.anteriorMismoDiaCent) }}
+                <span v-if="f.variacionPct != null" :class="f.variacionPct >= 0 ? 'ok-txt' : 'bajo'">({{ pct(f.variacionPct) }})</span></div>
+            </div>
+          </div>
+          <p class="faint" style="margin:10px 0 0;font-size:12px"><span class="punto-fuente ahora"></span> Este mes <span class="punto-fuente antes" style="margin-left:10px"></span> Mes anterior, mismo día</p>
+        </div>
+        <div class="card panel">
+          <h2 class="sec">Productos que más ganancia dejan</h2>
+          <p v-if="!t.topProductos.length" class="faint">Sin ventas en la tienda este mes.</p>
+          <div v-else class="corte-filas">
+            <div v-for="p in t.topProductos" :key="p.id"><span>{{ p.nombre }} <span class="faint">· {{ p.unidades }} pzas · margen {{ p.margenPct.toFixed(0) }}%</span></span><b>{{ dinero(p.gananciaCent) }}</b></div>
+          </div>
+        </div>
+        <p class="faint full" style="margin:0;font-size:13px">Mismas cuentas que Resultados. La comparación es contra el mes anterior hasta el mismo día; la proyección supone que el resto del mes sigue al mismo ritmo.</p>
+      </div>
+    </template>
+  </section>
+</pos-marco>
+</div>
+<script type="module" src="/js/admin/tienda/tablero.js"></script>
+</body>
+</html>

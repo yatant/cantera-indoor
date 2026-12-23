@@ -23,6 +23,7 @@ class CobrosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
 
     private fun Query.comoCobros(): Flow<List<Cobro>> = callbackFlow {
         val reg = addSnapshotListener { snap, e ->
+            MedidorLecturas.contar("cobros", snap)
             if (e != null) { close(e); return@addSnapshotListener }
             trySend(snap?.documents.orEmpty().map { cobroFrom(it.id, it.data.orEmpty()) }.sortedByDescending { it.fechaLocal })
         }
@@ -81,10 +82,16 @@ class CobrosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
 
     // ---------- Rentas ----------
 
+    /** Rentas de todas las canchas de [desde] a [hasta], leídas una vez (para Cobros → Ocupación). */
+    suspend fun leerRentas(desde: String, hasta: String): List<Renta> =
+        rentasRef.whereGreaterThanOrEqualTo("fecha", desde).whereLessThanOrEqualTo("fecha", hasta).get().await()
+            .documents.map { rentaFrom(it.id, it.data.orEmpty()) }
+
     /** Rentas de todas las canchas de [desde] a [hasta] ("2026-11-09"), en vivo. */
     fun rentas(desde: String, hasta: String): Flow<List<Renta>> = callbackFlow {
         val reg = rentasRef.whereGreaterThanOrEqualTo("fecha", desde).whereLessThanOrEqualTo("fecha", hasta)
             .addSnapshotListener { snap, e ->
+                MedidorLecturas.contar("cobros", snap)
                 if (e != null) { close(e); return@addSnapshotListener }
                 trySend(snap?.documents.orEmpty().map { rentaFrom(it.id, it.data.orEmpty()) }.sortedWith(compareBy({ it.fecha }, { it.inicio })))
             }
@@ -129,6 +136,7 @@ class CobrosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
 
     fun configRentas(): Flow<ConfigRentas> = callbackFlow {
         val reg = configRentasRef.addSnapshotListener { snap, e ->
+            MedidorLecturas.contar("cobros", snap)
             if (e != null) { close(e); return@addSnapshotListener }
             trySend(configRentasFrom(snap?.data))
         }
@@ -141,14 +149,26 @@ class CobrosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
 
     // ---------- Bitácora ----------
 
-    /** Últimas [n] entradas de la bitácora (admin), de la más reciente a la más vieja. */
+    /** Primera página de la bitácora (admin), en vivo, de la más reciente a la más vieja. */
     fun bitacora(n: Long = 100): Flow<List<EntradaBitacora>> = callbackFlow {
         val reg = bitacoraRef.orderBy("fecha", Query.Direction.DESCENDING).limit(n)
             .addSnapshotListener { snap, e ->
+                MedidorLecturas.contar("cobros", snap)
                 if (e != null) { close(e); return@addSnapshotListener }
                 trySend(snap?.documents.orEmpty().map { entradaBitacoraFrom(it.id, it.data.orEmpty()) })
             }
         awaitClose { reg.remove() }
+    }
+
+    /**
+     * Página anterior a [fecha] (una sola lectura por entrada, sin escucha: lo viejo no cambia).
+     * Igual que bitacoraAntes del panel (admin/cuenta/datos.js).
+     */
+    suspend fun bitacoraAntes(fecha: java.util.Date, n: Long): List<EntradaBitacora> {
+        val snap = bitacoraRef.orderBy("fecha", Query.Direction.DESCENDING)
+            .startAfter(com.google.firebase.Timestamp(fecha)).limit(n).get().await()
+        MedidorLecturas.contarGet("cobros", snap.metadata.isFromCache, snap.size())
+        return snap.documents.map { entradaBitacoraFrom(it.id, it.data.orEmpty()) }
     }
 
     /** Entrada suelta (cuando la acción no se guarda en el mismo batch). */

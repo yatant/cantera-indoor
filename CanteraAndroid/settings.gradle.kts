@@ -16,6 +16,10 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // Solo RootEncoder (transmisión en vivo por RTMP, ui/transmision/) viene de JitPack.
+        maven("https://jitpack.io") {
+            content { includeGroupByRegex("com\\.github\\.pedroSG94.*") }
+        }
     }
 }
 

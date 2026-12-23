@@ -1,5 +1,6 @@
 package com.blacklabs.cantera.admin.ui.cobros
 
+import androidx.compose.ui.draw.drawBehind
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
@@ -32,7 +33,7 @@ import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.DoorFront
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import com.blacklabs.cantera.admin.ui.components.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -63,6 +64,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.blacklabs.cantera.admin.data.ConceptoCobro
+import com.blacklabs.cantera.admin.data.Pagador
 import com.blacklabs.cantera.admin.data.Usuario
 import com.blacklabs.cantera.admin.data.dinero
 import com.blacklabs.cantera.admin.data.parseCentavos
@@ -75,6 +78,7 @@ import com.blacklabs.cantera.admin.domain.Padel
 import com.blacklabs.cantera.admin.ui.components.EmptyState
 import com.blacklabs.cantera.admin.ui.components.LoadingBox
 import com.blacklabs.cantera.admin.ui.components.NavegadorPeriodo
+import com.blacklabs.cantera.admin.ui.components.rememberErrorCampo
 import com.blacklabs.cantera.admin.ui.torneos.textoMonto
 import java.time.Instant
 import java.time.LocalDate
@@ -89,13 +93,16 @@ private fun colorCancha(c: CanchaPadel) = when (c) {
 private data class Hueco(val cancha: CanchaPadel, val fecha: String, val inicio: String)
 
 /**
- * Cobros → Pádel (solo admin): tabla del día (hora × cancha), apartar con nombre y teléfono, liberar una
- * hora, y horario de lunes a domingo con el precio por hora. Igual que admin/cobros/padel.js en el panel web.
+ * Cobros → Pádel (solo admin): tabla del día (hora × cancha), apartar con nombre y teléfono, cobrar
+ * (anticipo y resto, con recibo), liberar una hora, y horario de lunes a domingo con el precio por hora.
+ * Igual que admin/cobros/padel.js en el panel web.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun PadelContenido(
     usuario: Usuario,
+    cobrosState: CobrosUiState,
+    cobrosVm: CobrosViewModel,
     onMensaje: suspend (String) -> Unit,
     modifier: Modifier,
     vm: PadelViewModel = viewModel(key = "padel-${usuario.uid}") { PadelViewModel(usuario) },
@@ -104,6 +111,7 @@ internal fun PadelContenido(
     LaunchedEffect(Unit) { vm.mensajes.collect { onMensaje(it) } }
     var apartar by remember { mutableStateOf<Hueco?>(null) }
     var ver by remember { mutableStateOf<ApartadoPadel?>(null) }
+    var cobrar by remember { mutableStateOf<ApartadoPadel?>(null) }
     var config by remember { mutableStateOf(false) }
     var calendario by remember { mutableStateOf(false) }
     val col = MaterialTheme.colorScheme
@@ -147,9 +155,12 @@ internal fun PadelContenido(
                 val tabla = state.tabla
                 val ocupadas = tabla.sumOf { r -> r.celdas.count { it.apartado != null } }
                 val libres = tabla.sumOf { r -> if (state.pasada(r.hora)) 0 else r.celdas.count { it.apartado == null } }
+                val pagado = state.pagado
+                val porCobrar = tabla.sumOf { r -> r.celdas.sumOf { c -> c.apartado?.let { Padel.falta(it, pagado[it.id] ?: 0) } ?: 0L } }
                 item {
                     Text(
-                        "$ocupadas ${if (ocupadas == 1) "hora apartada" else "horas apartadas"} · $libres ${if (libres == 1) "libre" else "libres"} · ${dinero(cfg.precioHoraCent)} la hora",
+                        "$ocupadas ${if (ocupadas == 1) "hora apartada" else "horas apartadas"} · $libres ${if (libres == 1) "libre" else "libres"} · ${dinero(cfg.precioHoraCent)} la hora" +
+                            if (porCobrar > 0) " · por cobrar ${dinero(porCobrar)}" else "",
                         style = MaterialTheme.typography.bodySmall, color = col.onSurfaceVariant,
                         modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth(),
                     )
@@ -179,9 +190,24 @@ internal fun PadelContenido(
                                         color = col.primaryContainer, shape = RoundedCornerShape(10.dp),
                                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { vm.limpiarError(); ver = a },
                                     ) {
-                                        Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalArrangement = Arrangement.Center) {
+                                        // Franja a la izquierda: del acento, o roja si debe (igual que el panel)
+                                        val franja = if (Padel.falta(a, pagado[a.id] ?: 0) > 0) col.error else col.primary
+                                        Column(
+                                            Modifier.drawBehind { drawRect(franja, size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height)) }
+                                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                                            verticalArrangement = Arrangement.Center,
+                                        ) {
                                             Text(a.nombre, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            Text(a.telefono, style = MaterialTheme.typography.bodySmall, color = col.onSurfaceVariant, maxLines = 1)
+                                            val falta = Padel.falta(a, pagado[a.id] ?: 0)
+                                            Text(
+                                                when {
+                                                    a.precioCent == 0L -> a.telefono
+                                                    falta == 0L -> "Pagado"
+                                                    else -> "Debe ${dinero(falta)}"
+                                                },
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = if (falta > 0) col.error else col.onSurfaceVariant, maxLines = 1,
+                                            )
                                         }
                                     }
                                     !state.pasada(r.hora) -> OutlinedButton(
@@ -203,7 +229,25 @@ internal fun PadelContenido(
     }
 
     apartar?.let { h -> ApartarPadelDialog(h, state, vm, onDismiss = { apartar = null }) }
-    ver?.let { a -> DetallePadelDialog(a, state, vm, onDismiss = { ver = null }) }
+    ver?.let { a ->
+        DetallePadelDialog(
+            a, state.pagado[a.id] ?: 0, state, vm, puedeCobrar = cobrosVm.puedeCobrar,
+            onCobrar = { cobrosVm.limpiarError(); cobrar = a; ver = null },
+            onDismiss = { ver = null },
+        )
+    }
+    cobrar?.let { a ->
+        val pagadoA = state.pagado[a.id] ?: 0
+        CobroDialog(
+            titulo = "Cobrar pádel de ${a.nombre}",
+            pagador = Pagador.DePadel(a.id, a.clave, a.fecha, a.nombre),
+            conceptos = listOf(ConceptoCobro.Padel),
+            sugeridoCent = Padel.falta(a, pagadoA),
+            saldoDespues = { p -> if (a.precioCent > 0) a.precioCent - pagadoA - p else null },
+            state = cobrosState, vm = cobrosVm,
+            onDismiss = { cobrar = null },
+        )
+    }
     if (config) state.config?.let { c -> ConfigPadelDialog(c, state, vm, onDismiss = { config = false }) }
     if (calendario) {
         val dp = rememberDatePickerState(initialSelectedDateMillis = state.fecha.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli())
@@ -226,22 +270,28 @@ private fun ApartarPadelDialog(h: Hueco, state: PadelUiState, vm: PadelViewModel
     var telefono by rememberSaveable { mutableStateOf("") }
     var precio by rememberSaveable { mutableStateOf(textoMonto(state.config?.precioHoraCent ?: 0)) }
     val fin = Padel.textoHora((Padel.minutos(h.inicio) ?: 0) + Padel.DURACION_MIN)
+    val campo = state.op.campo
     AlertDialog(
         onDismissRequest = { if (!state.op.guardando) onDismiss() },
         title = { Text("Apartar pádel") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Cancha ${h.cancha.nombre} · ${fechaLarga(h.fecha)} · ${h.inicio}–$fin", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedTextField(nombre, { nombre = it.take(60) }, label = { Text("Nombre") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(
+                    nombre, { nombre = it.take(60) }, label = { Text("Nombre") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    isError = campo == "nombre", supportingText = if (campo == "nombre") { { Text(state.op.error.orEmpty()) } } else null,
+                )
                 OutlinedTextField(
                     telefono, { telefono = it.take(20) }, label = { Text("Teléfono") }, placeholder = { Text("10 dígitos") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), modifier = Modifier.fillMaxWidth(),
+                    isError = campo == "telefono", supportingText = if (campo == "telefono") { { Text(state.op.error.orEmpty()) } } else null,
                 )
                 OutlinedTextField(
                     precio, { precio = it }, label = { Text("Precio") }, prefix = { Text("$") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth(),
+                    isError = campo == "precio", supportingText = if (campo == "precio") { { Text(state.op.error.orEmpty()) } } else null,
                 )
-                state.op.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                if (campo == null) state.op.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
         confirmButton = {
@@ -255,7 +305,15 @@ private fun ApartarPadelDialog(h: Hueco, state: PadelUiState, vm: PadelViewModel
 }
 
 @Composable
-private fun DetallePadelDialog(a: ApartadoPadel, state: PadelUiState, vm: PadelViewModel, onDismiss: () -> Unit) {
+private fun DetallePadelDialog(
+    a: ApartadoPadel,
+    pagadoCent: Long,
+    state: PadelUiState,
+    vm: PadelViewModel,
+    puedeCobrar: Boolean,
+    onCobrar: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     val context = LocalContext.current
     var cancelando by remember { mutableStateOf(false) }
     var motivo by rememberSaveable { mutableStateOf("") }
@@ -266,15 +324,27 @@ private fun DetallePadelDialog(a: ApartadoPadel, state: PadelUiState, vm: PadelV
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Cancha ${a.nombreCancha} · ${fechaLarga(a.fecha)} · ${a.inicio}–${a.fin}", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
-                    "Precio ${dinero(a.precioCent)}" + if (a.creadoNombre.isNotBlank()) " · apartó ${a.creadoNombre}" else "",
+                    "Precio ${dinero(a.precioCent)} · pagado ${dinero(pagadoCent)}" + if (a.creadoNombre.isNotBlank()) " · apartó ${a.creadoNombre}" else "",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                val falta = Padel.falta(a, pagadoCent)
+                if (!cancelando) {
+                    Button(onClick = onCobrar, enabled = puedeCobrar, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (falta > 0) "Cobrar ${dinero(falta)}" else "Cobrar")
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${a.telefono}"))) }) { Text("Llamar ${a.telefono}") }
                     OutlinedButton(onClick = {
                         val num = Padel.limpiarTelefono(a.telefono).let { if (it.length == 10) "52$it" else it }
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$num")))
                     }) { Text("WhatsApp") }
+                }
+                if (cancelando && pagadoCent > 0) {
+                    Text(
+                        "Ya pagó ${dinero(pagadoCent)}: si se le regresa, cancela ese cobro en Historial.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
+                    )
                 }
                 if (cancelando) OutlinedTextField(motivo, { motivo = it.take(120) }, label = { Text("Motivo (opcional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 state.op.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -297,6 +367,8 @@ private fun DetallePadelDialog(a: ApartadoPadel, state: PadelUiState, vm: PadelV
 private fun ConfigPadelDialog(c: ConfigPadel, state: PadelUiState, vm: PadelViewModel, onDismiss: () -> Unit) {
     var precio by rememberSaveable { mutableStateOf(textoMonto(c.precioHoraCent)) }
     val horario = remember { mutableStateMapOf<DiaPadel, HorarioDiaPadel>().apply { putAll(c.horario) } }
+    // El error va junto al precio o bajo el horario (como en el panel)
+    val err = rememberErrorCampo(state.op.error, "precio", "horario")
     AlertDialog(
         onDismissRequest = { if (!state.op.guardando) onDismiss() },
         title = { Text("Horario y precio") },
@@ -304,22 +376,23 @@ private fun ConfigPadelDialog(c: ConfigPadel, state: PadelUiState, vm: PadelView
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Rentas de 1 hora. La última empieza 1 hora antes de cerrar.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(
-                    precio, { precio = it }, label = { Text("Precio por hora") }, prefix = { Text("$") }, singleLine = true,
+                    precio, { precio = it; err.alEscribir("precio") }, label = { Text("Precio por hora") }, prefix = { Text("$") }, singleLine = true,
+                    isError = err.es("precio"), supportingText = err.texto("precio"),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth(),
                 )
                 DiaPadel.entries.forEach { d ->
                     val h = horario[d] ?: HorarioDiaPadel()
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = h.abierto, onCheckedChange = { horario[d] = h.copy(abierto = it) })
+                        Checkbox(checked = h.abierto, onCheckedChange = { horario[d] = h.copy(abierto = it); err.alEscribir("horario") })
                         Text(d.nombre, Modifier.width(84.dp), style = MaterialTheme.typography.bodyMedium)
                         if (h.abierto) {
                             OutlinedTextField(
-                                h.abre, { horario[d] = h.copy(abre = it.take(5)) }, singleLine = true, placeholder = { Text("08:00") },
+                                h.abre, { horario[d] = h.copy(abre = it.take(5)); err.alEscribir("horario") }, singleLine = true, placeholder = { Text("08:00") },
                                 modifier = Modifier.weight(1f),
                             )
                             Text("a", Modifier.padding(horizontal = 6.dp))
                             OutlinedTextField(
-                                h.cierra, { horario[d] = h.copy(cierra = it.take(5)) }, singleLine = true, placeholder = { Text("22:00") },
+                                h.cierra, { horario[d] = h.copy(cierra = it.take(5)); err.alEscribir("horario") }, singleLine = true, placeholder = { Text("22:00") },
                                 modifier = Modifier.weight(1f),
                             )
                         } else {
@@ -327,12 +400,14 @@ private fun ConfigPadelDialog(c: ConfigPadel, state: PadelUiState, vm: PadelView
                         }
                     }
                 }
-                state.op.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                if (err.es("horario")) Text(err.mensaje.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                err.pie?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
         confirmButton = {
             Button(
                 onClick = {
+                    err.alEnviar()
                     val p = if (precio.isBlank()) 0L else parseCentavos(precio)
                     vm.guardarConfig(p, DiaPadel.entries.associateWith { horario[it] ?: HorarioDiaPadel() }, onDismiss)
                 },

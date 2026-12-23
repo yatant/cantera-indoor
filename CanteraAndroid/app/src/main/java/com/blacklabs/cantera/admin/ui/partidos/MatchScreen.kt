@@ -1,5 +1,8 @@
 package com.blacklabs.cantera.admin.ui.partidos
 
+import com.blacklabs.cantera.admin.ui.components.Vibracion
+import com.blacklabs.cantera.admin.ui.components.rememberVibrar
+import com.blacklabs.cantera.admin.ui.components.MantenerPantallaEncendida
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -23,7 +26,7 @@ import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import com.blacklabs.cantera.admin.ui.components.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
@@ -82,6 +85,7 @@ fun MatchScreen(
     vm: MatchViewModel = viewModel(),
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
+    val contexto = androidx.compose.ui.platform.LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     var confirmarSalir by remember { mutableStateOf(false) }
     var confirmarTV by remember { mutableStateOf(false) }
@@ -98,6 +102,9 @@ fun MatchScreen(
     val pedirSalir = { if (state.hayDatos || state.enVivo) confirmarSalir = true else salir() }
 
     BackHandler { pedirSalir() }
+    // La pantalla no se apaga mientras el marcador está abierto (en la web, mantenerPantalla())
+    MantenerPantallaEncendida()
+    val vibrar = rememberVibrar()
 
     CanteraTheme(darkTheme = true) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -113,6 +120,20 @@ fun MatchScreen(
                         onLado = { ladoVisible = it },
                         onClose = pedirSalir,
                         onDeshacer = vm::deshacer,
+                        // Cédula arbitral con las plantillas de este partido (igual que «Cédula» en el panel)
+                        onImprimir = {
+                            val p = state.partido
+                            if (p != null) {
+                                fun equipo(nombre: String, l: List<JugadorPartido>) =
+                                    com.blacklabs.cantera.admin.domain.Cedula.EquipoCedula(nombre, l.map { com.blacklabs.cantera.admin.domain.Cedula.JugadorCedula(it.nombre, it.suspension) })
+                                val html = com.blacklabs.cantera.admin.domain.Cedula.html(
+                                    torneo = state.nombreTorneo.ifBlank { p.nombreTorneo }, cancha = state.cancha.nombre,
+                                    fecha = runCatching { com.blacklabs.cantera.admin.data.Horarios.fechaDe(p.dia).toString() }.getOrDefault(""),
+                                    hora = p.hora, local = equipo(p.local, state.local), visitor = p.visitor?.let { equipo(it, state.visitor) },
+                                )
+                                com.blacklabs.cantera.admin.ui.components.imprimirHtml(contexto, html, "Cédula ${p.local} vs ${p.visitor ?: "por definir"}")
+                            }
+                        },
                     )
                 },
                 bottomBar = {
@@ -162,8 +183,11 @@ fun MatchScreen(
                 JugadorSheet(
                     jugador = jugador,
                     lado = lado,
-                    onStat = { stat, delta -> vm.cambiarStat(lado, index, stat, delta) },
-                    onTarjeta = { vm.agregarTarjeta(lado, index, it) },
+                    onStat = { stat, delta ->
+                        if (delta > 0) vibrar(if (stat == Stat.Goles) Vibracion.OK else Vibracion.TOQUE)
+                        vm.cambiarStat(lado, index, stat, delta)
+                    },
+                    onTarjeta = { vibrar(if (it == Tarjeta.Roja) Vibracion.ERROR else Vibracion.TOQUE); vm.agregarTarjeta(lado, index, it) },
                     onQuitarTarjeta = { vm.quitarTarjeta(lado, index, it) },
                     onAsistencia = { vm.toggleAsistencia(lado, index) },
                     onDismiss = { jugadorAbierto = null },
@@ -196,6 +220,26 @@ fun MatchScreen(
                     title = { Text("No se puede agregar") },
                     text = { Text("${b.texto}. Solo un administrador puede autorizarlo.") },
                     confirmButton = { androidx.compose.material3.TextButton(onClick = vm::descartarRefuerzo) { Text("Entendido") } },
+                )
+            }
+        }
+
+        // Suspendido por roja: el admin puede dejarlo jugar; el árbitro no
+        state.suspendidoBloqueado?.let { b ->
+            if (usuario.esAdmin) {
+                ConfirmDialog(
+                    title = "¿Dejarlo jugar?",
+                    text = "${b.texto}. Si lo autorizas, quedará registrado en la bitácora con tu nombre.",
+                    confirmLabel = "Autorizar",
+                    onConfirm = vm::forzarSuspendido,
+                    onDismiss = vm::descartarSuspendido,
+                )
+            } else {
+                AlertDialog(
+                    onDismissRequest = vm::descartarSuspendido,
+                    title = { Text("Jugador suspendido") },
+                    text = { Text("${b.texto}. Solo un administrador puede autorizarlo.") },
+                    confirmButton = { TextButton(onClick = vm::descartarSuspendido) { Text("Entendido") } },
                 )
             }
         }
@@ -269,6 +313,13 @@ fun MatchScreen(
 private fun BottomActions(state: MatchUiState, onTV: () -> Unit, onFinalizar: () -> Unit) {
     Surface(color = Neutral900) {
         Column {
+            if (state.pendienteSinConexion && !state.terminado) {
+                Text(
+                    "Sin conexión: el resultado se guardará solo en cuanto vuelva internet. No cierres el marcador.",
+                    color = Color.White, style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.fillMaxWidth().background(Color(0xFFB45309)).padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
             HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
             Row(
                 Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp),
@@ -288,11 +339,13 @@ private fun BottomActions(state: MatchUiState, onTV: () -> Unit, onFinalizar: ()
                 }
                 Button(
                     onClick = onFinalizar,
-                    enabled = !state.guardando,
+                    enabled = !state.guardando && !state.pendienteSinConexion,
                     modifier = Modifier.weight(1f).height(AltoBotonGrande),
                 ) {
                     if (state.guardando) {
                         CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                    } else if (state.pendienteSinConexion) {
+                        Text("Esperando conexión…")
                     } else {
                         Icon(Icons.Default.Flag, null)
                         Spacer(Modifier.width(8.dp))

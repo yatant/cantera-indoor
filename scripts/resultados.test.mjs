@@ -4,14 +4,14 @@ import assert from 'node:assert/strict';
 import { estadoResultados, libroCsv, ventasPorDia } from '../public/js/admin/tienda/resultados-calc.js';
 
 const cobro = (concepto, montoCent, estado = 'ok') => ({
-    id: `c${concepto}${montoCent}${estado}`, tipo: concepto === 'renta' ? 'renta' : 'equipo', concepto, montoCent, metodo: 'efectivo', dia: '2026-11-06', estado,
+    id: `c${concepto}${montoCent}${estado}`, tipo: concepto === 'renta' || concepto === 'padel' ? concepto : 'equipo', concepto, montoCent, metodo: 'efectivo', dia: '2026-11-06', estado,
 });
 const gasto = (categoria, montoCent, estado = 'ok') => ({ id: `g${categoria}${montoCent}${estado}`, dia: '2026-11-06', montoCent, categoria, descripcion: '', pago: 'transferencia', estado });
 
 test('suma todos los ingresos y resta costo y gastos, sin cancelados', () => {
     const r = estadoResultados({
         ventasCent: 1_000_000, costoCent: 400_000,
-        cobros: [cobro('inscripcion', 300_000), cobro('arbitraje', 90_000), cobro('abono', 10_000), cobro('renta', 120_000), cobro('renta', 50_000, 'cancelado')],
+        cobros: [cobro('inscripcion', 300_000), cobro('arbitraje', 90_000), cobro('abono', 10_000), cobro('renta', 120_000), cobro('renta', 50_000, 'cancelado'), cobro('padel', 30_000), cobro('padel', 9_000, 'cancelado')],
         pagosEscuela: [{ montoCent: 60_000, metodo: 'efectivo', fecha: '2026-11-03' }, { montoCent: 60_000, metodo: 'transferencia', fecha: '2026-11-05' }],
         gastos: [gasto('renta', 500_000), gasto('sueldos', 200_000), gasto('otros', 1, 'cancelado')],
     });
@@ -20,11 +20,12 @@ test('suma todos los ingresos y resta costo y gastos, sin cancelados', () => {
     assert.equal(por['Inscripciones'], 300_000);
     assert.equal(por['Arbitrajes y abonos'], 100_000);
     assert.equal(por['Rentas de cancha'], 120_000);
+    assert.equal(por['Rentas de pádel'], 30_000);
     assert.equal(por['Escuelita'], 120_000);
-    assert.equal(r.ingresosCent, 1_640_000);
+    assert.equal(r.ingresosCent, 1_670_000);
     assert.equal(r.gastosCent, 700_000);
-    assert.equal(r.utilidadCent, 1_640_000 - 400_000 - 700_000);
-    assert.ok(Math.abs(r.margenPct - 540_000 * 100 / 1_640_000) < 0.0001);
+    assert.equal(r.utilidadCent, 1_670_000 - 400_000 - 700_000);
+    assert.ok(Math.abs(r.margenPct - 570_000 * 100 / 1_670_000) < 0.0001);
 });
 
 test('mes sin ingresos no tiene margen y la pérdida es negativa', () => {
@@ -101,4 +102,17 @@ test('libro csv con ventas por día, compras a proveedor y datos de la factura d
     assert.equal(lineas[3], '2026-11-05,Compra,Mercancía,Botanas · 1 pieza · pagada,Contado,,50.00,COMPRA02,,');
     assert.equal(lineas[4], '2026-11-06,Ingreso,Tienda,Ventas del día · 3 tickets,Efectivo,30.00,,,,');
     assert.equal(lineas[5], '2026-11-07,Ingreso,Tienda,Ventas del día · 1 ticket,Efectivo,10.00,,,,');
+});
+
+test('las cortesías se restan a costo en la utilidad y salen en el libro', () => {
+    const r = estadoResultados({ ventasCent: 100_000, costoCent: 40_000, cortesiasCostoCent: 5_000, gastos: [gasto('otros', 10_000)] });
+    assert.equal(r.cortesiasCostoCent, 5_000);
+    assert.equal(r.utilidadBrutaCent, 55_000);
+    assert.equal(r.utilidadCent, 45_000);
+    assert.equal(r.ingresosCent, 100_000); // una cortesía no es ingreso
+    const sin = estadoResultados({ ventasCent: 100_000, costoCent: 40_000 });
+    assert.equal(sin.cortesiasCostoCent, 0);
+    const csv = libroCsv({ mes: '2026-11', ventasPorMetodo: { efectivo: 100_000 }, costoCent: 40_000, cortesiasCostoCent: 5_000 });
+    assert.ok(csv.includes('2026-11,Costo,Cortesías,Tienda · regalado a costo,,,50.00,'));
+    assert.ok(!libroCsv({ mes: '2026-11', costoCent: 1 }).includes('Cortesías'));
 });

@@ -16,7 +16,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import com.blacklabs.cantera.admin.ui.components.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -81,9 +81,13 @@ internal fun JugadorSheet(
                     Column(Modifier.weight(1f)) {
                         Text("Vino al partido", style = MaterialTheme.typography.titleSmall)
                         Text(
-                            if (jugador.asistencia) "Aparece en la TV y en el resultado" else "No aparece en la TV ni en el resultado",
+                            when {
+                                jugador.asistencia -> "Aparece en la TV y en el resultado"
+                                jugador.suspension != null -> "${jugador.suspension}. No puede jugar este partido."
+                                else -> "No aparece en la TV ni en el resultado"
+                            },
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (!jugador.asistencia && jugador.suspendido) Red500 else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     Switch(checked = jugador.asistencia, onCheckedChange = { onAsistencia() })

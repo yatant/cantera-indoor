@@ -1,5 +1,13 @@
 package com.blacklabs.cantera.admin.ui.tienda
 
+import com.blacklabs.cantera.admin.ui.components.FormularioVista
+import com.blacklabs.cantera.admin.ui.components.TarjetaPrevia
+import com.blacklabs.cantera.admin.ui.components.ChipsPrevia
+import com.blacklabs.cantera.admin.ui.components.rememberErrorCampo
+import com.blacklabs.cantera.admin.domain.PasosFormulario
+import com.blacklabs.cantera.admin.data.ComprasCalc
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
+import androidx.compose.material.icons.filled.Badge
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,7 +31,7 @@ import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import com.blacklabs.cantera.admin.ui.components.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -124,7 +132,7 @@ fun GastosContenido(
                 }
                 else -> {
                     item { ResumenMes(state) }
-                    items(lista, key = { it.id }) { g -> GastoCard(g, onCancelar = { vm.limpiarError(); cancelar = g }) }
+                    items(lista, key = { it.id }) { g -> Box(Modifier.animateItem()) { GastoCard(g, onCancelar = { vm.limpiarError(); cancelar = g }) } }
                 }
             }
         }
@@ -140,27 +148,28 @@ fun GastosContenido(
     if (verPersonal) PersonalDialog(state, onGuardar = vm::guardarPersonal, onDismiss = { verPersonal = false })
     cancelar?.let { g ->
         var motivo by rememberSaveable(g.id) { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { if (!state.op.guardando) cancelar = null },
-            icon = { Icon(Icons.Default.Block, null) },
-            title = { Text("Cancelar gasto") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        "${dinero(g.montoCent)} · ${g.descripcion}. Deja de contar en los gastos y las estadísticas." +
-                            if (g.pago == PagoGasto.Caja) " Si el turno ya hizo su corte, ese corte no cambia." else "",
-                    )
-                    OutlinedTextField(motivo, { motivo = it }, label = { Text("Motivo (opcional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    state.op.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                }
+        FormularioVista(
+            titulo = "Cancelar gasto",
+            onCerrar = { cancelar = null },
+            onGuardar = { vm.cancelar(g, motivo) { cancelar = null } },
+            error = state.op.error,
+            enviando = state.op.guardando,
+            textoGuardar = "Cancelar gasto",
+            textoCancelar = "Volver",
+            peligro = true,
+            previa = {
+                TarjetaPrevia(
+                    icono = Icons.Default.Block, titulo = g.descripcion, vacio = false, peligro = true,
+                    detalle = "${g.categoria.label} · deja de contar", dato = dinero(g.montoCent),
+                )
             },
-            confirmButton = {
-                TextButton(onClick = { vm.cancelar(g, motivo) { cancelar = null } }, enabled = !state.op.guardando) {
-                    Text(if (state.op.guardando) "Cancelando…" else "Cancelar gasto", color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = { TextButton(onClick = { cancelar = null }, enabled = !state.op.guardando) { Text("Volver") } },
-        )
+        ) {
+            Text(
+                "Deja de contar en los gastos y las estadísticas." + if (g.pago == PagoGasto.Caja) " Si el turno ya hizo su corte, ese corte no cambia." else "",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            OutlinedTextField(motivo, { motivo = it }, label = { Text("Motivo (opcional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        }
     }
 }
 
@@ -232,6 +241,7 @@ private fun fechaCorta(dia: String) = runCatching {
 @Composable
 private fun GastoDialog(state: GastosUiState, onRegistrar: (FormGasto) -> Unit, onDismiss: () -> Unit) {
     val hoy = LocalDate.now()
+    var paso by rememberSaveable { mutableStateOf(1) }
     var dia by remember { mutableStateOf(hoy) }
     var calendario by remember { mutableStateOf(false) }
     var categoria by remember { mutableStateOf(CategoriaGasto.Insumos) }
@@ -245,14 +255,60 @@ private fun GastoDialog(state: GastosUiState, onRegistrar: (FormGasto) -> Unit, 
     var folioFiscal by rememberSaveable { mutableStateOf("") }
     val sueldo = categoria == CategoriaGasto.Sueldos
     val activos = state.personal.filter { it.activo }
-
-    AlertDialog(
-        onDismissRequest = { if (!state.op.guardando) onDismiss() },
-        title = { Text("Nuevo gasto") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    // Error local de «Siguiente» (con su campo) o el del ViewModel al registrar
+    var local by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var limpio by remember { mutableStateOf<String?>(null) }
+    val error = local?.first ?: state.op.error
+    val campo = (local?.second ?: state.op.campo)?.takeIf { it != limpio }
+    fun en(c: String) = campo == c && error != null
+    fun escribir(c: String) { if (campo == c) limpio = c }
+    LaunchedEffect(state.op.campo) { state.op.campo?.let { paso = ComprasCalc.pasoDeCampoGasto(it); limpio = null } }
+    fun revisar() = ComprasCalc.errorGasto(
+        parseCentavos(monto), dia.isAfter(hoy), sueldo, persona != null, descripcion,
+        pago == PagoGasto.Caja, turno != null, rfc, folioFiscal,
+    )
+    val pasos = ComprasCalc.PASOS_GASTO
+    val montoCent = parseCentavos(monto)?.takeIf { it > 0 }
+    FormularioVista(
+        titulo = "Nuevo gasto",
+        onCerrar = onDismiss,
+        onGuardar = {
+            limpio = null; local = null
+            onRegistrar(FormGasto(dia, parseCentavos(monto), categoria, descripcion, pago, turno.takeIf { pago == PagoGasto.Caja }, persona.takeIf { sueldo }, periodo, rfc, folioFiscal))
+        },
+        pasos = pasos,
+        paso = paso,
+        onPaso = { paso = it },
+        onSiguiente = {
+            limpio = null
+            val e = revisar()
+            val ir = PasosFormulario.siguiente(paso, pasos.size, e?.first, e?.let { ComprasCalc.pasoDeCampoGasto(it.second) } ?: 0)
+            local = if (ir > paso) null else e
+            paso = ir
+        },
+        error = if (campo == null) error else null,
+        enviando = state.op.guardando,
+        textoGuardar = "Registrar",
+        previa = {
+            val titulo = if (sueldo) persona?.let { "Sueldo de ${it.nombre}" }.orEmpty() else descripcion.trim()
+            TarjetaPrevia(
+                icono = Icons.AutoMirrored.Filled.ReceiptLong,
+                titulo = titulo.ifEmpty { if (sueldo) "¿A quién se le paga?" else "Descripción del gasto" },
+                vacio = titulo.isEmpty(),
+                detalle = listOf(categoria.label, pago.label, if (dia == hoy) "hoy" else fechaCorta(dia.toString())).joinToString(" · "),
+                dato = montoCent?.let { dinero(it) } ?: "$—",
+                abajo = listOfNotNull(
+                    turno?.takeIf { pago == PagoGasto.Caja }?.let { etiquetaTurno(it) },
+                    periodo.trim().takeIf { sueldo && it.isNotEmpty() },
+                    "Con factura".takeIf { rfc.isNotBlank() || folioFiscal.isNotBlank() },
+                ).takeIf { it.isNotEmpty() }?.let { chips -> { ChipsPrevia(chips) } },
+            )
+        },
+    ) {
+        when (paso) {
+            1 -> {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CategoriaGasto.entries.forEach { c -> ChipFiltro(selected = categoria == c, onClick = { categoria = c }, label = { Text(c.label) }) }
+                    CategoriaGasto.entries.forEach { c -> ChipFiltro(selected = categoria == c, onClick = { categoria = c; escribir("descripcion"); escribir("persona") }, label = { Text(c.label) }) }
                 }
                 if (categoria == CategoriaGasto.Insumos) {
                     Text(
@@ -270,13 +326,14 @@ private fun GastoDialog(state: GastosUiState, onRegistrar: (FormGasto) -> Unit, 
                             ChipFiltro(
                                 selected = persona?.id == p.id,
                                 onClick = {
-                                    persona = p
+                                    persona = p; escribir("persona")
                                     if (p.sueldoCent > 0) monto = (p.sueldoCent / 100.0).let { if (it % 1.0 == 0.0) it.toLong().toString() else "%.2f".format(Locale.US, it) }
                                 },
                                 label = { Text(if (p.puesto.isBlank()) p.nombre else "${p.nombre} · ${p.puesto}") },
                             )
                         }
                     }
+                    if (en("persona")) Text(error.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     OutlinedTextField(
                         value = periodo, onValueChange = { periodo = it.take(60) },
                         label = { Text("Periodo que cubre") }, placeholder = { Text("Ej. Semana 2–7 nov") },
@@ -284,35 +341,40 @@ private fun GastoDialog(state: GastosUiState, onRegistrar: (FormGasto) -> Unit, 
                     )
                 }
                 OutlinedTextField(
-                    value = monto, onValueChange = { monto = it },
+                    value = monto, onValueChange = { monto = it; escribir("monto") },
                     label = { Text("Monto") }, singleLine = true,
-                    isError = monto.isNotBlank() && parseCentavos(monto).let { it == null || it <= 0 },
-                    supportingText = persona?.takeIf { sueldo && it.sueldoCent > 0 }?.let { p -> { Text("Sueldo ${p.periodicidad.label.lowercase()} de referencia: ${dinero(p.sueldoCent)}") } },
+                    isError = en("monto"),
+                    supportingText = if (en("monto")) { { Text(error.orEmpty()) } }
+                        else persona?.takeIf { sueldo && it.sueldoCent > 0 }?.let { p -> { Text("Sueldo ${p.periodicidad.label.lowercase()} de referencia: ${dinero(p.sueldoCent)}") } },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
-                    value = descripcion, onValueChange = { descripcion = it.take(200) },
+                    value = descripcion, onValueChange = { descripcion = it.take(200); escribir("descripcion") },
                     label = { Text(if (sueldo) "Nota (opcional)" else "Descripción") },
                     placeholder = { Text(if (sueldo) "" else "Ej. Recibo de luz de octubre") },
+                    isError = en("descripcion"), supportingText = if (en("descripcion")) { { Text(error.orEmpty()) } } else null,
                     singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
                 Text("Fecha", style = MaterialTheme.typography.labelMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ChipFiltro(selected = dia == hoy, onClick = { dia = hoy }, label = { Text("Hoy") })
-                    ChipFiltro(selected = dia == hoy.minusDays(1), onClick = { dia = hoy.minusDays(1) }, label = { Text("Ayer") })
+                    ChipFiltro(selected = dia == hoy, onClick = { dia = hoy; escribir("dia") }, label = { Text("Hoy") })
+                    ChipFiltro(selected = dia == hoy.minusDays(1), onClick = { dia = hoy.minusDays(1); escribir("dia") }, label = { Text("Ayer") })
                     ChipFiltro(
                         selected = dia != hoy && dia != hoy.minusDays(1),
                         onClick = { calendario = true },
                         label = { Text(if (dia != hoy && dia != hoy.minusDays(1)) fechaCorta(dia.toString()) else "Otra fecha…") },
                     )
                 }
+                if (en("dia")) Text(error.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
+            2 -> {
                 Text("¿Cómo se pagó?", style = MaterialTheme.typography.labelMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PagoGasto.entries.forEach { p ->
                         ChipFiltro(
                             selected = pago == p,
-                            onClick = { pago = p; if (p == PagoGasto.Caja && turno == null) turno = state.turnosAbiertos.singleOrNull() },
+                            onClick = { pago = p; escribir("turno"); if (p == PagoGasto.Caja && turno == null) turno = state.turnosAbiertos.singleOrNull() },
                             label = { Text(p.label) },
                         )
                     }
@@ -324,37 +386,32 @@ private fun GastoDialog(state: GastosUiState, onRegistrar: (FormGasto) -> Unit, 
                         Text("¿De qué caja? Se restará en el corte de ese turno.", style = MaterialTheme.typography.bodySmall)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             state.turnosAbiertos.forEach { t ->
-                                ChipFiltro(selected = turno?.id == t.id, onClick = { turno = t }, label = { Text("${t.cajeroNombre} · desde ${t.horaApertura}") })
+                                ChipFiltro(selected = turno?.id == t.id, onClick = { turno = t; escribir("turno") }, label = { Text(etiquetaTurno(t)) })
                             }
                         }
                     }
+                    if (en("turno")) Text(error.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
+            }
+            else -> {
                 Text("Si hay factura, anota sus datos para el contador (opcional):", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(
-                    value = rfc, onValueChange = { rfc = it.uppercase().take(13) },
+                    value = rfc, onValueChange = { rfc = it.uppercase().take(13); escribir("rfc") },
                     label = { Text("RFC de quien factura") }, placeholder = { Text("Ej. CFE370814QI0") },
+                    isError = en("rfc"), supportingText = if (en("rfc")) { { Text(error.orEmpty()) } } else null,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
                     singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
-                    value = folioFiscal, onValueChange = { folioFiscal = it.uppercase().take(36) },
+                    value = folioFiscal, onValueChange = { folioFiscal = it.uppercase().take(36); escribir("folioFiscal") },
                     label = { Text("Folio fiscal (UUID)") }, placeholder = { Text("36 caracteres con guiones") },
+                    isError = en("folioFiscal"), supportingText = if (en("folioFiscal")) { { Text(error.orEmpty()) } } else null,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
                     singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
-                state.op.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    onRegistrar(FormGasto(dia, parseCentavos(monto), categoria, descripcion, pago, turno.takeIf { pago == PagoGasto.Caja }, persona.takeIf { sueldo }, periodo, rfc, folioFiscal))
-                },
-                enabled = !state.op.guardando,
-            ) { Text(if (state.op.guardando) "Guardando…" else "Registrar") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !state.op.guardando) { Text("Cancelar") } },
-    )
+        }
+    }
 
     if (calendario) {
         val dp = rememberDatePickerState(
@@ -368,7 +425,7 @@ private fun GastoDialog(state: GastosUiState, onRegistrar: (FormGasto) -> Unit, 
             onDismissRequest = { calendario = false },
             confirmButton = {
                 TextButton(onClick = {
-                    dp.selectedDateMillis?.let { dia = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate() }
+                    dp.selectedDateMillis?.let { dia = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate(); escribir("dia") }
                     calendario = false
                 }) { Text("Elegir") }
             },
@@ -426,32 +483,49 @@ private fun PersonaDialog(p: Personal, state: GastosUiState, onGuardar: (Persona
     var periodicidad by remember { mutableStateOf(p.periodicidad) }
     var activo by rememberSaveable { mutableStateOf(p.activo) }
     val sueldoCent = if (sueldo.isBlank()) 0L else parseCentavos(sueldo)
-
-    AlertDialog(
-        onDismissRequest = { if (!state.op.guardando) onDismiss() },
-        title = { Text(if (p.id.isEmpty()) "Agregar persona" else "Editar persona") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(nombre, { nombre = it.take(60) }, label = { Text("Nombre") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(puesto, { puesto = it.take(40) }, label = { Text("Puesto") }, placeholder = { Text("Ej. Cajero, Árbitro, Mantenimiento") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(
-                    sueldo, { sueldo = it }, label = { Text("Sueldo de referencia (opcional)") }, singleLine = true,
-                    isError = sueldoCent == null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth(),
-                )
-                ControlSegmentado(Periodicidad.entries, periodicidad, { periodicidad = it }, { it.label })
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = activo, onCheckedChange = { activo = it })
-                    Text("Activo (aparece al pagar sueldos)")
-                }
-                state.op.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    var errorLocal by remember { mutableStateOf<String?>(null) }
+    val err = rememberErrorCampo(errorLocal ?: state.op.error, "nombre", "sueldo")
+    FormularioVista(
+        titulo = if (p.id.isEmpty()) "Agregar persona" else "Editar persona",
+        onCerrar = onDismiss,
+        onGuardar = {
+            err.alEnviar()
+            // Mismo orden que el panel (guardarPersona)
+            errorLocal = when {
+                nombre.isBlank() -> "Escribe el nombre."
+                sueldoCent == null -> "El sueldo no es válido."
+                else -> null
             }
+            if (errorLocal == null) onGuardar(p.copy(nombre = nombre, puesto = puesto, sueldoCent = sueldoCent!!, periodicidad = periodicidad, activo = activo))
         },
-        confirmButton = {
-            Button(
-                onClick = { sueldoCent?.let { onGuardar(p.copy(nombre = nombre, puesto = puesto, sueldoCent = it, periodicidad = periodicidad, activo = activo)) } },
-                enabled = !state.op.guardando && sueldoCent != null,
-            ) { Text(if (state.op.guardando) "Guardando…" else "Guardar") }
+        error = err.pie,
+        enviando = state.op.guardando,
+        textoCancelar = "Volver",
+        previa = {
+            TarjetaPrevia(
+                icono = Icons.Default.Badge,
+                titulo = nombre.trim().ifEmpty { "Nombre" },
+                vacio = nombre.isBlank(),
+                detalle = listOf(puesto.trim().ifEmpty { "Sin puesto" }, if (activo) "" else "inactivo").filter { it.isNotEmpty() }.joinToString(" · "),
+                dato = sueldoCent?.takeIf { it > 0 }?.let { dinero(it) },
+                abajo = sueldoCent?.takeIf { it > 0 }?.let { { ChipsPrevia(listOf(periodicidad.label)) } },
+            )
         },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !state.op.guardando) { Text("Volver") } },
-    )
+    ) {
+        OutlinedTextField(
+            nombre, { nombre = it.take(60); err.alEscribir("nombre") }, label = { Text("Nombre") }, singleLine = true,
+            isError = err.es("nombre"), supportingText = err.texto("nombre"), modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(puesto, { puesto = it.take(40) }, label = { Text("Puesto") }, placeholder = { Text("Ej. Cajero, Árbitro, Mantenimiento") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(
+            sueldo, { sueldo = it; err.alEscribir("sueldo") }, label = { Text("Sueldo de referencia (opcional)") }, singleLine = true,
+            isError = err.es("sueldo"), supportingText = err.texto("sueldo"),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth(),
+        )
+        ControlSegmentado(Periodicidad.entries, periodicidad, { periodicidad = it }, { it.label })
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = activo, onCheckedChange = { activo = it })
+            Text("Activo (aparece al pagar sueldos)")
+        }
+    }
 }

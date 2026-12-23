@@ -36,6 +36,7 @@ import com.blacklabs.cantera.admin.data.mensajeDeError
 import com.blacklabs.cantera.admin.domain.EstadoResultados
 import com.blacklabs.cantera.admin.ui.components.EmptyState
 import com.blacklabs.cantera.admin.ui.components.LoadingBox
+import com.blacklabs.cantera.admin.ui.components.RefrescarAlDeslizar
 import com.blacklabs.cantera.admin.ui.components.SectionCard
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -58,12 +59,14 @@ data class ResultadosUiState(
     /** Lo leído para [resultado]; con esto se arma el libro CSV sin volver a leer. */
     val datos: DatosMes? = null,
     val exportando: Boolean = false,
+    val cargando: Boolean = false,
 )
 
 /** Lo que se leyó de Firestore para el mes (ver ResultadosViewModel.cargar). */
 data class DatosMes(
     val ventasPorMetodo: Map<String, Long>,
     val costoCent: Long,
+    val cortesiasCostoCent: Long = 0,
     val cobros: List<com.blacklabs.cantera.admin.data.Cobro>,
     val pagosEscuela: Map<String, com.blacklabs.cantera.admin.data.PagoMes>,
     val gastos: List<com.blacklabs.cantera.admin.data.Gasto>,
@@ -95,6 +98,7 @@ class ResultadosViewModel(
     fun cargar() {
         val mes = _state.value.mes
         carga?.cancel()
+        _state.update { it.copy(cargando = true) }
         carga = viewModelScope.launch {
             runCatching {
                 val m = mes.toString()
@@ -110,6 +114,7 @@ class ResultadosViewModel(
                 val datos = DatosMes(
                     ventasPorMetodo = porMetodo,
                     costoCent = (r["costoCent"] as? Number)?.toLong() ?: 0,
+                    cortesiasCostoCent = ((r["cortesias"] as? Map<*, *>)?.get("costoCent") as? Number)?.toLong() ?: 0,
                     cobros = cobrosMes.await(),
                     pagosEscuela = pagos.await(),
                     gastos = gastos.await(),
@@ -121,9 +126,10 @@ class ResultadosViewModel(
                     pagosEscuela = datos.pagosEscuela.values,
                     gastos = datos.gastos,
                     ventasPorMetodo = porMetodo,
+                    cortesiasCostoCent = datos.cortesiasCostoCent,
                 )
-            }.onSuccess { (datos, res) -> _state.update { if (it.mes == mes) it.copy(resultado = res, datos = datos) else it } }
-                .onFailure { e -> _state.update { if (it.mes == mes) it.copy(error = mensajeDeError(e)) else it } }
+            }.onSuccess { (datos, res) -> _state.update { if (it.mes == mes) it.copy(resultado = res, datos = datos, error = null, cargando = false) else it } }
+                .onFailure { e -> _state.update { if (it.mes == mes) it.copy(error = mensajeDeError(e), cargando = false) else it } }
         }
     }
 
@@ -156,6 +162,7 @@ class ResultadosViewModel(
                 m, d.ventasPorMetodo, d.costoCent, d.cobros, d.pagosEscuela, d.gastos, alumnos,
                 dias = EstadoResultados.ventasPorDia(diarios.map { it.id to it.datos }),
                 compras = comprasMes,
+                cortesiasCostoCent = d.cortesiasCostoCent,
             )
             _state.update { it.copy(exportando = false) }
             listo("cantera-libro-${s.mes}.csv", csv)
@@ -181,95 +188,98 @@ private val ES = Locale.forLanguageTag("es-MX")
 @Composable
 fun ResultadosContenido(modifier: Modifier = Modifier, vm: ResultadosViewModel = viewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
-    LazyColumn(
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = modifier.fillMaxSize(),
-    ) {
-        item {
-            NavegadorPeriodo(
-                etiqueta = state.mes.format(DateTimeFormatter.ofPattern("MMMM yyyy", ES)).replaceFirstChar { it.uppercase() },
-                onAnterior = { vm.moverMes(-1) },
-                onSiguiente = { vm.moverMes(1) },
-                siguienteHabilitado = state.mes != YearMonth.now(),
-                descripcionAnterior = "Mes anterior",
-                descripcionSiguiente = "Mes siguiente",
-                modifier = Modifier.widthIn(max = 720.dp),
-            )
-        }
-        val r = state.resultado
-        when {
-            state.error != null -> item { EmptyState(Icons.Default.ErrorOutline, "No se pudo calcular", subtitle = state.error) }
-            r == null -> item { LoadingBox(Modifier.padding(32.dp), "Sumando el mes…") }
-            else -> {
-                item {
-                    val ganancia = r.utilidadCent >= 0
-                    SectionCard(if (ganancia) "Utilidad del mes" else "Pérdida del mes", Modifier.widthIn(max = 720.dp)) {
-                        Text(
-                            dinero(r.utilidadCent),
-                            style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Black),
-                            color = if (ganancia) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                        )
-                        r.margenPct?.let {
-                            Text("Margen ${"%.1f".format(ES, it)}% sobre ${dinero(r.ingresosCent)} de ingresos", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    RefrescarAlDeslizar(state.cargando, { vm.cargar() }, modifier.fillMaxSize()) {
+        LazyColumn(
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            item {
+                NavegadorPeriodo(
+                    etiqueta = state.mes.format(DateTimeFormatter.ofPattern("MMMM yyyy", ES)).replaceFirstChar { it.uppercase() },
+                    onAnterior = { vm.moverMes(-1) },
+                    onSiguiente = { vm.moverMes(1) },
+                    siguienteHabilitado = state.mes != YearMonth.now(),
+                    descripcionAnterior = "Mes anterior",
+                    descripcionSiguiente = "Mes siguiente",
+                    modifier = Modifier.widthIn(max = 720.dp),
+                )
+            }
+            val r = state.resultado
+            when {
+                state.error != null -> item { EmptyState(Icons.Default.ErrorOutline, "No se pudo calcular", subtitle = state.error) }
+                r == null -> item { LoadingBox(Modifier.padding(32.dp), "Sumando el mes…") }
+                else -> {
+                    item {
+                        val ganancia = r.utilidadCent >= 0
+                        SectionCard(if (ganancia) "Utilidad del mes" else "Pérdida del mes", Modifier.widthIn(max = 720.dp)) {
+                            Text(
+                                dinero(r.utilidadCent),
+                                style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Black),
+                                color = if (ganancia) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                            )
+                            r.margenPct?.let {
+                                Text("Margen ${"%.1f".format(ES, it)}% sobre ${dinero(r.ingresosCent)} de ingresos", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
                     }
-                }
-                item {
-                    SectionCard("Ingresos", Modifier.widthIn(max = 720.dp)) {
-                        r.ingresos.forEach { Renglon(it.etiqueta, dinero(it.cent)) }
-                        HorizontalDivider()
-                        Renglon("Total ingresos", dinero(r.ingresosCent), fuerte = true)
-                    }
-                }
-                item {
-                    SectionCard("Costos y gastos", Modifier.widthIn(max = 720.dp)) {
-                        Renglon("Costo de lo vendido en la tienda", dinero(r.costoVentasCent))
-                        r.gastos.forEach { (cat, cent) -> Renglon(cat.label, dinero(cent)) }
-                        HorizontalDivider()
-                        Renglon("Total", dinero(r.costoVentasCent + r.gastosCent), fuerte = true)
-                    }
-                }
-                if (r.entradasPorMetodo.isNotEmpty() || r.salidasPorMetodo.isNotEmpty()) {
                     item {
-                        SectionCard("Por forma de pago", Modifier.widthIn(max = 720.dp)) {
-                            Text("Entró", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            r.entradasPorMetodo.forEach { (m, c) -> Renglon(m, dinero(c)) }
-                            if (r.salidasPorMetodo.isNotEmpty()) {
-                                HorizontalDivider()
-                                Text("Salió (gastos)", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                r.salidasPorMetodo.forEach { (m, c) -> Renglon(m, dinero(c)) }
+                        SectionCard("Ingresos", Modifier.widthIn(max = 720.dp)) {
+                            r.ingresos.forEach { Renglon(it.etiqueta, dinero(it.cent)) }
+                            HorizontalDivider()
+                            Renglon("Total ingresos", dinero(r.ingresosCent), fuerte = true)
+                        }
+                    }
+                    item {
+                        SectionCard("Costos y gastos", Modifier.widthIn(max = 720.dp)) {
+                            Renglon("Costo de lo vendido en la tienda", dinero(r.costoVentasCent))
+                            if (r.cortesiasCostoCent > 0) Renglon("Cortesías (a costo)", dinero(r.cortesiasCostoCent))
+                            r.gastos.forEach { (cat, cent) -> Renglon(cat.label, dinero(cent)) }
+                            HorizontalDivider()
+                            Renglon("Total", dinero(r.costoVentasCent + r.cortesiasCostoCent + r.gastosCent), fuerte = true)
+                        }
+                    }
+                    if (r.entradasPorMetodo.isNotEmpty() || r.salidasPorMetodo.isNotEmpty()) {
+                        item {
+                            SectionCard("Por forma de pago", Modifier.widthIn(max = 720.dp)) {
+                                Text("Entró", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                r.entradasPorMetodo.forEach { (m, c) -> Renglon(m, dinero(c)) }
+                                if (r.salidasPorMetodo.isNotEmpty()) {
+                                    HorizontalDivider()
+                                    Text("Salió (gastos)", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    r.salidasPorMetodo.forEach { (m, c) -> Renglon(m, dinero(c)) }
+                                }
+                                Text(
+                                    "Para cuadrar con el banco: tarjeta y transferencia deben aparecer en el estado de cuenta.",
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
+                        }
+                    }
+                    item {
+                        val context = LocalContext.current
+                        OutlinedButton(
+                            onClick = {
+                                vm.exportar(
+                                    aviso = { android.widget.Toast.makeText(context, "No se pudo armar el libro: $it", android.widget.Toast.LENGTH_LONG).show() },
+                                ) { nombre, csv -> compartirCsv(context, nombre, csv) }
+                            },
+                            enabled = !state.exportando && state.datos != null,
+                            modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth(),
+                        ) {
+                            Icon(Icons.Default.FileDownload, null)
+                            Text(if (state.exportando) "  Preparando…" else "  Exportar libro del mes (CSV)")
+                        }
+                    }
+                    item {
+                        Column(Modifier.widthIn(max = 720.dp)) {
                             Text(
-                                "Para cuadrar con el banco: tarjeta y transferencia deben aparecer en el estado de cuenta.",
+                                "Tienda: ventas del mes ya sin cancelaciones. Cuotas y rentas: cobros registrados en el mes. " +
+                                    "Escuelita: pagos de la cuota de ese mes. Gastos: los registrados en Gastos (sin cancelados).",
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                    }
-                }
-                item {
-                    val context = LocalContext.current
-                    OutlinedButton(
-                        onClick = {
-                            vm.exportar(
-                                aviso = { android.widget.Toast.makeText(context, "No se pudo armar el libro: $it", android.widget.Toast.LENGTH_LONG).show() },
-                            ) { nombre, csv -> compartirCsv(context, nombre, csv) }
-                        },
-                        enabled = !state.exportando && state.datos != null,
-                        modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth(),
-                    ) {
-                        Icon(Icons.Default.FileDownload, null)
-                        Text(if (state.exportando) "  Preparando…" else "  Exportar libro del mes (CSV)")
-                    }
-                }
-                item {
-                    Column(Modifier.widthIn(max = 720.dp)) {
-                        Text(
-                            "Tienda: ventas del mes ya sin cancelaciones. Cuotas y rentas: cobros registrados en el mes. " +
-                                "Escuelita: pagos de la cuota de ese mes. Gastos: los registrados en Gastos (sin cancelados).",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
                     }
                 }
             }

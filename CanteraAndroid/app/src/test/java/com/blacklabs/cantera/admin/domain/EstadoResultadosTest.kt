@@ -34,6 +34,8 @@ class EstadoResultadosTest {
                 cobro(ConceptoCobro.Abono, 10_000),
                 cobro(ConceptoCobro.Renta, 120_000),
                 cobro(ConceptoCobro.Renta, 50_000, estado = "cancelado"),
+                cobro(ConceptoCobro.Padel, 30_000),
+                cobro(ConceptoCobro.Padel, 9_000, estado = "cancelado"),
             ),
             pagosEscuela = listOf(PagoMes(60_000, "efectivo", "2026-11-03"), PagoMes(60_000, "transferencia", "2026-11-05")),
             gastos = listOf(gasto(CategoriaGasto.Renta, 500_000), gasto(CategoriaGasto.Sueldos, 200_000), gasto(CategoriaGasto.Otros, 1, estado = "cancelado")),
@@ -43,11 +45,12 @@ class EstadoResultadosTest {
         assertEquals(300_000L, porEtiqueta["Inscripciones"])
         assertEquals(100_000L, porEtiqueta["Arbitrajes y abonos"])
         assertEquals(120_000L, porEtiqueta["Rentas de cancha"])
+        assertEquals(30_000L, porEtiqueta["Rentas de pádel"])
         assertEquals(120_000L, porEtiqueta["Escuelita"])
-        assertEquals(1_640_000, r.ingresosCent)
+        assertEquals(1_670_000, r.ingresosCent)
         assertEquals(700_000, r.gastosCent)
-        assertEquals(1_640_000 - 400_000 - 700_000L, r.utilidadCent)
-        assertEquals(540_000 * 100.0 / 1_640_000, r.margenPct!!, 0.0001)
+        assertEquals(1_670_000 - 400_000 - 700_000L, r.utilidadCent)
+        assertEquals(570_000 * 100.0 / 1_670_000, r.margenPct!!, 0.0001)
     }
 
     @Test
@@ -134,5 +137,22 @@ class EstadoResultadosTest {
         assertEquals("2026-11-05,Compra,Mercancía,Botanas · 1 pieza · pagada,Contado,,50.00,COMPRA02,,", csv[3])
         assertEquals("2026-11-06,Ingreso,Tienda,Ventas del día · 3 tickets,Efectivo,30.00,,,,", csv[4])
         assertEquals("2026-11-07,Ingreso,Tienda,Ventas del día · 1 ticket,Efectivo,10.00,,,,", csv[5])
+    }
+
+    @Test
+    fun `las cortesias se restan a costo en la utilidad y salen en el libro`() {
+        val r = EstadoResultados.calcular(
+            ventasCent = 100_000, costoCent = 40_000, cobros = emptyList(), pagosEscuela = emptyList(),
+            gastos = listOf(gasto(CategoriaGasto.Otros, 10_000)), cortesiasCostoCent = 5_000,
+        )
+        assertEquals(5_000L, r.cortesiasCostoCent)
+        assertEquals(55_000L, r.utilidadBrutaCent)
+        assertEquals(45_000L, r.utilidadCent)
+        assertEquals(100_000L, r.ingresosCent) // una cortesía no es ingreso
+        val sin = EstadoResultados.calcular(100_000, 40_000, emptyList(), emptyList(), emptyList())
+        assertEquals(0L, sin.cortesiasCostoCent)
+        val csv = EstadoResultados.libroCsv("2026-11", mapOf("efectivo" to 100_000L), 40_000, emptyList(), emptyMap(), emptyList(), cortesiasCostoCent = 5_000)
+        assert(csv.contains("2026-11,Costo,Cortesías,Tienda · regalado a costo,,,50.00,"))
+        assert(!EstadoResultados.libroCsv("2026-11", emptyMap(), 1, emptyList(), emptyMap(), emptyList()).contains("Cortesías"))
     }
 }

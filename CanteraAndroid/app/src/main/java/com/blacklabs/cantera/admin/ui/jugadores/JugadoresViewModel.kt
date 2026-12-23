@@ -80,6 +80,25 @@ class JugadoresViewModel(private val repo: CanteraRepository = CanteraRepository
         }
     }
 
+    /** Junta [quita] en [queda] (ver CanteraRepository.unificarJugadores); [onListo] se llama solo si se unificó. */
+    fun unificar(queda: Jugador, quita: Jugador, usuario: Usuario?, onListo: () -> Unit) {
+        if (_state.value.creando) return
+        viewModelScope.launch {
+            _state.update { it.copy(creando = true) }
+            runCatching { repo.unificarJugadores(queda.id, quita.id, usuario) }
+                .onSuccess { n ->
+                    _state.update { it.copy(creando = false) }
+                    onListo()
+                    val torneos = if (n == 0) "" else " ($n ${if (n == 1) "torneo actualizado" else "torneos actualizados"})"
+                    _mensajes.emit("${quita.nombre} quedó unificado en ${queda.nombre}$torneos")
+                }
+                .onFailure { e ->
+                    _state.update { it.copy(creando = false) }
+                    _mensajes.emit("No se pudo unificar: ${e.message}")
+                }
+        }
+    }
+
     /**
      * Crea el jugador y lo entrega en [onCreado]. Si ya existe uno con el mismo nombre
      * y año de nacimiento, entrega ese en lugar de duplicarlo.

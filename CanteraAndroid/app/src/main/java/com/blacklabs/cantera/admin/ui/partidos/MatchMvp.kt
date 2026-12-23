@@ -1,5 +1,7 @@
 package com.blacklabs.cantera.admin.ui.partidos
 
+import com.blacklabs.cantera.admin.ui.components.Pill
+import com.blacklabs.cantera.admin.domain.SugerenciaMvp
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,7 +14,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import com.blacklabs.cantera.admin.ui.components.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -40,7 +42,16 @@ internal fun MvpDialog(state: MatchUiState, onConfirmar: (SeleccionMvp?) -> Unit
     val candidatos = Lado.entries.flatMap { lado ->
         state.jugadores(lado).mapIndexedNotNull { i, j -> if (j.asistencia) Triple(SeleccionMvp(lado, i), j, lado) else null }
     }.sortedByDescending { it.second.goles }
-    var elegido by remember { mutableStateOf<SeleccionMvp?>(null) }
+    // Ya viene elegido el sugerido: el que más goles metió (SugerenciaMvp ↔ partidos/mvp.js en la web)
+    val sugerido = remember(state.local, state.visitor, state.ganadorDesempate) {
+        val aCandidato = { j: JugadorPartido -> SugerenciaMvp.Candidato(j.goles, j.faltas, j.rojas, j.asistencia) }
+        SugerenciaMvp.sugerir(
+            state.local.map(aCandidato),
+            state.visitor.map(aCandidato),
+            SugerenciaMvp.ladoGanador(state.golesLocal, state.golesVisitor, state.ganadorDesempate, partido.local),
+        )?.let { SeleccionMvp(if (it.lado == "local") Lado.Local else Lado.Visitor, it.index) }
+    }
+    var elegido by remember { mutableStateOf(sugerido) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -64,7 +75,17 @@ internal fun MvpDialog(state: MatchUiState, onConfirmar: (SeleccionMvp?) -> Unit
                     items(candidatos, key = { "${it.first.lado}-${it.first.index}" }) { (sel, j, lado) ->
                         FilaMvp(seleccionado = elegido == sel, onClick = { elegido = sel }) {
                             Column(Modifier.weight(1f)) {
-                                Text(j.nombre, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(j.nombre, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f, fill = false))
+                                    if (sel == sugerido) {
+                                        Pill(
+                                            "Sugerido",
+                                            background = MaterialTheme.colorScheme.tertiaryContainer,
+                                            content = MaterialTheme.colorScheme.onTertiaryContainer,
+                                            modifier = Modifier.padding(start = 6.dp),
+                                        )
+                                    }
+                                }
                                 Text(
                                     (if (lado == Lado.Local) partido.local else partido.visitor.orEmpty()) +
                                         if (j.goles > 0) " · ${j.goles} ${if (j.goles == 1) "gol" else "goles"}" else "",

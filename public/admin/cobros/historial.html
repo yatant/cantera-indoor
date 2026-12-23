@@ -7,14 +7,15 @@
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#000000">
   <link rel="icon" href="/icons/icono.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="preload" href="/fonts/saira.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/saira-italica.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/fuentes.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
   <link rel="stylesheet" href="/css/cantera.css">
   <link rel="stylesheet" href="/css/admin.css">
+  <link rel="stylesheet" href="/css/admin-pantallas.css">
   <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
-  <script>try { var t = localStorage.getItem('tema'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+  <script src="/js/tema.js"></script>
 </head>
 <body>
 <div id="app" v-cloak>
@@ -28,8 +29,9 @@
         <button class="btn sm" aria-label="Mes siguiente" :disabled="s.mes === actual" @click="moverMes(1)"><i class="fa-solid fa-chevron-right"></i></button>
       </div>
     </div>
-    <div v-if="s.lista === null" class="spinner"></div>
+    <div v-if="s.lista === null" class="esqueleto" role="status" aria-label="Cargando…"></div>
     <template v-else>
+      <div v-if="s.mes === actual" class="chips" style="margin-bottom:12px"><button v-for="(n, k) in RANGOS" :key="k" :class="{ on: s.rango === k }" @click="s.rango = k">{{ n }}</button></div>
       <div class="grid2" style="margin-top:0;margin-bottom:16px">
         <div class="card panel"><div class="label">Cobrado</div><div class="kpi"><div class="valor" style="padding:0">{{ dinero(total) }}</div></div>
           <div v-for="x in porConcepto" :key="x.id" class="pago"><span>{{ x.label }}</span><b>{{ dinero(x.cent) }}</b></div></div>
@@ -37,17 +39,17 @@
           <div v-for="x in porMetodo" :key="x.id" class="pago"><span>{{ x.label }}</span><b>{{ dinero(x.cent) }}</b></div>
           <div v-if="!porMetodo.length" class="faint">Sin cobros.</div></div>
       </div>
-      <div v-if="!s.lista.length" class="card empty"><i class="fa-solid fa-clock-rotate-left"></i><h3>Sin cobros este mes</h3></div>
+      <div v-if="!visibles.length" class="card empty"><i class="fa-solid fa-clock-rotate-left"></i><h3>{{ s.rango === 'hoy' && s.mes === actual ? 'Sin cobros hoy' : s.rango === 'semana' && s.mes === actual ? 'Sin cobros esta semana' : 'Sin cobros este mes' }}</h3></div>
       <div v-else class="card tabla-wrap">
         <table class="tabla">
           <thead><tr><th>Fecha</th><th>De quién</th><th class="opc">Concepto</th><th class="opc">Pago</th><th class="r">Monto</th><th></th></tr></thead>
           <tbody>
-            <tr v-for="x in s.lista" :key="x.id" :class="{ cancelada: x.estado !== 'ok' }">
-              <td>{{ diaDe(x.fechaLocal) }} <span class="faint">{{ (x.fechaLocal || '').slice(11, 16) }}</span></td>
+            <tr v-for="x in visibles" :key="x.id" :class="{ cancelada: x.estado !== 'ok' }">
+              <td>{{ fechaDe(x.fechaLocal) }} <span class="faint">{{ (x.fechaLocal || '').slice(11, 16) }}</span></td>
               <td><b>{{ deQuien(x) }}</b><div class="faint" style="font-size:12px">{{ x.tipo === 'renta' ? 'Renta ' + x.rentaFecha : x.torneoNombre }} · {{ x.registradoNombre }}</div>
                 <span v-if="x.estado !== 'ok'" class="chip" style="margin-top:4px">Cancelado</span></td>
               <td class="opc">{{ CONCEPTOS[x.concepto] }}</td>
-              <td class="opc">{{ METODOS_PAGO[x.metodo] || x.metodo }}</td>
+              <td class="opc metodo"><span>{{ METODOS_PAGO[x.metodo] || x.metodo }}</span></td>
               <td class="r total"><b>{{ dinero(x.montoCent) }}</b></td>
               <td class="r" style="white-space:nowrap"><button class="btn sm" @click="verRecibo(x)" title="Recibo"><i class="fa-solid fa-receipt"></i></button>
                 <button v-if="esAdmin() && x.estado === 'ok'" class="btn sm danger" style="margin-left:4px" title="Cancelar cobro" @click="abrirCancelar(x)"><i class="fa-solid fa-ban"></i></button></td>
@@ -62,14 +64,14 @@
       <h3>{{ c.cobrar.titulo }}</h3>
       <div style="display:grid;gap:14px">
         <div v-if="c.cobrar.conceptos.length > 1" class="chips"><button type="button" v-for="k in c.cobrar.conceptos" :key="k" :class="{ on: c.cobrar.concepto === k }" @click="c.cobrar.concepto = k">{{ CONCEPTOS[k] }}</button></div>
-        <label class="field">Monto<input v-model="c.cobrar.monto" inputmode="decimal" placeholder="$0.00" v-foco></label>
+        <label class="field">Monto<input v-model="c.cobrar.monto" inputmode="decimal" placeholder="$0.00" v-foco :aria-invalid="c.cobrar.campoMonto" aria-describedby="error-monto" @input="c.cobrar.campoMonto = false"><span v-if="c.cobrar.campoMonto && c.cobrar.error" id="error-monto" class="error-campo">{{ c.cobrar.error }}</span></label>
         <p v-if="c.cobrar.sugeridoCent > 0" class="faint" style="margin:-8px 0 0;font-size:12px">Debe {{ dinero(c.cobrar.sugeridoCent) }}</p>
         <div class="field">Forma de pago<div class="chips"><button type="button" v-for="(n, k) in METODOS_PAGO" :key="k" :class="{ on: c.cobrar.metodo === k }" @click="c.cobrar.metodo = k">{{ n }}</button></div></div>
         <label class="field">Nota (opcional)<input v-model="c.cobrar.nota" maxlength="200"></label>
         <p v-if="c.turno" class="faint" style="margin:0;font-size:12px">Va a tu turno de caja: el efectivo se suma a tu corte.</p>
       </div>
-      <div v-if="c.cobrar.error" class="error">{{ c.cobrar.error }}</div>
-      <div class="acciones"><button type="button" class="btn" @click="c.cobrar = null" :disabled="c.cobrar.enviando">Cancelar</button><button class="btn primary" :disabled="c.cobrar.enviando">{{ c.cobrar.enviando ? 'Guardando…' : 'Cobrar' }}</button></div>
+      <div v-if="c.cobrar.error && !c.cobrar.campoMonto" class="error">{{ c.cobrar.error }}</div>
+      <div class="acciones"><button type="button" class="btn" @click="c.cobrar = null" :disabled="c.cobrar.enviando">Cancelar</button><button class="btn primary" :disabled="c.cobrar.enviando" :aria-busy="c.cobrar.enviando">{{ c.cobrar.enviando ? 'Guardando…' : 'Cobrar' }}</button></div>
     </form>
   </div>
   <div v-if="c.recibo" class="modal-bg" @click.self="c.recibo = null">
@@ -97,7 +99,7 @@
       <p class="muted" style="margin-top:-6px">{{ CONCEPTOS[c.cancelar.cobro.concepto] }} de {{ deQuien(c.cancelar.cobro) }} por {{ dinero(c.cancelar.cobro.montoCent) }} (folio {{ folio(c.cancelar.cobro) }}). Deja de contar y queda en la bitácora.</p>
       <label class="field">Motivo (opcional)<input v-model="c.cancelar.motivo" maxlength="120"></label>
       <div v-if="c.cancelar.error" class="error">{{ c.cancelar.error }}</div>
-      <div class="acciones"><button type="button" class="btn" @click="c.cancelar = null">Volver</button><button class="btn primary" :disabled="c.cancelar.enviando">Cancelar cobro</button></div>
+      <div class="acciones"><button type="button" class="btn" @click="c.cancelar = null">Volver</button><button class="btn primary" :disabled="c.cancelar.enviando" :aria-busy="c.cancelar.enviando">Cancelar cobro</button></div>
     </form>
   </div>
 </pos-marco>

@@ -2,7 +2,7 @@
 // Uso, desde la raíz del repo:  cd pruebas-reglas && npm install && npm test
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
-import { ref, get, set, remove, update } from 'firebase/database';
+import { ref, get, set, remove, update, serverTimestamp } from 'firebase/database';
 
 const env = await initializeTestEnvironment({
   projectId: 'demo-cantera',
@@ -58,6 +58,19 @@ await caso('un nombre de torneo enorme se rechaza', () =>
   assertFails(set(ref(db('rafa'), 'en_vivo/partido'), vivo({ torneo: 'x'.repeat(500) }))));
 await caso('nada fuera de en_vivo se lee', () => assertFails(get(ref(db('rafa'), 'otra'))));
 await caso('nada fuera de en_vivo se escribe', () => assertFails(set(ref(db('rafa'), 'otra'), { a: 1 })));
+
+console.log('Versiones de la liga (versiones/{clave})');
+await caso('sin sesión se lee la versión de torneos y de jornadas', async () => {
+  await assertSucceeds(get(ref(db(null), 'versiones/torneos')));
+  await assertSucceeds(get(ref(db(null), 'versiones/jornadas')));
+});
+await caso('con sesión se sube la versión con la hora del servidor', () => assertSucceeds(set(ref(db('rafa'), 'versiones/torneos'), serverTimestamp())));
+await caso('una versión que no es la hora del servidor se rechaza', () => assertFails(set(ref(db('rafa'), 'versiones/torneos'), 123)));
+await caso('sin sesión no se sube la versión', () => assertFails(set(ref(db(null), 'versiones/jornadas'), serverTimestamp())));
+await caso('anónimo no sube la versión', () =>
+  assertFails(set(ref(db('anon', { firebase: { sign_in_provider: 'anonymous' } }), 'versiones/torneos'), serverTimestamp())));
+await caso('no se escribe una versión que no existe', () => assertFails(set(ref(db('rafa'), 'versiones/otra'), serverTimestamp())));
+await caso('no se lee todo versiones de golpe', () => assertFails(get(ref(db(null), 'versiones'))));
 
 await env.cleanup();
 console.log(`\n${ok} correctas, ${mal} fallidas`);

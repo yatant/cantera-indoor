@@ -6,14 +6,14 @@ import com.blacklabs.cantera.admin.data.Cancha
 import com.blacklabs.cantera.admin.data.CanteraRepository
 import com.blacklabs.cantera.admin.data.CobrosRepository
 import com.blacklabs.cantera.admin.data.Canchas
-import com.blacklabs.cantera.admin.data.GrupoLigado
 import com.blacklabs.cantera.admin.data.Horarios
 import com.blacklabs.cantera.admin.data.PartidoSemana
 import com.blacklabs.cantera.admin.data.Renta
 import com.blacklabs.cantera.admin.data.Torneo
 import com.blacklabs.cantera.admin.data.TorneoStatus
 import com.blacklabs.cantera.admin.domain.AgendaRentas
-import com.blacklabs.cantera.admin.domain.EquiposLigados
+import com.blacklabs.cantera.admin.domain.CambiosJornada
+import com.blacklabs.cantera.admin.domain.Empalmes
 import com.blacklabs.cantera.admin.domain.JornadaGenerator
 import com.blacklabs.cantera.admin.ui.components.DiaResumen
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -47,15 +47,18 @@ data class JornadaUiState(
     val publicando: Boolean = false,
     /** Rentas de la semana (todas las canchas). Vacío si el usuario no puede verlas (árbitro). */
     val rentas: List<Renta> = emptyList(),
-    /** Equipos ligados entre canchas (no juegan a la misma hora). */
-    val grupos: List<GrupoLigado> = emptyList(),
     /** Lo publicado esta semana en las otras canchas: id de cancha → partidos. */
     val otrasJornadas: Map<String, Map<String, PartidoSemana>> = emptyMap(),
-    /** Todos los torneos activos (de todas las canchas), para ligar equipos y sugerir. */
+    /** Todos los torneos activos (de todas las canchas), para revisar jugadores en dos canchas a la vez. */
     val torneosTodas: List<Torneo> = emptyList(),
-    /** Solo el admin liga equipos (el árbitro ve los avisos). */
-    val puedeLigar: Boolean = false,
+    /** Vista previa del autogenerador: horarios nuevos (resaltados) hasta «Aplicar» o «Descartar». */
+    val previaNuevos: List<String> = emptyList(),
+    /** Tablero de antes de autogenerar, para «Descartar». */
+    val previaAntes: Map<String, PartidoSemana>? = null,
 ) {
+    /** Lo que se va a publicar: "3 nuevos, 1 movido y 1 quitado" (CambiosJornada ↔ jornada/cambios.js). */
+    val textoCambios: String get() = CambiosJornada.texto(CambiosJornada.resumen(remotos, locales))
+
     val cargando get() = cargandoTorneos || cargandoJornada
     val hayCambios get() = locales != remotos
 
@@ -73,13 +76,16 @@ data class JornadaUiState(
     val choquesRentas: Map<String, List<Renta>>
         get() = rentasPorSlot.filterKeys { it in locales }
 
-    /** Por horario, equipos de esta cancha cuyo ligado ya juega a esa hora en otra cancha. */
-    val ocupadosLigados: Map<String, List<EquiposLigados.Empalme>>
-        get() = EquiposLigados.ocupados(cancha.id, grupos, otrasJornadas)
+    /**
+     * Por horario, equipos de esta cancha que comparten jugadores con uno que ya juega a esa hora en otra
+     * cancha. El autogenerador los evita y a mano se avisa.
+     */
+    val ocupados: Map<String, List<Empalmes.Empalme>>
+        get() = Empalmes.ocupados(cancha.id, torneosTodas, otrasJornadas)
 
-    /** Partidos del tablero que se empalman con otra cancha (sin contar los ya jugados). */
-    val choquesLigados: Map<String, List<EquiposLigados.Empalme>>
-        get() = EquiposLigados.choques(locales.filterValues { !it.finalizado }, ocupadosLigados)
+    /** Partidos del tablero con jugadores que también juegan en otra cancha a esa hora (sin contar los ya jugados). */
+    val choques: Map<String, List<Empalmes.Empalme>>
+        get() = Empalmes.choques(locales.filterValues { !it.finalizado }, ocupados)
 
     /** Ocupados / total por día, con aviso si algún partido no tiene rival. */
     val resumenDias: Map<String, DiaResumen>
@@ -120,7 +126,7 @@ class JornadaViewModel(
     private val cobros: CobrosRepository = CobrosRepository.instance,
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(JornadaUiState(cancha = cancha, puedeLigar = conRentas))
+    private val _state = MutableStateFlow(JornadaUiState(cancha = cancha))
     val state = _state.asStateFlow()
 
     private val _mensajes = MutableSharedFlow<String>(extraBufferCapacity = 4)
@@ -140,12 +146,7 @@ class JornadaViewModel(
                     }
                 }
         }
-        viewModelScope.launch {
-            repo.gruposLigados()
-                .catch { e -> _mensajes.emit("No se pudieron cargar los equipos ligados: ${e.message}") }
-                .collect { l -> _state.update { it.copy(grupos = l) } }
-        }
-        // Lo publicado en las otras canchas, para no empalmar a los equipos ligados
+        // Lo publicado en las otras canchas, para no poner a un jugador en dos canchas a la misma hora
         Canchas.todas.filter { it.id != cancha.id }.forEach { otra ->
             viewModelScope.launch {
                 repo.jornada(_state.value.semanaId, otra)
@@ -175,14 +176,21 @@ class JornadaViewModel(
         }
     }
 
-    /** Guarda el partido en [slotKey]. Si venía de otro horario ([origen]), lo mueve. */
-    fun asignar(slotKey: String, torneo: Torneo, local: String, visitor: String?, origen: String = slotKey) {
+    /**
+     * Guarda el partido en [slotKey]. Si venía de otro horario ([origen]), lo mueve. A mano vale aunque el torneo no
+     * tenga ese horario; con [agregarHorario] el horario se agrega al torneo (eso sí se guarda al momento).
+     */
+    fun asignar(slotKey: String, torneo: Torneo, local: String, visitor: String?, origen: String = slotKey, agregarHorario: Boolean = false) {
         val antes = _state.value
-        if (!JornadaGenerator.horarioPermitido(torneo, slotKey, antes.locales[origen], origen)) {
-            _mensajes.tryEmit("${Horarios.diaDe(slotKey)} ${Horarios.horaDe(slotKey)} no está entre los horarios de ${torneo.nombre}.")
-            return
+        if (agregarHorario && !JornadaGenerator.horarioPermitido(torneo, slotKey, antes.locales[origen], origen)) {
+            val texto = "${Horarios.diaDe(slotKey)} ${Horarios.horaDe(slotKey)}"
+            viewModelScope.launch {
+                runCatching { repo.agregarHorarioATorneo(torneo.id, slotKey) }
+                    .onSuccess { _mensajes.emit("$texto agregado a los horarios de ${torneo.nombre}.") }
+                    .onFailure { e -> _mensajes.emit("No se pudo agregar $texto a ${torneo.nombre}: ${e.message}") }
+            }
         }
-        val empalmes = EquiposLigados.empalmesDe(slotKey, local, visitor, antes.ocupadosLigados)
+        val empalmes = Empalmes.empalmesDe(slotKey, local, visitor, antes.ocupados)
         if (empalmes.isNotEmpty()) _mensajes.tryEmit("Ojo: ${empalmes.joinToString("; ") { it.texto }}.")
         _state.update { s ->
             val anterior = s.locales[origen]
@@ -195,11 +203,35 @@ class JornadaViewModel(
                 nombreTorneo = if (mismoPartido) anterior.nombreTorneo else torneo.nombre,
                 status = if (mismoPartido) anterior.status else null,
             )
-            s.copy(locales = s.locales - origen + (slotKey to partido))
+            s.copy(locales = s.locales - origen + (slotKey to partido), previaNuevos = emptyList(), previaAntes = null)
         }
     }
 
-    fun quitar(slotKey: String) = _state.update { it.copy(locales = it.locales - slotKey) }
+    /** Quita el partido de [slotKey] y lo regresa (para «Deshacer»). */
+    fun quitar(slotKey: String): PartidoSemana? {
+        val quitado = _state.value.locales[slotKey]
+        _state.update { it.copy(locales = it.locales - slotKey, previaNuevos = emptyList(), previaAntes = null) }
+        return quitado
+    }
+
+    /** «Deshacer»: vuelve a poner [partido] en [slotKey] si sigue libre. */
+    fun restaurar(slotKey: String, partido: PartidoSemana) {
+        if (slotKey in _state.value.locales) { _mensajes.tryEmit("Ese horario ya se ocupó."); return }
+        _state.update { it.copy(locales = it.locales + (slotKey to partido)) }
+    }
+
+    /** «Deshacer» de limpiar o descartar: regresa el tablero a [antes]. */
+    fun restaurarTablero(antes: Map<String, PartidoSemana>) = _state.update { it.copy(locales = antes) }
+
+    /** Acepta los partidos del autogenerador (quita el resaltado). */
+    fun aplicarPrevia() = _state.update { it.copy(previaNuevos = emptyList(), previaAntes = null) }
+
+    /** Quita los partidos del autogenerador y deja el tablero como estaba. */
+    fun descartarPrevia() {
+        val antes = _state.value.previaAntes ?: return
+        _state.update { it.copy(locales = antes, previaNuevos = emptyList(), previaAntes = null) }
+        _mensajes.tryEmit("Se quitaron los partidos autogenerados")
+    }
 
     fun autogenerar() {
         val s = _state.value
@@ -208,10 +240,23 @@ class JornadaViewModel(
             return
         }
         val rentados = s.rentasPorSlot.keys
-        val ligados = EquiposLigados.bloqueos(s.ocupadosLigados)
-        val r = JornadaGenerator.generar(s.torneos, s.locales, s.cancha, bloqueados = rentados, ocupadosEquipo = ligados)
-        _state.update { it.copy(locales = r.partidos) }
-        val base = if (r.agregados > 0) "Se agregaron ${r.agregados} partidos." else "No hay más cruces posibles."
+        val bloqueosJugadores = Empalmes.bloqueos(s.ocupados)
+        val r = JornadaGenerator.generar(s.torneos, s.locales, s.cancha, bloqueados = rentados, ocupadosEquipo = bloqueosJugadores)
+        val completados = r.completados.size
+        val hubo = r.agregados > 0 || completados > 0
+        // Vista previa: los nuevos salen resaltados hasta «Aplicar» o «Descartar» (igual que el panel web)
+        _state.update {
+            if (hubo) it.copy(locales = r.partidos, previaNuevos = CambiosJornada.horariosNuevos(it.locales, r.partidos), previaAntes = it.locales)
+            else it.copy(locales = r.partidos)
+        }
+        // Los que ya estaban en el tablero (a mano) pueden seguir empalmados: se avisa
+        val porJugadores = _state.value.choques.size
+        val base = (if (r.agregados > 0) "Se agregaron ${r.agregados} partidos." else if (completados > 0) "" else "No hay más cruces posibles.") +
+            when (completados) {
+                0 -> ""
+                1 -> " Se completó 1 horario que tenía un solo equipo."
+                else -> " Se completaron $completados horarios que tenían un solo equipo."
+            }
         val faltan = when (r.sinPartido.size) {
             0 -> ""
             1 -> " Sin partido: ${r.sinPartido.single()}."
@@ -220,41 +265,28 @@ class JornadaViewModel(
         }
         val conRenta = rentados.count { it !in s.locales }
         val avisoRentas = if (conRenta > 0) " Se saltaron $conRenta horarios con renta." else ""
-        val avisoLigados = if (ligados.isNotEmpty() && r.agregados > 0) " Sin empalmes con otras canchas." else ""
-        _mensajes.tryEmit(base + faltan + avisoRentas + avisoLigados + if (r.agregados > 0) " Revisa y publica." else "")
+        val avisoEmpalmes = if (bloqueosJugadores.isNotEmpty() && hubo && porJugadores == 0) " Sin empalmes con otras canchas." else ""
+        _mensajes.tryEmit(base + faltan + avisoRentas + avisoEmpalmes + Empalmes.avisoJugadores(porJugadores) + if (hubo) " Revisa los resaltados y aplica o descarta." else "")
     }
 
-    // ---------- Equipos ligados ----------
-
-    /**
-     * Guarda el grupo si es válido. Los errores van a [onError] y no al snackbar: el diálogo y la hoja
-     * de equipos ligados lo tapan y parecería que no pasó nada.
-     */
-    fun guardarGrupo(grupo: GrupoLigado, onError: (String) -> Unit, onDone: () -> Unit) {
-        EquiposLigados.validar(grupo, _state.value.grupos)?.let { onError(it); return }
-        viewModelScope.launch {
-            runCatching { repo.guardarGrupoLigado(grupo) }
-                .onSuccess { _mensajes.emit("Equipos ligados: ${grupo.nombre.trim()}"); onDone() }
-                .onFailure { e -> onError("No se pudo guardar: ${e.message}") }
-        }
+    /** Deja el tablero vacío y regresa lo que había (para «Deshacer»). */
+    fun limpiar(): Map<String, PartidoSemana> {
+        val antes = _state.value.locales
+        _state.update { it.copy(locales = emptyMap(), previaNuevos = emptyList(), previaAntes = null) }
+        return antes
     }
 
-    fun borrarGrupo(grupo: GrupoLigado, onError: (String) -> Unit) {
-        viewModelScope.launch {
-            runCatching { repo.borrarGrupoLigado(grupo.id) }
-                .onSuccess { _mensajes.emit("Se quitó «${grupo.nombre}»") }
-                .onFailure { e -> onError("No se pudo quitar: ${e.message}") }
-        }
+    /** Regresa el tablero a lo publicado y devuelve lo que había (para «Deshacer»). */
+    fun descartarCambios(): Map<String, PartidoSemana> {
+        val antes = _state.value.locales
+        _state.update { it.copy(locales = it.remotos, previaNuevos = emptyList(), previaAntes = null) }
+        return antes
     }
-
-    fun limpiar() = _state.update { it.copy(locales = emptyMap()) }
-
-    fun descartarCambios() = _state.update { it.copy(locales = it.remotos) }
 
     fun publicar() {
         val s = _state.value
         viewModelScope.launch {
-            _state.update { it.copy(publicando = true) }
+            _state.update { it.copy(publicando = true, previaNuevos = emptyList(), previaAntes = null) }
             runCatching { repo.publicarJornada(s.semanaId, s.cancha, s.locales) }
                 .onSuccess {
                     _state.update { it.copy(publicando = false, remotos = s.locales) }

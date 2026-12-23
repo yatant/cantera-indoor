@@ -1,10 +1,15 @@
 package com.blacklabs.cantera.admin.data
 
+import com.blacklabs.cantera.admin.domain.AvisosVideo
 import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.MutableData
 import com.google.firebase.database.Transaction
+import com.google.firebase.database.ValueEventListener
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -121,6 +126,100 @@ class EnVivoRepository(private val db: FirebaseDatabase = FirebaseDatabase.getIn
                 override fun onComplete(error: DatabaseError?, committed: Boolean, snap: DataSnapshot?) = Unit
             })
         }
+    }
+
+    /** Partido que transmite la TV de una cancha (en_vivo/{cancha} con status "live"), para el Inicio. */
+    data class Transmision(
+        val cancha: Cancha,
+        val partidoKey: String?,
+        val torneo: String,
+        val local: String,
+        val visitor: String,
+        val golesLocal: Int,
+        val golesVisitor: Int,
+        /** Faltas de cada equipo: la suma de las de sus jugadores. */
+        val faltasLocal: Int = 0,
+        val faltasVisitor: Int = 0,
+    )
+
+    /**
+     * Escucha el marcador en vivo de [cancha]: null si no hay partido en curso. Realtime Database no cobra por
+     * lectura (solo por datos descargados) y todas las escuchas usan la misma conexión. Igual que onValue en
+     * admin/inicio.js; se cierra al dejar de recolectar.
+     */
+    fun transmision(cancha: Cancha): Flow<Transmision?> = callbackFlow {
+        val ref = liveRef(cancha)
+        val escucha = object : ValueEventListener {
+            override fun onDataChange(s: DataSnapshot) {
+                if (s.child("status").getValue(String::class.java) != "live") { trySend(null); return }
+                val goles = { lado: String -> (s.child(lado).child("goles").value as? Number)?.toInt() ?: 0 }
+                val faltas = { lado: String ->
+                    s.child(lado).child("jugadores").children.sumOf { (it.child("faltas").value as? Number)?.toInt() ?: 0 }
+                }
+                trySend(
+                    Transmision(
+                        cancha = cancha,
+                        partidoKey = s.child("partidoKey").getValue(String::class.java),
+                        torneo = s.child("torneo").getValue(String::class.java).orEmpty(),
+                        local = s.child("local").child("nombre").getValue(String::class.java) ?: "Local",
+                        visitor = s.child("visitor").child("nombre").getValue(String::class.java) ?: "Visitante",
+                        golesLocal = goles("local"),
+                        golesVisitor = goles("visitor"),
+                        faltasLocal = faltas("local"),
+                        faltasVisitor = faltas("visitor"),
+                    )
+                )
+            }
+            override fun onCancelled(error: DatabaseError) { trySend(null) }
+        }
+        ref.addValueEventListener(escucha)
+        awaitClose { ref.removeEventListener(escucha) }
+    }
+
+    /**
+     * Todo lo que publica el árbitro en `en_vivo/{cancha}` (partido en curso con sus jugadores, o el final con
+     * ganador y jugador del partido), para la transmisión a redes. null si no hay nada. Misma conexión que
+     * [transmision]: Realtime Database no cobra por lectura.
+     */
+    fun estadoVivo(cancha: Cancha): Flow<AvisosVideo.EstadoVivo?> = callbackFlow {
+        val ref = liveRef(cancha)
+        val escucha = object : ValueEventListener {
+            override fun onDataChange(s: DataSnapshot) {
+                val status = s.child("status").getValue(String::class.java)
+                if (status != "live" && status != "finished") { trySend(null); return }
+                val numero = { d: DataSnapshot, campo: String -> (d.child(campo).value as? Number)?.toInt() ?: 0 }
+                val equipo = { lado: String, nombre: String ->
+                    val e = s.child(lado)
+                    AvisosVideo.EquipoVivo(
+                        nombre = e.child("nombre").getValue(String::class.java) ?: nombre,
+                        goles = numero(e, "goles"),
+                        jugadores = e.child("jugadores").children.map { j ->
+                            AvisosVideo.JugadorVivo(
+                                nombre = j.child("nombre").getValue(String::class.java).orEmpty(),
+                                goles = numero(j, "goles"), faltas = numero(j, "faltas"),
+                                amarillas = numero(j, "amarillas"), rojas = numero(j, "rojas"),
+                            )
+                        },
+                    )
+                }
+                trySend(
+                    AvisosVideo.EstadoVivo(
+                        enCurso = status == "live",
+                        partidoKey = s.child("partidoKey").getValue(String::class.java),
+                        local = equipo("local", "Local"),
+                        visitor = equipo("visitor", "Visitante"),
+                        ganador = s.child("winner").getValue(String::class.java),
+                        mvp = s.child("mvp").child("nombre").getValue(String::class.java),
+                        mvpEquipo = s.child("mvp").child("equipo").getValue(String::class.java),
+                        empate = s.child("empate").getValue(Boolean::class.java) == true,
+                        desempate = if (status == "finished") s.child("desempate").getValue(String::class.java) else null,
+                    )
+                )
+            }
+            override fun onCancelled(error: DatabaseError) { trySend(null) }
+        }
+        ref.addValueEventListener(escucha)
+        awaitClose { ref.removeEventListener(escucha) }
     }
 
     companion object {

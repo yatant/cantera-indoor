@@ -1,5 +1,9 @@
 package com.blacklabs.cantera.admin.ui.escuela
 
+import com.blacklabs.cantera.admin.data.ErrorCampo
+import com.blacklabs.cantera.admin.data.validarAlumno
+import com.blacklabs.cantera.admin.data.validarPago
+import com.blacklabs.cantera.admin.data.validarCuota
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.blacklabs.cantera.admin.data.Alumno
@@ -30,6 +34,8 @@ enum class FiltroEscuela(val label: String) { Faltan("Faltan"), Pagados("Pagaron
 
 data class EscuelaUiState(
     val cargando: Boolean = true,
+    /** Si no se pudo leer la lista de alumnos: se dice en pantalla (no se muestra «0 alumnos»). */
+    val errorCarga: String? = null,
     val alumnos: List<Alumno> = emptyList(),
     val config: ConfigEscuela = ConfigEscuela(),
     val mes: YearMonth = YearMonth.now(),
@@ -52,7 +58,11 @@ data class EscuelaUiState(
     val porCobrarCent get() = faltan.size * config.cuotaCent
     val vencido get() = Cobranza.vencido(mes, hoy, config.diaLimite)
 
-    fun filtrar(f: FiltroEscuela, texto: String): List<SituacionAlumno> {
+    /** Inscritos del mes por año de nacimiento (igual que categoriasEscuela del panel). */
+    val categorias get() = Cobranza.categorias(situaciones)
+
+    /** [categoria]: año de nacimiento, o 0 para todas. */
+    fun filtrar(f: FiltroEscuela, texto: String, categoria: Int = 0): List<SituacionAlumno> {
         val q = normalizarNombre(texto)
         val base = when (f) {
             FiltroEscuela.Faltan -> faltan.sortedWith(compareByDescending<SituacionAlumno> { it.mesesQueDebe.size }.thenBy { normalizarNombre(it.alumno.nombre) })
@@ -60,7 +70,8 @@ data class EscuelaUiState(
             FiltroEscuela.Todos -> inscritos
             FiltroEscuela.Bajas -> situaciones.filter { !it.alumno.activo }
         }
-        return base.filter { q.isEmpty() || normalizarNombre(it.alumno.nombre).contains(q) || normalizarNombre(it.alumno.tutor).contains(q) }
+        return base.filter { categoria == 0 || it.alumno.anioNacimiento == categoria }
+            .filter { q.isEmpty() || normalizarNombre(it.alumno.nombre).contains(q) || normalizarNombre(it.alumno.tutor).contains(q) }
     }
 }
 
@@ -75,11 +86,26 @@ class EscuelaViewModel(
     val mensajes = _mensajes.asSharedFlow()
     private val mes = MutableStateFlow(YearMonth.now())
 
+    private var escuchaAlumnos: kotlinx.coroutines.Job? = null
+
+    private fun escucharAlumnos() {
+        escuchaAlumnos?.cancel()
+        escuchaAlumnos = viewModelScope.launch {
+            repo.alumnos()
+                .catch { e -> _state.update { it.copy(cargando = false, errorCarga = mensajeDeError(e)) } }
+                .collect { l -> _state.update { it.copy(alumnos = l, cargando = false, errorCarga = null) } }
+        }
+    }
+
+    /** Vuelve a abrir la escucha de alumnos después de un error de carga. */
+    fun reintentar() {
+        _state.update { it.copy(cargando = true, errorCarga = null) }
+        escucharAlumnos()
+    }
+
     init {
         val ventana = Cobranza.ventana(LocalDate.now())
-        viewModelScope.launch {
-            repo.alumnos().catch { e -> aviso(e) }.collect { l -> _state.update { it.copy(alumnos = l, cargando = false) } }
-        }
+        escucharAlumnos()
         viewModelScope.launch {
             repo.config().catch { e -> aviso(e) }.collect { c -> _state.update { it.copy(config = c) } }
         }
@@ -122,19 +148,17 @@ class EscuelaViewModel(
     }
 
     private fun fallo(msg: String) = _state.update { it.copy(op = Operacion(error = msg)) }
+    private fun fallo(e: ErrorCampo) = _state.update { it.copy(op = Operacion(error = e.error, campo = e.campo)) }
 
     fun guardarAlumno(a: Alumno, onDone: () -> Unit) {
-        val anio = LocalDate.now().year
-        when {
-            a.nombre.isBlank() -> return fallo("Escribe el nombre.")
-            a.anioNacimiento !in (anio - 25)..anio -> return fallo("Escribe un año de nacimiento válido (por ejemplo 2016).")
-        }
+        validarAlumno(a.nombre, a.anioNacimiento, LocalDate.now().year)?.let { return fallo(it) }
         ejecutar(if (a.id.isEmpty()) "${a.nombre.trim()} inscrito" else "Cambios guardados", onDone) { repo.guardarAlumno(a) }
     }
 
     fun registrarPago(a: Alumno, mes: YearMonth, montoCent: Long?, metodo: String, nota: String, onDone: () -> Unit) {
-        if (montoCent == null || montoCent <= 0) return fallo("Escribe el monto pagado.")
-        val pago = PagoMes(montoCent, metodo, LocalDate.now().toString(), nota.trim(), usuario.nombreVisible)
+        validarPago(montoCent)?.let { return fallo(it) }
+        val monto = montoCent ?: return
+        val pago = PagoMes(monto, metodo, LocalDate.now().toString(), nota.trim(), usuario.nombreVisible)
         ejecutar("Pago de ${a.nombre} registrado (${nombreMes(mes)})", onDone) { repo.registrarPago(mes, a.id, pago) }
     }
 
@@ -142,8 +166,9 @@ class EscuelaViewModel(
         ejecutar("Se quitó el pago de ${a.nombre} (${nombreMes(mes)})", {}) { repo.quitarPago(mes, a, _state.value.pagosMes[a.id], usuario) }
 
     fun guardarConfig(cuotaCent: Long?, diaLimite: Int?, onDone: () -> Unit) {
-        if (cuotaCent == null || cuotaCent < 0) return fallo("Escribe la cuota mensual.")
-        if (diaLimite == null || diaLimite !in 1..28) return fallo("El día límite debe ser del 1 al 28.")
-        ejecutar("Cuota guardada", onDone) { repo.guardarConfig(ConfigEscuela(cuotaCent, diaLimite)) }
+        validarCuota(cuotaCent, diaLimite)?.let { return fallo(it) }
+        val cuota = cuotaCent ?: return
+        val dia = diaLimite ?: return
+        ejecutar("Cuota guardada", onDone) { repo.guardarConfig(ConfigEscuela(cuota, dia)) }
     }
 }

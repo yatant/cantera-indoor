@@ -91,6 +91,13 @@ export function errorApartadoPadel({ nombre, telefono }) {
     return null;
 }
 
+/** Campo al que va el error de [errorApartadoPadel]: 'nombre', 'telefono' o null. Espejo: Padel.campoApartado. */
+export function campoApartadoPadel({ nombre, telefono }) {
+    if (!String(nombre || '').trim()) return 'nombre';
+    const n = limpiarTelefono(telefono).length;
+    return n < 10 || n > 13 ? 'telefono' : null;
+}
+
 /** Apartados del documento del mes, ordenados por fecha, hora y cancha. */
 export function apartadosPadelDe(datos) {
     const orden = (c) => CANCHAS_PADEL.findIndex(x => x.id === c);
@@ -101,9 +108,40 @@ export function apartadosPadelDe(datos) {
             minutos: Number.isInteger(a.minutos) ? a.minutos : DURACION_PADEL_MIN,
             nombre: a.nombre || '', telefono: a.telefono || '',
             precioCent: Number.isInteger(a.precioCent) ? a.precioCent : 0, creadoNombre: a.creadoNombre || '',
+            clave: typeof a.clave === 'string' ? a.clave : '',
         }))
         .sort((x, y) => x.fecha.localeCompare(y.fecha) || x.inicio.localeCompare(y.inicio) || orden(x.cancha) - orden(y.cancha));
 }
+
+/** "2026-11-14_1800_negra" → "18:00 cancha Negra" (para recibos y el libro del mes); '' si no se entiende. */
+export function horaYCanchaPadel(padelId) {
+    const p = String(padelId || '').split('_');
+    if (p.length !== 3 || p[1].length !== 4) return '';
+    return `${p[1].slice(0, 2)}:${p[1].slice(2)} cancha ${canchaPadelDe(p[2]).nombre}`;
+}
+
+/**
+ * ¿El cobro es de este apartado? Mismo id (fecha, hora y cancha) y, si el apartado tiene clave, la misma
+ * clave: así un apartado nuevo en una hora ya liberada no hereda los pagos del anterior.
+ */
+export const esCobroDePadel = (a, cobro) => cobro.padelId === a.id && (!a.clave || (cobro.padelClave || '') === a.clave);
+
+/** Pagado de cada apartado ({ id: centavos }), con los cobros de pádel no cancelados. */
+export function pagadoPorApartado(apartados, cobros) {
+    const ok = (cobros || []).filter(c => c.tipo === 'padel' && c.estado === 'ok');
+    const m = {};
+    for (const a of apartados || []) {
+        const t = ok.filter(c => esCobroDePadel(a, c)).reduce((s, c) => s + c.montoCent, 0);
+        if (t > 0) m[a.id] = t;
+    }
+    return m;
+}
+
+/** Lo que falta por pagar de un apartado (0 si ya pagó o no tiene precio). */
+export const faltaPadel = (a, pagadoCent) => Math.max(0, (a.precioCent || 0) - (pagadoCent || 0));
+
+/** Clave nueva para un apartado: 8 letras y números al azar. */
+export const nuevaClavePadel = () => (globalThis.crypto?.randomUUID?.() || Math.random().toString(16).slice(2) + Date.now().toString(16)).replace(/-/g, '').slice(0, 8);
 
 /**
  * Tabla del día: un renglón por hora con una celda por cancha (el apartado o null).

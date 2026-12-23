@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
     totalCompra, saldoCompra, sumarDiasIso, diasParaVencer, venceSugerido, errorCompra, errorAbono,
-    estadoConPagado, cuentasPorPagar, resumenCompras, pagosDelCajon, rfcValido, folioFiscalValido,
+    estadoConPagado, cuentasPorPagar, resumenCompras, pagosDelCajon, rfcValido, folioFiscalValido, errorProveedor, PASOS_PROVEEDOR, errorGasto, pasoDeCampoGasto, PASOS_GASTO, PASOS_COMPRA, CAMPOS_COMPRA, pasoDeCampoCompra,
 } from '../public/js/admin/tienda/compras-calc.js';
 
 const items = [{ productoId: 'coca', cantidad: 24, costoCent: 1200 }, { productoId: 'papas', cantidad: 10, costoCent: 850 }];
@@ -93,4 +93,38 @@ test('folio fiscal: UUID del CFDI en mayúsculas o vacío', () => {
     assert.ok(!folioFiscalValido('6F9619FF8B86D011B42D00C04FC964FF'));
     assert.ok(!folioFiscalValido('6f9619ff-8b86-d011-b42d-00c04fc964ff'));
     assert.ok(!folioFiscalValido('12345'));
+});
+
+test('errores del proveedor (mismos casos en ComprasCalcTest.kt)', () => {
+    assert.deepEqual(PASOS_PROVEEDOR, ['Proveedor', 'Contacto']);
+    assert.equal(errorProveedor('Bimbo', '', ''), '');
+    assert.equal(errorProveedor('Bimbo', 'rba010101ab1', '30'), '');
+    assert.equal(errorProveedor(' ', '', ''), 'Escribe el nombre del proveedor.');
+    assert.equal(errorProveedor('Bimbo', 'RBA01', ''), 'El RFC no tiene el formato correcto (12 o 13 caracteres).');
+    assert.equal(errorProveedor('Bimbo', '', '366'), 'Los días de crédito deben ser un número entero entre 0 y 365.');
+    assert.equal(errorProveedor('Bimbo', '', '1.5'), 'Los días de crédito deben ser un número entero entre 0 y 365.');
+    assert.equal(errorProveedor('Bimbo', '', 'abc'), 'Los días de crédito deben ser un número entero entre 0 y 365.');
+});
+
+test('errores del gasto y su paso (mismos casos en ComprasCalcTest.kt)', () => {
+    const bien = { montoCent: 5000, fechaFutura: false, sueldo: false, hayPersona: false, descripcion: 'Luz', pagoCaja: false, hayTurno: false, rfc: '', folioFiscal: '' };
+    const e = (cambio) => errorGasto({ ...bien, ...cambio });
+    assert.deepEqual(PASOS_GASTO, ['Gasto', 'Pago', 'Factura']);
+    assert.deepEqual(e({}), { error: '', campo: '' });
+    assert.deepEqual(e({ montoCent: null }), { error: 'Escribe el monto.', campo: 'monto' });
+    assert.deepEqual(e({ montoCent: 0 }), { error: 'Escribe el monto.', campo: 'monto' });
+    assert.deepEqual(e({ fechaFutura: true }), { error: 'Elige una fecha que no sea futura.', campo: 'dia' });
+    assert.deepEqual(e({ sueldo: true, descripcion: '' }), { error: 'Elige a quién se le paga el sueldo.', campo: 'persona' });
+    assert.deepEqual(e({ sueldo: true, hayPersona: true, descripcion: '' }), { error: '', campo: '' });
+    assert.deepEqual(e({ descripcion: ' ' }), { error: 'Escribe en qué se gastó.', campo: 'descripcion' });
+    assert.deepEqual(e({ pagoCaja: true }), { error: 'Elige de qué caja (turno abierto) salió el dinero.', campo: 'turno' });
+    assert.deepEqual(e({ rfc: 'cfe370814qi0' }), { error: '', campo: '' });
+    assert.deepEqual(e({ rfc: 'CFE' }), { error: 'El RFC no tiene el formato correcto (12 o 13 caracteres).', campo: 'rfc' });
+    assert.deepEqual(e({ folioFiscal: '123' }), { error: 'El folio fiscal debe tener 36 caracteres con guiones (está en la factura).', campo: 'folioFiscal' });
+    assert.deepEqual(['monto', 'dia', 'persona', 'descripcion', 'turno', 'rfc', 'folioFiscal', ''].map(pasoDeCampoGasto), [1, 1, 1, 1, 2, 3, 3, 1]);
+});
+
+test('pasos de la compra (mismos casos en ComprasCalcTest.kt)', () => {
+    assert.deepEqual(PASOS_COMPRA, ['Proveedor', 'Productos', 'Pago']);
+    assert.deepEqual([...CAMPOS_COMPRA, ''].map(pasoDeCampoCompra), [1, 1, 2, 3, 3, 3, 1]);
 });

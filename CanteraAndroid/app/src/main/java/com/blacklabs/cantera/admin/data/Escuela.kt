@@ -75,7 +75,20 @@ data class SituacionAlumno(
     val mesesQueDebe: List<String>,
 )
 
+/** Alumnos de un año de nacimiento inscritos en el mes y cuántos faltan de pagar. */
+data class CategoriaEscuela(val anio: Int, val inscritos: Int, val faltan: Int)
+
 object Cobranza {
+
+    /**
+     * Inscritos del mes por categoría (año de nacimiento), de la más grande (año menor) a la más chica.
+     * Sin lecturas: usa las situaciones ya calculadas. Igual que categoriasEscuela del panel.
+     */
+    fun categorias(situaciones: List<SituacionAlumno>): List<CategoriaEscuela> =
+        situaciones.filter { it.estado != EstadoPago.NoAplica }
+            .groupBy { it.alumno.anioNacimiento }
+            .map { (anio, l) -> CategoriaEscuela(anio, l.size, l.count { it.estado != EstadoPago.Pagado }) }
+            .sortedBy { it.anio }
 
     /** Si un mes ya venció hoy: meses pasados siempre; el mes actual, después del día límite. */
     fun vencido(mes: YearMonth, hoy: LocalDate, diaLimite: Int): Boolean {
@@ -122,4 +135,27 @@ object Cobranza {
             SituacionAlumno(a, estado(a, mes, pagosMes, hoy, diaLimite), pagosMes[a.id], mesesQueDebe(a, pagosPorMes, meses, hoy, diaLimite))
         }
     }
+}
+
+// ---------- Validación de los formularios (espejo de public/js/admin/escuela/validar.js) ----------
+
+/** Error de un formulario con el campo al que va, para pintarlo junto a él. */
+data class ErrorCampo(val campo: String, val error: String)
+
+/** [nombre] y [anio] (año de nacimiento) contra [anioActual]: hasta 25 años de edad. null si está bien. */
+fun validarAlumno(nombre: String, anio: Int?, anioActual: Int): ErrorCampo? = when {
+    nombre.isBlank() -> ErrorCampo("nombre", "Escribe el nombre.")
+    anio == null || anio !in (anioActual - 25)..anioActual -> ErrorCampo("anio", "Escribe un año de nacimiento válido (por ejemplo 2016).")
+    else -> null
+}
+
+/** Monto del pago de un mes en centavos (null si no se pudo leer). */
+fun validarPago(montoCent: Long?): ErrorCampo? =
+    if (montoCent == null || montoCent <= 0) ErrorCampo("monto", "Escribe el monto pagado.") else null
+
+/** Cuota mensual en centavos (null si no se pudo leer) y día límite de pago (1 a 28). */
+fun validarCuota(cuotaCent: Long?, dia: Int?): ErrorCampo? = when {
+    cuotaCent == null || cuotaCent < 0 -> ErrorCampo("monto", "Escribe la cuota mensual.")
+    dia == null || dia !in 1..28 -> ErrorCampo("dia", "El día límite debe ser del 1 al 28.")
+    else -> null
 }

@@ -1,5 +1,18 @@
 package com.blacklabs.cantera.admin.ui.partidos
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import com.blacklabs.cantera.admin.ui.components.LocalAcento
+import com.blacklabs.cantera.admin.ui.components.mezcla
 import com.blacklabs.cantera.admin.data.Cancha
 import com.blacklabs.cantera.admin.data.Canchas
 import androidx.compose.foundation.BorderStroke
@@ -66,6 +79,8 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import com.blacklabs.cantera.admin.ui.components.BarraSuperior
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.runtime.getValue
 
 /** Partidos publicados de una cancha; hay una instancia por cancha. */
@@ -92,6 +107,8 @@ fun PartidosScreen(
     cambiosSinPublicar: Int,
     onIrAJornada: (slotKey: String?) -> Unit,
     onOpenMatch: (String) -> Unit,
+    /** Abre la consola para transmitir en vivo a Facebook o YouTube (solo en la app, sin espejo en la web). */
+    onTransmitir: (() -> Unit)? = null,
     /** Admin: puede ir a Jornada a programar. El árbitro solo ve y abre los partidos. */
     puedeProgramar: Boolean = true,
     vm: PartidosViewModel = viewModel(),
@@ -103,7 +120,14 @@ fun PartidosScreen(
             BarraSuperior(
                 titulo = "Partidos",
                 subtitulo = "Semana ${vm.semanaId} · marcador y resultados",
-            ) { AccountMenu(onLogout) }
+            ) {
+                if (onTransmitir != null) {
+                    IconButton(onClick = onTransmitir) {
+                        Icon(Icons.Default.Videocam, contentDescription = "Transmitir en vivo")
+                    }
+                }
+                AccountMenu(onLogout)
+            }
         },
     ) { padding ->
         val lista = partidos
@@ -215,24 +239,34 @@ private fun AvisoSinPublicar(cambios: Int, onIrAJornada: () -> Unit) {
 
 @Composable
 private fun Encabezado(titulo: String, cantidad: Int) {
-    Text(
-        "${titulo.uppercase()} · $cantidad",
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 8.dp, start = 4.dp),
-    )
+    // Título con el número en una pastilla, igual que h2.sec .cuenta-n en la web
+    Row(Modifier.padding(top = 8.dp, start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(titulo.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Pill(
+            "$cantidad",
+            background = MaterialTheme.colorScheme.surfaceContainerHighest,
+            content = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(start = 8.dp),
+        )
+    }
 }
 
+/** Tarjeta de partido (también la usa el Inicio). [enVivo]: la TV de la cancha lo está transmitiendo. */
 @Composable
-private fun PartidoCard(
+internal fun PartidoCard(
     p: PartidoSemana,
     destacado: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     puedeProgramar: Boolean = true,
+    enVivo: Boolean = false,
 ) {
     val sinRival = p.visitor == null
     val colores = MaterialTheme.colorScheme
+    val acento = LocalAcento.current
+    val pulso = if (destacado) {
+        rememberInfiniteTransition(label = "destacado").animateFloat(0f, 1f, infiniteRepeatable(tween(1300), RepeatMode.Reverse), label = "pulso").value
+    } else 0f
     Card(
         onClick = onClick,
         enabled = !p.finalizado,
@@ -245,7 +279,14 @@ private fun PartidoCard(
             sinRival -> BorderStroke(1.5.dp, colores.tertiary)
             else -> BorderStroke(1.dp, colores.outlineVariant)
         },
-        modifier = modifier.fillMaxWidth().alpha(if (p.finalizado) 0.7f else 1f),
+        modifier = modifier.fillMaxWidth().alpha(if (p.finalizado) 0.7f else 1f)
+            // Brillo que late alrededor del siguiente partido (.partido-card.destacado en la web)
+            .drawBehind {
+                if (pulso > 0f) {
+                    val e = 6.dp.toPx() * pulso
+                    drawRoundRect(colores.primary.copy(alpha = 0.16f * pulso), Offset(-e, -e), Size(size.width + 2 * e, size.height + 2 * e), CornerRadius(20.dp.toPx() + e))
+                }
+            },
     ) {
         Row(Modifier.height(IntrinsicSize.Min)) {
             FranjaTorneo(p.torneoId, Modifier.fillMaxHeight())
@@ -254,7 +295,10 @@ private fun PartidoCard(
                 Modifier
                     .width(80.dp)
                     .fillMaxHeight()
-                    .background(if (destacado) colores.primary else colores.surfaceContainerHigh)
+                    .background(
+                        if (destacado) Brush.verticalGradient(listOf(colores.primary.mezcla(Color.White, 0.15f), colores.primary))
+                        else Brush.verticalGradient(listOf(colores.surfaceContainerHigh, colores.surfaceContainerHigh.mezcla(acento, 0.08f))),
+                    )
                     .padding(vertical = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
@@ -274,7 +318,9 @@ private fun PartidoCard(
             Column(Modifier.weight(1f).padding(horizontal = 16.dp, vertical = 14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TorneoEtiqueta(p.torneoId, p.nombreTorneo, Modifier.weight(1f))
-                    if (destacado) {
+                    if (enVivo) {
+                        Pill("En vivo", background = colores.primary, content = colores.onPrimary, punto = true, late = true)
+                    } else if (destacado) {
                         Pill("Siguiente", background = colores.primary, content = colores.onPrimary)
                     }
                 }

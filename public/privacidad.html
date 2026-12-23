@@ -1,100 +1,58 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es-MX">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Aviso de privacidad</title>
+  <title>Aviso de privacidad · Cantera Indoor</title>
   <meta name="description" content="Aviso de privacidad de La Cantera Indoor: qué datos guardamos de jugadores y alumnos, para qué, qué se publica y cómo pedir cambios.">
+  <link rel="canonical" href="https://cantera-indoor.web.app/privacidad">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Cantera Indoor">
+  <meta property="og:locale" content="es_MX">
+  <meta property="og:title" content="Aviso de privacidad · Cantera Indoor">
+  <meta property="og:description" content="Aviso de privacidad de La Cantera Indoor: qué datos guardamos de jugadores y alumnos, para qué, qué se publica y cómo pedir cambios.">
+  <meta property="og:url" content="https://cantera-indoor.web.app/privacidad">
+  <meta property="og:image" content="https://cantera-indoor.web.app/icons/compartir.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Logo de La Cantera Indoor">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Aviso de privacidad · Cantera Indoor">
+  <meta name="twitter:description" content="Aviso de privacidad de La Cantera Indoor: qué datos guardamos de jugadores y alumnos, para qué, qué se publica y cómo pedir cambios.">
+  <meta name="twitter:image" content="https://cantera-indoor.web.app/icons/compartir.jpg">
   <meta name="theme-color" content="#000000">
   <link rel="icon" href="/icons/icono.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="/js/tema.js"></script>
+  <link rel="preload" href="/fonts/saira.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/saira-italica.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/fuentes.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
   <link rel="stylesheet" href="/css/cantera.css">
-  <style>
-    body { background: var(--bg); color: var(--text); font-family: var(--font); margin: 0; }
-    .wrap { max-width: 820px; margin: 0 auto; padding: 0 16px; }
-    .topbar { position: sticky; top: 0; z-index: 40; background: color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--border); }
-    .topbar .wrap { display: flex; align-items: center; gap: 12px; height: 64px; }
-    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: inherit; }
-    .brand img { width: 40px; height: 40px; object-fit: contain; }
-    .brand-name { font-family: var(--display); font-weight: 900; font-style: italic; font-size: 22px; text-transform: uppercase; line-height: 1; }
-    .brand-name span { color: var(--primary); }
-    .btn { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px; border-radius: 12px; font-weight: 700; font-size: 14px; background: var(--surface); border: 1px solid var(--border); color: var(--text); cursor: pointer; text-decoration: none; font-family: inherit; margin-left: auto; }
-    .btn:hover { background: var(--surface-2); }
-
-    .hero { margin: 32px 0 18px; }
-    .hero h1 { margin: 0; font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: clamp(34px, 7vw, 48px); line-height: .95; }
-    .hero p { color: var(--text-2); margin: 10px 0 0; line-height: 1.6; }
-    .fecha { font-size: 13px; color: var(--text-3); font-weight: 600; }
-
-    .resumen { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 22px 0; }
-    .resumen .card { padding: 16px; }
-    .resumen i { color: var(--primary); font-size: 20px; }
-    .resumen b { display: block; margin: 8px 0 4px; }
-    .resumen p { margin: 0; color: var(--text-2); font-size: 14px; line-height: 1.5; }
-    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
-
-    .sec { padding: 22px 24px; margin-bottom: 14px; }
-    .sec h2 { margin: 0 0 10px; font-size: 19px; display: flex; gap: 10px; align-items: center; }
-    .sec h2 .n { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--primary-soft); color: var(--primary); display: grid; place-items: center; font-size: 14px; font-weight: 800; }
-    .sec p, .sec li { color: var(--text-2); line-height: 1.65; font-size: 15px; }
-    .sec ul { padding-left: 22px; margin: 8px 0; }
-    .sec b { color: var(--text); }
-    table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 10px 0; }
-    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; color: var(--text-2); }
-    th { color: var(--text); font-size: 13px; }
-    .tabla { overflow-x: auto; }
-    .si { color: var(--win); font-weight: 700; }
-    .no { color: var(--text-3); font-weight: 700; }
-    .dato { background: var(--gold-soft); color: var(--text); border-radius: 6px; padding: 1px 6px; font-weight: 700; }
-
-    /* Hoja de consentimiento */
-    .hoja { padding: 26px; margin: 26px 0 14px; border: 2px dashed var(--border); }
-    .hoja h2 { margin: 0 0 4px; font-family: var(--display); font-style: italic; font-weight: 900; text-transform: uppercase; font-size: 28px; }
-    .hoja .sub { color: var(--text-3); font-size: 13px; margin-bottom: 18px; }
-    .campos { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 20px; margin: 16px 0; }
-    .campo { border-bottom: 1px solid var(--text-3); padding: 18px 0 4px; font-size: 12px; color: var(--text-3); font-weight: 600; }
-    .campo.ancho { grid-column: 1 / -1; }
-    .opcion { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0; color: var(--text-2); font-size: 14px; line-height: 1.5; }
-    .opcion .caja { flex: none; width: 16px; height: 16px; border: 2px solid var(--text-2); border-radius: 3px; margin-top: 2px; }
-    .firmas { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-top: 36px; }
-    .firmas div { border-top: 1px solid var(--text-2); padding-top: 6px; text-align: center; font-size: 12px; color: var(--text-3); font-weight: 600; }
-    @media (max-width: 600px) { .campos, .firmas { grid-template-columns: 1fr; } .sec { padding: 18px; } .largo { display: none; } }
-
-    .footer { text-align: center; color: var(--text-3); font-size: 13px; padding: 10px 0 40px; }
-    .footer a { color: var(--primary); font-weight: 700; text-decoration: none; }
-
-    @media print {
-      .topbar, .footer, .no-print { display: none !important; }
-      body { background: #fff; }
-      .card { box-shadow: none; }
-      .solo-hoja .contenido { display: none; }
-      .hoja { break-before: page; border: 0; }
-      .solo-hoja .hoja { break-before: auto; }
-      .dato { background: none; }
-    }
-  </style>
+  <link rel="stylesheet" href="/css/sitio.css">
+  <link rel="stylesheet" href="/css/privacidad.css">
+  <script src="/js/tema.js"></script>
 </head>
 <body>
 
 <header class="topbar">
   <div class="wrap">
     <a class="brand" href="/">
-      <img src="/icons/logo.svg" alt="">
+      <img class="brand-mark" src="/icons/logo.svg" alt="La Cantera Indoor" width="44" height="44">
       <span class="brand-name">Cantera <span>Indoor</span></span>
     </a>
-    <button class="btn no-print" onclick="document.body.classList.add('solo-hoja'); addEventListener('afterprint', () => document.body.classList.remove('solo-hoja'), { once: true }); window.print();"><i class="fa-solid fa-print"></i> Imprimir hoja<span class="largo"> de inscripción</span></button>
+    <button class="boton sec no-print" onclick="document.body.classList.add('solo-hoja'); addEventListener('afterprint', () => document.body.classList.remove('solo-hoja'), { once: true }); window.print();"><i class="fa-solid fa-print"></i> Imprimir hoja<span class="largo"> de inscripción</span></button>
   </div>
 </header>
 
-<main class="wrap">
+<main class="wrap texto">
   <div class="contenido">
-    <div class="hero">
+    <div class="page-head">
+      <div>
       <h1>Aviso de privacidad</h1>
       <p>En La Cantera Indoor cuidamos los datos de jugadores, alumnos de la escuelita y sus familias. Aquí te explicamos, en palabras sencillas, qué guardamos, para qué y cómo puedes pedir cambios.</p>
       <p class="fecha">Última actualización: 6 de noviembre de 2026</p>
+      </div>
     </div>
 
     <div class="resumen">
@@ -105,8 +63,8 @@
 
     <section class="card sec">
       <h2><span class="n">1</span> Quién es responsable de tus datos</h2>
-      <p><b>La Cantera Indoor</b>, con domicilio en <b>Abedul no. 1, C.P. 33870, Hidalgo del Parral, Chihuahua, México</b> (<a href="https://www.google.com/maps/search/?api=1&query=26.919299,-105.679007" target="_blank" rel="noopener" style="color:var(--primary);font-weight:700">ver en el mapa</a>), es responsable de tus datos personales.</p>
-      <p>Contacto para cualquier tema de privacidad: mensaje en nuestra <a href="https://www.facebook.com/profile.php?id=100057419080349" target="_blank" rel="noopener" style="color:var(--primary);font-weight:700">página de Facebook</a> o en persona en la cancha.</p>
+      <p><b>La Cantera Indoor</b>, con domicilio en <b>Abedul no. 1, C.P. 33870, Hidalgo del Parral, Chihuahua, México</b> (<a href="https://www.google.com/maps/search/?api=1&query=26.919299,-105.679007" target="_blank" rel="noopener" class="enlace">ver en el mapa</a>), es responsable de tus datos personales.</p>
+      <p>Contacto para cualquier tema de privacidad: mensaje en nuestra <a href="https://www.facebook.com/profile.php?id=100057419080349" target="_blank" rel="noopener" class="enlace">página de Facebook</a> o en persona en la cancha.</p>
     </section>
 
     <section class="card sec">
@@ -168,7 +126,7 @@
         <li><b>Cancelación:</b> borrar los datos. Los resultados de partidos ya jugados se conservan con el nombre abreviado.</li>
         <li><b>Oposición:</b> que dejemos de usar un dato, por ejemplo que no aparezca en la web.</li>
       </ul>
-      <p>Escríbenos por <a href="https://www.facebook.com/profile.php?id=100057419080349" target="_blank" rel="noopener" style="color:var(--primary);font-weight:700">Facebook</a> o pídelo en persona en la cancha, con tu nombre y qué necesitas. Te respondemos en un máximo de 20 días hábiles.</p>
+      <p>Escríbenos por <a href="https://www.facebook.com/profile.php?id=100057419080349" target="_blank" rel="noopener" class="enlace">Facebook</a> o pídelo en persona en la cancha, con tu nombre y qué necesitas. Te respondemos en un máximo de 20 días hábiles.</p>
     </section>
 
     <section class="card sec">
@@ -196,7 +154,7 @@
       <div class="campo">Fecha</div>
     </div>
 
-    <p style="font-size:14px;color:var(--text-2);line-height:1.6">Declaro que soy la mamá, el papá o el tutor del menor y que leí el aviso de privacidad de La Cantera Indoor (cantera-indoor.web.app/privacidad). Autorizo:</p>
+    <p class="hoja-texto">Declaro que soy la mamá, el papá o el tutor del menor y que leí el aviso de privacidad de La Cantera Indoor (cantera-indoor.web.app/privacidad). Autorizo:</p>
     <div class="opcion"><span class="caja"></span><span>Que se guarden sus datos para organizar torneos, la escuelita y los cobros.</span></div>
     <div class="opcion"><span class="caja"></span><span>Que su <b>nombre, año de nacimiento, equipo y estadísticas</b> aparezcan en la web y en la pantalla de la cancha.</span></div>
     <div class="opcion"><span class="caja"></span><span>Prefiero que en la web aparezca <b>solo su nombre y primer apellido</b>.</span></div>
@@ -209,6 +167,35 @@
   </section>
 </main>
 
-<div class="footer"><a href="/">Ir a la web</a> · <a href="https://www.facebook.com/profile.php?id=100057419080349" target="_blank" rel="noopener"><i class="fa-brands fa-facebook"></i> Facebook</a></div>
+<footer class="footer wrap">
+  <div class="pie-grid corto">
+    <div class="pie-marca">
+      <img src="/icons/logo.svg" alt="" width="56" height="56" loading="lazy" decoding="async">
+      <div>
+        <b class="brand-name">Cantera <span>Indoor</span></b>
+        <p>Fútbol rápido, minifútbol 6 vs 6 y fútbol 7. Torneos y escuelita.</p>
+        <p class="faint">Abedul no. 1, Hidalgo del Parral, Chih.</p>
+      </div>
+    </div>
+    <div>
+      <h3>En la web</h3>
+      <ul class="pie-enlaces">
+        <li><a href="/">Partidos</a></li>
+        <li><a href="/torneos">Torneos</a></li>
+        <li><a href="/jugadores">Jugadores</a></li>
+        <li><a href="/salon">Salón de la fama</a></li>
+      </ul>
+    </div>
+    <div>
+      <h3>Contacto</h3>
+      <ul class="pie-enlaces">
+        <li><a href="https://www.facebook.com/profile.php?id=100057419080349" target="_blank" rel="noopener"><i class="fa-brands fa-facebook"></i> Facebook</a></li>
+        <li><a href="https://www.google.com/maps/search/?api=1&amp;query=26.919299,-105.679007" target="_blank" rel="noopener"><i class="fa-solid fa-diamond-turn-right"></i> Cómo llegar</a></li>
+        <li><a href="/juego"><i class="fa-solid fa-gamepad"></i> Copa Cantera</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="pie-legal">Cantera Indoor · <a href="/privacidad">Aviso de privacidad</a></div>
+</footer>
 </body>
 </html>

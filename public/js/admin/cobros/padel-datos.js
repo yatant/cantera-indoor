@@ -1,13 +1,19 @@
 // Rentas de pádel (solo admin): `padel_config/general` y `padel_apartados/{AAAA-MM}` (un documento por mes).
 // Mismo formato que PadelRepository.kt de la app. Ver COBROS.md → «Rentas de pádel».
 import { db, bitacora } from '../comun/firebase.js';
-import { configPadelDe, apartadosPadelDe, idApartadoPadel, mesPadelDe, limpiarTelefono, canchaPadelDe, DIAS_PADEL, DURACION_PADEL_MIN } from './padel-calc.js';
+import { configPadelDe, apartadosPadelDe, idApartadoPadel, mesPadelDe, limpiarTelefono, canchaPadelDe, nuevaClavePadel, DIAS_PADEL, DURACION_PADEL_MIN } from './padel-calc.js';
 import {
-    doc, onSnapshot, setDoc, runTransaction, writeBatch, deleteField, serverTimestamp,
+    doc, setDoc, runTransaction, writeBatch, deleteField, serverTimestamp,
 } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
+// Lecturas medidas por módulo (?medir → lecturasPanel() en la consola)
+import { onSnapshot, getDoc } from '../comun/lecturas.js';
 
 const configRef = doc(db, 'padel_config', 'general');
 const mesRef = (mes) => doc(db, 'padel_apartados', mes);
+
+/** Una sola lectura de la configuración y del mes (para Cobros → Ocupación). */
+export const leerConfigPadel = async () => { const s = await getDoc(configRef); return configPadelDe(s.exists() ? s.data() : null); };
+export const leerApartadosPadel = async (mes) => { const s = await getDoc(mesRef(mes)); return apartadosPadelDe(s.exists() ? s.data() : null); };
 
 export const escucharConfigPadel = (cb, onError) => onSnapshot(configRef, (s) => cb(configPadelDe(s.exists() ? s.data() : null)), onError);
 
@@ -35,7 +41,7 @@ export async function apartarPadel({ cancha, fecha, inicio, nombre, telefono, pr
             apartados: {
                 [id]: {
                     cancha, fecha, inicio, minutos: DURACION_PADEL_MIN, nombre: nombre.trim().slice(0, 60),
-                    telefono: limpiarTelefono(telefono).slice(0, 15), precioCent,
+                    telefono: limpiarTelefono(telefono).slice(0, 15), precioCent, clave: nuevaClavePadel(),
                     creadoPor: usuario.uid, creadoNombre: (usuario.nombre || '').slice(0, 60), creado: serverTimestamp(),
                 },
             },

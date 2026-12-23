@@ -6,6 +6,10 @@ import com.blacklabs.cantera.admin.data.Movimiento
 import com.blacklabs.cantera.admin.data.ResumenGastos
 import com.blacklabs.cantera.admin.data.PosRepository
 import com.blacklabs.cantera.admin.data.Producto
+import com.blacklabs.cantera.admin.data.Categorias
+import com.blacklabs.cantera.admin.data.Existencias
+import com.blacklabs.cantera.admin.data.PuntoVenta
+import com.blacklabs.cantera.admin.data.PuntosVenta
 import com.blacklabs.cantera.admin.data.TipoMovimiento
 import com.blacklabs.cantera.admin.data.Usuario
 import com.blacklabs.cantera.admin.data.VentaGuardada
@@ -108,7 +112,9 @@ class EstadisticasViewModel(private val repo: PosRepository = PosRepository.inst
                     it.copy(
                         cargando = false,
                         gastos = gastos,
-                        gananciaNetaCent = ResumenGastos.gananciaNeta(n("ventasCent"), n("costoCent"), gastos?.totalCent ?: 0),
+                        // Las cortesías (a costo) también salen de la ganancia, igual que en la web
+                        gananciaNetaCent = ResumenGastos.gananciaNeta(n("ventasCent"), n("costoCent"), gastos?.totalCent ?: 0) -
+                            (((total["cortesias"] as? Map<*, *>)?.get("costoCent") as? Number)?.toLong() ?: 0L),
                     )
                 }
                 recalcular()
@@ -134,6 +140,8 @@ data class VentasUiState(
     val cancelar: Operacion = Operacion(),
 ) {
     val totalDia get() = ventas.filterNot { it.cancelada }.sumOf { it.totalCent }
+    /** Tickets cobrados del día (sin canceladas ni cortesías). */
+    val ticketsDia get() = ventas.count { !it.cancelada && !it.esCortesia }
 }
 
 class VentasViewModel(
@@ -193,24 +201,37 @@ class VentasViewModel(
                         )
                     }
                     onDone()
-                    _mensajes.emit("Venta de ${dinero(v.totalCent)} cancelada; el stock se regresó")
+                    _mensajes.emit(if (v.esCortesia) "Cortesía cancelada; el stock se regresó" else "Venta de ${dinero(v.totalCent)} cancelada; el stock se regresó")
                 }
                 .onFailure { e -> _state.update { it.copy(cancelar = Operacion(error = mensajeDeError(e))) } }
         }
     }
 }
 
-// ---------- Catálogo e inventario ----------
+// ---------- Catálogo, inventario, categorías y puntos de venta ----------
 
 data class CatalogoUiState(
     val cargando: Boolean = true,
     val productos: List<Producto> = emptyList(),
     val op: Operacion = Operacion(),
+    /** Puntos de venta guardados (también inactivos). */
+    val puntosGuardados: List<PuntoVenta> = emptyList(),
+    /** Lista de `pos_config/categorias`; null si aún no existe (se usan las base). */
+    val categoriasGuardadas: List<String>? = null,
+    /** Punto cuyo stock se ve en Inventario. */
+    val puntoId: String = PuntosVenta.PRINCIPAL,
 ) {
     val activos get() = productos.filter { it.activo }
-    val categorias get() = productos.map { it.categoria }.distinct().sorted()
-    val stockBajo get() = activos.count { it.stockBajo }
-    val valorInventario get() = activos.sumOf { it.stock.coerceAtLeast(0) * it.costoCent }
+    /** Catálogo de categorías para elegir al dar de alta un producto. */
+    val categorias get() = Categorias.unir(categoriasGuardadas, productos)
+    val puntos get() = PuntosVenta.disponibles(puntosGuardados)
+    val puntosTodos get() = PuntosVenta.disponibles(puntosGuardados, inactivos = true)
+    val variosPuntos get() = puntosTodos.size > 1
+    val punto get() = puntosTodos.firstOrNull { it.id == puntoId } ?: puntos.first()
+    /** Productos activos con el stock del punto elegido en Inventario. */
+    val enPunto get() = activos.map { it.enPunto(punto.id) }
+    val stockBajo get() = enPunto.count { it.stockBajo }
+    val valorInventario get() = enPunto.sumOf { it.stock.coerceAtLeast(0) * it.costoCent }
 }
 
 class CatalogoViewModel(
@@ -221,6 +242,7 @@ class CatalogoViewModel(
     val state = _state.asStateFlow()
     private val _mensajes = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val mensajes = _mensajes.asSharedFlow()
+    private var migrando = false
 
     /** Últimos movimientos; el listener solo vive mientras la pestaña Inventario está a la vista. */
     val movimientos = repo.movimientos()
@@ -237,9 +259,25 @@ class CatalogoViewModel(
                     return@collect
                 }
                 _state.update { it.copy(cargando = false, productos = c.productos) }
+                // Productos de antes de los puntos de venta: su stock pasa al principal (una sola vez)
+                if (c.delServidor && !migrando && c.productos.any { it.deAntes }) {
+                    migrando = true
+                    viewModelScope.launch {
+                        runCatching { repo.migrarExistencias(c.productos) }
+                            .onFailure { e -> migrando = false; _mensajes.emit("No se pudo pasar el stock al punto principal: ${mensajeDeError(e)}") }
+                    }
+                }
             }
         }
+        viewModelScope.launch { repo.puntos.collect { l -> _state.update { it.copy(puntosGuardados = l) } } }
+        viewModelScope.launch {
+            repo.categorias()
+                .catch { e -> _mensajes.emit("No se pudieron leer las categorías: ${mensajeDeError(e)}") }
+                .collect { l -> _state.update { it.copy(categoriasGuardadas = l) } }
+        }
     }
+
+    fun elegirPunto(id: String) = _state.update { it.copy(puntoId = id) }
 
     fun limpiarError() = _state.update { it.copy(op = it.op.copy(error = null)) }
 
@@ -259,16 +297,27 @@ class CatalogoViewModel(
 
     private fun fallo(msg: String) = _state.update { it.copy(op = Operacion(error = msg)) }
 
-    /** [p] con id vacío = producto nuevo (con su stock inicial). */
-    fun guardar(p: Producto, onDone: () -> Unit) {
+    /**
+     * [p] con id vacío = producto nuevo, con su stock inicial en [puntoInicial]. La categoría se toma del catálogo
+     * si ya existe (sin importar acentos ni mayúsculas); si es nueva, se guarda como categoría disponible.
+     */
+    fun guardar(p: Producto, puntoInicial: PuntoVenta?, onDone: () -> Unit) {
+        val s = _state.value
         val codigo = p.codigo.trim()
         when {
             p.nombre.isBlank() -> return fallo("Escribe el nombre del producto.")
-            codigo.isNotEmpty() && _state.value.productos.any { it.codigo == codigo && it.id != p.id } ->
+            codigo.isNotEmpty() && s.productos.any { it.codigo == codigo && it.id != p.id } ->
                 return fallo("Ya hay otro producto con ese código de barras.")
         }
-        if (p.id.isEmpty()) ejecutar("${p.nombre.trim()} agregado al catálogo", onDone) { repo.crearProducto(p, usuario) }
-        else ejecutar("Producto guardado", onDone) { repo.guardarProducto(p) }
+        val categoria = Categorias.paraGuardar(s.categorias, p.categoria)
+        val nueva = if (Categorias.esNueva(s.categorias, categoria)) {
+            (if (s.categoriasGuardadas == null) Categorias.BASE else emptyList()) + categoria
+        } else null
+        val listo = p.copy(categoria = categoria)
+        if (p.id.isEmpty()) {
+            val punto = puntoInicial ?: s.puntos.first()
+            ejecutar("${p.nombre.trim()} agregado al catálogo", onDone) { repo.crearProducto(listo, punto, usuario, nueva) }
+        } else ejecutar("Producto guardado", onDone) { repo.guardarProducto(listo, nueva) }
     }
 
     fun mover(p: Producto, tipo: TipoMovimiento, cantidad: Long?, nota: String, costoCent: Long?, onDone: () -> Unit) {
@@ -278,6 +327,37 @@ class CatalogoViewModel(
             TipoMovimiento.Merma -> "Merma registrada"
             else -> "Stock ajustado"
         }
-        ejecutar(exito, onDone) { repo.moverInventario(p.id, tipo, cantidad, nota.trim(), usuario, costoCent) }
+        val punto = _state.value.punto
+        ejecutar(exito, onDone) { repo.moverInventario(p.id, punto, tipo, cantidad, nota.trim(), usuario, costoCent) }
+    }
+
+    /** Pasa [cantidad] piezas de [p] del punto [origen] al [destino]. */
+    fun traspasar(p: Producto, origen: PuntoVenta?, destino: PuntoVenta?, cantidad: Long?, nota: String, onDone: () -> Unit) {
+        val actual = _state.value.productos.firstOrNull { it.id == p.id } ?: p
+        Existencias.errorTraspaso(origen?.id, destino?.id, cantidad, Existencias.en(actual, origen?.id), origen?.nombre)?.let { return fallo(it) }
+        ejecutar("Traspaso de $cantidad a ${destino!!.nombre} registrado", onDone) { repo.traspasar(p.id, origen!!, destino, cantidad!!, nota, usuario) }
+    }
+
+    /** Alta o cambio de un punto de venta. [p] con id vacío = nuevo. */
+    fun guardarPunto(p: PuntoVenta, onDone: () -> Unit) {
+        val s = _state.value
+        PuntosVenta.error(p.nombre, s.puntosGuardados, p.id.ifEmpty { null })?.let { return fallo(it) }
+        val antes = s.puntosTodos.firstOrNull { it.id == p.id }
+        if (antes?.activo == true && !p.activo) PuntosVenta.errorDesactivar(s.puntosGuardados, p.id)?.let { return fallo(it) }
+        ejecutar(if (p.id.isEmpty()) "Punto de venta ${p.nombre.trim()} creado" else "Punto de venta guardado", onDone) { repo.guardarPunto(p) }
+    }
+
+    fun agregarCategoria(texto: String, onDone: () -> Unit) {
+        val s = _state.value
+        val c = Categorias.limpiar(texto)
+        if (c.isEmpty()) return fallo("Escribe el nombre de la categoría.")
+        if (!Categorias.esNueva(s.categorias, c)) return fallo("Esa categoría ya está en el catálogo.")
+        ejecutar("Categoría $c agregada", onDone) { repo.agregarCategoria(s.categoriasGuardadas, c) }
+    }
+
+    fun quitarCategoria(c: String) {
+        val s = _state.value
+        if (Categorias.uso(s.productos, c) > 0) return fallo("No se puede quitar: hay productos con esa categoría.")
+        ejecutar("Categoría $c quitada", {}) { repo.quitarCategoria(s.categoriasGuardadas, c) }
     }
 }

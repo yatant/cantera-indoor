@@ -1,5 +1,13 @@
 package com.blacklabs.cantera.admin.ui.partidos
 
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -15,6 +23,7 @@ import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.filled.Print
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -42,12 +51,24 @@ internal fun Scoreboard(
     onLado: (Lado) -> Unit,
     onClose: () -> Unit,
     onDeshacer: () -> Unit,
+    onImprimir: () -> Unit = {},
 ) {
     val p = state.partido
     Column(
         Modifier
             .fillMaxWidth()
             .background(Brush.verticalGradient(listOf(Rojo900, Neutral900)))
+            // Halos de local (azul) y visitante (fucsia) y líneas de cancha muy tenues (.marcador en la web)
+            .drawBehind {
+                val r = size.height * 0.9f
+                drawCircle(Brush.radialGradient(listOf(Color(0x4D0EA5E9), Color.Transparent), Offset(0f, size.height / 2), r), r, Offset(0f, size.height / 2))
+                drawCircle(Brush.radialGradient(listOf(Color(0x4DD946EF), Color.Transparent), Offset(size.width, size.height / 2), r), r, Offset(size.width, size.height / 2))
+                val linea = Color.White.copy(alpha = 0.07f)
+                val m = 10.dp.toPx()
+                drawRoundRect(linea, Offset(m, m), Size(size.width - 2 * m, size.height - 2 * m), CornerRadius(12.dp.toPx()), style = Stroke(1.5.dp.toPx()))
+                drawLine(linea, Offset(size.width / 2, m), Offset(size.width / 2, size.height - m), 1.5.dp.toPx())
+                drawCircle(linea, 45.dp.toPx(), Offset(size.width / 2, size.height / 2), style = Stroke(1.5.dp.toPx()))
+            }
             .statusBarsPadding()
             .padding(start = 4.dp, end = 4.dp, bottom = 8.dp),
     ) {
@@ -67,6 +88,7 @@ internal fun Scoreboard(
                     Text("${p.dia} · ${p.hora}", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.5f))
                 }
             }
+            IconButton(onClick = onImprimir, enabled = p != null) { Icon(Icons.Default.Print, "Imprimir cédula", tint = Color.White) }
             IconButton(onClick = onDeshacer, enabled = state.puedeDeshacer) {
                 Icon(
                     Icons.AutoMirrored.Filled.Undo,
@@ -75,8 +97,9 @@ internal fun Scoreboard(
                 )
             }
         }
+        // Región viva: al cambiar el marcador, TalkBack lo anuncia (aria-live en el panel)
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
             verticalAlignment = Alignment.CenterVertically,
         ) {
             EquipoMarcador(

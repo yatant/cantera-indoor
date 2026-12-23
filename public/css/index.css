@@ -1,0 +1,1547 @@
+/* Estilos propios de / (antes en línea en index.html). */
+/* ---------- Estructura ---------- */
+main.wrap { padding-bottom: 110px; }
+
+
+.tabs { display: flex; gap: 4px; margin-left: auto; background: var(--surface-2); padding: 4px; border-radius: var(--radius-sm); }
+.tabs button { padding: 8px 16px; border-radius: var(--radius-xs); font-weight: 700; font-size: 14px; color: var(--text-2); display: flex; gap: 8px; align-items: center; transition: background .2s, color .2s; }
+.tabs button.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+.icon-btn.juego { color: var(--primary); text-decoration: none; }
+.promo-juego { display: flex; align-items: center; gap: 12px; padding: 14px 16px; margin-bottom: 16px; border-radius: var(--radius); background: linear-gradient(120deg, #111 0%, #2a0d0e 100%); color: #fff; text-decoration: none; box-shadow: var(--shadow); }
+.promo-juego > i:first-child { font-size: 22px; color: var(--primary); }
+.promo-juego .grow { flex: 1; font-size: 14px; line-height: 1.35; }
+
+.canchas { display: flex; gap: 4px; margin: 16px 0 0; background: var(--surface-2); padding: 4px; border-radius: var(--radius-sm); }
+.canchas button { flex: 1; padding: 9px 8px; border-radius: var(--radius-xs); font-weight: 700; font-size: 14px; color: var(--text-2); transition: background .2s, color .2s; }
+.canchas button.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+.canchas .sm { display: none; }
+@media (max-width: 520px) { .canchas .lg { display: none; } .canchas .sm { display: inline; } }
+.bottom-nav { display: none; }
+@media (max-width: 720px) {
+  .topbar .tabs { display: none; }
+  .topbar .juego { margin-left: auto; }
+  .bottom-nav { display: flex; position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 45; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-lg); padding: 6px; }
+  .bottom-nav button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 4px; border-radius: var(--radius-sm); font-size: 11px; font-weight: 700; color: var(--text-3); }
+  .bottom-nav button i { font-size: 18px; }
+  .bottom-nav button.on { color: var(--primary); background: var(--primary-soft); }
+}
+
+
+.search { position: relative; flex: 1 1 280px; max-width: 380px; }
+/* Dentro de una hoja (columna flexible) el 280px sería alto: la lupa quedaba a media caja */
+.sheet-body .search { flex: none; }
+.search input { width: 100%; height: 46px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface); padding: 0 40px 0 42px; outline: none; transition: border-color .2s, box-shadow .2s; }
+.search input:focus { border-color: var(--primary); box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 18%, transparent); }
+.search > i { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: var(--text-3); }
+.search button { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; border-radius: var(--radius-xs); color: var(--text-3); }
+
+
+/* ---------- Banner en vivo ---------- */
+.live-banner { margin-top: 18px; width: 100%; text-align: left; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 16px 20px; border-radius: var(--radius); color: #fff; background: radial-gradient(120% 140% at 0% 0%, #c0262a 0%, #3a0c0e 55%, #0a0a0a 100%); box-shadow: 0 12px 32px rgba(58, 12, 14, .35); position: relative; overflow: hidden; }
+.live-banner .lb-top { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: #fecaca; }
+.live-banner .badge-live { background: rgba(244, 63, 94, .18); color: #fda4af; }
+.live-banner .badge-live .live-dot { background: #fb7185; }
+.live-banner .team { font-size: clamp(18px, 4vw, 30px); }
+.live-banner .lb-score { font-family: var(--display); font-weight: 900; font-size: clamp(36px, 8vw, 56px); display: flex; gap: 10px; align-items: center; line-height: 1; }
+.live-banner .lb-score span.sep { opacity: .35; font-size: .6em; }
+.live-banner .right { text-align: right; }
+
+/* ---------- Selector de días ---------- */
+.week-nav { display: flex; align-items: center; gap: 6px; margin-top: 12px; font-weight: 700; font-size: 14px; color: var(--text-2); }
+.week-nav button { width: 34px; height: 34px; border-radius: var(--radius-xs); border: 1px solid var(--border); background: var(--surface); color: var(--text-2); }
+.week-nav button:disabled { opacity: .35; cursor: default; }
+.week-nav span { min-width: 118px; text-align: center; font-variant-numeric: tabular-nums; }
+.week-nav .week-today { width: auto; padding: 0 12px; color: var(--primary); }
+.days { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.day { padding: 10px 4px 9px; border-radius: var(--radius-sm); background: var(--surface); border: 1px solid var(--border); display: flex; flex-direction: column; align-items: center; gap: 2px; transition: transform .15s, background .2s, border-color .2s; position: relative; }
+.day:hover { transform: translateY(-1px); }
+.day .d-name { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); }
+.day .d-num { font-family: var(--display); font-weight: 800; font-size: 26px; line-height: 1; }
+.day .d-count { font-size: 11px; color: var(--text-3); font-weight: 600; }
+.day.today .d-name { color: var(--primary); }
+.day.on { background: var(--primary-fill); border-color: var(--primary-fill); color: var(--on-primary); box-shadow: 0 8px 20px color-mix(in srgb, var(--primary-fill) 35%, transparent); }
+.day.on .d-name, .day.on .d-count { color: color-mix(in srgb, var(--on-primary) 80%, transparent); }
+
+/* ---------- Tarjeta de partido ---------- */
+.matches { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 12px; margin-top: 18px; }
+.match { text-align: left; padding: 16px 18px; display: flex; flex-direction: column; gap: 14px; transition: transform .15s, box-shadow .2s, border-color .2s; border-left: 4px solid var(--tc); }
+.match:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
+.match.is-live { border-color: var(--live); border-left-color: var(--live); }
+.match-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.match-time { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 15px; }
+.match-time .when { font-size: 12px; font-weight: 600; color: var(--text-3); }
+.row-team { display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 12px; }
+.avatar { width: 34px; height: 34px; border-radius: var(--radius-xs); display: grid; place-items: center; font-family: var(--display); font-weight: 800; font-size: 15px; background: color-mix(in srgb, var(--tc) 14%, var(--surface)); color: var(--tc); }
+.row-team .team { font-size: 21px; }
+.row-team .goals { font-family: var(--display); font-weight: 900; font-size: 28px; min-width: 24px; text-align: right; }
+.row-team.lost { opacity: .5; }
+.row-team .win-mark { color: var(--win); font-size: 12px; margin-left: 6px; }
+.match-teams { display: flex; flex-direction: column; gap: 10px; }
+.status-final { font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); }
+.status-prog { font-size: 12px; font-weight: 700; color: var(--primary); }
+
+/* ---------- Torneos ---------- */
+.chips-scroll { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 0 6px; }
+.t-chip { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: var(--radius-sm); background: var(--surface); border: 1px solid var(--border); font-weight: 700; color: var(--text-2); }
+.t-chip .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--tc); }
+.t-chip.on { background: var(--tc); border-color: var(--tc); color: #fff; }
+.t-chip.on .dot { background: #fff; }
+
+.t-hero { margin-top: 16px; padding: 22px; border-radius: var(--radius); color: #fff; background: linear-gradient(135deg, var(--tc), color-mix(in srgb, var(--tc) 55%, #0a0a0a)); display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+.t-hero h2 { margin: 0; font-family: var(--display); font-style: italic; font-weight: 900; font-size: clamp(28px, 6vw, 40px); text-transform: uppercase; line-height: .95; }
+.t-hero .stats { display: flex; gap: 22px; }
+.t-hero .stats div { text-align: center; }
+.t-hero .stats b { display: block; font-family: var(--display); font-size: 30px; line-height: 1; }
+.t-hero .stats span { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; opacity: .8; }
+.pill-white { background: rgba(255, 255, 255, .2); color: #fff; padding: 4px 10px; border-radius: var(--pill); font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+
+.champ { margin-top: 12px; display: flex; align-items: center; gap: 16px; padding: 18px 20px; background: var(--gold-soft); color: var(--gold); border-radius: var(--radius); border: 1px solid color-mix(in srgb, var(--gold) 30%, transparent); }
+.champ i { font-size: 34px; }
+.champ .team { font-size: 30px; color: var(--text); }
+
+.grid-2 { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+
+.table-wrap { overflow-x: auto; }
+table.standings { width: 100%; border-collapse: collapse; font-size: 14px; }
+.standings th { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); font-weight: 800; padding: 12px 8px; text-align: center; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.standings th:nth-child(2) { text-align: left; }
+.standings td { padding: 11px 8px; text-align: center; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+.standings tr:last-child td { border-bottom: 0; }
+.standings td.pos { width: 40px; font-weight: 800; color: var(--text-3); }
+.standings tr.top td.pos { color: var(--primary); }
+.standings td.name { text-align: left; }
+.standings td.name .team { font-size: 18px; }
+.standings td.pts { font-family: var(--display); font-weight: 900; font-size: 20px; }
+.standings tr.hl td { background: var(--primary-soft); }
+.form { display: inline-flex; gap: 3px; }
+.form span { width: 20px; height: 20px; border-radius: 6px; font-size: 10px; font-weight: 800; display: grid; place-items: center; color: #fff; }
+.form .G { background: var(--win); } .form .GS { background: color-mix(in srgb, var(--win) 60%, #a3a3a3); }
+.form .ES { background: #a3a3a3; } .form .PS { background: color-mix(in srgb, var(--red-card) 55%, #a3a3a3); } .form .P { background: var(--red-card); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 12px 16px; font-size: 12px; color: var(--text-3); border-top: 1px solid var(--border); }
+.legend b { color: var(--text-2); }
+@media (max-width: 600px) { .hide-sm { display: none; } }
+
+.list { display: flex; flex-direction: column; }
+.list-row { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--border); text-align: left; width: 100%; }
+.list-row:last-child { border-bottom: 0; }
+button.list-row:hover { background: var(--surface-2); }
+.rank { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; font-weight: 800; font-size: 13px; background: var(--surface-2); color: var(--text-2); flex: none; }
+.rank.r1 { background: var(--gold-soft); color: var(--gold); }
+.list-row .grow { flex: 1; min-width: 0; }
+.list-row .big { font-family: var(--display); font-weight: 900; font-size: 24px; }
+
+.bracket { display: flex; gap: 14px; overflow-x: auto; padding-bottom: 6px; }
+.round { flex: 0 0 230px; display: flex; flex-direction: column; gap: 10px; }
+.round h3 { margin: 0; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); display: flex; align-items: center; gap: 8px; }
+.round.now h3 { color: var(--primary); }
+.tie { padding: 4px 0; }
+.tie-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 14px; }
+.tie-row .team { font-size: 17px; }
+.tie-row.w .team { color: var(--win); }
+.tie-row.l { opacity: .5; }
+.tie-row b { font-family: var(--display); font-size: 20px; }
+.bye { font-size: 13px; color: var(--text-3); padding: 10px 14px; }
+
+.res-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+.res-row:last-child { border-bottom: 0; }
+.res-row .team { font-size: 17px; }
+.res-row .r { text-align: right; }
+.res-row .sc { font-family: var(--display); font-weight: 900; font-size: 22px; padding: 2px 10px; border-radius: 8px; background: var(--surface-2); white-space: nowrap; }
+.res-row .dim { opacity: .5; }
+
+/* ---------- Jugadores ---------- */
+.leaders { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 12px; }
+.leaders .card h3 { margin: 0; padding: 14px 16px 6px; font-size: 13px; font-weight: 800; display: flex; gap: 8px; align-items: center; }
+.leaders .card h3 i { color: var(--primary); }
+.players { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+.player { padding: 16px; text-align: left; display: flex; flex-direction: column; gap: 14px; transition: transform .15s, box-shadow .2s; }
+.player:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
+.player-head { display: flex; align-items: center; gap: 12px; }
+.p-avatar { width: 44px; height: 44px; border-radius: var(--radius-sm); display: grid; place-items: center; font-family: var(--display); font-weight: 800; font-size: 18px; background: var(--primary-soft); color: var(--primary); flex: none; }
+.player-head .team { font-size: 20px; }
+.p-stats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.p-stats .p-stat { grid-column: span 2; }
+.p-stats .p-stat.prom { grid-column: span 3; }
+.p-stat { background: var(--surface-2); border-radius: var(--radius-sm); padding: 8px; text-align: center; }
+.p-stat b { display: block; font-family: var(--display); font-weight: 900; font-size: 22px; line-height: 1.05; }
+.p-stat span { font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); }
+.trophies { display: flex; gap: 8px; flex-wrap: wrap; }
+.trophy { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: var(--pill); background: var(--gold-soft); color: var(--gold); }
+
+/* ---------- Hoja de detalle ---------- */
+.scrim { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, .55); backdrop-filter: blur(3px); display: flex; align-items: center; justify-content: center; padding: 20px; }
+.sheet { width: 100%; max-width: 760px; max-height: min(92vh, 900px); background: var(--bg); border-radius: var(--radius-lg); overflow: hidden; display: flex; flex-direction: column; box-shadow: var(--shadow-lg); }
+@media (max-width: 720px) {
+  .scrim { align-items: flex-end; padding: 0; }
+  .sheet { max-height: 94vh; border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+}
+.sheet-head { position: relative; padding: 18px 20px 20px; color: #fff; background: linear-gradient(135deg, var(--tc), color-mix(in srgb, var(--tc) 45%, #0a0a0a)); }
+/* z-index: .meta tiene opacity (crea su propia capa) y sin esto se dibujaba encima de los botones y les robaba el clic */
+.sheet-head .close, .sheet-head .share { position: absolute; top: 10px; z-index: 2; width: 44px; height: 44px; border-radius: var(--radius-sm); background: rgba(255, 255, 255, .16); color: #fff; display: grid; place-items: center; font-size: 17px; }
+.sheet-head .close { right: 10px; }
+.sheet-head .share { right: 60px; }
+.sheet-head .close:hover, .sheet-head .share:hover { background: rgba(255, 255, 255, .26); }
+.sheet-head .close:active, .sheet-head .share:active { transform: scale(.94); }
+.sheet-head .close i, .sheet-head .share i { pointer-events: none; }
+.sheet-head .meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; font-weight: 600; opacity: .9; padding-right: 108px; }
+.share-btn { display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface); color: var(--text-2); font-weight: 700; font-size: 14px; }
+.img-btn { justify-content: center; width: 100%; padding: 12px 14px; color: var(--primary); }
+.aviso { position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 80; padding: 10px 16px; border-radius: var(--radius-sm); background: #121212; color: #fff; font-weight: 700; font-size: 14px; box-shadow: var(--shadow-lg); }
+.score-line { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; margin-top: 18px; }
+.score-line .team { font-size: clamp(20px, 5vw, 32px); }
+.score-line .r { text-align: right; }
+.score-line .sc { font-family: var(--display); font-weight: 900; font-size: clamp(44px, 10vw, 64px); line-height: 1; display: flex; gap: 10px; align-items: center; }
+.score-line .sc .sep { opacity: .4; font-size: .5em; }
+.score-line .pos { font-size: 12px; font-weight: 600; opacity: .8; margin-top: 6px; }
+.sheet-tabs { display: flex; gap: 4px; padding: 10px 16px 0; background: var(--surface); border-bottom: 1px solid var(--border); overflow-x: auto; }
+.sheet-tabs button { padding: 10px 14px; font-weight: 700; font-size: 14px; color: var(--text-3); border-bottom: 3px solid transparent; white-space: nowrap; }
+.sheet-tabs button.on { color: var(--primary); border-bottom-color: var(--primary); }
+.sheet-body { overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 560px) { .two-col { grid-template-columns: 1fr; } }
+.side-title { padding: 12px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px; }
+.side-title .team { font-size: 18px; }
+.pl-row { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--border); text-align: left; width: 100%; }
+.pl-row:last-child { border-bottom: 0; }
+button.pl-row:hover { background: var(--surface-2); }
+.pl-row .grow { flex: 1; min-width: 0; font-weight: 600; }
+.pl-row small { display: block; color: var(--text-3); font-weight: 500; font-size: 12px; }
+.goal-icons { color: var(--text); display: flex; gap: 3px; align-items: center; font-weight: 800; }
+
+.note { font-size: 13px; color: var(--text-3); text-align: center; padding: 18px; }
+
+.big-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.big-stats .p-stat { background: var(--surface); border: 1px solid var(--border); padding: 14px 8px; }
+.big-stats .p-stat b { font-size: 32px; }
+
+.fade-enter-active, .fade-leave-active { transition: opacity .2s; }
+.fade-enter-active .sheet, .fade-leave-active .sheet { transition: transform .25s cubic-bezier(.2, .8, .2, 1); }
+.fade-enter-from, .fade-leave-to { opacity: 0; }
+.fade-enter-from .sheet, .fade-leave-to .sheet { transform: translateY(24px); }
+
+/* ---------- Mi equipo ---------- */
+.mi-equipo { margin-top: 18px; padding: 0; overflow: hidden; border-left: 4px solid var(--tc); }
+.me-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
+.me-head .avatar { width: 44px; height: 44px; border-radius: var(--radius-sm); font-size: 18px; }
+.me-head .grow { flex: 1; min-width: 0; }
+.me-head .team { font-size: 24px; display: block; }
+.me-head small { color: var(--text-3); font-size: 12px; font-weight: 600; }
+.me-edit { width: 40px; height: 40px; border-radius: var(--radius-sm); color: var(--text-3); flex: none; }
+.me-edit:hover { background: var(--surface-2); }
+.me-pos { text-align: center; flex: none; padding: 0 4px; }
+.me-pos b { display: block; font-family: var(--display); font-weight: 900; font-size: 30px; line-height: 1; }
+.me-pos span { font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); }
+.me-rows { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); border-top: 1px solid var(--border); }
+.me-row { display: flex; align-items: center; gap: 12px; padding: 12px 16px; text-align: left; width: 100%; border-bottom: 1px solid var(--border); }
+button.me-row:hover { background: var(--surface-2); }
+.me-row .grow { flex: 1; min-width: 0; }
+.me-row .lbl { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); }
+.me-row .team { font-size: 18px; }
+.me-res { font-family: var(--display); font-weight: 900; font-size: 22px; padding: 2px 10px; border-radius: 8px; background: var(--surface-2); white-space: nowrap; }
+.me-res.G { background: color-mix(in srgb, var(--win) 18%, var(--surface)); color: var(--win); }
+.me-res.P { background: color-mix(in srgb, var(--red-card) 14%, var(--surface)); color: var(--red-card); }
+.me-cta { margin-top: 18px; width: 100%; display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: var(--radius); border: 1px dashed var(--border); color: var(--text-2); font-weight: 700; text-align: left; }
+.me-cta i { color: var(--gold); font-size: 18px; }
+.me-cta:hover { background: var(--surface); }
+.pick-row.on { background: var(--primary-soft); }
+.pick-row.on .team { color: var(--primary); }
+
+/* ---------- MVP ---------- */
+.mvp-card { display: flex; align-items: center; gap: 14px; padding: 14px 16px; background: var(--gold-soft); border: 1px solid color-mix(in srgb, var(--gold) 30%, transparent); border-radius: var(--radius); }
+.mvp-card > i { color: var(--gold); font-size: 26px; }
+.mvp-card .lbl { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--gold); }
+.mvp-card .team { font-size: 22px; display: block; }
+.mvp-star { color: var(--gold); font-size: 12px; }
+.juego-limpio { color: var(--win); font-size: 12px; margin-left: 6px; }
+
+/* ---------- Historial del jugador ---------- */
+.hist-row { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--border); text-align: left; width: 100%; }
+.hist-row:last-child { border-bottom: 0; }
+button.hist-row:hover { background: var(--surface-2); }
+.hist-row .grow { flex: 1; min-width: 0; }
+.hist-row .team { font-size: 17px; }
+.hist-nums { display: flex; gap: 12px; font-variant-numeric: tabular-nums; text-align: center; flex: none; }
+.hist-nums b { display: block; font-family: var(--display); font-weight: 900; font-size: 20px; line-height: 1; }
+.hist-nums span { font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
+.res-chip { width: 26px; height: 26px; border-radius: 8px; font-size: 11px; font-weight: 800; display: grid; place-items: center; color: #fff; flex: none; }
+.res-chip.G { background: var(--win); } .res-chip.GS { background: color-mix(in srgb, var(--win) 60%, #a3a3a3); }
+.res-chip.ES { background: #a3a3a3; } .res-chip.PS { background: color-mix(in srgb, var(--red-card) 55%, #a3a3a3); } .res-chip.P { background: var(--red-card); }
+
+.patrocinadores { margin-top: 28px; text-align: center; }
+.patrocinadores h2 { font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--text-3); margin: 0 0 12px; }
+.patrocinadores .logos { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
+.patrocinadores .logo { display: flex; align-items: center; justify-content: center; overflow: hidden; box-sizing: border-box; width: 132px; height: 72px; padding: 10px; border-radius: var(--radius-sm); background: #fff; border: 1px solid var(--border); }
+.patrocinadores .logo img { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
+
+/* ---------- Sin JavaScript (lo que ve quien no ejecuta la app) ---------- */
+.sin-js { padding: 32px 16px; line-height: 1.6; }
+.sin-js a { color: var(--primary); font-weight: 700; }
+
+/* =========================================================
+   Mejoras visuales de la web pública (portada, escudos, tabla, liguilla,
+   podio, carta del jugador, renta, patrocinadores, pie y animaciones).
+   ========================================================= */
+
+/* ---------- Tipografía ---------- */
+h1, h2, h3, .hero-titulo { text-wrap: balance; }
+.goals, .lb-score, .score-line .sc, .res-row .sc, .me-res, .d-num, .pts, .p-stat b, .big, .cuenta b, .podio-base b, .carta b { font-variant-numeric: tabular-nums; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- Transiciones entre vistas (View Transitions API) ---------- */
+.topbar { view-transition-name: barra; }
+.bottom-nav { view-transition-name: navegacion; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .22s; }
+
+/* ---------- Escudos: color fijo por equipo (sale del nombre) ---------- */
+.escudo {
+  --eq: #737373;
+  width: 34px; height: 38px; flex: none; display: grid; place-items: center;
+  font-family: var(--display); font-weight: 900; font-style: italic; font-size: 14px; line-height: 1; color: #fff;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--eq) 82%, #fff) 0%, var(--eq) 45%, color-mix(in srgb, var(--eq) 70%, #000) 100%);
+  clip-path: polygon(50% 0, 100% 12%, 100% 58%, 50% 100%, 0 58%, 0 12%);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .35); padding-bottom: 3px;
+}
+.escudo.chico { width: 22px; height: 25px; font-size: 10px; padding-bottom: 2px; }
+.escudo.grande { width: 46px; height: 52px; font-size: 18px; }
+.escudo.claro { box-shadow: none; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, .3)); }
+.row-team { grid-template-columns: 34px 1fr auto; }
+
+/* ---------- Mi equipo: la portada toma su color ---------- */
+.con-equipo .topbar { border-bottom: 2px solid var(--mi); }
+.con-equipo .day.on { background: var(--mi); border-color: var(--mi); box-shadow: 0 8px 20px color-mix(in srgb, var(--mi) 35%, transparent); }
+.con-equipo .hero { --hero: var(--mi); }
+.con-equipo .bottom-nav button.on { color: var(--mi); background: color-mix(in srgb, var(--mi) 14%, var(--surface)); }
+.mi-equipo { background: linear-gradient(100deg, color-mix(in srgb, var(--tc) 10%, var(--surface)) 0%, var(--surface) 55%); }
+
+/* ---------- Portada (hero) ---------- */
+.hero {
+  --hero: var(--primary);
+  position: relative; overflow: hidden; margin-top: 18px; padding: 26px 24px 22px; border-radius: var(--radius-lg); color: #fff; isolation: isolate;
+  background:
+    radial-gradient(120% 120% at 100% 0%, color-mix(in srgb, var(--hero) 70%, transparent) 0%, transparent 55%),
+    linear-gradient(135deg, #0f2414 0%, #0a170d 55%, #050806 100%);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, .22);
+}
+.hero::before { content: ""; position: absolute; inset: 0; z-index: -1; opacity: .55; background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .04) 0 60px, transparent 60px 120px); }
+.hero-cancha { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; opacity: .35; }
+.hero-cancha * { fill: none; stroke: rgba(255, 255, 255, .55); stroke-width: 2; }
+.hero-cancha .punto { fill: rgba(255, 255, 255, .7); stroke: none; }
+.hero-txt { display: flex; flex-direction: column; gap: 10px; max-width: 640px; }
+.hero-eyebrow { font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: rgba(255, 255, 255, .7); display: flex; gap: 8px; align-items: center; }
+.hero-titulo { margin: 0; font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: clamp(38px, 9vw, 64px); line-height: .9; letter-spacing: .01em; }
+.hero-titulo span { color: color-mix(in srgb, var(--hero) 75%, #fff); }
+.hero-prox { text-align: left; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: var(--radius); background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .14); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); transition: background .2s, transform .15s; }
+.hero-prox:hover { background: rgba(255, 255, 255, .13); transform: translateY(-1px); }
+.hero-lbl { font-size: 13px; font-weight: 700; color: rgba(255, 255, 255, .8); display: flex; gap: 8px; align-items: center; }
+.hero-vs { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.hero-vs .team { font-size: clamp(18px, 4.5vw, 26px); min-width: 0; }
+.hero-vs small { font-weight: 800; opacity: .55; font-size: 13px; flex: none; }
+.hero-nada { margin: 0; color: rgba(255, 255, 255, .8); }
+.cuenta { display: flex; gap: 8px; }
+.cuenta div { min-width: 58px; padding: 6px 8px; border-radius: var(--radius-sm); background: rgba(0, 0, 0, .3); text-align: center; }
+.cuenta b { display: block; font-family: var(--display); font-weight: 900; font-size: 28px; line-height: 1; }
+.cuenta span { font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; opacity: .7; }
+.hero-acciones { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+.btn-hero { display: inline-flex; align-items: center; gap: 8px; padding: 11px 16px; border-radius: var(--radius-sm); font-weight: 800; font-size: 14px; background: #fff; color: #111; transition: transform .15s, box-shadow .2s; }
+.btn-hero:hover { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(0, 0, 0, .3); }
+.btn-hero.sec { background: rgba(255, 255, 255, .12); color: #fff; border: 1px solid rgba(255, 255, 255, .25); }
+
+/* ---------- Banner en vivo ---------- */
+.live-banner { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); animation: vivo-brillo 2.4s ease-in-out infinite; outline: 2px solid transparent; }
+.live-banner::after { content: ""; position: absolute; inset: 0; border-radius: inherit; border: 2px solid rgba(251, 113, 133, .55); pointer-events: none; animation: vivo-borde 2.4s ease-in-out infinite; }
+@keyframes vivo-brillo { 50% { box-shadow: 0 12px 40px rgba(229, 23, 47, .45); } }
+@keyframes vivo-borde { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+.lb-team { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.lb-team.right { justify-content: flex-end; }
+.lb-n { display: inline-block; animation: gol-num .5s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes gol-num { from { transform: scale(1.6); color: #fde68a; } }
+.lb-gol { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--display); font-weight: 900; font-style: italic; font-size: clamp(48px, 12vw, 88px); letter-spacing: .04em; color: #fff; background: radial-gradient(circle, rgba(229, 23, 47, .85) 0%, rgba(58, 12, 14, .92) 70%); animation: gol-entra 2.6s ease forwards; pointer-events: none; }
+@keyframes gol-entra { 0% { opacity: 0; transform: scale(.6); } 12% { opacity: 1; transform: scale(1.08); } 22% { transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; } }
+@media (max-width: 520px) { .live-banner .escudo { display: none; } .lb-ver { display: none; } }
+
+/* ---------- Tarjetas de partido ---------- */
+.match { border-left-width: 0; position: relative; overflow: hidden; }
+.match::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--tc); }
+.match.is-live::before { background: var(--live); }
+.row-team .goals { font-size: 30px; }
+.row-team.lost .escudo { filter: grayscale(.7); }
+.entrada > * { animation: entra .35s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--n, 0) * 45ms); }
+@keyframes entra { from { opacity: 0; transform: translateY(10px); } }
+
+/* ---------- Esqueletos de carga ---------- */
+.esq { border-radius: var(--radius-xs); background: linear-gradient(90deg, var(--surface-2) 0%, color-mix(in srgb, var(--surface-2) 55%, var(--surface)) 50%, var(--surface-2) 100%); background-size: 200% 100%; animation: brillo 1.3s linear infinite; }
+@keyframes brillo { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+.esq-card { gap: 12px; padding: 16px 18px; display: flex; flex-direction: column; }
+.esq-linea { height: 14px; width: 70%; }
+.esq-linea.corta { width: 40%; }
+.esq-fila { height: 30px; }
+.esq-hero { height: 120px; border-radius: var(--radius); margin-top: 16px; }
+.esq-tabla { margin-top: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+
+/* ---------- Pestañas fijas del torneo ---------- */
+.subnav { position: sticky; top: 64px; z-index: 30; display: flex; gap: 4px; margin: 14px -16px 0; padding: 8px 16px; flex-wrap: wrap; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); }
+.subnav button, .sheet-tabs button { position: relative; }
+.subnav button { padding: 8px 14px; font-weight: 800; font-size: 14px; color: var(--text-3); white-space: nowrap; border-radius: var(--radius-xs); }
+.subnav button::after, .sheet-tabs button::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 0; height: 3px; border-radius: 3px; background: var(--primary); transform: scaleX(0); transition: transform .25s cubic-bezier(.2, .8, .2, 1); }
+.subnav button.on { color: var(--text); }
+.subnav button.on::after, .sheet-tabs button.on::after { transform: scaleX(1); }
+.sheet-tabs button { border-bottom: 0; }
+.sheet-tabs button.on { border-bottom-color: transparent; }
+h2.ancla { scroll-margin-top: 128px; }
+
+/* ---------- Tabla: movimiento, zona de liguilla y racha ---------- */
+.standings td.mov { width: 30px; padding-left: 0; padding-right: 0; font-size: 11px; font-weight: 800; }
+.mov .sube { color: var(--win); } .mov .baja { color: var(--red-card); } .mov .igual { color: var(--text-3); opacity: .5; }
+.mov i { margin-right: 1px; }
+.standings td.name { display: flex; align-items: center; gap: 8px; }
+.standings tr.top td:first-child { box-shadow: inset 4px 0 0 var(--win); }
+.standings tr.corte td { border-bottom: 2px dashed color-mix(in srgb, var(--win) 55%, var(--border)); }
+.standings tr.top td.pos { color: var(--win); }
+.zona-marca { display: inline-block; width: 4px; height: 12px; border-radius: 2px; background: var(--win); vertical-align: -1px; margin-right: 4px; }
+@media (max-width: 600px) {
+  .form span { width: 8px; height: 8px; border-radius: 50%; font-size: 0; }
+  .standings td.name .team { font-size: 16px; }
+  .standings td, .standings th { padding-left: 5px; padding-right: 5px; }
+}
+
+/* ---------- Liguilla en llaves ---------- */
+.bracket { scroll-snap-type: x mandatory; gap: 28px; padding: 4px 2px 10px; }
+.round { scroll-snap-align: start; }
+.round-cruces { display: flex; flex-direction: column; justify-content: space-around; gap: 14px; flex: 1; }
+.tie { position: relative; overflow: visible; }
+.tie-row { gap: 10px; }
+.tie-row .team { flex: 1; min-width: 0; }
+.tie-row.w { background: color-mix(in srgb, var(--win) 8%, transparent); }
+/* Línea hacia la siguiente ronda */
+.round:not(.ultima):not(.campeon-col) .tie::after { content: ""; position: absolute; right: -28px; top: 50%; width: 28px; height: 2px; background: var(--border); }
+.round.now .tie { border-color: color-mix(in srgb, var(--primary) 45%, var(--border)); }
+.campeon-card { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 18px 14px; background: var(--gold-soft); border-color: color-mix(in srgb, var(--gold) 40%, transparent); }
+.campeon-card i { font-size: 34px; color: var(--gold); animation: trofeo 2.4s ease-in-out infinite; }
+.campeon-card .team { font-size: 20px; text-align: center; }
+@keyframes trofeo { 50% { transform: translateY(-4px) rotate(-6deg); } }
+
+/* ---------- Campeón con confeti ---------- */
+.champ { position: relative; overflow: hidden; }
+.confeti { position: absolute; inset: 0; pointer-events: none; }
+.confeti i { position: absolute; top: -12px; left: calc(var(--i) * 3.6%); width: 7px; height: 12px; border-radius: 2px; opacity: 0;
+  background: hsl(calc(var(--i) * 47deg) 85% 55%);
+  animation: confeti 2.2s calc(var(--i) * 40ms) ease-in forwards; }
+.confeti i:nth-child(3n) { width: 9px; height: 9px; border-radius: 50%; }
+@keyframes confeti { 0% { opacity: 1; transform: translateY(0) rotate(0); } 100% { opacity: 0; transform: translateY(130px) rotate(calc(var(--i) * 70deg)); } }
+
+/* ---------- Podio de goleadores ---------- */
+.podio { display: grid; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); max-width: calc(var(--cols, 3) * 34%); margin-inline: auto; align-items: end; gap: 8px; margin-bottom: 12px; }
+.podio-lugar { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; min-width: 0; }
+.podio-avatar { --eq: #737373; position: relative; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; font-family: var(--display); font-weight: 900; font-size: 20px; color: #fff; background: var(--eq); box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px color-mix(in srgb, var(--eq) 45%, transparent); }
+.podio-avatar i { position: absolute; top: -16px; font-size: 16px; color: var(--gold); }
+.l1 .podio-avatar { width: 64px; height: 64px; font-size: 24px; }
+.podio-nombre { font-weight: 800; font-size: 13px; max-width: 100%; margin-top: 4px; }
+.podio-equipo { font-size: 11px; color: var(--text-3); max-width: 100%; }
+.podio-base { width: 100%; margin-top: 4px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 10px 4px 8px; border-radius: var(--radius-sm) var(--radius-sm) 6px 6px; background: var(--surface); border: 1px solid var(--border); }
+.podio-base b { font-family: var(--display); font-weight: 900; font-size: 30px; line-height: 1; }
+.podio-base small { font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); }
+.podio-base em { font-style: normal; font-family: var(--display); font-weight: 900; font-size: 18px; color: var(--text-3); margin-top: 4px; }
+.l1 .podio-base { height: 120px; background: linear-gradient(180deg, var(--gold-soft), var(--surface)); border-color: color-mix(in srgb, var(--gold) 35%, var(--border)); }
+.l1 .podio-base em { color: var(--gold); }
+.l2 .podio-base { height: 96px; }
+.l3 .podio-base { height: 80px; }
+button.podio-lugar:hover .podio-base { border-color: var(--text-3); }
+
+/* ---------- Carta del jugador (estilo Copa Cantera) ---------- */
+.carta { --c1: #8a5a2b; --c2: #3a2410; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 200px); gap: 10px; align-items: center; padding: 18px; border-radius: var(--radius); color: #fff; position: relative; overflow: hidden;
+  background: radial-gradient(120% 120% at 0% 0%, color-mix(in srgb, var(--c1) 90%, #fff) 0%, var(--c1) 35%, var(--c2) 100%); box-shadow: 0 12px 30px rgba(0, 0, 0, .25); }
+.carta.plata { --c1: #8d97a5; --c2: #2f3540; }
+.carta.oro { --c1: #d4a017; --c2: #4a3300; }
+.carta::before { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, .22) 45%, transparent 60%); transform: translateX(-100%); animation: carta-brillo 3.5s 0.4s ease-in-out infinite; pointer-events: none; }
+@keyframes carta-brillo { 40%, 100% { transform: translateX(100%); } }
+.carta-izq { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.carta-media { display: flex; align-items: baseline; gap: 8px; }
+.carta-media b { font-family: var(--display); font-weight: 900; font-size: 52px; line-height: .9; }
+.carta-media span { font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; opacity: .8; }
+.carta-nombre { font-size: clamp(20px, 5vw, 26px); overflow-wrap: anywhere; }
+.carta-attrs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.carta-attrs div { background: rgba(0, 0, 0, .22); border-radius: var(--radius-xs); padding: 6px 4px; text-align: center; }
+.carta-attrs b { display: block; font-family: var(--display); font-weight: 900; font-size: 22px; line-height: 1; }
+.carta-attrs span { font-size: 10px; font-weight: 800; letter-spacing: .08em; opacity: .75; }
+.carta-jugar { align-self: flex-start; color: #fff; font-weight: 800; font-size: 13px; text-decoration: none; padding: 6px 10px; border-radius: var(--radius-xs); background: rgba(255, 255, 255, .16); }
+.radar { width: 100%; max-width: 200px; justify-self: center; overflow: visible; }
+.radar-anillo { fill: none; stroke: rgba(255, 255, 255, .22); stroke-width: 1; }
+.radar-eje { stroke: rgba(255, 255, 255, .2); stroke-width: 1; }
+.radar-area { fill: rgba(255, 255, 255, .35); stroke: #fff; stroke-width: 2; stroke-linejoin: round; transform-origin: 100px 100px; animation: radar-crece .7s cubic-bezier(.2, .8, .2, 1); }
+.radar-txt { fill: #fff; font-size: 11px; font-weight: 800; text-anchor: middle; dominant-baseline: middle; font-family: var(--font); }
+@keyframes radar-crece { from { transform: scale(0); opacity: 0; } }
+@media (max-width: 480px) { .carta { grid-template-columns: 1fr; } .radar { max-width: 180px; } }
+
+/* ---------- Renta tu cancha ---------- */
+.btn-wa { display: inline-flex; align-items: center; gap: 8px; padding: 11px 16px; border-radius: var(--radius-sm); background: #25d366; color: #fff; font-weight: 800; text-decoration: none; box-shadow: 0 8px 20px rgba(37, 211, 102, .3); }
+.btn-wa i { font-size: 18px; }
+.renta-leyenda { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 13px; color: var(--text-2); margin-bottom: 14px; }
+.renta-leyenda span { display: inline-flex; align-items: center; gap: 6px; }
+.slot-marca { width: 14px; height: 14px; border-radius: 5px; display: inline-block; border: 1px solid var(--border); }
+.slot-marca.libre { background: color-mix(in srgb, var(--win) 18%, var(--surface)); border-color: color-mix(in srgb, var(--win) 45%, transparent); }
+.slot-marca.ocupado { background: repeating-linear-gradient(135deg, var(--surface-2) 0 3px, var(--border) 3px 6px); }
+.slot-marca.paso { background: var(--surface-2); opacity: .5; }
+.renta-dias { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 12px; }
+.renta-dia { padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+.renta-dia.hoy { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary), var(--shadow); }
+.renta-head { display: flex; align-items: baseline; gap: 8px; }
+.renta-head b { font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: 22px; line-height: 1; }
+.renta-head span { color: var(--text-3); font-weight: 700; font-size: 13px; }
+.renta-head small { margin-left: auto; font-size: 12px; font-weight: 700; color: var(--win); }
+.slots { display: flex; flex-wrap: wrap; gap: 6px; }
+.slot { display: inline-flex; align-items: center; gap: 5px; padding: 7px 10px; border-radius: var(--radius-xs); font-weight: 800; font-size: 14px; font-variant-numeric: tabular-nums; border: 1px solid var(--border); background: var(--surface); color: var(--text-2); text-decoration: none; }
+.slot.libre { background: color-mix(in srgb, var(--win) 12%, var(--surface)); border-color: color-mix(in srgb, var(--win) 40%, transparent); color: var(--win); }
+a.slot.libre { transition: transform .12s, background .2s; }
+a.slot.libre:hover { transform: translateY(-1px); background: color-mix(in srgb, var(--win) 22%, var(--surface)); }
+a.slot.libre i { font-size: 13px; }
+.slot.ocupado { background: repeating-linear-gradient(135deg, var(--surface-2) 0 4px, color-mix(in srgb, var(--border) 70%, transparent) 4px 8px); color: var(--text-3); text-decoration: line-through; }
+.slot.paso { opacity: .45; }
+.renta-info { margin-top: 16px; display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; }
+.renta-info i { color: var(--primary); margin-top: 3px; }
+.renta-info p { margin: 0; font-size: 14px; color: var(--text-2); }
+.renta-info a { color: var(--primary); font-weight: 700; }
+
+/* ---------- Patrocinadores: carrusel en gris que toma color ---------- */
+.patrocinadores .logos { display: block; }
+.logos-pista { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
+.logos.carrusel { overflow: hidden; mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
+.logos.carrusel .logos-pista { flex-wrap: nowrap; justify-content: flex-start; width: max-content; animation: carrusel 40s linear infinite; }
+.logos.carrusel:hover .logos-pista, .logos.carrusel:focus-within .logos-pista { animation-play-state: paused; }
+@keyframes carrusel { to { transform: translateX(calc(-50% - 7px)); } }
+.patrocinadores .logo { flex: none; transition: transform .2s, box-shadow .2s; }
+.patrocinadores .logo img { filter: grayscale(1); opacity: 0; transition: filter .3s, opacity .4s; }
+.patrocinadores .logo img.cargada { opacity: .75; }
+.patrocinadores .logo:hover img, .patrocinadores .logo:focus-visible img { filter: none; opacity: 1; }
+.patrocinadores .logo:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+@media (hover: none) { .patrocinadores .logo img.cargada { filter: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .logos.carrusel .logos-pista { animation: none; flex-wrap: wrap; width: auto; justify-content: center; } .logos.carrusel .logo[aria-hidden] { display: none; } .logos.carrusel { mask-image: none; -webkit-mask-image: none; } }
+
+/* ---------- Pie de página ---------- */
+.pie-horario li { display: flex; justify-content: space-between; gap: 10px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.pie-horario li.hoy { color: var(--text); font-weight: 800; }
+.pie-horario li.hoy span:first-child::after { content: " · hoy"; color: var(--primary); }
+.pie-mapa { position: relative; display: block; min-height: 150px; border-radius: var(--radius-sm); overflow: hidden; border: 1px solid var(--border); background: var(--surface-2); }
+.pie-mapa iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; filter: saturate(.8); }
+:root[data-theme="dark"] .pie-mapa iframe { filter: invert(.9) hue-rotate(180deg) saturate(.6); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pie-mapa iframe { filter: invert(.9) hue-rotate(180deg) saturate(.6); } }
+.pie-mapa span { position: absolute; left: 10px; bottom: 10px; padding: 6px 10px; border-radius: var(--radius-xs); background: var(--surface); color: var(--text); font-size: 12px; font-weight: 800; box-shadow: var(--shadow); }
+
+/* ---------- WhatsApp flotante ---------- */
+.wa-flotante { position: fixed; right: 18px; bottom: calc(22px + env(safe-area-inset-bottom)); z-index: 44; width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: #25d366; color: #fff; font-size: 30px; text-decoration: none; box-shadow: 0 10px 26px rgba(37, 211, 102, .45); transition: transform .2s; }
+.wa-flotante::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid #25d366; animation: ping 2.4s ease-out infinite; }
+.wa-flotante:hover { transform: scale(1.06); }
+@media (max-width: 720px) { .wa-flotante { bottom: calc(96px + env(safe-area-inset-bottom)); right: 16px; width: 52px; height: 52px; font-size: 28px; } }
+
+/* ---------- Microanimaciones ---------- */
+.rebote { animation: rebote .45s cubic-bezier(.3, 1.8, .5, 1); }
+@keyframes rebote { 30% { transform: scale(.88); } 65% { transform: scale(1.08); } }
+.bottom-nav button { transition: color .2s, background .2s; }
+.bottom-nav button.on i { animation: rebote .4s cubic-bezier(.3, 1.8, .5, 1); }
+@media (max-width: 720px) { .bottom-nav button { font-size: 10px; } }
+.score-line .escudo { margin-bottom: 8px; }
+.score-line .r .escudo { margin-left: auto; }
+.res-eq { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.res-eq.r { justify-content: flex-end; }
+.res-eq .team { min-width: 0; }
+/* La hoja se desplaza por dentro: ni la cabecera, ni las pestañas, ni las tarjetas se encogen */
+.sheet-head, .sheet-tabs { flex: none; }
+.sheet-body { flex: 1 1 auto; min-height: 0; }
+.sheet-body > * { flex-shrink: 0; }
+.renta-head small.faint { color: var(--text-3); }
+
+/* =========================================================
+   Diez mejoras visuales (diciembre 2026)
+   ========================================================= */
+
+/* 1. Barra superior: se compacta y gana sombra al bajar; la pestaña activa lleva acento rojo */
+@supports (animation-timeline: scroll()) {
+  .topbar { animation: barra-compacta linear both; animation-timeline: scroll(root); animation-range: 0 120px; }
+  .topbar .brand-mark { animation: marca-compacta linear both; animation-timeline: scroll(root); animation-range: 0 120px; }
+}
+@keyframes barra-compacta { to { box-shadow: 0 8px 24px rgba(0, 0, 0, .12); background: color-mix(in srgb, var(--bg) 92%, transparent); } }
+@keyframes marca-compacta { to { transform: scale(.86); } }
+.tabs button { position: relative; }
+.tabs button::after { content: ""; position: absolute; left: 50%; bottom: 3px; width: 18px; height: 3px; border-radius: 3px; background: var(--primary); transform: translateX(-50%) scaleX(0); transition: transform .25s cubic-bezier(.2, .8, .2, 1); }
+.tabs button.on::after { transform: translateX(-50%) scaleX(1); }
+.tabs button:not(.on):hover { color: var(--text); background: color-mix(in srgb, var(--surface) 55%, transparent); }
+
+/* 2. Detalles de marca: título con franja de acento, selección de texto y foco visible en rojo */
+::selection { background: color-mix(in srgb, var(--primary) 30%, transparent); }
+:is(button, a, input, [tabindex]):focus-visible { outline: 3px solid color-mix(in srgb, var(--primary) 55%, transparent); outline-offset: 2px; }
+
+/* 3. Portada: reflector que barre la cancha y botón principal con brillo */
+.hero::after { content: ""; position: absolute; z-index: -1; top: -40%; left: -30%; width: 60%; height: 180%; background: radial-gradient(closest-side, rgba(255, 255, 255, .12), transparent); transform: rotate(18deg); animation: reflector 9s ease-in-out infinite alternate; pointer-events: none; }
+@keyframes reflector { to { left: 70%; } }
+.hero-titulo { text-shadow: 0 4px 24px rgba(0, 0, 0, .35); }
+.btn-hero:not(.sec) { box-shadow: 0 6px 18px rgba(0, 0, 0, .25), inset 0 -2px 0 rgba(0, 0, 0, .08); }
+.btn-hero.sec:hover { background: rgba(255, 255, 255, .2); }
+
+/* 4. Selector de días: puntos por partido y días sin partidos atenuados */
+.d-puntos { display: flex; gap: 3px; height: 5px; margin-top: 3px; }
+.d-puntos i { width: 5px; height: 5px; border-radius: 50%; background: var(--primary); }
+.day.on .d-puntos i { background: var(--on-primary); }
+.day.vacio:not(.on) { background: color-mix(in srgb, var(--surface) 55%, transparent); border-style: dashed; }
+.day.vacio:not(.on) .d-num { color: var(--text-3); }
+.day.vacio .d-count { font-size: 10px; }
+.day.today:not(.on)::before { content: ""; position: absolute; top: 6px; right: 8px; width: 6px; height: 6px; border-radius: 50%; background: var(--primary); }
+@media (max-width: 520px) { .day .d-count { display: none; } }
+
+/* 5. Estado vacío ilustrado */
+.vacio-ilustrado { padding: 40px 16px 48px; }
+.vacio-icono { position: relative; width: 96px; height: 96px; margin: 0 auto 16px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); }
+.vacio-icono::before { content: ""; position: absolute; inset: -10px; border-radius: 50%; border: 2px dashed color-mix(in srgb, var(--primary) 30%, var(--border)); animation: girar 24s linear infinite; }
+.vacio-icono i { margin: 0; font-size: 36px; opacity: 1; color: var(--primary); }
+@keyframes girar { to { transform: rotate(360deg); } }
+
+/* 6. Tarjetas de partido: lavado con el color del torneo y brillo al pasar */
+.match { background: linear-gradient(110deg, color-mix(in srgb, var(--tc) 9%, var(--surface)) 0%, var(--surface) 45%); }
+.match:hover { box-shadow: 0 14px 30px color-mix(in srgb, var(--tc) 22%, transparent), var(--shadow); border-color: color-mix(in srgb, var(--tc) 40%, var(--border)); }
+.match:active { transform: translateY(0) scale(.99); }
+.match.is-live { background: linear-gradient(110deg, var(--live-soft) 0%, var(--surface) 55%); }
+
+/* 7. Tabla de posiciones: fila al pasar, líder con insignia dorada y posición en cápsula */
+.standings tbody tr { transition: background .15s; }
+.standings tbody tr:hover td { background: var(--surface-2); }
+.standings td.pos { font-family: var(--display); font-size: 16px; }
+.standings tbody tr:first-child td.pos { color: transparent; position: relative; }
+.standings tbody tr:first-child td.pos::before { content: "1"; position: absolute; inset: 0; margin: auto; width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; background: linear-gradient(160deg, #fcd34d, var(--gold)); color: #3a2a00; font-size: 14px; box-shadow: 0 3px 8px color-mix(in srgb, var(--gold) 40%, transparent); }
+.standings thead th { background: var(--surface-2); }
+.standings thead th:first-child { border-top-left-radius: calc(var(--radius) - 1px); }
+.standings thead th:last-child { border-top-right-radius: calc(var(--radius) - 1px); }
+
+/* 8. Líderes: medallas de oro, plata y bronce, y el primero resaltado */
+.rank.r1 { background: linear-gradient(160deg, #fcd34d, var(--gold)); color: #3a2a00; }
+.rank.r2 { background: linear-gradient(160deg, #e5e7eb, #9ca3af); color: #1f2937; }
+.rank.r3 { background: linear-gradient(160deg, #f0b27a, #b8692e); color: #fff; }
+.leaders .list-row:first-child { background: linear-gradient(90deg, var(--gold-soft), transparent 80%); }
+.leaders .list-row:first-child .num { color: var(--gold); }
+.leaders .card h3 { padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+.leaders .card h3 i { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; background: var(--primary-soft); font-size: 12px; }
+
+/* 9. Tarjetas de jugador: color de su equipo en el avatar y una franja arriba */
+.player { --eq: var(--primary); position: relative; overflow: hidden; }
+.player::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: linear-gradient(90deg, var(--eq), color-mix(in srgb, var(--eq) 30%, transparent)); }
+.p-avatar { color: #fff; background: linear-gradient(160deg, color-mix(in srgb, var(--eq) 80%, #fff) 0%, var(--eq) 50%, color-mix(in srgb, var(--eq) 70%, #000) 100%); box-shadow: 0 4px 12px color-mix(in srgb, var(--eq) 35%, transparent); text-shadow: 0 1px 2px rgba(0, 0, 0, .3); }
+.player:hover { box-shadow: 0 14px 30px color-mix(in srgb, var(--eq) 20%, transparent), var(--shadow); }
+
+/* 10. Cabecera del torneo: líneas de cancha de fondo y cifras en cápsulas de vidrio */
+.t-hero { position: relative; overflow: hidden; isolation: isolate; box-shadow: 0 14px 34px color-mix(in srgb, var(--tc) 30%, transparent); }
+.t-hero-cancha { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; opacity: .22; }
+.t-hero-cancha * { fill: none; stroke: #fff; stroke-width: 2; }
+.t-hero .stats { gap: 8px; }
+.t-hero .stats div { min-width: 74px; padding: 10px 12px; border-radius: var(--radius-sm); background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 255, 255, .2); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+
+/* =========================================================
+   Cien mejoras visuales (diciembre 2026). Cada número es una mejora.
+   ========================================================= */
+
+/* ---------- Base (1–12) ---------- */
+/* 1. Fondo con un halo rojo muy suave arriba */
+body { background-image: radial-gradient(1200px 520px at 50% -220px, color-mix(in srgb, var(--primary) 8%, transparent), transparent 70%); background-repeat: no-repeat; }
+/* 2. Barra de desplazamiento delgada con los colores de la web */
+html { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--text-3) 60%, transparent) transparent; }
+/* 3. Desplazamiento suave (solo si la persona no pidió reducir movimiento) */
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+/* 4. Sin el recuadro gris al tocar en teléfonos */
+button, a { -webkit-tap-highlight-color: transparent; }
+/* 5. Botones que se hunden un poco al tocarlos */
+:is(.share-btn, .btn-hero, .icon-btn, .t-chip, .canchas button, .week-nav button, .me-cta, .btn-wa):active { transform: scale(.96); }
+/* 6. Enlaces del pie con subrayado que crece */
+/* 7. Título de patrocinadores con líneas a los lados */
+.patrocinadores h2 { display: flex; align-items: center; gap: 12px; }
+.patrocinadores h2::before, .patrocinadores h2::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--border)); }
+.patrocinadores h2::after { background: linear-gradient(90deg, var(--border), transparent); }
+/* 8. Navegación inferior: rayita roja arriba de la sección activa */
+.bottom-nav button { position: relative; }
+.bottom-nav button::before { content: ""; position: absolute; top: -6px; left: 50%; width: 22px; height: 3px; border-radius: 0 0 3px 3px; background: currentColor; transform: translateX(-50%) scaleX(0); transition: transform .25s cubic-bezier(.2, .8, .2, 1); }
+.bottom-nav button.on::before { transform: translateX(-50%) scaleX(1); }
+/* 9. Controles y cursor de texto en el rojo de la marca */
+:root { accent-color: var(--primary); }
+input { caret-color: var(--primary); }
+/* 10. Texto de ayuda del buscador más suave */
+.search input::placeholder { color: var(--text-3); opacity: 1; }
+/* 11. El día de hoy en el horario del pie va en cápsula */
+.pie-horario li.hoy { margin: 0 -8px; padding: 3px 8px; border-radius: 8px; background: var(--primary-soft); }
+/* 12. Tarjetas con borde que reacciona y brillo interior en modo oscuro */
+.card { transition: border-color .2s, box-shadow .2s, transform .15s; }
+:root[data-theme="dark"] .card { box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, .04); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .card { box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, .04); } }
+
+/* ---------- Barra superior (13–20) ---------- */
+/* 13. Línea de acento roja que se desvanece bajo la barra */
+/* 14. El logo se inclina al pasar el ratón */
+/* 15. «Indoor» con degradado rojo */
+/* 16. Botón del juego con fondo rojo suave y control que se mueve */
+.icon-btn.juego { background: var(--primary-soft); }
+.icon-btn.juego:hover i { animation: menear .5s ease-in-out; }
+@keyframes menear { 25% { transform: rotate(-12deg); } 75% { transform: rotate(12deg); } }
+/* 17. El icono del tema gira al cambiarlo */
+.icon-btn.theme i { transition: transform .4s cubic-bezier(.3, 1.6, .5, 1); }
+.icon-btn.theme:hover i { transform: rotate(-25deg); }
+.icon-btn.theme:active i { transform: rotate(180deg) scale(.8); }
+/* 18. Icono de la pestaña activa en rojo */
+.tabs button i { transition: color .2s, transform .2s; }
+.tabs button.on i { color: var(--primary); }
+/* 19. El icono sube un poco al pasar sobre una pestaña */
+.tabs button:hover i { transform: translateY(-1px); }
+/* 20. Botones de icono con transición de fondo */
+.icon-btn { transition: background .2s, color .2s, transform .15s; }
+.icon-btn:hover { color: var(--text); }
+
+/* ---------- Selector de cancha (21–24) ---------- */
+/* 21. Cancha al pasar: el texto se aclara */
+.canchas button:not(.on):hover { color: var(--text); background: color-mix(in srgb, var(--surface) 55%, transparent); }
+/* 22. Cancha elegida en rojo */
+.canchas button.on { color: var(--primary); }
+/* 23. Contenedor de canchas con borde que lo define */
+.canchas { border: 1px solid var(--border); }
+/* 24. El mapa del pie se acerca al pasar */
+.pie-mapa iframe { transition: transform .5s ease; }
+.pie-mapa:hover iframe { transform: scale(1.06); }
+
+/* ---------- Portada (25–34) ---------- */
+/* 25. El pin de ubicación da un brinquito */
+.hero-eyebrow i { animation: pin 2.8s ease-in-out infinite; }
+@keyframes pin { 0%, 70%, 100% { transform: translateY(0); } 80% { transform: translateY(-4px); } 90% { transform: translateY(0); } }
+/* 26. «Indoor» del título con degradado del color de la portada */
+.hero-titulo span { background: linear-gradient(100deg, color-mix(in srgb, var(--hero) 80%, #fff), color-mix(in srgb, var(--hero) 35%, #fff)); -webkit-background-clip: text; background-clip: text; color: transparent; padding-right: .1em; margin-right: -.1em; text-shadow: none; filter: drop-shadow(0 4px 18px rgba(0, 0, 0, .35)); }
+/* 27. Borde de vidrio alrededor de la portada */
+.hero { border: 1px solid rgba(255, 255, 255, .07); }
+/* 28. Siguiente partido con franja del color de la portada */
+.hero-prox { border-left: 3px solid color-mix(in srgb, var(--hero) 80%, #fff); }
+/* 29. Casillas de la cuenta regresiva con borde de vidrio */
+.cuenta div { border: 1px solid rgba(255, 255, 255, .12); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08); }
+/* 30. La última casilla (la que cambia más rápido) resaltada */
+.cuenta div:last-child b { color: color-mix(in srgb, var(--hero) 45%, #fff); }
+/* 31. Los iconos de los botones de la portada se recorren al pasar */
+.btn-hero i { transition: transform .2s; }
+.btn-hero:hover i { transform: translateX(-2px) scale(1.1); }
+/* 32. Mensaje «ya no quedan partidos» con icono de balón */
+.hero-nada::before { content: "\f1e3"; font-family: "Font Awesome 6 Free"; font-weight: 900; margin-right: 8px; opacity: .7; }
+/* 33. Las líneas de la cancha respiran despacio */
+.hero-cancha { animation: respirar 12s ease-in-out infinite alternate; transform-origin: center; }
+@keyframes respirar { to { transform: scale(1.05); } }
+/* 34. Portada más compacta en teléfonos */
+@media (max-width: 520px) { .hero { padding: 20px 16px 18px; border-radius: var(--radius); } .cuenta div { min-width: 52px; } }
+
+/* ---------- Mi equipo (35–40) ---------- */
+/* 35. Invitación a elegir equipo: estrella que gira y borde dorado al pasar */
+.me-cta { transition: border-color .2s, background .2s, transform .15s; }
+.me-cta:hover { border-color: color-mix(in srgb, var(--gold) 55%, var(--border)); }
+.me-cta:hover > i:first-child { animation: girar-estrella .6s ease; }
+@keyframes girar-estrella { to { transform: rotate(144deg) scale(1.15); } }
+/* 36. Fondo dorado muy suave en la invitación */
+.me-cta { background: linear-gradient(100deg, color-mix(in srgb, var(--gold) 7%, transparent), transparent 60%); }
+/* 37. Escudo de mi equipo con aro de luz */
+.me-head .escudo.grande { filter: drop-shadow(0 4px 10px color-mix(in srgb, var(--tc) 45%, transparent)); }
+/* 38. Iconos de las filas de mi equipo dentro de un círculo */
+.me-row > i.faint:first-child { width: 32px; height: 32px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); font-size: 14px; }
+/* 39. La flecha de cada fila avanza al pasar */
+:is(.me-row, .list-row, .hist-row) > .fa-chevron-right, .me-row > .fa-download { transition: transform .2s; }
+:is(button.me-row, button.list-row, button.hist-row):hover > .fa-chevron-right { transform: translateX(3px); }
+/* 40. Lugar y puntos con el color del equipo */
+.mi-equipo .me-pos b { color: var(--tc); }
+
+/* ---------- Encabezado, semana y buscador (41–48) ---------- */
+/* 41. Texto del encabezado con ancho cómodo de lectura */
+/* 42. Flechas de semana que se pintan de rojo al pasar */
+.week-nav button { transition: border-color .2s, color .2s, transform .15s; }
+.week-nav button:not(:disabled):hover { border-color: var(--primary); color: var(--primary); }
+/* 43. Rango de la semana en cápsula */
+.week-nav span { padding: 6px 12px; border-radius: var(--radius-xs); background: var(--surface-2); color: var(--text); }
+/* 44. «Esta semana» con fondo rojo suave */
+.week-nav .week-today { background: var(--primary-soft); border-color: transparent; }
+/* 45. La lupa se pinta de rojo al escribir */
+.search > i { transition: color .2s; }
+.search:focus-within > i { color: var(--primary); }
+/* 46. Buscador que marca su borde al pasar */
+.search input:hover:not(:focus) { border-color: color-mix(in srgb, var(--text-3) 50%, var(--border)); }
+/* 47. Botón de borrar búsqueda con fondo al pasar */
+.search button:hover { background: var(--surface-2); color: var(--text); }
+/* 48. Títulos de sección con rayita roja al inicio */
+
+/* ---------- Selector de días (49–54) ---------- */
+/* 49. El día marca su borde al pasar */
+.day:not(.on):hover { border-color: color-mix(in srgb, var(--primary) 40%, var(--border)); }
+/* 50. Día elegido con degradado y número más grande */
+.day.on { background: linear-gradient(160deg, color-mix(in srgb, var(--primary-fill) 85%, #fff) 0%, var(--primary-fill) 60%); }
+.con-equipo .day.on { background: linear-gradient(160deg, color-mix(in srgb, var(--mi) 85%, #fff) 0%, var(--mi) 60%); }
+.day .d-num { transition: transform .2s; }
+.day.on .d-num { transform: scale(1.08); }
+/* 51. Los días se hunden al tocarlos */
+.day:active { transform: scale(.96); }
+/* 52. Días más compactos en teléfonos */
+@media (max-width: 520px) { .days { gap: 5px; } .day { border-radius: var(--radius-sm); padding: 8px 2px 7px; } .day .d-num { font-size: 22px; } }
+/* 53. Hoy lleva un borde rojo tenue aunque no esté elegido */
+.day.today:not(.on) { border-color: color-mix(in srgb, var(--primary) 35%, var(--border)); }
+/* 54. Los puntos de cada día aparecen uno por uno */
+.d-puntos i { animation: punto .3s cubic-bezier(.3, 1.6, .5, 1) both; }
+.d-puntos i:nth-child(2) { animation-delay: 50ms; } .d-puntos i:nth-child(3) { animation-delay: 100ms; } .d-puntos i:nth-child(4) { animation-delay: 150ms; } .d-puntos i:nth-child(5) { animation-delay: 200ms; }
+@keyframes punto { from { transform: scale(0); } }
+
+/* ---------- Tarjetas de partido (55–64) ---------- */
+/* 55. Hora del partido en cápsula */
+.match-time { padding: 4px 10px; border-radius: var(--radius-xs); background: var(--surface-2); font-size: 14px; }
+/* 56. Chip del torneo con borde de su color */
+.match .chip { background: color-mix(in srgb, var(--tc) 10%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tc) 25%, transparent); }
+/* 57. Línea punteada entre local y visitante */
+.match-teams .row-team + .row-team { border-top: 1px dashed var(--border); padding-top: 10px; }
+/* 58. La flecha de la tarjeta avanza al pasar */
+.match .match-top:last-child > .fa-chevron-right { transition: transform .2s, color .2s; }
+.match:hover .match-top:last-child > .fa-chevron-right { transform: translateX(4px); color: var(--tc); }
+/* 59. «Programado» en cápsula roja suave */
+.status-prog { padding: 3px 10px; border-radius: var(--pill); background: var(--primary-soft); }
+/* 60. «Final» en cápsula gris */
+.status-final { padding: 3px 10px; border-radius: var(--pill); background: var(--surface-2); }
+/* 61. El partido en vivo late con un brillo rojo */
+.match.is-live { animation: vivo-brillo 2.4s ease-in-out infinite; }
+/* 62. Los escudos crecen un poco al pasar sobre la tarjeta */
+.match .escudo { transition: transform .25s cubic-bezier(.3, 1.6, .5, 1); }
+.match:hover .row-team:not(.lost) .escudo { transform: scale(1.08) rotate(-4deg); }
+/* 63. Pie de la tarjeta separado con una línea */
+.match .match-top:last-child { padding-top: 12px; border-top: 1px solid var(--border); }
+/* 64. La marca del ganador se mueve hacia él */
+.row-team .win-mark { display: inline-block; animation: ganador 1.6s ease-in-out infinite; }
+@keyframes ganador { 50% { transform: translateX(-3px); } }
+
+/* ---------- Torneos (65–76) ---------- */
+/* 65. Chips de torneo que suben al pasar con borde de su color */
+.t-chip { transition: transform .15s, border-color .2s, box-shadow .2s, background .2s; }
+.t-chip:not(.on):hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--tc) 55%, var(--border)); color: var(--text); }
+/* 66. Chip elegido con sombra de su color */
+.t-chip.on { box-shadow: 0 6px 16px color-mix(in srgb, var(--tc) 35%, transparent); }
+/* 67. Punto del chip con aro */
+.t-chip .dot { box-shadow: 0 0 0 3px color-mix(in srgb, var(--tc) 20%, transparent); }
+/* 68. Nombre del torneo con sombra para leerse mejor */
+.t-hero h2 { text-shadow: 0 3px 16px rgba(0, 0, 0, .3); }
+/* 69. Etiqueta de estado del torneo en vidrio */
+.pill-white { border: 1px solid rgba(255, 255, 255, .25); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+/* 70. Cifras del torneo que suben al pasar */
+.t-hero .stats div { transition: transform .2s, background .2s; }
+.t-hero .stats div:hover { transform: translateY(-2px); background: rgba(255, 255, 255, .22); }
+/* 71. Campeón: brillo que cruza y trofeo con resplandor */
+.champ::after { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, .45) 50%, transparent 65%); transform: translateX(-100%); animation: carta-brillo 4s 1s ease-in-out infinite; pointer-events: none; }
+.champ > i { filter: drop-shadow(0 4px 10px color-mix(in srgb, var(--gold) 50%, transparent)); }
+/* 72. Pestañas del torneo con fondo al pasar */
+.subnav button { transition: background .2s, color .2s; }
+.subnav button:not(.on):hover { background: var(--surface-2); color: var(--text-2); }
+/* 73. Ronda actual de la liguilla en cápsula */
+.round.now h3 { align-self: flex-start; padding: 4px 10px; border-radius: var(--pill); background: var(--primary-soft); }
+/* 74. Cruces que suben al pasar; el ganador lleva franja verde */
+.tie:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
+.tie-row.w { box-shadow: inset 3px 0 0 var(--win); }
+/* 75. Tarjeta del campeón con aro dorado */
+.campeon-card { box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 20%, transparent), var(--shadow); }
+/* 76. Liguilla con barra de desplazamiento delgada */
+.bracket { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+
+/* ---------- Tabla de posiciones (77–84) ---------- */
+/* 77. Segundo y tercer lugar en plata y bronce */
+.standings tbody tr:nth-child(2) td.pos { color: #8d97a5; }
+.standings tbody tr:nth-child(3) td.pos { color: #b8692e; }
+/* 78. Mi equipo en la tabla con franja roja y nombre en rojo */
+.standings tr.hl td:first-child { box-shadow: inset 4px 0 0 var(--primary); }
+.standings tr.hl td.name .team { color: var(--primary); }
+/* 79. Columna de puntos con fondo tenue */
+.standings td.pts { background: color-mix(in srgb, var(--primary) 5%, transparent); }
+/* 80. El partido más reciente de la racha lleva aro */
+.form span:last-child { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px color-mix(in srgb, var(--text) 30%, transparent); }
+/* 81. Leyenda de la tabla en cápsulas */
+.legend span { padding: 2px 8px; border-radius: 8px; background: var(--surface-2); }
+/* 82. Sombras a los lados cuando la tabla se puede desplazar */
+.table-wrap { background: linear-gradient(90deg, var(--surface) 30%, transparent) left / 24px 100% no-repeat local, linear-gradient(270deg, var(--surface) 30%, transparent) right / 24px 100% no-repeat local, radial-gradient(farthest-side at 0 50%, rgba(0, 0, 0, .14), transparent) left / 10px 100% no-repeat scroll, radial-gradient(farthest-side at 100% 50%, rgba(0, 0, 0, .14), transparent) right / 10px 100% no-repeat scroll; border-radius: inherit; }
+/* 83. Nombre del equipo en rojo al pasar sobre su fila; la celda vuelve a ser de tabla para que su línea
+   quede alineada con las demás (con display: flex medía 4 px menos) */
+.standings td.name { display: table-cell; white-space: nowrap; }
+.standings td.name > * { vertical-align: middle; }
+.standings td.name .escudo { display: inline-grid; margin-right: 8px; }
+.standings td.name .team { transition: color .15s; }
+.standings tbody tr:hover td.name .team { color: var(--primary); }
+/* 84. Resultados con fondo al pasar y marcador con borde */
+.res-row { transition: background .15s; }
+.res-row:hover { background: var(--surface-2); }
+.res-row .sc { border: 1px solid var(--border); }
+
+/* ---------- Goleadores (85–88) ---------- */
+/* 85. El líder de goleo con aro dorado que late */
+.l1 .podio-avatar { animation: aro-oro 2.6s ease-in-out infinite; }
+@keyframes aro-oro { 50% { box-shadow: 0 0 0 3px var(--surface), 0 0 0 7px color-mix(in srgb, var(--gold) 55%, transparent); } }
+/* 86. Bases del podio en plata y bronce */
+.l2 .podio-base { background: linear-gradient(180deg, color-mix(in srgb, #9ca3af 18%, var(--surface)), var(--surface)); }
+.l3 .podio-base { background: linear-gradient(180deg, color-mix(in srgb, #b8692e 16%, var(--surface)), var(--surface)); }
+/* 87. El avatar del podio brinca al pasar */
+.podio-avatar { transition: transform .25s cubic-bezier(.3, 1.6, .5, 1); }
+button.podio-lugar:hover .podio-avatar { transform: translateY(-4px); }
+/* 88. El podio sube al aparecer: tercero, segundo y primero */
+.podio-base { animation: podio-sube .6s cubic-bezier(.2, .8, .2, 1) both; transform-origin: bottom; }
+.l2 .podio-base { animation-delay: .1s; } .l1 .podio-base { animation-delay: .2s; }
+@keyframes podio-sube { from { transform: scaleY(.2); opacity: 0; } }
+
+/* ---------- Jugadores (89–94) ---------- */
+/* 89. Anuncio del juego con brillo que cruza y flecha que avanza */
+.promo-juego { position: relative; overflow: hidden; }
+.promo-juego::after { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, .12) 50%, transparent 65%); transform: translateX(-100%); animation: carta-brillo 5s 1s ease-in-out infinite; pointer-events: none; }
+.promo-juego > i:last-child { transition: transform .2s; }
+.promo-juego:hover > i:last-child { transform: translateX(4px); }
+.promo-juego:hover > i:first-child { animation: menear .5s ease-in-out; }
+/* 90. Los goles de cada jugador en rojo */
+.p-stats .p-stat:nth-child(2) b { color: var(--primary); }
+/* 91. Trofeos con borde dorado */
+.trophy { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 30%, transparent); }
+/* 92. Filas de líderes que se recorren al pasar */
+.leaders button.list-row { transition: background .15s, padding-left .2s; }
+.leaders button.list-row:hover { padding-left: 20px !important; }
+/* 93. El avatar del jugador gira un poco al pasar */
+.p-avatar { transition: transform .25s cubic-bezier(.3, 1.6, .5, 1); }
+.player:hover .p-avatar { transform: rotate(-6deg) scale(1.06); }
+/* 94. Cada tabla de líderes con su propio color de icono */
+.leaders .card:nth-child(2) h3 i { color: var(--win); background: var(--win-soft); }
+.leaders .card:nth-child(3) h3 i { color: var(--gold); background: var(--gold-soft); }
+.leaders .card:nth-child(4) h3 i { color: var(--local); background: color-mix(in srgb, var(--local) 14%, var(--surface)); }
+
+/* ---------- Hoja de detalle y avisos (95–100) ---------- */
+/* 95. Agarradera en la hoja de detalle en teléfonos */
+@media (max-width: 720px) { .sheet-head::before { content: ""; position: absolute; top: 6px; left: 50%; width: 40px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .45); transform: translateX(-50%); } }
+/* 96. Fondo detrás de la hoja más desenfocado */
+.scrim { backdrop-filter: blur(6px) saturate(.9); -webkit-backdrop-filter: blur(6px) saturate(.9); }
+/* 97. Pestañas de la hoja que se aclaran al pasar */
+.sheet-tabs button { transition: color .2s; }
+.sheet-tabs button:not(.on):hover { color: var(--text); }
+/* 98. Marcador de la hoja con resplandor */
+.score-line .sc { text-shadow: 0 4px 24px rgba(0, 0, 0, .35); }
+/* 99. El balón de los goles gira al pasar sobre la fila */
+.goal-icons i { transition: transform .5s; }
+:is(.pl-row, .hist-row):hover .goal-icons i { transform: rotate(360deg); }
+/* 100. Aviso con icono, franja roja y entrada desde abajo */
+.aviso { border-left: 4px solid var(--primary); display: flex; align-items: center; gap: 8px; animation: aviso-sube .3s cubic-bezier(.2, .8, .2, 1); }
+.aviso::before { content: "\f058"; font-family: "Font Awesome 6 Free"; font-weight: 900; color: #4ade80; }
+@keyframes aviso-sube { from { transform: translate(-50%, 16px); opacity: 0; } }
+
+/* =========================================================
+   Segunda tanda: otras cien mejoras visuales (diciembre 2026).
+   Ilustraciones, pestañas, colores, botones, animaciones y fluidez.
+   ========================================================= */
+
+/* Colores de cada sección y curvas de movimiento (las usa todo el bloque) */
+:root { --acento: var(--primary); --acento-2: #f97316; --resorte: cubic-bezier(.34, 1.4, .64, 1); --suave: cubic-bezier(.2, .8, .2, 1); }
+:root[data-seccion="torneos"] { --acento: #d97706; --acento-2: #dc2626; }
+:root[data-seccion="jugadores"] { --acento: #7c3aed; --acento-2: #2563eb; --pildora: #6d28d9; }
+
+/* ---------- Ilustraciones en vez de iconos sólidos (1–15) ---------- */
+/* 1. Ilustraciones a dos tonos: toman el color del texto y un tercer color de acento */
+.ilu { width: 1.25em; height: 1.25em; flex: none; display: inline-block; vertical-align: -.25em; overflow: visible; --ilu-acento: var(--acento-2); }
+/* 2. Pestañas superiores con calendario, trofeo y jugadores ilustrados */
+.tabs .ilu { width: 19px; height: 19px; transition: transform .35s var(--resorte); }
+/* 3. Navegación inferior ilustrada */
+.bottom-nav .ilu { width: 23px; height: 23px; transition: transform .35s var(--resorte); }
+/* 4. Botón del juego con un mando ilustrado */
+.icon-btn.juego .ilu { width: 22px; height: 22px; --ilu-acento: #fde68a; }
+/* 5. Pin de ubicación ilustrado en la portada */
+.hero-eyebrow .ilu { width: 16px; height: 16px; color: color-mix(in srgb, var(--hero) 50%, #fff); animation: pin 2.8s ease-in-out infinite; }
+/* 6. Reloj ilustrado en el siguiente partido */
+.hero-lbl .ilu { width: 17px; height: 17px; }
+/* 7. Botones de la portada con ilustraciones */
+.btn-hero .ilu { width: 18px; height: 18px; transition: transform .25s var(--resorte); --ilu-acento: var(--primary); }
+.btn-hero.sec .ilu { --ilu-acento: #fde68a; }
+.btn-hero:hover .ilu { transform: rotate(-8deg) scale(1.12); }
+/* 8. Estrella ilustrada que titila en «Elige tu equipo» */
+.me-cta > .ilu { width: 24px; height: 24px; color: var(--gold); animation: titilar 3s ease-in-out infinite; }
+.me-cta:hover > .ilu { animation: girar-estrella .6s ease; }
+@keyframes titilar { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12) rotate(8deg); } }
+/* 9. Día sin partidos: escena de cancha ilustrada que flota */
+.vacio-ilu { display: block; width: 168px; height: 126px; margin: 0 auto 14px; color: var(--acento); --ilu-acento: var(--acento-2); animation: flotar 4s ease-in-out infinite; }
+@keyframes flotar { 50% { transform: translateY(-6px); } }
+/* 10. Sin torneos: trofeo ilustrado grande */
+.ilu-vacia { display: block; width: 72px; height: 72px; margin: 0 auto 14px; color: var(--acento); animation: flotar 4s ease-in-out infinite; }
+/* 11. Sin jugadores: jugadores ilustrados (misma pieza, toma el violeta de la sección) */
+.empty .ilu-vacia { filter: drop-shadow(0 8px 14px color-mix(in srgb, var(--acento) 30%, transparent)); }
+/* 12. Anuncio del juego con mando ilustrado grande */
+.promo-ilu { width: 34px; height: 34px; color: var(--primary); --ilu-acento: #fde68a; filter: drop-shadow(0 4px 10px rgba(210, 42, 45, .45)); }
+.promo-juego:hover .promo-ilu { animation: menear .5s ease-in-out; }
+/* 13. Cada tabla de líderes con su ilustración en una ficha de color */
+.lider-ilu { width: 30px; height: 30px; flex: none; border-radius: var(--radius-xs); display: grid; place-items: center; color: var(--primary); background: var(--primary-soft); }
+.lider-ilu .ilu { width: 19px; height: 19px; }
+.leaders .card:nth-child(2) .lider-ilu { color: var(--win); background: var(--win-soft); }
+.leaders .card:nth-child(3) .lider-ilu { color: var(--gold); background: var(--gold-soft); }
+.leaders .card:nth-child(4) .lider-ilu { color: #7c3aed; background: color-mix(in srgb, #7c3aed 14%, var(--surface)); }
+.leaders .card:nth-child(5) .lider-ilu { color: var(--local); background: color-mix(in srgb, var(--local) 14%, var(--surface)); }
+/* 14. Campeón con trofeo ilustrado que brilla */
+.champ-ilu { width: 46px; height: 46px; color: var(--gold); --ilu-acento: #fff; filter: drop-shadow(0 6px 14px color-mix(in srgb, var(--gold) 55%, transparent)); animation: trofeo 2.4s ease-in-out infinite; }
+.campeon-ilu { width: 52px; height: 52px; color: var(--gold); --ilu-acento: #fff; animation: trofeo 2.4s ease-in-out infinite; }
+/* 15. Jugador del partido con estrella ilustrada y reloj ilustrado en partidos por jugar */
+.mvp-ilu { width: 32px; height: 32px; color: var(--gold); animation: titilar 3s ease-in-out infinite; }
+.nota-ilu { display: block; width: 40px; height: 40px; margin: 0 auto 10px; color: var(--acento); }
+
+/* ---------- Pestañas (16–30) ---------- */
+/* 16. Pestañas superiores con píldora que se desliza a la elegida */
+/* (la navegación inferior ya es position: fixed, que también sirve de referencia a la píldora) */
+.tabs, .canchas { position: relative; }
+.tabs, .canchas, .bottom-nav { isolation: isolate; --pad: 4px; --gap: 4px; }
+.tabs { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); }
+.tabs button, .canchas button, .bottom-nav button { position: relative; z-index: 1; justify-content: center; }
+.pildora { position: absolute; z-index: 0; top: var(--pad); bottom: var(--pad); left: var(--pad); width: calc((100% - 2 * var(--pad) - (var(--n, 3) - 1) * var(--gap)) / var(--n, 3)); border-radius: var(--radius-xs); transform: translateX(calc(var(--i, 0) * (100% + var(--gap)))); transition: transform .5s var(--resorte), background .4s, box-shadow .4s; pointer-events: none; }
+/* 17. La píldora lleva el degradado de la sección */
+/* Píldora de la sección elegida: lleva texto blanco, así que va en el relleno de la cancha (--primary-fill) o de
+   la sección (--pildora), con un degradado que solo oscurece para que los dos extremos pasen AA. */
+.tabs .pildora, .bottom-nav .pildora { --p: var(--pildora, var(--primary-fill)); background: linear-gradient(135deg, var(--p), color-mix(in srgb, var(--p) 78%, #000)); box-shadow: 0 6px 16px color-mix(in srgb, var(--p) 38%, transparent), inset 0 1px 0 rgba(255, 255, 255, .25); }
+/* 18. Texto blanco sobre la píldora (ya no hace falta el fondo ni la rayita de antes) */
+.tabs button.on, .bottom-nav button.on, .con-equipo .bottom-nav button.on { background: transparent; box-shadow: none; color: #fff; }
+.tabs button::after, .bottom-nav button::before { display: none; }
+.tabs button.on .ilu { color: #fff; --ilu-acento: #fde68a; }
+/* 19. Canchas con píldora blanca que se desliza */
+.canchas { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); }
+.canchas .pildora { background: var(--surface); box-shadow: var(--shadow); border-bottom: 3px solid var(--acento); }
+.canchas button.on { background: transparent; box-shadow: none; color: var(--acento); }
+/* 20. Navegación inferior con píldora deslizante */
+.bottom-nav { --pad: 6px; --gap: 0px; }
+.bottom-nav .pildora { border-radius: var(--radius-sm); }
+.bottom-nav button.on .ilu { color: #fff; --ilu-acento: #fde68a; animation: none; }
+/* 21. La ilustración de la pestaña elegida brinca y crece */
+.tabs button.on .ilu, .bottom-nav button.on .ilu { transform: scale(1.12) rotate(-6deg); }
+/* 22. Al pasar, la ilustración se inclina */
+.tabs button:not(.on):hover .ilu, .bottom-nav button:not(.on):hover .ilu { transform: rotate(8deg); }
+/* 23. Pestañas del torneo: la activa en cápsula con el color de la sección */
+.subnav button.on { color: var(--acento); background: color-mix(in srgb, var(--acento) 12%, transparent); }
+.subnav button::after { background: linear-gradient(90deg, var(--acento), var(--acento-2)); }
+/* 24. Pestañas de la hoja con rayita en degradado */
+.sheet-tabs button::after { background: linear-gradient(90deg, var(--tc), var(--acento-2)); height: 3px; }
+/* 25. Pestañas de la hoja con fondo al pasar */
+.sheet-tabs button { border-radius: var(--radius-xs) var(--radius-xs) 0 0; transition: color .2s, background .2s; }
+.sheet-tabs button:not(.on):hover { background: var(--surface-2); }
+/* 26. Chip de torneo elegido con degradado de su color */
+.t-chip.on { background: linear-gradient(135deg, color-mix(in srgb, var(--tc) 80%, #fff), var(--tc) 55%, color-mix(in srgb, var(--tc) 75%, #000)); }
+/* 27. Día elegido con un brillo arriba, como pestaña */
+.day.on::after { content: ""; position: absolute; inset: 0 0 auto; height: 45%; border-radius: inherit; background: linear-gradient(180deg, rgba(255, 255, 255, .22), transparent); pointer-events: none; }
+/* 28. Navegación inferior de vidrio */
+@media (max-width: 720px) { .bottom-nav { background: color-mix(in srgb, var(--surface) 78%, transparent); backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4); } }
+/* 29. Contenedores de pestañas con sombra interior suave */
+.tabs, .canchas { box-shadow: inset 0 1px 2px rgba(0, 0, 0, .06); }
+/* 30. Anillo de foco con el color de la sección */
+:is(.tabs, .canchas, .bottom-nav, .subnav, .sheet-tabs) button:focus-visible { outline: 3px solid color-mix(in srgb, var(--acento) 55%, transparent); outline-offset: 2px; }
+
+/* ---------- Combinaciones de colores (31–45) ---------- */
+/* 31. Partidos en rojo y naranja, Torneos en ámbar y rojo, Jugadores en violeta y azul (arriba, :root) */
+:root[data-theme="dark"][data-seccion="torneos"] { --acento: #f59e0b; --acento-2: #ef4444; }
+:root[data-theme="dark"][data-seccion="jugadores"] { --acento: #8b5cf6; --acento-2: #3b82f6; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"])[data-seccion="torneos"] { --acento: #f59e0b; --acento-2: #ef4444; }
+  :root:not([data-theme="light"])[data-seccion="jugadores"] { --acento: #8b5cf6; --acento-2: #3b82f6; }
+}
+/* 32. El halo del fondo toma los dos colores de la sección */
+body { background-image: radial-gradient(900px 480px at 15% -200px, color-mix(in srgb, var(--acento) 9%, transparent), transparent 70%), radial-gradient(800px 420px at 90% -180px, color-mix(in srgb, var(--acento-2) 7%, transparent), transparent 70%); }
+/* 33. Franja del título en degradado de la sección */
+/* 34. Rayita de los títulos de sección en degradado */
+/* 35. Línea bajo la barra superior con los colores de la sección */
+.topbar::after { background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--acento) 70%, transparent), color-mix(in srgb, var(--acento-2) 70%, transparent), transparent); }
+/* 36. Portada con tres capas de color: noche, cancha y rojo */
+.hero { background: radial-gradient(120% 120% at 100% 0%, color-mix(in srgb, var(--hero) 70%, transparent) 0%, transparent 55%), radial-gradient(80% 90% at 0% 100%, rgba(22, 163, 74, .28), transparent 60%), linear-gradient(135deg, #0f2414 0%, #0a170d 55%, #050806 100%); }
+/* 37. Cabecera del torneo con un segundo tono en diagonal */
+.t-hero { background: radial-gradient(90% 140% at 100% 0%, color-mix(in srgb, var(--tc) 60%, #fde68a) 0%, transparent 50%), linear-gradient(135deg, var(--tc), color-mix(in srgb, var(--tc) 55%, #0a0a0a)); }
+/* 38. Tarjetas de jugador con tinte de su equipo */
+.player { background: linear-gradient(160deg, color-mix(in srgb, var(--eq) 8%, var(--surface)) 0%, var(--surface) 50%); }
+/* 39. Cifras de cada jugador con color por tipo */
+.p-stats .p-stat:nth-child(1) b { color: var(--local); }
+.p-stats .p-stat:nth-child(3) b { color: var(--gold); }
+.p-stats .p-stat:nth-child(4) b { color: var(--win); }
+/* 40. Trofeos de colores distintos: campeón dorado, goleador rojo, MVP violeta */
+.trophies .trophy:has(.fa-medal) { background: var(--primary-soft); color: var(--primary); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 30%, transparent); }
+.trophies .trophy:has(.fa-star) { background: color-mix(in srgb, #7c3aed 14%, var(--surface)); color: #7c3aed; box-shadow: inset 0 0 0 1px color-mix(in srgb, #7c3aed 30%, transparent); }
+.sheet-head .trophy { background: rgba(255, 255, 255, .18); color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); }
+/* 41. Racha con casillas en degradado */
+.form .G, .res-chip.G { background: linear-gradient(160deg, color-mix(in srgb, var(--win) 75%, #fff), var(--win)); }
+.form .P, .res-chip.P { background: linear-gradient(160deg, color-mix(in srgb, var(--red-card) 75%, #fff), var(--red-card)); }
+/* 42. Resultados del jugador con brillo arriba */
+.res-chip { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 2px 6px rgba(0, 0, 0, .12); }
+/* 43. Medallas de líderes con brillo */
+.rank.r1, .rank.r2, .rank.r3 { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 2px 6px rgba(0, 0, 0, .12); }
+/* 44. Aviso en degradado oscuro */
+.aviso { background: linear-gradient(135deg, #1f1f1f, #0a0a0a); border-left-color: var(--acento); }
+/* 45. Selección de texto con el color de la sección */
+::selection { background: color-mix(in srgb, var(--acento) 30%, transparent); }
+
+/* ---------- Botones (46–60) ---------- */
+/* 46. Onda que crece desde el dedo al tocar (js/public-app.js la agrega) */
+:is(.btn-hero, .share-btn, .tabs button, .bottom-nav button, .canchas button, .day, .t-chip, .me-cta, .match, .player, .subnav button, .sheet-tabs button, .week-nav button, .promo-juego) { position: relative; overflow: hidden; }
+.onda { position: absolute; z-index: 0; border-radius: 50%; background: currentColor; opacity: .18; transform: scale(0); animation: onda .6s var(--suave) forwards; pointer-events: none; }
+@keyframes onda { to { transform: scale(1); opacity: 0; } }
+/* 47. Botón principal de la portada con degradado y borde brillante */
+.btn-hero:not(.sec) { background: linear-gradient(180deg, #fff, #f1f1f1); box-shadow: 0 6px 18px rgba(0, 0, 0, .25), inset 0 -2px 0 rgba(0, 0, 0, .08), inset 0 0 0 1px rgba(255, 255, 255, .9); }
+/* 48. Botón secundario de vidrio con borde en degradado */
+.btn-hero.sec { backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid transparent; background: linear-gradient(rgba(255, 255, 255, .1), rgba(255, 255, 255, .1)) padding-box, linear-gradient(135deg, rgba(255, 255, 255, .5), rgba(255, 255, 255, .08)) border-box; }
+/* 49. Botón de compartir que se pinta del color de la sección */
+.share-btn { transition: border-color .2s, color .2s, box-shadow .2s, transform .15s; }
+.share-btn:not(:disabled):hover { border-color: color-mix(in srgb, var(--acento) 50%, var(--border)); color: var(--acento); box-shadow: 0 6px 16px color-mix(in srgb, var(--acento) 18%, transparent); }
+/* 50. El icono de compartir gira al pasar */
+.share-btn i { transition: transform .35s var(--resorte); }
+.share-btn:hover i { transform: rotate(-15deg) scale(1.15); }
+/* 51. «Compartir imagen del resultado» en degradado */
+.img-btn:not([style]) { background: linear-gradient(135deg, var(--tc, var(--primary-fill)), color-mix(in srgb, var(--tc, var(--primary-fill)) 55%, var(--acento-2))); color: #fff; border-color: transparent; }
+.img-btn:not([style]):hover { color: #fff; }
+/* 52. Botones de icono con aro al pasar */
+.icon-btn:hover { box-shadow: inset 0 0 0 1px var(--border); }
+/* 53. Botón del tema con fondo suave */
+.icon-btn.theme { background: var(--surface-2); }
+/* 54. WhatsApp flotante en degradado con brillo */
+.wa-flotante { background: linear-gradient(145deg, #4ade80, #25d366 50%, #128c7e); box-shadow: 0 10px 26px rgba(37, 211, 102, .45), inset 0 1px 0 rgba(255, 255, 255, .35); }
+/* 55. El lápiz de «cambiar mi equipo» se inclina */
+.me-edit i { transition: transform .3s var(--resorte); }
+.me-edit:hover i { transform: rotate(-20deg); }
+/* 56. Flechas de semana con sombra */
+.week-nav button { box-shadow: var(--shadow); }
+/* 57. «Esta semana» en degradado de la sección */
+.week-nav .week-today { background: linear-gradient(135deg, var(--acento), var(--acento-2)); color: #fff; }
+/* 58. Buscador que se ensancha al enfocarlo */
+.search { transition: max-width .4s var(--suave); }
+.search:focus-within { max-width: 440px; }
+.search input:focus { border-color: var(--acento); box-shadow: 0 0 0 4px color-mix(in srgb, var(--acento) 16%, transparent), var(--shadow); }
+.search:focus-within > i { color: var(--acento); }
+/* 59. Cerrar y compartir de la hoja en vidrio con aro */
+.sheet-head .close, .sheet-head .share { backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22); transition: background .2s, transform .15s; }
+/* 60. Botones desactivados en gris claro */
+button:disabled { cursor: not-allowed; filter: grayscale(.6); }
+
+/* ---------- Animaciones (61–80) ---------- */
+/* 61. Cada sección entra con un fundido hacia arriba */
+main > section:not(.patrocinadores) { animation: seccion-entra .45s var(--suave) both; }
+@keyframes seccion-entra { from { opacity: 0; transform: translateY(14px); } }
+/* 62. El título de la página entra deslizándose */
+.page-head h1 { animation: titulo-entra .55s var(--suave) both; }
+@keyframes titulo-entra { from { opacity: 0; transform: translateX(-16px); } }
+/* 63. La franja del título se dibuja */
+.page-head h1::after { animation: franja .6s .2s var(--suave) both; }
+@keyframes franja { from { transform: skewX(-18deg) scaleX(0); } }
+/* 64. Tarjetas de jugador escalonadas */
+.players .player { animation: entra .4s var(--suave) both; }
+.players .player:nth-child(2) { animation-delay: 60ms; } .players .player:nth-child(3) { animation-delay: 120ms; } .players .player:nth-child(4) { animation-delay: 180ms; } .players .player:nth-child(5) { animation-delay: 240ms; }
+/* 65. Tablas de líderes escalonadas */
+.leaders > .card { animation: entra .4s var(--suave) both; }
+.leaders > .card:nth-child(2) { animation-delay: 70ms; } .leaders > .card:nth-child(3) { animation-delay: 140ms; } .leaders > .card:nth-child(4) { animation-delay: 210ms; } .leaders > .card:nth-child(5) { animation-delay: 280ms; }
+/* 66. Filas de la tabla de posiciones escalonadas */
+.standings tbody tr { animation: fila-entra .35s var(--suave) both; }
+.standings tbody tr:nth-child(2) { animation-delay: 40ms; } .standings tbody tr:nth-child(3) { animation-delay: 80ms; } .standings tbody tr:nth-child(4) { animation-delay: 120ms; } .standings tbody tr:nth-child(5) { animation-delay: 160ms; } .standings tbody tr:nth-child(n+6) { animation-delay: 200ms; }
+@keyframes fila-entra { from { opacity: 0; transform: translateX(-8px); } }
+/* 67. Últimos resultados escalonados */
+.res-row { animation: entra .35s var(--suave) both; }
+.res-row:nth-child(2) { animation-delay: 50ms; } .res-row:nth-child(3) { animation-delay: 100ms; } .res-row:nth-child(n+4) { animation-delay: 150ms; }
+/* 68. Chips de torneo que aparecen de izquierda a derecha */
+.t-chip { animation: entra .35s var(--suave) both; }
+.t-chip:nth-child(2) { animation-delay: 50ms; } .t-chip:nth-child(3) { animation-delay: 100ms; } .t-chip:nth-child(n+4) { animation-delay: 150ms; }
+/* 69. Cabecera del torneo entra con un acercamiento suave */
+.t-hero { animation: acercar .5s var(--suave) both; }
+@keyframes acercar { from { opacity: 0; transform: scale(.97); } }
+/* 70. El título de la portada pasa de borroso a nítido */
+.hero-titulo { animation: enfocar .7s var(--suave) both; }
+@keyframes enfocar { from { opacity: 0; filter: blur(8px); letter-spacing: .06em; } }
+/* 71. Los números de la cuenta regresiva laten al cambiar el segundo */
+.cuenta div:last-child b { animation: latido 1s ease-in-out infinite; }
+@keyframes latido { 0%, 100% { transform: scale(1); } 10% { transform: scale(1.08); } }
+/* 72. Portada: el siguiente partido aparece después del título */
+.hero-prox, .hero-acciones, .hero-nada { animation: entra .5s .15s var(--suave) both; }
+/* 73. Tarjeta del campeón con resplandor que respira */
+.campeon-card { animation: respirar-oro 3s ease-in-out infinite; }
+@keyframes respirar-oro { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--gold) 18%, transparent), var(--shadow); } }
+/* 74. La tarjeta de mi equipo entra deslizándose */
+.mi-equipo, .me-cta { animation: entra .45s .1s var(--suave) both; }
+/* 75. La hoja de detalle entra con resorte */
+.fade-enter-active .sheet, .fade-leave-active .sheet { transition: transform .45s var(--resorte), opacity .3s; }
+.fade-enter-from .sheet { transform: translateY(40px) scale(.98); }
+.fade-leave-to .sheet { transform: translateY(30px); transition-timing-function: var(--suave); }
+/* 76. El contenido de la hoja aparece escalonado (también al cambiar de pestaña) */
+.sheet-body > * { animation: entra .35s var(--suave) both; }
+.sheet-body > *:nth-child(2) { animation-delay: 50ms; } .sheet-body > *:nth-child(3) { animation-delay: 100ms; } .sheet-body > *:nth-child(n+4) { animation-delay: 150ms; }
+/* 77. Esqueletos de carga con brillo del color de la sección */
+.esq { background-image: linear-gradient(90deg, var(--surface-2) 0%, color-mix(in srgb, var(--acento) 10%, var(--surface)) 50%, var(--surface-2) 100%); }
+/* 78. El logo entra girando al cargar */
+.brand-mark { animation: logo-entra .7s .2s var(--resorte) both; }
+@keyframes logo-entra { from { opacity: 0; transform: rotate(-90deg) scale(.6); } }
+/* 79. Patrocinadores que aparecen al llegar a ellos */
+@supports (animation-timeline: view()) { .patrocinadores, .footer { animation: entra linear both; animation-timeline: view(); animation-range: entry 0% entry 40%; } }
+/* 80. Etiqueta «En vivo» con brillo que la recorre */
+.badge-live { position: relative; overflow: hidden; }
+.badge-live::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, .45) 50%, transparent 70%); transform: translateX(-100%); animation: carta-brillo 2.6s ease-in-out infinite; pointer-events: none; }
+
+/* ---------- Fluidez (81–100) ---------- */
+/* 81. El cambio de tema claro/oscuro se desvanece en vez de saltar */
+body, .card, .topbar, .tabs, .canchas, .day, .t-chip, .search input, .bottom-nav, .sheet, .sheet-tabs, .subnav { transition-property: background-color, border-color, color, box-shadow, transform; transition-duration: .35s; transition-timing-function: var(--suave); }
+/* 82. Las tarjetas suben con curva de resorte */
+.match, .player, .tie, .hero-prox, .t-chip { transition-timing-function: var(--resorte); transition-duration: .3s; }
+/* 83. Alturas que crecen suave donde el navegador lo permite */
+:root { interpolate-size: allow-keywords; }
+/* 84. (Sin scroll: los chips de torneo bajan de línea si no caben) */
+/* 85. La hoja no arrastra la página de atrás al llegar al final */
+.sheet-body, .bracket { overscroll-behavior: contain; }
+/* 86. La hoja se desplaza suave por dentro */
+.sheet-body { scroll-behavior: smooth; -webkit-overflow-scrolling: touch; }
+/* 87. El pie y los patrocinadores se dibujan solo al acercarse (página más ágil) */
+.footer { content-visibility: auto; contain-intrinsic-size: auto 380px; }
+/* 88. En pantallas táctiles no se quedan «pegados» los efectos de pasar el ratón */
+@media (hover: none) {
+  .match:hover, .player:hover, .tie:hover, .t-chip:hover, .day:hover, .hero-prox:hover, .t-hero .stats div:hover { transform: none; }
+  .match:hover .row-team .escudo, .player:hover .p-avatar { transform: none; }
+}
+/* 89. Sin espera de doble toque en botones y enlaces */
+button, a, .day, .t-chip { touch-action: manipulation; }
+/* 90. Los logos de patrocinadores se aclaran suave al cargar */
+.patrocinadores .logo img { transition: filter .4s var(--suave), opacity .5s var(--suave); }
+/* 91. Tocar rápido no selecciona el texto de botones y pestañas */
+:is(.tabs, .canchas, .bottom-nav, .days, .chips-scroll, .subnav, .sheet-tabs) button { user-select: none; -webkit-user-select: none; }
+/* 92. (Quitado: los chips de torneo ya no se desplazan, no necesitan orilla desvanecida) */
+/* 93. Liguilla con orilla derecha que se desvanece */
+.bracket { mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); padding-right: 28px; }
+/* 94. Títulos con mejor interletrado y trazos más finos */
+.team, .page-head h1, .hero-titulo, .t-hero h2 { text-rendering: optimizeLegibility; font-kerning: normal; }
+/* 95. La hoja muestra una sombra arriba cuando hay contenido desplazado */
+.sheet-body { background: linear-gradient(var(--bg) 30%, transparent) top / 100% 24px no-repeat local, radial-gradient(farthest-side at 50% 0, rgba(0, 0, 0, .16), transparent) top / 100% 10px no-repeat scroll, var(--bg); }
+/* 96. El anillo de foco aparece con transición */
+:is(button, a, input) { transition-property: outline-offset, outline-color; }
+:is(button, a, input):focus-visible { transition: outline-offset .15s; }
+/* 97. Todo lo que se toca muestra la manita */
+:is(.match, .player, .day, .t-chip, .podio-lugar, .list-row, .hist-row, .pl-row)[class]:is(button, a) { cursor: pointer; }
+/* 98. Nada de animaciones al imprimir */
+@media print { *, *::before, *::after { animation: none !important; transition: none !important; } .bottom-nav, .wa-flotante, .topbar { display: none; } }
+/* 99. Con «reducir movimiento»: sin onda, sin flotar y la píldora se mueve sin rebote */
+@media (prefers-reduced-motion: reduce) { .onda { display: none; } .pildora { transition: none; } .vacio-ilu, .ilu-vacia { animation: none; } }
+/* 100. Modo oscuro: ilustraciones y píldoras con más brillo */
+:root[data-theme="dark"] :is(.tabs, .bottom-nav, .lider-ilu, .hero-acciones) .ilu, :root[data-theme="dark"] .vacio-ilu { filter: brightness(1.15); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) :is(.tabs, .bottom-nav, .lider-ilu, .hero-acciones) .ilu, :root:not([data-theme="light"]) .vacio-ilu { filter: brightness(1.15); } }
+
+/* ---------- Color de cada cancha: Fútbol rápido verde, 6vs6 (SOCCA) rojo, 7vs7 azul ----------
+   La página toma el color del piso de la cancha elegida (Jugadores no tiene canchas: se queda igual). */
+:root[data-cancha="rapido"]:not([data-seccion="jugadores"]) {
+  --primary: #15803d; --primary-fill: #15803d; --primary-soft: #eaf8ef; --acento: #16a34a; --acento-2: #84cc16;
+  --cancha-luz: rgba(132, 204, 22, .3); --cancha-a: #0f2414; --cancha-b: #0a170d; --cancha-c: #050806;
+}
+:root[data-cancha="mini6"]:not([data-seccion="jugadores"]) {
+  --primary: #d22a2d; --primary-fill: #d22a2d; --primary-soft: #fdeeee; --acento: #d22a2d; --acento-2: #f97316;
+  --cancha-luz: rgba(249, 115, 22, .26); --cancha-a: #2a1011; --cancha-b: #1a0a0b; --cancha-c: #080505;
+}
+:root[data-cancha="f7"]:not([data-seccion="jugadores"]) {
+  --primary: #1d4ed8; --primary-fill: #1d4ed8; --primary-soft: #e6edfd; --acento: #2563eb; --acento-2: #06b6d4;
+  --cancha-luz: rgba(6, 182, 212, .28); --cancha-a: #0f1a33; --cancha-b: #0a1122; --cancha-c: #05070e;
+}
+:root[data-theme="dark"][data-cancha="rapido"]:not([data-seccion="jugadores"]) { --primary: #22c55e; --primary-fill: #15803d; --primary-soft: #0f2a19; --acento: #22c55e; --acento-2: #a3e635; }
+:root[data-theme="dark"][data-cancha="mini6"]:not([data-seccion="jugadores"]) { --primary: #f0484c; --primary-fill: #d22a2d; --primary-soft: #351113; --acento: #f0484c; --acento-2: #fb923c; }
+:root[data-theme="dark"][data-cancha="f7"]:not([data-seccion="jugadores"]) { --primary: #3b82f6; --primary-fill: #2563eb; --primary-soft: #0c1a35; --acento: #3b82f6; --acento-2: #22d3ee; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"])[data-cancha="rapido"]:not([data-seccion="jugadores"]) { --primary: #22c55e; --primary-fill: #15803d; --primary-soft: #0f2a19; --acento: #22c55e; --acento-2: #a3e635; }
+  :root:not([data-theme="light"])[data-cancha="mini6"]:not([data-seccion="jugadores"]) { --primary: #f0484c; --primary-fill: #d22a2d; --primary-soft: #351113; --acento: #f0484c; --acento-2: #fb923c; }
+  :root:not([data-theme="light"])[data-cancha="f7"]:not([data-seccion="jugadores"]) { --primary: #3b82f6; --primary-fill: #2563eb; --primary-soft: #0c1a35; --acento: #3b82f6; --acento-2: #22d3ee; }
+}
+/* La portada se pinta como el piso de la cancha */
+:root[data-cancha]:not([data-seccion="jugadores"]) .hero {
+  background: radial-gradient(120% 120% at 100% 0%, color-mix(in srgb, var(--hero) 70%, transparent) 0%, transparent 55%), radial-gradient(80% 90% at 0% 100%, var(--cancha-luz), transparent 60%), linear-gradient(135deg, var(--cancha-a) 0%, var(--cancha-b) 55%, var(--cancha-c) 100%);
+}
+/* La píldora de la cancha elegida lleva su color de fondo suave */
+:root[data-cancha] .canchas .pildora { background: color-mix(in srgb, var(--acento) 10%, var(--surface)); }
+.promo-ilu { filter: drop-shadow(0 4px 10px color-mix(in srgb, var(--primary) 45%, transparent)); }
+
+/* Resultados del torneo: cada partido se abre y se pasan de 5 en 5 */
+.res-btn { width: 100%; text-align: inherit; cursor: pointer; }
+.paginador { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 10px 16px; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.paginador button { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; }
+.paginador button:hover:not(:disabled) { background: var(--surface-2); }
+.paginador button:disabled { opacity: .35; cursor: default; }
+
+/* ======================================================================================
+   Interacción (100 mejoras de interacción)
+   ====================================================================================== */
+/* Saltar al contenido: invisible hasta que se llega con el teclado */
+.saltar { position: fixed; left: 12px; top: -60px; z-index: 1000; background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: var(--radius-sm); font-weight: 800; transition: top .15s; }
+.saltar:focus { top: 12px; }
+main:focus { outline: none; }
+/* Sin conexión */
+.sin-conexion { position: sticky; top: 0; z-index: 60; background: var(--gold-soft); color: var(--gold); font-weight: 700; font-size: 13px; padding: 8px 16px; text-align: center; display: flex; gap: 8px; align-items: center; justify-content: center; }
+/* «en 2 h» junto a la hora */
+.match-time .falta { font-size: 12px; font-weight: 800; color: var(--primary); background: var(--primary-soft); padding: 2px 8px; border-radius: var(--pill); }
+/* Tabla: el equipo se queda fijo al desplazar de lado y la fila se toca completa */
+.standings tr.tocable { cursor: pointer; }
+@media (hover: hover) { .standings tr.tocable:hover td { background: var(--surface-2); } }
+.standings tr.tocable:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+@media (max-width: 640px) {
+  .standings td.name, .standings th.col-eq { position: sticky; left: 0; z-index: 1; background: var(--surface); box-shadow: 6px 0 8px -8px rgba(0, 0, 0, .3); }
+  .standings tr.hl td.name { background: var(--primary-soft); }
+}
+/* Foco visible en botones y tarjetas al navegar con teclado */
+:where(a, button, [tabindex]):focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+/* ======================================================================================
+   Funciones nuevas de la web pública: buscador, página de equipo, comparar jugadores,
+   quiniela, MVP de la afición y salón de la fama
+   ====================================================================================== */
+/* Buscador: lupa en la barra (en teléfono empuja a la derecha los demás botones) */
+.icon-btn.buscar-btn { color: var(--text-2); }
+@media (max-width: 720px) {
+  .topbar .buscar-btn { margin-left: auto; }
+  .topbar .juego { margin-left: 0; }
+}
+.buscar-head { padding-bottom: 16px; }
+.buscar-head .search input { color: var(--text); }
+
+/* Portada: insignia con los pronósticos que faltan */
+.hero-insignia { min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--pill); background: var(--primary-fill); color: #fff; font-size: 11px; font-weight: 900; display: inline-grid; place-items: center; }
+
+/* Invitación a votar por el MVP de la afición */
+.voto-cta { margin-top: 18px; width: 100%; display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: var(--radius); text-align: left; color: var(--text); background: linear-gradient(120deg, var(--gold-soft), var(--surface)); border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent); }
+.voto-cta .ilu { width: 30px; height: 30px; color: var(--gold); flex: none; }
+.voto-cta .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--text-2); }
+.voto-cta .grow b { font-size: 15px; color: var(--text); }
+.voto-cta > i { color: var(--gold); }
+
+/* Votación en la hoja del partido */
+.voto { overflow: hidden; }
+.voto-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px 8px; }
+.voto-head .ilu { width: 28px; height: 28px; color: var(--gold); flex: none; }
+.voto-head .grow { flex: 1; min-width: 0; font-size: 13px; }
+.voto-head .lbl { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--gold); }
+.voto-lista { display: flex; flex-direction: column; }
+.voto-fila { position: relative; display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-top: 1px solid var(--border); text-align: left; width: 100%; overflow: hidden; }
+.voto-fila > :not(.voto-barra) { position: relative; }
+.voto-fila .grow { flex: 1; min-width: 0; font-weight: 600; }
+.voto-fila small { display: block; font-size: 12px; font-weight: 500; color: var(--text-3); }
+.voto-fila b { font-variant-numeric: tabular-nums; }
+.voto-barra { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--gold) 16%, transparent); transition: width .6s cubic-bezier(.2, .8, .2, 1); }
+button.voto-fila:hover { background: var(--surface-2); }
+button.voto-fila:disabled { opacity: .6; }
+.voto-fila.mio .fa-check { color: var(--win); }
+.voto-fila.gana .grow::after { content: "★"; color: var(--gold); margin-left: 6px; }
+.voto-nota { margin: 0; padding: 8px 16px 12px; font-size: 11px; color: var(--text-3); border-top: 1px solid var(--border); }
+
+/* Mi equipo: el encabezado abre la página del equipo */
+.me-abrir { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; text-align: left; color: inherit; }
+
+/* Nombres de equipo que abren su página (hoja del partido) */
+.eq-link { color: inherit; text-align: inherit; text-decoration: underline; text-decoration-color: rgba(255, 255, 255, .35); text-underline-offset: 4px; }
+.eq-link:hover { text-decoration-color: #fff; }
+
+/* Página de un equipo */
+.eq-head { display: flex; align-items: center; gap: 14px; padding-right: 96px; }
+.eq-cifras { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.eq-cifras > div { flex: 1 1 64px; text-align: center; padding: 8px 6px; border-radius: var(--radius-sm); background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 255, 255, .18); }
+.eq-cifras b { display: block; font-family: var(--display); font-weight: 900; font-size: 24px; line-height: 1; }
+.eq-cifras span { font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; opacity: .85; }
+.eq-acciones { display: flex; gap: 8px; flex-wrap: wrap; }
+.eq-acciones .share-btn { flex: 1 1 160px; justify-content: center; }
+.share-btn.on { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 45%, transparent); background: var(--gold-soft); }
+
+/* Comparar jugadores */
+.cmp-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; margin-top: 38px; }
+.cmp-lado { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; color: inherit; text-align: center; }
+.cmp-lado .team { font-size: clamp(17px, 4.5vw, 24px); max-width: 100%; }
+.cmp-avatar { width: 56px; height: 56px; font-size: 22px; color: #fff; }
+.cmp-avatar.a { background: #2563eb; }
+.cmp-avatar.b { background: #f59e0b; }
+.cmp-avatar.vacio { background: rgba(255, 255, 255, .16); }
+.cmp-vs { font-family: var(--display); font-weight: 900; font-style: italic; font-size: 28px; opacity: .8; }
+.cmp-gana { font-family: var(--display); font-size: 22px; line-height: 1; padding: 2px 10px; border-radius: var(--pill); background: rgba(255, 255, 255, .16); }
+.cmp-radar { max-width: 240px; margin: 0 auto; }
+.cmp-radar .radar-anillo, .cmp-radar .radar-eje { stroke: var(--border); }
+.cmp-radar .radar-txt { fill: var(--text-2); }
+.cmp-radar .radar-area.cmp-a { fill: rgba(37, 99, 235, .25); stroke: #2563eb; }
+.cmp-radar .radar-area.cmp-b { fill: rgba(245, 158, 11, .25); stroke: #f59e0b; }
+.cmp-medias { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; }
+.cmp-medias b { font-family: var(--display); font-size: 26px; font-weight: 900; }
+.cmp-medias .a b, .cmp-filas b.a.gana, .cmp-frente .a b { color: #2563eb; }
+.cmp-medias .b b, .cmp-filas b.b.gana, .cmp-frente .b b { color: #d97706; }
+.cmp-filas { padding: 6px 0; }
+.cmp-fila { display: grid; grid-template-columns: 64px 1fr 64px; align-items: center; gap: 8px; padding: 8px 16px; }
+.cmp-fila > b { font-family: var(--display); font-weight: 900; font-size: 20px; font-variant-numeric: tabular-nums; color: var(--text-3); }
+.cmp-fila > b.b { text-align: right; }
+.cmp-fila > b.gana { font-size: 23px; }
+.cmp-centro { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.cmp-titulo { text-align: center; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
+.cmp-barras { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; height: 6px; }
+.cmp-barras i { display: block; height: 100%; border-radius: var(--pill); transition: width .6s cubic-bezier(.2, .8, .2, 1); }
+.cmp-barras i.a { background: #2563eb; justify-self: end; }
+.cmp-barras i.b { background: #f59e0b; }
+.cmp-frente { display: flex; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--border); font-size: 13px; color: var(--text-2); }
+.cmp-frente b { font-family: var(--display); font-size: 22px; font-weight: 900; margin-right: 4px; color: var(--text); }
+:root[data-theme="dark"] .cmp-medias .a b, :root[data-theme="dark"] .cmp-filas b.a.gana, :root[data-theme="dark"] .cmp-frente .a b { color: #60a5fa; }
+
+/* Quiniela */
+.quiniela-ayuda { margin: 0; font-size: 13px; color: var(--text-2); line-height: 1.45; }
+.quiniela-fila { display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 14px; border-bottom: 1px solid var(--border); }
+.quiniela-fila:last-child { border-bottom: 0; }
+.quiniela-fila.ok { background: color-mix(in srgb, var(--win) 8%, transparent); }
+.quiniela-fila.mal { background: color-mix(in srgb, var(--red-card) 6%, transparent); }
+.quiniela-cuando { width: 44px; flex: none; display: flex; flex-direction: column; font-size: 12px; color: var(--text-3); }
+.quiniela-cuando b { font-size: 14px; color: var(--text); }
+.quiniela-equipos { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.quiniela-equipos > span { display: flex; align-items: center; gap: 6px; }
+.quiniela-equipos .team { font-size: 16px; overflow: hidden; text-overflow: ellipsis; }
+.quiniela-goles { margin-left: auto; font-family: var(--display); font-size: 18px; padding-left: 6px; }
+.quiniela-signos { display: flex; gap: 4px; flex: none; }
+.quiniela-signos button { width: 34px; height: 34px; border-radius: var(--radius-xs); border: 1px solid var(--border); background: var(--surface); font-weight: 900; color: var(--text-2); }
+.quiniela-signos button.on { background: var(--text); color: var(--bg); border-color: var(--text); }
+.quiniela-signos button.real { box-shadow: inset 0 -3px 0 var(--win); }
+.quiniela-signos button:disabled:not(.on) { opacity: .45; }
+.quiniela-marca { width: 18px; flex: none; text-align: center; }
+.quiniela-marca .fa-circle-check { color: var(--win); }
+.quiniela-marca .fa-circle-xmark { color: var(--red-card); }
+.quiniela-marca .fa-lock { color: var(--text-3); font-size: 12px; }
+@media (max-width: 400px) { .quiniela-signos button { width: 30px; height: 32px; } .quiniela-cuando { width: 38px; } }
+
+/* Salón de la fama */
+.salon-campeones { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 12px; }
+.salon-campeon { display: flex; align-items: center; gap: 14px; padding: 14px 16px; text-align: left; border-left: 4px solid var(--eq); transition: transform .15s, box-shadow .2s; }
+.salon-campeon:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
+.salon-campeon .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.salon-campeon .team { font-size: 22px; }
+.salon-trofeo { width: 46px; height: 46px; border-radius: var(--radius-sm); display: grid; place-items: center; background: var(--gold-soft); color: var(--gold); flex: none; }
+.salon-trofeo .ilu { width: 28px; height: 28px; }
+.salon-torneo { font-size: 12px; font-weight: 700; color: var(--text-3); text-transform: uppercase; letter-spacing: .06em; }
+.salon-sub { display: block; font-size: 12px; font-weight: 500; }
+.salon-record { align-items: flex-start; }
+.salon-record > i { width: 32px; height: 32px; border-radius: var(--radius-xs); display: grid; place-items: center; background: var(--primary-soft); color: var(--primary); flex: none; }
+.salon-record .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.salon-record .lbl { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); }
+.salon-record .team { font-size: 16px; }
+.salon-record small { font-size: 12px; }
+.salon-sin-campeon { margin-top: 8px; display: flex; gap: 10px; align-items: center; justify-content: center; }
+.salon-sin-campeon .ilu { color: var(--gold); width: 24px; height: 24px; }
+
+/* «Actualizado hace 3 min» bajo las canchas (escuchas.js · textoActualizado) */
+.frescura { margin: -4px 0 10px; font-size: 12px; font-weight: 600; color: var(--text-2); display: flex; gap: 6px; align-items: center; justify-content: flex-end; }
+.frescura i { color: var(--win); font-size: 11px; }
+.frescura.guardado i { color: var(--gold); }
+@media (prefers-reduced-motion: reduce) { .frescura .fa-spin { animation: none; } }
+
+/* ---------- Portada a todo lo ancho, desde el header y detrás de las pestañas de cancha ---------- */
+body { overflow-x: clip; }
+.canchas { z-index: 2; }
+.hero.ancha {
+  /* Sale del contenedor hasta las orillas de la pantalla; el texto sigue alineado con el contenido */
+  /* Sube detrás de las pestañas de cancha (16px de margen + 48px de alto) hasta debajo del header */
+  margin: -64px calc(50% - 50vw) 0;
+  padding: 92px max(16px, calc(50vw - 534px)) 30px;
+  border-radius: 0;
+  border: 0;
+  box-shadow: none;
+}
+@media (max-width: 520px) { .hero.ancha { padding: 84px 16px 22px; border-radius: 0; } }
+/* Sobre la portada, las pestañas de cancha son de vidrio */
+main:has(> .hero.ancha) .canchas { background: rgba(255, 255, 255, .1); border-color: rgba(255, 255, 255, .16); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+main:has(> .hero.ancha) .canchas button:not(.on) { color: rgba(255, 255, 255, .82); }
+main:has(> .hero.ancha) .canchas button:not(.on):hover { color: #fff; background: rgba(255, 255, 255, .08); }
+.hero.ancha + .frescura { margin-top: 10px; }
+
+/* =====================================================================================
+   Rediseño 2026-12 (UX_AUDITORIA.md · sección 0): lo importante primero y compacto en teléfono.
+   Evoluciona la identidad (oscuro, Saira condensada itálica, escudos y color por torneo); no la reemplaza.
+   ===================================================================================== */
+
+/* ---- Hero más bajo en teléfono: el título y los botones se encogen para que «Hoy» se vea sin desplazarse ---- */
+@media (max-width: 640px) {
+  .hero.ancha { padding-bottom: 16px; }
+  .hero-txt { gap: 8px; }
+  .hero-titulo { font-size: clamp(30px, 8.5vw, 40px); }
+  .hero-prox { padding: 10px 12px; gap: 6px; }
+  .hero-acciones { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 8px; margin-inline: -2px; padding: 2px; }
+  .btn-hero { padding: 9px 12px; font-size: 13px; border-radius: 12px; flex: none; min-height: 44px; }
+}
+
+/* ---- Hoy en La Cantera: carril horizontal de mini marcadores ---- */
+.hoy-cantera { margin: 14px 0 4px; }
+.hoy-titulo { display: flex; align-items: baseline; gap: 10px; margin: 0 0 10px; font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: 22px; letter-spacing: .01em; }
+.hoy-cuenta { font-family: var(--font); font-style: normal; font-size: 12px; font-weight: 700; letter-spacing: .06em; color: var(--text-3); }
+.hoy-carril { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(220px, 72%); gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 2px 2px 8px; margin-inline: -2px; }
+@media (min-width: 760px) { .hoy-carril { grid-auto-columns: minmax(240px, 1fr); grid-auto-flow: column; } }
+.mini-partido { scroll-snap-align: start; text-align: left; display: grid; gap: 6px; padding: 12px 14px; border-radius: 16px; background: linear-gradient(120deg, color-mix(in srgb, var(--tc) 14%, var(--surface)), var(--surface) 60%); border: 1px solid var(--border); position: relative; overflow: hidden; min-height: 48px; transition: transform .15s var(--curva, ease), box-shadow .2s; }
+.mini-partido::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--tc); }
+.mini-partido:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
+.mini-partido.es-vivo { border-color: var(--live); background: linear-gradient(120deg, var(--live-soft), var(--surface) 70%); }
+.mini-partido.es-vivo::before { background: var(--live); }
+.mp-estado { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--text-2); }
+.es-vivo .mp-estado { color: var(--live); }
+.mp-eq { display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 8px; }
+.mp-eq .team { font-size: 17px; }
+.mp-eq b { font-family: var(--display); font-weight: 900; font-size: 24px; line-height: 1; font-variant-numeric: tabular-nums; }
+.mp-eq.perdio { opacity: .55; }
+.mp-torneo { font-size: 11.5px; font-weight: 600; color: var(--text-3); }
+
+/* ---- Lista del día agrupada por estado ---- */
+.grupo-estado { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; margin: 10px 0 -2px; font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); }
+.grupo-estado small { font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); }
+.grupo-estado.g-vivo { color: var(--live); }
+.grupo-estado:first-child { margin-top: 0; }
+
+/* ---- Tarjeta de partido compacta: estado arriba con icono y palabra, sin tercera fila ---- */
+.match { padding: 12px 16px 14px; gap: 10px; }
+.match-teams { gap: 6px; }
+.row-team { grid-template-columns: 30px 1fr auto; gap: 10px; }
+.row-team .team { font-size: 19px; }
+.row-team .goals { font-size: 32px; line-height: 1; }
+.status-final { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); }
+.match.es-final .goals { color: var(--text); }
+.match.es-programado .match-time { color: var(--text); }
+.match.es-programado .match-time > i { color: var(--tc); }
+@media (max-width: 640px) { .row-team .team { font-size: 18px; } }
+
+/* ---- Barra inferior: la sección elegida con su palabra en negritas y áreas de 48 px ---- */
+@media (max-width: 760px) { .bottom-nav button, .bottom-nav a { min-height: 48px; } }
+
+/* ---- Tabla en teléfono: la racha con letra (no solo color) y solo los últimos 3 para que quepa sin desplazamiento ---- */
+@media (max-width: 640px) {
+  .standings .form span { width: 16px; height: 16px; border-radius: 5px; font-size: 9px; }
+  .standings .form span:nth-last-child(n+4) { display: none; }
+}
+.fase-tabla { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); margin-left: 8px; vertical-align: middle; }
+
+/* ---- Compartir por WhatsApp: verde de la marca con texto blanco (contraste AA) ---- */
+.img-btn.btn-whats:not([style]) { background: linear-gradient(135deg, #128c4a, #0b6b37); color: #fff; margin-top: 8px; text-decoration: none; min-height: 48px; }
+.acciones-ficha { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.acciones-ficha .img-btn { margin-top: 0; min-height: 48px; }
+
+/* ---- Torneos: fases (icono + palabra), liguilla enmarcada y temporadas del salón ---- */
+.fases { list-style: none; margin: 14px 0 4px; padding: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.fases li { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 7px; padding: 9px 12px; border-radius: 12px; font-size: 13px; font-weight: 800; background: var(--surface-2); color: var(--text-3); border: 1px solid var(--border); position: relative; }
+.fases li + li::before { content: ""; position: absolute; left: -7px; top: 50%; width: 8px; height: 2px; background: var(--border); }
+.fases .f-hecha { color: var(--text-2); }
+.fases .f-hecha i { color: var(--win); }
+.fases .f-actual { color: var(--text); border-color: var(--tc, var(--primary)); background: color-mix(in srgb, var(--tc, var(--primary)) 12%, var(--surface)); }
+.fases .f-actual i { color: var(--tc, var(--primary)); }
+.fases li:last-child.f-hecha { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 45%, transparent); background: var(--gold-soft); }
+.fases li:last-child.f-hecha i { color: var(--gold); }
+.fase-elim { background: color-mix(in srgb, var(--gold) 18%, var(--surface-2)); color: var(--gold); }
+.bracket-marco { padding: 14px; border-radius: 18px; border: 1px solid color-mix(in srgb, var(--gold) 30%, var(--border)); background: linear-gradient(160deg, color-mix(in srgb, var(--gold) 7%, var(--surface)), var(--surface) 55%); }
+.temporadas { margin: 0 0 12px; }
+.fases li { flex: 0 0 auto; padding: 9px 10px; }
+.fases li:last-child { flex: 1 1 0; min-width: 96px; }
+
+/* ---------- Historia y actividad (public-index/historia-web.js) ---------- */
+/* Actividad: novedades con icono por tipo */
+.act-ico { width: 34px; height: 34px; border-radius: var(--radius-xs); display: grid; place-items: center; flex: none; background: var(--primary-soft); color: var(--primary); }
+.act-campeon .act-ico { background: var(--gold-soft); color: var(--gold); }
+.act-lider .act-ico, .act-racha .act-ico { background: var(--win-soft); color: var(--win); }
+.act-nov .grow { font-weight: 600; }
+.actividad .piso { flex: none; }
+/* Página de un torneo */
+.tor-ico { font-size: 26px; }
+.tor-campeon { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; text-align: left; margin-bottom: 12px; border: 1px solid color-mix(in srgb, var(--oro) 35%, var(--border)); background: linear-gradient(160deg, color-mix(in srgb, var(--oro) 12%, var(--surface)) 0%, var(--surface) 60%); }
+.tor-campeon > i:first-child { background: linear-gradient(145deg, #fff3c4, var(--oro)); color: #7a4d00; }
+.tor-campeon .team { font-size: 20px; }
+.img-btn + .sec, .card + .img-btn { margin-top: 10px; }
+/* Comparar equipos */
+.cmp-eq { padding: 14px 16px; margin-top: 12px; }
+.cmp-eq-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+.cmp-eq-lado { display: flex; align-items: center; gap: 8px; min-width: 0; }
+button.cmp-eq-lado { justify-content: flex-end; text-align: right; }
+.cmp-eq-fila { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 15px; }
+.cmp-eq-fila:last-child { border-bottom: 0; }
+.cmp-eq-fila > span { text-align: center; font-size: 13px; }
+.cmp-eq-fila > b:last-child { text-align: right; }
+.cmp-eq-fila b.gana { color: var(--win); }
+.cmp-eq-fila b.gana::after { content: ' ●'; font-size: 9px; vertical-align: middle; }
+.cmp-eq-fila > b:last-child.gana::after { content: ''; }
+.cmp-eq-fila > b:last-child.gana::before { content: '● '; font-size: 9px; vertical-align: middle; }
+.cmp-eq-cara { margin: 0 0 10px; color: var(--text-2); }
+/* Quiniela: insignias */
+.qn-temporadas, .qn-insignias { margin-top: 18px; }
+.qi-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.qi { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px; border-radius: var(--radius-sm); border: 1px dashed var(--border); background: var(--surface-2); color: var(--text-3); }
+.qi i { font-size: 18px; }
+.qi b { color: var(--text-2); font-size: 14px; }
+.qi small { font-size: 12px; line-height: 1.3; }
+.qi.logrado { border-style: solid; border-color: color-mix(in srgb, var(--gold) 40%, var(--border)); background: var(--gold-soft); color: var(--gold); }
+.qi.logrado b { color: var(--text); }

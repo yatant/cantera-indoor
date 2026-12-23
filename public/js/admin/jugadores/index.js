@@ -1,11 +1,12 @@
-// Jugadores (admin/jugadores): base de jugadores con sus estadísticas, líderes, alta y edición. Solo admin.
+// Jugadores · Lista (admin/jugadores): base de jugadores con sus estadísticas, líderes, alta y edición. Solo admin.
 // Las estadísticas se suman solas al finalizar partidos y torneos (Partidos y Torneos).
 import { crearPagina } from '../comun/marco.js';
-import { escucharJugadores, crearJugador, editarJugador, esDuplicado, coincide, normalizarNombre, limpiarNombre } from '../comun/liga.js';
+import { escucharJugadores, coincide, normalizarNombre } from '../comun/liga.js';
+import { crearEditor, anioActual } from './editor.js';
+import { ocupacion as calcularOcupacion, textoOcupacion, AVISO_OCUPACION } from '../../public-index/partes-jugadores.js';
 
 const { reactive, computed } = Vue;
 const ORDENES = { nombre: 'Nombre', goles: 'Goles', partidos: 'Partidos', mvp: 'MVP' };
-const anioActual = new Date().getFullYear();
 
 crearPagina({
     seccion: 'jugadores',
@@ -32,25 +33,15 @@ crearPagina({
             return mejor && mejor[campo] > 0 ? { titulo, icono, color, jugador: mejor, valor: mejor[campo] } : null;
         }).filter(Boolean));
 
+        /** Contador: cuántos hay y qué tan lleno está el resumen de la web (la parte más llena). */
+        const ocupacion = computed(() => calcularOcupacion(s.lista.map(j => j.id)));
+
         const edad = (j) => (j.anioNacimiento ? anioActual - j.anioNacimiento : null);
 
-        const abrir = (j = null) => (s.dialogo = {
-            j, nombre: j ? j.nombre : limpiarNombre(s.busqueda), anio: j?.anioNacimiento ? String(j.anioNacimiento) : '', error: '', enviando: false,
-        });
-        async function guardar() {
-            const d = s.dialogo, anio = Number(d.anio), nombre = limpiarNombre(d.nombre);
-            d.error = !nombre ? 'Escribe el nombre completo.'
-                : !Number.isInteger(anio) || anio < 1930 || anio > anioActual ? `Escribe un año entre 1930 y ${anioActual}.`
-                : !d.j && esDuplicado(s.lista, nombre, anio) ? 'Ya existe un jugador con ese nombre y año de nacimiento.' : '';
-            if (d.error) return;
-            d.enviando = true;
-            try {
-                if (d.j) { await editarJugador(d.j, nombre, anio, s.lista, usuario()); avisar('Jugador actualizado'); }
-                else { await crearJugador(nombre, anio); avisar(`${nombre} agregado`); }
-                s.dialogo = null;
-            } catch (e) { d.error = msj(e); d.enviando = false; }
-        }
+        const editor = crearEditor({ s, msj, avisar, usuario });
+        const abrir = (j = null) => editor.abrir(j, j ? '' : s.busqueda);
+        const guardar = editor.guardar;
 
-        return { s, ORDENES, filtrados, visibles, lideres, edad, abrir, guardar, anioActual };
+        return { s, ORDENES, filtrados, visibles, lideres, ocupacion, textoOcupacion, AVISO_OCUPACION, edad, abrir, guardar, anioActual };
     },
 });

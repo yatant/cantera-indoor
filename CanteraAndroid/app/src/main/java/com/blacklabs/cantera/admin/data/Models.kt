@@ -1,5 +1,6 @@
 package com.blacklabs.cantera.admin.data
 
+import com.blacklabs.cantera.admin.domain.PartidosCompactos
 import java.text.Normalizer
 import java.time.LocalDate
 
@@ -55,8 +56,8 @@ data class Jugador(
 }
 
 /**
- * Lo que la web pública muestra de un jugador (documento `resumen/jugadores`, un solo documento con
- * todos). Los números van como Long, igual que los devuelve Firestore.
+ * Lo que la web pública muestra de un jugador (en `resumen/jugadores_N`, la parte que le toca según su
+ * id, ver PartesJugadores). Los números van como Long, igual que los devuelve Firestore.
  */
 fun Jugador.resumenWeb(): Map<String, Any?> = buildMap {
     put("nombre", nombre)
@@ -134,11 +135,19 @@ data class Torneo(
 
 // ---------- Partidos jugados (torneos/{id}.games) ----------
 
-data class GamePlayer(val nombre: String, val goles: Int = 0, val faltas: Int = 0, val jugadorId: String? = null) {
+/** [rojas]: 1 si lo expulsaron (ver domain/Suspensiones.kt); los partidos viejos no traen el campo. */
+data class GamePlayer(
+    val nombre: String,
+    val goles: Int = 0,
+    val faltas: Int = 0,
+    val jugadorId: String? = null,
+    val rojas: Int = 0,
+) {
     fun toMap(): Map<String, Any?> = buildMap {
         put("nombre", nombre)
         if (goles > 0) put("goles", goles)
         if (faltas > 0) put("faltas", faltas)
+        if (rojas > 0) put("rojas", rojas)
         if (jugadorId != null) put("jugadorId", jugadorId)
     }
 }
@@ -272,7 +281,8 @@ fun torneoFrom(id: String, data: Map<String, Any?>): Torneo = Torneo(
         )
     },
     horariosPermitidos = data["horariosPermitidos"].asList().filterIsInstance<String>(),
-    games = data["games"].asList().mapNotNull { gameFrom(it.asMap()) },
+    // Los partidos compactos se rearman con las plantillas (ver PartidosCompactos)
+    games = PartidosCompactos.expandir(data["games"], data["equipos"]).mapNotNull { gameFrom(it.asMap()) },
     configLiguilla = configLiguillaFrom(data["configLiguilla"].asMap()),
     canchaId = Canchas.de(data["cancha"] as? String).id,
     cuotas = cuotasFrom(data["cuotas"] as? Map<*, *>),
@@ -286,7 +296,7 @@ private fun gameTeamFrom(m: Map<String, Any?>?): GameTeam? {
         jugadores = m["jugadores"].asList().mapNotNull { j ->
             val jm = j.asMap()
             val nombre = j.nombre() ?: return@mapNotNull null
-            GamePlayer(nombre, jm?.get("goles").asInt(), jm?.get("faltas").asInt(), jm?.get("jugadorId") as? String)
+            GamePlayer(nombre, jm?.get("goles").asInt(), jm?.get("faltas").asInt(), jm?.get("jugadorId") as? String, jm?.get("rojas").asInt())
         },
     )
 }

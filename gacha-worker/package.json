@@ -1,0 +1,13 @@
+{
+  "name": "copa-gacha-worker",
+  "private": true,
+  "type": "module",
+  "description": "Worker de Cloudflare del juego gacha de la Copa Cantera (cuentas y guardado en D1)",
+  "scripts": {
+    "migrar": "wrangler d1 migrations apply copa-gacha --remote",
+    "publicar": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.171.0"
+  }
+}

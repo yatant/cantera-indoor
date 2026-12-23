@@ -40,11 +40,17 @@ class CuentasRepository(
 
     fun cerrarSesion() = auth.signOut()
 
+    /** Pide un token de sesión nuevo al servidor (antes de volver a escuchar el perfil tras un rechazo). */
+    suspend fun renovarToken() {
+        runCatching { auth.currentUser?.getIdToken(true)?.await() }
+    }
+
     // ---------- Usuarios y roles ----------
 
     /** Perfil del usuario (`usuarios/{uid}`); null si no tiene o no trae un rol válido. */
     fun perfil(uid: String): Flow<Usuario?> = callbackFlow {
         val registration = usuariosRef.document(uid).addSnapshotListener { snap, error ->
+            MedidorLecturas.contar("cuenta", snap)
             if (error != null) {
                 close(error)
                 return@addSnapshotListener
@@ -76,6 +82,7 @@ class CuentasRepository(
     /** Todos los usuarios, ordenados por nombre (solo un admin puede leerlos). */
     fun usuarios(): Flow<List<Usuario>> = callbackFlow {
         val registration = usuariosRef.addSnapshotListener { snap, error ->
+            MedidorLecturas.contar("cuenta", snap)
             if (error != null) {
                 close(error)
                 return@addSnapshotListener

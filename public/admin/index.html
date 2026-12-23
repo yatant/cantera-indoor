@@ -7,19 +7,242 @@
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#000000">
   <link rel="icon" href="/icons/icono.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="preload" href="/fonts/saira.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/saira-italica.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/fuentes.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
   <link rel="stylesheet" href="/css/cantera.css">
   <link rel="stylesheet" href="/css/admin.css">
+  <link rel="stylesheet" href="/css/admin-pantallas.css">
   <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
-  <script>try { var t = localStorage.getItem('tema'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+  <script src="/js/tema.js"></script>
 </head>
 <body>
 <div id="app" v-cloak>
 <pos-marco>
+  <section class="inicio">
+    <!-- Cabecera: saludo, rol, fecha y (si ve la liga) la cancha -->
+    <div class="page-head inicio-cabecera">
+      <div class="inicio-hola">
+        <avatar-ini :nombre="nombre" tam="grande"></avatar-ini>
+        <div style="min-width:0">
+          <div class="saludo">{{ saludoTxt }}</div>
+          <h1 class="truncate">{{ nombre }}</h1>
+          <p><chip-rol :rol="rol"></chip-rol> <span class="inicio-fecha">{{ fechaTxt }}</span></p>
+        </div>
+      </div>
+      <div v-if="veLiga" class="seg" role="group" aria-label="Cancha">
+        <button v-for="c in CANCHAS" :key="c.id" :class="{ on: s.cancha === c.id }" :aria-pressed="s.cancha === c.id" @click="s.cancha = c.id">{{ c.corto }}</button>
+      </div>
+    </div>
 
+    <!-- Partidos en vivo en cualquier cancha (marcador de la TV, Realtime Database) -->
+    <div v-if="veLiga && enVivo.length" class="inicio-vivos">
+      <component :is="puedeMarcador ? 'a' : 'div'" v-for="v in enVivo" :key="v.cancha" class="card inicio-vivo" :href="puedeMarcador && v.partidoKey ? urlMarcador(v.cancha, v.partidoKey) : null">
+        <span class="inicio-vivo-tope"><span class="en-vivo">EN VIVO</span><span class="faint truncate">{{ nombreCancha(v.cancha) }}<template v-if="v.torneo"> · {{ v.torneo }}</template></span></span>
+        <span class="inicio-vivo-marcador">
+          <span class="equipo"><escudo-equipo :nombre="v.local" tam="chico"></escudo-equipo><b class="truncate">{{ v.local }}</b></span>
+          <b class="goles" aria-live="polite">{{ v.golesLocal }}<small>–</small>{{ v.golesVisitor }}</b>
+          <span class="equipo visita"><b class="truncate">{{ v.visitor }}</b><escudo-equipo :nombre="v.visitor" tam="chico"></escudo-equipo></span>
+        </span>
+        <span v-if="puedeMarcador && v.partidoKey" class="partido-accion"><i class="fa-solid fa-stopwatch"></i>Abrir marcador</span>
+      </component>
+    </div>
+
+    <!-- Indicadores -->
+    <div class="kpis inicio-kpis" :aria-busy="cargandoAlgo">
+      <template v-if="veLiga">
+        <a class="card kpi tocable" href="/admin/partidos" :title="'Ver los partidos de ' + diaTxt">
+          <div class="label"><i class="fa-solid fa-futbol"></i> Partidos {{ esDomingo ? 'del lunes' : 'de hoy' }}</div>
+          <div v-if="s.cargandoJornada" class="valor esqueleto-txt">—</div>
+          <div v-else class="valor">{{ hoy.total }}</div>
+          <div class="vs">{{ hoy.jugados }} jugados · {{ hoy.pendientes }} por jugar</div>
+        </a>
+        <a class="card kpi tocable" :href="hoy.siguiente ? urlMarcador(s.cancha, hoy.siguiente.key) : '/admin/partidos'" title="Siguiente partido">
+          <div class="label"><i class="fa-solid fa-clock"></i> Siguiente partido</div>
+          <div class="valor">{{ hoy.siguiente ? hoy.siguiente.hora : '—' }}</div>
+          <div class="vs truncate">{{ hoy.siguiente ? hoy.siguiente.local + ' vs ' + hoy.siguiente.visitor : 'Sin partidos pendientes' }}</div>
+        </a>
+        <div class="card kpi">
+          <div class="label"><i class="fa-solid fa-calendar-week"></i> Semana {{ nombreCancha(s.cancha) }}</div>
+          <div class="valor">{{ semana.jugados }}<small class="de">/{{ semana.programados }}</small></div>
+          <div class="vs">partidos jugados</div>
+          <div class="barra-avance" role="progressbar" :aria-valuenow="semana.pct" aria-valuemin="0" aria-valuemax="100" :aria-label="semana.pct + '% de la semana jugada'"><span :style="{ width: semana.pct + '%' }"></span></div>
+        </div>
+      </template>
+      <template v-if="esAdmin">
+        <a class="card kpi tocable" href="/admin/tienda/ventas" title="Ver ventas de hoy">
+          <div class="label"><i class="fa-solid fa-cash-register"></i> Ventas de hoy</div>
+          <div class="valor">{{ tienda ? dinero(tienda.hoyCent) : '—' }}</div>
+          <div class="vs" :title="tienda ? tienda.hoyTickets + ' tickets · ganancia ' + dinero(tienda.hoyGananciaCent) : null">{{ tienda ? tienda.hoyTickets + ' tickets · ganancia ' + dinero(tienda.hoyGananciaCent) : s.errorVentas || 'Cargando…' }}</div>
+        </a>
+        <a class="card kpi tocable" href="/admin/tienda/tablero" title="Ver el tablero del mes">
+          <div class="label"><i class="fa-solid fa-chart-line"></i> Ventas del mes</div>
+          <div class="valor">{{ tienda ? dinero(tienda.mesCent) : '—' }}</div>
+          <div v-if="tienda && tienda.variacionPct != null" class="vs" :title="'Al mismo día: ' + dinero(tienda.mismoDiaCent) + ' contra ' + dinero(tienda.anteriorMismoDiaCent)">
+            <span :class="tienda.variacionPct >= 0 ? 'up' : 'down'"><i class="fa-solid" :class="tienda.variacionPct >= 0 ? 'fa-arrow-trend-up' : 'fa-arrow-trend-down'" aria-hidden="true"></i> {{ tienda.variacionPct >= 0 ? '+' : '' }}{{ tienda.variacionPct }}%</span> vs. {{ mesAnteriorTxt }} al mismo día
+          </div>
+          <div v-else class="vs">Tienda · {{ mesTxt }}</div>
+        </a>
+        <a class="card kpi tocable" href="/admin/tienda/resultados" title="Ver resultados del mes">
+          <div class="label"><i class="fa-solid fa-sack-dollar"></i> Ganancia del mes</div>
+          <div class="valor">{{ tienda ? dinero(tienda.mesGananciaCent) : '—' }}</div>
+          <div class="vs">{{ tienda && tienda.mesMargenPct != null ? 'Margen ' + tienda.mesMargenPct + '% · sin gastos' : 'Ventas menos costo' }}</div>
+        </a>
+      </template>
+      <a v-if="esCajero" class="card kpi tocable" href="/admin/tienda/caja" title="Ir a la caja">
+        <div class="label"><i class="fa-solid fa-cash-register"></i> Mi turno</div>
+        <div class="valor" :class="{ 'ok-txt': s.miTurno }">{{ s.miTurno === undefined ? '—' : s.miTurno ? 'Abierto' : 'Cerrado' }}</div>
+        <div class="vs truncate">{{ s.miTurno ? 'Desde ' + horaDe(s.miTurno.aperturaLocal) + ' · ' + (s.miTurno.puntoNombre || 'Caja') : s.miTurno === null ? 'Ábrelo en Caja para cobrar' : 'Revisando…' }}</div>
+      </a>
+    </div>
+
+    <div class="inicio-cuerpo" :class="{ 'sin-liga': !veLiga }">
+      <div v-if="veLiga" class="inicio-principal">
+        <!-- Próximos partidos (de hoy, o del lunes si es domingo) -->
+        <div v-if="veLiga" class="card panel">
+          <div class="panel-tope">
+            <h2 class="sec">{{ esDomingo ? 'Partidos del lunes' : 'Próximos de hoy' }} <span v-if="hoy.proximos.length" class="cuenta-n">{{ hoy.proximos.length }}</span></h2>
+            <a class="btn sm" href="/admin/partidos">Ver todos <i class="fa-solid fa-arrow-right"></i></a>
+          </div>
+          <div v-if="s.cargandoJornada" class="esqueleto" role="status" aria-label="Cargando…"></div>
+          <div v-else-if="!hoy.proximos.length" class="empty compacto">
+            <i class="fa-solid fa-futbol"></i>
+            <h3>{{ hoy.total ? 'Ya se jugó todo' : 'Sin partidos' }}</h3>
+            <p>{{ hoy.total ? 'No quedan partidos pendientes ' + (esDomingo ? 'el lunes' : 'hoy') + ' en ' + nombreCancha(s.cancha) + '.' : 'No hay partidos programados ' + (esDomingo ? 'el lunes' : 'hoy') + ' en ' + nombreCancha(s.cancha) + '.' }}</p>
+            <a v-if="esAdmin" class="btn" href="/admin/jornada"><i class="fa-solid fa-calendar-days"></i>Ir a Jornada</a>
+          </div>
+          <div v-else class="cuentas">
+            <a v-for="(p, i) in hoy.proximos.slice(0, MAX_PROXIMOS)" :key="p.key" class="card partido-card entrada" :class="{ destacado: p.key === hoy.siguiente?.key, 'sin-rival': !p.visitor }" :style="{ '--n': i, '--tc': colorTorneo(p.torneoId) }" :href="p.visitor ? urlMarcador(s.cancha, p.key) : (esAdmin ? '/admin/jornada' : '/admin/partidos')">
+              <span class="hora-bloque"><b>{{ p.hora }}</b><small>HRS</small></span>
+              <span class="partido-info">
+                <span class="partido-torneo"><span class="faint truncate">{{ p.torneo }}</span><span v-if="p.enVivo" class="en-vivo">EN VIVO</span><span v-else-if="p.key === hoy.siguiente?.key" class="pill-siguiente">Siguiente</span></span>
+                <span class="enfrentamiento">
+                  <span><escudo-equipo :nombre="p.local" tam="chico"></escudo-equipo><b class="truncate">{{ p.local }}</b></span>
+                  <span><escudo-equipo :nombre="p.visitor" tam="chico"></escudo-equipo><small class="faint">vs</small><b class="truncate" :class="{ 'falta-rival': !p.visitor }">{{ p.visitor || 'Falta rival' }}</b></span>
+                </span>
+              </span>
+            </a>
+            <p v-if="hoy.proximos.length > MAX_PROXIMOS" class="faint" style="margin:0">y {{ hoy.proximos.length - MAX_PROXIMOS }} más en <a href="/admin/partidos">Partidos</a></p>
+          </div>
+        </div>
+
+        <!-- Torneos con partidos esta semana en la cancha elegida -->
+        <div v-if="veLiga && torneosSemana.length" class="card panel">
+          <h2 class="sec">Torneos esta semana</h2>
+          <ul class="inicio-torneos">
+            <li v-for="t in torneosSemana" :key="t.id" :style="{ '--t': colorTorneo(t.id) }">
+              <span class="punto-torneo" aria-hidden="true"></span>
+              <span class="truncate"><b>{{ t.nombre }}</b><small v-if="estadoTorneo(t.id)" class="faint"> · {{ estadoTorneo(t.id) }}</small></span>
+              <span class="inicio-torneo-cifra">{{ t.jugados }}/{{ t.programados }}</span>
+              <span class="barra-avance" role="progressbar" :aria-valuenow="t.pct" aria-valuemin="0" aria-valuemax="100" :aria-label="t.nombre + ': ' + t.pct + '% jugado'"><span :style="{ width: t.pct + '%' }"></span></span>
+            </li>
+          </ul>
+        </div>
+
+        <!-- Cómo va cada torneo activo (fase regular: líder y avance de la primera vuelta; liguilla: ronda) -->
+        <div v-if="veLiga && estados.length" class="card panel">
+          <div class="panel-tope">
+            <h2 class="sec">Cómo van los torneos</h2>
+            <a class="btn sm" href="/admin/torneos">Torneos <i class="fa-solid fa-arrow-right"></i></a>
+          </div>
+          <ul class="inicio-torneos">
+            <li v-for="t in estados" :key="t.id" :style="{ '--t': colorTorneo(t.id) }">
+              <span class="punto-torneo" aria-hidden="true"></span>
+              <span class="truncate"><b>{{ t.nombre }}</b>
+                <small class="faint" v-if="t.fase === 'campeon'"> · Campeón: {{ t.campeon }}</small>
+                <small class="faint" v-else-if="t.fase === 'liguilla'"> · Liguilla, {{ t.ronda }}{{ t.pendientes ? ' · ' + t.pendientes + (t.pendientes === 1 ? ' cruce' : ' cruces') + ' por jugar' : ' · lista para avanzar' }}</small>
+                <small class="faint" v-else-if="t.lider"> · Líder: {{ t.lider }} ({{ t.liderPts }} pts)</small>
+                <small class="faint" v-else> · Sin partidos jugados</small>
+              </span>
+              <span v-if="t.fase === 'regular'" class="inicio-torneo-cifra" :title="'Partidos jugados de ' + t.vuelta + ' de una vuelta'">{{ t.jugados }}/{{ t.vuelta }}</span>
+              <span v-else class="pill-siguiente">{{ t.fase === 'campeon' ? 'Terminado' : 'Liguilla' }}</span>
+              <template v-if="t.fase === 'regular'">
+                <span class="barra-avance" role="progressbar" :aria-valuenow="t.pct" aria-valuemin="0" aria-valuemax="100" :aria-label="t.nombre + ': ' + t.pct + '% de la primera vuelta'"><span :style="{ width: t.pct + '%' }"></span></span>
+                <small v-if="t.aviso" class="inicio-torneo-aviso">{{ t.aviso }}</small>
+              </template>
+            </li>
+          </ul>
+        </div>
+
+        <!-- Figuras de la semana (partidos jugados desde el lunes en los torneos activos) -->
+        <div v-if="veLiga && figuras.partidos" class="card panel">
+          <h2 class="sec">Figuras de la semana</h2>
+          <p class="faint inicio-nota">{{ figuras.partidos }} {{ figuras.partidos === 1 ? 'partido' : 'partidos' }} · {{ figuras.goles }} {{ figuras.goles === 1 ? 'gol' : 'goles' }} desde el lunes</p>
+          <ol v-if="figuras.goleadores.length" class="inicio-ranking">
+            <li v-for="(g, i) in figuras.goleadores" :key="g.nombre + g.equipo + g.torneo">
+              <span class="pos">{{ i + 1 }}</span>
+              <escudo-equipo :nombre="g.equipo" tam="chico"></escudo-equipo>
+              <span class="truncate"><b>{{ g.nombre }}</b><small class="faint"> · {{ g.equipo }}<template v-if="estados.length > 1"> · {{ g.torneo }}</template></small></span>
+              <b class="cifra"><i class="fa-solid fa-futbol" aria-hidden="true"></i> {{ g.goles }}</b>
+            </li>
+          </ol>
+          <template v-if="figuras.expulsados.length">
+            <h3 class="inicio-subtitulo"><i class="fa-solid fa-square roja" aria-hidden="true"></i> Expulsados ({{ figuras.expulsados.length }})</h3>
+            <ul class="inicio-lista-simple">
+              <li v-for="e in figuras.expulsados" :key="e.nombre + e.equipo + e.rival"><b>{{ e.nombre }}</b> <span class="faint">({{ e.equipo }}) contra {{ e.rival }}</span></li>
+            </ul>
+          </template>
+        </div>
+      </div>
+
+      <aside class="inicio-lateral">
+        <!-- Avisos y pendientes -->
+        <div class="card panel">
+          <h2 class="sec">Pendientes</h2>
+          <ul v-if="avisos.length" class="inicio-avisos">
+            <li v-for="a in avisos" :key="a.texto"><a :href="a.url" :class="a.tono"><i class="fa-solid" :class="a.icono" aria-hidden="true"></i><span>{{ a.texto }}</span><i class="fa-solid fa-chevron-right flecha" aria-hidden="true"></i></a></li>
+          </ul>
+          <p v-else class="inicio-todo-bien"><i class="fa-solid fa-circle-check"></i>Todo en orden por ahora.</p>
+        </div>
+        <!-- Tienda de hoy: lo más vendido, métodos de pago y hora pico (del resumen diario) -->
+        <div v-if="esAdmin && tienda" class="card panel">
+          <div class="panel-tope">
+            <h2 class="sec">Tienda hoy</h2>
+            <a class="btn sm" href="/admin/tienda/estadisticas">Más <i class="fa-solid fa-arrow-right"></i></a>
+          </div>
+          <p v-if="!tienda.hoyTickets" class="inicio-todo-bien"><i class="fa-solid fa-store"></i>Sin ventas hoy todavía.</p>
+          <template v-else>
+            <h3 class="inicio-subtitulo">Lo más vendido</h3>
+            <ol class="inicio-ranking">
+              <li v-for="(p, i) in tienda.masVendidos" :key="p.id">
+                <span class="pos">{{ i + 1 }}</span>
+                <span class="truncate"><b>{{ p.nombre }}</b></span>
+                <span class="cifra">{{ p.unidades }} pzs · {{ dinero(p.cent) }}</span>
+              </li>
+            </ol>
+            <h3 class="inicio-subtitulo">Cómo pagaron</h3>
+            <ul class="inicio-metodos">
+              <li v-for="m in tienda.metodos" :key="m.id">
+                <span>{{ m.nombre }}</span><span class="cifra">{{ dinero(m.cent) }} · {{ m.pct }}%</span>
+                <span class="barra-avance" role="progressbar" :aria-valuenow="m.pct" aria-valuemin="0" aria-valuemax="100" :aria-label="m.nombre + ': ' + m.pct + '% de lo vendido'"><span :style="{ width: m.pct + '%' }"></span></span>
+              </li>
+            </ul>
+            <template v-if="tienda.horaPico">
+              <h3 class="inicio-subtitulo">Hora pico: {{ textoHora(tienda.horaPico.hora) }} <small class="faint">({{ tienda.horaPico.tickets }} tickets)</small></h3>
+              <div class="mini-barras" role="img" :aria-label="'Ventas por hora; la hora pico es ' + textoHora(tienda.horaPico.hora)">
+                <span v-for="h in tienda.porHora" :key="h.hora" class="mb" :class="{ pico: h.hora === tienda.horaPico.hora }" :title="textoHora(h.hora) + ': ' + dinero(h.cent) + ' · ' + h.tickets + ' tickets'"><i :style="{ height: (h.cent * 100 / maxHora) + '%' }"></i><small>{{ h.hora }}</small></span>
+              </div>
+            </template>
+          </template>
+        </div>
+        <!-- Ventas de cada día del mes (del resumen mensual) -->
+        <div v-if="esAdmin && tienda && tienda.mesCent" class="card panel">
+          <h2 class="sec">Ventas por día · {{ mesTxt }}</h2>
+          <div class="mini-barras dias" role="img" :aria-label="'Ventas por día de ' + mesTxt + ': ' + dinero(tienda.mesCent) + ' en total'">
+            <span v-for="d in tienda.porDia" :key="d.dia" class="mb" :class="{ pico: d.dia === tienda.porDia.length }" :title="d.dia + ' de ' + mesTxt + ': ' + dinero(d.cent)"><i :style="{ height: (d.cent * 100 / maxDia) + '%' }"></i><small v-if="d.dia === 1 || d.dia % 5 === 0 || d.dia === tienda.porDia.length">{{ d.dia }}</small></span>
+          </div>
+        </div>
+        <!-- Accesos directos (solo lo que el rol puede abrir) -->
+        <div class="card panel">
+          <h2 class="sec">Accesos directos</h2>
+          <div class="inicio-accesos">
+            <a v-for="x in accesos" :key="x.url" :href="x.url" :style="{ '--ac': colorSeccion(x.sec) }"><i class="fa-solid" :class="x.icono" aria-hidden="true"></i><span>{{ x.nombre }}</span></a>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </section>
 </pos-marco>
 </div>
 <script type="module" src="/js/admin/inicio.js"></script>

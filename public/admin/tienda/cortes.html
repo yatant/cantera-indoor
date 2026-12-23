@@ -7,14 +7,15 @@
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#000000">
   <link rel="icon" href="/icons/icono.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="preload" href="/fonts/saira.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/saira-italica.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/fuentes.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
   <link rel="stylesheet" href="/css/cantera.css">
   <link rel="stylesheet" href="/css/admin.css">
+  <link rel="stylesheet" href="/css/admin-pantallas.css">
   <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
-  <script>try { var t = localStorage.getItem('tema'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+  <script src="/js/tema.js"></script>
 </head>
 <body>
 <div id="app" v-cloak>
@@ -25,21 +26,35 @@
     </div>
     <div v-if="totalesCortes.cerrados" class="resumen-cortes">
       <span>Últimos <b>{{ totalesCortes.cerrados }}</b> cortes</span>
-      <span>Faltantes: <b class="estado-corte falta">{{ dinero(-totalesCortes.faltante) }}</b></span>
-      <span>Sobrantes: <b class="estado-corte sobra">{{ dinero(totalesCortes.sobrante) }}</b></span>
+      <span>Faltantes: <b class="estado-corte falta">{{ dinero(totalesCortes.faltanteCent) }}</b></span>
+      <span>Sobrantes: <b class="estado-corte sobra">{{ dinero(totalesCortes.sobranteCent) }}</b></span>
+    </div>
+    <div v-if="porCajero.length > 1 || (porCajero.length && porCajero[0].cortes !== porCajero[0].cuadraron)" class="card tabla-wrap" style="margin-bottom:12px">
+      <h2 class="sec" style="padding:12px 12px 0">Por cajero</h2>
+      <table class="tabla">
+        <thead><tr><th>Cajero</th><th class="r">Cortes</th><th class="r">Cuadraron</th><th class="r">Faltó</th><th class="r">Sobró</th><th class="r">Neto</th></tr></thead>
+        <tbody>
+          <tr v-for="c in porCajero" :key="c.cajeroId || c.nombre">
+            <td><b>{{ c.nombre }}</b></td><td class="r">{{ c.cortes }}</td><td class="r">{{ c.cuadraron }}</td>
+            <td class="r"><span v-if="c.faltanteCent" class="estado-corte falta">{{ dinero(c.faltanteCent) }}</span><template v-else>—</template></td>
+            <td class="r"><span v-if="c.sobranteCent" class="estado-corte sobra">{{ dinero(c.sobranteCent) }}</span><template v-else>—</template></td>
+            <td class="r"><b :class="c.netoCent < 0 ? 'bajo' : ''">{{ dinero(c.netoCent) }}</b></td>
+          </tr>
+        </tbody>
+      </table>
     </div>
     <div class="card tabla-wrap">
-      <div v-if="s.cortes.cargando" class="spinner"></div>
+      <div v-if="s.cortes.cargando" class="esqueleto" role="status" aria-label="Cargando…"></div>
       <div v-else-if="!s.cortes.lista.length" class="empty"><i class="fa-solid fa-calculator"></i><h3>Aún no hay turnos</h3><p>Cada cajero abre su turno en la Caja de la app y al terminar hace el corte.</p></div>
       <table v-else class="tabla">
         <thead><tr><th>Turno</th><th>Cajero</th><th class="r opc">Fondo</th><th class="r opc">Ventas</th><th class="r opc">Salidas</th><th class="r">Debía haber</th><th class="r">Contado</th><th class="r">Resultado</th></tr></thead>
         <tbody>
           <tr v-for="t in s.cortes.lista" :key="t.id">
             <td style="white-space:nowrap">{{ diaDe(t.aperturaLocal) }}<div class="faint" style="font-size:12px">{{ horaDe(t.aperturaLocal) }}<template v-if="t.cierreLocal"> – {{ horaDe(t.cierreLocal) }}</template></div></td>
-            <td>{{ t.cajeroNombre }}<div v-if="t.nota" class="nota-corte">“{{ t.nota }}”</div></td>
+            <td>{{ t.cajeroNombre }}<div v-if="t.puntoNombre" class="faint" style="font-size:12px">{{ t.puntoNombre }}</div><div v-if="t.nota" class="nota-corte">“{{ t.nota }}”</div></td>
             <td class="r opc">{{ dinero(t.fondoCent) }}</td>
             <td class="r opc">
-              <template v-if="t.ventas">{{ dinero(t.ventas.ventasCent) }}<div class="faint" style="font-size:12px">{{ t.ventas.tickets }} tickets · efvo {{ dinero(t.ventas.efectivoCent) }}</div><div v-if="t.ventas.cobros" class="faint" style="font-size:12px">+ cuotas/rentas {{ dinero(t.ventas.cobrosCent) }} (efvo {{ dinero(t.ventas.cobrosEfectivoCent) }})</div></template>
+              <template v-if="t.ventas">{{ dinero(t.ventas.ventasCent) }}<div class="faint" style="font-size:12px">{{ t.ventas.tickets }} tickets · efvo {{ dinero(t.ventas.efectivoCent) }}</div><div v-if="t.ventas.cobros" class="faint" style="font-size:12px">+ cuotas/rentas {{ dinero(t.ventas.cobrosCent) }} (efvo {{ dinero(t.ventas.cobrosEfectivoCent) }})</div><div v-if="t.ventas.cortesias" class="faint" style="font-size:12px">{{ t.ventas.cortesias }} cortesías · {{ t.ventas.cortesiasUnidades }} pzas · costo {{ dinero(t.ventas.cortesiasCostoCent) }}</div></template>
               <span v-else class="faint">—</span>
             </td>
             <td class="r opc">{{ t.ventas?.salidasCent ? dinero(t.ventas.salidasCent) : '—' }}<div v-if="t.ventas?.pagosProveedorCent" class="faint" style="font-size:12px">+ proveedores {{ dinero(t.ventas.pagosProveedorCent) }}</div></td>
