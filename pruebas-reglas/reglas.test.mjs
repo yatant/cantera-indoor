@@ -539,6 +539,27 @@ await caso('el WhatsApp debe ser de 10 dígitos', () => assertFails(setDoc(doc(d
 await caso('el contacto no acepta otros campos', () => assertFails(setDoc(doc(db('ana'), 'publico/contacto'), { ...contacto, extra: 1 })));
 await caso('no hay otros documentos públicos escribibles',() => assertFails(setDoc(doc(db('ana'), 'publico/otro'), { lista: [] })));
 
+console.log('Versión de la app Android (el admin la publica, los usuarios activos la leen)');
+const versionApp = { ultima: 5, minima: 3, nombre: '1.4.0', enlace: 'https://ejemplo.com/app.apk', actualizado: serverTimestamp(), actualizadoPor: 'ana' };
+const guardaVersion = (uid, cambios = {}) => setDoc(doc(db(uid), 'sistema/app'), { ...versionApp, ...cambios });
+await caso('el admin publica la versión', () => assertSucceeds(guardaVersion('ana')));
+await caso('el admin la publica sin enlace y sin obligar', () => assertSucceeds(guardaVersion('ana', { enlace: '', minima: 0 })));
+await caso('el árbitro y el cajero leen la versión', async () => {
+  await assertSucceeds(getDoc(doc(db('rafa'), 'sistema/app')));
+  await assertSucceeds(getDoc(doc(db('caja'), 'sistema/app')));
+});
+await caso('sin sesión no se lee la versión', () => assertFails(getDoc(doc(db(null), 'sistema/app'))));
+await caso('el árbitro y el cajero no publican versión', async () => {
+  await assertFails(guardaVersion('rafa', { actualizadoPor: 'rafa' }));
+  await assertFails(guardaVersion('caja', { actualizadoPor: 'caja' }));
+});
+await caso('la mínima no puede pasar de la última', () => assertFails(guardaVersion('ana', { minima: 6 })));
+await caso('el enlace de la versión debe ser https', () => assertFails(guardaVersion('ana', { enlace: 'http://ejemplo.com' })));
+await caso('la versión no acepta otros campos ni a nombre de otro', async () => {
+  await assertFails(guardaVersion('ana', { extra: 1 }));
+  await assertFails(guardaVersion('ana', { actualizadoPor: 'rafa' }));
+});
+
 console.log('Claves de transmisión (admin las guarda, admin y árbitros las leen)');
 const claves = { lista: [{ id: 'a', descripcion: 'Página de La Cantera', destino: 'Facebook', servidor: '', clave: 'FB-123' }], actualizado: serverTimestamp(), actualizadoPor: 'ana' };
 await caso('el admin guarda las claves de transmisión', () => assertSucceeds(setDoc(doc(db('ana'), 'transmision/claves'), claves)));

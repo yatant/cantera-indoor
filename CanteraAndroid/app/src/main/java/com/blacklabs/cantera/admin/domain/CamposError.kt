@@ -51,6 +51,9 @@ object CamposError {
         Regex("^Pega la dirección del logo") to "imagenUrl",
         Regex("^El enlace debe empezar con https://") to "enlace",
         Regex("^La descripción es muy larga") to "descripcion",
+        // Versión de la app (Cuenta)
+        Regex("^Escribe el número de versión") to "version",
+        Regex("^Escribe la versión como") to "nombre",
         // Rentas y pádel (Cobros)
         Regex("^Escribe a nombre de quién es la renta") to "cliente",
         Regex("^Escribe la hora como") to "inicio",

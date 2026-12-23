@@ -48,6 +48,9 @@ export const REGLAS_CAMPO = [
     [/^Pega la dirección del logo/, 'imagenUrl'],
     [/^El enlace debe empezar con https:\/\//, 'enlace'],
     [/^La descripción es muy larga/, 'descripcion'],
+    // Versión de la app (Cuenta)
+    [/^Escribe el número de versión/, 'version'],
+    [/^Escribe la versión como/, 'nombre'],
     // Rentas y pádel (Cobros)
     [/^Escribe a nombre de quién es la renta/, 'cliente'],
     [/^Escribe la hora como/, 'inicio'],

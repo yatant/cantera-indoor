@@ -69,6 +69,19 @@
       <div v-if="s.contacto.error && !s.contacto.campo" class="error">{{ s.contacto.error }}</div>
       <p class="faint" style="font-size:13px;margin:10px 0 0">{{ s.contacto.whatsapp ? 'Ahora la web muestra ' + telefonoBonito(s.contacto.whatsapp) + '.' : 'Ahora la web no muestra WhatsApp.' }}</p>
     </div>
+    <div v-if="esAdmin" class="card panel" style="margin-top:16px">
+      <h2 class="sec">Versión de la app</h2>
+      <p class="muted" style="margin-top:0">Avisa a todos los teléfonos que hay una versión nueva u oblígalos a actualizar. El número y la versión salen en la app nueva, en Cuenta → Versión de la app.</p>
+      <form style="display:flex;gap:10px;flex-wrap:wrap" @submit.prevent="guardarVersion">
+        <label class="field" style="flex:1 1 140px">Número<input v-model="s.app.version" inputmode="numeric" maxlength="10" placeholder="3" autocomplete="off" :disabled="s.app.cargando" :aria-invalid="s.app.campo === 'version'" aria-describedby="error-version" @input="limpiarCampo(s.app, 'version')"><error-campo :f="s.app" campo="version"></error-campo></label>
+        <label class="field" style="flex:1 1 140px">Versión<input v-model="s.app.nombre" maxlength="20" placeholder="1.2.0" autocomplete="off" :disabled="s.app.cargando" :aria-invalid="s.app.campo === 'nombre'" aria-describedby="error-nombre" @input="limpiarCampo(s.app, 'nombre')"><error-campo :f="s.app" campo="nombre"></error-campo></label>
+        <label class="field" style="flex:1 1 100%">Enlace para descargarla (opcional)<input v-model="s.app.enlace" type="text" inputmode="url" placeholder="https://…" autocomplete="off" :disabled="s.app.cargando" :aria-invalid="s.app.campo === 'enlace'" aria-describedby="error-enlace" @input="limpiarCampo(s.app, 'enlace')"><error-campo :f="s.app" campo="enlace"></error-campo></label>
+        <label class="check" style="flex:1 1 100%"><input type="checkbox" v-model="s.app.obligatoria" :disabled="s.app.cargando"> Obligatoria: sin actualizar no se puede usar la app</label>
+        <button class="btn primary" :disabled="s.app.cargando || s.app.enviando" :aria-busy="s.app.enviando"><i class="fa-solid fa-mobile-screen"></i> {{ s.app.enviando ? 'Guardando…' : 'Publicar versión' }}</button>
+      </form>
+      <div v-if="s.app.error && !s.app.campo" class="error">{{ s.app.error }}</div>
+      <p class="faint" style="font-size:13px;margin:10px 0 0">{{ s.app.publicada.ultima ? `Publicada: ${s.app.publicada.nombre} (número ${s.app.publicada.ultima}), ${esObligatoria(s.app.publicada) ? 'obligatoria' : 'solo aviso'}.` : 'Ahora no hay ninguna versión publicada.' }}</p>
+    </div>
   </section>
   <div v-if="s.nombre" class="modal-bg" @click.self="s.nombre = null">
     <form class="card modal" @submit.prevent="guardarNombre">

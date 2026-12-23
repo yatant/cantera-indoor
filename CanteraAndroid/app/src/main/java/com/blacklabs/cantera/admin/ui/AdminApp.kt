@@ -197,6 +197,8 @@ enum class Seccion(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
+    // Versión publicada por el admin (Cuenta → Versión de la app)
+    val actualizacion = rememberActualizacion()
     val secciones = Seccion.para(usuario.rol)
     var seccionGuardada by rememberSaveable { mutableStateOf(secciones.first()) }
     // Si le cambian el rol con la app abierta, cae en una pestaña que sí puede ver
@@ -273,6 +275,13 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
             com.blacklabs.cantera.admin.ui.transmision.TransmisionScreen(cancha = cancha, partidos = partidos, usuario = usuario, onClose = { transmitiendo = false })
             return@CompositionLocalProvider
         }
+
+        // Va después del marcador y la transmisión: un partido en curso se termina antes de pedir la actualización
+        if (actualizacion.bloquear) {
+            ActualizarScreen(actualizacion.version, onLogout)
+            return@CompositionLocalProvider
+        }
+        if (actualizacion.estado != com.blacklabs.cantera.admin.domain.VersionApp.Estado.AlDia) AvisoActualizacion(actualizacion.version)
 
         val adaptativo = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(currentWindowAdaptiveInfoV2())
         // En tablet el riel se abre y se cierra con su botón; en teléfono la barra de abajo siempre está
