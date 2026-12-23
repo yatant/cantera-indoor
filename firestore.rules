@@ -160,6 +160,24 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Versión de la app Android que publica el admin (Cuenta → Versión de la app): con una menor a `minima` la app
+    // no deja entrar y con una menor a `ultima` avisa. La leen los usuarios activos.
+    match /sistema/app {
+      allow read: if tieneRol(['admin', 'arbitro', 'cajero']);
+      allow create, update: if esAdmin()
+        && request.resource.data.keys().hasAll(['ultima', 'minima', 'nombre', 'enlace', 'actualizado', 'actualizadoPor'])
+        && request.resource.data.keys().hasOnly(['ultima', 'minima', 'nombre', 'enlace', 'actualizado', 'actualizadoPor'])
+        && request.resource.data.ultima is int && request.resource.data.ultima >= 1
+        && request.resource.data.minima is int && request.resource.data.minima >= 0
+        && request.resource.data.minima <= request.resource.data.ultima
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() <= 20
+        && request.resource.data.enlace is string && request.resource.data.enlace.size() <= 500
+        && request.resource.data.enlace.matches('^(https://.+)?$')
+        && request.resource.data.actualizado == request.time
+        && request.resource.data.actualizadoPor == request.auth.uid;
+      allow delete: if false;
+    }
+
     // Patrocinadores que salen en la TV y al pie de la web pública (Cuenta → Patrocinadores).
     // Un solo documento con la lista; lo lee cualquiera y solo el admin lo cambia.
     match /publico/patrocinadores {

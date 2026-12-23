@@ -14,6 +14,7 @@ import { doc, setDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs
 // Lecturas medidas por módulo (?medir → lecturasPanel() en la consola)
 import { onSnapshot } from '../comun/lecturas.js';
 import { RUTA_CONTACTO, contactoDe, errorTelefono, limpiarTelefono, telefonoBonito } from '../../public-index/contacto.js';
+import { RUTA_VERSION_APP, versionDe, esObligatoria, errorVersion, numeroVersion, minimaAlGuardar } from './version-app.js';
 
 /** Campos de cambiar contraseña que llevan su error debajo (comun/campos.js); «password» es la nueva. */
 const CAMPOS_PASSWORD = ['actual', 'password', 'confirmacion'];
@@ -22,7 +23,8 @@ const { reactive, computed } = Vue;
 crearPagina({
     seccion: 'cuenta', sub: 'index',
     setup({ ses, msj, avisar, usuario, alEntrar }) {
-        const s = reactive({ nombre: null, password: null, pines: [], pin: null, contacto: { cargando: true, whatsapp: '', texto: '', error: '', campo: '', enviando: false } });
+        const s = reactive({ nombre: null, password: null, pines: [], pin: null, contacto: { cargando: true, whatsapp: '', texto: '', error: '', campo: '', enviando: false },
+            app: { cargando: true, publicada: versionDe(null), version: '', nombre: '', enlace: '', obligatoria: false, error: '', campo: '', enviando: false } });
         const esAdmin = computed(() => usuario()?.rol === 'admin');
         alEntrar((u) => (u.rol === 'admin' ? escucharPines((l) => (s.pines = l)) : null));
 
@@ -45,6 +47,32 @@ crearPagina({
                 avisar(whatsapp ? 'WhatsApp guardado' : 'Se quitó el WhatsApp de la web');
             } catch (e) { fijarError(c, msj(e), []); }
             c.enviando = false;
+        }
+
+        // ---------- Versión de la app Android (sistema/app, igual que VersionAppSeccion.kt) ----------
+        const refVersion = doc(db, ...RUTA_VERSION_APP);
+        alEntrar((u) => (u.rol === 'admin' ? onSnapshot(refVersion, (snap) => {
+            const a = s.app, primera = a.cargando, v = versionDe(snap.data());
+            a.publicada = v;
+            if (primera && v.ultima) Object.assign(a, { version: String(v.ultima), nombre: v.nombre, enlace: v.enlace, obligatoria: esObligatoria(v) });
+            a.cargando = false;
+        }, (e) => { s.app.cargando = false; avisar(msj(e), true); }) : null));
+        async function guardarVersion() {
+            const a = s.app;
+            fijarError(a, errorVersion(a.version, a.nombre, a.enlace), ['version', 'nombre', 'enlace']);
+            if (a.error || a.enviando) return;
+            const ultima = numeroVersion(a.version), nombre = a.nombre.trim(), obligatoria = a.obligatoria;
+            if (obligatoria && !await confirmar(`Los teléfonos con una versión menor al número ${ultima} no podrán usar la app hasta instalar la ${nombre}. Revisa que ese archivo ya esté listo para descargar.`,
+                { titulo: '¿Obligar a actualizar?', boton: 'Obligar', peligro: true })) return;
+            a.enviando = true;
+            try {
+                await setDoc(refVersion, {
+                    ultima, minima: minimaAlGuardar(a.publicada.minima, ultima, obligatoria), nombre, enlace: a.enlace.trim(),
+                    actualizado: serverTimestamp(), actualizadoPor: usuario().uid,
+                });
+                avisar(obligatoria ? 'Actualización obligatoria publicada' : 'Aviso de versión publicado');
+            } catch (e) { fijarError(a, msj(e), []); }
+            a.enviando = false;
         }
         const miPin = computed(() => s.pines.find(p => p.id === usuario()?.uid) || null);
         const otrosPines = computed(() => s.pines.filter(p => p.id !== usuario()?.uid).sort((a, b) => (a.nombre || '').localeCompare(b.nombre || '', 'es')));
@@ -101,7 +129,7 @@ crearPagina({
         const saludo = saludoDe(new Date().getHours());
         return {
             s, ses, ROLES, editarNombre, guardarNombre, abrirPassword, guardarPassword, restablecerme, salir, saludo,
-            esAdmin, miPin, otrosPines, abrirPin, guardarMiPin, quitar, guardarContacto, telefonoBonito,
+            esAdmin, miPin, otrosPines, abrirPin, guardarMiPin, quitar, guardarContacto, telefonoBonito, guardarVersion, esObligatoria,
         };
     },
 });

@@ -167,6 +167,7 @@ fun CuentaScreen(usuario: Usuario, onLogout: () -> Unit, vm: CuentaViewModel = v
                 if (usuario.esAdmin) {
                     item { PinCortesiaSeccion(usuario, snackbar) }
                     item { ContactoSeccion(usuario, snackbar) }
+                    item { VersionAppSeccion(usuario, snackbar) }
                     item {
                         SectionCard(title = "Bitácora") {
                             Text(
