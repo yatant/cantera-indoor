@@ -697,7 +697,8 @@ test('partido del gacha en nivel 1: la jugada 3 queda bloqueada', () => {
 });
 
 test('worker: sobres en el servidor (gratis 1 al día, diamantes y sync que cuadra)', async () => {
-    const { pedir, reloj } = worker();
+    // Azar fijo sin leyendas: una leyenda regresa el contador a 0 y la prueba fallaba de vez en cuando
+    const { pedir, reloj } = worker({ aleatorio: (n) => n - 1 });
     const c = await pedir('POST', '/cuenta/crear');
     const token = c.datos.token;
     const g = await pedir('POST', '/sobre/abrir', { tipo: 'gratis', diamantes: 0 }, { token });
@@ -720,6 +721,20 @@ test('worker: sobres en el servidor (gratis 1 al día, diamantes y sync que cuad
     assert.match(mal.datos.error, /no cuadran/);
     const bien = await pedir('POST', '/sync', { version: 1, datos: { ...datos, gacha: { ...datos.gacha, gastado: 30, contadorGarantia: 2 } } }, { token });
     assert.equal(bien.status, 200);
+});
+
+test('worker: una leyenda regresa a 0 el contador de garantía', async () => {
+    let leyenda = false;
+    // El sorteo pide números hasta 1e9: 0 es leyenda y el más alto, normal
+    const { pedir } = worker({ aleatorio: (n) => (leyenda && n === 1e9 ? 0 : n - 1) });
+    const { token } = (await pedir('POST', '/cuenta/crear')).datos;
+    const abrir = async () => (await pedir('POST', '/sobre/abrir', { tipo: 'uno', diamantes: 1000 }, { token })).datos;
+    assert.equal((await abrir()).contador, 1);
+    leyenda = true;
+    const r = await abrir();
+    assert.equal(r.cartas[0].rareza, 'leyenda');
+    assert.equal(r.contador, 0);
+    assert.equal((await pedir('GET', '/sobre/estado', null, { token })).datos.contador, 0);
 });
 
 // ---------------- Fase 5: perfiles, resumen, arena, ranking, ayuda, clubes, jefe, guerra, doble y duelo
