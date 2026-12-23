@@ -68,6 +68,26 @@ class AnimacionVideoTest {
     }
 
     @Test
+    fun `la camara en vivo se encoge a la pantallita y crece de vuelta`() {
+        // Entra en 650 ms y sale en 500 ms, sin pasarse de 0 ni de 1
+        assertEquals(0.5f, AnimacionVideo.avanzarRepeticion(0f, entrando = true, ms = 325), 0.001f)
+        assertEquals(1f, AnimacionVideo.avanzarRepeticion(0.9f, entrando = true, ms = 200), 0f)
+        assertEquals(0.5f, AnimacionVideo.avanzarRepeticion(1f, entrando = false, ms = 250), 0.001f)
+        assertEquals(0f, AnimacionVideo.avanzarRepeticion(0.1f, entrando = false, ms = 200), 0f)
+
+        val destino = Caja(0.7f, 0.07f, 0.28f, 0.28f)
+        assertEquals(Caja(0f, 0f, 1f, 1f) to 0f, AnimacionVideo.pantallita(0f, destino, 0.03f))
+        assertEquals(destino to 0.03f, AnimacionVideo.pantallita(1f, destino, 0.03f))
+        // A la mitad va a la mitad del camino (frena igual al llegar que al salir)
+        val (mitad, radio) = AnimacionVideo.pantallita(0.5f, destino, 0.03f)
+        cerca(0.35f, mitad.x)
+        cerca(0.64f, mitad.ancho)
+        cerca(0.015f, radio)
+        // Al principio se mueve poquito: no brinca de golpe
+        assertTrue(AnimacionVideo.pantallita(0.05f, destino, 0.03f).first.x < 0.7f * 0.05f)
+    }
+
+    @Test
     fun `marcador corto y lo que hizo el jugador del partido`() {
         val e = EstadoVivo(
             enCurso = false, partidoKey = null,

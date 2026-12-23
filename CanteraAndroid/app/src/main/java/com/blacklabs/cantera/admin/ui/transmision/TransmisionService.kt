@@ -101,7 +101,7 @@ class TransmisionService : Service(), ConnectChecker {
     /** Lo último que se sabe del partido elegido (en curso o su final): de ahí sale el marcador. */
     private var delPartido: AvisosVideo.EstadoVivo? = null
     private val avisos by lazy { AvisosEnPantalla(this, capas, scope) { cambio -> _info.update(cambio) } }
-    private val repeticion by lazy { RepeticionEnVivo(this, capas) }
+    private val repeticion by lazy { RepeticionEnVivo(capas) }
     private val presentacion by lazy { PresentacionVideo(this, capas, scope) { cambio -> _info.update(cambio) } }
     /** Mensaje libre, narrador y cinta de resultados (la consola les habla directo). */
     internal val tiras by lazy { TirasEnPantalla(this, capas, scope, { torneos }, { _info.value.partido }) { c -> _info.update(c) } }
@@ -189,15 +189,14 @@ class TransmisionService : Service(), ConnectChecker {
         asegurarFiltros()
     }
 
+    /** Al volver la vista (pantalla prendida) las capas pierden dibujos fijos como el logo: se ponen otra vez. */
     fun mostrarVista(vista: SurfaceView) {
-        if (!stream.isOnPreview) stream.startPreview(vista)
+        if (!stream.isOnPreview) { stream.startPreview(vista); capas.quitar() }
         asegurarFiltros()
     }
 
-    /** Sin transmitir, al quitar la vista (pantalla apagada) se suelta el video con sus capas: al volver se ponen otra vez. */
     fun ocultarVista() {
         if (stream.isOnPreview) stream.stopPreview()
-        if (!stream.isStreaming) capas.quitar()
     }
 
     /**

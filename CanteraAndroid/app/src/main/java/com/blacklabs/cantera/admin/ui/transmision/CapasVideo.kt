@@ -212,5 +212,19 @@ internal class CapasVideo(private val context: Context, private val scope: Corou
     fun celebracion(dibujo: Bitmap?) = animar(celebracion, dibujo, Movimiento.Crecer)
     fun portada(dibujo: Bitmap?) = animar(portada, dibujo, Movimiento.Acercar)
     fun espera(dibujo: Bitmap?) = mostrar(espera, dibujo)
-    fun letrero(dibujo: Bitmap?) = mostrar(letrero, dibujo)
+    private var esperaEnVivo: Job? = null
+
+    /**
+     * El letrero de la repetición ([lenta]), o lo quita con null. Primero sale solo el de arriba y la etiqueta
+     * «EN VIVO» hasta que la cámara terminó de encogerse a la pantallita, para que no quede flotando.
+     */
+    fun letreroRepeticion(lenta: Boolean?) {
+        esperaEnVivo?.cancel()
+        if (lenta == null) { mostrar(letrero, null); return }
+        mostrar(letrero, DibujosPantallas.letreroRepeticion(context, lenta, enVivo = false))
+        esperaEnVivo = scope.launch {
+            delay(AnimacionVideo.REPETICION_ENTRA_MS + 250)
+            mostrar(letrero, DibujosPantallas.letreroRepeticion(context, lenta))
+        }
+    }
 }

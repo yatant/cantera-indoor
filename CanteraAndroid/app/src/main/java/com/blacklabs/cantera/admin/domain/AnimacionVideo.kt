@@ -58,6 +58,27 @@ object AnimacionVideo {
         return 1f - r * r * r
     }
 
+    /** Cuánto tarda la cámara en vivo en hacerse pantallita al empezar la repetición, y en crecer de vuelta al acabar. */
+    const val REPETICION_ENTRA_MS = 650L
+    const val REPETICION_SALE_MS = 500L
+
+    /** Avanza [actual] (0 = cámara a pantalla completa, 1 = pantallita) lo que toca en [ms], hacia 1 si [entrando]. */
+    fun avanzarRepeticion(actual: Float, entrando: Boolean, ms: Long): Float =
+        if (entrando) (actual + ms.toFloat() / REPETICION_ENTRA_MS).coerceAtMost(1f)
+        else (actual - ms.toFloat() / REPETICION_SALE_MS).coerceAtLeast(0f)
+
+    /**
+     * Dónde va la cámara en vivo cuando la animación de la repetición va en [t]: de todo el video (0) a [destino] (1),
+     * acelerando y frenando suave. También qué tan redondas sus esquinas: de 0 a [radio].
+     */
+    fun pantallita(t: Float, destino: Caja, radio: Float): Pair<Caja, Float> {
+        val c = t.coerceIn(0f, 1f)
+        if (c == 1f) return destino to radio
+        val e = c * c * (3f - 2f * c)
+        val caja = Caja(destino.x * e, destino.y * e, 1f + (destino.ancho - 1f) * e, 1f + (destino.alto - 1f) * e)
+        return caja to radio * e
+    }
+
     /** Como [suave] pero se pasa un poquito y regresa: se siente que «rebota». */
     fun rebote(t: Float): Float {
         val x = t.coerceIn(0f, 1f) - 1f

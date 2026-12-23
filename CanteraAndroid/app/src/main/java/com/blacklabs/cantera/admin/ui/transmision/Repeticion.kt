@@ -136,7 +136,7 @@ internal class ReproductorRepeticion {
  * segundos a pantalla completa con la cámara en vivo en pequeño y el letrero
  * «REPETICIÓN». Solo hay video guardado mientras se transmite (antes el codificador no trabaja).
  */
-internal class RepeticionEnVivo(private val context: android.content.Context, private val capas: CapasVideo) {
+internal class RepeticionEnVivo(private val capas: CapasVideo) {
     val memoria = MemoriaRepeticion()
     val grabador = GrabadorRepeticion(memoria)
     private val reproductor = ReproductorRepeticion()
@@ -156,7 +156,7 @@ internal class RepeticionEnVivo(private val context: android.content.Context, pr
         val cuadros = memoria.ultimos(segundos)
         cortar()
         capas.repeticion.activo = true
-        capas.letrero(DibujosPantallas.letreroRepeticion(context, lenta))
+        capas.letreroRepeticion(lenta)
         repitiendo = true
         reproductor.reproducir(formato, cuadros, superficie, if (lenta) MemoriaRepeticion.LENTA else 1f, alTerminar)
         return true
@@ -166,7 +166,7 @@ internal class RepeticionEnVivo(private val context: android.content.Context, pr
     fun cortar() {
         reproductor.detener()
         capas.repeticion.activo = false
-        capas.letrero(null)
+        capas.letreroRepeticion(null)
         repitiendo = false
     }
 }

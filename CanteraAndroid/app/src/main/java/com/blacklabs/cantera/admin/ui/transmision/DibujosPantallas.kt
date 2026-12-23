@@ -207,7 +207,8 @@ internal object DibujosPantallas {
      * Letrero de la repetición, del tamaño de todo el video y transparente: «REPETICIÓN» arriba al centro (con
      * «CÁMARA LENTA» si va lenta) y «EN VIVO» encima de la pantallita de la cámara ([FiltroRepeticion]).
      */
-    fun letreroRepeticion(context: Context, lenta: Boolean): Bitmap {
+    /** El letrero de arriba y, con [enVivo], la etiqueta «EN VIVO» sobre la pantallita (ya que llegó a la esquina). */
+    fun letreroRepeticion(context: Context, lenta: Boolean, enVivo: Boolean = true): Bitmap {
         val bmp = Bitmap.createBitmap(ANCHO_ESPERA, ALTO_ESPERA, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -224,6 +225,7 @@ internal object DibujosPantallas {
         c.drawArc(RectF(cx - 13f, 47f, cx + 13f, 73f), 40f, 290f, false, p)
         p.style = Paint.Style.FILL
         c.drawText(texto, W / 2 + 14f, t.base(60f), t)
+        if (!enVivo) return bmp
 
         // «EN VIVO» pegado arriba de la pantallita (sus medidas vienen en fracción con el origen abajo)
         val x = FiltroRepeticion.PANTALLITA_X * W

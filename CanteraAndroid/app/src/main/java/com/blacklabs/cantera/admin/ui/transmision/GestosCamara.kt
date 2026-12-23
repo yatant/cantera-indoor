@@ -102,7 +102,8 @@ internal fun BoxScope.IndicadoresCamara(info: InfoTransmision, toque: Pair<Offse
     }
     if (EquipoTransmision.conZoom(info.zoom, info.zoomMinimo)) {
         Row(
-            Modifier.align(Alignment.BottomEnd).safeDrawingPadding().padding(end = 132.dp, bottom = 12.dp)
+            // Encima de la fila de abajo (partido y botones rápidos, 56 dp) y a la derecha del medidor del micrófono
+            Modifier.align(Alignment.BottomStart).safeDrawingPadding().padding(start = 64.dp, bottom = 80.dp)
                 .height(48.dp).background(velo(), CircleShape).clickable(onClick = onQuitarZoom)
                 .padding(horizontal = 14.dp)
                 .semantics { contentDescription = "Zoom ${EquipoTransmision.textoZoom(info.zoom)}. Quitar zoom" },

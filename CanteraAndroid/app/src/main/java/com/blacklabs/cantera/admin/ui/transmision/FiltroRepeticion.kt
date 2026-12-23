@@ -5,7 +5,9 @@ import android.graphics.SurfaceTexture
 import android.opengl.GLES11Ext
 import android.opengl.GLES20
 import android.opengl.Matrix
+import android.os.SystemClock
 import android.view.Surface
+import com.blacklabs.cantera.admin.domain.AnimacionVideo
 import com.pedro.encoder.input.gl.render.filters.BaseFilterRender
 import com.pedro.encoder.utils.gl.GlUtil
 import java.nio.ByteBuffer
@@ -14,7 +16,8 @@ import java.nio.ByteOrder
 /**
  * Capa de la repetición. Apagada deja pasar la cámara tal cual. Prendida pone a pantalla completa el video que
  * llega a [superficie] (la repetición que decodifica [ReproductorRepeticion]) y la cámara en vivo en una
- * pantallita con orilla blanca abajo a la derecha. Va primero en la cadena de capas, así el marcador, el logo y
+ * pantallita con orilla blanca abajo a la derecha: al empezar la cámara se encoge hasta ahí y al acabar crece de
+ * vuelta ([AnimacionVideo.pantallita]). Va primero en la cadena de capas, así el marcador, el logo y
  * los letreros quedan encima de las dos.
  */
 internal class FiltroRepeticion : BaseFilterRender() {
@@ -24,6 +27,8 @@ internal class FiltroRepeticion : BaseFilterRender() {
         const val PANTALLITA_X = 0.695f
         const val PANTALLITA_Y = 0.07f
         const val PANTALLITA_LADO = 0.28f
+        /** Esquinas redondeadas de la pantallita, en fracción del alto del video. */
+        const val PANTALLITA_RADIO = 0.03f
 
         private const val VERTICE = """
             attribute vec4 aPosition;
@@ -40,14 +45,23 @@ internal class FiltroRepeticion : BaseFilterRender() {
             }
         """
 
+        // La cámara va en un rectángulo de esquinas redondeadas (cuentas en píxeles, con orillas suavizadas) con
+        // orilla blanca y una sombrita sobre la repetición. Con el rectángulo en todo el video se ve la cámara sola.
         private const val FRAGMENTO = """
             #extension GL_OES_EGL_image_external : require
+            #ifdef GL_FRAGMENT_PRECISION_HIGH
+            precision highp float;
+            #else
             precision mediump float;
+            #endif
             uniform sampler2D uSampler;
             uniform samplerExternalOES uVideo;
             uniform float uActivo;
             uniform vec4 uRect;
-            uniform vec2 uBorde;
+            uniform vec2 uTam;
+            uniform float uRadio;
+            uniform float uBorde;
+            uniform float uSombra;
             varying vec2 vTextureCoord;
             varying vec2 vVideoCoord;
             void main() {
@@ -56,18 +70,16 @@ internal class FiltroRepeticion : BaseFilterRender() {
                 gl_FragColor = texture2D(uSampler, p);
                 return;
               }
-              vec2 a = uRect.xy - uBorde;
-              vec2 b = uRect.xy + uRect.zw + uBorde;
-              if (p.x >= a.x && p.y >= a.y && p.x <= b.x && p.y <= b.y) {
-                vec2 q = (p - uRect.xy) / uRect.zw;
-                if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0) {
-                  gl_FragColor = vec4(1.0);
-                } else {
-                  gl_FragColor = texture2D(uSampler, q);
-                }
-              } else {
-                gl_FragColor = texture2D(uVideo, vVideoCoord);
-              }
+              vec2 mitad = uRect.zw * uTam * 0.5;
+              vec2 centro = uRect.xy * uTam + mitad;
+              float r = min(uRadio, min(mitad.x, mitad.y));
+              vec2 dq = abs(p * uTam - centro) - mitad + r;
+              float d = length(max(dq, 0.0)) + min(max(dq.x, dq.y), 0.0) - r;
+              vec4 camara = texture2D(uSampler, clamp((p - uRect.xy) / uRect.zw, 0.0, 1.0));
+              vec4 fondo = texture2D(uVideo, vVideoCoord);
+              fondo.rgb *= 1.0 - uSombra * 0.45 * (1.0 - smoothstep(0.0, uBorde * 6.0, d - uBorde));
+              vec4 orilla = mix(vec4(1.0), fondo, smoothstep(uBorde - 1.0, uBorde + 1.0, d));
+              gl_FragColor = mix(camara, orilla, smoothstep(-1.0, 1.0, d));
             }
         """
     }
@@ -89,6 +101,9 @@ internal class FiltroRepeticion : BaseFilterRender() {
     private var uActivo = -1
     private var uRect = -1
     private var uBorde = -1
+    private var uTam = -1
+    private var uRadio = -1
+    private var uSombra = -1
     private val texturaVideo = IntArray(1)
     private val matrizVideo = FloatArray(16).also { Matrix.setIdentityM(it, 0) }
     private var textura: SurfaceTexture? = null
@@ -111,6 +126,10 @@ internal class FiltroRepeticion : BaseFilterRender() {
     private var hayCuadro = false
     @Volatile
     private var nuevo = false
+
+    /** Cómo va la animación (0 = cámara completa, 1 = pantallita); se mueve en cada cuadro que se dibuja. */
+    private var progreso = 0f
+    private var ultimoCuadro = 0L
 
     init {
         squareVertex = ByteBuffer.allocateDirect(vertices.size * FLOAT_SIZE_BYTES).order(ByteOrder.nativeOrder()).asFloatBuffer()
@@ -138,6 +157,9 @@ internal class FiltroRepeticion : BaseFilterRender() {
         uActivo = GLES20.glGetUniformLocation(programa, "uActivo")
         uRect = GLES20.glGetUniformLocation(programa, "uRect")
         uBorde = GLES20.glGetUniformLocation(programa, "uBorde")
+        uTam = GLES20.glGetUniformLocation(programa, "uTam")
+        uRadio = GLES20.glGetUniformLocation(programa, "uRadio")
+        uSombra = GLES20.glGetUniformLocation(programa, "uSombra")
         GlUtil.createExternalTextures(1, texturaVideo, 0)
         textura = SurfaceTexture(texturaVideo[0]).apply {
             setDefaultBufferSize(width, height)
@@ -171,10 +193,21 @@ internal class FiltroRepeticion : BaseFilterRender() {
         GLES20.glUniformMatrix4fv(uMvp, 1, false, MVPMatrix, 0)
         GLES20.glUniformMatrix4fv(uSt, 1, false, STMatrix, 0)
         GLES20.glUniformMatrix4fv(uMatrizVideo, 1, false, matrizVideo, 0)
-        GLES20.glUniform1f(uActivo, if (activo && hayCuadro) 1f else 0f)
+        // Al empezar la cámara se encoge a la pantallita; al acabar crece de vuelta sobre el último cuadro repetido
+        val ahora = SystemClock.uptimeMillis()
+        val ms = if (ultimoCuadro == 0L) 0L else (ahora - ultimoCuadro).coerceIn(0L, 100L)
+        ultimoCuadro = ahora
+        progreso = AnimacionVideo.avanzarRepeticion(progreso, entrando = activo && hayCuadro, ms = ms)
         // Misma proporción que el video: el mismo lado en fracción de ancho y de alto
-        GLES20.glUniform4f(uRect, PANTALLITA_X, PANTALLITA_Y, PANTALLITA_LADO, PANTALLITA_LADO)
-        GLES20.glUniform2f(uBorde, 4f / width.coerceAtLeast(1), 4f / height.coerceAtLeast(1))
+        val destino = AnimacionVideo.Caja(PANTALLITA_X, PANTALLITA_Y, PANTALLITA_LADO, PANTALLITA_LADO)
+        val (caja, radio) = AnimacionVideo.pantallita(progreso, destino, PANTALLITA_RADIO)
+        val alto = height.coerceAtLeast(1).toFloat()
+        GLES20.glUniform1f(uActivo, if (progreso > 0f) 1f else 0f)
+        GLES20.glUniform4f(uRect, caja.x, caja.y, caja.ancho, caja.alto)
+        GLES20.glUniform2f(uTam, width.coerceAtLeast(1).toFloat(), alto)
+        GLES20.glUniform1f(uRadio, radio * alto)
+        GLES20.glUniform1f(uBorde, (alto / 180f).coerceAtLeast(2f))
+        GLES20.glUniform1f(uSombra, progreso)
         GLES20.glUniform1i(uCamara, 4)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE4)
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, previousTexId)
