@@ -31,6 +31,7 @@ import { terminoBusqueda, listasLideres, jugadorWeb, golesPorPartido, LIMITE_BUS
 import {
     cifrasTorneo, disciplinaTorneo, mvpDelTorneo, previaPartido, figurasSemana, recordContraRivales,
 } from './public-index/cifras-web.js';
+import { conviene3D } from './public-index/visor3d.js';
 import { salonDesdeResumen, historialDesdeResumen, frenteDesdeHistoriales, torneosDelResumen } from './public-index/resumenes-torneo.js';
 import { CLAVE_QUINIELA, SIGNOS, clavePronostico, signoDe, cerrado as quinielaCerrada, calificar, limpiar as limpiarQuiniela, textoQuiniela, CLAVE_FICHAS_QUINIELA, fichaPartido, limpiarFichas, historialQuiniela } from './public-index/quiniela.js';
 import {
@@ -426,7 +427,13 @@ createApp({
             if (i >= 0 && i < DIAS.length) elegirDia(DIAS[i]);
         };
         /** La tira de días deja a la vista el día elegido (en teléfono no caben los seis). */
-        const centrarDia = () => nextTick(() => document.querySelector('.days .day.on')?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: sinMovimiento() ? 'auto' : 'smooth' }));
+        // Mueve solo la tira de días, no la página (scrollIntoView la bajaba si la tira quedaba fuera de la pantalla)
+        const centrarDia = () => nextTick(() => {
+            const dia = document.querySelector('.days .day.on'), tira = dia?.closest('.days');
+            if (!tira) return;
+            const a = dia.getBoundingClientRect(), b = tira.getBoundingClientRect();
+            tira.scrollBy({ left: a.left + a.width / 2 - b.left - b.width / 2, behavior: sinMovimiento() ? 'auto' : 'smooth' });
+        });
         watch(() => state.dia, centrarDia);
         onMounted(() => setTimeout(centrarDia, 400));
 
@@ -507,6 +514,9 @@ createApp({
         const vivoActivo = computed(() => vivoVigente(state.vivos[state.cancha], state.ahora));
         /** { [cancha]: true } de las canchas con partido en vivo (aviso en sus botones). */
         const canchasEnVivo = computed(() => canchasConVivo(state.vivos, state.ahora));
+
+        /** ¿Se muestran la cancha y la copa en 3D? Si algo falla se apaga y quedan los dibujos de siempre. */
+        const hay3D = refVue(conviene3D());
 
         const anuncioVivo = refVue('');
         // «¡GOL!» en el banner cuando sube el marcador del mismo partido
@@ -1462,6 +1472,13 @@ createApp({
         const temporadas = computed(() => temporadasSalon(salonTodas.value?.campeones));
         const salon = computed(() => state.anioSalon == null || !salonTodas.value ? salonTodas.value : salonDeTemporada(state.salonResumen, activos.value, state.anioSalon));
         const campeonesVisibles = computed(() => campeonesDeTemporada(salon.value?.campeones, state.anioSalon));
+        // Copa 3D: el campeón de su placa. Empieza con el más reciente; cambia con las flechas o al tocar un campeón
+        const copaDe = refVue(null);
+        const campeonCopa = computed(() => campeonesVisibles.value.find(c => c.torneoId === copaDe.value) || campeonesVisibles.value[0] || null);
+        const pasarCopa = (d) => {
+            const l = campeonesVisibles.value, i = l.indexOf(campeonCopa.value);
+            copaDe.value = l[(i + d + l.length) % l.length]?.torneoId ?? null;
+        };
         // Récords de jugadores de todos los tiempos (resumen/lideres, que el Salón ya pide) y de equipos
         const recordsJugadores = computed(() => recordsDeJugadores(listasLideres(state.lideres)));
         const recordFinales = computed(() => masFinales(salon.value?.equipos));
@@ -1753,6 +1770,7 @@ createApp({
             SIGNOS, partidosQuiniela, quiniela, pendientesQuiniela, pronosticar, abrirQuiniela, compartirQuiniela, historialQ,
             votacion, votarMvp, votacionesPendientes, minutosVoto, VOTO_HORAS,
             caraACara, zonaEquipo, resumenSemana, serieJugador, puntajeQ, avisoEquipo, cerrarAvisoEquipo, calendarioDePartido,
+            hay3D, copaDe, campeonCopa, pasarCopa,
             salon, temporadas, campeonesVisibles, fasesActual, abrirResultadoDe: (r) => abrirResultado({ timestamp: r.timestamp }, r.torneoId),
             recordsJugadores, recordFinales, recordRacha, actividad,
             torneoAbierto, abrirTorneoPagina, canchaDeTorneoAbierto, compartirTorneoPagina,
@@ -1780,6 +1798,21 @@ createApp({
             <div v-if="!p.dias"><b>{{ dos(p.seg) }}</b><span>seg</span></div>
         </div>`,
     })
+    .component('cancha-3d', {
+        props: { cancha: { type: Object, required: true }, vivo: { type: Object, default: null } },
+        emits: ['fallo'],
+        setup: (props, { emit }) => usar3D(emit, () => import('./public-index/cancha3d.js').then(m => m.montarCancha),
+            (escena) => escena.mostrar(props.cancha, props.vivo),
+            () => [props.cancha.id, props.vivo?.local?.nombre, props.vivo?.local?.goles, props.vivo?.visitor?.nombre, props.vivo?.visitor?.goles]),
+        template: `<div ref="caja" class="cancha-3d" :class="{ listo }" role="img" :aria-label="'Maqueta 3D de la cancha de ' + cancha.nombre"></div>`,
+    })
+    .component('copa-3d', {
+        props: { campeon: { type: Object, default: null } },
+        emits: ['fallo'],
+        setup: (props, { emit }) => usar3D(emit, () => import('./public-index/copa3d.js').then(m => m.montarCopa),
+            (escena) => escena.mostrar(props.campeon), () => props.campeon),
+        template: `<div ref="caja" class="copa-3d" :class="{ listo }" role="img" :aria-label="campeon ? 'Copa de ' + campeon.campeon + ', campeón de ' + campeon.torneo : 'Copa de La Cantera Indoor'"></div>`,
+    })
     // v-contar: el número sube desde 0 (o desde el valor anterior) al aparecer o cambiar
     .directive('contar', {
         mounted(el, { value }) { contar(el, 0, value); },
@@ -1793,6 +1826,31 @@ createApp({
         },
     })
     .mount('#app');
+
+/**
+ * Lo común de las escenas 3D: espera a que la página esté desocupada, monta la escena en `caja`, la actualiza
+ * cuando cambia lo que muestra y la libera al salir. Si algo falla avisa con `fallo` y queda el dibujo de siempre.
+ */
+function usar3D(emit, pedirMontar, mostrar, fuentes) {
+    const caja = refVue(null), listo = refVue(false);
+    let escena = null, fuera = false;
+    const fallo = (e) => { if (fuera) return; if (e) console.warn('3D:', e); emit('fallo'); };
+    const actualizar = async () => { try { const lista = await mostrar(escena); if (!fuera && lista !== false) listo.value = true; } catch (e) { fallo(e); } };
+    onMounted(async () => {
+        await new Promise(ok => window.requestIdleCallback ? requestIdleCallback(ok, { timeout: 2500 }) : setTimeout(ok, 600));
+        try {
+            const montar = await pedirMontar();
+            if (fuera) return;
+            escena = await montar(caja.value, { alPerder: () => fallo() });
+            if (fuera) { escena?.destruir(); return; }
+            if (!escena) { fallo(); return; }
+        } catch (e) { fallo(e); return; }
+        await actualizar();
+    });
+    watch(fuentes, () => { if (escena) actualizar(); });
+    onUnmounted(() => { fuera = true; escena?.destruir(); });
+    return { caja, listo };
+}
 
 // Onda al tocar: un círculo que crece desde el dedo en botones, pestañas y tarjetas
 const SELECTOR_ONDA = '.btn-hero, .share-btn, .tabs button, .bottom-nav button, .canchas button, .day, .t-chip, .me-cta, .match, .player, .subnav button, .sheet-tabs button, .week-nav button, .promo-juego';

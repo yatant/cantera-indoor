@@ -264,7 +264,9 @@
             <!-- Renta oculta por ahora: <button class="btn-hero sec" @click="irA('renta')"><i class="fa-solid fa-key"></i> Renta tu cancha</button> -->
           </div>
         </div>
-        <div v-if="vivoActivo || proximo" class="hero-panel">
+        <div v-if="vivoActivo || proximo || hay3D" class="hero-panel">
+          <!-- Maqueta 3D de la cancha elegida: se enciende con el partido en vivo (public-index/cancha3d.js) -->
+          <cancha-3d v-if="hay3D" :cancha="canchaActual" :vivo="vivoActivo" @fallo="hay3D = false"></cancha-3d>
           <!-- En vivo: el marcador es lo primero que se ve -->
           <button v-if="vivoActivo" class="hero-vivo" :class="{ gol: golFlash }" @click="abrirVivo" :aria-label="'En vivo: ' + vivoActivo.local?.nombre + ' ' + (vivoActivo.local?.goles || 0) + ' a ' + (vivoActivo.visitor?.goles || 0) + ' ' + vivoActivo.visitor?.nombre + '. Ver jugadas'">
             <span class="hv-top"><span class="badge-live"><span class="live-dot"></span> En vivo</span><span class="truncate">{{ vivoActivo.torneo }}</span></span>
@@ -907,7 +909,16 @@
             <div><b>{{ salon.records.hatTricks.reduce((n, h) => n + h.veces, 0) }}</b><small>Hat-tricks</small></div>
           </div>
         </div>
-        <div class="salon-copa" aria-hidden="true"><svg class="ilu"><use href="#ilu-trofeo"/></svg><span class="salon-pedestal"></span></div>
+        <div class="salon-copa" :class="{ 'con-3d': hay3D }">
+          <!-- Copa 3D con el campeón en la placa (public-index/copa3d.js); sin 3D queda el trofeo dibujado -->
+          <copa-3d v-if="hay3D" :campeon="campeonCopa" @fallo="hay3D = false"></copa-3d>
+          <template v-else><svg class="ilu" aria-hidden="true"><use href="#ilu-trofeo"/></svg><span class="salon-pedestal" aria-hidden="true"></span></template>
+          <div v-if="hay3D && campeonesVisibles.length > 1" class="copa-pasar">
+            <button @click="pasarCopa(-1)" aria-label="Campeón anterior"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
+            <span aria-live="polite">{{ campeonCopa?.campeon }}</span>
+            <button @click="pasarCopa(1)" aria-label="Campeón siguiente"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
+          </div>
+        </div>
       </div>
 
       <div v-if="cargandoTorneos || !salonResumen" class="leaders" role="status" aria-label="Cargando campeones…">
@@ -927,7 +938,7 @@
             <button v-for="a in temporadas" :key="a" class="t-chip" :class="{ on: anioSalon === a }" :aria-pressed="anioSalon === a" @click="anioSalon = a">Temporada {{ a }}</button>
           </div>
           <div class="salon-campeones entrada">
-            <button v-for="(c, n) in campeonesVisibles" :key="c.torneoId" class="card salon-campeon" :style="{ '--eq': colorEquipo(c.campeon), '--n': n }" :title="'Ver la tabla final de ' + c.torneo" @click="abrirTorneoPagina(c.torneoId)">
+            <button v-for="(c, n) in campeonesVisibles" :key="c.torneoId" class="card salon-campeon" :style="{ '--eq': colorEquipo(c.campeon), '--n': n }" :title="'Ver la tabla final de ' + c.torneo" @click="copaDe = c.torneoId; abrirTorneoPagina(c.torneoId)">
               <span class="salon-trofeo"><svg class="ilu" aria-hidden="true"><use href="#ilu-trofeo"/></svg></span>
               <span class="grow">
                 <span class="salon-torneo truncate">{{ c.torneo }}<template v-if="c.fecha"> · {{ new Date(c.fecha).getFullYear() }}</template></span>

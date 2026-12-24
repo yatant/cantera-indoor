@@ -732,3 +732,22 @@ button.st-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg)
 
 /* Nombre del torneo en la tarjeta de partido: corto para que quepa la hora o el estado */
 .chip-texto { max-width: 150px; }
+
+/* ---------- 3D en la web pública: cancha de la portada y copa del Salón (public-index/visor3d.js) ---------- */
+.cancha-3d, .copa-3d { position: relative; width: 100%; opacity: 0; transition: opacity .6s; }
+.cancha-3d.listo, .copa-3d.listo { opacity: 1; }
+/* El dedo gira el modelo de lado; hacia arriba y abajo sigue desplazando la página */
+.visor3d { display: block; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; }
+.visor3d:active { cursor: grabbing; }
+.cancha-3d { height: 280px; }
+.copa-3d { width: 230px; height: 290px; }
+.copa-pasar { display: flex; align-items: center; gap: 6px; width: 230px; color: #ffd76a; font-weight: 800; font-size: 13px; }
+.copa-pasar span { flex: 1; min-width: 0; text-align: center; line-height: 1.2; overflow-wrap: anywhere; }
+.copa-pasar button { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: var(--pill); color: inherit; cursor: pointer; }
+.copa-pasar button:hover { background: rgba(255, 255, 255, .1); }
+@media (max-width: 860px) { .cancha-3d { height: 200px; } }
+@media (max-width: 640px) {
+  .salon-copa.con-3d { position: relative; right: auto; top: auto; opacity: 1; z-index: auto; order: -1; padding: 0; }
+  .copa-3d { height: 220px; }
+}
+@media (prefers-reduced-motion: reduce) { .cancha-3d, .copa-3d { transition: none; } }
