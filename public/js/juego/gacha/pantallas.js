@@ -25,7 +25,7 @@ import { crearCompetencias } from './competenciasPantallas.js';
 import { ICONOS, contar, lluvia, particulasHtml, estallido, introVs, estrellasCaen, confeti, pantallaCarga, activarMovimiento, activarToques } from './visual.js';
 import { mejorPorPoder, coloresConfeti, tieneHolo } from './efectos.js';
 import { figuraJugador, bustoPorDefecto, figuraCuenta } from './avatar.js';
-import { OPCIONES_APARIENCIA, NOMBRES_APARIENCIA, ETIQUETAS_APARIENCIA, limpiarApariencia, aparienciaAlAzar } from './apariencia.js';
+import { OPCIONES_APARIENCIA, NOMBRES_APARIENCIA, ETIQUETAS_APARIENCIA, limpiarApariencia, aparienciaAlAzar, alternarAccesorio } from './apariencia.js';
 import { pintarEnergiaEn, verDiamantes } from './barra.js';
 import { historiaGanada, HISTORIA, estrellasDe } from './historia.js';
 import { ayudaPendiente, usarAyuda, arenaDe } from './social.js';
@@ -82,7 +82,7 @@ export function crearGacha(ctx) {
         } finally { carga.cerrar(); }
         if (!u.jugadoresIniciales?.length) return ir('gacha-elegir');
         // Avatares con el modelo 3D del partido: primero los titulares, luego el resto de tus jugadores
-        precargarAvatares3d([...u.alineacion.map((id, i) => ({ id, portero: i === 0, dorsal: i === 0 ? 1 : i + 1 })), ...Object.keys(u.jugadores).map(id => ({ id }))]);
+        precargarAvatares3d([...u.alineacion.map((id, i) => ({ id, portero: i === 0, dorsal: i === 0 ? 1 : i + 1, categoria: u.jugadores[id]?.categoria })), ...Object.entries(u.jugadores).map(([id, j]) => ({ id, categoria: j.categoria }))]);
         ir('gacha-menu');
         if (destino?.p === 'gacha-perfil') ir('gacha-perfil');
         if (destino?.p === 'gacha-seccion' && destino.s) secciones.abrir(destino.s.tipo, destino.s.arg);
@@ -352,7 +352,7 @@ export function crearGacha(ctx) {
             return `<button class="gh-ficha cat-${esc(j.categoria)} ${herido ? 'lesionado' : ''} ${esEstrella ? 'gh-estrella' : ''} ${tieneHolo(j.categoria) ? 'alta' : ''}" data-gacha-ver="${esc(id)}" style="--i:${i}" aria-label="Ver a ${esc(b.nombre)}${esEstrella ? ' (tu jugador más poderoso)' : ''}">
               <span class="gh-nombre">${esc(b.nombre.split(' ')[0])}</span>
               ${esEstrella ? '<i class="fa-solid fa-crown gh-corona" aria-hidden="true"></i><i class="gh-aura" aria-hidden="true"></i>' : ''}
-              <span class="gh-figura">${figuraJugador(b, { portero: i === 0, dorsal: i === 0 ? 1 : i + 1 })}${particulasHtml(j.categoria)}${herido ? '<i class="fa-solid fa-kit-medical gh-herido"></i>' : ''}</span>
+              <span class="gh-figura">${figuraJugador(b, { portero: i === 0, dorsal: i === 0 ? 1 : i + 1, categoria: j.categoria })}${particulasHtml(j.categoria)}${herido ? '<i class="fa-solid fa-kit-medical gh-herido"></i>' : ''}</span>
               <span class="gh-plataforma"></span>
               <span class="gh-placa"><span class="gacha-cat cat-${esc(j.categoria)}">${esc(j.categoria)}</span><b>Nv.${j.nivel}</b><span class="gh-estrellas">${estrellasHtml(j.estrellas)}</span></span>
             </button>`;
@@ -760,7 +760,7 @@ export function crearGacha(ctx) {
     let configDesdeId = null;
     import('../personaje3d.js').then(m => { configDesdeId = m.configDesdeId; if ($('p-gacha-perfil')?.classList.contains('activa')) pintarAvatarPerfil(); }).catch(() => {});
     const GRUPOS_AVATAR = [
-        { id: 'cara', texto: 'Cara', icono: 'fa-face-smile', campos: ['piel', 'ojos', 'iris', 'ceja', 'nariz'] },
+        { id: 'cara', texto: 'Cara', icono: 'fa-face-smile', campos: ['piel', 'expresion', 'ojos', 'iris', 'ceja', 'nariz'] },
         { id: 'pelo', texto: 'Pelo', icono: 'fa-scissors', campos: ['peinado', 'pelo'] },
         { id: 'cuerpo', texto: 'Cuerpo', icono: 'fa-person', campos: ['cuerpo', 'estatura', 'botas', 'accesorios'] },
     ];
@@ -818,7 +818,7 @@ export function crearGacha(ctx) {
         const actual = { ...(u.apariencia || {}) };
         if (k === 'accesorios') {
             const lista = aparienciaVigente(u).accesorios || [];
-            actual.accesorios = lista.includes(v) ? lista.filter(x => x !== v) : [...lista, v];
+            actual.accesorios = alternarAccesorio(lista, v);
         } else actual[k] = v;
         guardarApariencia(actual);
     }

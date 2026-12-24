@@ -159,7 +159,7 @@ function pierna(cx, lado, r, u) {
  * no está lista o sin WebGL, el dibujo SVG.
  */
 export function figuraPorDefecto(id, opciones = {}) {
-    const img = imagenAvatar3d(id, 'figura', !!opciones.portero, opciones.dorsal || '', opciones.apariencia || null);
+    const img = imagenAvatar3d(id, 'figura', !!opciones.portero, opciones.dorsal || '', opciones.apariencia || null, opciones.categoria || '');
     return img ? `<img class="gh-figura-img gh-3d" src="${img}" alt="" decoding="async">` : figuraSvg(id, opciones);
 }
 
@@ -194,7 +194,7 @@ export function figuraSvg(id, { portero = false, dorsal = '', apariencia = null 
  * `opciones.apariencia` = lo que la cuenta eligió para su avatar (Perfil → Avatar).
  */
 export function bustoPorDefecto(id, opciones = {}) {
-    const img = imagenAvatar3d(id, 'busto', !!opciones.portero, '', opciones.apariencia || null);
+    const img = imagenAvatar3d(id, 'busto', !!opciones.portero, '', opciones.apariencia || null, opciones.categoria || '');
     return img ? `<img class="gh-busto-img gh-3d" src="${img}" alt="" decoding="async">` : bustoSvg(id, opciones);
 }
 
@@ -208,18 +208,21 @@ export function bustoSvg(id, { portero = false, apariencia = null } = {}) {
     </svg>`;
 }
 
+/** Un MVP de evento siempre se ve con el uniforme de su categoría, aunque no se pase en las opciones. */
+const conCategoria = (base, o) => (o.categoria || !base?.mvp ? o : { ...o, categoria: base.mvp.categoria });
+
 /** Figura de cuerpo completo: su arte si lo tiene, si no el muñequito. */
 export function figuraJugador(base, opciones = {}) {
     const url = AVATARES[base?.id] || base?.avatar;
     if (url) return `<img class="gh-figura-img" src="${encodeURI(url)}" alt="" loading="lazy" decoding="async">`;
-    return figuraPorDefecto(base?.id || 'x', opciones);
+    return figuraPorDefecto(base?.id || 'x', conCategoria(base, opciones));
 }
 
 /** Avatar redondo (busto): su arte si lo tiene, si no el busto por defecto. */
 export function bustoJugador(base, opciones = {}) {
     const url = AVATARES[base?.id] || base?.avatar;
     if (url) return `<img class="gh-busto-img" src="${encodeURI(url)}" alt="" loading="lazy" decoding="async">`;
-    return bustoPorDefecto(base?.id || 'x', opciones);
+    return bustoPorDefecto(base?.id || 'x', conCategoria(base, opciones));
 }
 
 /** Busto de una cuenta (la tuya o la de otro en rankings, arena y club) con la apariencia que eligió. */

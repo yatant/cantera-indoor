@@ -788,6 +788,7 @@ function jugarPartido() {
     estado.partida = iniciarPartida({
         controles, miEquipo: k.mios, rival: k.rivalConJugadores, nivel: t.nivel, semilla: semillaPartido(t), duracion: DURACION_PRUEBA,
         clima: climaDe(semillaPartido(t)), gacha: null, cancha: k.cancha?.medidas || null, pasto: k.cancha?.pasto || null,
+        futbolistas: !!t.gacha,   // Copa y duelo del gacha: se dibujan los futbolistas de los avatares
         nombreRival: rival.nombre, uniformes: uniformesContra(t.nivel), estiloBalon: balonMio(),
         formaciones: k.formaciones.filter(Boolean),
         alEvento: (e, partido) => registrarEvento(estado.resumenPartido, e, partido),

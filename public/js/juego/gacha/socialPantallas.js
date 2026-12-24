@@ -195,7 +195,7 @@ export function crearSocial(c) {
                 alineacionB: (usr.alineacionB || []).map(id => ({ id, ...usr.jugadores[id] })) };
             const r = rankingJugadores(sesion.perfiles, yo, poderDe);
             const vista = (x) => x && ({ ...x, nombre: base(x.id).nombre, detalle: `de ${x.uid === usr.uid ? 'ti' : x.dueno} · ${x.categoria || 'C'} Nv. ${x.nivel}`,
-                avatar: `<span class="cc-rank-avatar cat-${esc(x.categoria || 'C')}">${bustoJugador(base(x.id))}</span>` });
+                avatar: `<span class="cc-rank-avatar cat-${esc(x.categoria || 'C')}">${bustoJugador(base(x.id), { categoria: x.categoria })}</span>` });
             return { lista: r.lista.map(vista), mio: vista(r.mio), total: r.total };
         }
         const r = ranking(sesion.perfiles, miPerfil(), campo, 50, arenaDe(usr, hoy(), sesion.perfiles).semana);

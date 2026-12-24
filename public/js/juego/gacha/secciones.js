@@ -103,7 +103,7 @@ export function crearSecciones(c) {
         ${dato !== '' ? `<span class="cc-hero-dato"><b>${dato}</b>${datoSub ? `<small>${datoSub}</small>` : ''}</span>` : ''}</div>`;
     /** Fila de jugador con busto, categoría, nivel y estrellas (listas de duelo, partido doble, amigos…). */
     const filaJugador = (id, j, derecha = '', clase = '') => `<li class="cc-fila cc-fila-jugador ${clase}">
-        <span class="cc-fila-busto cat-${esc(j?.categoria || 'C')} marco-${marcoDe(j?.categoria)} pos-${posicionDe(base(id).estilo)}">${bustoJugador(base(id))}<span class="gacha-cat cat-${esc(j?.categoria || 'C')}">${esc(j?.categoria || 'C')}</span></span>
+        <span class="cc-fila-busto cat-${esc(j?.categoria || 'C')} marco-${marcoDe(j?.categoria)} pos-${posicionDe(base(id).estilo)}">${bustoJugador(base(id), { categoria: j?.categoria })}<span class="gacha-cat cat-${esc(j?.categoria || 'C')}">${esc(j?.categoria || 'C')}</span></span>
         <span class="cc-fila-texto"><b>${esc(base(id).nombre)}</b><small>Nv. ${j?.nivel || 1} · ${estrellasHtml(j?.estrellas || 1)}</small></span>${derecha}</li>`;
     /** Tiempo hasta la medianoche (los retos y límites del día se reinician con diaDe, en hora local). */
     const hastaManana = () => { const a = new Date(), m = new Date(a); m.setHours(24, 0, 0, 0); const f = m - a; return `${Math.floor(f / 3600000)} h ${Math.floor((f % 3600000) / 60000)} min`; };
@@ -212,7 +212,7 @@ export function crearSecciones(c) {
             const j = usr.jugadores[id], b = base(id), herido = lesionActiva(j, Date.now());
             const lugar = usr.alineacion.indexOf(id), cat = esc(j.categoria);
             return `<li><button class="cc-eq-jugador cat-${cat} borde-${marcoDe(j.categoria)} ${sel === id ? 'on' : ''} ${herido ? 'lesionado' : ''}" data-accion="ver" data-id="${esc(id)}" aria-pressed="${sel === id}">
-              <span class="cc-fila-busto cat-${cat} marco-${marcoDe(j.categoria)} pos-${posicionDe(b.estilo, lugar === 0)}">${bustoJugador(b, { portero: lugar === 0 })}<span class="gacha-cat cat-${cat}">${cat}</span></span>
+              <span class="cc-fila-busto cat-${cat} marco-${marcoDe(j.categoria)} pos-${posicionDe(b.estilo, lugar === 0)}">${bustoJugador(b, { portero: lugar === 0, categoria: j.categoria })}<span class="gacha-cat cat-${cat}">${cat}</span></span>
               <span class="cc-eq-texto"><b>${esc(b.nombre)}</b><small>Nv ${j.nivel} · <i class="fa-solid fa-bolt"></i> ${fmt(poderDe(id))}</small></span>
               ${lugar >= 0 ? `<i class="fa-solid ${lugar === 0 ? 'fa-hand' : 'fa-shirt'} cc-eq-titular" title="${lugar === 0 ? 'Portero titular' : 'Titular'}"></i>` : ''}${herido ? `<i class="fa-solid fa-kit-medical gacha-icono-lesion" title="Lesionado: ${minutosLesion(j, Date.now())} min"></i>` : ''}
               ${favs.includes(id) ? '<i class="fa-solid fa-star cc-eq-favorito" title="Favorito"></i>' : ''}${puedeMejorar(usr, id) ? '<i class="gh-punto" title="Puedes mejorarlo" aria-label="Puedes mejorarlo"></i>' : ''}
@@ -234,7 +234,7 @@ export function crearSecciones(c) {
         // Al frente el busto (marco por categoría, fondo por posición, partículas y holográfico en las altas)
         // y atrás el poder y sus estadísticas
         const cat = esc(j.categoria), portero = usr.alineacion[0] === id, pos = posicionDe(b.estilo, portero);
-        const frente = `<span class="gacha-ficha-avatar cat-${cat} marco-${marcoDe(j.categoria)} pos-${pos} ${tieneHolo(j.categoria) ? 'ccg-holo' : ''}">${bustoJugador(b, { portero })}${particulasHtml(j.categoria)}<span class="gacha-cat cat-${cat}">${cat}</span></span>`;
+        const frente = `<span class="gacha-ficha-avatar cat-${cat} marco-${marcoDe(j.categoria)} pos-${pos} ${tieneHolo(j.categoria) ? 'ccg-holo' : ''}">${bustoJugador(b, { portero, categoria: j.categoria })}${particulasHtml(j.categoria)}<span class="gacha-cat cat-${cat}">${cat}</span></span>`;
         const reverso = `<span class="ccg-reverso cat-${cat} marco-${marcoDe(j.categoria)}"><b>${fmt(poderJugador(b.media, j))}</b><small>Poder</small>
             <span class="ccg-reverso-stats">${stats.map(s => `<span><small>${s.slice(0, 3).toUpperCase()}</small><b>${Math.round(enPartido[s])}</b></span>`).join('')}</span></span>`;
         return `<div class="gacha-ficha cat-${cat}">
@@ -442,7 +442,7 @@ export function crearSecciones(c) {
         const lugar = (id, i) => {
             const j = usr.jugadores[id], b = base(id), cat = esc(j.categoria), herido = lesionActiva(j, ahora);
             return `<button class="cc-form-lugar cat-${cat} ${tocado === id ? 'on' : ''} ${herido ? 'lesionado' : ''}" data-accion="formacion-tocar" data-id="${esc(id)}" data-arrastre style="left:${lugares[i].left}%;top:${lugares[i].top}%" aria-label="${esc(b.nombre)}, ${NOMBRE_POSICION[papeles[i]]}">
-              <span class="cc-fila-busto cat-${cat} marco-${marcoDe(j.categoria)} pos-${papeles[i]}">${bustoJugador(b, { portero: i === 0 })}<span class="gacha-cat cat-${cat}">${cat}</span></span>
+              <span class="cc-fila-busto cat-${cat} marco-${marcoDe(j.categoria)} pos-${papeles[i]}">${bustoJugador(b, { portero: i === 0, categoria: j.categoria })}<span class="gacha-cat cat-${cat}">${cat}</span></span>
               <span class="cc-form-papel">${CORTO_PAPEL[papeles[i]]}</span>
               <span class="cc-form-placa">${esc(b.nombre.split(' ')[0])}${herido ? ' <i class="fa-solid fa-kit-medical gacha-icono-lesion"></i>' : ''}</span></button>`;
         };
@@ -450,7 +450,7 @@ export function crearSecciones(c) {
         const carta = (id) => {
             const j = usr.jugadores[id], b = base(id), cat = esc(j.categoria), pos = posicionDe(b.estilo), herido = lesionActiva(j, ahora);
             return `<li><button class="cc-banca-carta cat-${cat} ${tocado === id ? 'on' : ''} ${herido ? 'lesionado' : ''}" data-accion="formacion-tocar" data-id="${esc(id)}" data-arrastre>
-              <span class="cc-fila-busto cat-${cat} marco-${marcoDe(j.categoria)} pos-${pos}">${bustoJugador(b)}<span class="gacha-cat cat-${cat}">${cat}</span></span>
+              <span class="cc-fila-busto cat-${cat} marco-${marcoDe(j.categoria)} pos-${pos}">${bustoJugador(b, { categoria: j.categoria })}<span class="gacha-cat cat-${cat}">${cat}</span></span>
               <span class="cc-eq-texto"><b>${esc(b.nombre)}</b><small>${CORTO_PAPEL[pos]} · Nv ${j.nivel} · <i class="fa-solid fa-bolt"></i> ${fmt(poderDe(id))}</small></span>${herido ? '<i class="fa-solid fa-kit-medical gacha-icono-lesion"></i>' : ''}</button></li>`;
         };
         const q = quimica(usr.alineacion.map(base), usr.formacion, usr.nivelCuenta);
