@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Convierte los modelos 3D de la web pública (cancha, copa y escudo) de STL a GLB ligero.
+ * Convierte los modelos 3D de la web pública (canchas y copa) de STL a GLB ligero.
  *
  * Los modelos se diseñan en 3D Builds, que exporta STL: un archivo por color. Aquí se juntan en un solo
  * GLB por modelo, con Y hacia arriba y centrado, vértices compartidos y medidas compactas (posiciones de

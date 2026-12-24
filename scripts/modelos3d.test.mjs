@@ -8,7 +8,6 @@ import { leerGlb } from '../public/js/public-index/modelo3d.js';
 import { conviene3D, encuadre, giroPorArrastre, textoAjustado } from '../public/js/public-index/visor3d.js';
 import { tableroDe, huboGol } from '../public/js/public-index/cancha3d.js';
 import { placaDe } from '../public/js/public-index/copa3d.js';
-import { giroEscudo } from '../public/js/public-index/escudo3d.js';
 import { CANCHAS } from '../public/js/public-index/canchas.js';
 
 /** Cubo de lado 10 con sus caras hacia afuera: 12 triángulos. */
@@ -117,19 +116,14 @@ test('los nombres largos se encogen y, si no caben, se cortan', () => {
     assert.ok(c.measureText(largo).width <= 100);
 });
 
-test('el escudo del splash da una vuelta y termina de frente', () => {
-    assert.equal(giroEscudo(0), -2 * Math.PI);
-    assert.equal(giroEscudo(5) + 0, 0);
-});
-
-test('hay una maqueta por cancha, la copa y el escudo, y son ligeros', () => {
-    for (const nombre of [...CANCHAS.map(c => `cancha-${c.id}`), 'copa', 'escudo']) {
+test('hay una maqueta por cancha y la copa, y son ligeras', () => {
+    for (const nombre of [...CANCHAS.map(c => `cancha-${c.id}`), 'copa']) {
         const f = new URL(`../public/modelos/${nombre}.glb`, import.meta.url);
         assert.ok(existsSync(f), nombre);
         assert.ok(statSync(f).size < 600 * 1024, `${nombre} pesa ${statSync(f).size}`);
         const { partes, pantalla } = leerGlb(aBuffer(readFileSync(f)));
         assert.ok(partes.length, nombre);
-        assert.equal(!!pantalla, nombre !== 'escudo', `${nombre}: pantalla o placa`);
+        assert.ok(pantalla, `${nombre}: pantalla o placa`);
         if (nombre.startsWith('cancha-')) assert.ok(partes.some(p => p.rol === 'lamp'), `${nombre}: lámparas`);
     }
 });

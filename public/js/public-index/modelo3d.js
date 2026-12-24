@@ -33,7 +33,7 @@ export function leerGlb(buffer) {
 }
 
 const pedidos = new Map();
-/** Descarga (una sola vez) los bytes de un modelo; sirve también para pedirlo por adelantado. */
+/** Descarga los bytes de un modelo una sola vez: volver a una cancha ya vista no la pide de nuevo. */
 export function bajarModelo(nombre) {
     if (!pedidos.has(nombre)) {
         const p = fetch(urlModelo(nombre)).then(r => { if (!r.ok) throw new Error(`Modelo ${nombre}: ${r.status}`); return r.arrayBuffer(); });

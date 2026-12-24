@@ -1,6 +1,5 @@
 /**
- * Visor 3D de la web pública: lo que comparten la cancha de la portada, la copa del Salón y el escudo del
- * splash. Three.js se carga aparte y solo cuando hace falta (js/juego/tres.js, la misma copia del juego).
+ * Visor 3D de la web pública: lo que comparten la cancha de la portada y la copa del Salón. Three.js se carga aparte y solo cuando hace falta (js/juego/tres.js, la misma copia del juego).
  *
  * Cuida la batería: dibuja a 30 cuadros por segundo y se detiene si no está a la vista, si la pestaña está
  * oculta o si hay una hoja abierta encima. Con «reducir movimiento» no gira solo: solo se mueve con el dedo.
@@ -41,7 +40,7 @@ export function encuadre({ min, max }, { fov, aspecto, inclinacion, limite = 0, 
 }
 
 /** Regresa { T, escena, camara, pivote, pintar, destruir } o null si no se pudo cargar Three.js. */
-export async function crearVisor(caja, { fov = 30, velocidad = 0.25, limite = Infinity, arrastrar = true, alCuadro = null, alPerder = null } = {}) {
+export async function crearVisor(caja, { fov = 30, velocidad = 0.25, limite = Infinity, alCuadro = null, alPerder = null } = {}) {
     const T = await cargarTres();
     if (!T || !caja.isConnected) return null;
     const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -101,12 +100,10 @@ export async function crearVisor(caja, { fov = 30, velocidad = 0.25, limite = In
         pintar();
     };
     const soltar = () => { tomado = null; seguir(); };
-    if (arrastrar) {
-        lienzo.addEventListener('pointerdown', bajar);
-        lienzo.addEventListener('pointermove', mover);
-        lienzo.addEventListener('pointerup', soltar);
-        lienzo.addEventListener('pointercancel', soltar);
-    }
+    lienzo.addEventListener('pointerdown', bajar);
+    lienzo.addEventListener('pointermove', mover);
+    lienzo.addEventListener('pointerup', soltar);
+    lienzo.addEventListener('pointercancel', soltar);
     const mirador = new IntersectionObserver(([e]) => { aLaVista = e.isIntersecting; if (aLaVista) pintar(); });
     mirador.observe(caja);
     const regla = new ResizeObserver(medir);
