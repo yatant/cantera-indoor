@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { OPCIONES_APARIENCIA, limpiarApariencia, aparienciaAlAzar, claveApariencia, NOMBRES_APARIENCIA } from '../public/js/juego/gacha/apariencia.js';
+import { OPCIONES_APARIENCIA, limpiarApariencia, aparienciaAlAzar, alternarAccesorio, ETIQUETAS_APARIENCIA, claveApariencia, NOMBRES_APARIENCIA } from '../public/js/juego/gacha/apariencia.js';
 import { perfilPublico } from '../public/js/juego/gacha/reglas.js';
 
 test('las opciones usan los mismos nombres que el modelo 3D (personaje3d.js)', () => {
@@ -13,6 +13,8 @@ test('las opciones usan los mismos nombres que el modelo 3D (personaje3d.js)', (
     assert.deepEqual(OPCIONES_APARIENCIA.nariz, lista('NARICES'));
     assert.deepEqual(OPCIONES_APARIENCIA.cuerpo, lista('CUERPOS'));
     assert.deepEqual(OPCIONES_APARIENCIA.accesorios, lista('ACCESORIOS'));
+    assert.deepEqual(OPCIONES_APARIENCIA.expresion, lista('EXPRESIONES'));
+    for (const k of ['peinado', 'expresion', 'accesorios']) for (const v of OPCIONES_APARIENCIA[k]) assert.ok(ETIQUETAS_APARIENCIA[v], `falta el texto de ${v}`);
     for (const k of Object.keys(OPCIONES_APARIENCIA)) assert.ok(NOMBRES_APARIENCIA[k], `falta el nombre de ${k}`);
 });
 
@@ -36,4 +38,10 @@ test('al azar siempre da opciones válidas y la clave es estable', () => {
 test('el perfil público lleva la apariencia limpia', () => {
     assert.deepEqual(perfilPublico({ nombre: 'Toño', apariencia: { peinado: 'rizado', raro: 1 } }, 1).apariencia, { peinado: 'rizado' });
     assert.equal(perfilPublico({ nombre: 'Toño' }, 1).apariencia, null);
+});
+
+test('los accesorios que ocupan el mismo lugar se reemplazan', () => {
+    assert.deepEqual(alternarAccesorio(['cinta', 'barba'], 'gorra'), ['barba', 'gorra']);
+    assert.deepEqual(alternarAccesorio(['barba', 'lentes'], 'bigote'), ['lentes', 'bigote']);
+    assert.deepEqual(alternarAccesorio(['lentes'], 'lentes'), []);
 });

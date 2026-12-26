@@ -99,8 +99,8 @@ export function crearDibujo3d(canvas, T) {
     let futbolistas = null;
     const fabDe = (m) => (m?.nuevo ? futbolistas : modelos);
     function armar(partido, uniformes) {
-        for (const f of figuras) escena.remove(f.raiz, f.sombra);
-        const b = partido.gacha ? baseLista() : null;
+        for (const f of figuras) { escena.remove(f.raiz, f.sombra); f.liberar?.(); }
+        const b = partido.gacha || partido.futbolistas ? baseLista() : null;
         if (b && !futbolistas) futbolistas = crearModelosFutbolista(modelos, b);
         const fab = b ? futbolistas : modelos;
         figuras = partido.jugadores.map(j => {
@@ -263,6 +263,7 @@ export function crearDibujo3d(canvas, T) {
         dibujar,
         /** Quita el canvas 3D y libera la memoria de la tarjeta de video. */
         destruir() {
+            for (const f of [...figuras, arbitro]) f?.liberar?.();
             render.dispose();
             render.forceContextLoss?.();
             lienzo.remove();

@@ -12,24 +12,25 @@ const cache = new Map();       // clave → URL de la imagen
 const pendientes = new Map();  // clave → { id, tipo, portero }
 let dibujador = null, programado = false, sinWebGL = false;
 
-const clave = (id, tipo, portero, dorsal, ap) => `${tipo}|${portero ? 1 : 0}|${dorsal || ''}|${id}|${claveApariencia(ap)}`;
+const clave = (id, tipo, portero, dorsal, ap, categoria) => `${tipo}|${portero ? 1 : 0}|${dorsal || ''}|${id}|${claveApariencia(ap)}|${categoria || ''}`;
 
 /**
  * Imagen 3D del jugador si ya está lista; si no, la pide y regresa null (se avisa con `avatares3d`).
+ * `categoria` (SR, SSS…) le pone el uniforme de su rareza (`aspectoDe` en personaje3d.js).
  * `apariencia` (apariencia.js) cambia lo que el usuario eligió para su avatar; lo demás sale del id.
  */
-export function imagenAvatar3d(id, tipo = 'figura', portero = false, dorsal = '', apariencia = null) {
+export function imagenAvatar3d(id, tipo = 'figura', portero = false, dorsal = '', apariencia = null, categoria = '') {
     if (sinWebGL || typeof document === 'undefined') return null;
-    const k = clave(id, tipo, portero, tipo === 'figura' ? dorsal : '', apariencia);
+    const k = clave(id, tipo, portero, tipo === 'figura' ? dorsal : '', apariencia, categoria);
     const lista = cache.get(k);
     if (lista) return lista;
-    if (!pendientes.has(k)) { pendientes.set(k, { id, tipo, portero, dorsal: tipo === 'figura' ? dorsal : '', apariencia: limpiarApariencia(apariencia) }); programar(); }
+    if (!pendientes.has(k)) { pendientes.set(k, { id, tipo, portero, dorsal: tipo === 'figura' ? dorsal : '', apariencia: limpiarApariencia(apariencia), categoria }); programar(); }
     return null;
 }
 
 /** Pide de antemano las imágenes de varios jugadores (p. ej. los tuyos al abrir el gacha). */
 export function precargarAvatares3d(lista) {
-    for (const { id, portero, dorsal } of lista) { imagenAvatar3d(id, 'figura', portero, dorsal); imagenAvatar3d(id, 'busto', portero); }
+    for (const { id, portero, dorsal, categoria } of lista) { imagenAvatar3d(id, 'figura', portero, dorsal, null, categoria); imagenAvatar3d(id, 'busto', portero, '', null, categoria); }
 }
 
 /** Uso de memoria del estudio (geometrías, texturas, materiales en caché) para revisar. */
@@ -107,24 +108,25 @@ async function crearDibujador(T) {
     const cabeza = new T.Vector3();
 
     return {
-        dibujar({ id, tipo, portero, dorsal, apariencia }) {
+        dibujar({ id, tipo, portero, dorsal, apariencia, categoria }) {
             const [w, h] = MEDIDAS[tipo] || MEDIDAS.figura;
             render.setSize(w, h, false);
             camara.aspect = w / h;
-            const j = p3d.crearFutbolista(b, { ...p3d.configDesdeId(id, { uniforme: UNIFORMES[0], portero, numero: dorsal || '' }), ...(apariencia || {}) });
+            const cfg = p3d.conAspecto(p3d.configDesdeId(id, { uniforme: UNIFORMES[0], portero, numero: dorsal || '' }), p3d.aspectoDe(categoria));
+            const j = p3d.crearFutbolista(b, { ...cfg, ...(apariencia || {}) });
             j.raiz.rotation.y = 0.32;              // tres cuartos, como la referencia
             escena.add(j.raiz);
             j.raiz.updateMatrixWorld(true);
             if (tipo === 'busto') {
                 j.huesos.cabeza.getWorldPosition(cabeza);
-                cabeza.y += 0.22 * j.cfg.estatura;
-                camara.fov = 22;
+                cabeza.y += 0.32 * j.cfg.estatura;   // con aire para la corona y los peinados altos
+                camara.fov = 27;
                 camara.position.set(cabeza.x + 0.18, cabeza.y + 0.05, cabeza.z + 2.0);
                 camara.lookAt(cabeza.x, cabeza.y - 0.04, cabeza.z);
             } else {
-                camara.fov = 21;
+                camara.fov = 22.5;
                 camara.position.set(0, 1.18, 6.6);
-                camara.lookAt(0, 1.1, 0);
+                camara.lookAt(0, 1.16, 0);
             }
             camara.updateProjectionMatrix();
             piso.visible = tipo !== 'busto';

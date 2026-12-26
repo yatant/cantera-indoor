@@ -61,7 +61,7 @@ export function crearPenales3d(canvas, T, { clima = 'despejado', calidad = 'alta
 
     function figura(actual, clave, nueva, crear) {
         if (actual && clave === nueva) return actual;
-        if (actual) escena.remove(actual.raiz, actual.sombra);
+        if (actual) { escena.remove(actual.raiz, actual.sombra); actual.liberar?.(); }
         const m = crear();
         m.sombra.visible = !alta;
         m.raiz.traverse(o => { if (o.isMesh) o.castShadow = alta; });
@@ -167,6 +167,7 @@ export function crearPenales3d(canvas, T, { clima = 'despejado', calidad = 'alta
     }
 
     function destruir() {
+        tirador?.liberar?.(); portero?.liberar?.();
         render.dispose();
         render.forceContextLoss?.();
         lienzo.remove();

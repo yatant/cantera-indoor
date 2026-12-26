@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="es-MX" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>La Cantera crece · Cantera Indoor</title>
+  <meta name="description" content="Cuatro canchas nuevas en Cantera Indoor: socca 6 vs 6, fútbol 7 y dos de pádel. Muy pronto en Hidalgo del Parral.">
+  <!-- Vista previa: mientras no se active, los buscadores no la muestran -->
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#05070a">
+  <link rel="icon" href="/icons/icono.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/saira.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/saira-italica.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/fuentes.css">
+  <link rel="stylesheet" href="/css/cantera.css">
+  <link rel="stylesheet" href="/css/sitio.css">
+  <link rel="stylesheet" href="/css/estreno.css">
+  <script type="module" src="/js/estreno.js"></script>
+</head>
+<body>
+  <!-- Canchas dibujadas para cuando no hay 3D -->
+  <svg width="0" height="0" class="oculto" aria-hidden="true">
+    <symbol id="campo-futbol" viewBox="0 0 300 190"><rect x="4" y="4" width="292" height="182" rx="10"/><path d="M150 4v182M4 55h42v80H4M296 55h-42v80h42"/><circle cx="150" cy="95" r="30"/></symbol>
+    <symbol id="campo-padel" viewBox="0 0 300 190"><rect x="20" y="30" width="260" height="130"/><path d="M60 30v130M240 30v130M60 95h180"/><path d="M150 22v146" stroke-width="5"/></symbol>
+    <symbol id="neon-bateo" viewBox="0 0 120 120"><path pathLength="1" d="M88 13c7-5 17 4 13 12L66 66 36 96l-7-7 30-31zM33 85l7 7M26 86l12 12-5 5-12-12z"/><circle pathLength="1" cx="38" cy="36" r="17"/><path pathLength="1" d="M27 24c7 6 8 17 2 25M49 24c-7 6-8 17-2 25"/></symbol>
+    <symbol id="neon-tochito" viewBox="0 0 120 120"><g transform="rotate(-32 60 60)"><path pathLength="1" d="M8 60c20-38 84-38 104 0-20 38-84 38-104 0z"/><path pathLength="1" d="M29 40c7 12 7 28 0 40M91 40c-7 12-7 28 0 40"/><path pathLength="1" d="M43 60h34M49 53v14M60 53v14M71 53v14"/></g></symbol>
+    <symbol id="neon-infantil" viewBox="0 0 120 120"><path pathLength="1" d="M10 42l25-28 25 28z"/><path pathLength="1" d="M17 42v64M53 42v64M17 66h36M17 79h36M17 92h36"/><path pathLength="1" d="M53 58c26 0 24 38 56 38v10c-40 0-38-34-56-34"/></symbol>
+    <symbol id="neon-comida" viewBox="0 0 120 120"><path pathLength="1" d="M8 62c0-32 62-32 62 0z"/><path pathLength="1" d="M6 71c6 7 11 7 17 0 6 7 11 7 16 0 6 7 11 7 16 0 6 7 11 7 17 0M10 85h58M10 94h58c0 8-4 12-10 12H20c-6 0-10-4-10-12z"/><path pathLength="1" d="M80 48h32l-5 58H85zM77 48h38M95 48l4-28 11-5M82 68h28"/></symbol>
+  </svg>
+
+  <div class="escena" aria-hidden="true"></div>
+  <div class="velo" aria-hidden="true"></div>
+
+  <header class="barra">
+    <a class="brand" href="#inicio" aria-label="Cantera Indoor, volver al inicio">
+      <img class="brand-mark" src="/icons/logo.svg" alt="" width="44" height="44">
+      <span class="brand-name">Cantera <span>Indoor</span></span>
+    </a>
+    <nav class="focos" aria-label="Canchas">
+      <a href="#inicio" class="c-rapido" aria-label="Fútbol rápido"></a>
+      <a href="#socca" class="c-mini6" aria-label="Socca"></a>
+      <a href="#futbol7" class="c-f7" aria-label="Fútbol 7"></a>
+      <a href="#padel-azul" class="c-azul" aria-label="Pádel Azul"></a>
+      <a href="#padel-negra" class="c-negra" aria-label="Pádel Negra"></a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="parada portada c-rapido" id="inicio">
+      <div class="parada-fija">
+        <svg class="campo" aria-hidden="true"><use href="#campo-futbol"/></svg>
+        <div class="parada-txt">
+          <h1><span class="linea"><span>La Cantera</span></span> <span class="linea"><span>crece</span></span></h1>
+          <p>Vienen cuatro canchas nuevas: socca, fútbol 7 y dos de pádel. Baja y préndelas una por una.</p>
+          <a class="bajar" href="#socca">Prender la socca <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15M5 13l7 7 7-7"/></svg></a>
+        </div>
+      </div>
+    </section>
+
+    <section class="parada c-mini6" id="socca">
+      <div class="parada-fija">
+        <svg class="campo" aria-hidden="true"><use href="#campo-futbol"/></svg>
+        <div class="parada-txt">
+          <h2>Socca</h2>
+          <p class="duelo">6 <i>vs</i> 6</p>
+          <p>La cancha Roja: 24 por 50 metros de minifútbol, con toque rápido y sin dónde esconderse. Si acaba en empate, hay penales.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="parada c-f7" id="futbol7">
+      <div class="parada-fija">
+        <svg class="campo" aria-hidden="true"><use href="#campo-futbol"/></svg>
+        <div class="parada-txt">
+          <h2>Fútbol 7</h2>
+          <p class="duelo">7 <i>vs</i> 7</p>
+          <p>La cancha Azul: 28 por 55 metros para correr, abrir por la banda y armar la jugada. Aquí el empate también se rompe desde el manchón.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="parada c-azul" id="padel-azul">
+      <div class="parada-fija">
+        <svg class="campo" aria-hidden="true"><use href="#campo-padel"/></svg>
+        <div class="parada-txt">
+          <h2>Pádel Azul</h2>
+          <p class="duelo">2 <i>vs</i> 2</p>
+          <p>Cambia el balón por la pala. Cristal al fondo, red al centro y puntos que siguen vivos después de la pared.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="parada c-negra" id="padel-negra">
+      <div class="parada-fija">
+        <svg class="campo" aria-hidden="true"><use href="#campo-padel"/></svg>
+        <div class="parada-txt">
+          <h2>Pádel Negra</h2>
+          <p class="duelo">2 <i>vs</i> 2</p>
+          <p>La segunda de pádel, con el piso negro. Junta a cuatro, aparta tu hora y que empiece la reta.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="parada todas" id="todas">
+      <div class="parada-fija">
+        <div class="parada-txt">
+          <h2>Cinco canchas, una sola casa</h2>
+          <p>La Verde de siempre en su bodega, ahora con cuatro vecinas nuevas.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="pagina" aria-labelledby="pagina-titulo">
+      <div class="pagina-cabeza">
+        <h2 id="pagina-titulo">Lo que pase en la cancha, lo ves aquí</h2>
+        <p>Esta página también se está preparando. Esto es lo que vas a encontrar.</p>
+      </div>
+      <div class="pagina-cuerpo">
+        <div class="tablero" aria-hidden="true">
+          <div class="tablero-marco">
+            <div class="cara cara-vivo">
+              <p class="led-chico"><b class="punto"></b>En vivo · 2T 14:20</p>
+              <div class="marcador"><span>Local</span><span>Visita</span><b data-gol>2</b><i>:</i><b>1</b></div>
+            </div>
+            <div class="cara">
+              <p class="led-chico">Esta semana</p>
+              <ul class="filas"><li><b>Lun</b><span>Socca</span><em>20:00</em></li><li><b>Mié</b><span>Fútbol 7</span><em>21:00</em></li><li><b>Vie</b><span>Rápido</span><em>19:00</em></li></ul>
+            </div>
+            <div class="cara">
+              <p class="led-chico">Tabla</p>
+              <ul class="filas"><li><b>1</b><span>Tu equipo</span><em>24 pts</em></li><li><b>2</b><span>El rival</span><em>22 pts</em></li><li><b>3</b><span>Los de siempre</span><em>19 pts</em></li></ul>
+            </div>
+            <div class="cara">
+              <p class="led-chico">Tu ficha</p>
+              <div class="ficha"><p><b>18</b>partidos</p><p><b>11</b>goles</p><p><b>3</b>torneos</p></div>
+            </div>
+            <div class="cara">
+              <p class="led-chico">Campeón</p>
+              <p class="campeon">Aquí va tu equipo</p>
+            </div>
+          </div>
+          <p class="ejemplo">Datos de ejemplo</p>
+        </div>
+        <ul class="funciones">
+          <li class="funcion"><h3>Marcador en vivo</h3><p>Sigue el partido gol por gol, aunque no hayas podido ir.</p></li>
+          <li class="funcion"><h3>Partidos de la semana</h3><p>Contra quién, a qué hora y en qué cancha.</p></li>
+          <li class="funcion"><h3>Tablas y goleadores</h3><p>Cómo va tu equipo y quién trae el gol.</p></li>
+          <li class="funcion"><h3>Tu ficha de jugador</h3><p>Tus partidos, tus goles y tus torneos en un solo lugar.</p></li>
+          <li class="funcion"><h3>Salón de la fama</h3><p>Los campeones y los récords que nadie ha podido romper.</p></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="mas" aria-labelledby="mas-titulo">
+      <h2 id="mas-titulo">Y pronto, muchas cosas más</h2>
+      <ul class="neones">
+        <li class="n-bateo">
+          <svg viewBox="0 0 120 120" aria-hidden="true"><use class="apagado" href="#neon-bateo"/><use class="prendido" href="#neon-bateo"/></svg>
+          <h3>Caja de bateo</h3>
+          <p>Ponte el casco, afina el swing y mándala lejos.</p>
+        </li>
+        <li class="n-tochito">
+          <svg viewBox="0 0 120 120" aria-hidden="true"><use class="apagado" href="#neon-tochito"/><use class="prendido" href="#neon-tochito"/></svg>
+          <h3>Tochito</h3>
+          <p>Banderas a la cintura y a buscar la anotación.</p>
+        </li>
+        <li class="n-infantil">
+          <svg viewBox="0 0 120 120" aria-hidden="true"><use class="apagado" href="#neon-infantil"/><use class="prendido" href="#neon-infantil"/></svg>
+          <h3>Área infantil</h3>
+          <p>Para que los más chicos también tengan su cancha.</p>
+        </li>
+        <li class="n-comida">
+          <svg viewBox="0 0 120 120" aria-hidden="true"><use class="apagado" href="#neon-comida"/><use class="prendido" href="#neon-comida"/></svg>
+          <h3>Comidas y bebidas</h3>
+          <p>Para antes del partido, el medio tiempo y el tercer tiempo.</p>
+        </li>
+      </ul>
+      <div class="firma">
+        <h2><span class="firma-nombre">La Cantera</span> <span class="firma-lema">Sports Complex</span></h2>
+        <p>Academia <b>Savage Parral</b></p>
+      </div>
+    </section>
+
+    <section class="cierre">
+      <div>
+        <h2>Muy pronto</h2>
+        <p>Abedul no. 1, Hidalgo del Parral, Chihuahua.</p>
+        <div class="cierre-acciones">
+          <a class="boton" href="https://www.facebook.com/profile.php?id=100057419080349" target="_blank" rel="noopener">Entérate en Facebook</a>
+          <a class="boton sec" href="https://www.google.com/maps/search/?api=1&amp;query=26.919299,-105.679007" target="_blank" rel="noopener">Cómo llegar</a>
+        </div>
+        <p class="nota">Las canchas de esta página son maquetas ilustrativas.</p>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
