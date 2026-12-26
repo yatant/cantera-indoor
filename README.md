@@ -88,6 +88,11 @@ Definidas en `public/js/public-index/canchas.js` y `CanteraAndroid/…/data/Canc
 - La configuración (clave escrita a mano, clave elegida y narrador) se guarda en el teléfono, un archivo por usuario (`data/PreferenciasTransmision.kt`; fuera del respaldo en la nube). Claves guardadas por el admin (`data/ClavesTransmision.kt` ↔ `public/js/admin/comun/claves-transmision.js`, con pruebas): un documento `transmision/claves` que leen admin y árbitros y solo el admin cambia (Cuenta → Claves de transmisión en la app y en `/admin/cuenta/claves`); al transmitir se eligen en `ElegirClave.kt` y la elegida se pone al día sola (`ClavesTransmision.aplicar`).
 - Lógica pura y pruebas: `domain/Transmision.kt` / `TransmisionTest.kt`. Sin espejo en el panel web: excepción registrada en `BEST_PRACTICES.md` → «5.1 Paridad app ↔ panel web».
 
+### Página de estreno (`/estreno`)
+- Presenta las canchas nuevas (socca, fútbol 7 y dos de pádel), lo que se verá en la web y lo que viene después (caja de bateo, tochito, área infantil, comidas y bebidas). Solo web, sin espejo en la app; 0 lecturas de Firestore.
+- `estreno.html`, `css/estreno.css`, `js/estreno.js` y `js/estreno/` (escena 3D, complejo y `recorrido.js` con las cuentas puras; pruebas en `scripts/estreno.test.mjs`). Sin WebGL o con ahorro de datos se ven las canchas dibujadas.
+- Es vista previa: lleva `noindex`, no está en `sitemap.xml` y ninguna página la enlaza; solo entra quien tiene la dirección.
+
 ### Pantalla de TV (`/tv`)
 - Lógica pura en `public-index/tv-pantalla.js` (pruebas en `scripts/tv-pantalla.test.mjs`); la TV solo existe en la web, sin espejo en la app.
 - **En vivo:** marcador, línea del partido (goles, tarjetas y 6.ª falta, sin minuto; se guarda en `localStorage` para no perder el orden al recargar; si la TV se abre a medio partido se arma con lo que ya trae el marcador) y plantillas.
@@ -268,6 +273,7 @@ cantera/
 ├── public/                   ← sitio de Firebase Hosting
 │   ├── index.html            ← web pública
 │   ├── tv.html               ← pantalla de TV
+│   ├── estreno.html          ← presentación de las canchas nuevas (js/estreno/)
 │   ├── juego.html            ← Copa Cantera, juego de fútbol (js/juego/, css/juego.css)
 │   ├── pos/index.html        ← POS web (admin)
 │   ├── manual.html           ← manual de usuario por rol (js/manual.js)
