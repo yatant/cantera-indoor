@@ -15,6 +15,7 @@
 // futbolistas juegan en la cancha: `crearModelosFutbolista` tiene la misma interfaz que
 // modelos3d.crearModelos y pasa cada pose del muñeco anterior a los huesos de este modelo.
 import { extremidades } from './vista3d.js';
+import { colorBota } from './gacha/apariencia.js';
 
 export const URL_MODELO = '/modelos/futbolista-2.glb?v=1';
 
@@ -88,7 +89,7 @@ export function coloresDe(c) {
         piel: c.piel, pielOscura: oscuro(c.piel, 0.86), mano: c.mano || c.piel, pelo: c.pelo, barba: c.pelo, ceja: oscuro(c.pelo, 0.88), mecha: c.mecha || c.pelo,
         ojo: '#fbfaf6', iris: c.iris, pupila: '#0b0b0f', brillo: '#ffffff', pestana: '#1a1012', boca: '#5a1518', lengua: '#d9636b', dientes: '#ffffff',
         camisa: c.camisa, franja: c.franja, detalle: c.detalle, short: c.short, ribeteShort: c.ribeteShort || c.franja, medias: c.medias,
-        bota: c.botas, suela: c.suela, detalleBota: c.detalleBota || c.camisa, accesorio: c.colorAccesorio, visera: oscuro(c.colorAccesorio, 0.8),
+        bota: colorBota(c.botas), suela: c.suela, detalleBota: c.detalleBota || c.camisa, accesorio: c.colorAccesorio, visera: oscuro(c.colorAccesorio, 0.8),
         capitan: '#facc15', oro: '#f6b91d', oroOscuro: '#b9780f', gemaRoja: '#e11d48', marco: '#111827', cristal: '#7dd3fc', capa: c.capa,
         guante: c.guante, guanteDetalle: c.guanteDetalle || c.franja,
     };

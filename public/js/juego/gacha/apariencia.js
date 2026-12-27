@@ -16,9 +16,13 @@ export const OPCIONES_APARIENCIA = Object.freeze({
     nariz: ['normal', 'grande', 'respingada', 'ancha', 'aguilena'],
     cuerpo: ['delgado', 'atletico', 'robusto'],
     estatura: [0.94, 1, 1.06],
-    botas: ['#111827', '#f8fafc', '#1d4ed8', '#16a34a', '#facc15', '#dc2626'],
+    botas: ['#111827', '#f8fafc', '#1d4ed8', '#16a34a', '#f59e0b', '#db2777'],   // valores guardados (los valida el Worker): no los cambies, usa colorBota
     accesorios: ['munequera', 'cinta', 'capitan', 'punos', 'lentes', 'diadema', 'aretes', 'gorra', 'barba', 'bigote', 'candado'],
 });
+
+/** Color con que se ve cada bota: el valor guardado es el de siempre, para no perder lo que ya eligieron. */
+const BOTAS_VISIBLES = { '#f59e0b': '#facc15', '#db2777': '#dc2626' };
+export const colorBota = (v) => BOTAS_VISIBLES[v] || v;
 
 /** Textos de la pantalla (las opciones de color no llevan texto: se ve la muestra). */
 export const NOMBRES_APARIENCIA = Object.freeze({

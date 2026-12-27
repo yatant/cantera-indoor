@@ -27,7 +27,7 @@ import { crearCompetencias } from './competenciasPantallas.js';
 import { ICONOS, contar, lluvia, particulasHtml, estallido, introVs, estrellasCaen, confeti, pantallaCarga, activarMovimiento, activarToques } from './visual.js';
 import { mejorPorPoder, coloresConfeti, tieneHolo } from './efectos.js';
 import { figuraJugador, bustoPorDefecto, figuraCuenta } from './avatar.js';
-import { OPCIONES_APARIENCIA, NOMBRES_APARIENCIA, ETIQUETAS_APARIENCIA, limpiarApariencia, aparienciaAlAzar, alternarAccesorio } from './apariencia.js';
+import { OPCIONES_APARIENCIA, NOMBRES_APARIENCIA, ETIQUETAS_APARIENCIA, limpiarApariencia, aparienciaAlAzar, alternarAccesorio, colorBota } from './apariencia.js';
 import { pintarEnergiaEn, verDiamantes } from './barra.js';
 import { historiaGanada, HISTORIA, estrellasDe } from './historia.js';
 import { ayudaPendiente, usarAyuda, arenaDe } from './social.js';
@@ -810,7 +810,7 @@ export function crearGacha(ctx) {
             const on = k === 'accesorios' ? (ef.accesorios || []).includes(v) : String(ef[k]) === String(v);
             const nombre = ETIQUETAS_APARIENCIA[v] || v;
             return String(v).startsWith('#')
-                ? `<button class="cc-ap-color ${on ? 'on' : ''}" style="--c:${v}" data-ap="${k}" data-valor="${v}" aria-pressed="${on}" aria-label="${esc(NOMBRES_APARIENCIA[k])} ${v}"></button>`
+                ? `<button class="cc-ap-color ${on ? 'on' : ''}" style="--c:${k === 'botas' ? colorBota(v) : v}" data-ap="${k}" data-valor="${v}" aria-pressed="${on}" aria-label="${esc(NOMBRES_APARIENCIA[k])} ${k === 'botas' ? colorBota(v) : v}"></button>`
                 : `<button class="cc-ap-chip ${on ? 'on' : ''}" data-ap="${k}" data-valor="${v}" aria-pressed="${on}">${esc(nombre)}</button>`;
         };
         morfar($('gacha-perfil-avatar'), `
