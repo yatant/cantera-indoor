@@ -8,6 +8,7 @@ import {
     particulasDe, tipDe,
 } from './efectos.js';
 import { figuraPorDefecto } from './avatar.js';
+import { imagenObjeto, vitrina } from '../objetos3d.js';
 
 const GRAD = {
     diamante: `<defs><linearGradient id="ccg-diam" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#cffafe"/><stop offset=".45" stop-color="#22d3ee"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs>`,
@@ -60,7 +61,11 @@ export const ICONOS = {
 
 /** Arte de los sobres (SVG): 'gratis' (verde), 'uno' (azul y morado) y 'diez' (dorado, tres sobres apilados). */
 const COLORES_SOBRE = { gratis: ['#16a34a', '#0e7490', '#bbf7d0'], uno: ['#1d4ed8', '#7c3aed', '#c4b5fd'], diez: ['#b45309', '#f59e0b', '#fde68a'], cien: ['#6d28d9', '#db2777', '#fbcfe8'], evento: ['#b91c1c', '#f59e0b', '#fde68a'] };
+/** Objeto 3D de cada sobre (objetos3d.js); el dibujo SVG queda de respaldo. */
+export const objetoSobre = (tipo) => (tipo === 'uno' ? 'sobre' : `sobre-${tipo}`);
 export function sobreArte(tipo = 'uno') {
+    const foto = imagenObjeto(objetoSobre(tipo));
+    if (foto) return `<img class="ccg-sobre-arte obj3d" src="${foto}" alt="" draggable="false">`;
     const [a, b, luz] = COLORES_SOBRE[tipo] || COLORES_SOBRE.uno;
     const id = `ccg-sobre-${tipo}`;
     const uno = (dx, dy, giro, op = 1) => `<g transform="translate(${dx} ${dy}) rotate(${giro} 40 52)" opacity="${op}">
@@ -202,6 +207,7 @@ export function revelarSobre(cartas, { nombreDe = (id) => id, sonar = () => {}, 
           </div>`;
         document.body.appendChild(capa);
         const sobre = capa.querySelector('.ccg-sobre-cerrado');
+        const vivo = rapido ? null : vitrina(capa.querySelector('.ccg-sobre-cuerpo'), objetoSobre(tipo));
         const cartasEl = [...capa.querySelectorAll('.ccg-carta')];
         const btnSaltar = capa.querySelector('.ccg-saltar'), btnSeguir = capa.querySelector('.ccg-continuar');
         const tiempos = [];
@@ -275,9 +281,11 @@ export function revelarSobre(cartas, { nombreDe = (id) => id, sonar = () => {}, 
             sobre.style.setProperty('--corte', 1);
             capa.classList.remove('fase-sobre', 'con-pista');
             capa.classList.add('fase-luz');
+            vivo?.abrir();
             sonar('superListo');
             sacudir(capa, Math.max(1, temblorDe(mejor)));
             await esperar(650);
+            vivo?.quitar();
             capa.classList.remove('fase-luz');
             capa.classList.add('fase-cartas');
             btnSaltar.hidden = cartasEl.length < 2;
@@ -306,7 +314,7 @@ export function revelarSobre(cartas, { nombreDe = (id) => id, sonar = () => {}, 
         capa.classList.add('fase-sobre');
         // Se abre solo: el sobre brilla un momento y explota (sin rasgar ni otro toque)
         if (rapido) abrir();
-        else tiempos.push(setTimeout(() => { if (!abierto) { vibrar(30); abrir(); } }, 450));
+        else tiempos.push(setTimeout(() => { if (!abierto) { vibrar(30); abrir(); } }, 900));
 
         capa.addEventListener('click', (e) => {
             if (e.target.closest('.ccg-continuar')) { cerrarTodo(); return; }
@@ -393,6 +401,7 @@ export function cofre(icono, cantidad, { sonar = () => {} } = {}) {
         capa.setAttribute('aria-hidden', 'true');
         capa.innerHTML = `<div class="ccg-cofre-caja">${COFRE_SVG}</div><b class="ccg-cofre-cuenta">+0</b>`;
         document.body.appendChild(capa);
+        const vivo = vitrina(capa.querySelector('.ccg-cofre-caja'), 'cofre');
         const caja = capa.querySelector('.ccg-cofre-caja'), cuenta = capa.querySelector('b');
         const { x: x1, y: yc } = centro(caja), y1 = yc - 6;
         const n = Math.min(10, 3 + Math.floor(Math.log10(cantidad + 1) * 2));
@@ -410,12 +419,14 @@ export function cofre(icono, cantidad, { sonar = () => {} } = {}) {
             ], { duration: 620, delay: 180 + k * 75, easing: 'cubic-bezier(.5,0,.7,1)', fill: 'forwards' }).onfinish = () => {
                 el.remove();
                 llegaron++;
+                vivo.golpe();
                 caja.classList.remove('golpe'); void caja.offsetWidth; caja.classList.add('golpe');
                 cuenta.textContent = `+${fmt(cantidad * llegaron / n)}`;
                 if (llegaron === n) {
                     capa.classList.add('lleno');
+                    vivo.abrir();
                     sonar('superListo');
-                    setTimeout(() => { capa.classList.add('saliendo'); setTimeout(() => { capa.remove(); listo(); }, 300); }, 750);
+                    setTimeout(() => { capa.classList.add('saliendo'); setTimeout(() => { vivo.quitar(); capa.remove(); listo(); }, 300); }, 950);
                 }
             };
         }

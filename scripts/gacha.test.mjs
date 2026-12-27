@@ -99,7 +99,7 @@ test('equipo inicial: 6 distintos, empiezan en C nivel 1 y 1★, y solo una vez'
     const u = conEquipo();
     assert.deepEqual(u.jugadoresIniciales, IDS);
     assert.deepEqual(u.alineacion, IDS);
-    assert.deepEqual(u.jugadores.a, nuevoJugador());
+    assert.deepEqual(u.jugadores.a, { ...nuevoJugador(), invertido: {} });
     assert.throws(() => ponerEquipoInicial(u, IDS), /ya se eligió/);
     assert.throws(() => ponerEquipoInicial(nuevoUsuario('u', 'ABCDE12345', T0), ['a', 'a', 'b', 'c', 'd', 'e']), /6 jugadores distintos/);
     assert.throws(() => ponerEquipoInicial(nuevoUsuario('u', 'ABCDE12345', T0), ['a', 'b']), /6 jugadores distintos/);

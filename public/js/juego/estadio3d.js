@@ -11,6 +11,14 @@ const ORILLA = 4;             // metros de piso detrás de cada portería (hasta
 const PIEL = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#ffdbac'];
 const ROPA = ['#d22a2d', '#ffffff', '#facc15', '#2563eb', '#16a34a', '#f97316', '#e5e7eb', '#111827', '#a855f7', '#d22a2d'];
 const CHARCOS = [[6, 9, 1.6], [22, 15, 1.2], [11, 30, 1.9], [25, 37, 1.4], [16, 22, 1.1], [4, 41, 1.3], [19, 5, 1.0]];
+/** Estadio de fiesta: color oscuro de siempre → color de juguete. */
+const COLOR_FIESTA = { '#151a24': '#8fe07a', '#1b1f2a': '#2f7bff', '#202634': '#8b4dff', '#262d3d': '#ff6fb5', '#232a39': '#ffd23f', '#2a3142': '#ffd23f' };
+const PALETAS_FIESTA = {
+    despejado: { cielo: ['#2a94ff', '#b9f0ff'], pasto: ['#48c944', '#5fdc50'], luces: 1 },
+    lluvia: { cielo: ['#5a8fe0', '#b7d3ff'], pasto: ['#35b04a', '#45c257'], luces: 1 },
+    nieve: { cielo: ['#7cc0ff', '#f1fbff'], pasto: ['#6fcf8a', '#86dd9c'], luces: 1 },
+    atardecer: { cielo: ['#ff6fa8', '#ffd27a'], pasto: ['#58c73f', '#70d84c'], luces: 0.8 },
+};
 const LOGO = typeof Image !== 'undefined' ? Object.assign(new Image(), { src: '/icons/logo.svg' }) : {};
 
 /** Generador de números fijo (para que el público y el pasto salgan igual siempre). */
@@ -32,12 +40,13 @@ export function crearEstadio(T, escena, modelos, calidadAlta) {
     const texCancha = new T.CanvasTexture(lienzo);
     texCancha.colorSpace = T.SRGBColorSpace;
     let climaPintado = null;
+    let deFiesta = false;     // de día y con colores de juguete (gacha)
     let pastoPropio = null;   // canchas azul y roja del gacha (cancha.js → CANCHAS)
 
     /** Pinta el pasto, las franjas, las líneas y el logo para el clima dado. */
     function pintarCancha(clima) {
         climaPintado = clima;
-        const pal = PALETAS[clima] || PALETAS.despejado;
+        const pal = (deFiesta ? PALETAS_FIESTA : PALETAS)[clima] || PALETAS.despejado;
         const t = lienzo.getContext('2d');
         const W = lienzo.width, H = lienzo.height, m = PX_METRO;
         // En la textura: u (horizontal) = LARGO - y + ORILLA (como se ve en pantalla), v = x
@@ -182,11 +191,13 @@ export function crearEstadio(T, escena, modelos, calidadAlta) {
     const bordeTecho = new T.Mesh(new T.BoxGeometry(LARGO + 20, 0.08, 0.1), mat('#d22a2d'));
     bordeTecho.position.set(ct.x, 7.38, pos(-0.6, 0).z);
     raiz.add(bordeTecho);
+    const columnas = [];
     for (let u = -8; u <= LARGO + 8; u += 14) {
         const col = new T.Mesh(new T.CylinderGeometry(0.12, 0.14, 7.4, 8), mat('#232a39'));
         const c = pos(-1.0, u);
         col.position.set(c.x, 3.7, c.z);
         raiz.add(col);
+        columnas.push(col);
     }
     // Reflectores: caja con focos que brillan y un halo
     const texHalo = (() => {
@@ -198,7 +209,7 @@ export function crearEstadio(T, escena, modelos, calidadAlta) {
         t.fillStyle = g; t.fillRect(0, 0, 128, 128);
         return new T.CanvasTexture(c);
     })();
-    const halos = [];
+    const halos = [], deTecho = [];
     for (const u of [-4, LARGO / 2, LARGO + 4]) {
         const c = pos(-1.4, u, 7.1);
         const caja = new T.Mesh(new T.BoxGeometry(1.6, 0.55, 0.3), mat('#2a3142'));
@@ -207,6 +218,7 @@ export function crearEstadio(T, escena, modelos, calidadAlta) {
         const focos = new T.Mesh(new T.BoxGeometry(1.4, 0.38, 0.02), new T.MeshBasicMaterial({ color: '#fffbe6' }));
         focos.position.set(c.x, c.y, c.z + 0.16);
         raiz.add(focos);
+        deTecho.push(caja, focos);
         const halo = new T.Sprite(new T.SpriteMaterial({ map: texHalo, transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
         halo.position.set(c.x, c.y, c.z + 0.3);
         halo.scale.setScalar(9);
@@ -443,12 +455,33 @@ export function crearEstadio(T, escena, modelos, calidadAlta) {
         if (climaPintado) pintarCancha(climaPintado);
     }
 
+    /**
+     * Estadio de fiesta (juego gacha): de día y con colores de juguete. Cambia los materiales oscuros por vivos,
+     * quita el techo y pone nubes, globos y objetos gigantes detrás de la tribuna. `f` = construir(T) de objetos3d.js.
+     */
+    const decorado = [];
+    function fiesta(f) {
+        if (deFiesta) return;
+        deFiesta = true;
+        const cambio = new Map(Object.entries(COLOR_FIESTA).map(([a, b]) => [mat(a), mat(b)]));
+        raiz.traverse(o => { if (o.isMesh && cambio.has(o.material)) o.material = cambio.get(o.material); });
+        techo.visible = bordeTecho.visible = false;
+        for (const o of [...deTecho, ...columnas, ...halos]) o.visible = false;
+        const poner = (o, x, y, z, k, giro = 0) => { o.position.set(x, y, z); o.scale.setScalar(k); o.traverse(m => { m.castShadow = false; }); raiz.add(o); decorado.push({ o, y, giro, fase: x }); };
+        const nube = () => { const g = new T.Group(); for (const [a, b, r] of [[0, 0, 1], [1, -0.15, 0.75], [-1, -0.12, 0.8], [0.4, 0.5, 0.7]]) { const m = new T.Mesh(f.bola(r, 14), f.mat('#ffffff', { luz: 0.4, rugoso: 1 })); m.position.set(a, b, 0); g.add(m); } return g; };
+        for (const [x, y, k] of [[-22, 11.5, 1.7], [-7, 13, 2.2], [9, 11.8, 1.6], [24, 13, 2.1]]) poner(nube(), x, y, -24, k);
+        const z = -ANCHO / 2 - 8;
+        poner(f.crear('trofeo'), -11, 6.6, z, 1.7, 0.5); poner(f.crear('balon'), 0, 6.9, z, 1.5, 0.6); poner(f.crear('estrella'), 11, 6.6, z, 1.5, 0.5);
+        ['#ff5fb0', '#ffd23f', '#3fc6ff', '#3ddc62', '#ff9326', '#9a4dff'].forEach((c, i) => poner(f.globo(c), [-17.5, -15.8, -5.6, 5.6, 16, 17.7][i], 6.4 + (i % 2) * 0.8, z + 0.6, 0.95));
+        climaActual = null;
+    }
+
     /** Ajusta cielo, luces, pasto y clima. */
     let climaActual = null;
     function clima(c, alta) {
         if (c === climaActual) return;
         climaActual = c;
-        const pal = PALETAS[c] || PALETAS.despejado;
+        const pal = (deFiesta ? PALETAS_FIESTA : PALETAS)[c] || (deFiesta ? PALETAS_FIESTA : PALETAS).despejado;
         const t = lienzoCielo.getContext('2d');
         const g = t.createLinearGradient(0, 0, 0, 256);
         g.addColorStop(0, pal.cielo[0]); g.addColorStop(1, pal.cielo[1]);
@@ -457,12 +490,13 @@ export function crearEstadio(T, escena, modelos, calidadAlta) {
         pintarCancha(c);
         const tarde = c === 'atardecer';
         sol.visible = tarde;
-        estrellas.visible = c === 'despejado' && alta;
+        estrellas.visible = c === 'despejado' && alta && !deFiesta;
         luz.color.set(tarde ? '#ffb070' : '#fff8e7');
         luz.position.set(tarde ? 30 : DESFASE_LUZ, tarde ? 9 : 20, tarde ? -10 : -13);
         luz.intensity = (tarde ? 2.4 : 2.2) * (c === 'nieve' ? 0.95 : 1);
         hemi.intensity = 0.75 + 0.35 * pal.luces;
         hemi.color.set(tarde ? '#ffd2a8' : c === 'nieve' ? '#e2ecff' : '#dbe7ff');
+        if (deFiesta) { hemi.intensity = 1.9; hemi.groundColor.set('#8fdc7a'); }
         for (const h of halos) h.material.opacity = Math.min(1, 0.35 + 0.6 * pal.luces);
         gotas.visible = c === 'lluvia';
         copos.visible = c === 'nieve';
@@ -470,14 +504,15 @@ export function crearEstadio(T, escena, modelos, calidadAlta) {
 
     function calidad(alta) {
         luz.castShadow = alta;
-        estrellas.visible = climaActual === 'despejado' && alta;
-        for (const h of halos) h.visible = alta;
+        estrellas.visible = climaActual === 'despejado' && alta && !deFiesta;
+        for (const h of halos) h.visible = alta && !deFiesta;
     }
     calidad(calidadAlta);
 
     /** Mueve lo que cambia en cada cuadro. */
     function actualizar({ dt, reloj, euforia, red, partido, centroX, alta }) {
         if (alta || euforia > 0) moverPublico(reloj, euforia);
+        for (const d of decorado) { d.o.position.y = d.y + Math.sin(reloj * 1.7 + d.fase) * 0.2 + Math.max(0, Math.sin(reloj * 9 + d.fase)) * Math.min(1, euforia) * 0.7; if (d.giro) d.o.rotation.y += dt * d.giro * (1 + euforia * 5); }
         for (const p of porterias) {
             const inflado = red && red.y === p.yLinea ? Math.sin((1 - red.t / 0.7) * Math.PI) * 0.8 : 0;
             p.red.scale.x = 1 + inflado / 1.6;
@@ -499,5 +534,5 @@ export function crearEstadio(T, escena, modelos, calidadAlta) {
         luz.position.x = centroX + off;
     }
 
-    return { clima, calidad, actualizar, luz, pasto };
+    return { clima, calidad, actualizar, luz, pasto, fiesta };
 }

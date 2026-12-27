@@ -3,6 +3,8 @@
 // Las cartas, los fragmentos del MVP y el lugar los lleva el Worker (/sobre/evento y /subasta).
 import { desbloqueado, textoCandado } from './progreso.js';
 import { avanzarMisiones, agruparCartas } from './economia.js';
+import { registrarAvance } from './temporada.js';
+import { diaDe } from './reglas.js';
 import { MVP, PODERES_MVP, mvpActivo } from './mvp.js';
 import {
     SOBRE_EVENTO, OBJETIVO_CARTAS, PREMIOS_SUBASTA, premioSubasta, siguienteMinimo, textoLugares, fragmentosPremio,
@@ -183,7 +185,7 @@ export function crearSubasta(c) {
         $('gacha-seccion-cuerpo').querySelectorAll('[data-accion^="subasta-"]').forEach(x => { x.disabled = true; });
         const r = await sesion.abrirSobreEvento(tipo);
         if (!r.ok) { toast(esc(r.datos?.error || (r.status === 0 ? 'Sin conexión: los sobres necesitan internet' : 'No se pudo abrir el sobre'))); secciones.pintar(); return; }
-        await sesion.guardarLocal(avanzarMisiones(sesion.usuario, { sobre1: 1 }));
+        await sesion.guardarLocal(registrarAvance(avanzarMisiones(sesion.usuario, { sobre1: 1 }), { sobres: 1 }, Date.now(), diaDe(Date.now())));
         const cartas = tipo === 'diez' ? agruparCartas(r.recibio) : r.recibio;
         // La carta dorada del MVP va al final, con los fragmentos que le tocaron
         const lista = r.mvp?.fragmentos > 0 ? [...cartas, { id: r.mvp.id, rareza: 'mvp', cantidad: r.mvp.fragmentos }] : cartas;

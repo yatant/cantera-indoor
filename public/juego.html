@@ -39,7 +39,7 @@
     "publisher": { "@type": "SportsOrganization", "name": "La Cantera Indoor", "url": "https://cantera-indoor.web.app/" }
   }
   </script>
-  <meta name="theme-color" content="#0b0d12">
+  <meta name="theme-color" content="#4a6bff">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/icons/icono.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
@@ -51,6 +51,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
   <link rel="stylesheet" href="/css/juego-sistema.css">
   <link rel="stylesheet" href="/css/juego.css">
+  <link rel="stylesheet" href="/css/juego-juguete.css">
 </head>
 <body>
 
@@ -155,8 +156,8 @@
 
 <!-- =========================== GACHA: MENÚ =========================== -->
 <section id="p-gacha-menu" class="pantalla gacha-home">
-  <!-- Estadio de noche en capas (paralaje con el puntero o la inclinación): público, reflectores que barren, luz y pasto -->
-  <div class="gh-fondo" aria-hidden="true"><i class="gh-publico"></i><i class="gh-reflector izq"></i><i class="gh-reflector der"></i><i class="gh-luz"></i><i class="gh-piso"></i></div>
+  <!-- Mundo de juguete en 3D (mundo3d.js); mientras carga o si no hay 3D, cielo, nubes y pasto en CSS -->
+  <div class="gh-fondo" aria-hidden="true"><i class="gh-nubes"></i><i class="gh-piso"></i><canvas id="gacha-mundo"></canvas></div>
   <header class="gh-top">
     <button class="icono gh-volver" data-ir="entrada" aria-label="Volver"><i class="fa-solid fa-arrow-left"></i></button>
     <button class="gh-perfil" data-ir="gacha-perfil" aria-label="Perfil">
@@ -180,7 +181,7 @@
     <!-- Recuadro del evento MVP (subasta): solo mientras corre un evento o se ven sus resultados -->
     <button class="gh-evento-mvp" id="gacha-evento-mvp" data-gacha-seccion="subasta" hidden></button>
     <button class="gh-tarjeta gh-copa" id="btn-gacha-copa">
-      <span class="gh-tarjeta-arte"><i class="fa-solid fa-trophy"></i></span>
+      <span class="gh-tarjeta-arte" id="gacha-copa-arte"><i class="fa-solid fa-trophy"></i></span>
       <span class="gh-tarjeta-texto"><b>Jugar la Copa</b><small><i class="fa-solid fa-bolt"></i> 3 · premios ×3 · 5 partidos</small></span>
     </button>
     <div class="gh-tarjetas-grid" id="gacha-opciones"></div>
@@ -190,7 +191,7 @@
   <!-- «Hoy te falta»: botón flotante con campana y número de pendientes; se despliega al tocarlo -->
   <div class="gh-hoy" id="gacha-hoy" hidden>
     <div class="gh-resumen" id="gacha-resumen" role="dialog" aria-label="Hoy te falta" hidden></div>
-    <button class="gh-hoy-btn" id="gacha-hoy-btn" aria-expanded="false" aria-controls="gacha-resumen" aria-label="Hoy te falta"><i class="fa-solid fa-bell"></i><b class="gh-hoy-num" id="gacha-hoy-num">0</b></button>
+    <button class="gh-hoy-btn" id="gacha-hoy-btn" aria-expanded="false" aria-controls="gacha-resumen" aria-label="Hoy te falta"><span id="gacha-campana"><i class="fa-solid fa-bell"></i></span><b class="gh-hoy-num" id="gacha-hoy-num">0</b></button>
   </div>
 </section>
 
@@ -422,6 +423,7 @@
     <button class="jugada-gacha" data-jugada="3"><b>3</b><span>Jugada</span></button>
   </div>
   <div class="jugadas-gacha pases-turnos" id="pases-turnos" hidden></div>
+  <div class="duelo-turnos" id="duelo-turnos" hidden></div>
   <div class="botones-juego">
     <button class="boton-juego b" id="boton-b"><span id="etiqueta-b">Tiro</span></button>
     <button class="boton-juego a" id="boton-a"><span id="etiqueta-a">Pase</span></button>

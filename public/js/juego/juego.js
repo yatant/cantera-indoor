@@ -739,7 +739,7 @@ $('btn-simular-partido').addEventListener('click', () => {
         if (t.gacha.unico) {
             partido = simularTurnos({
                 mios: k.mios, rivales: k.suyos, formacion: k.formaciones[0], formacionRival: k.formaciones[1] || '2-1-2', semilla,
-                energiaInicial: t.gacha.energiaInicial, nivelCuenta: t.gacha.nivelCuenta, nivel: t.nivel, ventaja: rival.ventaja || [1, 1],
+                energiaInicial: t.gacha.energiaInicial, nivelCuenta: t.gacha.nivelCuenta, nivel: t.nivel, ventaja: rival.ventaja || [1, 1], ...(t.gacha.opciones || {}),
             });
         } else {
             partido = simularTiempoReal({
@@ -823,6 +823,7 @@ function jugarTurnosGacha(t, rival) {
         energiaInicial: t.gacha.energiaInicial, nivelCuenta: t.gacha.nivelCuenta, nivel: t.nivel,
         uniformes: uniformesContra(t.nivel), estiloBalon: balonMio(), clima: climaDe(semilla),
         ventaja: rival.ventaja || [1, 1],   // modo historia: ventaja por poder (historia.js → ventajaPoder)
+        ...(t.gacha.opciones || {}),         // Gira de leyendas: { mods, posesiones }
         alTerminar: (partido) => {
             estado.partida = null;
             guardarTorneo(t, t.nivel, { tiempo: 999, goles: partido.goles });
@@ -971,6 +972,7 @@ function cerrarPartido(partido, ganoPenales) {
         p.premiosGacha = t.gacha.alPartido({
             gano: p.gano, nivel: t.nivel, golesFavor: gf, golesContra: gc, golesPor: partido.golesPor || {},
             campeon: !t.gacha.unico && p.gano && t.nivel === NIVELES, jugadas: partido.gacha?.usadas?.[0] || 0, copa: !t.gacha.unico,
+            pulso: partido.gacha?.pulso || null,   // tiros perfectos, atajadas adivinadas y planes leídos
             lesionados: (partido.gacha?.lesiones || []).filter(l => l.eq === 0).map(l => l.id),
         });
         // Copa del gacha: guarda por dónde va para poder reanudarla si se cierra a la mitad
@@ -1019,6 +1021,7 @@ function mostrarResultado(p, partido, ganoPenales) {
         ? `Siguiente: ${esc(t.rivales[t.nivel].nombre)} <i class="fa-solid fa-arrow-right"></i>`
         : t.gacha?.unico ? 'Continuar <i class="fa-solid fa-arrow-right"></i>' : 'Ver puntuación final <i class="fa-solid fa-flag-checkered"></i>';
     btn.onclick = () => {
+        btn.onclick = null;   // un doble toque terminaría dos veces y mandaría a la pantalla de inicio
         sonar('boton');
         if (sigue) { t.nivel++; antesDelPartido(); } else terminarTorneo(t.gacha?.unico ? p.gano : p.gano && t.nivel === NIVELES);
     };
@@ -1788,17 +1791,20 @@ function empezarCopaGacha({ equipo, septimo = null, formacion, energiaInicial = 
 
 /**
  * Un solo partido del gacha (torre, reto diario): `rival` = { nombre, lema, jugadores, media }, `nivel` =
- * inteligencia 1..5 y `titulo` lo que se ve en la previa. Al terminar llama alTerminar({ campeon: ganó }).
+ * inteligencia 1..5 y `titulo` lo que se ve en la previa. `opciones` = { mods, posesiones } de la Gira y
+ * `directo` se salta la previa. Al terminar llama alTerminar({ campeon: ganó }).
  */
-function empezarPartidoGacha({ equipo, septimo = null, formacion, energiaInicial = 3, nivelCuenta = 1, rival, nivel, titulo, alPartido, alTerminar, alFormacion }) {
+function empezarPartidoGacha({ equipo, septimo = null, formacion, energiaInicial = 3, nivelCuenta = 1, rival, nivel, titulo, alPartido, alTerminar, alFormacion, opciones = null, directo = false }) {
     activarSonido();
     const semilla = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
     estado.formacion = formacion;
     const rivales = Array.from({ length: NIVELES }, () => rival);
     estado.torneo = {
         equipo, semilla, nivel: Math.max(1, Math.min(NIVELES, nivel)), partidos: [], rivales,
-        gacha: { alPartido, alTerminar, alFormacion, energiaInicial, nivelCuenta, unico: true, titulo, septimo },
+        gacha: { alPartido, alTerminar, alFormacion, energiaInicial, nivelCuenta, unico: true, titulo, septimo, opciones, directo },
     };
+    // Gira: sin previa, directo a la cancha
+    if (directo) { pantallaCompletaHorizontal().finally(() => jugarPartido()); return; }
     irAPrevia();
 }
 
@@ -1828,6 +1834,7 @@ let gachaCargando = null;
 function cargarGacha() {
     gachaCargando ??= import('./gacha/pantallas.js').then(({ crearGacha }) => (gachaCreado = crearGacha({
         $, esc, fmt, ir, sonar, toast, corto, mediaDe,
+        calidad: configGraficos,
         base: () => estado.base,
         empezarCopa: empezarCopaGacha,
         empezarPartido: empezarPartidoGacha,
