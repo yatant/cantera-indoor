@@ -10,7 +10,7 @@
   --cc-contorno: 2px 0 0 var(--cc-tinta), -2px 0 0 var(--cc-tinta), 0 2px 0 var(--cc-tinta), 0 -2px 0 var(--cc-tinta), 1.5px 1.5px 0 var(--cc-tinta), -1.5px 1.5px 0 var(--cc-tinta), 1.5px -1.5px 0 var(--cc-tinta), -1.5px -1.5px 0 var(--cc-tinta), 0 4px 0 var(--cc-tinta);
   --cc-contorno-fino: 1px 0 0 var(--cc-tinta), -1px 0 0 var(--cc-tinta), 0 1px 0 var(--cc-tinta), 0 -1px 0 var(--cc-tinta), 0 2px 0 var(--cc-tinta);
   --cc-piso: 0 5px 0 var(--cc-tinta);
-  --cc-brillo-arriba: inset 0 3px 0 rgba(255, 255, 255, .42), inset 0 -5px 0 rgba(29, 17, 99, .2);
+  --cc-brillo-arriba: inset 0 3px 0 rgba(255, 255, 255, .42), inset 0 -5px 0 rgba(12, 32, 71, .2);
 }
 
 /* ---------- Fondo: cielo con balones y estrellas que caminan en diagonal ---------- */
@@ -32,7 +32,7 @@ body::before { content: ''; position: fixed; inset: -160px; z-index: -1; pointer
 .cc-nivel, .gacha-nivel { color: var(--cc-oro-claro); }
 
 /* ---------- Iconos 3D ---------- */
-.obj3d { width: 100%; height: 100%; display: block; object-fit: contain; pointer-events: none; user-select: none; -webkit-user-select: none; filter: drop-shadow(0 3px 0 rgba(29, 17, 99, .4)); }
+.obj3d { width: 100%; height: 100%; display: block; object-fit: contain; pointer-events: none; user-select: none; -webkit-user-select: none; filter: drop-shadow(0 3px 0 rgba(12, 32, 71, .4)); }
 .btn .obj3d, .cc-etiqueta .obj3d, .nota .obj3d { display: inline-block; width: 1.6em; height: 1.6em; vertical-align: -.45em; }
 @keyframes jug-menea { 0%, 72%, 100% { transform: none; } 78% { transform: rotate(-9deg) scale(1.1); } 84% { transform: rotate(8deg) scale(1.12); } 90% { transform: rotate(-4deg) scale(1.04); } }
 @keyframes jug-flota { 50% { transform: translateY(-5px) rotate(3deg); } }
@@ -44,8 +44,8 @@ body::before { content: ''; position: fixed; inset: -160px; z-index: -1; pointer
 .btn.primario, .btn.especial, .btn.gacha, .btn.ok { border-color: var(--cc-tinta); box-shadow: var(--cc-brillo-arriba), var(--cc-piso); text-shadow: var(--cc-contorno-fino); }
 .btn.primario { background: var(--cc-grad-accion); } .btn.especial, .btn.gacha { background: var(--cc-grad-especial); }
 .btn.premio { border-color: var(--cc-tinta); background: var(--cc-grad-premio); color: var(--cc-tinta); box-shadow: var(--cc-brillo-arriba), var(--cc-piso); }
-.btn.fantasma { background: rgba(29, 17, 99, .35); box-shadow: none; }
-.btn:disabled, .btn.primario:disabled, .btn.especial:disabled, .btn.gacha:disabled, .btn.premio:disabled, .btn.ok:disabled { border: 3px solid rgba(29, 17, 99, .6); background: var(--cc-grad-bloqueado); color: var(--cc-bloqueado-texto); opacity: .9; box-shadow: none; text-shadow: none; }
+.btn.fantasma { background: rgba(12, 32, 71, .35); box-shadow: none; }
+.btn:disabled, .btn.primario:disabled, .btn.especial:disabled, .btn.gacha:disabled, .btn.premio:disabled, .btn.ok:disabled { border: 3px solid rgba(12, 32, 71, .6); background: var(--cc-grad-bloqueado); color: var(--cc-bloqueado-texto); opacity: .9; box-shadow: none; text-shadow: none; }
 .btn.chico { border-width: 2.5px; border-radius: 13px; box-shadow: var(--cc-brillo-arriba), 0 3px 0 var(--cc-tinta); }
 .icono { border: var(--cc-linea); background: var(--cc-grad-nav); box-shadow: var(--cc-brillo-arriba), 0 4px 0 var(--cc-tinta); }
 .icono:hover { border-color: var(--cc-tinta); filter: brightness(1.1); }
@@ -68,12 +68,12 @@ body::before { content: ''; position: fixed; inset: -160px; z-index: -1; pointer
 .cc-progreso::before, .gacha-barra::before { background: repeating-linear-gradient(115deg, rgba(255, 255, 255, .28) 0 7px, transparent 7px 14px) 0 0 / 200% 100%, linear-gradient(180deg, var(--c2), var(--c1)); }
 .cc-cuenta-datos .gacha-barra { height: 9px; }
 .cc-punto, .gh-punto { width: 15px; height: 15px; border: 2.5px solid #fff; outline: 2px solid var(--cc-tinta); }
-.barra { background: linear-gradient(180deg, #3f8cff, #3546dd); border-bottom: 4px solid var(--cc-tinta); box-shadow: inset 0 3px 0 rgba(255, 255, 255, .3); }
-.ccg-pildora { border: 2.5px solid var(--cc-tinta); background: var(--cc-fondo-0); box-shadow: inset 0 2px 0 rgba(29, 17, 99, .7), 0 3px 0 var(--cc-tinta); }
+.barra { background: linear-gradient(180deg, #3f8cff, #2054bd); border-bottom: 4px solid var(--cc-tinta); box-shadow: inset 0 3px 0 rgba(255, 255, 255, .3); }
+.ccg-pildora { border: 2.5px solid var(--cc-tinta); background: var(--cc-fondo-0); box-shadow: inset 0 2px 0 rgba(12, 32, 71, .7), 0 3px 0 var(--cc-tinta); }
 .ccg-pildora .cc-mas { background: var(--cc-grad-ok); box-shadow: 0 0 0 2px var(--cc-tinta); }
 .cc-cuenta, .gh-perfil { border: 2.5px solid var(--cc-tinta); background: var(--cc-grad-especial); box-shadow: inset 0 3px 0 rgba(255, 255, 255, .28), 0 4px 0 var(--cc-tinta); }
 .gh-avatar, .cc-cuenta-avatar { border: 2.5px solid var(--cc-tinta); background: linear-gradient(180deg, #7fe0ff, #3f9bff); box-shadow: none; }
-.modal { background: rgba(29, 17, 99, .7); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.modal { background: rgba(12, 32, 71, .7); backdrop-filter: none; -webkit-backdrop-filter: none; }
 .modal:not([hidden]) .caja { animation: jug-aparece .5s var(--curva-rebote); }
 @keyframes jug-aparece { from { opacity: 0; transform: scale(.55) rotate(-4deg); } }
 .toast { border: var(--cc-linea); background: var(--cc-grad-premio); color: var(--cc-tinta); box-shadow: var(--cc-brillo-arriba), var(--cc-piso); font-weight: 900; transition: transform .45s var(--curva-rebote), opacity .2s; }
@@ -82,7 +82,7 @@ body::before { content: ''; position: fixed; inset: -160px; z-index: -1; pointer
 /* Cabecera de modo con su objeto 3D */
 .cc-hero { border: var(--cc-linea); background: repeating-conic-gradient(from 0deg at 46px 50%, rgba(255, 255, 255, .13) 0 9deg, transparent 9deg 18deg), var(--g); box-shadow: var(--cc-luz-borde), var(--cc-piso); margin-bottom: 14px; }
 .cc-hero::after { display: none; }
-.cc-hero.accion { --g: var(--cc-grad-fuego); } .cc-hero.premio { --g: linear-gradient(180deg, #ffb52e, #f0701a); } .cc-hero.ok { --g: linear-gradient(180deg, #2fc95a, #128a4a); }
+.cc-hero.accion { --g: var(--cc-grad-fuego); } .cc-hero.premio { --g: linear-gradient(180deg, #ffd23f, #c99700); } .cc-hero.ok { --g: linear-gradient(180deg, #2fc95a, #128a4a); }
 .cc-hero-ico { overflow: visible; background: none; border: 0; box-shadow: none; }
 .cc-hero-ico .obj3d { width: 128%; height: 128%; margin: -14%; animation: jug-flota 2.4s ease-in-out infinite; }
 .cc-hero-texto > small { color: #fff; }
@@ -106,7 +106,7 @@ body::before { content: ''; position: fixed; inset: -160px; z-index: -1; pointer
 .gh-plataforma { border: 2.5px solid var(--cc-tinta); background: var(--c); box-shadow: 0 5px 0 var(--cc-tinta); }
 .gh-placa { border: 2.5px solid var(--cc-tinta); background: #fff; color: var(--cc-tinta); box-shadow: 0 3px 0 var(--cc-tinta); transition: transform var(--dur-m) var(--curva-rebote); }
 .gh-placa .gacha-cat { border-width: 2px; color: var(--cc-tinta); text-shadow: none; }
-.gh-placa .estrellas .est-normal, .gh-placa .estrellas .est-amarilla { color: #ff9f1a; text-shadow: none; }
+.gh-placa .estrellas .est-normal, .gh-placa .estrellas .est-amarilla { color: #d9a400; text-shadow: none; }
 .gh-ficha:hover .gh-placa { transform: scale(1.1) rotate(-2deg); }
 .gh-xp-texto { color: #fff; }
 .gh-poder { color: var(--cc-oro-claro); }
@@ -129,10 +129,10 @@ body::before { content: ''; position: fixed; inset: -160px; z-index: -1; pointer
 .gh-tarjetas-grid .gh-tarjeta.grande { background: var(--cc-grad-especial); border-color: var(--cc-tinta); box-shadow: var(--cc-brillo-arriba), 0 4px 0 var(--cc-tinta); }
 .gh-tarjetas-grid .gh-tarjeta.grande.fuego { background: var(--cc-grad-fuego); }
 .gh-tarjetas-grid .gh-tarjeta:not(.grande):not(.cerrada):nth-child(5n+3) { background: linear-gradient(180deg, #35d0ff, #1c86e8); }
-.gh-tarjetas-grid .gh-tarjeta:not(.grande):not(.cerrada):nth-child(5n+4) { background: linear-gradient(180deg, #ff86c8, #e83a93); }
+.gh-tarjetas-grid .gh-tarjeta:not(.grande):not(.cerrada):nth-child(5n+4) { background: linear-gradient(180deg, #ff7070, #d7263d); }
 .gh-tarjetas-grid .gh-tarjeta:not(.grande):not(.cerrada):nth-child(5n+5) { background: linear-gradient(180deg, #4be36a, #17a04a); }
-.gh-tarjetas-grid .gh-tarjeta:not(.grande):not(.cerrada):nth-child(5n+6) { background: linear-gradient(180deg, #ffb13d, #f0701a); }
-.gh-tarjetas-grid .gh-tarjeta.cerrada { border: 3px solid rgba(29, 17, 99, .65); background: var(--cc-grad-bloqueado); box-shadow: none; }
+.gh-tarjetas-grid .gh-tarjeta:not(.grande):not(.cerrada):nth-child(5n+6) { background: linear-gradient(180deg, #5b9bff, #1d4fd8); }
+.gh-tarjetas-grid .gh-tarjeta.cerrada { border: 3px solid rgba(12, 32, 71, .65); background: var(--cc-grad-bloqueado); box-shadow: none; }
 .gh-tarjeta:not(.cerrada):active { transform: translateY(4px) scale(.98); box-shadow: var(--cc-brillo-arriba); }
 .gh-dock { border: var(--cc-linea); background: var(--cc-grad-especial); box-shadow: inset 0 3px 0 rgba(255, 255, 255, .28), 0 4px 0 var(--cc-tinta); margin-bottom: 4px; overflow: visible; }
 .gh-dock .gh-op, .gh-dock .gh-op.actual { border: 0; background: none; box-shadow: none; }
@@ -168,7 +168,7 @@ p.cc-eq-lleno { margin: 0 0 8px; }
 /* ---------- Cofre y sobre vivos (objetos3d.js → vitrina) ---------- */
 .con-3d { position: relative; }
 .con-3d > svg, .con-3d > .ccg-sobre-arte { visibility: hidden; }
-.obj3d-vivo { position: absolute; left: 50%; top: 50%; width: 190%; height: auto; aspect-ratio: 1; transform: translate(-50%, -50%); pointer-events: none; filter: drop-shadow(0 10px 14px rgba(29, 17, 99, .45)); }
+.obj3d-vivo { position: absolute; left: 50%; top: 50%; width: 190%; height: auto; aspect-ratio: 1; transform: translate(-50%, -50%); pointer-events: none; filter: drop-shadow(0 10px 14px rgba(12, 32, 71, .45)); }
 .ccg-sobre-cuerpo .obj3d-vivo { width: 200%; }
 .gira-nodo-ico .obj3d, .cc-tienda-ico .obj3d { width: 130%; height: 130%; margin: -15%; }
 .gira-carta-ico .obj3d { width: 125%; height: 125%; margin: -12%; }
@@ -206,8 +206,8 @@ p.cc-eq-lleno { margin: 0 0 8px; }
 .cc-div-izq .cc-sobre-arte { height: 58px; }
 /* ---------- Tiendas: puestos de colores con su objeto grande ---------- */
 .cc-tiendas .cc-tienda { min-height: 92px; padding: 8px; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 2px; display: flex; background: linear-gradient(180deg, var(--p1), var(--p2)); --p1: #3fa9ff; --p2: #2563eb; }
-.cc-tiendas .cc-tienda:nth-child(4n+2) { --p1: #ff7ac0; --p2: #db2f86; } .cc-tiendas .cc-tienda:nth-child(4n+3) { --p1: #b98bff; --p2: #7c3aed; } .cc-tiendas .cc-tienda:nth-child(4n) { --p1: #ffa94d; --p2: #e0531f; }
-.cc-tiendas .cc-tienda.bloqueada { --p1: #6d70c9; --p2: #4b4aa3; }
+.cc-tiendas .cc-tienda:nth-child(4n+2) { --p1: #ff7070; --p2: #cf2038; } .cc-tiendas .cc-tienda:nth-child(4n+3) { --p1: #46dd74; --p2: #128a42; } .cc-tiendas .cc-tienda:nth-child(4n) { --p1: #35d0ff; --p2: #1579d0; }
+.cc-tiendas .cc-tienda.bloqueada { --p1: #5478c0; --p2: #3c5485; }
 .cc-tiendas .cc-tienda-ico { width: 48px; height: 48px; background: none; border: 0; box-shadow: none; }
 .cc-tiendas .cc-tienda:not(.bloqueada) .obj3d { animation: jug-menea 6s ease-in-out infinite; animation-delay: calc(var(--i) * -.7s); }
 .cc-tiendas .cc-tienda-texto { width: 100%; text-align: center; } .cc-tiendas .cc-tienda-texto b { white-space: normal; font-style: normal; font-size: 14px; color: #fff; text-shadow: var(--cc-contorno); }
@@ -218,7 +218,7 @@ p.cc-eq-lleno { margin: 0 0 8px; }
 #p-partido .boton-juego:active { transform: translateY(5px); box-shadow: 0 1px 0 var(--cc-tinta), inset 0 6px 0 rgba(255, 255, 255, .35); }
 #p-partido .jugada-gacha { border: 3px solid var(--cc-tinta); box-shadow: 0 4px 0 var(--cc-tinta), inset 0 3px 0 rgba(255, 255, 255, .28); }
 #p-partido .control-gacha .btn, #p-partido .control-gacha button { border: 3px solid var(--cc-tinta); box-shadow: 0 3px 0 var(--cc-tinta); }
-#p-partido .marcador, #p-partido .hud-puntos, #p-partido .reloj { background: #3b2fb0; border: 3px solid var(--cc-tinta); box-shadow: 0 4px 0 var(--cc-tinta); }
+#p-partido .marcador, #p-partido .hud-puntos, #p-partido .reloj { background: #234384; border: 3px solid var(--cc-tinta); box-shadow: 0 4px 0 var(--cc-tinta); }
 .duelo-porteria.con-3d .duelo-zona { border-inline: 0; }
 .mensaje.largo { font-size: clamp(24px, 4.6vw, 44px); line-height: 1.15; padding: 0 10%; }
 /* Marcador en teléfono acostado: todo en un renglón, también en la prórroga */

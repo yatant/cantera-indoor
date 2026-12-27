@@ -24,13 +24,13 @@ export const SUPER = {
     barrida: { nombre: 'Barrida gigante', color: '#22c55e', icono: 'fa-person-skating', duracion: 0.9, radio: 2.4, cuando: ['defensa'] },
     turbo: { nombre: 'Turbo', color: '#38bdf8', icono: 'fa-gauge-high', duracion: 4, cuando: ['ataque', 'defensa'] },
     tornado: { nombre: 'Tornado', color: '#a3e635', icono: 'fa-tornado', duracion: 2.6, radio: 2.8, cuando: ['ataque', 'defensa'] },
-    teletransporte: { nombre: 'Teletransporte', color: '#e879f9', icono: 'fa-wand-magic-sparkles', duracion: 0, distancia: 8, cuando: ['ataque', 'defensa'] },
+    teletransporte: { nombre: 'Teletransporte', color: '#60a5fa', icono: 'fa-wand-magic-sparkles', duracion: 0, distancia: 8, cuando: ['ataque', 'defensa'] },
     muralla: { nombre: 'Muralla', color: '#a8a29e', icono: 'fa-dungeon', duracion: 6, cuando: ['defensa'] },
-    terremoto: { nombre: 'Terremoto', color: '#d97706', icono: 'fa-house-crack', duracion: 1.2, cuando: ['defensa'] },
+    terremoto: { nombre: 'Terremoto', color: '#ca8a04', icono: 'fa-house-crack', duracion: 1.2, cuando: ['defensa'] },
     meteoro: { nombre: 'Meteoro', color: '#f43f5e', icono: 'fa-meteor', duracion: 0, cuando: ['ataque', 'defensa'] },
     humo: { nombre: 'Bomba de humo', color: '#94a3b8', icono: 'fa-smog', duracion: 5, radio: 4.2, cuando: ['defensa'] },
     escudo: { nombre: 'Escudo', color: '#facc15', icono: 'fa-shield', duracion: 6, cuando: ['ataque'] },
-    coloso: { nombre: 'Coloso', color: '#fb923c', icono: 'fa-dumbbell', duracion: 6, cuando: ['ataque', 'defensa'] },
+    coloso: { nombre: 'Coloso', color: '#ff6b5a', icono: 'fa-dumbbell', duracion: 6, cuando: ['ataque', 'defensa'] },
 };
 export const LISTA_SUPER = Object.keys(SUPER);
 

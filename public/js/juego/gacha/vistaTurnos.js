@@ -20,7 +20,7 @@ import { confeti } from './visual.js';
 import { coloresConfeti } from './efectos.js';
 
 /** Color del número de potencia de cada tiro (efectos.js → tonoPotencia). */
-const COLOR_POTENCIA = { oro: '#fde047', naranja: '#fb923c', blanco: '#f8fafc', gris: '#cbd5e1' };
+const COLOR_POTENCIA = { oro: '#fde047', rojo: '#ff6b5a', blanco: '#f8fafc', gris: '#cbd5e1' };
 
 const $ = (id) => document.getElementById(id);
 const leerLocal = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
@@ -308,7 +308,7 @@ export function iniciarPartidoTurnos({ esc, mios, rival, formacion, semilla, ene
         }
         if (e.tipo === 'jugada') {
             const f = fig(eqs[e.eq][e.de]);
-            dibujo.flotante(f.x, f.y, `${'●'.repeat(e.costo)} ${e.nombre}`, 1, e.eq === 0 ? '#c4b5fd' : '#fda4af');
+            dibujo.flotante(f.x, f.y, `${'●'.repeat(e.costo)} ${e.nombre}`, 1, e.eq === 0 ? '#93c5fd' : '#fda4af');
             sonar(e.costo === 3 ? 'superListo' : 'pase');
             narrar(`${eqs[e.eq][e.de].nombre} prepara ${e.nombre}`);
             await esperar(0.8);

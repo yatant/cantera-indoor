@@ -6,8 +6,8 @@
 import { cargarTres } from './tres.js';
 
 export const COLOR = Object.freeze({
-    rojo: '#ff4b55', naranja: '#ff9326', amarillo: '#ffd23f', oro: '#ffbf1f', verde: '#3ddc62', bosque: '#1fae4b', celeste: '#3fc6ff', azul: '#3478ff',
-    morado: '#9a4dff', rosa: '#ff5fb0', blanco: '#ffffff', crema: '#fff1cf', cafe: '#a5602f', madera: '#d08a45', gris: '#a9b7d0', acero: '#d8e4f5', tinta: '#2a1a5e', hielo: '#a9f3ff',
+    rojo: '#ff4b55', bermellon: '#ff5a3f', amarillo: '#ffd23f', oro: '#ffbf1f', verde: '#3ddc62', bosque: '#1fae4b', celeste: '#3fc6ff', azul: '#3478ff',
+    anil: '#2459e6', coral: '#ff6a70', blanco: '#ffffff', crema: '#fff1cf', cafe: '#a5602f', madera: '#d08a45', gris: '#a9b7d0', acero: '#d8e4f5', tinta: '#122a5e', hielo: '#a9f3ff',
 });
 const C = COLOR;
 
@@ -80,7 +80,7 @@ export function construir(T) {
     }
     function moneda() {
         return grupo(pieza(cil(1, 1, 0.26, 36), C.oro, [], [Math.PI / 2, 0, 0], { luz: 0.1 }), pieza(cil(0.78, 0.78, 0.3, 36), C.amarillo, [], [Math.PI / 2, 0, 0], { borde: false }),
-            mover(estrella(0.5, C.naranja, 0.44), 0, 0, 0));
+            mover(estrella(0.5, C.bermellon, 0.44), 0, 0, 0));
     }
     function diamante(color = C.celeste) {
         const m = new T.MeshStandardMaterial({ color, roughness: 0.12, metalness: 0.05, emissive: color, emissiveIntensity: 0.28, flatShading: true });
@@ -109,7 +109,7 @@ export function construir(T) {
         g.userData.tapa = tapa;
         return g;
     }
-    const SOBRES = { gratis: [C.verde, C.celeste], uno: [C.azul, C.morado], diez: [C.naranja, C.amarillo], cien: [C.morado, C.rosa], evento: [C.rojo, C.amarillo] };
+    const SOBRES = { gratis: [C.verde, C.celeste], uno: [C.azul, C.anil], diez: [C.bermellon, C.amarillo], cien: [C.anil, C.coral], evento: [C.rojo, C.amarillo] };
     function sobre(tipo = 'uno') {
         const [a, b] = SOBRES[tipo] || SOBRES.uno;
         const g = grupo(pieza(caja(1.5, 1.7, 0.34, 0.1, 0.09), a, [0, -0.1, 0]));
@@ -122,7 +122,7 @@ export function construir(T) {
         return grupo(pieza(extruir(s, 0.44, 0.09), C.rojo), pieza(caja(0.26, 1.5, 0.5, 0.04, 0.03), C.blanco, [0, -0.2, 0], [], { borde: false }), mover(estrella(0.24, C.amarillo, 0.12), 0, 0, 0.26));
     }
     function libro() {
-        const g = grupo(pieza(caja(1.7, 1.9, 0.18, 0.1), C.morado, [0, 0, -0.22]), pieza(caja(1.56, 1.74, 0.4, 0.05, 0.03), C.crema, [0.05, 0, 0]), pieza(caja(1.7, 1.9, 0.18, 0.1), C.morado, [0, 0, 0.22]), pieza(caja(0.22, 1.9, 0.6, 0.08), C.amarillo, [-0.8, 0, 0]));
+        const g = grupo(pieza(caja(1.7, 1.9, 0.18, 0.1), C.anil, [0, 0, -0.22]), pieza(caja(1.56, 1.74, 0.4, 0.05, 0.03), C.crema, [0.05, 0, 0]), pieza(caja(1.7, 1.9, 0.18, 0.1), C.anil, [0, 0, 0.22]), pieza(caja(0.22, 1.9, 0.6, 0.08), C.amarillo, [-0.8, 0, 0]));
         g.add(mover(estrella(0.5, C.amarillo, 0.2), 0.1, 0.1, 0.36));
         return g;
     }
@@ -133,15 +133,15 @@ export function construir(T) {
         return g;
     }
     function podio() {
-        return grupo([[0, 1.1, C.amarillo, 0], [-0.8, 0.75, C.acero, 1], [0.8, 0.5, C.naranja, 2]].map(([x, h, c]) => pieza(caja(0.8, h, 0.8, 0.08), c, [x, h / 2 - 1, 0])), mover(estrella(0.42, C.rojo, 0.22), 0, 0.6, 0));
+        return grupo([[0, 1.1, C.amarillo, 0], [-0.8, 0.75, C.acero, 1], [0.8, 0.5, C.bermellon, 2]].map(([x, h, c]) => pieza(caja(0.8, h, 0.8, 0.08), c, [x, h / 2 - 1, 0])), mover(estrella(0.42, C.rojo, 0.22), 0, 0.6, 0));
     }
     function corona() {
         const picos = poligono([[-1, -0.55], [1, -0.55], [1.1, 0.6], [0.52, 0.08], [0, 0.95], [-0.52, 0.08], [-1.1, 0.6]]);
-        return grupo(pieza(extruir(picos, 0.46, 0.08), C.oro, [], [], { luz: 0.12 }), pieza(caja(2.1, 0.3, 0.56, 0.08), C.amarillo, [0, -0.55, 0]), ...[[-1.1, 0.72, C.celeste], [0, 1.06, C.rojo], [1.1, 0.72, C.verde]].map(([x, y, c]) => pieza(bola(0.17, 16), c, [x, y, 0])), pieza(bola(0.16, 16), C.rosa, [0, -0.54, 0.26]));
+        return grupo(pieza(extruir(picos, 0.46, 0.08), C.oro, [], [], { luz: 0.12 }), pieza(caja(2.1, 0.3, 0.56, 0.08), C.amarillo, [0, -0.55, 0]), ...[[-1.1, 0.72, C.celeste], [0, 1.06, C.rojo], [1.1, 0.72, C.verde]].map(([x, y, c]) => pieza(bola(0.17, 16), c, [x, y, 0])), pieza(bola(0.16, 16), C.coral, [0, -0.54, 0.26]));
     }
     function castillo() {
         const t = (x, c) => [pieza(cil(0.34, 0.38, 1.3), C.crema, [x, -0.3, 0]), pieza(new T.ConeGeometry(0.46, 0.7, 24), c, [x, 0.7, 0])];
-        return grupo(pieza(caja(1.4, 0.95, 0.6, 0.06), C.crema, [0, -0.48, 0]), pieza(caja(0.5, 0.62, 0.7, 0.24), C.cafe, [0, -0.62, 0.02]), t(-0.8, C.rojo), t(0.8, C.morado), pieza(cil(0.03, 0.03, 0.6, 8), C.tinta, [0, 0.3, 0]), pieza(extruir(poligono([[0, 0], [0.5, 0.17], [0, 0.34]]), 0.1, 0.03), C.verde, [0.02, 0.3, 0]));
+        return grupo(pieza(caja(1.4, 0.95, 0.6, 0.06), C.crema, [0, -0.48, 0]), pieza(caja(0.5, 0.62, 0.7, 0.24), C.cafe, [0, -0.62, 0.02]), t(-0.8, C.rojo), t(0.8, C.anil), pieza(cil(0.03, 0.03, 0.6, 8), C.tinta, [0, 0.3, 0]), pieza(extruir(poligono([[0, 0], [0.5, 0.17], [0, 0.34]]), 0.1, 0.03), C.verde, [0.02, 0.3, 0]));
     }
     function guante(color = C.verde) {
         const g = grupo(pieza(bola(0.68), color, [0, -0.1, 0]), pieza(cil(0.4, 0.5, 0.45), C.blanco, [0, -0.85, 0]));
@@ -150,7 +150,7 @@ export function construir(T) {
         return g;
     }
     function regalo() {
-        return grupo(pieza(caja(1.6, 1.1, 1.4, 0.08), C.rosa, [0, -0.4, 0]), pieza(caja(1.8, 0.36, 1.6, 0.08), C.rojo, [0, 0.26, 0]), pieza(caja(0.32, 1.5, 1.66, 0.04), C.amarillo, [0, -0.2, 0]), pieza(dona(0.3, 0.1), C.amarillo, [-0.32, 0.72, 0], [0, 0, 0.5]), pieza(dona(0.3, 0.1), C.amarillo, [0.32, 0.72, 0], [0, 0, -0.5]), pieza(bola(0.16), C.amarillo, [0, 0.54, 0]));
+        return grupo(pieza(caja(1.6, 1.1, 1.4, 0.08), C.coral, [0, -0.4, 0]), pieza(caja(1.8, 0.36, 1.6, 0.08), C.rojo, [0, 0.26, 0]), pieza(caja(0.32, 1.5, 1.66, 0.04), C.amarillo, [0, -0.2, 0]), pieza(dona(0.3, 0.1), C.amarillo, [-0.32, 0.72, 0], [0, 0, 0.5]), pieza(dona(0.3, 0.1), C.amarillo, [0.32, 0.72, 0], [0, 0, -0.5]), pieza(bola(0.16), C.amarillo, [0, 0.54, 0]));
     }
     function pesa() {
         const g = grupo(pieza(cil(0.12, 0.12, 2, 16), C.acero, [], [0, 0, Math.PI / 2]));
@@ -169,7 +169,7 @@ export function construir(T) {
         const p = [[0, 1], [0.45, 0.86], [0.72, 0.45], [0.8, -0.1], [0.86, -0.8], [0, -0.7]].reverse();
         const g = conCara(grupo(pieza(giro(p), C.blanco, [], [], { luz: 0.12 })), 0.7, 0.35, 1.15);
         for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; g.add(pieza(bola(0.25, 14), C.blanco, [Math.sin(a) * 0.6, -0.78, Math.cos(a) * 0.6], [], { luz: 0.12 })); }
-        for (const s of [-1, 1]) g.add(pieza(bola(0.2, 14), C.blanco, [s * 0.88, 0.05, 0.2]), pieza(bola(0.09, 10), C.rosa, [s * 0.5, 0.12, 0.62], [], { borde: false }));
+        for (const s of [-1, 1]) g.add(pieza(bola(0.2, 14), C.blanco, [s * 0.88, 0.05, 0.2]), pieza(bola(0.09, 10), C.coral, [s * 0.5, 0.12, 0.62], [], { borde: false }));
         return g;
     }
     function tienda() {
@@ -178,13 +178,13 @@ export function construir(T) {
         return g;
     }
     function lista() {
-        const g = grupo(pieza(caja(1.6, 2, 0.26, 0.12), C.naranja), pieza(caja(1.32, 1.6, 0.34, 0.05, 0.03), C.blanco, [0, -0.08, 0], [], { borde: false }), pieza(caja(0.7, 0.3, 0.44, 0.1), C.acero, [0, 0.95, 0]));
+        const g = grupo(pieza(caja(1.6, 2, 0.26, 0.12), C.bermellon), pieza(caja(1.32, 1.6, 0.34, 0.05, 0.03), C.blanco, [0, -0.08, 0], [], { borde: false }), pieza(caja(0.7, 0.3, 0.44, 0.1), C.acero, [0, 0.95, 0]));
         [0.42, -0.05, -0.52].forEach((y, k) => g.add(pieza(caja(0.24, 0.24, 0.1, 0.05, 0.03), k < 2 ? C.verde : C.gris, [-0.42, y, 0.2]), pieza(caja(0.6, 0.12, 0.08, 0.04, 0.02), C.gris, [0.16, y, 0.18], [], { borde: false })));
         return g;
     }
     function martillo() { const g = grupo(pieza(caja(1.5, 0.75, 0.75, 0.14), C.acero, [0, 0.6, 0]), pieza(caja(0.3, 0.85, 0.85, 0.1), C.rojo, [0.62, 0.6, 0]), pieza(cil(0.15, 0.19, 1.7, 18), C.madera, [0, -0.45, 0])); g.rotation.z = 0.5; return g; }
     function candado() { return grupo(pieza(dona(0.46, 0.13, Math.PI), C.acero, [0, 0.18, 0]), pieza(cil(0.13, 0.13, 0.3, 14), C.acero, [-0.46, 0.06, 0]), pieza(cil(0.13, 0.13, 0.3, 14), C.acero, [0.46, 0.06, 0]), pieza(caja(1.5, 1.15, 0.56, 0.16), C.gris, [0, -0.5, 0]), pieza(cil(0.15, 0.15, 0.1), C.tinta, [0, -0.42, 0.28], [Math.PI / 2, 0, 0], { borde: false }), pieza(caja(0.12, 0.34, 0.1, 0.02, 0.02), C.tinta, [0, -0.62, 0.28], [], { borde: false })); }
-    function campana() { return grupo(pieza(giro([[0, 0.95], [0.3, 0.88], [0.52, 0.5], [0.62, -0.2], [0.95, -0.55], [0.95, -0.7], [0, -0.7]].reverse()), C.amarillo, [], [], { luz: 0.1 }), pieza(bola(0.24, 16), C.naranja, [0, -0.82, 0]), pieza(dona(0.17, 0.07), C.naranja, [0, 1.1, 0])); }
+    function campana() { return grupo(pieza(giro([[0, 0.95], [0.3, 0.88], [0.52, 0.5], [0.62, -0.2], [0.95, -0.55], [0.95, -0.7], [0, -0.7]].reverse()), C.amarillo, [], [], { luz: 0.1 }), pieza(bola(0.24, 16), C.bermellon, [0, -0.82, 0]), pieza(dona(0.17, 0.07), C.bermellon, [0, 1.1, 0])); }
     function rayo(color = C.amarillo) { return grupo(pieza(extruir(poligono([[0.25, 1.1], [-0.75, -0.15], [-0.1, -0.15], [-0.3, -1.1], [0.75, 0.25], [0.1, 0.25]]), 0.42, 0.08), color, [], [], { luz: 0.15 })); }
     function calavera() {
         const g = grupo(pieza(bola(0.85), C.blanco, [0, 0.2, 0]), pieza(caja(0.9, 0.5, 0.7, 0.14), C.blanco, [0, -0.62, 0.15]));
@@ -194,7 +194,7 @@ export function construir(T) {
     }
     function pregunta() { const g = grupo(pieza(caja(1.7, 1.7, 1.7, 0.2, 0.12), C.amarillo)); const s = [pieza(dona(0.32, 0.12, Math.PI * 1.45), C.blanco, [0, 0.24, 0.9], [0, 0, -Math.PI * 0.45]), pieza(caja(0.2, 0.32, 0.18, 0.06), C.blanco, [0.02, -0.18, 0.9]), pieza(bola(0.15, 14), C.blanco, [0.02, -0.56, 0.9])]; g.add(...s); return g; }
     function silbato() { return grupo(pieza(cil(0.7, 0.7, 0.6), C.rojo, [-0.2, -0.1, 0], [Math.PI / 2, 0, 0]), pieza(caja(1.2, 0.42, 0.58, 0.08), C.rojo, [0.55, 0.36, 0]), pieza(cil(0.32, 0.32, 0.66), C.amarillo, [-0.2, -0.1, 0], [Math.PI / 2, 0, 0], { borde: false }), pieza(dona(0.2, 0.06), C.acero, [-0.95, 0.35, 0])); }
-    function globo(color = C.rosa) { return grupo(pieza(bola(0.85), color, [0, 0.35, 0], [], { luz: 0.1 }), pieza(new T.ConeGeometry(0.15, 0.2, 12), color, [0, -0.58, 0]), pieza(cil(0.02, 0.02, 1, 6), C.blanco, [0, -1.15, 0], [], { borde: false })); }
+    function globo(color = C.coral) { return grupo(pieza(bola(0.85), color, [0, 0.35, 0], [], { luz: 0.1 }), pieza(new T.ConeGeometry(0.15, 0.2, 12), color, [0, -0.58, 0]), pieza(cil(0.02, 0.02, 1, 6), C.blanco, [0, -1.15, 0], [], { borde: false })); }
 
     const LISTA = {
         cofre, sobre, 'sobre-gratis': () => sobre('gratis'), 'sobre-diez': () => sobre('diez'), 'sobre-cien': () => sobre('cien'), 'sobre-evento': () => sobre('evento'),
@@ -255,11 +255,11 @@ async function dibujarTodas() {
     } finally { programado = false; if (faltan.size) { programado = true; setTimeout(dibujarTodas, 20); } }
 }
 
-/** Luces de juguetería: cálida de frente, rosa y celeste por los lados. */
+/** Luces de juguetería: cálida de frente, blanca y celeste por los lados. */
 export function luces(T, escena) {
-    escena.add(new T.HemisphereLight('#ffffff', '#b28cff', 1.9));
+    escena.add(new T.HemisphereLight('#ffffff', '#8cb8ff', 1.9));
     const l = new T.DirectionalLight('#fff4d6', 2.6); l.position.set(3, 5, 6);
-    const r = new T.DirectionalLight('#ff9fe0', 0.9); r.position.set(-5, 1, 2);
+    const r = new T.DirectionalLight('#ffe3e0', 0.9); r.position.set(-5, 1, 2);
     const c = new T.DirectionalLight('#8fe3ff', 1.2); c.position.set(2, 3, -5);
     escena.add(l, r, c);
     return l;

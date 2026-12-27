@@ -1,53 +1,54 @@
 /* =========================================================
    Copa Cantera · sistema de diseño del juego (/juego)
    Tokens (colores, rarezas, radios, sombras, tipografía y movimiento) y componentes compartidos.
-   La referencia visual es el home del gacha (#p-gacha-menu): cielo y morado vivos, piezas gorditas con
-   contorno de tinta como un juguete, rojo/naranja para competir, morado para modos especiales, oro para premios y verde para lo bueno.
+   La referencia visual es el home del gacha (#p-gacha-menu): cielo y azules vivos, piezas gorditas con
+   contorno de tinta como un juguete, rojo para competir, azul para modos especiales, oro para premios y verde para lo bueno.
+   Sin morado, rosa ni naranja: la paleta es azul, rojo y verde, con oro solo para premios.
    Se carga antes de juego.css: ahí van solo los estilos propios de cada pantalla y usan estos tokens.
    No escribas colores sueltos en las pantallas: si falta uno, agrégalo aquí.
    ========================================================= */
 
 :root {
   /* ---------- Tinta: el contorno oscuro de botones, paneles y letras ---------- */
-  --cc-tinta: #1d1163;
+  --cc-tinta: #0c2047;
   --cc-linea: 3px solid var(--cc-tinta);
 
-  /* ---------- Fondos (cielo y morado vivo) ---------- */
-  --cc-fondo-0: #24158a;
-  --cc-fondo-1: #2f1fa6;
-  --cc-fondo-2: #4634d0;
+  /* ---------- Fondos (cielo y azul vivo) ---------- */
+  --cc-fondo-0: #0f2b63;
+  --cc-fondo-1: #173779;
+  --cc-fondo-2: #254e9f;
   --cc-fondo-luz: #4cc3ff;
-  --cc-grad-fondo: linear-gradient(180deg, #2fb0ff 0%, #4a6bff 45%, #7a3ff2 100%);
+  --cc-grad-fondo: linear-gradient(180deg, #35b6ff 0%, #2a80f5 48%, #1650c8 100%);
 
   /* ---------- Superficies (paneles y tarjetas) ---------- */
-  --cc-sup-1: #3a2fc4;
-  --cc-sup-2: #4b40dc;
-  --cc-sup-3: #5f55f0;
-  --cc-sup-velo: rgba(29, 17, 99, .55);
-  --cc-grad-panel: linear-gradient(180deg, #4f49e6, #3b2fc6);
-  --cc-borde: rgba(29, 17, 99, .55);
+  --cc-sup-1: #234790;
+  --cc-sup-2: #2255ba;
+  --cc-sup-3: #1f63eb;
+  --cc-sup-velo: rgba(12, 32, 71, .55);
+  --cc-grad-panel: linear-gradient(180deg, #1d59d2, #234892);
+  --cc-borde: rgba(12, 32, 71, .55);
   --cc-borde-fuerte: var(--cc-tinta);
   --cc-luz-borde: inset 0 3px 0 rgba(255, 255, 255, .22);
 
   /* ---------- Texto ---------- */
   --cc-texto-1: #ffffff;
   --cc-texto-2: #e2e4ff;
-  --cc-texto-3: #c3c8ff;
+  --cc-texto-3: #b3ccff;
 
   /* ---------- Identidad ---------- */
   --cc-rojo: #ff4757;          /* acción principal y competencia */
   --cc-rojo-vivo: #ff4757;
   --cc-rojo-osc: #d61f45;
-  --cc-naranja: #ff9f1a;
-  --cc-naranja-vivo: #ff7a1a;
-  --cc-morado: #8b3dff;        /* modos especiales y progresión */
-  --cc-morado-claro: #c06bff;
-  --cc-morado-texto: #f0d4ff;
-  --cc-morado-suave: #f6e5ff;
-  --cc-rosa: #ff5fb0;
+  --cc-ambar: #ffc21f;
+  --cc-bermellon: #ff5a3f;
+  --cc-anil: #1f6bff;        /* modos especiales y progresión */
+  --cc-anil-claro: #5aa2ff;
+  --cc-anil-texto: #d3e6ff;
+  --cc-anil-suave: #e6f1ff;
+  --cc-coral: #ff5a5f;
   --cc-oro: #ffd92e;           /* monedas, premios y recompensas */
   --cc-oro-claro: #fff07a;
-  --cc-oro-osc: #c56a00;
+  --cc-oro-osc: #9a7400;
   --cc-verde: #2fd65b;         /* positivo, energía y confirmación */
   --cc-verde-claro: #a5ff9e;
   --cc-verde-osc: #16a54a;
@@ -56,51 +57,51 @@
   --cc-azul-osc: #1f5ae0;
   --cc-peligro: #ff9aa5;
   --cc-peligro-claro: #ffc2c9;
-  --cc-bloqueado: #6d74c9;     /* secundario y bloqueado (lavanda apagado) */
-  --cc-bloqueado-texto: #d5d9ff;
+  --cc-bloqueado: #5f82b8;     /* secundario y bloqueado (azul apagado) */
+  --cc-bloqueado-texto: #cadcff;
 
   /* ---------- Degradados de identidad ---------- */
-  --cc-grad-accion: linear-gradient(180deg, #ff8a3c, #f0372f);
-  --cc-grad-especial: linear-gradient(180deg, #a94bff, #6a2be8);
-  --cc-grad-premio: linear-gradient(180deg, #ffe94d, #ffab1f);
-  --cc-grad-fuego: linear-gradient(180deg, #ff6a5e, #d61f6b);   /* Gira de leyendas */
+  --cc-grad-accion: linear-gradient(180deg, #ff6257, #dc2333);
+  --cc-grad-especial: linear-gradient(180deg, #3f93ff, #1746d1);
+  --cc-grad-premio: linear-gradient(180deg, #ffec5c, #ffc61f);
+  --cc-grad-fuego: linear-gradient(180deg, #ff5f5f, #c4142f);   /* Gira de leyendas */
   --cc-grad-ok: linear-gradient(180deg, #4be36a, #129440);
-  --cc-grad-nav: linear-gradient(180deg, #3f8cff, #3546dd);
+  --cc-grad-nav: linear-gradient(180deg, #3f8cff, #2054bd);
   --cc-grad-claro: linear-gradient(180deg, #ffffff, #d6e6ff);
-  --cc-grad-bloqueado: linear-gradient(180deg, #6169c4, #4b4fa8);
+  --cc-grad-bloqueado: linear-gradient(180deg, #5d7fb5, #41608f);
 
   /* ---------- Rarezas: una sola tabla para fichas, plataformas, insignias, cartas y sobres ---------- */
-  --rar-C: #b9c4ea;
+  --rar-C: #b4c6e9;
   --rar-B: #4dea76;
   --rar-A: #4fc0ff;
-  --rar-S: #c084fc;
+  --rar-S: #5b8cff;
   --rar-SR: #fbbf24;
   --rar-SSR: #fbbf24;
-  --rar-UR: #f472b6;
-  --rar-SP: #f472b6;
-  --rar-SS: #f97316;
-  --rar-SSS: #c084fc;
-  --rar-normal: #60a5fa;
-  --rar-epico: #c084fc;
+  --rar-UR: #ff6b6b;
+  --rar-SP: #2ee6c0;
+  --rar-SS: #ff4757;
+  --rar-SSS: #38d6ff;
+  --rar-normal: #4dea76;
+  --rar-epico: #4d9bff;
   --rar-leyenda: #fbbf24;
   --rar-mvp: #fde047;
-  --cc-grad-prisma: linear-gradient(120deg, #facc15, #f472b6 30%, #a855f7 55%, #22d3ee 80%, #4ade80);
+  --cc-grad-prisma: linear-gradient(120deg, #facc15, #ff5a5f 30%, #2f7bff 55%, #22d3ee 80%, #4ade80);
 
   /* ---------- Marcos de carta por categoría (efectos.js → marcoDe) ---------- */
-  --marco-bronce: linear-gradient(145deg, #fed7aa, #e88a00 45%, #7c2d12 70%, #fdba74);
-  --marco-plata: linear-gradient(145deg, #f8fafc, #94a3b8 45%, #4a3fc0 70%, #e2e8f0);
-  --marco-oro: linear-gradient(145deg, #fef9c3, #facc15 40%, #e88a00 70%, #fde68a);
-  --marco-rubi: linear-gradient(145deg, #fecdd3, #e11d48 40%, #881337 70%, #f9a8d4);
+  --marco-bronce: linear-gradient(145deg, #f5e6c0, #ad8f2b 45%, #5a4212 70%, #e0c27a);
+  --marco-plata: linear-gradient(145deg, #f8fafc, #94a3b8 45%, #315294 70%, #e2e8f0);
+  --marco-oro: linear-gradient(145deg, #fef9c3, #facc15 40%, #c99700 70%, #fde68a);
+  --marco-rubi: linear-gradient(145deg, #fecdd3, #e11d48 40%, #8a1220 70%, #ffb3b3);
   --marco-prisma: var(--cc-grad-prisma);
 
   /* ---------- Partículas por categoría (efectos.js → particulasDe) ---------- */
   --part-chispas: #fde047;
-  --part-petalos: #f9a8d4;
-  --part-llamas: #f97316;
-  --part-estrellas: #e9d5ff;
+  --part-petalos: #ff8f8f;
+  --part-llamas: #ff4a35;
+  --part-estrellas: #cdddff;
 
   /* ---------- Fondo de la carta por posición (efectos.js → posicionDe) ---------- */
-  --pos-portero: #f59e0b;
+  --pos-portero: #eab308;
   --pos-defensa: #3b82f6;
   --pos-medio: #22c55e;
   --pos-delantero: #ef4444;
@@ -116,10 +117,10 @@
   --alma-1: #94a3b8;
   --alma-2: #22c55e;
   --alma-3: #3b82f6;
-  --alma-4: #a855f7;
-  --alma-5: #f59e0b;
+  --alma-4: #22d3ee;
+  --alma-5: #facc15;
   --alma-6: #ef4444;
-  --alma-7: #f472b6;
+  --alma-7: #2ee6c0;
 
   /* ---------- Forma ---------- */
   --r-xs: 8px;
@@ -127,9 +128,9 @@
   --r-m: 16px;
   --r-l: 22px;
   --r-pill: 999px;
-  --sombra-1: 0 2px 6px rgba(29, 18, 112, .35);
-  --sombra-2: 0 6px 16px rgba(29, 18, 112, .42);
-  --sombra-3: 0 14px 36px rgba(29, 18, 112, .55);
+  --sombra-1: 0 2px 6px rgba(13, 35, 80, .35);
+  --sombra-2: 0 6px 16px rgba(13, 35, 80, .42);
+  --sombra-3: 0 14px 36px rgba(13, 35, 80, .55);
   --sombra-boton: 0 5px 0 var(--cc-tinta);
   --e-1: 4px;
   --e-2: 8px;
@@ -168,12 +169,12 @@ body { background: var(--cc-grad-fondo) fixed, var(--cc-fondo-1); }
 
 /* ---------- Fondo del juego (el del home, como capa reutilizable) ---------- */
 .cc-fondo { position: absolute; inset: 0; z-index: -1; overflow: hidden; background: var(--cc-grad-fondo); pointer-events: none; }
-.cc-fondo::before { content: ''; position: absolute; left: 50%; top: -30%; width: 120%; height: 90%; transform: translateX(-50%); background: conic-gradient(from 180deg at 50% 0%, transparent 150deg, rgba(125, 211, 252, .10) 165deg, transparent 172deg, rgba(167, 139, 250, .10) 185deg, transparent 195deg, rgba(125, 211, 252, .08) 205deg, transparent 215deg); }
+.cc-fondo::before { content: ''; position: absolute; left: 50%; top: -30%; width: 120%; height: 90%; transform: translateX(-50%); background: conic-gradient(from 180deg at 50% 0%, transparent 150deg, rgba(125, 211, 252, .10) 165deg, transparent 172deg, rgba(109, 155, 249, .10) 185deg, transparent 195deg, rgba(125, 211, 252, .08) 205deg, transparent 215deg); }
 
 /* ---------- Botones ----------
    .btn                 secundario (panel azul)
-   .btn.primario        acción principal (rojo → naranja)
-   .btn.especial        modos especiales (morado)      · .btn.gacha es el mismo
+   .btn.primario        acción principal (rojo)
+   .btn.especial        modos especiales (azul)      · .btn.gacha es el mismo
    .btn.premio          cobrar o reclamar (oro)
    .btn.ok              confirmar (verde)
    .btn.fantasma        sin fondo
@@ -182,11 +183,11 @@ body { background: var(--cc-grad-fondo) fixed, var(--cc-fondo-1); }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; padding: 0 20px; border-radius: var(--r-m); background: var(--cc-grad-panel); border: 1px solid var(--cc-borde-fuerte); box-shadow: var(--cc-luz-borde), var(--sombra-1); font-weight: 700; font-size: 16px; text-decoration: none; color: var(--cc-texto-1); transition: transform var(--dur-r), filter var(--dur-m), border-color var(--dur-m); }
 .btn:not(:disabled):hover { border-color: var(--cc-azul-claro); filter: brightness(1.08); }
 .btn:active { transform: scale(.97); }
-.btn:not(:disabled):active { transform: translateY(2px) scale(.97); filter: brightness(.94); box-shadow: inset 0 2px 5px rgba(29, 18, 112, .35); }
+.btn:not(:disabled):active { transform: translateY(2px) scale(.97); filter: brightness(.94); box-shadow: inset 0 2px 5px rgba(13, 35, 80, .35); }
 .btn:focus-visible { outline: 2px solid var(--cc-oro); outline-offset: 2px; }
 .btn:disabled { cursor: default; background: var(--cc-grad-bloqueado); border-color: rgba(255, 255, 255, .1); color: var(--cc-bloqueado-texto); box-shadow: none; filter: none; opacity: .75; }
-.btn.primario { background: var(--cc-grad-accion); border-color: var(--cc-oro-claro); color: #fff; text-shadow: 0 1px 0 rgba(29, 18, 112, .3); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 4px 12px rgba(220, 38, 38, .3); }
-.btn.especial, .btn.gacha { background: var(--cc-grad-especial); border-color: #c4b5fd; color: #fff; }
+.btn.primario { background: var(--cc-grad-accion); border-color: var(--cc-oro-claro); color: #fff; text-shadow: 0 1px 0 rgba(13, 35, 80, .3); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 4px 12px rgba(220, 38, 38, .3); }
+.btn.especial, .btn.gacha { background: var(--cc-grad-especial); border-color: #a0bffc; color: #fff; }
 .btn.premio { background: var(--cc-grad-premio); border-color: #fff7c2; color: #3b1d00; text-shadow: none; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 0 14px rgba(250, 204, 21, .45); }
 .btn.ok { background: var(--cc-grad-ok); border-color: var(--cc-verde-claro); color: #fff; }
 .btn.fantasma { background: transparent; box-shadow: none; }
@@ -202,7 +203,7 @@ body { background: var(--cc-grad-fondo) fixed, var(--cc-fondo-1); }
 .cc-panel { background: var(--cc-grad-panel); border: 1px solid var(--cc-borde); border-radius: var(--r-m); box-shadow: var(--cc-luz-borde), var(--sombra-1); padding: var(--e-3) var(--e-4); }
 .cc-tarjeta { position: relative; overflow: hidden; display: flex; align-items: center; gap: var(--e-3); padding: var(--e-3) var(--e-4); border-radius: var(--r-l); background: var(--cc-grad-panel); border: 1px solid var(--cc-borde-fuerte); box-shadow: var(--cc-luz-borde), var(--sombra-2); color: var(--cc-texto-1); text-align: left; transition: transform var(--dur-r), border-color var(--dur-m); }
 .cc-tarjeta.accion { background: var(--cc-grad-accion); border: 2px solid var(--cc-oro-claro); }
-.cc-tarjeta.especial { background: var(--cc-grad-especial); border: 2px solid #c4b5fd; }
+.cc-tarjeta.especial { background: var(--cc-grad-especial); border: 2px solid #a0bffc; }
 .cc-tarjeta.premio { border-color: var(--cc-oro); box-shadow: 0 0 0 1px rgba(250, 204, 21, .25), 0 0 18px rgba(250, 204, 21, .25); }
 .cc-tarjeta.bloqueada { background: var(--cc-grad-bloqueado); border-color: rgba(255, 255, 255, .1); color: var(--cc-bloqueado-texto); box-shadow: none; }
 button.cc-tarjeta:not(:disabled):active { transform: scale(.98); }
@@ -215,22 +216,22 @@ button.cc-tarjeta:not(:disabled):active { transform: scale(.98); }
 .rareza-normal { --c: var(--rar-normal); } .rareza-epico { --c: var(--rar-epico); } .rareza-leyenda { --c: var(--rar-leyenda); } .rareza-mvp { --c: var(--rar-mvp); }
 
 /* ---------- Barra de progreso ---------- */
-.cc-progreso, .gacha-barra { --v: 0%; --c1: var(--cc-morado); --c2: var(--cc-morado-claro); display: block; height: 8px; border-radius: var(--r-pill); background: rgba(29, 18, 112, .55); box-shadow: inset 0 1px 2px rgba(29, 18, 112, .5); overflow: hidden; }
+.cc-progreso, .gacha-barra { --v: 0%; --c1: var(--cc-anil); --c2: var(--cc-anil-claro); display: block; height: 8px; border-radius: var(--r-pill); background: rgba(13, 35, 80, .55); box-shadow: inset 0 1px 2px rgba(13, 35, 80, .5); overflow: hidden; }
 .cc-progreso::before, .gacha-barra::before { content: ''; display: block; height: 100%; width: var(--v); border-radius: inherit; background: linear-gradient(90deg, var(--c1), var(--c2)); transition: width var(--dur-l) var(--curva); }
 .cc-progreso.ok { --c1: var(--cc-verde-osc); --c2: #4ade80; }
-.cc-progreso.premio { --c1: var(--cc-naranja); --c2: var(--cc-oro); }
-.cc-progreso.accion { --c1: var(--cc-rojo-vivo); --c2: var(--cc-naranja-vivo); }
+.cc-progreso.premio { --c1: var(--cc-ambar); --c2: var(--cc-oro); }
+.cc-progreso.accion { --c1: var(--cc-rojo-vivo); --c2: var(--cc-bermellon); }
 .cc-progreso.lleno::before { background: var(--cc-grad-premio); }
 
 /* ---------- Indicador de nivel ---------- */
-.cc-nivel, .gacha-nivel { font-family: var(--t-titulo); font-weight: 800; font-style: italic; color: var(--cc-morado-texto); font-size: 22px; line-height: 1; }
+.cc-nivel, .gacha-nivel { font-family: var(--t-titulo); font-weight: 800; font-style: italic; color: var(--cc-anil-texto); font-size: 22px; line-height: 1; }
 
 /* ---------- Etiquetas (oferta, nuevo, MVP, límite…) ---------- */
 .cc-etiqueta { --c: var(--cc-oro); display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: var(--r-pill); font-size: var(--fs-xs); font-weight: 900; letter-spacing: .04em; text-transform: uppercase; color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); white-space: nowrap; }
 .cc-etiqueta.oferta { --c: var(--cc-verde-claro); }
 .cc-etiqueta.nuevo { --c: var(--cc-peligro-claro); }
-.cc-etiqueta.especial { --c: var(--cc-morado-texto); }
-.cc-etiqueta.llena { color: #2a1a5e; background: var(--cc-grad-premio); border-color: transparent; }
+.cc-etiqueta.especial { --c: var(--cc-anil-texto); }
+.cc-etiqueta.llena { color: #14264a; background: var(--cc-grad-premio); border-color: transparent; }
 .cc-etiqueta.rareza-normal { --c: var(--rar-normal); } .cc-etiqueta.rareza-epico { --c: var(--rar-epico); } .cc-etiqueta.rareza-leyenda { --c: var(--rar-leyenda); } .cc-etiqueta.rareza-mvp { --c: var(--rar-mvp); }
 
 /* ---------- Aviso (punto rojo de novedades) ---------- */
@@ -248,19 +249,19 @@ button.cc-tarjeta:not(:disabled):active { transform: scale(.98); }
 .chip:hover, .cc-pestana:hover { border-color: var(--cc-azul-claro); color: var(--cc-texto-1); }
 .chip.on, .cc-pestana.on { background: var(--cc-grad-nav); border-color: var(--cc-azul-claro); color: #fff; box-shadow: 0 0 0 2px rgba(56, 189, 248, .25), 0 0 12px rgba(56, 189, 248, .25); }
 .gacha-select, .gacha-input, .gacha-llave-input { border-radius: var(--r-s); border: 1px solid var(--cc-borde-fuerte); background: var(--cc-fondo-0); color: var(--cc-texto-1); }
-.gacha-select:focus, .gacha-input:focus, .gacha-llave-input:focus { border-color: var(--cc-morado-claro); outline: none; }
+.gacha-select:focus, .gacha-input:focus, .gacha-llave-input:focus { border-color: var(--cc-anil-claro); outline: none; }
 
 /* ---------- Listas y rankings ---------- */
 .cc-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .cc-fila { display: flex; align-items: center; gap: var(--e-3); padding: var(--e-2) var(--e-3); border-radius: var(--r-m); background: var(--cc-grad-panel); border: 1px solid var(--cc-borde); box-shadow: var(--cc-luz-borde); }
-.cc-fila.mio { border-color: var(--cc-morado-claro); background: linear-gradient(90deg, rgba(168, 85, 247, .22), var(--cc-sup-1)); }
+.cc-fila.mio { border-color: var(--cc-anil-claro); background: linear-gradient(90deg, rgba(60, 122, 246, .22), var(--cc-sup-1)); }
 .cc-fila.hecha { opacity: .7; }
 .cc-fila.cerrada { opacity: .6; }
 
 /* ---------- Píldora de recurso (contadores de energía, monedas, diamantes y poder) ---------- */
-.ccg-ico { width: 1.25em; height: 1.25em; vertical-align: -0.28em; flex: none; filter: drop-shadow(0 1px 1px rgba(29, 18, 112, .45)); }
+.ccg-ico { width: 1.25em; height: 1.25em; vertical-align: -0.28em; flex: none; filter: drop-shadow(0 1px 1px rgba(13, 35, 80, .45)); }
 .ccg-barra-recursos { display: flex; gap: 8px; align-items: center; flex-wrap: nowrap; }
-.ccg-pildora { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px 0 4px; border-radius: var(--r-pill); background: linear-gradient(180deg, rgba(29, 18, 112, .95), rgba(29, 18, 112, .9)); border: 1px solid rgba(255, 255, 255, .14); box-shadow: var(--cc-luz-borde), var(--sombra-1); color: #fff; font: inherit; font-weight: 900; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ccg-pildora { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px 0 4px; border-radius: var(--r-pill); background: linear-gradient(180deg, rgba(13, 35, 80, .95), rgba(13, 35, 80, .9)); border: 1px solid rgba(255, 255, 255, .14); box-shadow: var(--cc-luz-borde), var(--sombra-1); color: #fff; font: inherit; font-weight: 900; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ccg-pildora[hidden] { display: none; }
 .ccg-pildora .ccg-ico { width: 26px; height: 26px; margin: 0 0 0 -2px; }
 .ccg-pildora b { font-size: 15px; min-width: 3ch; }
@@ -269,20 +270,20 @@ button.cc-tarjeta:not(:disabled):active { transform: scale(.98); }
 button.ccg-pildora { cursor: pointer; }
 .ccg-pildora .cc-mas { width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; background: var(--cc-verde-osc); color: #fff; font-size: 10px; box-shadow: 0 0 0 2px rgba(255, 255, 255, .15); }
 .ccg-pildora.poca b { color: var(--cc-peligro-claro); }
-.ccg-pildora.poder b { color: var(--cc-morado-suave); }
+.ccg-pildora.poder b { color: var(--cc-anil-suave); }
 .ccg-pildora.ccg-golpe { animation: ccg-golpe .28s ease-out; }
 @keyframes ccg-golpe { 40% { transform: scale(1.14); box-shadow: 0 0 18px rgba(250, 204, 21, .7); } }
 
 /* ---------- Barra superior global ----------
    Home: .gh-top (completa). Secciones: .barra.cc-barra (compacta): volver, título, chip de cuenta y recursos.
    Las dos usan el mismo chip de cuenta (barra.js → chipCuenta) y las mismas píldoras. */
-.barra { display: flex; align-items: center; gap: var(--e-2); padding: calc(8px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left)); background: linear-gradient(180deg, rgba(29, 18, 112, .92), rgba(29, 18, 112, .78)); border-bottom: 1px solid var(--cc-borde); box-shadow: 0 6px 18px rgba(29, 18, 112, .3); flex: none; position: relative; z-index: 3; }
-.barra-titulo { font-family: var(--t-titulo); font-weight: 800; font-style: italic; text-transform: uppercase; font-size: var(--fs-xl); letter-spacing: .02em; display: flex; align-items: baseline; gap: 10px; min-width: 0; text-shadow: 0 2px 0 rgba(29, 18, 112, .35); }
+.barra { display: flex; align-items: center; gap: var(--e-2); padding: calc(8px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left)); background: linear-gradient(180deg, rgba(13, 35, 80, .92), rgba(13, 35, 80, .78)); border-bottom: 1px solid var(--cc-borde); box-shadow: 0 6px 18px rgba(13, 35, 80, .3); flex: none; position: relative; z-index: 3; }
+.barra-titulo { font-family: var(--t-titulo); font-weight: 800; font-style: italic; text-transform: uppercase; font-size: var(--fs-xl); letter-spacing: .02em; display: flex; align-items: baseline; gap: 10px; min-width: 0; text-shadow: 0 2px 0 rgba(13, 35, 80, .35); }
 .barra-titulo small { font-family: var(--t-cuerpo); font-style: normal; font-size: 14px; color: var(--cc-oro); font-weight: 700; text-transform: none; }
 .cc-barra .barra-titulo { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
 .cc-barra .ccg-barra-recursos { margin-left: auto; }
-.cc-cuenta { display: inline-flex; align-items: center; gap: 8px; padding: 3px 12px 3px 3px; border-radius: 12px 30px 30px 12px; background: linear-gradient(90deg, rgba(29, 18, 112, .95), rgba(29, 18, 112, .55)); border: 0; color: #fff; font: inherit; cursor: pointer; flex: none; }
-.cc-cuenta-avatar { width: 34px; height: 34px; flex: none; border-radius: var(--r-s); overflow: hidden; border: 2px solid var(--cc-oro-claro); background: linear-gradient(160deg, #5a5fe8, #2a1c93); box-shadow: 0 0 10px rgba(250, 204, 21, .3); }
+.cc-cuenta { display: inline-flex; align-items: center; gap: 8px; padding: 3px 12px 3px 3px; border-radius: 12px 30px 30px 12px; background: linear-gradient(90deg, rgba(13, 35, 80, .95), rgba(13, 35, 80, .55)); border: 0; color: #fff; font: inherit; cursor: pointer; flex: none; }
+.cc-cuenta-avatar { width: 34px; height: 34px; flex: none; border-radius: var(--r-s); overflow: hidden; border: 2px solid var(--cc-oro-claro); background: linear-gradient(160deg, #2d69e2, #14316b); box-shadow: 0 0 10px rgba(250, 204, 21, .3); }
 .cc-cuenta-avatar svg, .cc-cuenta-avatar img { width: 100%; height: 100%; display: block; object-fit: cover; }
 .cc-cuenta-datos { display: grid; gap: 3px; min-width: 64px; }
 .cc-cuenta-datos .cc-nivel { font-size: 16px; }
@@ -309,13 +310,13 @@ button.ccg-pildora { cursor: pointer; }
 }
 
 /* ---------- Modales y ventanas emergentes ---------- */
-.modal { position: fixed; inset: 0; z-index: 50; background: rgba(29, 18, 112, .72); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); display: grid; place-items: center; padding: 16px; }
+.modal { position: fixed; inset: 0; z-index: 50; background: rgba(13, 35, 80, .72); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); display: grid; place-items: center; padding: 16px; }
 .modal:not([hidden]) .caja { animation: cc-abrir var(--dur-m) var(--curva-rebote); }
 .modal .caja { background: var(--cc-grad-panel); border: 1px solid var(--cc-borde-fuerte); border-radius: var(--r-l); box-shadow: var(--cc-luz-borde), var(--sombra-3); padding: 18px; width: min(340px, 100%); display: grid; gap: 10px; text-align: center; }
 .modal h2 { font-family: var(--t-titulo); font-style: italic; text-transform: uppercase; margin: 0 0 4px; font-size: var(--fs-xxl); }
 
 /* ---------- Notificación flotante ---------- */
-.toast { position: fixed; z-index: 70; top: calc(10px + env(safe-area-inset-top)); left: 50%; transform: translate(-50%, calc(-100% - 30px)); opacity: 0; background: linear-gradient(180deg, rgba(23, 38, 69, .97), rgba(29, 18, 112, .97)); border: 1px solid var(--cc-oro); color: var(--cc-oro-claro); border-radius: var(--r-m); box-shadow: var(--sombra-2); padding: 8px 14px; font-weight: 700; font-size: 14px; transition: transform var(--dur-m) var(--curva-rebote), opacity var(--dur-m); pointer-events: none; max-width: 90vw; }
+.toast { position: fixed; z-index: 70; top: calc(10px + env(safe-area-inset-top)); left: 50%; transform: translate(-50%, calc(-100% - 30px)); opacity: 0; background: linear-gradient(180deg, rgba(23, 38, 69, .97), rgba(13, 35, 80, .97)); border: 1px solid var(--cc-oro); color: var(--cc-oro-claro); border-radius: var(--r-m); box-shadow: var(--sombra-2); padding: 8px 14px; font-weight: 700; font-size: 14px; transition: transform var(--dur-m) var(--curva-rebote), opacity var(--dur-m); pointer-events: none; max-width: 90vw; }
 .toast.ver { transform: translate(-50%, 0); opacity: 1; }
 .toast i { margin-right: 6px; color: var(--cc-oro); }
 

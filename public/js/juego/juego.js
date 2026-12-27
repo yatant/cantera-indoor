@@ -427,7 +427,7 @@ $('btn-terminar-practica').addEventListener('click', () => { sonar('boton'); ter
 // ---------------------------------------------------------------- Selección
 
 const ETIQUETAS_STATS = [['tiro', 'TIR'], ['velocidad', 'VEL'], ['pase', 'PAS'], ['defensa', 'DEF'], ['control', 'CTL'], ['porteria', 'POR']];
-const colorStat = (v) => (v >= 80 ? '#22c55e' : v >= 65 ? '#a3e635' : v >= 50 ? '#facc15' : '#f97316');
+const colorStat = (v) => (v >= 80 ? '#22c55e' : v >= 65 ? '#a3e635' : v >= 50 ? '#facc15' : '#ff5a5f');
 
 function ordenados() {
     const q = normalizar(estado.busqueda);
@@ -599,7 +599,7 @@ function pintarFinal() {
 
 function pintarCampeon(marcador) {
     $('campeon-marcador').textContent = marcador;
-    const colores = ['#facc15', '#e23b3e', '#22c55e', '#3b82f6', '#ffffff', '#f97316'];
+    const colores = ['#facc15', '#e23b3e', '#22c55e', '#3b82f6', '#ffffff', '#38bdf8'];
     $('confeti').innerHTML = Array.from({ length: 70 }, (_, i) =>
         `<i style="left:${Math.random() * 100}%;background:${colores[i % colores.length]};animation-duration:${2.2 + Math.random() * 2.5}s;animation-delay:${Math.random() * 2}s"></i>`).join('');
     sonar('victoria');

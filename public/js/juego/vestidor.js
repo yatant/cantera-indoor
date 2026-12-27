@@ -6,9 +6,9 @@ export const CLAVE_VESTIDOR = 'copaCanteraVestidor';
 
 /** Uniformes de tu equipo (`desde` = puntos acumulados para desbloquearlo). */
 export const UNIFORMES_PROPIOS = [
-    { id: 'cantera', nombre: 'Rojo Cantera', desde: 0, camisa: '#d22a2d', short: '#ffffff', medias: '#d22a2d', numero: '#ffffff', portero: '#f59e0b', franja: '#ffffff' },
+    { id: 'cantera', nombre: 'Rojo Cantera', desde: 0, camisa: '#d22a2d', short: '#ffffff', medias: '#d22a2d', numero: '#ffffff', portero: '#facc15', franja: '#ffffff' },
     { id: 'noche', nombre: 'Negro y oro', desde: 20000, camisa: '#0f0f10', short: '#0f0f10', medias: '#facc15', numero: '#facc15', portero: '#22d3ee', franja: '#facc15' },
-    { id: 'cielo', nombre: 'Azul cielo', desde: 50000, camisa: '#38bdf8', short: '#0c4a6e', medias: '#ffffff', numero: '#0c4a6e', portero: '#f97316', franja: '#ffffff' },
+    { id: 'cielo', nombre: 'Azul cielo', desde: 50000, camisa: '#38bdf8', short: '#0c4a6e', medias: '#ffffff', numero: '#0c4a6e', portero: '#22c55e', franja: '#ffffff' },
     { id: 'clasico', nombre: 'Blanco clásico', desde: 100000, camisa: '#f8fafc', short: '#111827', medias: '#f8fafc', numero: '#111827', portero: '#16a34a', franja: '#d22a2d' },
     { id: 'neon', nombre: 'Verde neón', desde: 200000, camisa: '#a3e635', short: '#1a2e05', medias: '#1a2e05', numero: '#1a2e05', portero: '#e11d48', franja: '#1a2e05' },
     { id: 'leyenda', nombre: 'Dorado leyenda', desde: 400000, camisa: '#eab308', short: '#713f12', medias: '#713f12', numero: '#ffffff', portero: '#1d4ed8', franja: '#fef08a' },
@@ -21,7 +21,7 @@ export const BALONES = [
     { id: 'dorado', nombre: 'Dorado', desde: 40000, base: '#fde68a', sombra: '#ca8a04', parches: ['#92400e'] },
     { id: 'noche', nombre: 'Noche', desde: 80000, base: '#1f2937', sombra: '#030712', parches: ['#f9fafb'] },
     { id: 'arcoiris', nombre: 'Arcoíris', desde: 150000, base: '#ffffff', sombra: '#e5e7eb', parches: ['#ef4444', '#22c55e', '#3b82f6'] },
-    { id: 'fuego', nombre: 'Fuego', desde: 300000, base: '#fb923c', sombra: '#c2410c', parches: ['#7f1d1d', '#fde047'] },
+    { id: 'fuego', nombre: 'Fuego', desde: 300000, base: '#ff5a3f', sombra: '#b91c1c', parches: ['#7f1d1d', '#fde047'] },
 ];
 
 /** ¿Ya se desbloqueó con estos puntos? */

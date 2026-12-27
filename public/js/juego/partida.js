@@ -289,7 +289,7 @@ export function iniciarPartida({
                 setTimeout(() => mensaje.classList.remove('poder'), 1200);
                 dibujo.superPoder(e);
             } else if (e.tipo === 'jugadaGacha') {
-                dibujo.flotante(e.x, e.y, `${'●'.repeat(e.costo)} ${e.nombre}`, 1, e.eq === 0 ? '#c4b5fd' : '#fda4af');
+                dibujo.flotante(e.x, e.y, `${'●'.repeat(e.costo)} ${e.nombre}`, 1, e.eq === 0 ? '#93c5fd' : '#fda4af');
                 if (e.eq === 0) sonar(e.costo === 3 ? 'superListo' : 'pase');
             } else if (e.tipo === 'estadoGacha') {
                 dibujo.flotante(e.x, e.y - 0.6, e.texto, e.valor);

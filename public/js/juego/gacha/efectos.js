@@ -153,7 +153,7 @@ export function medidorGarantia(llevas, total) {
 /** Color del número flotante del tiro según su potencia (los críticos y súper siempre dorados). */
 export function tonoPotencia(potencia, { critico = false, superTiro = false } = {}) {
     if (critico || superTiro || potencia >= 110) return 'oro';
-    if (potencia >= 80) return 'naranja';
+    if (potencia >= 80) return 'rojo';
     if (potencia >= 55) return 'blanco';
     return 'gris';
 }

@@ -9,15 +9,15 @@ import { aMundo } from './vista3d.js';
 const PX_METRO = 24;          // resolución de la textura de la cancha
 const ORILLA = 4;             // metros de piso detrás de cada portería (hasta la pared)
 const PIEL = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#ffdbac'];
-const ROPA = ['#d22a2d', '#ffffff', '#facc15', '#2563eb', '#16a34a', '#f97316', '#e5e7eb', '#111827', '#a855f7', '#d22a2d'];
+const ROPA = ['#d22a2d', '#ffffff', '#facc15', '#2563eb', '#16a34a', '#ef4444', '#e5e7eb', '#111827', '#38bdf8', '#d22a2d'];
 const CHARCOS = [[6, 9, 1.6], [22, 15, 1.2], [11, 30, 1.9], [25, 37, 1.4], [16, 22, 1.1], [4, 41, 1.3], [19, 5, 1.0]];
 /** Estadio de fiesta: color oscuro de siempre → color de juguete. */
-const COLOR_FIESTA = { '#151a24': '#8fe07a', '#1b1f2a': '#2f7bff', '#202634': '#8b4dff', '#262d3d': '#ff6fb5', '#232a39': '#ffd23f', '#2a3142': '#ffd23f' };
+const COLOR_FIESTA = { '#151a24': '#8fe07a', '#1b1f2a': '#2f7bff', '#202634': '#ff4757', '#262d3d': '#2fc95a', '#232a39': '#ffd23f', '#2a3142': '#ffd23f' };
 const PALETAS_FIESTA = {
     despejado: { cielo: ['#2a94ff', '#b9f0ff'], pasto: ['#48c944', '#5fdc50'], luces: 1 },
     lluvia: { cielo: ['#5a8fe0', '#b7d3ff'], pasto: ['#35b04a', '#45c257'], luces: 1 },
     nieve: { cielo: ['#7cc0ff', '#f1fbff'], pasto: ['#6fcf8a', '#86dd9c'], luces: 1 },
-    atardecer: { cielo: ['#ff6fa8', '#ffd27a'], pasto: ['#58c73f', '#70d84c'], luces: 0.8 },
+    atardecer: { cielo: ['#3a7bff', '#ffe9a6'], pasto: ['#58c73f', '#70d84c'], luces: 0.8 },
 };
 const LOGO = typeof Image !== 'undefined' ? Object.assign(new Image(), { src: '/icons/logo.svg' }) : {};
 
@@ -472,7 +472,7 @@ export function crearEstadio(T, escena, modelos, calidadAlta) {
         for (const [x, y, k] of [[-22, 11.5, 1.7], [-7, 13, 2.2], [9, 11.8, 1.6], [24, 13, 2.1]]) poner(nube(), x, y, -24, k);
         const z = -ANCHO / 2 - 8;
         poner(f.crear('trofeo'), -11, 6.6, z, 1.7, 0.5); poner(f.crear('balon'), 0, 6.9, z, 1.5, 0.6); poner(f.crear('estrella'), 11, 6.6, z, 1.5, 0.5);
-        ['#ff5fb0', '#ffd23f', '#3fc6ff', '#3ddc62', '#ff9326', '#9a4dff'].forEach((c, i) => poner(f.globo(c), [-17.5, -15.8, -5.6, 5.6, 16, 17.7][i], 6.4 + (i % 2) * 0.8, z + 0.6, 0.95));
+        ['#ff4b55', '#ffd23f', '#3fc6ff', '#3ddc62', '#ff4b55', '#3478ff'].forEach((c, i) => poner(f.globo(c), [-17.5, -15.8, -5.6, 5.6, 16, 17.7][i], 6.4 + (i % 2) * 0.8, z + 0.6, 0.95));
         climaActual = null;
     }
 

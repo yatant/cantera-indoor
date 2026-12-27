@@ -202,7 +202,7 @@ export function crearGacha(ctx) {
     // ------------------------------------------------------------ Equipo inicial
 
     const ETIQ = [['ataque', 'ATQ'], ['defensaTotal', 'DEF'], ['velocidad', 'VEL'], ['estamina', 'EST'], ['porteria', 'POR']];
-    const color = (v) => (v >= 80 ? '#22c55e' : v >= 65 ? '#a3e635' : v >= 50 ? '#facc15' : '#f97316');
+    const color = (v) => (v >= 80 ? '#22c55e' : v >= 65 ? '#a3e635' : v >= 50 ? '#facc15' : '#ff5a5f');
     const normal = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
     function cartaCatalogo(j, extra = '') {

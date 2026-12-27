@@ -182,7 +182,7 @@ export function crearSecciones(c) {
         if (festejar) {
             const f = festejar; festejar = null;
             const el = $('gacha-seccion-cuerpo').querySelector(f.que === 'estrella' ? '.ccg-estrellas-ficha' : '.gacha-ficha-avatar');
-            if (el) requestAnimationFrame(() => estallido(el, f.que === 'categoria' ? 'var(--cc-morado-claro)' : 'var(--cc-oro)'));
+            if (el) requestAnimationFrame(() => estallido(el, f.que === 'categoria' ? 'var(--cc-anil-claro)' : 'var(--cc-oro)'));
         }
     }
 
@@ -260,7 +260,7 @@ export function crearSecciones(c) {
             <button class="btn chico peligro" data-accion="despedir" data-id="${esc(id)}" title="${esc(motivoDespedir(usr, id) || 'Sale del equipo y regresa el 90 % de lo invertido')}"><i class="fa-solid fa-user-minus"></i> Despedir</button></div>
           ${comparar && usr.jugadores[comparar] && comparar !== id ? tablaComparar(usr, id, comparar, enPartido) : ''}
           ${b.mvp ? `<p class="gacha-mvp-titulo" style="--c:${MVP[b.mvp.categoria]?.color}"><i class="fa-solid fa-crown"></i> MVP ${esc(b.mvp.categoria)} · ${esc(b.mvp.nombreEvento || '')}</p>` : ''}
-          <div class="barras gacha-barras">${stats.map(s => `<div>${s.slice(0, 3).toUpperCase()}<b>${Math.round(enPartido[s])}</b><i style="--v:${Math.min(100, enPartido[s])}%;--c:var(--cc-morado-claro)"></i></div>`).join('')}</div>
+          <div class="barras gacha-barras">${stats.map(s => `<div>${s.slice(0, 3).toUpperCase()}<b>${Math.round(enPartido[s])}</b><i style="--v:${Math.min(100, enPartido[s])}%;--c:var(--cc-anil-claro)"></i></div>`).join('')}</div>
           <p class="nota">Crítico ${Math.round((enPartido.combate?.critico || 0) * 100)} % · Precisión ${enPartido.combate?.precision} · Resistencia ${enPartido.combate?.resistencia}</p>
           <p class="nota">${desbloqueado(nc, 'talento') ? `<i class="fa-solid fa-dna"></i> Talento: ${esc(TALENTOS[b.talento]?.nombre || '')} — ${esc(TALENTOS[b.talento]?.detalle || '')}` : `<i class="fa-solid fa-lock"></i> Talento innato: ${esc(textoCandado('talento'))}`}</p>
           <p class="nota"><i class="fa-solid fa-shield-heart"></i> La resistencia aguanta los balonazos: en 0 de aguante sale lesionado ${LESION.horas} h.</p>

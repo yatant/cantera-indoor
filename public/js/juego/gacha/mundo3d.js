@@ -16,7 +16,7 @@ const META_Z = -9.6;          // línea de gol en la escena
 export const LUGARES = Object.freeze([{ x: 0, z: META_Z + 0.5, k: 1.3 }, { x: -5.2, z: -5, k: 0.95 }, { x: 5, z: -5, k: 0.95 }, { x: -2.75, z: -1.9, k: 0.92 }, { x: 0, z: -1.9, k: 0.92 }, { x: 2.75, z: -1.9, k: 0.92 }]);
 const PICADO = 14.5 * Math.PI / 180;   // cuánto mira hacia abajo la cámara
 /** La maqueta con los colores del juego (los demás, los suyos). */
-const COLOR_CANCHA = { floor: '#45cf4b', line: '#ffffff', goal: '#ffffff', board: '#2f7bff', mast: '#8b3dff', lamp: '#fff3b0' };
+const COLOR_CANCHA = { floor: '#45cf4b', line: '#ffffff', goal: '#ffffff', board: '#2f7bff', mast: '#e3283b', lamp: '#fff3b0' };
 const ALTO_JUGADOR = 2.24;
 const ONDA = Math.PI * 2;
 export const BAILES = Object.freeze(['ola', 'saludo', 'brincos', 'pasos', 'molino', 'porra']);
@@ -53,7 +53,7 @@ export function ponerPose(partes, raiz, p, { yBase = 0, escala = 1, yaw = 0 } = 
     partes.piernaI.rodilla.rotation.x = -p.rodillaI; partes.piernaD.rodilla.rotation.x = -p.rodillaD;
 }
 
-const COLOR_CAT = { C: '#a9b7d0', B: '#3ddc62', A: '#3fa9ff', S: '#b36bff', SR: '#ffbf1f', SSR: '#ff9326', UR: '#ff5fb0', SP: '#ff5fb0', SS: '#ff4b55', SSS: '#9a4dff' };
+const COLOR_CAT = { C: '#a9b7d0', B: '#3ddc62', A: '#3fa9ff', S: '#3468ff', SR: '#ffbf1f', SSR: '#ffbf1f', UR: '#ff6b6b', SP: '#2ee6c0', SS: '#ff4b55', SSS: '#38d6ff' };
 
 function texturaCielo(T) {
     const c = document.createElement('canvas'); c.width = 4; c.height = 256;
@@ -139,14 +139,14 @@ export async function crearMundo({ lienzo, pantalla, sonar = () => {}, alListo =
     poner(aero, 1.6, 5.4, -20, 0.8); flotar(aero, 0.5, 0.16, 0.12);
     // Globos de fiesta: se pueden reventar
     const globos = [];
-    [[-7.2, 2.1, -8.6, C.rosa], [-7.9, 2.9, -9, C.amarillo], [-6.6, 3, -9, C.celeste], [8.2, 2.4, -8.8, C.verde], [8.9, 3, -9, C.naranja], [5.2, 3.6, -9, C.morado]].forEach(([x, y, z, c]) => {
+    [[-7.2, 2.1, -8.6, C.coral], [-7.9, 2.9, -9, C.amarillo], [-6.6, 3, -9, C.celeste], [8.2, 2.4, -8.8, C.verde], [8.9, 3, -9, C.bermellon], [5.2, 3.6, -9, C.anil]].forEach(([x, y, z, c]) => {
         const g = poner(f.globo(c), x, y, z, 0.62); g.userData = { color: c, y, fuera: 0 }; globos.push(g); flotar(g, 0.18, 0.4);
     });
 
     // ------------------------------------------------------------ Confeti
     const N = 90, papel = new T.InstancedMesh(new T.PlaneGeometry(0.16, 0.1), new T.MeshBasicMaterial({ side: T.DoubleSide }), N), papeles = [];
     papel.frustumCulled = false; escena.add(papel);
-    const aux = new T.Object3D(), tono = new T.Color(), COLORES = [C.rojo, C.amarillo, C.verde, C.celeste, C.rosa, C.blanco];
+    const aux = new T.Object3D(), tono = new T.Color(), COLORES = [C.rojo, C.amarillo, C.verde, C.celeste, C.coral, C.blanco];
     for (let i = 0; i < N; i++) { papeles.push({ t: 0, p: new T.Vector3(), v: new T.Vector3(), g: i }); papel.setColorAt(i, tono.set(COLORES[i % 6])); }
     function tronar(pos, cuantos = 26) {
         for (const q of papeles) {

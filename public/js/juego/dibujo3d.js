@@ -110,7 +110,7 @@ export function crearDibujo3d(canvas, T) {
             return m;
         });
         if (!arbitro) {
-            arbitro = fab.jugador({ id: 'arbitro-cantera', arbitro: true, piel: PIEL[2], pelo: PELO[3], peinado: 3, camisa: '#ec4899', short: '#111111', medias: '#111111', franja: '#111111', guantes: false });
+            arbitro = fab.jugador({ id: 'arbitro-cantera', arbitro: true, piel: PIEL[2], pelo: PELO[3], peinado: 3, camisa: '#facc15', short: '#111111', medias: '#111111', franja: '#111111', guantes: false });
             escena.add(arbitro.raiz, arbitro.sombra);
         }
         sombrasReales(alta);

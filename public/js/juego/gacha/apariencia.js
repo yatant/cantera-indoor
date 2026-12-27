@@ -16,7 +16,7 @@ export const OPCIONES_APARIENCIA = Object.freeze({
     nariz: ['normal', 'grande', 'respingada', 'ancha', 'aguilena'],
     cuerpo: ['delgado', 'atletico', 'robusto'],
     estatura: [0.94, 1, 1.06],
-    botas: ['#111827', '#f8fafc', '#1d4ed8', '#16a34a', '#f59e0b', '#db2777'],
+    botas: ['#111827', '#f8fafc', '#1d4ed8', '#16a34a', '#facc15', '#dc2626'],
     accesorios: ['munequera', 'cinta', 'capitan', 'punos', 'lentes', 'diadema', 'aretes', 'gorra', 'barba', 'bigote', 'candado'],
 });
 
