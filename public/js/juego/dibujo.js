@@ -1806,7 +1806,7 @@ export function crearDibujo(canvas, capa = null) {
             }
             if (partido.repeticion) marcoRepeticion();
             else {
-                radar(partido, uniformes);
+                if (!partido.sinRadar) radar(partido, uniformes);   // por turnos se ve toda la cancha
                 indicadorFuera(g, partido, 0);
                 if (partido.humanos?.[1] && !partido.enLinea) indicadorFuera(g, partido, 1);
             }

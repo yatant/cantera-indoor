@@ -75,7 +75,7 @@ export function mejorPorPoder(lista = []) {
 // ------------------------------------------------------------------ Navegación
 
 /** Orden de las secciones (el del dock primero) para saber hacia qué lado desliza la transición. */
-export const ORDEN_SECCIONES = ['equipo', 'formacion', 'almas', 'sobres', 'tiendas', 'misiones', 'taller', 'historia', 'torre', 'arena', 'liga', 'copaGamers', 'rey', 'duelo', 'doble', 'reto', 'evento', 'ranking', 'amigos', 'club', 'guerraRecursos', 'subasta'];
+export const ORDEN_SECCIONES = ['equipo', 'formacion', 'almas', 'sobres', 'tiendas', 'misiones', 'taller', 'gira', 'historia', 'torre', 'arena', 'liga', 'copaGamers', 'rey', 'duelo', 'doble', 'reto', 'evento', 'ranking', 'amigos', 'club', 'guerraRecursos', 'subasta'];
 const PROFUNDIDAD = { 'gacha-entrada': 0, 'gacha-menu': 1, 'gacha-perfil': 2, 'gacha-seccion': 2, 'gacha-fin': 2 };
 
 /** Entre pantallas del gacha: 'adelante' (entras), 'atras' (regresas) o null (sin transición). */
@@ -177,6 +177,10 @@ export const TIPS = [
     'Las misiones del día dan diamantes para abrir sobres.',
     'En la Copa ganas el triple de premios.',
     'Un jugador lesionado juega con la mitad de aguante: cúralo en su ficha.',
+    'En la Gira de leyendas junta 3 cartas de la misma familia para activar su bono.',
+    'Tu tiro sale perfecto si tocas la esquina cuando la bolita pasa por lo verde.',
+    'Quiere tocar: presión. Busca el tiro: bloque. Prepara jugada: portero.',
+    'Elige tu fichaje soñado en Sobres: te toca en la mitad de tus leyendas.',
     'La torre da medallas para su tienda: sube hasta 10 pisos al día.',
 ];
 /** Tip para la pantalla de carga (n puede ser cualquier entero: se da la vuelta). */

@@ -106,6 +106,7 @@ export function crearDibujo3d(canvas, T) {
         figuras = partido.jugadores.map(j => {
             const m = fab.jugador(coloresJugador(j, uniformes[j.eq] || UNIFORMES[0]));
             escena.add(m.raiz, m.sombra);
+            cabeza(m);
             return m;
         });
         if (!arbitro) {
@@ -115,6 +116,8 @@ export function crearDibujo3d(canvas, T) {
         sombrasReales(alta);
     }
 
+    const cabeza = (m) => { const c = m.futbolista?.huesos.cabeza; if (c && cabezon !== 1) { c.userData.escala ??= c.scale.x; c.scale.setScalar(c.userData.escala * cabezon); } };
+    let cabezon = 1;          // en el gacha, la cabeza un poco más grande (caricatura)
     /** Con gráficos altos: sombras de verdad; con ligeros: sombras redondas (más baratas). */
     function sombrasReales(si) {
         render.shadowMap.enabled = si;
@@ -246,6 +249,12 @@ export function crearDibujo3d(canvas, T) {
     return {
         ...capa2d,
         ajustar,
+        /** Estadio de día con colores de juguete y jugadores cabezones (juego gacha). */
+        fiesta() {
+            cabezon = 1.28;
+            for (const f of figuras) cabeza(f);
+            import('./objetos3d.js').then(o => estadio.fiesta(o.construir(T))).catch((e) => console.warn('Estadio sin decorado', e));
+        },
         pasto(colores = null) { capa2d.pasto(colores); estadio.pasto(colores); },
         calidad(c) {
             capa2d.calidad(c);

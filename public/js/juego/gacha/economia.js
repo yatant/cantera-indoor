@@ -7,7 +7,7 @@
 // - Torre, misiones diarias y eventos por tiempo.
 // Lógica pura, compartida con el Worker. Pruebas en scripts/gacha.test.mjs.
 import { agregarAlma, bonosAlmas, almaAlAzar as almaLeyendaAlAzar } from './almas.js';
-import { desbloqueado, textoCandado, ORDEN_CATEGORIAS, esenciaPiso } from './progreso.js';
+import { desbloqueado, textoCandado, ORDEN_CATEGORIAS, esenciaPiso, repartibles } from './progreso.js';
 import { LESION } from './combate.js';
 import { MVP, mvpActivo } from './mvp.js';
 
@@ -302,12 +302,29 @@ export function agruparCartas(recibio) {
     return [...por.values()].sort((a, b) => orden.indexOf(b.rareza) - orden.indexOf(a.rareza) || b.cantidad - a.cantidad || String(a.id).localeCompare(String(b.id)));
 }
 
+/** Fichaje soñado: qué parte de tus leyendas es del jugador que elegiste (`u.gacha.deseado`). */
+export const FICHAJE_SONADO = 0.5;
+/** Los que pueden salir en una carta de leyenda: el 10 % mejor del catálogo, del mejor al peor. */
+export function leyendasDe(catalogo) {
+    const orden = [...catalogo].sort((a, b) => b.media - a.media || String(a.id).localeCompare(String(b.id)));
+    return orden.slice(0, Math.max(1, Math.round(orden.length * 0.1)));
+}
+
 /**
  * Jugador que toca para una carta: el catálogo ordenado por media se parte en 3 (leyenda = el 10 % mejor,
- * épico = el siguiente 30 %, normal = el resto) y `r` elige dentro. Igual en todos los teléfonos.
+ * épico = el siguiente 30 %, normal = el resto) y `r` elige dentro. `deseado`: el fichaje soñado de la cuenta.
  */
-export function jugadorDeCarta(catalogo, carta) {
+export function jugadorDeCarta(catalogo, carta, deseado = null) {
     const orden = [...catalogo].sort((a, b) => b.media - a.media || String(a.id).localeCompare(String(b.id)));
+    // Fichaje soñado: la mitad de tus leyendas son de quien elegiste; la otra mitad se reparte entre las demás
+    if (carta.rareza === 'leyenda' && deseado) {
+        const leyendas = leyendasDe(orden).map(j => j.id);
+        if (leyendas.includes(deseado)) {
+            const otras = leyendas.filter(id => id !== deseado);
+            if (carta.r < FICHAJE_SONADO || !otras.length) return deseado;
+            return otras[Math.min(otras.length - 1, Math.floor((carta.r - FICHAJE_SONADO) / (1 - FICHAJE_SONADO) * otras.length))];
+        }
+    }
     const n = orden.length;
     if (!n) return null;
     const corte1 = Math.max(1, Math.round(n * 0.1)), corte2 = Math.max(corte1 + 1, Math.round(n * 0.4));
@@ -320,10 +337,10 @@ export function jugadorDeCarta(catalogo, carta) {
 export function aplicarSobre(u, catalogo, respuesta) {
     let n = { ...u, gacha: { ...u.gacha, contadorGarantia: respuesta.contador, gastado: respuesta.gastado, gratisDia: respuesta.gratisDia ?? u.gacha?.gratisDia ?? null } };
     n.recursos = { ...n.recursos, diamantes: Math.max(0, (n.recursos.diamantes || 0) - (respuesta.costo || 0)) };
-    const recibio = [];
+    const recibio = [], lista = repartibles(u, catalogo);   // con 30 jugadores, solo de los que ya tienes
     for (const carta of respuesta.cartas) {
         // Carta del MVP del evento (la marca el Worker) o un jugador del catálogo según su rareza
-        const id = carta.mvp || jugadorDeCarta(catalogo, carta);
+        const id = carta.mvp || jugadorDeCarta(lista, carta, u.gacha?.deseado);
         if (!id) continue;
         const cantidad = FRAGMENTOS_CARTA[carta.rareza];
         n = darFragmentos(n, id, cantidad);
