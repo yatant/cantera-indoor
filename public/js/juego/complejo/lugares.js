@@ -43,7 +43,7 @@ export const MODOS = Object.freeze({
     guerraRecursos: seccion('Guerra de recursos', 'Conquista el mapa con tu club', 'fa-chess-board', 'guerraRecursos'),
     duelo: seccion('Duelo 1 vs 1', 'Penales mano a mano', 'fa-person-running', 'duelo'),
     doble: seccion('Partido doble', 'Dos partidos con dos equipos', 'fa-people-arrows', 'partidoDoble'),
-    reto: seccion('Reto diario', 'Gana fragmentos de la estrella del día', 'fa-dumbbell', 'reto'),
+    reto: seccion('Reto diario', 'Béisbol: gana fragmentos de la estrella del día', 'fa-baseball-bat-ball', 'reto'),
     evento: seccion('Evento', 'El evento de la semana', 'fa-calendar-days', 'eventos'),
     ranking: seccion('Ranking', 'Los mejores gamers', 'fa-list-ol', 'ranking'),
     amigos: seccion('Amigos', 'Pide un jugador prestado', 'fa-handshake', 'ayuda'),

@@ -234,13 +234,16 @@ export function iniciarPartida({
         decir(nueva.texto, nueva.prioridad >= 2);
     }
 
+    let tFin = 0;   // espera del «Final»; se cancela si sales antes (si no, terminaría dos veces)
     let pausado = false, terminado = false, ultimo = performance.now(), acumulado = 0, raf = 0;
     let ultimaFase = null;
     // Repetición: espera unos segundos de festejo y luego repite en cámara lenta (se salta tocando)
     let esperaRepeticion = null, repeticion = null;
 
     function eventos() {
-        for (const e of partido.eventos) {
+        // Se vacía antes de leerla: si un evento falla no se repite en cada cuadro (el partido se quedaría trabado)
+        const lista = partido.eventos.splice(0);
+        for (const e of lista) try {
             if (alEvento) alEvento(e, partido);
             if (e.tipo === 'jugada') narrarEvento(e);
             if (e.tipo === 'puntos') {
@@ -328,10 +331,9 @@ export function iniciarPartida({
             } else if (e.tipo === 'fin') {
                 terminado = true;
                 avisar('Final', 1500);
-                setTimeout(() => { detener(); alTerminar(partido); }, 1600);
+                tFin = setTimeout(() => { detener(); alTerminar(partido); }, 1600);
             }
-        }
-        partido.eventos.length = 0;
+        } catch (error) { console.error(error); }
     }
 
     function hud() {
@@ -526,6 +528,8 @@ export function iniciarPartida({
     raf = requestAnimationFrame(cuadro);
 
     function detener() {
+        terminado = true;
+        clearTimeout(tFin);
         cancelAnimationFrame(raf);
         dibujo?.destruir?.();
         window.removeEventListener('resize', alCambiarTamano);

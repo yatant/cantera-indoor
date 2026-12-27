@@ -567,14 +567,14 @@ export function crearGacha(ctx) {
         const otros = [];
         while (otros.length < POR_EQUIPO - 1 && cerca.length) otros.push(cerca.splice(Math.floor(rnd() * cerca.length), 1)[0]);
         const jugadores = conMiNivel([estrella, ...otros]);
-        return { estrella: estrella.id, rival: { nombre: `Equipo de ${corto(estrella.nombre)}`, lema: 'Reto diario', jugadores, media: mediaEquipo(jugadores) } };
+        return { estrella: estrella.id, rival: { nombre: `Equipo de ${corto(estrella.nombre)}`, lema: 'Reto diario de béisbol', jugadores, media: mediaEquipo(jugadores) } };
     }
 
     function jugarReto() {
         sonar('boton');
         const { estrella, rival } = retoDelDia();
         unPartido({
-            rival, nivel: 3, titulo: 'Reto diario',
+            rival, nivel: 3, titulo: 'Reto diario', opciones: { deporte: 'beisbol' },   // caja de bateo: mismas reglas, en el diamante
             alTerminar: async ({ campeon: gano, abandono }) => {
                 // Abandonar también gasta el reto del día (sin premio), para no repetirlo hasta ganar
                 const n = abandono ? 0 : gano ? 10 : 3;
@@ -990,6 +990,7 @@ export function crearGacha(ctx) {
             n = { ...n, recursos: { ...n.recursos, fichasEvento: base + fichas }, progreso: { ...n.progreso, evento: e.clave } };
         }
         sesion.guardarLocal(n, { evento: campeon });
+        copa ??= nuevaCopa();
         copa.partidos++; if (gano) copa.ganados++;
         copa.ultimo = { gano, golesFavor: golesFavor || 0, golesContra: golesContra || 0, pulso };
         copa.xpCuenta += r.real.xpCuenta; copa.monedas += r.real.monedas; copa.fichas += fichas;

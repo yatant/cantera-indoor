@@ -50,7 +50,14 @@ export async function crear(m) {
             m.terminar(a > b ? '¡Ganaste!' : a < b ? 'Ganó el rival' : 'Empate', a >= b);
             return true;
         }
+        if (tiros[turno] <= 0) turno = 1 - turno;   // a quien ya no le quedan tiros no se le espera
         return false;
+    }
+    /** Un balón parado en la esquina no lo alcanza nadie: regresa al centro (o al hueco más cercano). */
+    function sacarDeEsquina() {
+        if (Math.abs(balon.x) < MESA.x - 2.6 || Math.abs(balon.z) < MESA.z - 2.6) return;
+        const hueco = [0, 4, -4, 8, -8].find(x => discos.slice(0, 10).every(d => Math.hypot(d.x - x, d.z) > d.r + balon.r + 0.2)) ?? 0;
+        Object.assign(balon, { x: hueco, z: 0, vx: 0, vz: 0 }); m.sonar('silbato'); m.flotante('Balón al centro', mundo(balon, 2), 'oro');
     }
     function apuntar() {
         const t = jala && resortera(jala.x, jala.z); puntitos.forEach(p => { p.visible = false; }); liga.visible = !!t;
@@ -79,7 +86,7 @@ export async function crear(m) {
                     if (v > 14) { m.sacudir(Math.min(0.55, v / 50)); m.tronar(mundo({ x, z }, 0.8), 6); }
                     if (conBalon && !turno && !tocado) { tocado = true; m.puntos(25, mundo(balon), ''); }
                 }
-                if (r.gol) gol(r.gol); else if (r.quietos) { rueda = false; turno = 1 - turno; espera = 0.55; if (!fin) revisar(); }
+                if (r.gol) gol(r.gol); else if (r.quietos) { rueda = false; turno = 1 - turno; espera = 0.55; if (!fin && !revisar()) sacarDeEsquina(); }
             } else if (!fin && turno) { espera -= dt; if (espera <= 0) { const t = tiroRival(discos, { error: goles[1] > goles[0] ? 0.16 : goles[0] > goles[1] ? 0.05 : 0.1, intentos: m.alta ? 40 : 24 }); suelto(t.i, t); } }
             discos.forEach((d, i) => {
                 const o = dibujos[i], v = Math.hypot(d.vx, d.vz); o.position.set(d.x, d.balon ? 0.85 : 0, d.z);

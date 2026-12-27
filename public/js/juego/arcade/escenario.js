@@ -207,7 +207,7 @@ export async function montarEscenario({ caja, ui, calidad = () => 'alta', sonar 
     }
 
     // ------------------------------------------------------------ Partida
-    let juego = null, raf = 0, antes = 0, andando = false, lentos = [];
+    let juego = null, raf = 0, antes = 0, andando = false, lentos = [], tFin = 0, fallas = 0;
     const m = {
         T, f, escena, camara, cam, base, alta, quieto, sonar, vibrar, gente,
         cielo, cancha, padel, palmera, futbolista, letrero, sombras, tronar, estela, flotante, aviso, encuadrar, enPlano, aPantalla,
@@ -239,7 +239,7 @@ export async function montarEscenario({ caja, ui, calidad = () => 'alta', sonar 
         terminar(texto = '¡Tiempo!', gano = null) {
             if (fin) return;
             fin = true; aviso(texto, gano === false ? 'malo' : 'grande'); sonar(gano === false ? 'derrota' : 'final');
-            setTimeout(() => { const h = juego?.hechos?.() || {}; andando = false; alTerminar({ puntos, hechos: h }); }, 1300);
+            tFin = setTimeout(() => { let h = {}; try { h = juego?.hechos?.() || {}; } catch (e) { console.error(e); } andando = false; alTerminar({ puntos, hechos: h }); }, 1300);
         },
         get termino() { return fin; },
     };
@@ -256,7 +256,8 @@ export async function montarEscenario({ caja, ui, calidad = () => 'alta', sonar 
         if (congelado > 0) { congelado -= dt; ponerCamara(dt); render.render(escena, camara); return; }
         if (lentoT > 0) { lentoT -= dt; dt *= lento; }
         t += dt;
-        juego.cuadro(dt, fin);
+        // Un error suelto no congela el juego; si se repite, se termina la partida con lo que llevas
+        try { juego.cuadro(dt, fin); fallas = 0; } catch (e) { if (!fallas) console.error(e); if (++fallas === 40 && !fin) m.terminar('¡Hasta aquí!'); }
         moverConfeti(dt); ponerCamara(dt);
         if (visto !== puntos) { const d = puntos - visto; visto = Math.abs(d) < 3 ? puntos : visto + d * 0.25; ui.puntos.textContent = Math.round(visto).toLocaleString('es-MX'); }
         render.render(escena, camara);
@@ -286,7 +287,7 @@ export async function montarEscenario({ caja, ui, calidad = () => 'alta', sonar 
         pausar(si) { pausado = si; if (!si) antes = performance.now(); },
         /** Suelta el 3D y los eventos. */
         destruir() {
-            fin = true; andando = false; cancelAnimationFrame(raf); mide.disconnect(); clearTimeout(tAviso);
+            fin = true; andando = false; cancelAnimationFrame(raf); mide.disconnect(); clearTimeout(tAviso); clearTimeout(tFin);   // salir justo al terminar no muestra el resultado encima de otra pantalla
             caja.removeEventListener('pointerdown', baja); caja.removeEventListener('pointermove', mueve);
             caja.removeEventListener('pointerup', sube); caja.removeEventListener('pointercancel', sube);
             window.removeEventListener('keydown', kb); window.removeEventListener('keyup', ks);

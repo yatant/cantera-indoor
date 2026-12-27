@@ -313,6 +313,11 @@ button.ccg-pildora { cursor: pointer; }
 .modal { position: fixed; inset: 0; z-index: 50; background: rgba(13, 35, 80, .72); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); display: grid; place-items: center; padding: 16px; }
 .modal:not([hidden]) .caja { animation: cc-abrir var(--dur-m) var(--curva-rebote); }
 .modal .caja { background: var(--cc-grad-panel); border: 1px solid var(--cc-borde-fuerte); border-radius: var(--r-l); box-shadow: var(--cc-luz-borde), var(--sombra-3); padding: 18px; width: min(340px, 100%); display: grid; gap: 10px; text-align: center; }
+/* Ningún cuadro es más alto que la pantalla: lo de adentro se desliza y los botones de .modal-pie siempre se ven */
+.modal .caja { max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+.modal-pie { position: sticky; bottom: -18px; z-index: 1; display: flex; gap: 10px; margin: 0 -18px -18px; padding: 10px 18px 16px; background: var(--cc-sup-1); }
+.modal-pie .btn { flex: 1; }
+@media (orientation: landscape) and (max-height: 500px) { #modal-dos .caja { width: min(640px, 100%); } #modal-pausa .caja { width: min(560px, 100%); grid-template-columns: 1fr 1fr; } #modal-pausa h2, #modal-pausa #btn-reanudar { grid-column: 1 / -1; } }
 .modal h2 { font-family: var(--t-titulo); font-style: italic; text-transform: uppercase; margin: 0 0 4px; font-size: var(--fs-xxl); }
 
 /* ---------- Notificación flotante ---------- */

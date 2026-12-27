@@ -3,6 +3,7 @@
 // contra un amigo y práctica), los penales, el resultado, los mejores 10, logros, estadísticas y vestidor.
 // Firestore se usa lo menos posible: el top 10 y los goleadores solo al verlos o al terminar una Copa (también salen en
 // la TV del local); los jugadores salen del catálogo de Cloudflare y solo se leen de Firestore si no lo hay.
+import { ETIQUETAS_BEISBOL } from './gacha/deportes.js';
 import {
     calcularEstadisticas, armarRivales, mediaEquipo, POR_EQUIPO, NIVELES,
     RIVALES, dificultadDe, DIFICULTAD, mediaDe,
@@ -109,7 +110,7 @@ async function mandarGoles() {
 // Estadísticas del teléfono (historial.js): se suman al terminar cada partido, sin Firestore
 const historial = () => leerHistorial(leerLocal(CLAVE_HISTORIAL));
 function guardarEnHistorial(partido, cuenta = true) {
-    if (!partido) return;
+    if (!partido?.jugadores || partido.deporte === 'beisbol') return;
     const h = sumarPartido(historial(), {
         jugadores: partido.jugadores.map(j => ({ id: j.s.id, nombre: j.nombre })),
         registro: partido.registro || {}, goles: partido.goles, cuenta,
@@ -303,11 +304,12 @@ function jugarPractica() {
         nombreRival: 'Práctica', difRival: facil,
         uniformes: uniformesContra(1), estiloBalon: balonMio(),
         alEvento: (e, partido) => { if (avanzarPractica(pr, e, partido)) { pintarPaso(pr); sonar('victoria'); if (pr.terminada) revisarLogros(null, null, null, { practica: true }); } },
-        alTerminar: () => terminarPractica(),
+        alTerminar: () => { terminarPractica(); toast(pr.terminada ? '¡Práctica completa! Ya puedes jugar la Copa.' : 'Se acabó el tiempo. Repítela cuando quieras en el Área infantil.'); },
     });
     // Los pasos que miran el partido (moverse, correr) se revisan cada cuadro
+    const mia = estado.partida;
     const revisar = () => {
-        if (!estado.practica || estado.practica.pr !== pr) return;
+        if (!estado.practica || estado.practica.pr !== pr || estado.partida !== mia) return;
         if (estado.partida && !estado.partida.pausado && avanzarPractica(pr, null, estado.partida.partido)) {
             pintarPaso(pr); sonar('victoria');
             if (pr.terminada) revisarLogros(null, null, null, { practica: true });
@@ -421,7 +423,7 @@ function pintarPrevia() {
     $('previa-dificultad').innerHTML = Array.from({ length: NIVELES }, (_, i) =>
         `<i class="fa-solid fa-brain ${i < estrellas ? '' : 'apagada'}"></i>`).join('') + '<span class="nota">&nbsp;inteligencia</span>';
     const icono = (j) => { const p = PODERES[j.poder]; return p ? `<i class="fa-solid ${p.icono} poder-icono" style="--c:${p.color}" title="${p.nombre}"></i>` : ''; };
-    const fila = (j, k) => `<li><span>${k === 0 ? '<i class="fa-solid fa-hand"></i> ' : ''}${esc(j.nombre)}${icono(j)}</span><b>${k === 0 ? j.porteria : j.media}</b></li>`;
+    const fila = (j, k) => `<li><span>${k === 0 ? `<i class="fa-solid ${t.gacha?.opciones?.deporte ? 'fa-mitten' : 'fa-hand'}"></i> ` : ''}${esc(j.nombre)}${icono(j)}</span><b>${k === 0 ? j.porteria : j.media}</b></li>`;
     $('plantilla-mia').innerHTML = t.equipo.map(fila).join('');
     $('plantilla-suya').innerHTML = rival.jugadores.map(fila).join('');
     $('media-mia').textContent = mediaEquipo(t.equipo);
@@ -429,7 +431,9 @@ function pintarPrevia() {
     $('nombre-suyo').textContent = rival.nombre;
     pintarFormaciones(formacionRival(t.nivel));
     pintarCanchas();
-    $('previa-clima').innerHTML = textoClima(climaDe(semillaPartido(t)));
+    const beisbol = t.gacha?.opciones?.deporte === 'beisbol';
+    $('formaciones').closest('.formacion').hidden = beisbol;
+    $('previa-clima').innerHTML = beisbol ? '<i class="fa-solid fa-baseball-bat-ball"></i> Béisbol <span class="nota">· 7 entradas por turnos: hits para llenar las bases y batazos para anotar</span>' : textoClima(climaDe(semillaPartido(t)));
     // Juego gacha: «Simular resultado» (el torneo actual no lo tiene)
     const sim = $('btn-simular-partido');
     sim.hidden = !t.gacha || !!t.gacha.duelo;
@@ -441,7 +445,7 @@ function pintarPrevia() {
 
 /** Cancha elegida para el partido del gacha (azul, verde o roja); null en el torneo de siempre y en el duelo. */
 function canchaPartido(t = estado.torneo) {
-    if (!t?.gacha || t.gacha.duelo) return null;
+    if (!t?.gacha || t.gacha.duelo || t.gacha.opciones?.deporte) return null;   // el reto de béisbol va en su propio campo
     estado.cancha = estado.cancha || leerLocal('copaGachaCancha') || 'verde';
     return canchaDe(estado.cancha);
 }
@@ -511,7 +515,7 @@ $('btn-jugar-partido').addEventListener('click', async () => {
     jugarPartido();
 });
 
-$('btn-abandonar-previa').addEventListener('click', () => terminarTorneo(false, true));
+$('btn-abandonar-previa').addEventListener('click', () => { sonar('boton'); terminarTorneo(false, true).catch(alFallar); });
 
 /**
  * Juego gacha: «Simular resultado». La máquina juega el partido entero por los dos equipos, sin dibujarlo,
@@ -532,7 +536,7 @@ $('btn-simular-partido').addEventListener('click', () => {
     const inicio = performance.now();
     estado.resumenPartido = nuevoResumen();
     // Un cuadro para que se vea «Simulando…» antes del cálculo
-    setTimeout(() => {
+    setTimeout(() => { try {
         let partido, penales = null;
         const k = equiposCancha(t, rival);
         if (t.gacha.unico) {
@@ -552,7 +556,7 @@ $('btn-simular-partido').addEventListener('click', () => {
             $('btn-jugar-partido').disabled = false;
             cerrarPartido(partido, penales === null ? false : penales);
         }, Math.max(0, ESPERA_SIMULACION - (performance.now() - inicio)));
-    }, 30);
+    } catch (e) { btn.disabled = $('btn-jugar-partido').disabled = false; alFallar(e); } }, 30);
 });
 
 async function pantallaCompletaHorizontal() {
@@ -694,7 +698,7 @@ $('btn-abandonar').addEventListener('click', () => {
     if (estado.red?.enPartido) { estado.red.con.enviar({ tipo: 'salir' }); return terminarRed(null, 'Terminaste el partido.'); }
     estado.partida?.detener();
     estado.partida = null;
-    terminarTorneo(false, true);
+    terminarTorneo(false, true).catch(alFallar);
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pausar(); });
 window.addEventListener('keydown', (e) => { if (e.key === 'Escape' || e.key === 'p') pausar(); });
@@ -746,15 +750,26 @@ function iniciarPenales(partido) {
 
 // ---------------------------------------------------------------- Resultado
 
-function cerrarPartido(partido, ganoPenales) {
+/** Algo falló al cerrar un partido: nunca dejar una pantalla sin salida, siempre se vuelve al complejo. */
+function alFallar(e) {
+    console.error(e);
+    estado.partida?.detener(); estado.partida = null; estado.torneo = null; estado.formacion = null;
+    $('modal-pausa').hidden = true;
+    toast('Algo falló al terminar el partido. Tu avance guardado sigue igual.');
+    ir('inicio');
+}
+const cerrarPartido = (partido, ganoPenales) => { try { cierraPartido(partido, ganoPenales); } catch (e) { alFallar(e); } };
+function cierraPartido(partido, ganoPenales) {
     const t = estado.torneo;
+    if (!t) return ir('inicio');
     const [gf, gc] = partido.goles;
     const p = puntuarPartido(partido.puntos, { golesFavor: gf, golesContra: gc, ganoPenales }, t.nivel);
     p.marcador = `${gf}-${gc}`;
+    const beisbol = partido.deporte === 'beisbol';
     t.partidos.push(p);
     // XP, monedas y fragmentos se guardan en tu cuenta
     p.premiosGacha = t.gacha.alPartido({
-        gano: p.gano, nivel: t.nivel, golesFavor: gf, golesContra: gc, golesPor: partido.golesPor || {},
+        gano: p.gano, nivel: t.nivel, golesFavor: beisbol ? partido.anotaciones[0] : gf, golesContra: beisbol ? partido.anotaciones[1] : gc, golesPor: partido.golesPor || {},
         campeon: !t.gacha.unico && p.gano && t.nivel === NIVELES, jugadas: partido.gacha?.usadas?.[0] || 0, copa: !t.gacha.unico,
         pulso: partido.gacha?.pulso || null,   // tiros perfectos, atajadas adivinadas y planes leídos
         lesionados: (partido.gacha?.lesiones || []).filter(l => l.eq === 0).map(l => l.id),
@@ -771,7 +786,7 @@ function cerrarPartido(partido, ganoPenales) {
     if (p.gano && t.nivel === NIVELES && !t.gacha?.unico) {
         // Ganó la final: primero la celebración, luego sus puntos
         const texto = `Tú ${gf} – ${gc} Leyendas${gf === gc ? ' (penales)' : ''}`;
-        mostrarAnimacion('campeon', () => pintarCampeon(texto), 7000, () => mostrarResultado(p, partido, ganoPenales));
+        mostrarAnimacion('campeon', () => pintarCampeon(texto), 7000, () => { try { mostrarResultado(p, partido, ganoPenales); } catch (e) { alFallar(e); } });
         return;
     }
     mostrarResultado(p, partido, ganoPenales);
@@ -787,14 +802,15 @@ function mostrarResultado(p, partido, ganoPenales) {
     const titulo = $('res-titulo');
     titulo.textContent = p.gano ? (ganoPenales ? '¡Ganaste en penales!' : '¡Ganaste!') : (ganoPenales === false && gf === gc ? 'Perdiste en penales' : 'Perdiste');
     titulo.className = p.gano ? 'gano' : 'perdio';
-    $('res-marcador').textContent = `Tú ${gf} – ${gc} ${rival.nombre}`;
+    $('res-marcador').textContent = `Tú ${gf} – ${gc} ${rival.nombre}${partido.deporte === 'beisbol' ? ' · carreras' : ''}`;
     $('res-desglose').innerHTML = p.lineas.map(l => {
         const bono = l.clave === 'multiplicador';
         const veces = bono ? `×${l.veces}` : l.veces > 1 ? `×${l.veces}` : '';
-        return `<li class="${bono ? 'bono' : ''}"><span>${ETIQUETAS[l.clave]} <span class="veces">${veces}</span></span><b class="${l.puntos < 0 ? 'neg' : ''}">${l.puntos > 0 ? '+' : ''}${fmt(l.puntos)}</b></li>`;
+        return `<li class="${bono ? 'bono' : ''}"><span>${(partido.deporte === 'beisbol' && ETIQUETAS_BEISBOL[l.clave]) || ETIQUETAS[l.clave]} <span class="veces">${veces}</span></span><b class="${l.puntos < 0 ? 'neg' : ''}">${l.puntos > 0 ? '+' : ''}${fmt(l.puntos)}</b></li>`;
     }).join('') || '<li><span>Sin acciones con puntos</span><b>0</b></li>';
     $('res-total').textContent = fmt(p.total);
     $('res-acumulado').textContent = fmt(totalTorneo(t.partidos, false));
+    $('res-acumulado').parentElement.hidden = !!t.gacha?.unico;   // un solo partido no tiene total de torneo
     pintarResumenPartido($('res-resumen'), partido, ['Tú', rival.nombre], !!partido.turnos);
     $('res-gacha').hidden = !p.premiosGacha;
     $('res-gacha').innerHTML = p.premiosGacha || '';
@@ -806,7 +822,7 @@ function mostrarResultado(p, partido, ganoPenales) {
     btn.onclick = () => {
         btn.onclick = null;   // un doble toque terminaría dos veces y mandaría a la pantalla de inicio
         sonar('boton');
-        if (sigue) { t.nivel++; antesDelPartido(); } else terminarTorneo(t.gacha?.unico ? p.gano : p.gano && t.nivel === NIVELES);
+        if (sigue) { t.nivel++; antesDelPartido(); } else terminarTorneo(t.gacha?.unico ? p.gano : p.gano && t.nivel === NIVELES).catch(alFallar);
     };
 }
 
@@ -1171,7 +1187,9 @@ function terminarLoco(partido) {
     const l = estado.loco;
     estado.partida?.detener();
     estado.partida = null; estado.dos = null;
-    if (!partido) { estado.loco = null; l.alSalir(); return ir('inicio'); }
+    ir('inicio');   // el resultado sale sobre el complejo, no sobre la cancha congelada (ni pide girar el teléfono)
+    salirPantallaCompleta();
+    if (!partido) { estado.loco = null; l.alSalir(); return; }
     guardarEnHistorial(partido, false);
     const [a, b] = partido.goles;
     sumarPuntosTotales(PUNTOS_LOCO.jugar + a * PUNTOS_LOCO.gol + (a > b ? PUNTOS_LOCO.ganar : 0));
@@ -1181,6 +1199,7 @@ function terminarLoco(partido) {
     $('dos-premios').innerHTML = l.alPartido({ gano: a > b, nivel: 1, golesFavor: a, golesContra: b, golesPor: partido.golesPor || {} });
     $('dos-premios').hidden = false;
     pintarResumenPartido($('dos-resumen'), partido, ['Tú', 'Los Locos']);
+    $('btn-revancha').querySelector('span').textContent = 'Jugar otra vez';
     $('modal-dos').hidden = false;
 }
 
@@ -1193,7 +1212,10 @@ function terminarDos(partido) {
     mandos = null;
     controles.teclado(true);
     document.body.classList.remove('dos-jugadores');
-    if (!partido) return ir('inicio');
+    ir('inicio');
+    if (!partido) return;
+    $('dos-premios').hidden = true;
+    $('btn-revancha').querySelector('span').textContent = 'Revancha';
     guardarEnHistorial(partido, false);
     const [a, b] = partido.goles;
     $('dos-titulo').textContent = a > b ? '¡Ganó el Jugador 1!' : b > a ? '¡Ganó el Jugador 2!' : 'Empate';
@@ -1443,6 +1465,8 @@ function terminarRed(partido, aviso = '') {
     ir('amigo');
     $('dos-titulo').textContent = a > b ? '¡Le ganaste!' : b > a ? 'Te ganó tu amigo' : 'Empate';
     $('dos-marcador').textContent = `Tú  ${a} – ${b}  ${r?.nombreAmigo || 'Amigo'}`;
+    $('dos-premios').hidden = true;
+    $('btn-revancha').querySelector('span').textContent = 'Revancha';
     pintarResumenPartido($('dos-resumen'), partido, ['Tú', r?.nombreAmigo || 'Amigo'], r?.rol === 'invitado');
     $('modal-dos').hidden = false;
     sonar(a >= b ? 'victoria' : 'derrota');

@@ -853,14 +853,14 @@ export function crearSecciones(c) {
         const r = c.retoDelDia();
         const jugado = usr.progreso?.retoDia === diaDe(Date.now());
         const estrella = base(r.estrella);
-        const html = `${hero({ arte: bustoJugador(estrella), titulo: `El equipo de ${esc(estrella.nombre)}`, sub: 'Reto de hoy', tono: 'accion',
+        const html = `${hero({ arte: bustoJugador(estrella), titulo: `El equipo de ${esc(estrella.nombre)}`, sub: 'Reto de hoy · béisbol', tono: 'accion',
             chips: `<span class="cc-etiqueta"><i class="fa-regular fa-clock"></i> Nuevo reto en ${hastaManana()}</span>${jugado ? '<span class="cc-etiqueta oferta"><i class="fa-solid fa-check"></i> Completado</span>' : ''}` })}
           <div class="cc-panel cc-modo-info">
             <span class="cc-modo-fila"><i class="fa-solid fa-trophy"></i> Si ganas: <span class="cc-etiqueta premio-chip"><i class="fa-solid fa-puzzle-piece"></i> 10 fragmentos de ${esc(estrella.nombre)}</span></span>
             <span class="cc-modo-fila"><i class="fa-solid fa-handshake-angle"></i> Si pierdes: <span class="cc-etiqueta premio-chip"><i class="fa-solid fa-puzzle-piece"></i> 3 fragmentos</span></span>
-            <span class="cc-modo-fila"><i class="fa-solid fa-calendar-day"></i> Un partido al día <i class="cc-progreso ok" style="--v:${jugado ? 100 : 0}%"></i></span>
+            <span class="cc-modo-fila"><i class="fa-solid fa-calendar-day"></i> 7 entradas de béisbol, una vez al día <i class="cc-progreso ok" style="--v:${jugado ? 100 : 0}%"></i></span>
           </div>
-          ${boton('reto', '<i class="fa-solid fa-futbol"></i> Jugar el reto', jugado ? 'Ya jugaste el reto de hoy' : '')}`;
+          ${boton('reto', '<i class="fa-solid fa-baseball-bat-ball"></i> Jugar el reto', jugado ? 'Ya jugaste el reto de hoy' : '')}`;
         return { titulo: 'Reto diario', html };
     }
 

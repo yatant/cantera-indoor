@@ -118,6 +118,7 @@
 .ar-metas { list-style: none; margin: 12px 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .ar-metas li { display: grid; gap: 4px; padding: 8px 4px; border: 2.5px solid var(--cc-tinta); border-radius: 14px; background: var(--cc-sup-1); font: 800 17px/1 var(--t-titulo); } .ar-metas li:not(.on) .on { color: var(--cc-bloqueado); } .ar-metas li.on { background: var(--cc-grad-ok); }
 .ar-estrellas { display: inline-flex; justify-content: center; gap: 2px; font-size: 13px; } .ar-estrellas i { color: var(--cc-bloqueado); } .ar-estrellas i.on { color: var(--cc-ambar); }
 .ar-acciones { display: flex; gap: 9px; margin-top: 14px; } .ar-acciones .btn { flex: 1; padding-inline: 10px; } .ar-acciones .primario { flex: 1.4; } .ar-acciones.columna { flex-direction: column; } .ar-acciones.columna .btn { flex: none; }
+.ar-fin .ar-acciones, .ar-intro .ar-acciones { position: sticky; bottom: 0; z-index: 1; margin: 12px -20px -20px; padding: 10px 20px 16px; border-radius: 0 0 24px 24px; background: var(--cc-sup-1); }
 .ar-espera { width: auto; font-size: 34px; }
 .ar-fin-estrellas { display: flex; justify-content: center; align-items: flex-end; gap: 9px; font-size: 48px; } .ar-fin-estrellas i { color: var(--cc-sup-1); text-shadow: var(--cc-contorno-fino); } .ar-fin-estrellas i:nth-child(2) { font-size: 64px; } .ar-fin-estrellas i.on { color: var(--cc-oro); animation: ar-estrella .5s var(--curva-rebote); }
 .ar-caja .ar-total { margin: 8px 0 0; font: 900 56px/1 var(--t-titulo); font-variant-numeric: tabular-nums; text-shadow: var(--cc-contorno); } .ar-nuevo { color: var(--cc-oro); font: 900 20px/1.1 var(--t-titulo); } .ar-record, .ar-meta { font-size: 14px; color: var(--cc-texto-2); }
@@ -127,6 +128,7 @@
 /* Acostado y bajito: el resultado en dos columnas */
 @media (orientation: landscape) and (max-height: 480px) {
   .ar-caja { width: min(760px, 100%); padding: 12px 18px; } .ar-panel .ar-caja h2 { font-size: 30px; margin-bottom: 6px; } .ar-metas { margin: 6px 0; } .ar-caja p { margin: 4px 0; } .ar-acciones { margin-top: 8px; }
+  .ar-fin .ar-dos { display: grid; grid-template-columns: 1fr 1.25fr; gap: 0 18px; align-items: center; } .ar-fin .ar-acciones, .ar-intro .ar-acciones { margin: 8px -18px -12px; padding: 8px 18px 10px; }
   .ar-intro .ar-como { grid-template-columns: repeat(3, 1fr); font-size: 13.5px; } .ar-fin-estrellas { font-size: 32px; } .ar-fin-estrellas i:nth-child(2) { font-size: 42px; } .ar-caja .ar-total { font-size: 40px; margin: 2px 0; } .ar-xp { margin: 6px 0; }
 }
 @keyframes ar-flota { 0% { transform: translate(-50%, -20%) scale(.4); } 25% { transform: translate(-50%, -70%) scale(1.15); } 70% { opacity: 1; } 100% { transform: translate(-50%, -170%) scale(1); opacity: 0; } }
@@ -142,3 +144,23 @@
 .hud-loco { position: relative; overflow: hidden; padding: 5px 12px; border: 3px solid var(--cc-tinta); border-radius: var(--r-pill); background: var(--c); color: #fff; font: 900 15px/1 var(--t-titulo); text-shadow: var(--cc-contorno-fino); box-shadow: 0 4px 0 var(--cc-tinta); }
 .hud-loco[hidden] { display: none; } .hud-loco::after { content: ''; position: absolute; left: 0; bottom: 0; height: 4px; width: var(--v, 100%); background: #fff; }
 .sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); }
+
+/* Reto diario de béisbol (gacha/campoBeisbol.js): el campo 3D y el duelo encima, sin tapar el jardín */
+.campo-beis, .cb-mundo { position: absolute; inset: 0; pointer-events: none; } .cb-mundo canvas { display: block; width: 100%; height: 100%; }
+.duelo-turnos:has(.beisbol) { background: none; place-items: stretch center; }
+.duelo-caja.beisbol { display: flex; flex-direction: column; width: min(640px, 80vw); padding: 0 0 10px; border: 0; background: none; box-shadow: none; }
+.beisbol .duelo-titulo { margin-top: calc(58px + env(safe-area-inset-top)); }
+.beisbol .duelo-porteria { flex: 1; height: auto; min-height: 90px; border: 0; background: none; } .beisbol .duelo-zona { border: 0; }
+.beisbol .duelo-ayuda { align-self: center; padding: 4px 14px; border: 2.5px solid var(--cc-tinta); border-radius: var(--r-pill); background: var(--cc-sup-1); color: #fff; font-weight: 700; }
+.duelo-guante { position: absolute; z-index: 1; top: 72px; left: 50%; transform: translateX(-50%); width: 44px; height: 44px; display: grid; place-items: center; border: 3px solid var(--cc-tinta); border-radius: 50%; background: var(--cc-rojo); color: #fff; font-size: 21px; animation: ar-late .5s infinite alternate; }
+.pista-0 .duelo-guante { left: 16.6%; } .pista-2 .duelo-guante { left: 83.3%; }
+.beisbol .duelo-guante { animation-name: cb-guante; } @keyframes cb-guante { to { transform: translateX(-50%) translateY(4px); } }
+@media (prefers-reduced-motion: reduce) { .duelo-guante { animation: none; } }
+
+/* Fin de partido: los botones siempre a la vista, aunque la pantalla sea bajita (teléfono con las barras del navegador) */
+body #p-gacha-fin .fin { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+body #p-gacha-fin .fin > .botones { position: sticky; bottom: -12px; z-index: 3; margin-inline: -12px; padding: 8px 12px 12px; background: var(--cc-sup-1); }
+@media (orientation: landscape) and (max-height: 360px) {
+  body #p-gacha-fin .fin > .ccg-festejo, body #p-gacha-fin .fin > .trofeo { display: none; }
+  body #p-gacha-fin .fin > .botones { bottom: -8px; padding-block: 5px 9px; }
+}

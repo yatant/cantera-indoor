@@ -62,19 +62,23 @@ export function crearArcade({ $, ir, sonar, vibrar, calidad, gente, leer, cobrar
         mostrar('<div class="ar-caja ar-espera"><i class="fa-solid fa-spinner fa-spin"></i></div>');
         try { if (await preparar()) { fase = 'intro'; empezar(); } } catch (e) { fallo(e); }
     }
+    /** Si tu cuenta no pudo guardar, igual sale el resultado (con sus botones) en vez de quedarse la cancha congelada. */
+    function cobrarSeguro(r) {
+        try { return cobrar(r); } catch (e) { console.error(e); return { antes: { nivel: 1, avance: 0 }, despues: { nivel: 1, avance: 0 }, xp: 0, monedas: 0, fallo: true }; }
+    }
     async function terminar({ puntos, hechos }) {
         if (fase !== 'jugando' && fase !== 'pausa') return;
         fase = 'fin'; const mio = turno, j = JUEGOS[id], antes = leer(), r = registrarPartida(antes, id, puntos, hechos, dia());
-        const pago = cobrar(r), n0 = pago.antes, n1 = pago.despues, subio = n1.nivel > n0.nivel;
+        const pago = cobrarSeguro(r), n0 = pago.antes, n1 = pago.despues, subio = n1.nivel > n0.nivel;
         pantalla.classList.remove('jugando');
         const sig = j.metas.find(m => puntos < m), mis = misionesDe(dia()).find(m => m.juego === id && !r.arcade.cobradas.includes(m.id));
-        mostrar(`<div class="ar-caja ar-fin"><h2>${r.estrellas === 3 ? '¡Perfecto!' : r.estrellas ? '¡Bien jugado!' : 'Buen intento'}</h2>
+        mostrar(`<div class="ar-caja ar-fin"><div class="ar-dos"><div><h2>${r.estrellas === 3 ? '¡Perfecto!' : r.estrellas ? '¡Bien jugado!' : 'Buen intento'}</h2>
             <div class="ar-fin-estrellas">${[0, 1, 2].map(i => `<i class="fa-solid fa-star" data-e="${i}"></i>`).join('')}</div>
             <p class="ar-total" id="arcade-total">0</p>${r.record ? '<p class="ar-nuevo"><i class="fa-solid fa-crown"></i> Récord nuevo</p>' : `<p class="ar-record">Tu récord: <b>${fmt(r.mejor)}</b></p>`}
-            <p class="ar-meta">${sig ? `Te faltaron <b>${fmt(sig - puntos)}</b> para ${j.metas.indexOf(sig) + 1 === 1 ? 'la primera estrella' : `${j.metas.indexOf(sig) + 1} estrellas`}` : 'Tienes las 3 estrellas'}</p>
+            </div><div><p class="ar-meta">${sig ? `Te faltaron <b>${fmt(sig - puntos)}</b> para ${j.metas.indexOf(sig) + 1 === 1 ? 'la primera estrella' : `${j.metas.indexOf(sig) + 1} estrellas`}` : 'Tienes las 3 estrellas'}</p>
             <div class="ar-xp"><b>${n1.nivel}</b><span class="cc-progreso" id="arcade-xp" style="--v:${Math.round((subio ? 0 : n0.avance) * 100)}%"></span><small>Nivel de tu cuenta</small></div>
-            <ul class="ar-premios"><li><i class="fa-solid fa-star"></i> +${fmt(pago.xp)} XP</li><li><i class="fa-solid fa-coins"></i> +${fmt(pago.monedas)}</li><li><i class="fa-solid fa-people-group"></i> +${r.xpJugador} XP a tus 6</li></ul>${pago.tope ? '<p class="ar-record">Llegaste al tope de hoy: mañana sigues sumando.</p>' : ''}
-            ${subio ? `<p class="ar-nuevo">¡Tu cuenta subió al nivel ${n1.nivel}!</p>` : ''}${r.cumplidas.map(m => `<p class="ar-mision hecha"><i class="fa-solid fa-circle-check"></i> ${m.texto}</p>`).join('')}${mis ? `<p class="ar-mision"><i class="fa-solid fa-gift"></i> ${mis.texto} <b>${r.arcade.avance[mis.id] || 0}/${mis.meta}</b></p>` : ''}
+            <ul class="ar-premios"><li><i class="fa-solid fa-star"></i> +${fmt(pago.xp)} XP</li><li><i class="fa-solid fa-coins"></i> +${fmt(pago.monedas)}</li><li><i class="fa-solid fa-people-group"></i> +${r.xpJugador} XP a tus 6</li></ul>${pago.fallo ? '<p class="ar-record">No se pudieron guardar tus premios.</p>' : ''}${pago.tope ? '<p class="ar-record">Llegaste al tope de hoy: mañana sigues sumando.</p>' : ''}
+            ${subio ? `<p class="ar-nuevo">¡Tu cuenta subió al nivel ${n1.nivel}!</p>` : ''}${r.cumplidas.map(m => `<p class="ar-mision hecha"><i class="fa-solid fa-circle-check"></i> ${m.texto}</p>`).join('')}${mis ? `<p class="ar-mision"><i class="fa-solid fa-gift"></i> ${mis.texto} <b>${r.arcade.avance[mis.id] || 0}/${mis.meta}</b></p>` : ''}</div></div>
             <div class="ar-acciones"><button class="btn fantasma" data-ar="salir"><i class="fa-solid fa-map"></i> Complejo</button><button class="btn" data-ar="sorpresa"><i class="fa-solid fa-shuffle"></i> Otro juego</button><button class="btn grande primario" data-ar="otra"><i class="fa-solid fa-rotate-right"></i> Otra vez</button></div></div>`, 'fin');
         premiar(r.vestidor);
         // Cuenta los puntos y prende las estrellas una por una
