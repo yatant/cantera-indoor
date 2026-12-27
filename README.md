@@ -211,6 +211,9 @@ Juego de fútbol arcade para celular (en horizontal) con los jugadores reales de
 - **Catálogo de categorías**: al dar de alta un producto se elige la categoría de una lista; si no existe se escribe y queda guardada como disponible.
 - **Caja** en la app y en el panel web (cajero y admin), también **sin conexión** (ver «Sin conexión» abajo). Se cobra dentro de un **turno** y al cerrarlo se hace el **corte de caja**: el cajero cuenta el efectivo y la app le dice si cuadra con el fondo + ventas en efectivo. El admin ve los cortes en Tienda → Cortes, con faltantes y sobrantes en total y **por cajero** (`domain/CortesCajeros.kt` ↔ `tienda/cortes-calc.js`).
 - **Ticket impreso** (Caja → Impresora, app y web): impresora térmica ESC/POS de 80 o 58 mm; la app imprime por Bluetooth y la web con la impresora del sistema (USB). Imprimir al cobrar, prueba y reimprimir el último. Ver [`POS.md`](POS.md#ticket-impreso).
+- **Promociones y descuentos:** promociones que la caja aplica sola (2×1, 3×2 o porcentaje, por categoría, producto y día) y descuento al ticket con el **PIN de un admin**. Ver [`POS.md`](POS.md#promociones-y-descuentos).
+- **Códigos con la cámara** en la caja y el catálogo, además del lector USB o Bluetooth. Ver [`POS.md`](POS.md#leer-códigos-con-la-cámara).
+- **Errores de la web** (Cuenta → Errores de la web, solo admin): fallos de JavaScript de la web, la TV y el panel. Los de la app van a Crashlytics. Ver [`BEST_PRACTICES.md`](BEST_PRACTICES.md#9-operación-respaldos-y-costos).
 - **Cortesías** (Caja → Cortesía): lo que sale sin cobrarse (p. ej. lo que toma el jefe) con el **PIN de un admin**. Baja del inventario, no descuadra el corte, va a la bitácora y Estadísticas muestra su costo y quién autorizó. Cada admin crea su PIN en Cuenta. Ver [`POS.md`](POS.md#cortesías).
 - **Gastos y sueldos** (Tienda → Gastos, admin): renta, servicios, compras, sueldos por persona; las salidas de efectivo de la caja se restan en el corte. Estadísticas muestra la ganancia real (ventas − costo − gastos).
 - **Tienda** (admin): estadísticas, ventas, catálogo e inventario en la app y en `/admin/tienda`.
@@ -348,10 +351,11 @@ Detalles importantes:
 | `publico/patrocinadores` | Patrocinadores de la TV y la web: `lista` (`id`, `nombre`, `imagenUrl` https, `enlace`, `descripcion` hasta 90 letras para la transmisión, `activo`), máximo 20 | Pública (escribe el admin) |
 | `publico/contacto` | WhatsApp del negocio para la web: `whatsapp` (10 dígitos o vacío), `actualizado`, `actualizadoPor` | Pública (escribe el admin) |
 | `pos_productos`, `pos_ventas`, `pos_resumen_diario`, `pos_resumen_mensual`, `pos_movimientos`, `pos_turnos`, `pos_gastos`, `pos_personal` | Punto de venta ([POS.md](POS.md)); cada producto lleva su stock por punto en `existencias.{puntoId}` | Admin (el cajero lee el catálogo, sus ventas y sus turnos) |
-| `pos_puntos/{id}`, `pos_config/categorias` | Puntos de venta (`nombre`, `activo`) y catálogo de categorías (`lista`) ([POS.md](POS.md#puntos-de-venta)) | Puntos: admin y cajero (escribe el admin). Categorías: admin |
+| `pos_puntos/{id}`, `pos_config/categorias`, `pos_config/promociones` | Puntos de venta (`nombre`, `activo`), catálogo de categorías y promociones (`lista`) ([POS.md](POS.md#puntos-de-venta)) | Puntos y promociones: admin y cajero (escribe el admin). Categorías: admin |
 | `escuela_alumnos`, `escuela_pagos`, `escuela_config` | Escuelita ([ESCUELA.md](ESCUELA.md)) | Admin |
 | `cobros`, `rentas`, `rentas_config` | Cuotas de equipos y rentas ([COBROS.md](COBROS.md)) | Admin y cajero |
 | `padel_config/general`, `padel_apartados/{AAAA-MM}` | Pádel: horario y precio; apartados del mes en un documento ([COBROS.md](COBROS.md#rentas-de-pádel-solo-admin)) | Admin |
+| `errores_web/{día_huella}` | Fallos de la web: `dia`, `mensaje`, `origen`, `pagina`, `navegador`, `version`, `veces`, `ultima` | Admin (escribe cualquier visitante, con forma estricta) |
 | `bitacora` | Acciones sensibles: quién, qué y cuándo ([COBROS.md](COBROS.md)) | Admin |
 
 Decisiones de diseño:

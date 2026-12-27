@@ -107,12 +107,12 @@ export const colorTono = (tono) => ({ bajo: '#d97706', medio: '#0284c7', alto: '
 
 /**
  * Tipo de entrada de la bitácora, para su color e icono: 'quita' (cancelar, quitar, eliminar), 'autoriza'
- * (fuera de regla, cortesías), 'ajusta' (inventario, recálculos, archivar) o 'cambia'. Espejo de Visual.tonoAccion.
+ * (fuera de regla, cortesías, descuentos), 'ajusta' (inventario, recálculos, archivar) o 'cambia'. Espejo de Visual.tonoAccion.
  */
 export function tonoAccion(accion) {
     const a = String(accion || '');
     if (/cancel|quitado|eliminado/.test(a)) return 'quita';
-    if (['elegibilidad_forzada', 'cortesia', 'pin_cortesia'].includes(a)) return 'autoriza';
+    if (['elegibilidad_forzada', 'cortesia', 'pin_cortesia', 'descuento'].includes(a)) return 'autoriza';
     if (['inventario', 'resumen_recalculado', 'torneo_archivado'].includes(a)) return 'ajusta';
     return 'cambia';
 }

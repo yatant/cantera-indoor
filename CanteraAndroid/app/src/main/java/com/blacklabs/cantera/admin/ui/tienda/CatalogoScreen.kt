@@ -102,6 +102,8 @@ import com.blacklabs.cantera.admin.ui.components.Pill
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.blacklabs.cantera.admin.ui.components.ChipFiltro
+import com.blacklabs.cantera.admin.ui.components.BotonCamara
+import androidx.compose.foundation.horizontalScroll
 import com.blacklabs.cantera.admin.ui.components.BotonFlotante
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -139,6 +141,7 @@ fun CatalogoContenido(usuario: Usuario, snackbar: SnackbarHostState, modifier: M
     var inactivos by rememberSaveable { mutableStateOf(false) }
     var editar by remember { mutableStateOf<Producto?>(null) }
     var verCategorias by remember { mutableStateOf(false) }
+    var verPromociones by remember { mutableStateOf(false) }
     val lista = remember(state.productos, texto, inactivos) { state.productos.filter { (inactivos || it.activo) && it.coincide(texto) } }
 
     LaunchedEffect(Unit) { vm.mensajes.collect { snackbar.showSnackbar(it) } }
@@ -147,15 +150,15 @@ fun CatalogoContenido(usuario: Usuario, snackbar: SnackbarHostState, modifier: M
         MaxWidth(max = 900.dp) {
             Column(Modifier.fillMaxSize()) {
                 Buscador(texto, { texto = it }, "Buscar por nombre, código o categoría…")
-                Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "${state.activos.size} PRODUCTOS ACTIVOS",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f),
-                    )
+                Text(
+                    "${state.activos.size} PRODUCTOS ACTIVOS",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+                Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     ChipAccion(onClick = { vm.limpiarError(); verCategorias = true }, label = { Text("Categorías") })
-                    Spacer(Modifier.width(8.dp))
+                    ChipAccion(onClick = { vm.limpiarError(); verPromociones = true }, label = { Text("Promociones") })
                     ChipFiltro(selected = inactivos, onClick = { inactivos = !inactivos }, label = { Text("Ver inactivos") })
                 }
                 when {
@@ -219,6 +222,7 @@ fun CatalogoContenido(usuario: Usuario, snackbar: SnackbarHostState, modifier: M
             onDismiss = { editar = null },
         )
     }
+    if (verPromociones) PromocionesDialog(state, vm, onDismiss = { verPromociones = false })
     if (verCategorias) {
         CategoriasDialog(
             categorias = state.categorias,
@@ -356,9 +360,12 @@ private fun ProductoDialog(
                     isError = err.es("codigo"),
                     supportingText = err.texto("codigo", (avisoOff ?: if (codigo.isBlank()) "¿No tiene? Toca «Generar» o déjalo vacío y se crea uno al guardar." else null)?.let { t -> { Text(t) } }),
                     trailingIcon = {
-                        if (buscando) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                        else IconButton(onClick = { scope.launch { buscarEnOff(codigo) } }, enabled = OpenFoodFacts.codigoValido(codigo) && !ProductoForm.esCodigoInterno(codigo)) {
-                            Icon(Icons.Default.Search, "Buscar en Open Food Facts")
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            BotonCamara(onCodigo = { codigo = it; err.alEscribir("codigo") }, onError = { avisoOff = it })
+                            if (buscando) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                            else IconButton(onClick = { scope.launch { buscarEnOff(codigo) } }, enabled = OpenFoodFacts.codigoValido(codigo) && !ProductoForm.esCodigoInterno(codigo)) {
+                                Icon(Icons.Default.Search, "Buscar en Open Food Facts")
+                            }
                         }
                     },
                 )

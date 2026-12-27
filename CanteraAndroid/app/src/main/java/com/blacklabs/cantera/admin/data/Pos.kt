@@ -129,14 +129,24 @@ data class ItemVenta(
     val cantidad: Long,
     val precioCent: Long,
     val costoCent: Long,
+    /** Lo que se le descontó en total: su promoción más su parte del descuento con PIN. 0 en las ventas de antes. */
+    val descuentoCent: Long = 0,
+    /** De [descuentoCent], lo que es de la promoción [promo] (nombre). */
+    val promoCent: Long = 0,
+    val promo: String = "",
 ) {
-    val subtotalCent get() = cantidad * precioCent
+    /** A precio de lista, sin descuentos. */
+    val listaCent get() = cantidad * precioCent
+    /** Importe cobrado (importeItem en la web). */
+    val subtotalCent get() = listaCent - descuentoCent
     val costoTotalCent get() = cantidad * costoCent
 
-    fun toMap() = mapOf(
+    /** Sin descuento no lleva los campos nuevos (igual que itemsDeCuenta en la web). */
+    fun toMap(): Map<String, Any> = mapOf(
         "productoId" to productoId, "nombre" to nombre, "categoria" to categoria,
         "cantidad" to cantidad, "precioCent" to precioCent, "costoCent" to costoCent,
-    )
+    ) + (if (descuentoCent > 0) mapOf("descuentoCent" to descuentoCent) else emptyMap()) +
+        (if (promoCent > 0) mapOf("promoCent" to promoCent, "promo" to promo) else emptyMap())
 }
 
 /** Venta por registrar. [momento] es la hora del dispositivo: define el día, la hora y el mes de las estadísticas. */
@@ -154,13 +164,18 @@ data class VentaNueva(
     override val puntoNombre: String = "",
     /** Cortesía: sale sin cobrarse con el PIN de [Autorizacion.autorizoId]; total $0 ([metodo] se ignora). */
     val cortesia: Autorizacion? = null,
+    /** Descuento al ticket autorizado con PIN; ya viene repartido en [items]. */
+    val descuento: DescuentoAutorizado? = null,
 ) : DatosVenta {
     override val metodoValue get() = if (cortesia != null) METODO_CORTESIA else metodo.value
-    override val autorizoId get() = cortesia?.autorizoId
-    override val autorizoNombre get() = cortesia?.autorizoNombre.orEmpty()
+    private val autorizacion get() = cortesia ?: descuento?.autorizacion
+    override val autorizoId get() = autorizacion?.autorizoId
+    override val autorizoNombre get() = autorizacion?.autorizoNombre.orEmpty()
+    /** Lo que se descontó con PIN (sin las promociones). */
+    val descuentoManualCent get() = if (descuento == null) 0L else items.sumOf { it.descuentoCent - it.promoCent }
     override val totalCent get() = if (cortesia != null) 0L else items.sumOf { it.subtotalCent }
     /** Lo que valen los productos a precio de lista (en una cortesía, lo que se regaló). */
-    val valorCent get() = items.sumOf { it.subtotalCent }
+    val valorCent get() = items.sumOf { it.listaCent }
     override val costoCent get() = items.sumOf { it.costoTotalCent }
     override val unidades get() = items.sumOf { it.cantidad }
     val cambioCent get() = pagoConCent?.let { (it - totalCent).coerceAtLeast(0) }
@@ -200,11 +215,13 @@ data class VentaNueva(
                 put("pagoConCent", it)
                 put("cambioCent", cambioCent)
             }
-        } else {
-            put("autorizoId", cortesia.autorizoId)
-            put("autorizoNombre", cortesia.autorizoNombre)
-            put("motivo", cortesia.motivo.trim())
         }
+        autorizacion?.let {
+            put("autorizoId", it.autorizoId)
+            put("autorizoNombre", it.autorizoNombre)
+            put("motivo", it.motivo.trim())
+        }
+        if (descuento != null) put("descuentoManualCent", descuentoManualCent)
     }
 }
 
@@ -239,7 +256,7 @@ object ResumenPos {
         return mapOf(
             "cortesias" to mapOf(
                 "tickets" to s, "unidades" to s * v.unidades, "costoCent" to s * v.costoCent,
-                "valorCent" to s * v.items.sumOf { it.subtotalCent },
+                "valorCent" to s * v.items.sumOf { it.listaCent },
             ),
             "cortesiasPor" to mapOf(
                 v.autorizoId.orEmpty() to mapOf("nombre" to v.autorizoNombre, "tickets" to s, "unidades" to s * v.unidades, "cent" to s * v.costoCent),
@@ -268,7 +285,10 @@ object ResumenPos {
         }
         // Desglose por punto de venta (las ventas de antes de los puntos no lo llevan). Igual que deltasVenta en la web.
         val puntos = v.puntoId?.let { mapOf("puntos" to mapOf(it to mapOf("nombre" to v.puntoNombre.ifBlank { it }) + par)) }.orEmpty()
-        return puntos + mapOf(
+        // Promociones y descuentos: cuántos tickets los llevaron y cuánto se dejó de cobrar
+        val descuento = v.items.sumOf { it.descuentoCent }
+        val descuentos = if (descuento > 0) mapOf("descuentos" to mapOf("tickets" to s, "cent" to s * descuento)) else emptyMap()
+        return puntos + descuentos + mapOf(
             "numTickets" to s,
             "ventasCent" to s * v.totalCent,
             "costoCent" to s * v.costoCent,
@@ -308,6 +328,8 @@ data class VentaGuardada(
     override val autorizoId: String? = null,
     override val autorizoNombre: String = "",
     val motivo: String = "",
+    /** Lo que se descontó con PIN (sin las promociones). */
+    val descuentoManualCent: Long = 0,
 ) : DatosVenta {
     val cancelada get() = estado != "ok"
 }
@@ -326,6 +348,9 @@ fun ventaFrom(id: String, d: Map<String, Any?>): VentaGuardada {
                 cantidad = m["cantidad"].aLong(),
                 precioCent = m["precioCent"].aLong(),
                 costoCent = m["costoCent"].aLong(),
+                descuentoCent = m["descuentoCent"].aLong(),
+                promoCent = m["promoCent"].aLong(),
+                promo = m["promo"] as? String ?: "",
             )
         },
         metodoValue = d["metodo"] as? String ?: "",
@@ -349,6 +374,7 @@ fun ventaFrom(id: String, d: Map<String, Any?>): VentaGuardada {
         autorizoId = d["autorizoId"] as? String,
         autorizoNombre = d["autorizoNombre"] as? String ?: "",
         motivo = d["motivo"] as? String ?: "",
+        descuentoManualCent = d["descuentoManualCent"].aLong(),
     )
 }
 

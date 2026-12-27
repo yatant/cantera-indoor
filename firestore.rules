@@ -260,6 +260,7 @@ service cloud.firestore {
         && d.unidades is int && d.unidades > 0
         // Cortesía: sale sin cobrarse con el PIN de un admin (ver cortesiaValida)
         && (d.metodo in ['efectivo', 'tarjeta', 'transferencia'] || (d.metodo == 'cortesia' && cortesiaValida(d)))
+        && descuentoValido(d)
         && d.cajeroId == request.auth.uid
         && d.estado == 'ok'
         && (!('turnoId' in d) || d.turnoId is string)
@@ -277,7 +278,19 @@ service cloud.firestore {
     function cortesiaValida(d) {
       return d.totalCent == 0
         && !('pagoConCent' in d) && !('cambioCent' in d)
-        && d.autorizoId is string
+        && autorizadaPorAdmin(d);
+    }
+
+    /** Descuento al ticket (`descuentoManualCent`): igual que la cortesía, lo autoriza un admin activo con PIN. */
+    function descuentoValido(d) {
+      return !('descuentoManualCent' in d)
+        || (d.descuentoManualCent is int && d.descuentoManualCent > 0 && d.totalCent > 0
+            && d.metodo != 'cortesia' && autorizadaPorAdmin(d));
+    }
+
+    /** `autorizoId` es un admin activo que tiene PIN, con su nombre y el motivo. */
+    function autorizadaPorAdmin(d) {
+      return d.autorizoId is string
         && exists(rutaPos('pos_pines', d.autorizoId))
         && exists(rutaUsuario(d.autorizoId))
         && get(rutaUsuario(d.autorizoId)).data.rol == 'admin'
@@ -334,12 +347,14 @@ service cloud.firestore {
       allow delete: if esAdmin();
     }
 
-    // Configuración del punto de venta. `categorias`: catálogo de categorías de productos (`lista`). Solo el admin.
+    // Configuración del punto de venta (documentos con solo `lista`), la escribe el admin. `categorias`: catálogo de
+    // categorías de productos. `promociones`: las que aplica la caja, por eso también las lee el cajero.
     match /pos_config/{docId} {
-      allow read: if esAdmin();
-      allow write: if esAdmin() && docId == 'categorias'
+      allow read: if esAdmin() || (docId == 'promociones' && puedeVender());
+      allow write: if esAdmin() && docId in ['categorias', 'promociones']
         && request.resource.data.keys().hasOnly(['lista'])
-        && request.resource.data.lista is list && request.resource.data.lista.size() <= 300;
+        && request.resource.data.lista is list
+        && request.resource.data.lista.size() <= (docId == 'promociones' ? 50 : 300);
     }
 
     /**
@@ -723,6 +738,33 @@ service cloud.firestore {
         && request.resource.data.detalle is string && request.resource.data.detalle.size() <= 500
         && request.resource.data.ref is string && request.resource.data.ref.size() <= 200;
       allow update, delete: if false;
+    }
+
+    // ---------------- Errores de la web ----------------
+    // Fallos de JavaScript de la web, la TV y el panel (public/js/errores-web-enviar.js): un documento por error y día
+    // (`{dia}_{huella}`) con un contador. Los escribe cualquier visitante, sin sesión: solo textos cortos, la fecha de
+    // hoy y de uno en uno. Solo el admin los lee y los borra.
+    match /errores_web/{errorId} {
+      function errorValido(d) {
+        return d.keys().hasOnly(['dia', 'mensaje', 'origen', 'pagina', 'navegador', 'version', 'veces', 'ultima'])
+          && d.dia is string && d.dia.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && errorId.matches(d.dia + '_[0-9a-f]{8}')
+          && d.mensaje is string && d.mensaje.size() > 0 && d.mensaje.size() <= 300
+          && d.origen is string && d.origen.size() <= 200
+          && d.pagina is string && d.pagina.size() <= 80
+          && d.navegador is string && d.navegador.size() <= 40
+          && d.version is string && d.version.size() <= 20
+          && d.veces is int && d.ultima == request.time;
+      }
+      function esDeHoy(dia) {
+        let t = timestamp.date(int(dia[0:4]), int(dia[5:7]), int(dia[8:10]));
+        return t < request.time + duration.value(1, 'd') && t > request.time - duration.value(2, 'd');
+      }
+      allow read, delete: if esAdmin();
+      allow create: if errorValido(request.resource.data) && request.resource.data.veces == 1 && esDeHoy(request.resource.data.dia);
+      allow update: if errorValido(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['navegador', 'version', 'veces', 'ultima'])
+        && request.resource.data.veces == resource.data.veces + 1;
     }
 
     // ---------------- Copa Cantera (juego de la web pública, /juego) ----------------

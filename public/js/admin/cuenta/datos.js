@@ -29,7 +29,7 @@ export const ACCIONES = {
     elegibilidad_forzada: 'Jugador autorizado fuera de regla', torneo_eliminado: 'Torneo eliminado',
     torneo_archivado: 'Torneo archivado', jugador_editado: 'Jugador editado', jugadores_unificados: 'Jugadores unificados', cuotas_cambiadas: 'Cuotas del torneo cambiadas',
     resumen_recalculado: 'Resumen recalculado', compra_cancelada: 'Compra cancelada', pago_proveedor_cancelado: 'Pago a proveedor cancelado',
-    cortesia: 'Cortesía (sin cobrar)', pin_cortesia: 'PIN de cortesías',
+    cortesia: 'Cortesía (sin cobrar)', pin_cortesia: 'PIN de cortesías', descuento: 'Descuento en caja', promocion: 'Promociones',
 };
 
 const usuariosRef = collection(db, 'usuarios');
@@ -107,4 +107,17 @@ export function escucharBitacora(n, cb, onError) {
  */
 export async function bitacoraAntes(fecha, n) {
     return conId(await getDocs(query(collection(db, 'bitacora'), orderBy('fecha', 'desc'), startAfter(fecha), limit(n))));
+}
+
+// ---------- Errores de la web (`errores_web/{día_huella}`) ----------
+// Los escribe public/js/errores-web-enviar.js. Igual que ErroresWebRepository.kt.
+
+/** Los últimos 200 documentos (un documento por error y día). Se leen al abrir la página, no en vivo. */
+export const leerErroresWeb = async () => conId(await getDocs(query(collection(db, 'errores_web'), orderBy('ultima', 'desc'), limit(200))));
+
+/** Borra un error ya arreglado (todos sus días). */
+export async function quitarErroresWeb(ids) {
+    const b = writeBatch(db);
+    ids.forEach(id => b.delete(doc(db, 'errores_web', id)));
+    await b.commit();
 }

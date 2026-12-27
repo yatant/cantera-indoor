@@ -136,7 +136,7 @@ function leerMiEquipo() {
     } catch { return null; }
 }
 
-createApp({
+const appVue = createApp({
     setup() {
         const state = reactive({
             seccion: 'partidos',          // partidos | torneos | jugadores | salon | actividad
@@ -1824,8 +1824,10 @@ createApp({
             el.addEventListener('click', () => { el.classList.remove('rebote'); void el.offsetWidth; el.classList.add('rebote'); });
             el.addEventListener('animationend', () => el.classList.remove('rebote'));
         },
-    })
-    .mount('#app');
+    });
+// Los errores que Vue atrapa también se reportan (errores-web.js)
+appVue.config.errorHandler = (e) => (window.reportarError ? window.reportarError(e) : console.error(e));
+appVue.mount('#app');
 
 /**
  * Lo común de las escenas 3D: espera a que la página esté desocupada, monta la escena en `caja`, la actualiza

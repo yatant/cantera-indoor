@@ -2,6 +2,8 @@ package com.blacklabs.cantera.admin.ui.tienda
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.blacklabs.cantera.admin.data.AplicaPromocion
+import com.blacklabs.cantera.admin.data.Promocion
 import com.blacklabs.cantera.admin.data.Movimiento
 import com.blacklabs.cantera.admin.data.ResumenGastos
 import com.blacklabs.cantera.admin.data.PosRepository
@@ -218,6 +220,7 @@ data class CatalogoUiState(
     val puntosGuardados: List<PuntoVenta> = emptyList(),
     /** Lista de `pos_config/categorias`; null si aún no existe (se usan las base). */
     val categoriasGuardadas: List<String>? = null,
+    val promociones: List<Promocion> = emptyList(),
     /** Punto cuyo stock se ve en Inventario. */
     val puntoId: String = PuntosVenta.PRINCIPAL,
 ) {
@@ -270,6 +273,7 @@ class CatalogoViewModel(
             }
         }
         viewModelScope.launch { repo.puntos.collect { l -> _state.update { it.copy(puntosGuardados = l) } } }
+        viewModelScope.launch { repo.promociones().collect { l -> _state.update { it.copy(promociones = l) } } }
         viewModelScope.launch {
             repo.categorias()
                 .catch { e -> _mensajes.emit("No se pudieron leer las categorías: ${mensajeDeError(e)}") }
@@ -359,5 +363,28 @@ class CatalogoViewModel(
         val s = _state.value
         if (Categorias.uso(s.productos, c) > 0) return fallo("No se puede quitar: hay productos con esa categoría.")
         ejecutar("Categoría $c quitada", {}) { repo.quitarCategoria(s.categoriasGuardadas, c) }
+    }
+
+    // ---------- Promociones (la caja las aplica sola) ----------
+
+    private fun describir(p: Promocion) = p.describir(_state.value.productos.firstOrNull { it.id == p.valor }?.nombre.orEmpty())
+
+    /** Alta o cambio de una promoción. [p] con id vacío = nueva. */
+    fun guardarPromocion(p: Promocion, onDone: () -> Unit) {
+        val guardadas = _state.value.promociones
+        p.error()?.let { return fallo(it) }
+        if (p.id.isEmpty() && guardadas.size >= Promocion.MAXIMO) return fallo("Solo caben ${Promocion.MAXIMO} promociones: quita una que ya no uses.")
+        val nueva = p.copy(
+            id = p.id.ifEmpty { java.util.UUID.randomUUID().toString() }, nombre = p.nombre.trim(),
+            valor = if (p.aplica == AplicaPromocion.Todo) "" else p.valor,
+        )
+        val nuevas = if (p.id.isEmpty()) guardadas + nueva else guardadas.map { if (it.id == p.id) nueva else it }
+        val detalle = "${if (p.id.isEmpty()) "Creó" else "Cambió"} «${nueva.nombre}»: ${describir(nueva)}" + if (nueva.activo) "" else " (apagada)"
+        ejecutar("Promoción guardada", onDone) { repo.guardarPromociones(nuevas, detalle, usuario) }
+    }
+
+    fun quitarPromocion(p: Promocion, onDone: () -> Unit) {
+        val nuevas = _state.value.promociones.filterNot { it.id == p.id }
+        ejecutar("Promoción quitada", onDone) { repo.guardarPromociones(nuevas, "Quitó «${p.nombre}»: ${describir(p)}", usuario) }
     }
 }
