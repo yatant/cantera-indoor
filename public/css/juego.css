@@ -657,14 +657,6 @@ li.gacha-lesion span, li.gacha-lesion b { color: var(--cc-peligro-claro); }
 }
 
 /* =================== Juego gacha: home tipo juego (referencia del sistema de diseño) =================== */
-.pantalla.gacha-home.activa { display: grid; }
-.gacha-home {
-  grid-template-columns: 84px minmax(0, 1fr) minmax(250px, 34%);
-  grid-template-rows: auto minmax(0, 1fr) auto auto;
-  grid-template-areas: "top top top" "lado escena tarjetas" "dock dock dock" "nube nube nube";
-  gap: 8px 12px; padding: calc(8px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
-  color: var(--cc-texto-1); isolation: isolate;
-}
 .gh-fondo { position: absolute; inset: 0; z-index: -1; overflow: hidden; }
 .gh-piso { position: absolute; }
 
@@ -772,7 +764,6 @@ li.gacha-lesion span, li.gacha-lesion b { color: var(--cc-peligro-claro); }
 /* Vertical (tableta o ventana parada) o ventana muy angosta: todo en columna, escenario arriba y dock fijo abajo.
    Los teléfonos juegan el gacha acostados (ver «Gira tu teléfono»), así que usan la vista horizontal de abajo. */
 @media (max-width: 560px), (orientation: portrait) {
-  .gacha-home { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto auto; grid-template-areas: "top" "lado" "escena" "tarjetas" "nube"; align-content: start; overflow-y: auto; padding-bottom: calc(86px + env(safe-area-inset-bottom)); }
   .gh-escenario, .gh-tarjetas, .gh-lado { min-height: auto; }
   .gh-escenario { gap: 6px; padding: 4px 0 8px; }
   .gh-figura { height: clamp(70px, 14vh, 130px); }
@@ -794,7 +785,6 @@ li.gacha-lesion span, li.gacha-lesion b { color: var(--cc-peligro-claro); }
 /* Horizontal muy bajito (teléfono acostado): más compacto */
 @media (orientation: landscape) and (max-height: 500px) {
   /* El dock va debajo de los jugadores y las tarjetas usan todo el alto de la derecha */
-  .gacha-home { grid-template-columns: 50px minmax(0, 1fr) minmax(210px, 33%); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "top top top" "lado escena tarjetas" "lado dock tarjetas"; gap: 6px 10px; padding-top: calc(6px + env(safe-area-inset-top)); padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
   .gh-top { gap: 8px; }
   .gh-volver { width: 34px; height: 34px; }
   .gh-perfil { padding: 3px 12px 3px 3px; flex: 0 1 auto; }
@@ -2011,13 +2001,14 @@ body.gacha-horizontal .cc-eq-acciones .gacha-lista-simple { grid-template-column
 /* Fin de partido del gacha: los botones (Continuar / Menú del gacha) siempre a la vista; lo que no quepa
    del desglose de premios se desplaza dentro de su caja, no la pantalla entera */
 #p-gacha-fin .fin { display: flex; flex-direction: column; max-height: calc(100dvh - 16px); overflow: hidden; }
-#p-gacha-fin .fin > .desglose { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+#p-gacha-fin .fin > .fin-datos { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 #p-gacha-fin .fin > .botones { flex: none; }
 @media (orientation: landscape) and (max-height: 500px) {
   /* Teléfono acostado: a la izquierda el resultado, a la derecha los premios y abajo los botones */
   body #p-gacha-fin .fin { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); grid-template-rows: auto auto auto auto minmax(0, 1fr) auto; column-gap: 14px; width: min(760px, calc(100vw - 16px)); padding: 8px 12px; align-content: start; }
   body #p-gacha-fin .fin > * { grid-column: 1; min-width: 0; }
-  body #p-gacha-fin .fin > .desglose { grid-column: 2; grid-row: 1 / span 5; margin: 0; align-self: stretch; display: grid; grid-template-columns: 1fr; align-content: start; }
+  body #p-gacha-fin .fin > .fin-datos { grid-column: 2; grid-row: 1 / span 5; align-self: stretch; }
+  body #p-gacha-fin .fin .desglose { margin: 0 0 8px; display: grid; grid-template-columns: 1fr; align-content: start; }
   body #p-gacha-fin .fin > .botones { grid-column: 1 / -1; grid-row: 6; margin-top: 6px; }
   body #p-gacha-fin .trofeo { font-size: 30px; }
   body #p-gacha-fin h2 { font-size: 26px; margin: 2px 0; }

@@ -1399,6 +1399,17 @@ export function crearDibujo(canvas, capa = null) {
         ctx.fillText(corto(j.nombre), x + (izquierda ? 22 : -22), y);
     }
 
+    /** Fútbol Loco: cajas sorpresa en la vista clásica (en 3D las pone dibujo3d.js). */
+    function cajasLocas(g, partido) {
+        for (const c of partido.loco.cajas) {
+            const p = proyectar(g, c.x, c.y, 0.5 + (1 - Math.min(1, c.t / 0.5)) * 6), l = 0.95 * p.k;
+            ctx.fillStyle = '#ffd92e'; ctx.strokeStyle = '#0c2047'; ctx.lineWidth = 3;
+            ctx.fillRect(p.x - l / 2, p.y - l / 2, l, l); ctx.strokeRect(p.x - l / 2, p.y - l / 2, l, l);
+            ctx.fillStyle = '#0c2047'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `900 ${Math.round(l * 0.8)}px sans-serif`;
+            ctx.fillText('?', p.x, p.y + 1);
+        }
+    }
+
     /** Radar con todos los jugadores (arriba al centro): ayuda a ver lo que queda fuera de cámara. */
     function radar(partido, uniformes) {
         const w = Math.min(150, estado.ancho * 0.2), h = w * ANCHO / LARGO;
@@ -1806,6 +1817,7 @@ export function crearDibujo(canvas, capa = null) {
             }
             if (partido.repeticion) marcoRepeticion();
             else {
+                if (partido.loco && !capa) cajasLocas(g, partido);
                 if (!partido.sinRadar) radar(partido, uniformes);   // por turnos se ve toda la cancha
                 indicadorFuera(g, partido, 0);
                 if (partido.humanos?.[1] && !partido.enLinea) indicadorFuera(g, partido, 1);

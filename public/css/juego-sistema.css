@@ -1,7 +1,7 @@
 /* =========================================================
    Copa Cantera · sistema de diseño del juego (/juego)
    Tokens (colores, rarezas, radios, sombras, tipografía y movimiento) y componentes compartidos.
-   La referencia visual es el home del gacha (#p-gacha-menu): cielo y azules vivos, piezas gorditas con
+   La referencia visual es el home del gacha (#p-inicio): cielo y azules vivos, piezas gorditas con
    contorno de tinta como un juguete, rojo para competir, azul para modos especiales, oro para premios y verde para lo bueno.
    Sin morado, rosa ni naranja: la paleta es azul, rojo y verde, con oro solo para premios.
    Se carga antes de juego.css: ahí van solo los estilos propios de cada pantalla y usan estos tokens.

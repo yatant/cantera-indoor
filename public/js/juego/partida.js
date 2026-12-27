@@ -9,6 +9,7 @@ import { OPCIONES_VISTA, NOMBRES_VISTA, vistaQueSeUsa } from './vista3d.js';
 import { ETIQUETAS } from './puntos.js';
 import { PODERES, PODERES_DEFENSA } from './poderes.js';
 import { SUPER, SUPER_LLENO } from './superpoderes.js';
+import { EVENTOS_LOCOS, LOCO } from './loco.js';
 import { sonar, vibrar, iniciarPublico, intensidadPublico, festejoPublico, detenerPublico } from './sonido.js';
 import { LARGO } from './cancha.js';
 import { narrar, puedeHablar } from './narrador.js';
@@ -116,10 +117,10 @@ export function iniciarPartida({
     controles, miEquipo, rival, nivel, semilla, duracion, nombreRival, alTerminar, alEvento = null, difRival = null,
     controles2 = null, dosJugadores = false, uniformes: uniformesDados = null, estiloBalon = null, formaciones = [],
     nombreMio = 'Tú', vista = null, alCuadro = null, sinRepeticion = false, clima = 'despejado', gacha = null,
-    cancha = null, pasto = null, futbolistas = false,
+    cancha = null, pasto = null, futbolistas = true, loco = false,
 }) {
     // `cancha` (medidas) y `pasto` (colores): canchas azul, verde y roja del juego gacha (cancha.js → CANCHAS)
-    const partido = crearPartido({ miEquipo, rival, nivel, semilla, duracion, difRival, formaciones, dosJugadores, clima, gacha, cancha });
+    const partido = crearPartido({ miEquipo, rival, nivel, semilla, duracion, difRival, formaciones, dosJugadores, clima, gacha, cancha, loco });
     if (futbolistas) partido.futbolistas = true;   // solo cambia el dibujo 3D (dibujo3d.js), no las reglas
     const canvas = $('cancha');
     const uniformes = uniformesDados || [UNIFORMES[0], UNIFORMES[Math.max(1, nivel)]];
@@ -132,6 +133,7 @@ export function iniciarPartida({
         dibujo = nuevoDibujo(canvas);
         dibujo.camara(camara);
         dibujo.estiloBalon(estiloBalon);
+        dibujo.fiesta?.();                 // estadio de día con colores de juguete
         dibujo.pasto?.(pasto);
         if (calidadBaja) dibujo.calidad('baja');
         dibujo.ajustar();
@@ -151,8 +153,10 @@ export function iniciarPartida({
     const botonC = $('boton-c'), refuerzo = $('hud-refuerzo');
     const botonD = $('boton-d'), iconoSuper = $('icono-super'), barrasSuper = [$('super-mio'), $('super-suyo')];
     const mensaje = $('mensaje'), narrador = $('narrador'), racha = $('hud-racha');
+    const hudLoco = $('hud-loco');
     refuerzo.hidden = true;
     racha.hidden = true;
+    hudLoco.hidden = true; delete hudLoco.dataset.e;
     // Juego gacha: energía en el marcador y los 3 botones de jugada (fuera del gacha no se ven)
     const enGacha = !!partido.gacha;
     const panelJugadas = $('jugadas-gacha'), hudEnergia = $('hud-energia');
@@ -301,6 +305,20 @@ export function iniciarPartida({
             } else if (e.tipo === 'lesion') {
                 avisar(`<i class="fa-solid fa-kit-medical"></i> ¡Lesionado!<small>${e.nombre}</small>`, 1600);
                 if (e.eq === 0) vibrar(150);
+            } else if (e.tipo === 'loco') {
+                const q = EVENTOS_LOCOS[e.evento];
+                mensaje.style.setProperty('--c', q.color); mensaje.classList.add('poder');
+                avisar(`<i class="fa-solid ${q.icono}"></i> ${q.nombre}<small>${q.texto}</small>`, 1700);
+                setTimeout(() => mensaje.classList.remove('poder'), 1800);
+                sonar('super'); vibrar(50); dibujo.sacudir(0.3);
+            } else if (e.tipo === 'cajaNueva') sonar('boton');
+            else if (e.tipo === 'caja') {
+                dibujo.flotante(e.x, e.y, e.nombre, 1, e.eq === 0 ? '#ffd92e' : '#ff9aa5');
+                dibujo.polvo(e.x, e.y);
+                sonar(e.eq === 0 ? 'superListo' : 'robo'); if (e.eq === 0) vibrar(40);
+            } else if (e.tipo === 'finta') {
+                if (e.eq === 0 || dosJugadores) { dibujo.flotante(e.x, e.y, '¡Finta!', 1, '#ffd92e'); vibrar(18); }
+                sonar('robo');
             } else if (e.tipo === 'superListo') {
                 if (e.eq === 0) { sonar('superListo'); vibrar(30); }
             } else if (e.tipo === 'efecto') {
@@ -354,6 +372,9 @@ export function iniciarPartida({
             botonC.classList.toggle('cansado', j.energia < 0.2);
         }
         if (enGacha) return hudGacha(j);
+        const ev = partido.loco?.evento;
+        if (hudLoco.hidden === !!ev) hudLoco.hidden = !ev;
+        if (ev) { if (hudLoco.dataset.e !== ev) { hudLoco.dataset.e = ev; hudLoco.style.setProperty('--c', EVENTOS_LOCOS[ev].color); hudLoco.innerHTML = `<i class="fa-solid ${EVENTOS_LOCOS[ev].icono}"></i> ${EVENTOS_LOCOS[ev].nombre}`; } hudLoco.style.setProperty('--v', `${Math.round(partido.loco.t / LOCO.dura * 100)}%`); }
         // Barras del súper (las dos en el marcador; la tuya también en el botón con el color de tu jugador)
         partido.super?.forEach((s, eq) => {
             const barra = barrasSuper[eq];

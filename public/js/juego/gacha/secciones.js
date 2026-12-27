@@ -1117,7 +1117,7 @@ export function crearSecciones(c) {
         if (actual.tipo === 'tienda' && actual.arg !== 'eventos') return abrir('tiendas');
         if (actual.tipo === 'tienda') return abrir('evento');
         if (VOLVER_A[actual.tipo]) return abrir(VOLVER_A[actual.tipo]);
-        c.ir('gacha-menu');
+        c.ir('inicio');
     }
 
     $('btn-gacha-seccion-volver').addEventListener('click', volver);

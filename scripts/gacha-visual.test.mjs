@@ -69,11 +69,11 @@ test('el jugador estrella del home es el de más poder', () => {
 });
 
 test('transiciones: entrar desliza adelante y regresar atrás; fuera del gacha no hay', () => {
-    assert.equal(direccionPantalla('gacha-menu', 'gacha-seccion'), 'adelante');
-    assert.equal(direccionPantalla('gacha-seccion', 'gacha-menu'), 'atras');
-    assert.equal(direccionPantalla('gacha-menu', 'gacha-menu'), null);
-    assert.equal(direccionPantalla('inicio', 'gacha-menu'), null);
-    assert.equal(direccionPantalla(null, 'gacha-menu'), null);
+    assert.equal(direccionPantalla('inicio', 'gacha-seccion'), 'adelante');
+    assert.equal(direccionPantalla('gacha-seccion', 'inicio'), 'atras');
+    assert.equal(direccionPantalla('inicio', 'inicio'), null);
+    assert.equal(direccionPantalla('inicio', 'partido'), null);
+    assert.equal(direccionPantalla(null, 'inicio'), null);
     assert.equal(direccionSeccion('equipo', 'sobres'), 'adelante');
     assert.equal(direccionSeccion('misiones', 'sobres'), 'atras');
     assert.equal(direccionSeccion('equipo', 'jugador'), 'adelante', 'la ficha va adelante');
