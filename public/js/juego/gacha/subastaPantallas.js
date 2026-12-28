@@ -3,6 +3,8 @@
 // Las cartas, los fragmentos del MVP y el lugar los lleva el Worker (/sobre/evento y /subasta).
 import { desbloqueado, textoCandado } from './progreso.js';
 import { avanzarMisiones, agruparCartas } from './economia.js';
+import { registrarAvance } from './temporada.js';
+import { diaDe } from './reglas.js';
 import { MVP, PODERES_MVP, mvpActivo } from './mvp.js';
 import {
     SOBRE_EVENTO, OBJETIVO_CARTAS, PREMIOS_SUBASTA, premioSubasta, siguienteMinimo, textoLugares, fragmentosPremio,
@@ -77,7 +79,7 @@ export function crearSubasta(c) {
             ? (mio ? `Terminó · quedaste <b>${mio.lugar}.º</b> · premio en tu buzón` : 'Terminó · mira los resultados')
             : (mio ? `Vas <b>${mio.lugar}.º</b> de ${fmt(s.total)} · ${fmt(mio.cartas)} cartas` : '¡Abre sobres del evento y gánalo en la subasta!');
         caja.hidden = false;
-        caja.style.setProperty('--c', MVP[cat]?.color || '#f59e0b');
+        caja.style.setProperty('--c', MVP[cat]?.color || '#facc15');
         morfar(caja, `<span class="gh-evento-busto cat-${esc(cat)}">${bustoJugador(jugador)}</span>
           <span class="gh-evento-texto">
             <small><i class="fa-solid fa-crown"></i> Subasta MVP ${esc(cat)} · ${esc(jugador.mvp?.nombreEvento || terminado?.nombre || '')}</small>
@@ -109,7 +111,7 @@ export function crearSubasta(c) {
         const total = s?.total || 0;
         const d = usr.recursos.diamantes || 0;
         const f = fragmentosMios(ev.jugador);
-        const color = MVP[ev.categoria]?.color || '#f59e0b';
+        const color = MVP[ev.categoria]?.color || '#facc15';
         const premio = mio ? premioSubasta(mio.lugar, mio.cartas, reclutar) : null;
         const sig = mio ? siguienteMinimo(mio.lugar, mio.cartas) : null;
         const poderes = (jugador.mvp?.poderes || []).map(p => esc(PODERES_MVP[p]?.nombre || p)).join(' · ');
@@ -183,7 +185,7 @@ export function crearSubasta(c) {
         $('gacha-seccion-cuerpo').querySelectorAll('[data-accion^="subasta-"]').forEach(x => { x.disabled = true; });
         const r = await sesion.abrirSobreEvento(tipo);
         if (!r.ok) { toast(esc(r.datos?.error || (r.status === 0 ? 'Sin conexión: los sobres necesitan internet' : 'No se pudo abrir el sobre'))); secciones.pintar(); return; }
-        await sesion.guardarLocal(avanzarMisiones(sesion.usuario, { sobre1: 1 }));
+        await sesion.guardarLocal(registrarAvance(avanzarMisiones(sesion.usuario, { sobre1: 1 }), { sobres: 1 }, Date.now(), diaDe(Date.now())));
         const cartas = tipo === 'diez' ? agruparCartas(r.recibio) : r.recibio;
         // La carta dorada del MVP va al final, con los fragmentos que le tocaron
         const lista = r.mvp?.fragmentos > 0 ? [...cartas, { id: r.mvp.id, rareza: 'mvp', cantidad: r.mvp.fragmentos }] : cartas;

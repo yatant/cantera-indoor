@@ -3,11 +3,14 @@
 // Firebase y sin IndexedDB: se prueba en scripts/gacha.test.mjs. Diseño completo en el Excel
 // «SNK All-Star a futbol de 6 - mecanicas» (pestañas Categorias, Desbloqueos, Esquema usuario y
 // Guardado y sync). Solo existe en la web pública (sin espejo en la app Android).
+import { revisarGiraSync } from './gira.js';
+import { revisarTemporadaSync, renovarPase } from './temporada.js';
 import { curvaMotor, statsCombate } from './combate.js';
 import { TOPES_SOCIALES, ARENA, escaleraValida } from './social.js';
 import { HISTORIA } from './historia.js';
 import { limpiarApariencia } from './apariencia.js';
 import { MVP, esIdMvp } from './mvp.js';
+import { MAX_JUGADORES, estimarInvertido, motivoInvertido, revisarDespidos } from './plantilla.js';
 import { migrarAlmasViejas, motivoAlmasSync, ESPACIOS_ALMA } from './almas.js';
 import { motivoEnergiaSync, energiaJuego, ENERGIA_JUEGO } from './energia.js';
 import {
@@ -223,6 +226,8 @@ export function normalizarUsuario(u, ahora = Date.now()) {
     n.gacha = { contadorGarantia: 0, gastado: 0, gratisDia: null, ...(u.gacha || {}) };
     n.tiendas = { ...(u.tiendas || {}) };
     n.jugadores = Object.fromEntries(Object.entries(u.jugadores || {}).map(([id, j]) => [id, { ...nuevoJugador(), ...j }]));
+    // Lo invertido en cada jugador (plantilla.js): a los de antes de esta regla se les estima una sola vez
+    for (const j of Object.values(n.jugadores)) j.invertido ||= estimarInvertido(j);
     // Regalo de inicio: 10,000 diamantes y 100,000 monedas, una sola vez
     if (!n.regaloInicio && n.uid) {
         n.recursos = { ...n.recursos, diamantes: n.recursos.diamantes + REGALO_INICIO.diamantes, monedas: n.recursos.monedas + REGALO_INICIO.monedas };
@@ -231,7 +236,8 @@ export function normalizarUsuario(u, ahora = Date.now()) {
     if (n.diario?.fecha !== diaDe(ahora)) n.diario = nuevoDiario(ahora, n.nivelCuenta || 1);
     else n.diario = { misiones: {}, cobradas: {}, monedas: 0, diamantes: 0, ...n.diario };
     // Almas de leyenda (almas.js): las del sistema anterior se vuelven fragmentos de alma y quedan 4 espacios
-    return migrarEquipoPorJugador(migrarAlmasViejas(n));
+    // Pase de temporada (temporada.js): si cambió la temporada, entrega lo que faltó cobrar
+    return renovarPase(migrarEquipoPorJugador(migrarAlmasViejas(n)), ahora);
 }
 
 /**
@@ -274,7 +280,7 @@ export function ponerEquipoInicial(usuario, ids) {
         ...usuario,
         jugadoresIniciales: [...ids],
         alineacion: [...ids],
-        jugadores: { ...usuario.jugadores, ...Object.fromEntries(ids.map(id => [id, nuevoJugador()])) },
+        jugadores: { ...usuario.jugadores, ...Object.fromEntries(ids.map(id => [id, { ...nuevoJugador(), invertido: {} }])) },
     };
 }
 
@@ -423,7 +429,15 @@ export function validarSync(previo, nuevo, { ahora, referencia, sobres = null, c
     if (!esEntero(rachas) || rachas < rachasAntes) return mal('Las rachas de ingreso no pueden bajar');
     if (rachas * RACHA_INGRESO.dias > diarios) return mal('Demasiadas rachas de ingreso');
     const deDiario = (k) => (diarios - diariosAntes) * (REGALO_DIARIO[k] || 0) + (rachas - rachasAntes) * (RACHA_INGRESO.premio[k] || 0);
-    if (rec.monedas - entero(previo.recursos?.monedas) - regalo.monedas - deAdmin('monedas') - deDiario('monedas') > LIMITES_DIA.monedas * dias) return mal('Demasiadas monedas ganadas');
+    // Gira de leyendas, pase de temporada y logros: sus premios se calculan aquí y no cuentan para los topes por día
+    const gira = revisarGiraSync(previo, nuevo, dias);
+    if (gira.motivo) return mal(gira.motivo);
+    const metas = revisarTemporadaSync(previo, nuevo, dias, ahora);
+    if (metas.motivo) return mal(metas.motivo);
+    // Despidos: lo que regresan (90 % de lo invertido) tampoco cuenta para los topes
+    const despidos = revisarDespidos(previo, nuevo);
+    const deMetas = (k) => entero(gira.extra[k]) + entero(metas.extra[k]) + entero(despidos.extra[k]);
+    if (rec.monedas - entero(previo.recursos?.monedas) - regalo.monedas - deAdmin('monedas') - deDiario('monedas') - entero(despidos.extra.monedas) > LIMITES_DIA.monedas * dias) return mal('Demasiadas monedas ganadas');
     // Diamantes: lo ganado (lo que subió + lo que se gastó en sobres del Worker) no pasa del tope por día
     const gastado = entero(nuevo.gacha?.gastado), gastadoAntes = entero(previo.gacha?.gastado);
     if (sobres) {
@@ -434,9 +448,9 @@ export function validarSync(previo, nuevo, { ahora, referencia, sobres = null, c
     const malEnergia = motivoEnergiaSync(previo, nuevo, ahora, dias);
     if (malEnergia) return mal(malEnergia);
     const comprasEnergia = Math.max(0, entero(nuevo.progreso?.energiaJuego?.compradas) - energiaJuego(previo, ahora).compradas);
-    if (rec.diamantes - entero(previo.recursos?.diamantes) - regalo.diamantes - deAdmin('diamantes') - deDiario('diamantes') + (gastado - gastadoAntes) + comprasEnergia * ENERGIA_JUEGO.compra.diamantes > LIMITES_DIA.diamantes * dias) return mal('Demasiados diamantes ganados');
+    if (rec.diamantes - entero(previo.recursos?.diamantes) - regalo.diamantes - deAdmin('diamantes') - deDiario('diamantes') - deMetas('diamantes') + (gastado - gastadoAntes) + comprasEnergia * ENERGIA_JUEGO.compra.diamantes > LIMITES_DIA.diamantes * dias) return mal('Demasiados diamantes ganados');
     for (const [r, tope] of Object.entries(TOPES_RECURSOS_DIA)) {
-        if (rec[r] - entero(previo.recursos?.[r]) - deAdmin(r) > tope * dias) return mal(`Demasiados ${r} ganados`);
+        if (rec[r] - entero(previo.recursos?.[r]) - deAdmin(r) - deMetas(r) > tope * dias) return mal(`Demasiados ${r} ganados`);
     }
     // Fase 5: monedas de arena, club y guerra (con tope por día) y el puesto de la arena semanal
     for (const r of ['puntosArena', 'monedasClub', 'tokensGuerra']) {
@@ -459,9 +473,11 @@ export function validarSync(previo, nuevo, { ahora, referencia, sobres = null, c
     if (!jug || typeof jug !== 'object' || Array.isArray(jug)) return mal('Jugadores inválidos');
     const ids = Object.keys(jug);
     if (ids.length > 200) return mal('Máximo 200 jugadores');
-    const permitidos = new Set([...Object.keys(previo.jugadores || {}), ...ini]);
+    // Los despedidos (y los que se despidieron y se volvieron a reclutar) cuentan como nuevos
+    const permitidos = new Set([...Object.keys(previo.jugadores || {}).filter(id => !despidos.ids.has(id)), ...ini]);
     const nuevos = ids.filter(id => !permitidos.has(id));
     if (nuevos.length && !desbloqueado(nuevo.nivelCuenta, 'fragmentos')) return mal('Todavía no puede reclutar jugadores');
+    if (nuevos.length && ids.length > MAX_JUGADORES) return mal(`Máximo ${MAX_JUGADORES} jugadores: despide a uno para reclutar a otro`);
     if (nuevos.length > 10 * dias) return mal('Demasiados jugadores nuevos');
     const nc = nuevo.nivelCuenta;
     // Almas de leyenda (almas.js): forma, estrellas 1–7, mejora 1–100, 4 espacios y una sola por jugador
@@ -469,7 +485,7 @@ export function validarSync(previo, nuevo, { ahora, referencia, sobres = null, c
     if (malAlmas) return mal(malAlmas);
     for (const id of ids) {
         if (id.length > 64) return mal('Jugador inválido');
-        const j = jug[id], a = previo.jugadores?.[id];
+        const j = jug[id], a = despidos.ids.has(id) ? undefined : previo.jugadores?.[id];
         const cat = categoriaDe(j?.categoria);
         // MVP de evento (mvp.js): id mvp-<evento>, nace en su categoría SP/SS/SSS y no asciende. `mvps` son los
         // eventos que conoce el Worker (id → categoría); el que ya lo tenía lo conserva aunque el evento se borre.
@@ -506,6 +522,9 @@ export function validarSync(previo, nuevo, { ahora, referencia, sobres = null, c
         if (!esEntero(j.fragmentos) || j.fragmentos < 0) return mal(`Fragmentos inválidos: ${id}`);
         if (!esEntero(j.potencial) || j.potencial < 0 || j.potencial > PUERTAS_MAX) return mal(`Potencial inválido: ${id}`);
         if (!Array.isArray(j.habilidades) || j.habilidades.length !== 4 || j.habilidades.some(h => !esEntero(h) || h < 1 || h > 10)) return mal(`Habilidades inválidas: ${id}`);
+        const malInvertido = motivoInvertido(j, a);
+        if (malInvertido) return mal(`${malInvertido}: ${id}`);
+        if (j.fichado !== undefined && (!esEntero(j.fichado) || j.fichado < 0 || j.fichado > ahora + 86400000)) return mal(`Fecha de fichaje inválida: ${id}`);
         if (a) {
             if (j.estrellas < a.estrellas) return mal(`Las estrellas no pueden bajar: ${id}`);
             const antes = categoriaDe(a.categoria)?.orden ?? 0;

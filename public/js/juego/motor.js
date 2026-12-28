@@ -1,6 +1,7 @@
 // Copa Cantera: motor del partido (física arcade, reglas, posesión, entradas, tiros y puntos).
 // Sin DOM: la pantalla (partida.js) dibuja `partido` y le pasa los controles en cada cuadro.
 // Pruebas en scripts/juego.test.mjs.
+import { pasoLoco, nuevoLoco, NORMAL } from './loco.js';
 import {
     ANCHO, LARGO, ARCO, POSTE_IZQ, POSTE_DER, RADIO_BALON, RADIO_AREA, ALTO_ARCO, formacionDe, formacionRival,
     aMetros, avance, centroArcoRival, cruceLinea, dentro, dist, distSegmento, enArea, entrePostes,
@@ -62,7 +63,7 @@ export const FINAL_DRAMATICO = 10;
  */
 export function crearPartido({
     miEquipo, rival, nivel, semilla = Date.now(), duracion = DURACION, autopiloto = false, difRival = null,
-    formaciones = [], dosJugadores = false, clima = 'despejado', gacha = null, cancha = null,
+    formaciones = [], dosJugadores = false, clima = 'despejado', gacha = null, cancha = null, loco = false,
 }) {
     duracion = duracion || DURACION;
     // El torneo juega en la cancha normal; el gacha, en la de la mitad (o la que se pida)
@@ -106,10 +107,27 @@ export function crearPartido({
         registro: {},     // por jugador real (id): goles, asistencias, tiros, faltas, tarjetas, atajadas, robos y súper
         resultado: null,
         gacha: null,
+        loco: loco ? nuevoLoco() : null,     // Fútbol Loco (loco.js)
+        finta: [nuevaFinta(), nuevaFinta()],
     };
     if (gacha) prepararGacha(partido, gacha);
     saque(partido, 0);
     return partido;
+}
+
+const nuevaFinta = () => ({ corria: false, toque: 9, espera: 0 });
+/** Finta: dos toques seguidos a Correr con el balón. Segundos de ventana, de duración y de descanso, y energía que gasta. */
+export const FINTA = { ventana: 0.32, dura: 0.3, descanso: 1.6, gasto: 0.16, velocidad: 1.7 };
+/** ¿Los dos toques a Correr ya hacen finta? Lleva la cuenta en `f` (uno por equipo). */
+export function pideFinta(f, correr, dt) {
+    f.toque += dt; f.espera = Math.max(0, f.espera - dt);
+    const toca = correr && !f.corria;
+    f.corria = !!correr;
+    if (!toca) return false;
+    const si = f.toque < FINTA.ventana && f.espera <= 0;
+    f.toque = si ? 9 : 0;
+    if (si) f.espera = FINTA.descanso;
+    return si;
 }
 
 const difDe = (partido, j) => partido.dif[j.eq === 0 ? 0 : 1];
@@ -136,6 +154,8 @@ function velMax(partido, j) {
     if (conSuper(sp, j.i, 'turbo')) v *= TURBO;
     if (conSuper(sp, j.i, 'coloso')) v *= 1.1;
     if (partido.gacha) v *= frenoEstados(j.ef) * (1 + j.cb.extraVel);
+    if (partido.loco) v *= partido.loco.efectos.velocidad;
+    if (j.finta > 0) v *= FINTA.velocidad;
     if (esHumano(partido, j) && partido[K('sprint', j.eq)]) v *= SPRINT;
     else if (corriendoMaquina(partido, j)) v *= 1.08;
     return v;
@@ -297,6 +317,7 @@ export function paso(partido, dt, entrada = {}, entrada2 = {}) {
     tickDefensa(partido, dt);
     tickSuper(partido, dt);
     if (partido.gacha) tickGacha(partido, dt, entrada);
+    if (partido.loco) partido.eventos.push(...pasoLoco(partido, dt, { ancho: ANCHO, largo: LARGO }));
     moverJugadores(partido, dt, entrada, false, entrada2);
     moverBalon(partido, dt, false);
     const conBalon = equipoConBalon(partido);
@@ -349,6 +370,11 @@ function controlesParticipante(partido, dt, e, cobro = false, eq = 0) {
 
     const kDef = K('cargaDef', eq);
     partido[K('mira', eq)] = null;
+    if (pideFinta(partido.finta[eq], e.correr, dt) && !cobro && b.dueno === j.i && moviendo && j.energia > FINTA.gasto) {
+        j.finta = FINTA.dura; j.energia -= FINTA.gasto;
+        j.vx = dir.x * velMax(partido, j); j.vy = dir.y * velMax(partido, j);
+        emitir(partido, { tipo: 'finta', eq, x: j.x, y: j.y }); emitir(partido, { tipo: 'polvo', x: j.x, y: j.y });
+    }
     if (e.d && !cobro && (partido.gacha ? superGachaListo(partido, j) : superListo(partido.super?.[eq]))) activarSuper(partido, j);
     if (b.dueno === j.i) {
         partido[kDef] = null;
@@ -961,7 +987,7 @@ export function intentarEntrada(partido, d, o, bonus = 0, { barrida = false } = 
     if (!barrida) d.entrando = 0.25;
     // Con Escudo o Tornado no se la quitan (rebota); dentro del humo del rival no ve para meter la pierna
     const so = partido.super?.[o.eq];
-    if (conSuper(so, o.i, 'escudo') || conSuper(so, o.i, 'tornado') || enHumo(so, d)) {
+    if (o.finta > 0 || conSuper(so, o.i, 'escudo') || conSuper(so, o.i, 'tornado') || enHumo(so, d)) {
         d.aturdido = Math.max(d.aturdido, 0.5);
         return 'fallo';
     }
@@ -1135,6 +1161,7 @@ function moverJugadores(partido, dt, e1, pausa, e2 = {}) {
         j.entrando = Math.max(0, (j.entrando || 0) - dt);
         j.alHueco = Math.max(0, j.alHueco - dt);
         j.cabeza = Math.max(0, j.cabeza - dt);
+        if (j.finta > 0) j.finta = Math.max(0, j.finta - dt);
         if (j.barrida > 0) {
             j.barrida -= dt;
             if (j.barrida <= 0) { j.barrida = 0; if (!pausa) j.aturdido = Math.max(j.aturdido, 0.3); }
@@ -1262,18 +1289,18 @@ function moverBalon(partido, dt, pausa) {
         return;
     }
     if (b.tipo !== 'tiro') b.efecto = null;
-    const clima = datosClima(partido.clima);
+    const clima = datosClima(partido.clima), loco = partido.loco?.efectos || NORMAL;
     aplicarEfecto(b, dt);
     const yAntes = b.y;
     b.x += b.vx * dt; b.y += b.vy * dt;
     if (!pausa) murallas(partido, yAntes);
-    b.vz -= 26 * dt; b.z += b.vz * dt;
+    b.vz -= 26 * loco.gravedad * dt; b.z += b.vz * dt;
     if (b.z < 0) {
         b.z = 0;
-        if (Math.abs(b.vz) > 2) { b.vz = -b.vz * clima.bote; if (b.centro) b.centro = false; } else b.vz = 0;
+        if (Math.abs(b.vz) > 2) { b.vz = -b.vz * Math.min(0.9, clima.bote * loco.bote); if (b.centro) b.centro = false; } else b.vz = 0;
     }
     // Con lluvia el balón resbala (rueda más); con nieve se frena
-    const k = Math.exp(-(b.z > 0.05 ? 0.3 : 1.05 * clima.rodar) * dt);
+    const k = Math.exp(-(b.z > 0.05 ? 0.3 : 1.05 * clima.rodar * loco.rodar) * dt);
     b.vx *= k; b.vy *= k;
     const rapidez = Math.hypot(b.vx, b.vy);
     if (rapidez < 0.25) { b.vx = b.vy = 0; }
@@ -1605,7 +1632,7 @@ function formaDelGol(tiro, autor) {
 
 function gol(partido, eq) {
     const b = partido.balon;
-    partido.goles[eq]++;
+    partido.goles[eq] += partido.loco?.efectos.gol || 1;
     partido.ultimoGol = eq;
     const autor = b.ultimo !== null ? partido.jugadores[b.ultimo] : null;
     const tiro = b.tipo === 'tiro' ? b.tiro : null;

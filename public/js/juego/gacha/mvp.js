@@ -10,9 +10,9 @@
 // Sus fragmentos son cada vez más difíciles y caros: `reclutar` (cuántos pide), `probLeyenda` (parte de las
 // cartas leyenda que son suyas), `precioFrag` (× precio en la tienda del evento) y `fragTienda` (cuántos da).
 export const MVP = {
-    SP: { porNivel: 0.02, costoEntrenar: 3, reclutar: 40, probLeyenda: 0.4, precioFrag: 1, fragTienda: 10, furia: 1.4, nivelMaximo: 90, maxPoderes: 1, color: '#f59e0b' },
+    SP: { porNivel: 0.02, costoEntrenar: 3, reclutar: 40, probLeyenda: 0.4, precioFrag: 1, fragTienda: 10, furia: 1.4, nivelMaximo: 90, maxPoderes: 1, color: '#2ee6c0' },
     SS: { porNivel: 0.03, costoEntrenar: 5, reclutar: 80, probLeyenda: 0.25, precioFrag: 2, fragTienda: 8, furia: 1.8, nivelMaximo: 100, maxPoderes: 2, color: '#ef4444' },
-    SSS: { porNivel: 0.04, costoEntrenar: 8, reclutar: 150, probLeyenda: 0.12, precioFrag: 4, fragTienda: 5, furia: 2.3, nivelMaximo: 110, maxPoderes: 3, color: '#a855f7' },
+    SSS: { porNivel: 0.04, costoEntrenar: 8, reclutar: 150, probLeyenda: 0.12, precioFrag: 4, fragTienda: 5, furia: 2.3, nivelMaximo: 110, maxPoderes: 3, color: '#38bdf8' },
 };
 export const CATEGORIAS_MVP = Object.keys(MVP);
 export const PREFIJO_MVP = 'mvp-';

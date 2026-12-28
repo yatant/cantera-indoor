@@ -7,13 +7,13 @@
  * - reaccion: segundos extra que tarda el portero en reaccionar.
  */
 export const PODERES = {
-    fuego: { nombre: 'Tiro de fuego', color: '#f97316', icono: 'fa-fire', velocidad: 1.12, atajada: -0.15, reaccion: 0 },
+    fuego: { nombre: 'Tiro de fuego', color: '#ff4a35', icono: 'fa-fire', velocidad: 1.12, atajada: -0.15, reaccion: 0 },
     chanfle: { nombre: 'Chanfle', color: '#22d3ee', icono: 'fa-rotate-right', velocidad: 1.02, atajada: -0.12, reaccion: 0.08 },
     rayo: { nombre: 'Rayo', color: '#facc15', icono: 'fa-bolt', velocidad: 1.06, atajada: -0.12, reaccion: 0.06 },
-    fantasma: { nombre: 'Fantasma', color: '#c4b5fd', icono: 'fa-ghost', velocidad: 1.0, atajada: -0.14, reaccion: 0.2 },
+    fantasma: { nombre: 'Fantasma', color: '#bfdbfe', icono: 'fa-ghost', velocidad: 1.0, atajada: -0.14, reaccion: 0.2 },
     canon: { nombre: 'Cañonazo', color: '#ef4444', icono: 'fa-bomb', velocidad: 1.28, atajada: -0.06, reaccion: 0 },
     hielo: { nombre: 'Congelador', color: '#93c5fd', icono: 'fa-snowflake', velocidad: 1.04, atajada: -0.08, reaccion: 0.12 },
-    gigante: { nombre: 'Balón gigante', color: '#f472b6', icono: 'fa-circle', velocidad: 0.94, atajada: -0.16, reaccion: 0.06 },
+    gigante: { nombre: 'Balón gigante', color: '#4ade80', icono: 'fa-circle', velocidad: 0.94, atajada: -0.16, reaccion: 0.06 },
 };
 
 export const LISTA_PODERES = Object.keys(PODERES);
@@ -90,7 +90,7 @@ export const PODERES_DEFENSA = {
     iman: { nombre: 'Imán', color: '#ef4444', icono: 'fa-magnet', duracion: 2.5, radio: 7.5 },
     viento: { nombre: 'Ventarrón', color: '#6ee7b7', icono: 'fa-wind', duracion: 0.8, radio: 5.5 },
     lodo: { nombre: 'Lodazal', color: '#a16207', icono: 'fa-water', duracion: 6, radio: 3.2 },
-    lento: { nombre: 'Cámara lenta', color: '#c4b5fd', icono: 'fa-hourglass-half', duracion: 3.5 },
+    lento: { nombre: 'Cámara lenta', color: '#bfdbfe', icono: 'fa-hourglass-half', duracion: 3.5 },
 };
 export const LISTA_DEFENSA = Object.keys(PODERES_DEFENSA);
 

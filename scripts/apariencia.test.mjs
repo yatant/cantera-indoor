@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { OPCIONES_APARIENCIA, limpiarApariencia, aparienciaAlAzar, alternarAccesorio, ETIQUETAS_APARIENCIA, claveApariencia, NOMBRES_APARIENCIA } from '../public/js/juego/gacha/apariencia.js';
+import { OPCIONES_APARIENCIA, limpiarApariencia, aparienciaAlAzar, alternarAccesorio, ETIQUETAS_APARIENCIA, claveApariencia, NOMBRES_APARIENCIA, colorBota } from '../public/js/juego/gacha/apariencia.js';
 import { perfilPublico } from '../public/js/juego/gacha/reglas.js';
 
 test('las opciones usan los mismos nombres que el modelo 3D (personaje3d.js)', () => {
@@ -44,4 +44,12 @@ test('los accesorios que ocupan el mismo lugar se reemplazan', () => {
     assert.deepEqual(alternarAccesorio(['cinta', 'barba'], 'gorra'), ['barba', 'gorra']);
     assert.deepEqual(alternarAccesorio(['barba', 'lentes'], 'bigote'), ['lentes', 'bigote']);
     assert.deepEqual(alternarAccesorio(['lentes'], 'lentes'), []);
+});
+
+test('las botas guardadas no cambian de valor: solo el color con que se ven', () => {
+    // El Worker publicado y las cuentas de antes usan estos valores; si cambian, se pierde lo elegido
+    assert.deepEqual(OPCIONES_APARIENCIA.botas, ['#111827', '#f8fafc', '#1d4ed8', '#16a34a', '#f59e0b', '#db2777']);
+    assert.equal(limpiarApariencia({ botas: '#db2777' }).botas, '#db2777');
+    assert.equal(colorBota('#db2777'), '#dc2626');
+    assert.equal(colorBota('#1d4ed8'), '#1d4ed8');
 });

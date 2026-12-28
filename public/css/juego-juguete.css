@@ -1,0 +1,234 @@
+/* =========================================================
+   Copa Cantera · acabado de juguete del juego (/juego). Va después de juego.css.
+   Piezas gorditas con contorno de tinta y «piso» abajo (se hunden al tocarlas), letras con contorno, rebotes,
+   fondo con balones y estrellas que caminan, e iconos 3D (objetos3d.js → .obj3d).
+   Los colores salen de juego-sistema.css. Con «reducir movimiento» todo se queda quieto.
+   ========================================================= */
+
+:root {
+  /* Contorno de las letras de título */
+  --cc-contorno: 2px 0 0 var(--cc-tinta), -2px 0 0 var(--cc-tinta), 0 2px 0 var(--cc-tinta), 0 -2px 0 var(--cc-tinta), 1.5px 1.5px 0 var(--cc-tinta), -1.5px 1.5px 0 var(--cc-tinta), 1.5px -1.5px 0 var(--cc-tinta), -1.5px -1.5px 0 var(--cc-tinta), 0 4px 0 var(--cc-tinta);
+  --cc-contorno-fino: 1px 0 0 var(--cc-tinta), -1px 0 0 var(--cc-tinta), 0 1px 0 var(--cc-tinta), 0 -1px 0 var(--cc-tinta), 0 2px 0 var(--cc-tinta);
+  --cc-piso: 0 5px 0 var(--cc-tinta);
+  --cc-brillo-arriba: inset 0 3px 0 rgba(255, 255, 255, .42), inset 0 -5px 0 rgba(12, 32, 71, .2);
+}
+
+/* ---------- Fondo: cielo con balones y estrellas que caminan en diagonal ---------- */
+html { background: var(--cc-grad-fondo) fixed, var(--cc-fondo-2); }
+body { background: none; }
+body::before { content: ''; position: fixed; inset: -160px; z-index: -1; pointer-events: none; opacity: .13;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' fill='%23fff'%3E%3Cpath d='M40 16l7 15 16 2-12 11 3 16-14-8-14 8 3-16-12-11 16-2z'/%3E%3Cpath fill-rule='evenodd' d='M120 96a24 24 0 1 0 .1 0zm0 13l10 7-4 12h-12l-4-12z'/%3E%3C/svg%3E") 0 0 / 160px 160px;
+  animation: jug-camina 16s linear infinite; will-change: transform; }
+@keyframes jug-camina { to { transform: translate(160px, 160px); } }
+.cc-fondo { background: none; }
+.cc-fondo::before { display: none; }
+
+/* ---------- Letras ---------- */
+.cc-titulo, .cc-subtitulo, .barra-titulo, .titulo, .titulo-top, .rival-nombre, .modal h2, .cc-hero-texto > b, .cc-hero-dato b, .gh-op-texto b, .gh-tarjeta-texto b, .tarjeta-resultado h2,
+.gh-poder, .cc-nivel, .gacha-nivel, .btn.grande, .cc-sobre > b, .marcador b, .reloj, .ccg-vs-lado b, .duelo-titulo, .penales-hud h2, .ccg-cofre-cuenta { font-style: normal; }
+.cc-titulo, .barra-titulo, .titulo, .titulo-top, .rival-nombre, .modal h2, .cc-hero-texto > b, .cc-hero-dato b, .tarjeta-resultado h2, .cc-subtitulo, .cc-sobre > b, .ccg-vs-lado b, .duelo-titulo, .penales-hud h2, .gira-listo h3, .gira-final h3, .gira-evento h3 { color: #fff; text-shadow: var(--cc-contorno); letter-spacing: .03em; }
+.titulo span, .cc-subtitulo, .titulo-top, .cc-hero-dato b { color: var(--cc-oro); }
+.barra-titulo small, .cc-nivel, .gacha-nivel, .gh-poder, .marcador b, .reloj, .hud-puntos { text-shadow: var(--cc-contorno-fino); }
+.cc-nivel, .gacha-nivel { color: var(--cc-oro-claro); }
+
+/* ---------- Iconos 3D ---------- */
+.obj3d { width: 100%; height: 100%; display: block; object-fit: contain; pointer-events: none; user-select: none; -webkit-user-select: none; filter: drop-shadow(0 3px 0 rgba(12, 32, 71, .4)); }
+.btn .obj3d, .cc-etiqueta .obj3d, .nota .obj3d { display: inline-block; width: 1.6em; height: 1.6em; vertical-align: -.45em; }
+@keyframes jug-menea { 0%, 72%, 100% { transform: none; } 78% { transform: rotate(-9deg) scale(1.1); } 84% { transform: rotate(8deg) scale(1.12); } 90% { transform: rotate(-4deg) scale(1.04); } }
+@keyframes jug-flota { 50% { transform: translateY(-5px) rotate(3deg); } }
+
+/* ---------- Botones ---------- */
+.btn { border: var(--cc-linea); border-radius: 18px; background: var(--cc-grad-nav); box-shadow: var(--cc-brillo-arriba), var(--cc-piso); font-weight: 900; text-shadow: var(--cc-contorno-fino); margin-bottom: 5px; transition: transform var(--dur-m) var(--curva-rebote), filter var(--dur-m); }
+.btn:not(:disabled):hover { border-color: var(--cc-tinta); filter: brightness(1.07); transform: translateY(-2px) scale(1.02); }
+.btn:not(:disabled):active { transform: translateY(5px) scale(.98); box-shadow: var(--cc-brillo-arriba), 0 0 0 var(--cc-tinta); transition-duration: .05s; }
+.btn.primario, .btn.especial, .btn.gacha, .btn.ok { border-color: var(--cc-tinta); box-shadow: var(--cc-brillo-arriba), var(--cc-piso); text-shadow: var(--cc-contorno-fino); }
+.btn.primario { background: var(--cc-grad-accion); } .btn.especial, .btn.gacha { background: var(--cc-grad-especial); }
+.btn.premio { border-color: var(--cc-tinta); background: var(--cc-grad-premio); color: var(--cc-tinta); box-shadow: var(--cc-brillo-arriba), var(--cc-piso); }
+.btn.fantasma { background: rgba(12, 32, 71, .35); box-shadow: none; }
+.btn:disabled, .btn.primario:disabled, .btn.especial:disabled, .btn.gacha:disabled, .btn.premio:disabled, .btn.ok:disabled { border: 3px solid rgba(12, 32, 71, .6); background: var(--cc-grad-bloqueado); color: var(--cc-bloqueado-texto); opacity: .9; box-shadow: none; text-shadow: none; }
+.btn.chico { border-width: 2.5px; border-radius: 13px; box-shadow: var(--cc-brillo-arriba), 0 3px 0 var(--cc-tinta); }
+.icono { border: var(--cc-linea); background: var(--cc-grad-nav); box-shadow: var(--cc-brillo-arriba), 0 4px 0 var(--cc-tinta); }
+.icono:hover { border-color: var(--cc-tinta); filter: brightness(1.1); }
+.icono:active { transform: translateY(4px); box-shadow: var(--cc-brillo-arriba); }
+
+/* ---------- Paneles, tarjetas y listas ---------- */
+.cc-panel, .cc-tarjeta, .cc-eq-col, .plantilla, .cc-producto, .cc-sobre, .gacha-seccion .gacha-barras, .modal .caja, .duelo-caja { border: var(--cc-linea); box-shadow: var(--cc-luz-borde), var(--cc-piso); }
+.cc-tarjeta.accion, .cc-tarjeta.especial { border: var(--cc-linea); }
+.cc-fila, .cc-eq-jugador, .cc-banca-carta, .cc-eq-op { border: 2.5px solid var(--cc-tinta); box-shadow: inset 0 2px 0 rgba(255, 255, 255, .2), 0 3px 0 var(--cc-tinta); margin-bottom: 2px; }
+.cc-fila.mio { border-color: var(--cc-oro); background: var(--cc-grad-especial); }
+.cc-eq-op.on, .cc-eq-jugador.on, .cc-banca-carta.on { border-color: var(--cc-oro); background: var(--cc-grad-nav); }
+.cc-eq-op > i:first-child { border: 2px solid var(--cc-tinta); }
+.chip, .cc-pestana { border: 2.5px solid var(--cc-tinta); color: #fff; font-weight: 800; background: var(--cc-sup-1); transition: transform var(--dur-m) var(--curva-rebote), background var(--dur-m); }
+.chip.on, .cc-pestana.on { border-color: var(--cc-tinta); background: var(--cc-grad-premio); color: var(--cc-tinta); box-shadow: var(--cc-brillo-arriba), 0 3px 0 var(--cc-tinta); transform: translateY(-1px); }
+.gacha-select, .gacha-input, .gacha-llave-input { border: 2.5px solid var(--cc-tinta); }
+.cc-etiqueta { border: 2px solid var(--cc-tinta); background: color-mix(in srgb, var(--c) 30%, var(--cc-tinta)); }
+.cc-etiqueta.llena { border-color: var(--cc-tinta); }
+.gacha-cat { border: 2.5px solid var(--cc-tinta); background: linear-gradient(180deg, color-mix(in srgb, var(--c) 70%, #fff), var(--c)); color: #fff; text-shadow: var(--cc-contorno-fino); }
+.cc-progreso, .gacha-barra { height: 12px; border: 2px solid var(--cc-tinta); background: var(--cc-tinta); --c1: #2fd65b; --c2: #b6ff4d; }
+.cc-progreso::before, .gacha-barra::before { background: repeating-linear-gradient(115deg, rgba(255, 255, 255, .28) 0 7px, transparent 7px 14px) 0 0 / 200% 100%, linear-gradient(180deg, var(--c2), var(--c1)); }
+.cc-cuenta-datos .gacha-barra { height: 9px; }
+.cc-punto, .gh-punto { width: 15px; height: 15px; border: 2.5px solid #fff; outline: 2px solid var(--cc-tinta); }
+.barra { background: linear-gradient(180deg, #3f8cff, #2054bd); border-bottom: 4px solid var(--cc-tinta); box-shadow: inset 0 3px 0 rgba(255, 255, 255, .3); }
+.ccg-pildora { border: 2.5px solid var(--cc-tinta); background: var(--cc-fondo-0); box-shadow: inset 0 2px 0 rgba(12, 32, 71, .7), 0 3px 0 var(--cc-tinta); }
+.ccg-pildora .cc-mas { background: var(--cc-grad-ok); box-shadow: 0 0 0 2px var(--cc-tinta); }
+.cc-cuenta, .gh-perfil { border: 2.5px solid var(--cc-tinta); background: var(--cc-grad-especial); box-shadow: inset 0 3px 0 rgba(255, 255, 255, .28), 0 4px 0 var(--cc-tinta); }
+.gh-avatar, .cc-cuenta-avatar { border: 2.5px solid var(--cc-tinta); background: linear-gradient(180deg, #7fe0ff, #3f9bff); box-shadow: none; }
+.modal { background: rgba(12, 32, 71, .7); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.modal:not([hidden]) .caja { animation: jug-aparece .5s var(--curva-rebote); }
+@keyframes jug-aparece { from { opacity: 0; transform: scale(.55) rotate(-4deg); } }
+.toast { border: var(--cc-linea); background: var(--cc-grad-premio); color: var(--cc-tinta); box-shadow: var(--cc-brillo-arriba), var(--cc-piso); font-weight: 900; transition: transform .45s var(--curva-rebote), opacity .2s; }
+.toast i { color: var(--cc-rojo-osc); }
+
+/* Cabecera de modo con su objeto 3D */
+.cc-hero { border: var(--cc-linea); background: repeating-conic-gradient(from 0deg at 46px 50%, rgba(255, 255, 255, .13) 0 9deg, transparent 9deg 18deg), var(--g); box-shadow: var(--cc-luz-borde), var(--cc-piso); margin-bottom: 14px; }
+.cc-hero::after { display: none; }
+.cc-hero.accion { --g: var(--cc-grad-fuego); } .cc-hero.premio { --g: linear-gradient(180deg, #ffd23f, #c99700); } .cc-hero.ok { --g: linear-gradient(180deg, #2fc95a, #128a4a); }
+.cc-hero-ico { overflow: visible; background: none; border: 0; box-shadow: none; }
+.cc-hero-ico .obj3d { width: 128%; height: 128%; margin: -14%; animation: jug-flota 2.4s ease-in-out infinite; }
+.cc-hero-texto > small { color: #fff; }
+
+/* ---------- Menú: mundo 3D ---------- */
+.gh-fondo { background: linear-gradient(180deg, #1c86ff, #55c4ff 40%, #b6efff 68%, #fff0cf); }
+.gh-nubes { position: absolute; inset: 0 -50%; background: radial-gradient(circle at 12% 24%, #fff 0 34px, transparent 35px), radial-gradient(circle at 15% 20%, #fff 0 46px, transparent 47px), radial-gradient(circle at 18.5% 25%, #fff 0 32px, transparent 33px), radial-gradient(circle at 62% 14%, #fff 0 28px, transparent 29px), radial-gradient(circle at 64.5% 11%, #fff 0 38px, transparent 39px), radial-gradient(circle at 67% 15%, #fff 0 26px, transparent 27px); animation: jug-nubes 40s ease-in-out infinite alternate; }
+@keyframes jug-nubes { to { transform: translateX(14%); } }
+.gh-piso { left: -15%; right: -15%; bottom: -22%; height: 70%; border-radius: 50% 50% 0 0; border-top: 5px solid #2aa63c; background: repeating-linear-gradient(90deg, #62dd4f 0 8%, #4ccb45 8% 16%); }
+#gacha-mundo { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .5s; }
+.mundo-listo #gacha-mundo { opacity: 1; }
+.mundo-listo .gh-figura > :not(.gh-herido), .mundo-listo .gh-plataforma, .mundo-listo .gh-aura, .mundo-listo .gh-corona { visibility: hidden; }
+.mundo-listo .gh-ficha, .mundo-listo .gh-figura { animation: none; }
+/* Con la cancha 3D, mundo3d.js pone cada botón sobre su jugador (left, top y tamaño) */
+.mundo-listo .gh-escenario { position: relative; display: block; min-height: 40vh; }
+.mundo-listo .gh-fila { display: contents; }
+.mundo-listo .gh-ficha { position: absolute; scale: none; }
+.mundo-listo .gh-figura { position: absolute; inset: 0; height: auto; margin: 0; }
+.mundo-listo .gh-placa { position: absolute; top: calc(100% + 3px); left: 50%; translate: -50% 0; max-width: none; z-index: 2; }
+.mundo-listo .atras .gh-ficha:nth-child(2) .gh-placa { top: auto; bottom: calc(100% + 2px); }   /* la del portero va arriba: abajo taparía al del centro */
+.gh-plataforma { border: 2.5px solid var(--cc-tinta); background: var(--c); box-shadow: 0 5px 0 var(--cc-tinta); }
+.gh-placa { border: 2.5px solid var(--cc-tinta); background: #fff; color: var(--cc-tinta); box-shadow: 0 3px 0 var(--cc-tinta); transition: transform var(--dur-m) var(--curva-rebote); }
+.gh-placa .gacha-cat { border-width: 2px; color: var(--cc-tinta); text-shadow: none; }
+.gh-placa .estrellas .est-normal, .gh-placa .estrellas .est-amarilla { color: #d9a400; text-shadow: none; }
+.gh-ficha:hover .gh-placa { transform: scale(1.1) rotate(-2deg); }
+.gh-xp-texto { color: #fff; }
+.gh-poder { color: var(--cc-oro-claro); }
+
+.gh-op-ico, .gh-lado .gh-op-ico, .gh-tarjeta .gh-op-ico, .gh-tarjeta.grande .gh-op-ico, .gh-dock .gh-op-ico, .gh-dock .gh-op.actual .gh-op-ico, .gh-lado .gh-op.cerrada .gh-op-ico, .gh-tarjeta.cerrada .gh-op-ico, .gh-dock .gh-op.cerrada .gh-op-ico { background: none; border: 0; box-shadow: none; transition: transform var(--dur-m) var(--curva-rebote); }
+.gh-op:not(.cerrada):hover .gh-op-ico, .gh-lado .gh-op:not(.cerrada):hover .gh-op-ico { transform: translateY(-5px) rotate(-7deg) scale(1.16); box-shadow: none; }
+.gh-op:not(.cerrada) .gh-op-ico .obj3d { animation: jug-menea 6s ease-in-out infinite; }
+.gh-op:nth-child(3n+1) .gh-op-ico .obj3d { animation-delay: -2.1s; } .gh-op:nth-child(3n+2) .gh-op-ico .obj3d { animation-delay: -4s; }
+.gh-op.cerrada .gh-op-ico .obj3d { opacity: .85; }
+.gh-op-texto b, .gh-lado .gh-op-texto b, .gh-dock .gh-op-texto b, .gh-tarjeta .gh-op-texto b { color: #fff; font-style: normal; font-family: var(--t-titulo); font-weight: 900; text-shadow: var(--cc-contorno-fino); }
+.gh-tarjeta .gh-op-texto small, .gh-tarjeta.grande .gh-op-texto small, .gh-tarjeta.cerrada .gh-op-texto small { color: #fff; font-weight: 700; }
+
+.gh-tarjeta.gh-copa, .gh-tarjetas-grid .gh-tarjeta { border: var(--cc-linea); box-shadow: var(--cc-brillo-arriba), 0 4px 0 var(--cc-tinta); transition: transform var(--dur-m) var(--curva-rebote), filter var(--dur-m); }
+.gh-tarjeta.gh-copa { background: repeating-conic-gradient(from 0deg at 40px 50%, rgba(255, 255, 255, .2) 0 10deg, transparent 10deg 20deg), var(--cc-grad-premio); }
+.gh-tarjeta-arte { width: 56px; height: 56px; flex: none; display: grid; place-items: center; filter: none; }
+.gh-tarjeta-arte .obj3d { width: 125%; height: 125%; animation: jug-flota 2s ease-in-out infinite; }
+.gh-tarjeta-texto b { color: #fff; text-shadow: var(--cc-contorno); }
+.gh-tarjeta-texto small { color: var(--cc-tinta); font-weight: 800; opacity: 1; }
+.gh-tarjetas-grid .gh-tarjeta { background: var(--cc-grad-nav); color: #fff; }
+.gh-tarjetas-grid .gh-tarjeta.grande { background: var(--cc-grad-especial); border-color: var(--cc-tinta); box-shadow: var(--cc-brillo-arriba), 0 4px 0 var(--cc-tinta); }
+.gh-tarjetas-grid .gh-tarjeta.grande.fuego { background: var(--cc-grad-fuego); }
+.gh-tarjetas-grid .gh-tarjeta:not(.grande):not(.cerrada):nth-child(5n+3) { background: linear-gradient(180deg, #35d0ff, #1c86e8); }
+.gh-tarjetas-grid .gh-tarjeta:not(.grande):not(.cerrada):nth-child(5n+4) { background: linear-gradient(180deg, #ff7070, #d7263d); }
+.gh-tarjetas-grid .gh-tarjeta:not(.grande):not(.cerrada):nth-child(5n+5) { background: linear-gradient(180deg, #4be36a, #17a04a); }
+.gh-tarjetas-grid .gh-tarjeta:not(.grande):not(.cerrada):nth-child(5n+6) { background: linear-gradient(180deg, #5b9bff, #1d4fd8); }
+.gh-tarjetas-grid .gh-tarjeta.cerrada { border: 3px solid rgba(12, 32, 71, .65); background: var(--cc-grad-bloqueado); box-shadow: none; }
+.gh-tarjeta:not(.cerrada):active { transform: translateY(4px) scale(.98); box-shadow: var(--cc-brillo-arriba); }
+.gh-dock { border: var(--cc-linea); background: var(--cc-grad-especial); box-shadow: inset 0 3px 0 rgba(255, 255, 255, .28), 0 4px 0 var(--cc-tinta); margin-bottom: 4px; overflow: visible; }
+.gh-dock .gh-op, .gh-dock .gh-op.actual { border: 0; background: none; box-shadow: none; }
+.gh-dock .gh-op.actual .gh-op-ico::before { content: ''; position: absolute; inset: 4px -4px -2px; z-index: -1; border-radius: 50%; background: rgba(255, 255, 255, .38); }
+.gh-hoy-btn { border: var(--cc-linea); box-shadow: var(--cc-brillo-arriba), 0 4px 0 var(--cc-tinta); }
+.gh-hoy-btn #gacha-campana { display: grid; place-items: center; width: 100%; height: 100%; }
+.gh-hoy-btn .obj3d { width: 34px; height: 34px; transform-origin: 50% 10%; animation: jug-campana 2.2s ease-in-out infinite; }
+@keyframes jug-campana { 0%, 60%, 100% { transform: none; } 66%, 78% { transform: rotate(20deg); } 72%, 84% { transform: rotate(-20deg); } }
+.gh-resumen-chip .obj3d { display: inline-block; width: 22px; height: 22px; vertical-align: -6px; }
+.ccg-desbloqueo-caja { border: 4px solid var(--cc-tinta); border-radius: 28px; background: repeating-conic-gradient(rgba(255, 255, 255, .16) 0 10deg, transparent 10deg 20deg), var(--cc-grad-especial); box-shadow: 0 8px 0 var(--cc-tinta); }
+.ccg-desbloqueo-obj .obj3d { width: 130px; height: 130px; margin: auto; animation: jug-flota 1.6s ease-in-out infinite; }
+.ccg-desbloqueo-caja b { text-shadow: var(--cc-contorno); }
+@media (orientation: landscape) and (max-height: 500px) {
+  .gh-tarjeta-arte { width: 42px; height: 42px; }
+  .gh-lado .gh-op-ico { width: 44px; height: 44px; }
+  .gh-dock .gh-op-ico { width: 44px; height: 44px; margin-top: -14px; }
+  .gh-tarjetas-grid .gh-tarjeta:not(.grande) .gh-op-ico { width: 34px; height: 34px; margin: -3px 0; }
+  .gh-tarjeta.grande .gh-op-ico { width: 44px; height: 44px; margin: -4px 0; }
+  .gh-tarjetas, .gh-tarjetas-grid { gap: 7px; }
+  .btn { margin-bottom: 4px; }
+  .ccg-desbloqueo-obj .obj3d { width: 90px; height: 90px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body::before, .gh-nubes, .obj3d, .gh-op .gh-op-ico .obj3d, .cc-hero-ico .obj3d, .gh-tarjeta-arte .obj3d, .gh-hoy-btn .obj3d, .modal:not([hidden]) .caja { animation: none !important; }
+}
+
+/* ---------- Plantilla de 30 (gacha/plantilla.js) ---------- */
+.cc-eq-cupo { display: inline-block; margin-left: 6px; padding: 1px 9px; border: 2px solid var(--cc-tinta); border-radius: 99px; background: var(--cc-verde); color: var(--cc-tinta); font-weight: 900; font-variant-numeric: tabular-nums; }
+.cc-eq-cupo.lleno { background: var(--cc-oro); }
+.cc-eq-lleno { font-weight: 700; color: var(--cc-texto-1); }
+p.cc-eq-lleno { margin: 0 0 8px; }
+/* ---------- Cofre y sobre vivos (objetos3d.js → vitrina) ---------- */
+.con-3d { position: relative; }
+.con-3d > svg, .con-3d > .ccg-sobre-arte { visibility: hidden; }
+.obj3d-vivo { position: absolute; left: 50%; top: 50%; width: 190%; height: auto; aspect-ratio: 1; transform: translate(-50%, -50%); pointer-events: none; filter: drop-shadow(0 10px 14px rgba(12, 32, 71, .45)); }
+.ccg-sobre-cuerpo .obj3d-vivo { width: 200%; }
+.gira-nodo-ico .obj3d, .cc-tienda-ico .obj3d { width: 130%; height: 130%; margin: -15%; }
+.gira-carta-ico .obj3d { width: 125%; height: 125%; margin: -12%; }
+.gira-final-ico { width: 96px; height: 96px; display: grid; place-items: center; font-size: 54px; } .gira-final-ico .obj3d { animation: jug-flota 2s ease-in-out infinite; }
+/* ---------- Duelo con el portero 3D (gacha/porteria3d.js) y gol de historieta ---------- */
+.duelo-porteria.con-3d { border-color: var(--cc-tinta); border-bottom-width: 5px; border-radius: 14px; background: #7fd6ff; }
+.duelo-3d { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; }
+.con-3d .duelo-portero, .con-3d .duelo-balon { display: none; }
+.duelo-porteria.con-3d .duelo-zona { border-inline: 2px dashed rgba(255, 255, 255, .55); }
+.duelo-zona i { background: var(--cc-oro); color: var(--cc-tinta); border: 3px solid var(--cc-tinta); box-shadow: 0 4px 0 var(--cc-tinta); }
+.duelo-zona.elegida i { background: var(--cc-verde); color: var(--cc-tinta); border-color: var(--cc-tinta); transform: translateY(3px); box-shadow: 0 1px 0 var(--cc-tinta); }
+.duelo-barra, .duelo-tiempo { border: 3px solid var(--cc-tinta); }
+.mensaje { font-style: normal; text-shadow: var(--cc-contorno); }
+.gol-letras { display: inline-block; white-space: nowrap; }
+.gol-letras i { display: inline-block; font-style: normal; animation: jug-letra .5s var(--curva-rebote) both, jug-brinca .6s ease-in-out .5s infinite alternate; animation-delay: calc(var(--i) * 55ms), calc(.5s + var(--i) * 70ms); }
+.gol-letras i:nth-child(3n+1) { color: var(--cc-oro); } .gol-letras i:nth-child(3n+2) { color: #fff; } .gol-letras i:nth-child(3n) { color: #7ef29a; }
+@keyframes jug-letra { from { opacity: 0; transform: translateY(-90%) scale(1.9) rotate(-18deg); } }
+@keyframes jug-brinca { to { transform: translateY(-12%) rotate(4deg); } }
+#fiesta-gol { z-index: 5; }
+@media (prefers-reduced-motion: reduce) { .gol-letras i, .gira-final-ico .obj3d { animation: none; } }
+/* ---------- Equipo: columnas angostas ---------- */
+.cc-eq-menu-lista { grid-template-columns: minmax(0, 1fr); }
+.cc-eq-reclutar li { flex-wrap: wrap; }
+.cc-eq-reclutar .cc-eq-texto { flex: 1 1 70px; min-width: 0; }
+.cc-eq-reclutar .btn { flex: 1 1 100%; }
+.cc-eq-col .cc-filtros { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.cc-eq-col .cc-filtros .cc-filtro { min-height: 28px; padding: 2px 4px; font-size: 11px; text-align: left; appearance: none; background-image: none; }
+.cc-eq-col .cc-filtros .cc-orden { grid-column: 1 / -1; justify-content: space-between; }
+/* ---------- Sobres ---------- */
+.cc-sobre-arte .obj3d { scale: 1.06; animation: jug-menea 5s ease-in-out infinite; }
+.cc-sobre:nth-child(even) .cc-sobre-arte .obj3d { animation-delay: -2.3s; }
+.cc-panel.cc-eq-lleno { padding: 6px 12px; font-size: 13px; }
+@media (prefers-reduced-motion: reduce) { .cc-sobre-arte .obj3d { animation: none; } }
+.ccg-mini b { min-height: 13px; }
+.cc-div-izq .cc-sobre-arte { height: 58px; }
+/* ---------- Tiendas: puestos de colores con su objeto grande ---------- */
+.cc-tiendas .cc-tienda { min-height: 92px; padding: 8px; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 2px; display: flex; background: linear-gradient(180deg, var(--p1), var(--p2)); --p1: #3fa9ff; --p2: #2563eb; }
+.cc-tiendas .cc-tienda:nth-child(4n+2) { --p1: #ff7070; --p2: #cf2038; } .cc-tiendas .cc-tienda:nth-child(4n+3) { --p1: #46dd74; --p2: #128a42; } .cc-tiendas .cc-tienda:nth-child(4n) { --p1: #35d0ff; --p2: #1579d0; }
+.cc-tiendas .cc-tienda.bloqueada { --p1: #5478c0; --p2: #3c5485; }
+.cc-tiendas .cc-tienda-ico { width: 48px; height: 48px; background: none; border: 0; box-shadow: none; }
+.cc-tiendas .cc-tienda:not(.bloqueada) .obj3d { animation: jug-menea 6s ease-in-out infinite; animation-delay: calc(var(--i) * -.7s); }
+.cc-tiendas .cc-tienda-texto { width: 100%; text-align: center; } .cc-tiendas .cc-tienda-texto b { white-space: normal; font-style: normal; font-size: 14px; color: #fff; text-shadow: var(--cc-contorno); }
+@media (prefers-reduced-motion: reduce) { .cc-tiendas .cc-tienda .obj3d { animation: none !important; } }
+/* ---------- Partido: botones y marcador de juguete ---------- */
+#p-partido .boton-juego { border: 4px solid var(--cc-tinta); box-shadow: 0 6px 0 var(--cc-tinta), inset 0 6px 0 rgba(255, 255, 255, .35); text-shadow: var(--cc-contorno); opacity: 1; }
+#p-partido .boton-juego.a { background: linear-gradient(180deg, #5db7ff, #1f6df0); } #p-partido .boton-juego.b { background: linear-gradient(180deg, #ff8a6b, #e8362f); }
+#p-partido .boton-juego:active { transform: translateY(5px); box-shadow: 0 1px 0 var(--cc-tinta), inset 0 6px 0 rgba(255, 255, 255, .35); }
+#p-partido .jugada-gacha { border: 3px solid var(--cc-tinta); box-shadow: 0 4px 0 var(--cc-tinta), inset 0 3px 0 rgba(255, 255, 255, .28); }
+#p-partido .control-gacha .btn, #p-partido .control-gacha button { border: 3px solid var(--cc-tinta); box-shadow: 0 3px 0 var(--cc-tinta); }
+#p-partido .marcador, #p-partido .hud-puntos, #p-partido .reloj { background: #234384; border: 3px solid var(--cc-tinta); box-shadow: 0 4px 0 var(--cc-tinta); }
+.duelo-porteria.con-3d .duelo-zona { border-inline: 0; }
+.mensaje.largo { font-size: clamp(24px, 4.6vw, 44px); line-height: 1.15; padding: 0 10%; }
+/* Marcador en teléfono acostado: todo en un renglón, también en la prórroga */
+#p-partido .hud > * { white-space: nowrap; }
+@media (max-height: 500px) {
+  #p-partido .marcador { min-width: 0; gap: 6px; padding: 3px 8px; } #p-partido .marcador b { min-width: 44px; font-size: 21px; } #p-partido .marcador .eq { max-width: 74px; }
+  #p-partido .reloj, #p-partido .hud-puntos { padding: 3px 8px; font-size: 16px; line-height: 1.4; }
+  #p-partido .hud-racha { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+}
+.gira-carta-ico { width: 38px; height: 38px; display: grid; place-items: center; }
+.tarjeta-resultado h2.gano { color: #ffe14a; }
+.sel-boton > .sel-texto.vacio { padding: 0; }   /* .vacio trae relleno de las listas vacías */
+.cc-eq-col .cc-filtros .sel-boton { justify-content: flex-start; } .cc-eq-col .cc-filtros .sel-flecha { display: none; }

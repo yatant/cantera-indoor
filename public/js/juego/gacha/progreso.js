@@ -88,6 +88,15 @@ export function estrellasHtml(e, vacias = false) {
 export const NIVEL_POR_ESTRELLAS = [0, 20, 33, 47, 60, 73, 87, 100];
 /** Fragmentos para conseguir a un jugador que no tienes. */
 export const FRAGMENTOS_RECLUTAR = 10;
+/** Jugadores que caben en la plantilla: para reclutar a otro hay que despedir a uno (plantilla.js). */
+export const MAX_JUGADORES = 30;
+export const plantillaLlena = (u) => Object.keys(u?.jugadores || {}).length >= MAX_JUGADORES;
+/** De quién salen los fragmentos al azar: con la plantilla llena, solo de los que ya tienes. */
+export function repartibles(u, catalogo) {
+    if (!plantillaLlena(u)) return catalogo;
+    const mios = catalogo.filter(j => u.jugadores[j.id]);
+    return mios.length ? mios : catalogo;
+}
 
 const NIVEL_CATEGORIA = { C: 20, B: 30, A: 40, S: 50, SR: 60, SSR: 70, UR: 80, SP: 90, SS: 100, SSS: 110 };
 export const ORDEN_CATEGORIAS = ['C', 'B', 'A', 'S', 'SR', 'SSR', 'UR', 'SP', 'SS', 'SSS'];

@@ -106,15 +106,18 @@ export function crearDibujo3d(canvas, T) {
         figuras = partido.jugadores.map(j => {
             const m = fab.jugador(coloresJugador(j, uniformes[j.eq] || UNIFORMES[0]));
             escena.add(m.raiz, m.sombra);
+            cabeza(m);
             return m;
         });
         if (!arbitro) {
-            arbitro = fab.jugador({ id: 'arbitro-cantera', arbitro: true, piel: PIEL[2], pelo: PELO[3], peinado: 3, camisa: '#ec4899', short: '#111111', medias: '#111111', franja: '#111111', guantes: false });
+            arbitro = fab.jugador({ id: 'arbitro-cantera', arbitro: true, piel: PIEL[2], pelo: PELO[3], peinado: 3, camisa: '#facc15', short: '#111111', medias: '#111111', franja: '#111111', guantes: false });
             escena.add(arbitro.raiz, arbitro.sombra);
         }
         sombrasReales(alta);
     }
 
+    const cabeza = (m) => { const c = m.futbolista?.huesos.cabeza; if (c && cabezon !== 1) { c.userData.escala ??= c.scale.x; c.scale.setScalar(c.userData.escala * cabezon); } };
+    let cabezon = 1;          // en el gacha, la cabeza un poco más grande (caricatura)
     /** Con gráficos altos: sombras de verdad; con ligeros: sombras redondas (más baratas). */
     function sombrasReales(si) {
         render.shadowMap.enabled = si;
@@ -228,6 +231,21 @@ export function crearDibujo3d(canvas, T) {
         balon.sombra.material.opacity = 1 - altura * 0.5;
     }
 
+    // Fútbol Loco: cajas sorpresa que giran sobre la cancha (loco.js)
+    let cajas = null;
+    function ponerCajas(partido) {
+        if (!partido.loco) return;
+        if (!cajas) {
+            cajas = [];
+            import('./objetos3d.js').then(o => { const f = o.construir(T); for (let i = 0; i < 3; i++) { const c = f.crear('pregunta'); c.scale.setScalar(0.42); c.traverse(m => { if (m.isMesh) m.castShadow = true; }); c.visible = false; escena.add(c); cajas.push(c); } }).catch(() => {});
+        }
+        cajas.forEach((c, i) => {
+            const q = partido.loco.cajas[i]; c.visible = !!q; if (!q) return;
+            const cae = Math.min(1, q.t / 0.5), [X, , Z] = aMundo(q.x, q.y);
+            c.position.set(X, 0.75 + (1 - cae) * (1 - cae) * 9 + Math.sin(est.reloj * 4 + i) * 0.12, Z); c.rotation.y = est.reloj * 2.2 + i;
+        });
+    }
+
     function dibujar(partido, dt, uniformes) {
         if (!ancho) ajustar();
         if (figuras.length !== partido.jugadores.length) armar(partido, uniformes);
@@ -237,6 +255,7 @@ export function crearDibujo3d(canvas, T) {
         ponerJugadores(partido, uniformes, est.reloj);
         ponerArbitro(partido, dt);
         ponerBalon(partido.balon, dt);
+        ponerCajas(partido);
         estadio.actualizar({ dt, reloj: est.reloj, euforia: est.euforia, red: est.red, partido, centroX: cam.x, alta });
         render.render(escena, camara);
         // Encima: efectos y avisos en 2D con la misma cámara
@@ -246,6 +265,12 @@ export function crearDibujo3d(canvas, T) {
     return {
         ...capa2d,
         ajustar,
+        /** Estadio de día con colores de juguete y jugadores cabezones (juego gacha). */
+        fiesta() {
+            cabezon = 1.28;
+            for (const f of figuras) cabeza(f);
+            import('./objetos3d.js').then(o => estadio.fiesta(o.construir(T))).catch((e) => console.warn('Estadio sin decorado', e));
+        },
         pasto(colores = null) { capa2d.pasto(colores); estadio.pasto(colores); },
         calidad(c) {
             capa2d.calidad(c);

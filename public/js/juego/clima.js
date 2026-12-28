@@ -14,7 +14,7 @@ export const CLIMAS = {
     despejado: { nombre: 'Noche despejada', icono: 'fa-moon', detalle: 'Cancha perfecta', rodar: 1, bote: 0.4, velocidad: 1, peso: 50 },
     lluvia: { nombre: 'Lluvia', icono: 'fa-cloud-showers-heavy', detalle: 'El balón resbala y rueda más', rodar: 0.75, bote: 0.3, velocidad: 1, peso: 20 },
     nieve: { nombre: 'Nieve', icono: 'fa-snowflake', detalle: 'El balón se frena y todos van un poco más lento', rodar: 1.35, bote: 0.25, velocidad: 0.95, peso: 15 },
-    atardecer: { nombre: 'Atardecer', icono: 'fa-cloud-sun', detalle: 'Sombras largas y cielo naranja', rodar: 1, bote: 0.4, velocidad: 1, peso: 15 },
+    atardecer: { nombre: 'Atardecer', icono: 'fa-cloud-sun', detalle: 'Sombras largas y cielo rojizo', rodar: 1, bote: 0.4, velocidad: 1, peso: 15 },
 };
 export const LISTA_CLIMAS = Object.keys(CLIMAS);
 

@@ -1,5 +1,6 @@
-// Juego gacha: pantallas (entrada, llave, cuenta nueva, equipo inicial, menú, perfil y fin de la Copa) y
-// su flujo (pestaña «Inicio y acceso» del Excel). El partido es el de la Copa de siempre: juego.js lo
+// Tu cuenta: pantallas (llave, cuenta nueva, equipo inicial, perfil y fin de la Copa) y su flujo. Todo el juego vive
+// en tu cuenta y se abre desde el complejo (complejo/pantalla.js), que es el menú: aquí se llena su cabecera (nivel,
+// energía, monedas), el estado de cada sección y «Hoy te falta». El partido es el de la Copa de siempre: juego.js lo
 // corre con `empezarCopa` y avisa al terminar cada partido y la Copa. Nada de aquí escribe en Firestore.
 import { urlApi } from './config.js';
 import { crearSesion } from './sesion.js';
@@ -10,22 +11,26 @@ import {
     limpiarLlave, llaveValida, faltaParaSync, POR_EQUIPO, diaDe, nuevoJugador,
 } from './reglas.js';
 import { armarCatalogo, mejorPortero, ESTILOS, TALENTOS } from './catalogo.js';
-import { desbloqueado, textoCandado, quimica, nivelMaximoJugador, estrellasHtml, nivelPara } from './progreso.js';
+import { desbloqueado, textoCandado, quimica, nivelMaximoJugador, nivelPara, plantillaLlena, repartibles } from './progreso.js';
 import {
     bonosEquipamiento, avanzarMisiones, eventoDe, fichasPartido, pisoTorre, ganar, PISOS_POR_DIA as PISOS_POR_DIA_TORRE, darFragmentos, jugadorDelEvento,
-    azarDe, MISIONES, misionCumplida, misionCobrada, lesionar, lesionActiva,
+    azarDe, lesionar, lesionActiva,
 } from './economia.js';
 import { crearSecciones } from './secciones.js';
 import { LESION } from './combate.js';
 import { crearSocial } from './socialPantallas.js';
 import { crearSubasta } from './subastaPantallas.js';
 import { crearHistoria } from './historiaPantallas.js';
+import { crearGira } from './giraPantallas.js';
+import { registrarAvance, porCobrar as metasPorCobrar, avancePase } from './temporada.js';
 import { crearGuerraRecursos } from './guerraRecursosPantallas.js';
 import { crearCompetencias } from './competenciasPantallas.js';
-import { ICONOS, contar, lluvia, particulasHtml, estallido, introVs, estrellasCaen, confeti, pantallaCarga, activarMovimiento, activarToques } from './visual.js';
-import { mejorPorPoder, coloresConfeti, tieneHolo } from './efectos.js';
+import { SECCIONES } from '../complejo/lugares.js';
+import { leerArcade } from '../arcade/reglas.js';
+import { ICONOS, contar, lluvia, estallido, introVs, estrellasCaen, confeti, pantallaCarga, activarMovimiento, activarToques } from './visual.js';
+import { mejorPorPoder, coloresConfeti } from './efectos.js';
 import { figuraJugador, bustoPorDefecto, figuraCuenta } from './avatar.js';
-import { OPCIONES_APARIENCIA, NOMBRES_APARIENCIA, ETIQUETAS_APARIENCIA, limpiarApariencia, aparienciaAlAzar, alternarAccesorio } from './apariencia.js';
+import { OPCIONES_APARIENCIA, NOMBRES_APARIENCIA, ETIQUETAS_APARIENCIA, limpiarApariencia, aparienciaAlAzar, alternarAccesorio, colorBota } from './apariencia.js';
 import { pintarEnergiaEn, verDiamantes } from './barra.js';
 import { historiaGanada, HISTORIA, estrellasDe } from './historia.js';
 import { ayudaPendiente, usarAyuda, arenaDe } from './social.js';
@@ -35,6 +40,7 @@ import { textoRegalo, regaloDiarioPendiente, cobrarRegaloDiario, REGALO_DIARIO, 
 import { simularTurnos, ESPERA_SIMULACION } from '../simulacion.js';
 import { actualizarRecords, RECORDS } from './ayudas.js';
 import { precargarAvatares3d } from './avatar3d.js';
+import { icono3d } from '../objetos3d.js';
 import { ENERGIA_JUEGO, energiaJuego, motivoEnergia, gastarEnergia, motivoCompraEnergia, comprarEnergia } from './energia.js';
 
 /**
@@ -48,7 +54,7 @@ export function crearGacha(ctx) {
         cancelAnimationFrame(repintarAvatares);
         repintarAvatares = requestAnimationFrame(() => {
             if (!sesion?.usuario) return;
-            if ($('p-gacha-menu')?.classList.contains('activa')) pintarMenu();
+            if ($('p-inicio')?.classList.contains('activa')) pintarMenu();
             else if ($('p-gacha-seccion')?.classList.contains('activa')) secciones.pintar();
             else if ($('p-gacha-perfil')?.classList.contains('activa')) pintarAvatarPerfil();
         });
@@ -64,26 +70,41 @@ export function crearGacha(ctx) {
 
     // ------------------------------------------------------------ Abrir
 
+    let cargada = false;       // ya se leyó la cuenta del teléfono (aunque no haya)
     /**
-     * «Juego gacha»: al menú si ya hay cuenta en el teléfono; si no, la pregunta de la llave.
-     * `destino` (al recargar la página, recargar.js): después del menú vuelve al perfil o a la sección.
+     * Al abrir el juego: carga tu cuenta y llena el complejo. Sin cuenta, el complejo se ve igual y ofrece crear una.
+     * `destino` (al recargar la página, recargar.js): vuelve al perfil o a la sección.
      */
     async function abrir(destino = null) {
-        sonar('boton');
         // Pantalla de carga con tips (solo si tarda): cuenta y catálogo
         const carga = pantallaCarga();
         let u;
         try {
             u = await sesion.cargar();
-            if (!u) return irLlave();
+            cargada = true;
+            if (!u) return ir('inicio');
             // El catálogo sale de Cloudflare; si el teléfono ya tiene uno, se revisa sin esperar
-            if (sesion.catalogo.length) sesion.actualizarCatalogo().then(r => { if (r.cambio && $('p-gacha-menu').classList.contains('activa')) pintarMenu(); });
-            else if (!(await tenerCatalogo())) return irLlave('Espera a que carguen los jugadores y vuelve a intentar.');
+            if (sesion.catalogo.length) sesion.actualizarCatalogo().then(r => { if (r.cambio && $('p-inicio').classList.contains('activa')) pintarMenu(); });
+            else if (!(await tenerCatalogo())) { ir('inicio'); return toast('No cargaron los jugadores. Revisa tu conexión y vuelve a abrir el juego.'); }
         } finally { carga.cerrar(); }
         if (!u.jugadoresIniciales?.length) return ir('gacha-elegir');
+        await entrarAlComplejo(destino);
+    }
+
+    /** Falta cuenta o equipo: manda a crearlos. Regresa true si ya se puede jugar. */
+    function conCuenta() {
+        if (!cargada) { toast('Cargando tu equipo…'); return false; }
+        if (!sesion.usuario) { irLlave(); return false; }
+        if (!sesion.usuario.jugadoresIniciales?.length) { ir('gacha-elegir'); return false; }
+        if (sesion.catalogo.length < POR_EQUIPO) { toast('Faltan los jugadores. Revisa tu conexión y vuelve a abrir el juego.'); return false; }
+        return true;
+    }
+
+    async function entrarAlComplejo(destino = null) {
+        const u = sesion.usuario;
         // Avatares con el modelo 3D del partido: primero los titulares, luego el resto de tus jugadores
         precargarAvatares3d([...u.alineacion.map((id, i) => ({ id, portero: i === 0, dorsal: i === 0 ? 1 : i + 1, categoria: u.jugadores[id]?.categoria })), ...Object.entries(u.jugadores).map(([id, j]) => ({ id, categoria: j.categoria }))]);
-        ir('gacha-menu');
+        ir('inicio');
         if (destino?.p === 'gacha-perfil') ir('gacha-perfil');
         if (destino?.p === 'gacha-seccion' && destino.s) secciones.abrir(destino.s.tipo, destino.s.arg);
         await revisarBuzon();
@@ -92,7 +113,7 @@ export function crearGacha(ctx) {
         social.alAbrir();
         subasta.alAbrir();
         // Guerra de recursos: lee el mapa para avisar en el home si te quitaron posiciones o hay producción
-        if (sesion.club && desbloqueado(sesion.usuario.nivelCuenta, 'guerraRecursos')) guerraRecursos?.cargar().then(() => { if ($('p-gacha-menu').classList.contains('activa')) pintarMenu(); });
+        if (sesion.club && desbloqueado(sesion.usuario.nivelCuenta, 'guerraRecursos')) guerraRecursos?.cargar().then(() => { if ($('p-inicio').classList.contains('activa')) pintarMenu(); });
     }
 
     /** Regalos del administrador: se ofrecen uno por uno al abrir el gacha («Después» los deja en el buzón). */
@@ -109,23 +130,28 @@ export function crearGacha(ctx) {
             }
             if (Object.keys(total).length) { sonar('victoria'); toast(`<i class="fa-solid fa-gift"></i> ¡Recibiste ${esc(textoRegalo(total))}!`); }
             if (fallo) toast(esc(fallo));
-            if ($('p-gacha-menu').classList.contains('activa')) pintarMenu();
+            if ($('p-inicio').classList.contains('activa')) pintarMenu();
             return;
         }
         for (const regalo of lista) {
+            await enElComplejo();
             const texto = `${regalo.mensaje ? `«${regalo.mensaje}»\n\n` : ''}${textoRegalo(regalo.recursos)}`;
             if (!(await confirmar('Regalo del administrador', texto, 'Cobrar', 'Después'))) return;
             const r = await sesion.cobrarRegalo(regalo.id);
             if (!r.ok) { toast(esc(mensajeError(r))); return; }
             sonar('victoria');
             toast(`<i class="fa-solid fa-gift"></i> ¡Recibiste ${esc(textoRegalo(r.recursos))}!`);
-            if ($('p-gacha-menu').classList.contains('activa')) pintarMenu();
+            if ($('p-inicio').classList.contains('activa')) pintarMenu();
         }
     }
+
+    /** Espera a que se vea el complejo: los avisos nunca salen encima de un partido o un minijuego. */
+    const enElComplejo = async () => { while (!$('p-inicio').classList.contains('activa')) await new Promise(r => setTimeout(r, 800)); };
 
     /** Regalo del día: el primer ingreso después de las 12:00 a. m. (10,000 monedas y 3,000 diamantes). */
     async function revisarRegaloDiario() {
         if (!regaloDiarioPendiente(sesion.usuario, Date.now())) return;
+        await enElComplejo();
         const r = rachaIngreso(sesion.usuario, Date.now());
         const racha = `Racha de ingreso: día ${r.dia} de ${RACHA_INGRESO.dias} ${'●'.repeat(r.dia)}${'○'.repeat(RACHA_INGRESO.dias - r.dia)}`;
         const extra = r.premio ? `\n\n¡Séptimo día seguido! Premio de racha: ${textoRegalo(RACHA_INGRESO.premio)}` : `\n\nEntra ${RACHA_INGRESO.dias - r.dia} ${RACHA_INGRESO.dias - r.dia === 1 ? 'día' : 'días'} seguidos más por ${textoRegalo(RACHA_INGRESO.premio)}.`;
@@ -133,7 +159,7 @@ export function crearGacha(ctx) {
         await sesion.guardarLocal(cobrarRegaloDiario(sesion.usuario, Date.now()), { evento: true });
         sonar('victoria');
         toast(`<i class="fa-solid fa-gift"></i> ¡Recibiste ${esc(textoRegalo(REGALO_DIARIO))}${r.premio ? ` y el premio de racha: ${esc(textoRegalo(RACHA_INGRESO.premio))}` : ''}!`);
-        if ($('p-gacha-menu').classList.contains('activa')) pintarMenu();
+        if ($('p-inicio').classList.contains('activa')) pintarMenu();
     }
 
     function irLlave(aviso = '') {
@@ -150,9 +176,9 @@ export function crearGacha(ctx) {
         return r.vacio ? copiarCatalogo() : false;
     }
 
-    /** Copia el catálogo de los jugadores que el juego ya leyó (no hace lecturas nuevas). */
-    function copiarCatalogo() {
-        const { jugadores, crudos } = ctx.base();
+    /** Arma el catálogo con los jugadores de la cancha (solo si el administrador no lo ha subido). */
+    async function copiarCatalogo() {
+        const { jugadores, crudos } = await ctx.base().catch(() => ({}));
         if (!jugadores?.length || jugadores.length < POR_EQUIPO) return false;
         sesion.ponerCatalogo(armarCatalogo(jugadores, crudos));
         return true;
@@ -191,13 +217,13 @@ export function crearGacha(ctx) {
         $('gacha-llave-estado').textContent = '';
         $('input-gacha-llave').value = '';
         toast('<i class="fa-solid fa-cloud-arrow-down"></i> Se cargó tu progreso');
-        ir(sesion.usuario.jugadoresIniciales?.length ? 'gacha-menu' : 'gacha-elegir');
+        if (sesion.usuario.jugadoresIniciales?.length) entrarAlComplejo(); else ir('gacha-elegir');
     }
 
     // ------------------------------------------------------------ Equipo inicial
 
     const ETIQ = [['ataque', 'ATQ'], ['defensaTotal', 'DEF'], ['velocidad', 'VEL'], ['estamina', 'EST'], ['porteria', 'POR']];
-    const color = (v) => (v >= 80 ? '#22c55e' : v >= 65 ? '#a3e635' : v >= 50 ? '#facc15' : '#f97316');
+    const color = (v) => (v >= 80 ? '#22c55e' : v >= 65 ? '#a3e635' : v >= 50 ? '#facc15' : '#ff5a5f');
     const normal = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
     function cartaCatalogo(j, extra = '') {
@@ -248,9 +274,10 @@ export function crearGacha(ctx) {
         $('btn-gacha-confirmar').disabled = true;
         await sesion.guardarLocal(u, { evento: true });
         eleccion.ids = []; eleccion.portero = null;
-        ir('gacha-menu');
+        ir('inicio');
         await revisarRegaloDiario();
         sincronizar();
+        ctx.ofrecerPractica();
     }
 
     // ------------------------------------------------------------ Menú
@@ -317,12 +344,12 @@ export function crearGacha(ctx) {
             perfil?.classList.remove('ccg-subio'); void perfil?.offsetWidth; perfil?.classList.add('ccg-subio');
             requestAnimationFrame(() => estallido($('gacha-nivel')));
             // ¡Nuevo modo desbloqueado! (los que se abrieron con esta subida)
-            const nuevos = OPCIONES.filter(o => o.clave && nivelPara(o.clave) > nivelVisto && nivelPara(o.clave) <= a.nivel);
+            const nuevos = SECCIONES.filter(o => o.clave && nivelPara(o.clave) > nivelVisto && nivelPara(o.clave) <= a.nivel);
             if (nuevos.length) anunciarDesbloqueo(nuevos);
         }
         nivelVisto = a.nivel;
         $('gacha-xp').style.setProperty('--v', `${Math.round(a.avance * 100)}%`);
-        const proximo = OPCIONES.filter(o => o.clave && nivelPara(o.clave) > a.nivel).sort((x, y) => nivelPara(x.clave) - nivelPara(y.clave))[0];
+        const proximo = SECCIONES.filter(o => o.clave && nivelPara(o.clave) > a.nivel).sort((x, y) => nivelPara(x.clave) - nivelPara(y.clave))[0];
         $('gacha-xp-texto').textContent = `${a.siguiente ? `${fmt(a.faltan)} XP para el nivel ${a.siguiente}` : 'Nivel máximo'}${proximo ? ` · próximo: ${proximo.nombre} (Nv ${nivelPara(proximo.clave)})` : ''}`;
         $('gacha-xp').style.setProperty('--marca', proximo && nivelPara(proximo.clave) === a.siguiente ? '1' : '0');
         // Monedas y diamantes: el número sube y, si ganaste, vuelan a su píldora
@@ -333,35 +360,27 @@ export function crearGacha(ctx) {
         }
         $('gacha-diamantes-caja').hidden = !verDiamantes(u);
         $('gacha-nombre').textContent = u.nombre || 'Sin nombre';
-        pintarOpciones(u);
         pintarResumen(u);
         subasta.alMenu();   // recuadro del evento MVP (subasta)
         $('gacha-avatar').innerHTML = bustoPorDefecto(u.uid || 'yo', { apariencia: u.apariencia });
-        const m = sesion.porId();
+        morfar($('gacha-campana'), icono3d('fa-bell'));
         let poder = 0;
-        // Escenario: los 6 titulares de pie sobre plataformas (atrás 3, adelante 3; el portero al centro de atrás).
-        // El de más poder sale un poco más grande, con aura y corona; las categorías altas sueltan partículas.
-        const poderes = u.alineacion.map((id) => ({ id, poder: poderJugador((m.get(id) || refuerzo(id)).media, u.jugadores[id]) }));
-        const estrella = mejorPorPoder(poderes)?.id;
-        const fichas = u.alineacion.map((id, i) => {
-            const j = u.jugadores[id], b = m.get(id) || refuerzo(id);
-            const p = poderes[i].poder;
-            poder += p;
-            const herido = lesionActiva(j, Date.now());
-            const esEstrella = id === estrella;
-            return `<button class="gh-ficha cat-${esc(j.categoria)} ${herido ? 'lesionado' : ''} ${esEstrella ? 'gh-estrella' : ''} ${tieneHolo(j.categoria) ? 'alta' : ''}" data-gacha-ver="${esc(id)}" style="--i:${i}" aria-label="Ver a ${esc(b.nombre)}${esEstrella ? ' (tu jugador más poderoso)' : ''}">
-              <span class="gh-nombre">${esc(b.nombre.split(' ')[0])}</span>
-              ${esEstrella ? '<i class="fa-solid fa-crown gh-corona" aria-hidden="true"></i><i class="gh-aura" aria-hidden="true"></i>' : ''}
-              <span class="gh-figura">${figuraJugador(b, { portero: i === 0, dorsal: i === 0 ? 1 : i + 1, categoria: j.categoria })}${particulasHtml(j.categoria)}${herido ? '<i class="fa-solid fa-kit-medical gh-herido"></i>' : ''}</span>
-              <span class="gh-plataforma"></span>
-              <span class="gh-placa"><span class="gacha-cat cat-${esc(j.categoria)}">${esc(j.categoria)}</span><b>Nv.${j.nivel}</b><span class="gh-estrellas">${estrellasHtml(j.estrellas)}</span></span>
-            </button>`;
-        });
-        // atrás: 2 · portero · 3 ; adelante: 4 · 5 · 6
-        $('gacha-equipo').innerHTML = `<div class="gh-fila atras">${[fichas[1], fichas[0], fichas[2]].join('')}</div><div class="gh-fila adelante">${fichas.slice(3).join('')}</div>`;
+        for (const x of poderesDe(u)) poder += x.poder;
         $('gacha-poder').textContent = fmt(poder);
         pintarEnergia();
         pintarNube();
+        ctx.pintarComplejo();
+    }
+
+    const poderesDe = (u) => { const m = sesion.porId(); return u.alineacion.map(id => ({ id, poder: poderJugador((m.get(id) || refuerzo(id)).media, u.jugadores[id]) })); };
+    /** Tus 6 titulares para el complejo: los vivos de la Cancha Verde y los bustos de Vestidores. */
+    function titulares() {
+        const u = sesion.usuario, m = sesion.porId(), hoy = Date.now(), estrella = mejorPorPoder(poderesDe(u))?.id;
+        return u.alineacion.map((id, i) => {
+            const j = u.jugadores[id], b = m.get(id) || refuerzo(id);
+            return { id, nombre: b.nombre.split(' ')[0], portero: i === 0, dorsal: i === 0 ? 1 : i + 1, categoria: j?.categoria || 'C', nivel: j?.nivel || 1, estrella: id === estrella, herido: !!lesionActiva(j, hoy),
+                figura: bustoPorDefecto(id, { portero: i === 0 }) };
+        });
     }
 
     /** Pantalla de «¡Nuevo modo desbloqueado!» (se cierra sola o al tocarla). */
@@ -370,7 +389,7 @@ export function crearGacha(ctx) {
         el.className = 'ccg-desbloqueo';
         el.setAttribute('role', 'status');
         el.innerHTML = `<div class="ccg-desbloqueo-caja"><small>¡Nuevo ${opciones.length === 1 ? 'modo desbloqueado' : 'contenido desbloqueado'}!</small>
-          ${opciones.map(o => `<b><i class="fa-solid ${o.icono}"></i> ${esc(o.nombre)}</b>`).join('')}<span class="nota">Toca para continuar</span></div>`;
+          ${opciones.map(o => `<b><span class="ccg-desbloqueo-obj">${icono3d(o.icono)}</span> ${esc(o.nombre)}</b>`).join('')}<span class="nota">Toca para continuar</span></div>`;
         document.body.appendChild(el);
         sonar('victoria');
         requestAnimationFrame(() => estallido(el.querySelector('.ccg-desbloqueo-caja')));
@@ -385,12 +404,13 @@ export function crearGacha(ctx) {
      */
     function pintarResumen(u) {
         const hoy = diaDe(Date.now()), cosas = [];
-        const chip = (ico, texto, attr, urgente = true) => cosas.push(`<button class="gh-resumen-chip ${urgente ? 'urgente' : ''}" ${attr}><i class="fa-solid ${ico}"></i> ${esc(texto)}</button>`);
+        const chip = (ico, texto, attr, urgente = true) => cosas.push(`<button class="gh-resumen-chip ${urgente ? 'urgente' : ''}" ${attr}>${icono3d(ico)} ${esc(texto)}</button>`);
         const enCurso = copaGuardada();
         if (enCurso) cosas.push(`<button class="gh-resumen-chip urgente" data-gacha-accion="copa"><i class="fa-solid fa-trophy"></i> Reanudar la Copa (partido ${enCurso.siguiente} de 5)</button>`);
         if (desbloqueado(u.nivelCuenta, 'sobres') && u.gacha?.gratisDia !== new Date().toISOString().slice(0, 10)) chip('fa-gift', 'Abrir sobre gratis', 'data-gacha-accion="sobre-gratis"');
-        const porCobrar = MISIONES.filter(m => misionCumplida(u, m) && !misionCobrada(u, m.id)).length;
-        if (porCobrar) chip('fa-list-check', `${porCobrar} ${porCobrar === 1 ? 'misión' : 'misiones'} por cobrar`, 'data-gacha-seccion="misiones"');
+        if (gira?.pendiente()) chip('fa-bus', `Gira: ${gira.aviso()}`, 'data-gacha-seccion="gira"', !!u.progreso?.gira?.actual);
+        const porCobrar = metasPorCobrar(u, Date.now()).total;
+        if (porCobrar) chip('fa-list-check', `${porCobrar} ${porCobrar === 1 ? 'premio' : 'premios'} por cobrar`, 'data-gacha-seccion="misiones"');
         if (desbloqueado(u.nivelCuenta, 'reto') && u.progreso?.retoDia !== hoy) chip('fa-dumbbell', 'Reto diario', 'data-gacha-seccion="reto"');
         const av = competencias?.avisos(u) || {};
         if (/lista/.test(av.liga || '')) chip('fa-table-list', 'Jornada de liga', 'data-gacha-seccion="liga"');
@@ -422,36 +442,13 @@ export function crearGacha(ctx) {
         $('gacha-hoy').classList.toggle('abierto', !!abrir);
     }
 
-    /** Opciones del menú (fases 3 y 4) con candado y «Se desbloquea en nivel X». */
-    // zona: 'tarjeta' (derecha, grandes), 'lado' (izquierda, redondos) o 'dock' (abajo)
-    const OPCIONES = [
-        { id: 'historia', icono: 'fa-book-open', nombre: 'Modo historia', clave: null, zona: 'tarjeta', grande: true },
-        { id: 'torre', icono: 'fa-chess-rook', nombre: 'Torre', clave: 'torre', zona: 'tarjeta' },
-        { id: 'arena', icono: 'fa-ranking-star', nombre: 'Arena', clave: 'arena', zona: 'tarjeta' },
-        { id: 'liga', icono: 'fa-table-list', nombre: 'Liga de gamers', clave: 'liga', zona: 'tarjeta' },
-        { id: 'copaGamers', icono: 'fa-sitemap', nombre: 'Copa de gamers', clave: 'copaGamers', zona: 'tarjeta' },
-        { id: 'rey', icono: 'fa-crown', nombre: 'Rey de la cancha', clave: 'rey', zona: 'tarjeta' },
-        { id: 'guerraRecursos', icono: 'fa-chess-board', nombre: 'Guerra de recursos', clave: 'guerraRecursos', zona: 'tarjeta' },
-        { id: 'duelo', icono: 'fa-person-running', nombre: 'Duelo 1 vs 1', clave: 'duelo', zona: 'tarjeta' },
-        { id: 'doble', icono: 'fa-people-arrows', nombre: 'Partido doble', clave: 'partidoDoble', zona: 'tarjeta' },
-        { id: 'reto', icono: 'fa-dumbbell', nombre: 'Reto diario', clave: 'reto', zona: 'lado' },
-        { id: 'evento', icono: 'fa-calendar-days', nombre: 'Evento', clave: 'eventos', zona: 'lado' },
-        { id: 'ranking', icono: 'fa-list-ol', nombre: 'Ranking', clave: 'ranking', zona: 'lado' },
-        { id: 'amigos', icono: 'fa-handshake', nombre: 'Amigos', clave: 'ayuda', zona: 'lado' },
-        { id: 'club', icono: 'fa-shield-heart', nombre: 'Club', clave: 'club', zona: 'lado' },
-        { id: 'equipo', icono: 'fa-people-group', nombre: 'Equipo', clave: null, zona: 'dock' },
-        { id: 'formacion', icono: 'fa-chess-board', nombre: 'Formación', clave: null, zona: 'dock' },
-        { id: 'almas', icono: 'fa-ghost', nombre: 'Almas', clave: 'almas', zona: 'dock' },
-        { id: 'sobres', icono: 'fa-envelope-open-text', nombre: 'Sobres', clave: 'sobres', zona: 'dock' },
-        { id: 'tiendas', icono: 'fa-store', nombre: 'Tiendas', clave: null, zona: 'dock' },
-        { id: 'misiones', icono: 'fa-list-check', nombre: 'Misiones', clave: 'misiones', zona: 'dock' },
-        { id: 'taller', icono: 'fa-hammer', nombre: 'Taller', clave: 'equipo', zona: 'dock' },
-    ];
     // Avisos que merecen punto rojo (algo para cobrar o hacer hoy)
-    const URGENTE = new Set(['misiones', 'sobres', 'reto', 'amigos', 'liga', 'copaGamers', 'guerraRecursos']);
-    function pintarOpciones(u) {
-        const porCobrar = MISIONES.filter(m => misionCumplida(u, m) && !misionCobrada(u, m.id)).length;
+    const URGENTE = new Set(['gira', 'misiones', 'sobres', 'reto', 'amigos', 'liga', 'copaGamers', 'guerraRecursos']);
+    /** Cómo está cada sección para el complejo: { id: { abierta, texto (aviso o candado), punto (algo pendiente) } }. */
+    function estadoSecciones(u) {
+        const porCobrar = metasPorCobrar(u, Date.now()).total;
         const aviso = {
+            gira: gira?.aviso() || '',
             misiones: porCobrar ? `${porCobrar} por cobrar` : '',
             sobres: u.gacha?.gratisDia !== new Date().toISOString().slice(0, 10) ? 'Gratis hoy' : '',
             reto: u.progreso?.retoDia !== diaDe(Date.now()) ? 'Disponible' : '',
@@ -463,20 +460,12 @@ export function crearGacha(ctx) {
             guerraRecursos: sesion.club ? guerraRecursos?.aviso() || `Con ${sesion.club.nombre}` : 'Necesitas club',
             ...(competencias?.avisos(u) || {}),
         };
-        const boton = (o) => {
-            const abierta = !o.clave || desbloqueado(u.nivelCuenta, o.clave);
-            const texto = abierta ? aviso[o.id] || '' : textoCandado(o.clave);
+        return Object.fromEntries(SECCIONES.map(o => {
+            const abierta = !o.clave || desbloqueado(u.nivelCuenta, o.clave), texto = abierta ? aviso[o.id] || '' : textoCandado(o.clave);
             // Liga y copa de gamers solo urgen si hay jornada, copa nueva o premio listo
-            const listo = !['liga', 'copaGamers', 'guerraRecursos'].includes(o.id) || /lista|nueva|Premio|quitaron|cobrar/.test(aviso[o.id] || '');
-            const punto = abierta && listo && URGENTE.has(o.id) && aviso[o.id] ? '<i class="gh-punto" aria-label="Pendiente"></i>' : '';
-            // En el home, el dock marca «Equipo» como la sección en la que estás
-            return `<button class="gh-op ${o.zona === 'tarjeta' ? 'gh-tarjeta' : `gh-en-${o.zona}`} ${o.grande ? 'grande' : ''} ${abierta ? '' : 'cerrada'} ${o.id === 'equipo' ? 'actual' : ''}" data-gacha-seccion="${o.id}" ${abierta ? '' : 'disabled'} title="${esc(texto)}">
-              <span class="gh-op-ico"><i class="fa-solid ${abierta ? o.icono : 'fa-lock'}"></i>${punto}</span>
-              <span class="gh-op-texto"><b>${esc(o.nombre)}</b><small>${esc(texto)}</small></span></button>`;
-        };
-        morfar($('gacha-opciones'), OPCIONES.filter(o => o.zona === 'tarjeta').map(boton).join(''));
-        morfar($('gacha-lado'), OPCIONES.filter(o => o.zona === 'lado').map(boton).join(''));
-        morfar($('gacha-dock'), OPCIONES.filter(o => o.zona === 'dock').map(boton).join(''));
+            const listo = o.id === 'gira' ? !!gira?.pendiente() : !['liga', 'copaGamers', 'guerraRecursos'].includes(o.id) || /lista|nueva|Premio|quitaron|cobrar/.test(aviso[o.id] || '');
+            return [o.id, { abierta, texto, punto: abierta && listo && URGENTE.has(o.id) && !!aviso[o.id] }];
+        }));
     }
 
     // ------------------------------------------------------------ Torre y reto diario (un solo partido)
@@ -553,6 +542,14 @@ export function crearGacha(ctx) {
         } finally { subiendoTorre = false; }
     }
 
+    /** Un equipo rival con la categoría y el nivel promedio del tuyo. */
+    function conMiNivel(bases) {
+        const u = sesion.usuario, mios = u.alineacion.map(id => u.jugadores[id]);
+        const nivel = Math.max(1, Math.round(mios.reduce((s, j) => s + j.nivel, 0) / mios.length));
+        const categoria = mios.map(j => j.categoria).sort((a, b) => 'C B A S SR SSR UR SP'.split(' ').indexOf(b) - 'C B A S SR SSR UR SP'.split(' ').indexOf(a))[0];
+        return ordenarConPortero(bases.map(b => jugadorParaPartido(b, { ...nuevoJugador(), categoria, nivel: Math.min(nivel, 20 + 10 * 'C B A S SR SSR UR SP'.split(' ').indexOf(categoria)) }, ctx.mediaDe, { nivelCuenta: u.nivelCuenta })));
+    }
+
     /** Reto diario (dojo): el equipo de un jugador estrella del día; ganar = 10 fragmentos de él (3 si pierdes). */
     function retoDelDia() {
         const dia = diaDe(Date.now());
@@ -560,25 +557,24 @@ export function crearGacha(ctx) {
         const titulares = new Set(sesion.usuario.alineacion);
         const orden = [...sesion.catalogo].filter(j => !titulares.has(j.id)).sort((a, b) => b.media - a.media);
         const top = orden.slice(0, Math.max(POR_EQUIPO, Math.round(orden.length * 0.3)));
-        const estrella = top[Math.floor(rnd() * top.length)];
+        // Con el equipo lleno, la estrella del reto es uno de tus suplentes: sus fragmentos sí te sirven
+        const suplentes = plantillaLlena(sesion.usuario) ? repartibles(sesion.usuario, orden) : [];
+        const posibles = suplentes.length ? suplentes : top;
+        const estrella = posibles[Math.floor(rnd() * posibles.length)];
         const resto = orden.filter(j => j.id !== estrella.id);
         const i = Math.max(0, resto.findIndex(j => j.media <= estrella.media));
         const cerca = resto.slice(Math.max(0, i - 8), i + 8);
         const otros = [];
         while (otros.length < POR_EQUIPO - 1 && cerca.length) otros.push(cerca.splice(Math.floor(rnd() * cerca.length), 1)[0]);
-        // Sus jugadores juegan con la categoría y el nivel promedio de tu equipo
-        const u = sesion.usuario, mios = u.alineacion.map(id => u.jugadores[id]);
-        const nivel = Math.max(1, Math.round(mios.reduce((s, j) => s + j.nivel, 0) / mios.length));
-        const categoria = mios.map(j => j.categoria).sort((a, b) => 'C B A S SR SSR UR SP'.split(' ').indexOf(b) - 'C B A S SR SSR UR SP'.split(' ').indexOf(a))[0];
-        const jugadores = ordenarConPortero([estrella, ...otros].map(b => jugadorParaPartido(b, { ...nuevoJugador(), categoria, nivel: Math.min(nivel, 20 + 10 * 'C B A S SR SSR UR SP'.split(' ').indexOf(categoria)) }, ctx.mediaDe, { nivelCuenta: u.nivelCuenta })));
-        return { estrella: estrella.id, rival: { nombre: `Equipo de ${corto(estrella.nombre)}`, lema: 'Reto diario', jugadores, media: mediaEquipo(jugadores) } };
+        const jugadores = conMiNivel([estrella, ...otros]);
+        return { estrella: estrella.id, rival: { nombre: `Equipo de ${corto(estrella.nombre)}`, lema: 'Reto diario de béisbol', jugadores, media: mediaEquipo(jugadores) } };
     }
 
     function jugarReto() {
         sonar('boton');
         const { estrella, rival } = retoDelDia();
         unPartido({
-            rival, nivel: 3, titulo: 'Reto diario',
+            rival, nivel: 3, titulo: 'Reto diario', opciones: { deporte: 'beisbol' },   // caja de bateo: mismas reglas, en el diamante
             alTerminar: async ({ campeon: gano, abandono }) => {
                 // Abandonar también gasta el reto del día (sin premio), para no repetirlo hasta ganar
                 const n = abandono ? 0 : gano ? 10 : 3;
@@ -590,6 +586,37 @@ export function crearGacha(ctx) {
                 finUnico(gano ? '¡Reto superado!' : 'Reto perdido', `+${n} fragmentos de ${nombre}.`, gano, 'reto');
             },
         });
+    }
+
+    /** 6 jugadores del catálogo parecidos a tus titulares (media), distintos cada vez. */
+    function parecidos() {
+        const u = sesion.usuario, m = sesion.porId(), mios = new Set(u.alineacion);
+        const media = u.alineacion.reduce((s, id) => s + (m.get(id) || refuerzo(id)).media, 0) / u.alineacion.length;
+        const cerca = [...sesion.catalogo].filter(j => !mios.has(j.id)).sort((a, b) => Math.abs(a.media - media) - Math.abs(b.media - media)).slice(0, 24);
+        return cerca.sort(() => Math.random() - 0.5).slice(0, POR_EQUIPO);
+    }
+    /** Fútbol Loco (loco.js): tu equipo contra uno parejo; gasta 1 de energía y premia como cualquier partido. */
+    async function jugarLoco() {
+        if (!conCuenta() || !(await usarEnergia(ENERGIA_JUEGO.costo.historia))) return;
+        const mia = copa = nuevaCopa(), jugadores = conMiNivel(parecidos());
+        ctx.empezarLoco({
+            equipo: equipoConAyuda(), rival: { nombre: 'Los Locos', jugadores },
+            alPartido: (r) => { const html = alPartido(r); if (copa === mia) { copa = null; sincronizar(); } return html; },
+            alSalir: () => { if (copa === mia) copa = null; },
+        });
+    }
+    /** Partidos sin premios (práctica, 2 jugadores y contra un amigo): tus titulares, todos en nivel 1 para que sea parejo. */
+    const enNivelUno = (bases) => bases.map(b => jugadorParaPartido(b, nuevoJugador(), ctx.mediaDe, { nivelCuenta: 1 }));
+    const amistoso = () => { const m = sesion.porId(); return enNivelUno(sesion.usuario.alineacion.map(id => m.get(id) || refuerzo(id))); };
+
+    /** Un minijuego terminado (arcade/reglas.js → registrarPartida): guarda el avance y paga en tu cuenta. */
+    function cobrarArcade(r) {
+        const u = sesion.usuario, antes = avanceCuenta(u.xpCuenta);
+        const p = aplicarPremios(u, { xpCuenta: r.xp, monedas: r.monedas, xpJugadores: Object.fromEntries(u.alineacion.map(id => [id, r.xpJugador])), fragmentos: {} }, Date.now());
+        // También cuenta como partido jugado para las misiones del día, las de la semana y el pase
+        const n = registrarAvance(avanzarMisiones(p.usuario, { jugar3: 1 }), { partidos: 1 }, Date.now(), diaDe(Date.now()));
+        sesion.guardarLocal({ ...n, progreso: { ...n.progreso, arcade: r.arcade } }, { evento: !!r.cumplidas.length });
+        return { antes, despues: avanceCuenta(p.usuario.xpCuenta), xp: p.real.xpCuenta, monedas: p.real.monedas, tope: p.tope };
     }
 
     /** Pantalla «VS»: tu equipo contra el rival, con la media de cada uno y su mejor jugador. */
@@ -605,12 +632,13 @@ export function crearGacha(ctx) {
         });
     }
 
-    function unPartido({ rival, nivel, titulo, alTerminar, equipo = null }) {
+    function unPartido({ rival, nivel, titulo, alTerminar, equipo = null, opciones = null, directo = false }) {
         const u = sesion.usuario;
         const mia = copa = nuevaCopa();
         const listo = equipo || equipoConAyuda();
-        presentarVs(listo, rival, titulo);
+        if (!directo) presentarVs(listo, rival, titulo);
         ctx.empezarPartido({
+            opciones, directo,
             equipo: listo, septimo: septimoJugador(listo), formacion: u.formacion, energiaInicial: u.energiaInicial || 3, nivelCuenta: u.nivelCuenta,
             rival, nivel, titulo,
             alFormacion: (f) => { sesion.guardarLocal({ ...sesion.usuario, formacion: f }); },
@@ -632,6 +660,7 @@ export function crearGacha(ctx) {
 
     function finUnico(titulo, texto, gano, volverA) {
         const c = copa || nuevaCopa();
+        $('fin-copa').hidden = true;
         $('gacha-fin-titulo').textContent = titulo;
         $('gacha-fin-icono').className = `trofeo ${gano ? '' : 'eliminado'}`;
         $('gacha-fin-detalle').textContent = texto;
@@ -684,7 +713,6 @@ export function crearGacha(ctx) {
         const cuando = n.ultimaSync ? hace(n.ultimaSync) : 'todavía no';
         const texto = n.rechazo ? `<i class="fa-solid fa-triangle-exclamation"></i> La nube no aceptó tu progreso: ${esc(n.rechazo)}`
             : `<i class="fa-solid fa-cloud"></i> Guardado en la nube: ${cuando}${n.sinSubir ? ' · hay cambios por subir' : ''}`;
-        $('gacha-nube').innerHTML = texto;
         $('gacha-nube-perfil').innerHTML = texto;
         const falta = faltaParaSync(n.ultimaSync, Date.now());
         $('btn-gacha-subir').disabled = falta > 0;
@@ -726,7 +754,7 @@ export function crearGacha(ctx) {
             $('modal-gacha-conflicto').hidden = true;
             await sesion.resolverConflicto(cual, servidor);
             sonar('boton');
-            if (document.querySelector('#p-gacha-menu.activa')) pintarMenu();
+            if (document.querySelector('#p-inicio.activa')) pintarMenu();
             if (document.querySelector('#p-gacha-perfil.activa')) pintarPerfil();
             toast(cual === 'nube' ? 'Se cargó el progreso de la nube' : 'Te quedas con el de este teléfono; se sube en cuanto se pueda');
         };
@@ -781,7 +809,7 @@ export function crearGacha(ctx) {
             const on = k === 'accesorios' ? (ef.accesorios || []).includes(v) : String(ef[k]) === String(v);
             const nombre = ETIQUETAS_APARIENCIA[v] || v;
             return String(v).startsWith('#')
-                ? `<button class="cc-ap-color ${on ? 'on' : ''}" style="--c:${v}" data-ap="${k}" data-valor="${v}" aria-pressed="${on}" aria-label="${esc(NOMBRES_APARIENCIA[k])} ${v}"></button>`
+                ? `<button class="cc-ap-color ${on ? 'on' : ''}" style="--c:${k === 'botas' ? colorBota(v) : v}" data-ap="${k}" data-valor="${v}" aria-pressed="${on}" aria-label="${esc(NOMBRES_APARIENCIA[k])} ${k === 'botas' ? colorBota(v) : v}"></button>`
                 : `<button class="cc-ap-chip ${on ? 'on' : ''}" data-ap="${k}" data-valor="${v}" aria-pressed="${on}">${esc(nombre)}</button>`;
         };
         morfar($('gacha-perfil-avatar'), `
@@ -876,7 +904,7 @@ export function crearGacha(ctx) {
         $('gacha-energia-caja')?.classList.toggle('llena', lleno);
     }
     let energiaLlena = null;
-    setInterval(() => { if ($('p-gacha-menu')?.classList.contains('activa') || $('p-gacha-seccion')?.classList.contains('activa')) pintarEnergia(); }, 1000);
+    setInterval(() => { if ($('p-inicio')?.classList.contains('activa') || $('p-gacha-seccion')?.classList.contains('activa')) pintarEnergia(); }, 1000);
 
     /** Compra +10 de energía por 100 diamantes (pregunta antes). Regresa true si compró. */
     async function ofrecerEnergia(titulo = 'Comprar energía', extra = '') {
@@ -908,6 +936,7 @@ export function crearGacha(ctx) {
     const guardarCopa = (v) => { try { if (v) localStorage.setItem(claveCopa(), JSON.stringify(v)); else localStorage.removeItem(claveCopa()); } catch { /* sin espacio */ } };
 
     async function jugarCopa() {
+        if (!conCuenta()) return;
         sonar('boton');
         const guardada = copaGuardada();
         let reanudar = null;
@@ -938,13 +967,20 @@ export function crearGacha(ctx) {
      * Al terminar cada partido: XP, nivel, monedas y fragmentos; misiones del día y fichas del evento.
      * Todo se guarda en el teléfono. Regresa el HTML de los premios.
      */
-    function alPartido({ gano, nivel, golesFavor, golesContra, golesPor, campeon, jugadas = 0, lesionados = [], copa: esCopa = false }) {
+    function alPartido({ gano, nivel, golesFavor, golesContra, golesPor, campeon, jugadas = 0, lesionados = [], copa: esCopa = false, pulso = null }) {
         const u = lesionados.length ? lesionar(sesion.usuario, lesionados, Date.now()) : sesion.usuario;
         // La Copa gasta 3 de energía y da el triple de recursos
         const mult = esCopa ? ENERGIA_JUEGO.premioCopa : 1;
         const premios = premiosPartido({ gano, nivel, golesFavor, golesPor, equipoIds: u.alineacion, campeon, nivelCuenta: u.nivelCuenta, multiplicador: mult });
         const r = aplicarPremios(u, premios, Date.now());
         let n = avanzarMisiones(r.usuario, { jugar3: 1, ganar2: gano ? 1 : 0, goles5: golesFavor || 0, jugadas10: jugadas });
+        // Cuenta de por vida, misiones de la semana y puntos del pase (temporada.js)
+        const puntosAntes = avancePase(n, Date.now()).puntos;
+        n = registrarAvance(n, {
+            partidos: 1, victorias: gano ? 1 : 0, goles: golesFavor || 0, jugadas, cero: gano && !golesContra ? 1 : 0,
+            perfectos: pulso?.perfectos || 0, adivinadas: pulso?.adivinadas || 0, lecturas: pulso?.lecturas || 0,
+        }, Date.now(), diaDe(Date.now()));
+        const pase = avancePase(n, Date.now());
         // Fichas del evento de la semana (se reinician al cambiar de evento)
         let fichas = 0;
         if (desbloqueado(n.nivelCuenta, 'eventos')) {
@@ -954,16 +990,19 @@ export function crearGacha(ctx) {
             n = { ...n, recursos: { ...n.recursos, fichasEvento: base + fichas }, progreso: { ...n.progreso, evento: e.clave } };
         }
         sesion.guardarLocal(n, { evento: campeon });
+        copa ??= nuevaCopa();
         copa.partidos++; if (gano) copa.ganados++;
-        copa.ultimo = { gano, golesFavor: golesFavor || 0, golesContra: golesContra || 0 };
+        copa.ultimo = { gano, golesFavor: golesFavor || 0, golesContra: golesContra || 0, pulso };
         copa.xpCuenta += r.real.xpCuenta; copa.monedas += r.real.monedas; copa.fichas += fichas;
         for (const [id, f] of Object.entries(premios.fragmentos || {})) copa.fragmentos[id] = (copa.fragmentos[id] || 0) + f;
         copa.subioCuenta ||= r.subioCuenta; copa.tope ||= r.tope;
         for (const s of r.subieron) copa.subieron.set(s.id, { de: copa.subieron.get(s.id)?.de ?? s.de, a: s.a });
         if (r.subioCuenta) setTimeout(() => toast(`<i class="fa-solid fa-arrow-up"></i> ¡Subiste a nivel <b>${r.usuario.nivelCuenta}</b> de cuenta!`), 1200);
         if (lesionados.length) copa.lesionados = [...new Set([...(copa.lesionados || []), ...lesionados])];
-        return htmlPremios(r.real, r.subieron, r.tope, premios.fragmentos, fichas) + lineasLesion(lesionados);
+        return htmlPremios(r.real, r.subieron, r.tope, premios.fragmentos, fichas) + lineaPase(pase, pase.puntos - puntosAntes) + lineasLesion(lesionados);
     }
+    /** Avance del pase de temporada en el resultado del partido. */
+    const lineaPase = (a, mas) => `<div class="cc-pase-mini"><span><i class="fa-solid fa-ticket"></i> Pase nivel ${a.nivel}${mas ? ` · +${mas}` : ''}</span><i class="cc-progreso premio" style="--v:${Math.round(a.avance * 100)}%"></i>${a.porCobrar ? `<b>${a.porCobrar} por cobrar</b>` : ''}</div>`;
     const lineasLesion = (ids) => ids.map(id => `<li class="gacha-lesion"><span><i class="fa-solid fa-kit-medical"></i> ${esc(nombreDe(id))} lesionado</span><b>${LESION.horas} h</b></li>`).join('');
 
     const nombreDe = (id) => sesion.porId().get(id)?.nombre || 'Jugador';
@@ -975,7 +1014,7 @@ export function crearGacha(ctx) {
             ...(fichas ? [`<li><span><i class="fa-solid fa-ticket"></i> Fichas del evento</span><b>+${fmt(fichas)}</b></li>`] : []),
             ...subieron.map(s => `<li><span><i class="fa-solid fa-arrow-up"></i> ${esc(nombreDe(s.id))}</span><b>Nv ${s.de} → ${s.a}</b></li>`),
         ];
-        return `<h3>Juego gacha</h3><ul class="desglose">${lineas.join('')}</ul>${tope ? '<p class="nota">Llegaste al tope de hoy: mañana sigues sumando.</p>' : ''}`;
+        return `<h3>Para tu cuenta</h3><ul class="desglose">${lineas.join('')}</ul>${tope ? '<p class="nota">Llegaste al tope de hoy: mañana sigues sumando.</p>' : ''}`;
     }
 
     function lineasCopa(c) {
@@ -993,6 +1032,7 @@ export function crearGacha(ctx) {
         copa = null;
         // Abandonar a propósito o terminar borra la copa guardada (cerrar la página no: así se puede reanudar)
         guardarCopa(null);
+        $('fin-copa').hidden = true;     // juego.js lo muestra si hubo partidos
         $('gacha-fin-titulo').textContent = campeon ? '¡Campeón de la Copa!' : abandono ? 'Copa abandonada' : 'Fin de la Copa';
         $('gacha-fin-icono').className = `trofeo ${campeon ? '' : 'eliminado'}`;
         $('gacha-fin-detalle').textContent = `Ganaste ${c.ganados} de ${c.partidos} ${c.partidos === 1 ? 'partido' : 'partidos'}.`;
@@ -1011,8 +1051,6 @@ export function crearGacha(ctx) {
         // Paralaje y brillo holográfico (puntero o inclinación) y vibración ligera al tocar
         activarMovimiento();
         activarToques();
-        $('btn-entrar-gacha').addEventListener('click', () => abrir());
-        $('btn-gacha-desde-inicio').addEventListener('click', () => abrir());
         $('btn-gacha-si').addEventListener('click', () => {
             sonar('boton');
             $('gacha-pregunta').hidden = true;
@@ -1041,10 +1079,9 @@ export function crearGacha(ctx) {
         });
         $('gacha-buscar').addEventListener('input', (e) => { eleccion.busqueda = e.target.value; });
         $('btn-gacha-confirmar').addEventListener('click', confirmarEquipo);
-        $('btn-gacha-copa').addEventListener('click', jugarCopa);
         $('gacha-energia-caja').addEventListener('click', () => { sonar('boton'); ofrecerEnergia(); });
-        // Un solo escucha para todo el home: opciones (tarjetas, lado y dock) y fichas del escenario
-        $('p-gacha-menu').addEventListener('click', (e) => {
+        // Un solo escucha para lo de tu cuenta en el complejo: «Hoy te falta», evento MVP y titulares
+        $('p-inicio').addEventListener('click', (e) => {
             if (e.target.closest('#gacha-hoy-btn')) { sonar('boton'); return abrirHoy($('gacha-resumen').hidden); }
             // Tocar fuera del panel o una de sus opciones lo cierra
             if (!e.target.closest('#gacha-resumen') || e.target.closest('button')) abrirHoy(false);
@@ -1097,17 +1134,18 @@ export function crearGacha(ctx) {
                 : 'Tu progreso queda en la nube. Para volver necesitas tu llave: revisa que la tengas guardada.';
             if (!(await confirmar('Salir en este teléfono', texto, n.sinSubir ? 'Salir y perderlo' : 'Salir'))) return;
             await sesion.salir();
-            ir('entrada');
+            ir('inicio');
         });
         document.addEventListener('visibilitychange', () => { if (!document.hidden && sesion?.usuario && !copa) sincronizar(); });
     }
 
     /** Fragmentos de la tienda: de tu equipo, del catálogo, de un jugador estrella o del jugador del evento. */
     function elegirFragmento(de) {
-        const u = sesion.usuario, cat = sesion.catalogo;
+        const u = sesion.usuario;
         const azar = (lista) => lista[Math.floor(Math.random() * lista.length)];
+        const cat = repartibles(u, sesion.catalogo);   // con el equipo lleno, solo de los que ya tienes
         if (de === 'equipo') return azar(Object.keys(u.jugadores));
-        if (de === 'evento') return jugadorDelEvento(cat, Date.now(), sesion.mvps);
+        if (de === 'evento') return jugadorDelEvento(sesion.catalogo, Date.now(), sesion.mvps);
         if (de === 'top') return azar([...cat].sort((a, b) => b.media - a.media).slice(0, Math.max(1, Math.round(cat.length * 0.1)))).id;
         return azar(cat).id;
     }
@@ -1135,6 +1173,8 @@ export function crearGacha(ctx) {
         try { await fn(alPartido); } finally { if (copa === mia) { copa = null; sincronizar(); } }
     }
     if (disponible) crearHistoria({ esc, fmt, sonar, sesion, secciones, mediaDe: ctx.mediaDe, unPartido, finUnico, textoPremio, resultadoUltimo: () => copa?.ultimo || null, usarEnergia, equipoPartido, simulados });
+    // Gira de leyendas (giraPantallas.js): el modo que cambia cada vez
+    const gira = disponible ? crearGira({ esc, fmt, sonar, sesion, secciones, mediaDe: ctx.mediaDe, unPartido, usarEnergia, confirmar, resultadoUltimo: () => copa?.ultimo || null, equipoPartido, textoPremio }) : null;
 
     if (disponible) conectar();
     // En localhost: la sesión y las secciones del gacha para revisar pantallas desde la consola (no guarda nada por sí solo)
@@ -1142,14 +1182,36 @@ export function crearGacha(ctx) {
 
     return {
         disponible,
-        /** Abre el gacha (con `destino`, al recargar la página vuelve a donde estaba). */
+        /** Carga tu cuenta al abrir el juego (con `destino`, al recargar la página vuelve a donde estaba). */
         abrir: (destino) => (disponible ? abrir(destino) : null),
+        /** Lo que el complejo necesita de tu cuenta: { cuenta: 'cargando' | 'no' | 'si', secciones, titulares, arcade }. */
+        hogar() {
+            const u = sesion?.usuario;
+            if (!u?.jugadoresIniciales?.length) return { cuenta: cargada || !disponible ? 'no' : 'cargando' };
+            return { cuenta: 'si', secciones: estadoSecciones(u), titulares: titulares() };
+        },
+        conCuenta: () => disponible && conCuenta(),
+        crearCuenta: () => { irLlave(); crearCuenta(); },
+        entrarConLlave: () => { irLlave(); $('btn-gacha-si').click(); },
+        abrirSeccion(id) { if (conCuenta()) secciones.abrir(id); },
+        jugarCopa, jugarLoco,
+        arcade: () => leerArcade(sesion?.usuario?.progreso?.arcade),
+        cobrarArcade,
+        amistoso, rivalAmistoso: () => ordenarConPortero(enNivelUno(parecidos())),
+        catalogo: () => sesion?.catalogo || [],
+        nombre: () => sesion?.usuario?.nombre || '',
+        /** Personajes de los minijuegos: primero tus titulares (en desorden) y luego otros del catálogo. */
+        gente(n) {
+            const u = sesion?.usuario, m = sesion?.porId(), revueltos = (l) => [...l].sort(() => Math.random() - 0.5);
+            const mios = revueltos((u?.alineacion || []).map(id => m.get(id)).filter(Boolean));
+            return [...mios, ...revueltos(sesion?.catalogo || []).slice(0, n)].slice(0, n);
+        },
         /** Sección abierta `{ tipo, arg }` (para volver a ella al recargar). */
         seccionActual: () => (secciones?.actual?.tipo ? secciones.actual : null),
         /** Pinta la pantalla del gacha al entrar (lo llama ir() de juego.js). */
         alEntrar(pantalla) {
             if (pantalla === 'gacha-elegir') pintarElegir();
-            if (pantalla === 'gacha-menu') pintarMenu();
+            if (pantalla === 'inicio') { if (sesion?.usuario?.jugadoresIniciales?.length) pintarMenu(); else ctx.pintarComplejo(); }
             if (pantalla === 'gacha-perfil') pintarPerfil();
             if (pantalla === 'gacha-seccion') secciones.pintar();
         },

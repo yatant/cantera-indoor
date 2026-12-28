@@ -12,8 +12,8 @@ import {
     TIENDAS, tiendaAbierta, candadoTienda, articulosDe, motivoCompra, comprar, articuloVigente, NIVEL_MAX_ARTEFACTO, comprasVigentes, proximoReinicio, dar,
     SOBRES, GARANTIA_LEYENDA, costoArma, motivoArma, mejorarArma, REQ_DESPERTAR, costoDespertar, motivoDespertar, despertarArma,
     ARTEFACTOS, costoArtefacto, motivoArtefacto, mejorarArtefacto, EQUIPO, costoEquipo, motivoEquipo, mejorarEquipo, NIVEL_MAX_EQUIPO, nivelEquipo, nivelArtefacto, mejorarVarias,
-    pisoTorre, PISOS_POR_DIA, MISIONES, PREMIO_TODAS, misionCumplida, misionCobrada,
-    cobrarMision, avanzarMisiones, estadoMision, probabilidadesSobre, agruparCartas, eventoDe, jugadorDelEvento, lesionActiva, minutosLesion, motivoCurar, curarLesion,
+    pisoTorre, PISOS_POR_DIA, MISIONES, PREMIO_TODAS,
+    avanzarMisiones, leyendasDe, FICHAJE_SONADO, estadoMision, probabilidadesSobre, agruparCartas, eventoDe, jugadorDelEvento, lesionActiva, minutosLesion, motivoCurar, curarLesion,
 } from './economia.js';
 import { nuevoJugador, sumarXpJugador, xpParaSubir, poderJugador, diaDe, jugadorParaPartido } from './reglas.js';
 import { JUGADAS_ESTILO, LESION } from './combate.js';
@@ -21,7 +21,13 @@ import { ESTILOS, TALENTOS } from './catalogo.js';
 import { SUPER } from '../superpoderes.js';
 import { iconoRecurso, contar, lluvia, revelarSobre, sobreArte, particulasHtml, estallido, cofre } from './visual.js';
 import { marcoDe, tieneHolo, posicionDe, NOMBRE_POSICION, etiquetasTienda, segmentosProbabilidad, medidorGarantia, direccionSeccion } from './efectos.js';
+import {
+    PASE, avancePase, premioPase, cobrarPase, temporadaDe, semanalesDe, estadoSemanal, cobrarSemanal, cobrarDiaria, registrarAvance, LOGROS, estadoLogro, premioLogro,
+    cobrarLogros, porCobrar,
+} from './temporada.js';
 import { bustoJugador, bustoPorDefecto } from './avatar.js';
+import { icono3d, iconoObjeto } from '../objetos3d.js';
+import { MAX_JUGADORES, plantillaLlena, anotarInversion, devolucionDe, motivoDespedir, despedirJugador, motivoReclutar } from './plantilla.js';
 import { morfar } from '../reactivo.js';
 import { chipCuenta, pildoraEnergia, pintarEnergiaEn, verDiamantes } from './barra.js';
 import { MVP, PODERES_MVP, mvpActivo, fragmentosParaReclutar } from './mvp.js';
@@ -68,6 +74,8 @@ export function crearSecciones(c) {
     let festejar = null;        // { id, que: 'estrella' | 'nivel' | 'categoria' } para el estallido después de pintar
     let filtro = { categoria: '', estilo: '', posicion: '' }, orden = 'poder'; // Equipo: filtros de la lista
     let comparar = '';          // Equipo: jugador con el que se compara el elegido
+    let vistaMisiones = 'diarias'; // Misiones: diarias, semanales, logros o el pase
+    let eligiendoDeseado = false;  // Sobres: lista para elegir el fichaje soñado
     let verHistorial = false;   // Sobres: historial de las últimas 100 cartas
 
     const u = () => sesion.usuario;
@@ -98,7 +106,7 @@ export function crearSecciones(c) {
     /** Cabecera de una sección de modo (sistema de diseño → .cc-hero). `tono`: accion, especial, premio, ok o azul.
      *  `arte` reemplaza al icono (p. ej. el busto de un jugador); `dato`/`datoSub` van a la derecha; `chips` debajo. */
     const hero = ({ icono = 'fa-futbol', arte = '', titulo, sub = '', tono = 'azul', dato = '', datoSub = '', chips = '' }) => `<div class="cc-hero ${tono}">
-        <span class="cc-hero-ico">${arte || `<i class="fa-solid ${icono}"></i>`}</span>
+        <span class="cc-hero-ico">${arte || icono3d(icono)}</span>
         <span class="cc-hero-texto">${sub ? `<small>${sub}</small>` : ''}<b>${titulo}</b>${chips ? `<span class="cc-hero-chips">${chips}</span>` : ''}</span>
         ${dato !== '' ? `<span class="cc-hero-dato"><b>${dato}</b>${datoSub ? `<small>${datoSub}</small>` : ''}</span>` : ''}</div>`;
     /** Fila de jugador con busto, categoría, nivel y estrellas (listas de duelo, partido doble, amigos…). */
@@ -133,9 +141,10 @@ export function crearSecciones(c) {
     const botonCompacto = () => { const on = !!local.leer('compacto', false); return `<button class="cc-pestana cc-compacto-btn ${on ? 'on' : ''}" data-accion="compacto" aria-pressed="${on}" title="Modo compacto: ver más filas"><i class="fa-solid fa-compress"></i> Compacto</button>`; };
     const boton = (accion, texto, motivo = '', extra = '', clase = 'primario') => `<button class="btn ${motivo ? '' : clase} gacha-accion" data-accion="${accion}" ${extra} ${motivo ? 'disabled' : ''}>${texto}</button>${motivo ? `<small class="nota gacha-motivo">${esc(motivo)}</small>` : ''}`;
 
-    async function guardar(nuevo, { evento = false, mejora = false, texto = '' } = {}) {
-        let n = nuevo;
-        if (mejora) n = avanzarMisiones(n, { mejora1: 1 });
+    async function guardar(nuevo, { evento = false, mejora = false, inversion = mejora, texto = '' } = {}) {
+        // Lo gastado en un jugador se anota en él: es lo que regresa (90 %) si un día se despide (plantilla.js)
+        let n = inversion ? anotarInversion(u(), nuevo) : nuevo;
+        if (mejora) n = registrarAvance(avanzarMisiones(n, { mejora1: 1 }), { mejoras: 1 }, Date.now(), diaDe(Date.now()));
         await sesion.guardarLocal(n, { evento });
         if (texto) toast(texto);
         sonar('boton');
@@ -173,7 +182,7 @@ export function crearSecciones(c) {
         if (festejar) {
             const f = festejar; festejar = null;
             const el = $('gacha-seccion-cuerpo').querySelector(f.que === 'estrella' ? '.ccg-estrellas-ficha' : '.gacha-ficha-avatar');
-            if (el) requestAnimationFrame(() => estallido(el, f.que === 'categoria' ? 'var(--cc-morado-claro)' : 'var(--cc-oro)'));
+            if (el) requestAnimationFrame(() => estallido(el, f.que === 'categoria' ? 'var(--cc-anil-claro)' : 'var(--cc-oro)'));
         }
     }
 
@@ -201,7 +210,7 @@ export function crearSecciones(c) {
     function columnaJugadores(usr) {
         const todos = Object.keys(usr.jugadores), favs = favoritos();
         const ids = conFavoritos(filtrarJugadores(todos, infoJugador(usr), filtro, orden), favs);
-        const opciones = (campo, valores, nombre) => `<select class="cc-filtro" data-filtro="${campo}" aria-label="${nombre}"><option value="">${nombre}: todos</option>${valores.map(v => `<option value="${esc(v)}" ${filtro[campo] === v ? 'selected' : ''}>${esc(campo === 'posicion' ? NOMBRE_POSICION[v] || v : campo === 'estilo' ? ESTILOS[v]?.nombre || v : v)}</option>`).join('')}</select>`;
+        const opciones = (campo, valores, nombre) => `<select class="cc-filtro" data-filtro="${campo}" aria-label="${nombre}"><option value="">${{ categoria: 'Rango', estilo: 'Estilo', posicion: 'Lugar' }[campo]}</option>${valores.map(v => `<option value="${esc(v)}" ${filtro[campo] === v ? 'selected' : ''}>${esc(campo === 'posicion' ? NOMBRE_POSICION[v] || v : campo === 'estilo' ? ESTILOS[v]?.nombre || v : v)}</option>`).join('')}</select>`;
         const presentes = (f) => [...new Set(todos.map(id => infoJugador(usr)(id)[f]))];
         const filtros = `<div class="cc-filtros">
             ${opciones('categoria', ORDEN_CATEGORIAS.filter(x => presentes('categoria').includes(x)), 'Categoría')}
@@ -219,11 +228,12 @@ export function crearSecciones(c) {
             </button></li>`;
         }).join('');
         const sueltos = Object.entries(usr.inventario?.fragmentos || {}).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
-        const reclutar = !desbloqueado(usr.nivelCuenta, 'fragmentos') ? '' : sueltos.length ? `<h3 class="cc-eq-titulo"><i class="fa-solid fa-user-plus"></i> Por reclutar</h3><ul class="cc-eq-reclutar">${sueltos.map(([id, n]) => {
+        const lleno = motivoReclutar(usr);
+        const reclutar = !desbloqueado(usr.nivelCuenta, 'fragmentos') ? '' : sueltos.length ? `<h3 class="cc-eq-titulo"><i class="fa-solid fa-user-plus"></i> Por reclutar</h3>${lleno ? `<p class="nota cc-eq-lleno">${esc(lleno)}. Al despedirlo regresa el 90 % de lo invertido.</p>` : ''}<ul class="cc-eq-reclutar">${sueltos.map(([id, n]) => {
             const pide = fragmentosParaReclutar(base(id), FRAGMENTOS_RECLUTAR);
             return `<li><span class="cc-fila-busto">${bustoJugador(base(id))}</span><span class="cc-eq-texto"><b>${base(id).mvp ? `<span class="gacha-mvp-chip">MVP ${esc(base(id).mvp.categoria)}</span> ` : ''}${esc(base(id).nombre)}</b><small>${n}/${pide} fragmentos</small></span>
-              ${n >= pide ? `<button class="btn chico primario" data-accion="reclutar" data-id="${esc(id)}">Reclutar</button>` : ''}</li>`; }).join('')}</ul>` : '';
-        return `<h3 class="cc-eq-titulo"><i class="fa-solid fa-people-group"></i> Jugadores · ${ids.length}${ids.length !== todos.length ? ` de ${todos.length}` : ''}</h3>${filtros}<ol class="cc-eq-lista">${filas || '<li class="nota">Ninguno con ese filtro.</li>'}</ol>${reclutar}`;
+              ${n >= pide ? `<button class="btn chico primario" data-accion="reclutar" data-id="${esc(id)}" ${lleno ? 'disabled' : ''}>Reclutar</button>` : ''}</li>`; }).join('')}</ul>` : '';
+        return `<h3 class="cc-eq-titulo"><i class="fa-solid fa-people-group"></i> Jugadores <span class="cc-eq-cupo ${todos.length >= MAX_JUGADORES ? 'lleno' : ''}">${todos.length}/${MAX_JUGADORES}</span>${ids.length !== todos.length ? ` · ${ids.length} con filtro` : ''}</h3>${filtros}<ol class="cc-eq-lista">${filas || '<li class="nota">Ninguno con ese filtro.</li>'}</ol>${reclutar}`;
     }
 
     /** Columna 2 (25 %): la carta que se voltea, sus datos y estadísticas. */
@@ -246,10 +256,11 @@ export function crearSecciones(c) {
           </div>
           <p class="nota"><i class="fa-solid ${est?.icono || 'fa-futbol'}"></i> ${esc(est?.nombre || '')}${b.vinculo ? ` · ${esc(b.vinculo)}` : ''} · <i class="fa-solid fa-bolt"></i> Poder <b>${fmt(poderJugador(b.media, j))}</b></p>
           <div class="gacha-fila-botones"><button class="btn chico ${favoritos().includes(id) ? 'premio' : ''}" data-accion="favorito" data-id="${esc(id)}" aria-pressed="${favoritos().includes(id)}"><i class="fa-${favoritos().includes(id) ? 'solid' : 'regular'} fa-star"></i> ${favoritos().includes(id) ? 'Favorito' : 'Marcar favorito'}</button>
-            <select class="cc-filtro" data-filtro="comparar" aria-label="Comparar con"><option value="">Comparar con…</option>${ordenarPorPoder(Object.keys(usr.jugadores).filter(x => x !== id), poderDe).map(x => `<option value="${esc(x)}" ${comparar === x ? 'selected' : ''}>${esc(base(x).nombre)} · ${fmt(poderDe(x))}</option>`).join('')}</select></div>
+            <select class="cc-filtro" data-filtro="comparar" aria-label="Comparar con"><option value="">Comparar con…</option>${ordenarPorPoder(Object.keys(usr.jugadores).filter(x => x !== id), poderDe).map(x => `<option value="${esc(x)}" ${comparar === x ? 'selected' : ''}>${esc(base(x).nombre)} · ${fmt(poderDe(x))}</option>`).join('')}</select>
+            <button class="btn chico peligro" data-accion="despedir" data-id="${esc(id)}" title="${esc(motivoDespedir(usr, id) || 'Sale del equipo y regresa el 90 % de lo invertido')}"><i class="fa-solid fa-user-minus"></i> Despedir</button></div>
           ${comparar && usr.jugadores[comparar] && comparar !== id ? tablaComparar(usr, id, comparar, enPartido) : ''}
           ${b.mvp ? `<p class="gacha-mvp-titulo" style="--c:${MVP[b.mvp.categoria]?.color}"><i class="fa-solid fa-crown"></i> MVP ${esc(b.mvp.categoria)} · ${esc(b.mvp.nombreEvento || '')}</p>` : ''}
-          <div class="barras gacha-barras">${stats.map(s => `<div>${s.slice(0, 3).toUpperCase()}<b>${Math.round(enPartido[s])}</b><i style="--v:${Math.min(100, enPartido[s])}%;--c:var(--cc-morado-claro)"></i></div>`).join('')}</div>
+          <div class="barras gacha-barras">${stats.map(s => `<div>${s.slice(0, 3).toUpperCase()}<b>${Math.round(enPartido[s])}</b><i style="--v:${Math.min(100, enPartido[s])}%;--c:var(--cc-anil-claro)"></i></div>`).join('')}</div>
           <p class="nota">Crítico ${Math.round((enPartido.combate?.critico || 0) * 100)} % · Precisión ${enPartido.combate?.precision} · Resistencia ${enPartido.combate?.resistencia}</p>
           <p class="nota">${desbloqueado(nc, 'talento') ? `<i class="fa-solid fa-dna"></i> Talento: ${esc(TALENTOS[b.talento]?.nombre || '')} — ${esc(TALENTOS[b.talento]?.detalle || '')}` : `<i class="fa-solid fa-lock"></i> Talento innato: ${esc(textoCandado('talento'))}`}</p>
           <p class="nota"><i class="fa-solid fa-shield-heart"></i> La resistencia aguanta los balonazos: en 0 de aguante sale lesionado ${LESION.horas} h.</p>
@@ -615,7 +626,7 @@ export function crearSecciones(c) {
             <i class="fa-solid fa-gavel"></i><span><b>Subasta MVP: ${esc(mvpEv.nombre)}</b><small>Sobres MVP: cartas + fragmentos del MVP. Quien abra más, gana el MVP.</small></span><i class="fa-solid fa-chevron-right"></i></button>` : '';
         // Pantalla dividida: los 4 sobres siempre a la vista; lo que salió, probabilidades e historial en pestañas
         const html = dividido({
-            izquierda: `${avisoMvp}
+            izquierda: `${avisoMvp}${plantillaLlena(usr) ? `<p class="cc-panel cc-eq-lleno"><i class="fa-solid fa-people-group"></i> Tu equipo está lleno (${MAX_JUGADORES}): los sobres dan fragmentos de los jugadores que ya tienes.</p>` : ''}${fichajeSonado(usr)}
           <div class="cc-sobres">
             ${sobre('gratis', 'Sobre gratis', '1 carta · 1 al día', '<i class="fa-solid fa-gift"></i> Abrir gratis', gratis ? '' : 'Ya lo abriste hoy', gratis ? 'Hoy' : '')}
             ${sobre('uno', 'Sobre', `1 carta · <b class="cc-gar-chip"><i class="fa-solid fa-crown"></i> leyenda segura en ${falta}</b>`, precio(SOBRES.uno.diamantes), d < SOBRES.uno.diamantes ? 'Faltan diamantes' : '')}
@@ -634,12 +645,25 @@ export function crearSecciones(c) {
             </div>
             <div class="cc-garantia ${gar.cerca ? 'cerca' : ''}"><span><i class="fa-solid fa-crown"></i> Leyenda segura en <b>${falta}</b> ${falta === 1 ? 'carta' : 'cartas'}</span>
               <span class="cc-medidor" role="progressbar" aria-valuemin="0" aria-valuemax="${GARANTIA_LEYENDA}" aria-valuenow="${llevas}" aria-label="Avance a la leyenda segura">${Array.from({ length: 10 }, (_, k) => `<i class="${k < gar.llenas ? 'llena' : ''}"></i>`).join('')}</span></div>
-            <p class="nota">Cada carta da fragmentos de un jugador; con ${FRAGMENTOS_RECLUTAR} de uno que no tienes, lo reclutas. Los sobres se abren en el servidor (necesitas internet) y los diamantes salen de las misiones diarias.</p>
+            <p class="nota">Cada carta da fragmentos de un jugador; con ${FRAGMENTOS_RECLUTAR} de uno que no tienes, lo reclutas si hay lugar. Los sobres se abren en el servidor (necesitas internet) y los diamantes salen de los regalos, las misiones, el pase, los logros y la Gira. Con un fichaje soñado elegido, la mitad de tus leyendas son de ese jugador y la otra mitad se reparte entre las demás; la probabilidad de leyenda no cambia. Caben ${MAX_JUGADORES} jugadores: con el equipo lleno, las cartas son solo de los que ya tienes (la leyenda, de los mejores que tienes) y el fichaje soñado cuenta si ya es tuyo.</p>
           </div>` },
                 { id: 'historial', icono: 'fa-clock-rotate-left', texto: `Historial de sobres · ${historial.length}`, html: pintarHistorial(historial) },
             ],
         });
         return { titulo: 'Sobres', html };
+    }
+
+    /** Fichaje soñado: eliges a uno de los que salen en leyenda y te toca la mitad de las veces. */
+    function fichajeSonado(usr) {
+        const lista = leyendasDe(sesion.catalogo);
+        if (lista.length < 2) return '';
+        const id = lista.some(j => j.id === usr.gacha?.deseado) ? usr.gacha.deseado : null, pct = Math.round(FICHAJE_SONADO * 100);
+        const tiene = !!usr.jugadores[id], frag = id ? (tiene ? usr.jugadores[id].fragmentos : usr.inventario?.fragmentos?.[id]) || 0 : 0;
+        return `<div class="cc-panel cc-sonado ${id ? 'con' : ''}">
+            <span class="cc-sonado-cara">${id ? bustoJugador(base(id)) : '<i class="fa-solid fa-heart"></i>'}</span>
+            <span class="cc-sonado-texto"><b>${id ? esc(base(id).nombre) : 'Elige tu fichaje soñado'}</b><small>${id ? `${pct} % de tus leyendas · ${fmt(frag)}${tiene ? '' : `/${FRAGMENTOS_RECLUTAR}`} fragmentos` : `Te toca en el ${pct} % de tus cartas de leyenda`}</small></span>
+            <button class="btn" data-accion="deseado-lista" aria-expanded="${eligiendoDeseado}">${eligiendoDeseado ? 'Cerrar' : id ? 'Cambiar' : 'Elegir'}</button>
+            ${eligiendoDeseado ? `<div class="cc-sonado-lista">${lista.map(j => `<button class="cc-sonado-op ${j.id === id ? 'on' : ''}" data-accion="deseado" data-id="${esc(j.id)}" aria-pressed="${j.id === id}"><span>${bustoJugador(base(j.id))}</span><small>${esc(j.nombre)}</small></button>`).join('')}</div>` : ''}</div>`;
     }
 
     /** Las últimas 100 cartas con fecha y rareza. */
@@ -661,7 +685,7 @@ export function crearSecciones(c) {
         // El de 100 junta las cartas por jugador (fragmentos sumados y cuántas veces salió)
         ultimoSobre = tipo === 'cien' ? agruparCartas(r.recibio) : r.recibio;
         local.guardar(`sobres.${u().uid}`, agregarHistorial(local.leer(`sobres.${u().uid}`, []), r.recibio, tipo, Date.now()));
-        await sesion.guardarLocal(avanzarMisiones(sesion.usuario, { sobre1: 1 }));
+        await sesion.guardarLocal(registrarAvance(avanzarMisiones(sesion.usuario, { sobre1: 1 }), { sobres: 1 }, Date.now(), diaDe(Date.now())));
         // Apertura animada: el sobre explota en luz y las cartas se voltean
         await revelarSobre(ultimoSobre, { nombreDe: (id) => base(id).nombre, arteDe: (id) => bustoJugador(base(id)), tipo, sonar });
         pintar();
@@ -677,7 +701,7 @@ export function crearSecciones(c) {
             const abierta = tiendaAbierta(usr.nivelCuenta, id);
             const nota = abierta ? esc(t.nota || (t.moneda ? `Se paga con ${NOMBRE_RECURSO[t.moneda][1]}` : t.sobres ? 'Sobres de jugadores' : 'Mejoras de artefactos')) : esc(candadoTienda(id));
             return `<button class="cc-tarjeta cc-tienda cc-entrar ${abierta ? '' : 'bloqueada'}" style="--i:${i}" data-accion="tienda" data-id="${id}" ${abierta ? '' : 'disabled'}>
-              <span class="cc-tienda-ico"><i class="fa-solid ${abierta ? t.icono : 'fa-lock'}"></i></span>
+              <span class="cc-tienda-ico">${icono3d(abierta ? t.icono : 'fa-lock')}</span>
               <span class="cc-tienda-texto"><b>${esc(t.nombre)}</b><small>${nota}</small></span>
               ${abierta && REINICIO[t.reinicio] ? `<span class="cc-etiqueta">${REINICIO[t.reinicio]}${(() => { const r = comprasVigentes(usr.tiendas?.[id], t.reinicio, Date.now()).reinicio; return r ? ` · <i class="fa-regular fa-clock"></i> ${tiempoCorto(r - Date.now())}` : ''; })()}</span>` : ''}</button>`;
         }).join('')}</div>`;
@@ -688,7 +712,7 @@ export function crearSecciones(c) {
     function iconoArticulo(a) {
         const k = Object.keys(a.da || {}).find(x => x !== 'de' && x !== 'escalaMvp');
         if (k === 'fragmentos') return '<i class="fa-solid fa-puzzle-piece"></i>';
-        if (k === 'alma') return '<i class="fa-solid fa-wand-sparkles"></i>';
+        if (k === 'alma') return iconoObjeto('fantasma', 'fa-wand-sparkles');
         return NOMBRE_RECURSO[k] ? iconoRecurso(k, NOMBRE_RECURSO[k][0]) : '<i class="fa-solid fa-box-open"></i>';
     }
 
@@ -696,7 +720,7 @@ export function crearSecciones(c) {
         const usr = u(), t = TIENDAS[id], ahora = Date.now();
         if (t.sobres) { setTimeout(() => abrir('sobres'), 0); return { titulo: t.nombre, html: '' }; }
         if (t.artefactos) { menu = 'artefactos'; setTimeout(() => abrir('equipo'), 0); return { titulo: t.nombre, html: '' }; }
-        if (!t.articulos && !t.misterioso) return { titulo: t.nombre, html: `<div class="cc-panel cc-aviso"><i class="fa-solid ${t.icono}"></i><p>${esc(t.nota || '')}</p>${id === 'guardarropa' ? '<button class="btn" data-accion="vestidor"><i class="fa-solid fa-shirt"></i> Ir al vestidor</button>' : ''}</div>` };
+        if (!t.articulos && !t.misterioso) return { titulo: t.nombre, html: `<div class="cc-panel cc-aviso">${icono3d(t.icono)}<p>${esc(t.nota || '')}</p>${id === 'guardarropa' ? '<button class="btn" data-accion="vestidor"><i class="fa-solid fa-shirt"></i> Ir al vestidor</button>' : ''}</div>` };
         const { compras, reinicio } = comprasVigentes(usr.tiendas?.[id], t.reinicio, ahora);
         const falta = reinicio ? Math.max(0, reinicio - ahora) : 0;
         const cuando = falta > 86400000 ? `${Math.ceil(falta / 86400000)} días` : `${Math.floor(falta / 3600000)} h ${Math.ceil((falta % 3600000) / 60000)} min`;
@@ -743,28 +767,47 @@ export function crearSecciones(c) {
 
     // ------------------------------------------------------------ Misiones
 
+    /** Misiones, logros y pase: la vista elegida a la izquierda; el pase de temporada siempre a la vista a la derecha. */
     function pintarMisiones() {
-        const usr = u();
-        if (!desbloqueado(usr.nivelCuenta, 'misiones')) return { titulo: 'Misiones del día', html: candado(textoCandado('misiones')) };
-        const premio = (p) => `<span class="cc-premios">${p.monedas ? `<span>${iconoRecurso('monedas')} ${fmt(p.monedas)}</span>` : ''}${p.diamantes ? `<span>${iconoRecurso('diamantes')} ${fmt(p.diamantes)}</span>` : ''}</span>`;
-        const tarjeta = (m, nombre, p, i) => {
-            const e = estadoMision(usr, m), mid = m === 'todas' ? 'todas' : m.id;
-            const accion = e.estado === 'cobrada' ? '<span class="cc-hecho"><i class="fa-solid fa-check"></i> Cobrada</span>'
-                : boton('cobrar', '<i class="fa-solid fa-gift"></i> Cobrar', e.estado === 'lista' ? '' : 'En progreso', `data-id="${mid}"`, 'premio');
-            return `<li class="cc-mision cc-entrar ${e.estado}${m === 'todas' ? ' todas' : ''}" style="--i:${i}">
-              <span class="cc-mision-ico"><i class="fa-solid ${e.estado === 'cobrada' ? 'fa-check' : m === 'todas' ? 'fa-trophy' : 'fa-bullseye'}"></i></span>
-              <span class="cc-mision-texto"><b>${esc(nombre)}</b><span class="cc-mision-avance"><i class="cc-progreso ${e.estado === 'pendiente' ? '' : 'ok'}" style="--v:${e.pct}%"></i><small>${e.valor}/${e.meta}</small></span>${premio(p)}</span>
-              <span class="cc-mision-accion ${e.estado === 'lista' ? 'cc-listo' : ''}">${accion}</span></li>`;
+        const usr = u(), ahora = Date.now();
+        const lista = porCobrar(usr, ahora), conMisiones = desbloqueado(usr.nivelCuenta, 'misiones');
+        const premioHtml = (p, puntos = 0) => `<span class="cc-premios">${Object.entries(p).map(([k, v]) => `<span>${k === 'alma' ? '<i class="fa-solid fa-wand-sparkles"></i> Alma' : iconoRecurso(k, NOMBRE_RECURSO[k]?.[0] || 'fa-circle')} ${fmt(v)}</span>`).join('')}${puntos ? `<span class="cc-puntos-pase"><i class="fa-solid fa-ticket"></i> ${puntos}</span>` : ''}</span>`;
+        const fila = ({ e, icono, nombre, premio, puntos = 0, accion, id, i, clase = '', texto = '' }) => `<li class="cc-mision cc-entrar ${e.estado} ${clase}" data-clave="${accion}-${id}" style="--i:${i}">
+              <span class="cc-mision-ico"><i class="fa-solid ${e.estado === 'cobrada' ? 'fa-check' : icono}"></i></span>
+              <span class="cc-mision-texto"><b>${esc(nombre)}</b>${texto ? `<small class="cc-mision-sub">${texto}</small>` : ''}<span class="cc-mision-avance"><i class="cc-progreso ${e.estado === 'pendiente' ? '' : 'ok'}" style="--v:${e.pct}%"></i><small>${fmt(Math.min(e.valor, e.meta))}/${fmt(e.meta)}</small></span>${premioHtml(premio, puntos)}</span>
+              <span class="cc-mision-accion ${e.estado === 'lista' ? 'cc-listo' : ''}">${e.estado === 'cobrada' ? '<span class="cc-hecho"><i class="fa-solid fa-check"></i> Cobrada</span>'
+        : boton(accion, '<i class="fa-solid fa-gift"></i> Cobrar', e.estado === 'lista' ? '' : 'En progreso', `data-id="${id}"`, 'premio')}</span></li>`;
+        const vistas = {
+            diarias: () => (conMisiones ? `${lista.diarias > 1 ? `<div class="gacha-fila-botones">${boton('cobrar-todas', `<i class="fa-solid fa-gifts"></i> Cobrar las ${lista.diarias}`, '', '', 'premio')}</div>` : ''}<ul class="cc-misiones">
+                ${[...MISIONES, 'todas'].map((m, i) => (m === 'todas' ? fila({ e: estadoMision(usr, m), icono: 'fa-trophy', nombre: 'Todas las misiones', premio: PREMIO_TODAS, puntos: PASE.todas, accion: 'cobrar', id: 'todas', i, clase: 'todas' })
+        : fila({ e: estadoMision(usr, m), icono: 'fa-bullseye', nombre: m.nombre, premio: m.premio, puntos: PASE.diaria, accion: 'cobrar', id: m.id, i }))).join('')}</ul>
+                <p class="nota"><i class="fa-regular fa-clock"></i> Se reinician en ${hastaManana()}.</p>` : candado(textoCandado('misiones'))),
+            semanales: () => `<ul class="cc-misiones">${semanalesDe(ahora).map((m, i) => fila({ e: estadoSemanal(usr, m, ahora), icono: m.icono, nombre: m.nombre, premio: m.premio, puntos: PASE.semanal, accion: 'cobrar-semanal', id: m.id, i })).join('')}</ul>
+                <p class="nota"><i class="fa-regular fa-clock"></i> Cambian cada lunes.</p>`,
+            logros: () => `${lista.logros > 1 ? `<div class="gacha-fila-botones">${boton('cobrar-logros', `<i class="fa-solid fa-gifts"></i> Cobrar los ${lista.logros}`, '', '', 'premio')}</div>` : ''}<ul class="cc-misiones">${LOGROS.map(l => ({ l, x: estadoLogro(usr, l) }))
+        .sort((p, q) => (q.x.porCobrar > 0) - (p.x.porCobrar > 0) || p.x.completo - q.x.completo || q.x.pct - p.x.pct)
+        .map(({ l, x }, i) => fila({ e: { valor: x.valor, meta: x.meta, pct: x.pct, estado: x.completo ? 'cobrada' : x.porCobrar ? 'lista' : 'pendiente' }, icono: l.icono, nombre: `${l.nombre} ${['I', 'II', 'III', 'IV', 'V'][Math.min(4, x.cobrados)]}`, texto: esc(l.texto), premio: premioLogro(Math.min(l.metas.length, x.cobrados + 1)), accion: 'cobrar-logro', id: l.id, i })).join('')}</ul>`,
         };
-        const listas = [...MISIONES, 'todas'].filter(m => estadoMision(usr, m).estado === 'lista').length;
-        // Pantalla dividida: las misiones a la izquierda; cobrar todas y la de «Todas» siempre a la vista a la derecha
+        const chip = (id, icono, texto) => `<button class="cc-pestana ${vistaMisiones === id ? 'on' : ''} ${lista[id] ? 'aviso' : ''}" role="tab" aria-selected="${vistaMisiones === id}" data-accion="mis-vista" data-id="${id}"><i class="fa-solid ${icono}"></i> ${texto}</button>`;
+        // Pase: el nivel, lo que sigue y los 40 premios
+        const t = temporadaDe(ahora), a = avancePase(usr, ahora), dias = Math.max(1, Math.ceil((t.fin - ahora) / 86400000));
+        const nivelesPase = Array.from({ length: PASE.niveles - a.cobrado }, (_, k) => {
+            const n = a.cobrado + k + 1, estado = n <= a.nivel ? 'listo' : n === a.nivel + 1 ? 'sigue' : '';
+            return `<li class="cc-pase-nivel ${estado} ${n % 10 === 0 ? 'mayor' : n % 5 === 0 ? 'medio' : ''}"><b>${n}</b>${premioHtml(premioPase(n))}</li>`;
+        }).join('');
         const html = dividido({
-            izquierda: `<ul class="cc-misiones">${MISIONES.map((m, i) => tarjeta(m, m.nombre, m.premio, i)).join('')}</ul>`,
-            pestanas: [{ id: 'cobrar', icono: 'fa-gifts', texto: 'Cobrar', html: `${listas > 1 ? `<div class="gacha-fila-botones">${boton('cobrar-todas', `<i class="fa-solid fa-gifts"></i> Cobrar las ${listas}`, '', '', 'premio')}</div>` : ''}
-          <ul class="cc-misiones">${tarjeta('todas', 'Todas las misiones', PREMIO_TODAS, MISIONES.length)}</ul>
-          <p class="nota"><i class="fa-regular fa-clock"></i> Se reinician cada día.</p>` }],
+            clase: 'cc-metas',
+            izquierda: `<div class="cc-pestanas cc-metas-pestanas" role="tablist">${chip('diarias', 'fa-sun', 'Hoy')}${chip('semanales', 'fa-calendar-week', 'Semana')}${chip('logros', 'fa-medal', 'Logros')}</div>
+              <div class="cc-metas-lista" data-clave="${vistaMisiones}">${vistas[vistaMisiones]()}</div>`,
+            pestanas: [{ id: 'pase', icono: 'fa-ticket', texto: 'Pase de temporada', html: `<div class="cc-pase">
+              <div class="cc-pase-cabeza"><span class="cc-pase-num">${a.nivel}</span><span class="cc-pase-texto"><small>Temporada ${t.t} · ${dias === 1 ? 'último día' : `quedan ${dias} días`}</small><b>${esc(t.nombre)}</b>
+                <i class="cc-progreso premio" style="--v:${Math.round(a.avance * 100)}%"></i><small>${a.lleno ? '¡Pase completo!' : `Faltan ${a.faltan} puntos para el nivel ${a.nivel + 1}`}</small></span></div>
+              ${boton('cobrar-pase', a.porCobrar ? `<i class="fa-solid fa-gifts"></i> Cobrar ${a.porCobrar} ${a.porCobrar === 1 ? 'nivel' : 'niveles'}` : '<i class="fa-solid fa-gift"></i> Cobrar', a.porCobrar ? '' : a.lleno ? 'Ya cobraste todo' : 'Junta puntos para el siguiente nivel', '', 'premio')}
+              ${a.cobrado ? `<p class="nota"><i class="fa-solid fa-check"></i> ${a.cobrado} de ${PASE.niveles} niveles cobrados</p>` : ''}
+              <ol class="cc-pase-niveles" data-scroll="pase">${nivelesPase}</ol>
+              <p class="nota">Gratis para todos. Cada partido da ${PASE.partido} puntos (hasta ${PASE.topePartidos} al día) y cada misión, los que marca <i class="fa-solid fa-ticket"></i>. Lo que no cobres se te entrega solo al terminar la temporada.</p></div>` }],
         });
-        return { titulo: 'Misiones del día', html };
+        return { titulo: 'Misiones y pase', html };
     }
 
     // ------------------------------------------------------------ Taller (equipo y artefactos)
@@ -810,14 +853,14 @@ export function crearSecciones(c) {
         const r = c.retoDelDia();
         const jugado = usr.progreso?.retoDia === diaDe(Date.now());
         const estrella = base(r.estrella);
-        const html = `${hero({ arte: bustoJugador(estrella), titulo: `El equipo de ${esc(estrella.nombre)}`, sub: 'Reto de hoy', tono: 'accion',
+        const html = `${hero({ arte: bustoJugador(estrella), titulo: `El equipo de ${esc(estrella.nombre)}`, sub: 'Reto de hoy · béisbol', tono: 'accion',
             chips: `<span class="cc-etiqueta"><i class="fa-regular fa-clock"></i> Nuevo reto en ${hastaManana()}</span>${jugado ? '<span class="cc-etiqueta oferta"><i class="fa-solid fa-check"></i> Completado</span>' : ''}` })}
           <div class="cc-panel cc-modo-info">
             <span class="cc-modo-fila"><i class="fa-solid fa-trophy"></i> Si ganas: <span class="cc-etiqueta premio-chip"><i class="fa-solid fa-puzzle-piece"></i> 10 fragmentos de ${esc(estrella.nombre)}</span></span>
             <span class="cc-modo-fila"><i class="fa-solid fa-handshake-angle"></i> Si pierdes: <span class="cc-etiqueta premio-chip"><i class="fa-solid fa-puzzle-piece"></i> 3 fragmentos</span></span>
-            <span class="cc-modo-fila"><i class="fa-solid fa-calendar-day"></i> Un partido al día <i class="cc-progreso ok" style="--v:${jugado ? 100 : 0}%"></i></span>
+            <span class="cc-modo-fila"><i class="fa-solid fa-calendar-day"></i> 7 entradas de béisbol, una vez al día <i class="cc-progreso ok" style="--v:${jugado ? 100 : 0}%"></i></span>
           </div>
-          ${boton('reto', '<i class="fa-solid fa-futbol"></i> Jugar el reto', jugado ? 'Ya jugaste el reto de hoy' : '')}`;
+          ${boton('reto', '<i class="fa-solid fa-baseball-bat-ball"></i> Jugar el reto', jugado ? 'Ya jugaste el reto de hoy' : '')}`;
         return { titulo: 'Reto diario', html };
     }
 
@@ -900,7 +943,7 @@ export function crearSecciones(c) {
             for (const m of [...MISIONES, 'todas']) {
                 const mid = m === 'todas' ? 'todas' : m.id;
                 if (estadoMision(n, m).estado !== 'lista') continue;
-                const x = cobrarMision(n, mid);
+                const x = cobrarDiaria(n, mid, Date.now());
                 if (!x) continue;
                 n = x;
                 for (const [k, v] of Object.entries(m === 'todas' ? PREMIO_TODAS : m.premio)) total[k] = (total[k] || 0) + v;
@@ -909,6 +952,16 @@ export function crearSecciones(c) {
             premioAlCofre(Object.entries(total).map(([recurso, cantidad]) => ({ tipo: 'recurso', recurso, cantidad })));
             return guardar(n, { texto: `<i class="fa-solid fa-gifts"></i> ${Object.entries(total).map(([k, v]) => `+${fmt(v)} ${esc(NOMBRE_RECURSO[k]?.[1] || k)}`).join(' · ')}` });
         }
+        if (a === 'mis-vista') { vistaMisiones = id; sonar('boton'); return pintar(); }
+        if (['cobrar-pase', 'cobrar-semanal', 'cobrar-logro', 'cobrar-logros'].includes(a)) {
+            const r = a === 'cobrar-pase' ? cobrarPase(usr, Date.now()) : a === 'cobrar-semanal' ? cobrarSemanal(usr, id, Date.now()) : cobrarLogros(usr, id || null);
+            if (!r) return;
+            const lista = Object.entries(r.dado).map(([k, v]) => (k === 'alma' ? { tipo: 'alma', cantidad: v.length } : { tipo: 'recurso', recurso: k, cantidad: v }));
+            premioAlCofre(lista);
+            return guardar(r.usuario, { texto: `<i class="fa-solid fa-gifts"></i> ${lista.map(x => (x.tipo === 'alma' ? `${x.cantidad} ${x.cantidad === 1 ? 'alma' : 'almas'}` : `+${fmt(x.cantidad)} ${esc(NOMBRE_RECURSO[x.recurso]?.[1] || x.recurso)}`)).join(' · ')}${a === 'cobrar-semanal' ? ` · +${PASE.semanal} puntos del pase` : ''}` });
+        }
+        if (a === 'deseado-lista') { eligiendoDeseado = !eligiendoDeseado; sonar('boton'); return pintar(); }
+        if (a === 'deseado') { eligiendoDeseado = false; return guardar({ ...usr, gacha: { ...usr.gacha, deseado: id } }, { texto: `<i class="fa-solid fa-heart"></i> Tu fichaje soñado: ${esc(base(id).nombre)}` }); }
         if (a === 'comprar-lote') {
             const id0 = actual.arg, ahora = Date.now(), t = TIENDAS[id0];
             const previa = comprarLoQueAlcanza(usr, id0, ahora, { mvpCategoria: mvpCategoria(ahora), elegir: c.elegirFragmento });
@@ -964,14 +1017,28 @@ export function crearSecciones(c) {
         }
         if (a === 'tienda') return abrir('tienda', id);
         if (a === 'vestidor') return c.irVestidor();
+        if (a === 'despedir') {
+            const motivo = motivoDespedir(usr, id);
+            if (motivo) return toast(esc(motivo));
+            const j = usr.jugadores[id], nombre = base(id).nombre, almas = (j.almas || []).filter(Boolean).length;
+            const lista = Object.entries(devolucionDe(j)).map(([r, n]) => `• ${fmt(n)} ${r === 'fragmentos' ? `fragmentos de ${nombre}` : NOMBRE_RECURSO[r]?.[1] || r}`).join('\n');
+            if (!(await c.confirmar(`¿Despedir a ${nombre}?`, `Sale de tu equipo (${j.categoria}, nivel ${j.nivel}) y pierdes su avance. Te regresa el 90 % de lo que le invertiste:\n${lista}${almas ? `\n• Sus ${almas === 1 ? 'alma vuelve' : `${almas} almas vuelven`} a tu colección` : ''}`, 'Despedir', 'Se queda'))) return;
+            const r = despedirJugador(u(), id);
+            if (r.usuario === u()) return;
+            local.guardar(`favoritos.${usr.uid}`, favoritos().filter(x => x !== id));
+            sel = null; comparar = null;
+            if (r.regresa.monedas) premioAlCofre([{ tipo: 'recurso', recurso: 'monedas', cantidad: r.regresa.monedas }]);
+            return guardar(r.usuario, { evento: true, texto: `<i class="fa-solid fa-hand"></i> ${esc(nombre)} dejó tu equipo: regresó el 90 % de lo invertido` });
+        }
         if (a === 'reclutar') {
+            if (motivoReclutar(usr)) return toast(esc(motivoReclutar(usr)));
             const sueltos = { ...usr.inventario.fragmentos };
             const b = base(id), pide = fragmentosParaReclutar(b, FRAGMENTOS_RECLUTAR);
             if ((sueltos[id] || 0) < pide) return;
             const resto = sueltos[id] - pide;
             delete sueltos[id];
             // Un MVP nace en su categoría (SP, SS o SSS) y no asciende
-            const nuevo = b.mvp ? { ...nuevoJugador(), categoria: b.mvp.categoria, mvp: b.mvp.categoria, fragmentos: resto } : { ...nuevoJugador(), fragmentos: resto };
+            const nuevo = { ...nuevoJugador(), ...(b.mvp ? { categoria: b.mvp.categoria, mvp: b.mvp.categoria } : {}), fragmentos: resto, invertido: {}, fichado: Date.now() };
             return guardar({ ...usr, inventario: { ...usr.inventario, fragmentos: sueltos }, jugadores: { ...usr.jugadores, [id]: nuevo } },
                 { evento: true, texto: `<i class="fa-solid fa-user-plus"></i> ¡${esc(base(id).nombre)} se une a tu club!` });
         }
@@ -1009,7 +1076,7 @@ export function crearSecciones(c) {
             return guardar(r, { mejora: true, texto: abrio ? `<i class="fa-solid fa-dharmachakra"></i> ¡Puerta ${r.jugadores[jid].potencial} abierta!` : `+${fmt(usr.recursos.materialPotencial - r.recursos.materialPotencial)} de potencial` });
         }
         if (a === 'arma') return guardar(mejorarArma(usr, jid), { mejora: true, texto: 'Botín mejorado' });
-        if (a === 'curar') return guardar(curarLesion(usr, jid, Date.now()), { mejora: true, texto: '<i class="fa-solid fa-kit-medical"></i> ¡Curado!' });
+        if (a === 'curar') return guardar(curarLesion(usr, jid, Date.now()), { mejora: true, inversion: false, texto: '<i class="fa-solid fa-kit-medical"></i> ¡Curado!' });
         if (a === 'despertar') return guardar(despertarArma(usr, jid), { mejora: true, texto: '¡Botín despertado!' });
         if (a === 'sobre-gratis') return abrirSobre('gratis');
         if (a === 'sobre-uno') return abrirSobre('uno');
@@ -1026,7 +1093,7 @@ export function crearSecciones(c) {
             return guardar(r.usuario, { texto: esc(textoRecibio(r.recibio)) });
         }
         if (a === 'cobrar') {
-            const n = cobrarMision(usr, id);
+            const n = cobrarDiaria(usr, id, Date.now());
             if (n) { const p = id === 'todas' ? PREMIO_TODAS : MISIONES.find(m => m.id === id)?.premio || {}; premioAlCofre(Object.entries(p).map(([recurso, cantidad]) => ({ tipo: 'recurso', recurso, cantidad }))); }
             if (n) return guardar(n, { texto: '<i class="fa-solid fa-gem"></i> Premio cobrado' });
             return;
@@ -1050,7 +1117,7 @@ export function crearSecciones(c) {
         if (actual.tipo === 'tienda' && actual.arg !== 'eventos') return abrir('tiendas');
         if (actual.tipo === 'tienda') return abrir('evento');
         if (VOLVER_A[actual.tipo]) return abrir(VOLVER_A[actual.tipo]);
-        c.ir('gacha-menu');
+        c.ir('inicio');
     }
 
     $('btn-gacha-seccion-volver').addEventListener('click', volver);

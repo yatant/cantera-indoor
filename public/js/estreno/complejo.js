@@ -21,6 +21,29 @@ const PALMAS = [
     [212, 0, 1.05], [216, 105, 0.9], [-225, 216, 0.8], [-150, 218, 0.9], [-108, 214, 0.75],
 ];
 
+/** Palmeras: un tronco y nueve hojas dobladas, repetidos por instancias. `lista` = [[x, z, tamaño]]; regresa sus dos mallas. */
+export function palmeras(T, lista, suelo, matTronco, matHoja) {
+    const HOJAS = 9, tronco = new T.InstancedMesh(new T.CylinderGeometry(1.3, 2.2, 1, 7), matTronco, lista.length);
+    const g = new T.PlaneGeometry(1, 1, 1, 6), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+        const t = p.getY(i) + 0.5, lado = p.getX(i);
+        p.setXYZ(i, lado * 7 * Math.sin(Math.PI * Math.min(0.97, t * 0.85 + 0.12)), 6 * t - 17 * t * t - Math.abs(lado) * 3, 22 * t);
+    }
+    g.computeVertexNormals();
+    const hojas = new T.InstancedMesh(g, matHoja, lista.length * HOJAS);
+    const o = new T.Object3D();
+    lista.forEach(([x, z, k], i) => {
+        const alto = 42 * k;
+        o.rotation.set(0, 0, 0); o.scale.set(1, alto, 1); o.position.set(x, suelo + alto / 2, z); o.updateMatrix();
+        tronco.setMatrixAt(i, o.matrix);
+        for (let j = 0; j < HOJAS; j++) {
+            o.position.set(x, suelo + alto, z); o.rotation.set(0, j / HOJAS * Math.PI * 2 + i, 0); o.scale.setScalar(k); o.updateMatrix();
+            hojas.setMatrixAt(i * HOJAS + j, o.matrix);
+        }
+    });
+    return [tronco, hojas];
+}
+
 /** Regresa { grupo, iluminar(k), abrirBodega(a) }: [k] de 0 a 1 es la luz del terreno; [a], cuánto se abre la bodega. */
 export function armarComplejo(T, suelo) {
     const grupo = new T.Group(), mats = [], techo = [], traseras = [];
@@ -86,28 +109,7 @@ export function armarComplejo(T, suelo) {
     caja(M.claro, 6, 30, 6, -72, 0, 206); caja(M.claro, 6, 30, 6, -32, 0, 206); caja(M.claro, 48, 11, 6, -52, 28, 206);
     letrero('LA CANTERA', 42, 9, -52, 33.5, 209.3, '#a31c1f');
 
-    // Palmeras: un tronco y nueve hojas dobladas, repetidos por instancias
-    {
-        const HOJAS = 9, tronco = new T.InstancedMesh(new T.CylinderGeometry(1.3, 2.2, 1, 7), M.tronco, PALMAS.length);
-        const g = new T.PlaneGeometry(1, 1, 1, 6), p = g.attributes.position;
-        for (let i = 0; i < p.count; i++) {
-            const t = p.getY(i) + 0.5, lado = p.getX(i);
-            p.setXYZ(i, lado * 7 * Math.sin(Math.PI * Math.min(0.97, t * 0.85 + 0.12)), 6 * t - 17 * t * t - Math.abs(lado) * 3, 22 * t);
-        }
-        g.computeVertexNormals();
-        const hojas = new T.InstancedMesh(g, M.hoja, PALMAS.length * HOJAS);
-        const o = new T.Object3D();
-        PALMAS.forEach(([x, z, k], i) => {
-            const alto = 42 * k;
-            o.rotation.set(0, 0, 0); o.scale.set(1, alto, 1); o.position.set(x, suelo + alto / 2, z); o.updateMatrix();
-            tronco.setMatrixAt(i, o.matrix);
-            for (let j = 0; j < HOJAS; j++) {
-                o.position.set(x, suelo + alto, z); o.rotation.set(0, j / HOJAS * Math.PI * 2 + i, 0); o.scale.setScalar(k); o.updateMatrix();
-                hojas.setMatrixAt(i * HOJAS + j, o.matrix);
-            }
-        });
-        grupo.add(tronco, hojas);
-    }
+    grupo.add(...palmeras(T, PALMAS, suelo, M.tronco, M.hoja));
 
     // Bodega de la cancha verde: la lámina del techo y de los lados que tapan se hace transparente al abrir
     {

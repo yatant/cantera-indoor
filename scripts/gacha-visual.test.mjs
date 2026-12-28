@@ -69,11 +69,11 @@ test('el jugador estrella del home es el de más poder', () => {
 });
 
 test('transiciones: entrar desliza adelante y regresar atrás; fuera del gacha no hay', () => {
-    assert.equal(direccionPantalla('gacha-menu', 'gacha-seccion'), 'adelante');
-    assert.equal(direccionPantalla('gacha-seccion', 'gacha-menu'), 'atras');
-    assert.equal(direccionPantalla('gacha-menu', 'gacha-menu'), null);
-    assert.equal(direccionPantalla('inicio', 'gacha-menu'), null);
-    assert.equal(direccionPantalla(null, 'gacha-menu'), null);
+    assert.equal(direccionPantalla('inicio', 'gacha-seccion'), 'adelante');
+    assert.equal(direccionPantalla('gacha-seccion', 'inicio'), 'atras');
+    assert.equal(direccionPantalla('inicio', 'inicio'), null);
+    assert.equal(direccionPantalla('inicio', 'partido'), null);
+    assert.equal(direccionPantalla(null, 'inicio'), null);
     assert.equal(direccionSeccion('equipo', 'sobres'), 'adelante');
     assert.equal(direccionSeccion('misiones', 'sobres'), 'atras');
     assert.equal(direccionSeccion('equipo', 'jugador'), 'adelante', 'la ficha va adelante');
@@ -119,7 +119,7 @@ test('medidor de la garantía en 10 casillas, «cerca» con 10 o menos', () => {
 test('color de la potencia del tiro', () => {
     assert.equal(tonoPotencia(40), 'gris');
     assert.equal(tonoPotencia(60), 'blanco');
-    assert.equal(tonoPotencia(90), 'naranja');
+    assert.equal(tonoPotencia(90), 'rojo');
     assert.equal(tonoPotencia(120), 'oro');
     assert.equal(tonoPotencia(40, { critico: true }), 'oro');
     assert.equal(tonoPotencia(40, { superTiro: true }), 'oro');
