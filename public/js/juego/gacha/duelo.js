@@ -20,7 +20,9 @@ const guardar = (k, v) => { try { localStorage.setItem(k, String(v)); } catch { 
 const PORTERO = `<svg viewBox="0 0 80 90" aria-hidden="true"><path class="cuerpo" d="M26 40h28l5 26H21z"/><path class="brazo" d="M28 44 8 24M52 44l20-20"/><circle class="guante" cx="8" cy="22" r="8"/><circle class="guante" cx="72" cy="22" r="8"/><path class="pierna" d="M32 66 26 86M48 66l6 20"/><circle class="cabeza" cx="40" cy="26" r="12"/></svg>`;
 
 /** `caja`: el elemento #duelo-turnos. `porteria()`: promesa de la portería 3D (porteria3d.js) o null. */
-export function crearDuelo(caja, { esc, sonar, vibrar, porteria = null }) {
+export function crearDuelo(caja, { esc, sonar, vibrar, porteria = null, deporte = 'futbol' }) {
+    // Béisbol: se ve el campo detrás; el guante marca hacia dónde se carga el jardinero
+    const beis = deporte === 'beisbol';
     let actual = null;   // { tipo, seg, limite, cruce, resolver, calidad, fijo }
 
     function abrir(tipo, { duelo, nivel = 1, nombre, detalle, calidad = null, portero = {} }) {
@@ -28,17 +30,17 @@ export function crearDuelo(caja, { esc, sonar, vibrar, porteria = null }) {
         const veces = leer(clave);
         if (veces < 4) guardar(clave, veces + 1);
         const tirar = tipo === 'tirar';
-        const ayuda = tirar ? 'Toca la esquina que deja libre el portero cuando la bolita pase por lo verde' : 'Toca hacia dónde va el balón';
+        const ayuda = beis ? (tirar ? 'Batea al jardín que deja libre el guante, cuando la bolita pase por lo verde' : 'Manda a tu jardinero hacia donde va la pelota') : tirar ? 'Toca la esquina que deja libre el portero cuando la bolita pase por lo verde' : 'Toca hacia dónde va el balón';
         const pct = (v) => `${(v * 100).toFixed(1)}%`;
-        caja.innerHTML = `<div class="duelo-caja ${tipo}">
-            <p class="duelo-titulo"><b>${tirar ? 'Tira' : 'Ataja a'} ${esc(nombre)}</b>${detalle ? `<span>${esc(detalle)}</span>` : ''}</p>
+        caja.innerHTML = `<div class="duelo-caja ${tipo}${beis ? ' beisbol' : ''}">
+            <p class="duelo-titulo"><b>${beis ? (tirar ? 'Batea' : 'Atrapa el batazo de') : tirar ? 'Tira' : 'Ataja a'} ${esc(nombre)}</b>${detalle ? `<span>${esc(detalle)}</span>` : ''}</p>
             <div class="duelo-porteria pista-${duelo.pista}">
-                <span class="duelo-portero">${PORTERO}</span>
-                ${tirar ? '' : '<span class="duelo-balon"><i class="fa-solid fa-futbol"></i></span>'}
-                ${LADOS.map((l, k) => `<button type="button" class="duelo-zona" data-zona="${k}" aria-label="${l}"><i class="fa-solid ${tirar ? 'fa-crosshairs' : 'fa-hand'}"></i></button>`).join('')}
+                ${beis ? (tirar ? '<span class="duelo-guante"><i class="fa-solid fa-mitten"></i></span>' : '') : `<span class="duelo-portero">${PORTERO}</span>`}
+                ${tirar ? '' : `<span class="duelo-balon"><i class="fa-solid ${beis ? 'fa-baseball' : 'fa-futbol'}"></i></span>`}
+                ${LADOS.map((l, k) => `<button type="button" class="duelo-zona" data-zona="${k}" aria-label="${beis ? `Jardín ${['izquierdo', 'central', 'derecho'][k]}` : l}"><i class="fa-solid ${tirar ? 'fa-crosshairs' : beis ? 'fa-mitten' : 'fa-hand'}"></i></button>`).join('')}
             </div>
             ${tirar ? `<div class="duelo-barra" style="--perfecto:${pct(duelo.perfecto)};--bien:${pct(duelo.bien)}"><i class="bien"></i><i class="perfecto"></i><b class="bolita"></b></div>` : '<div class="duelo-tiempo"><i></i></div>'}
-            <p class="duelo-ayuda">${veces < 4 ? ayuda : tirar ? 'Esquina y pulso' : 'Elige un lado'}</p></div>`;
+            <p class="duelo-ayuda">${veces < 4 || beis ? ayuda : tirar ? 'Esquina y pulso' : 'Elige un lado'}</p></div>`;
         caja.hidden = false;
         return new Promise((resolver) => {
             const mio = actual = {

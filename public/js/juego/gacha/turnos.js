@@ -10,6 +10,7 @@ import { PODERES_MVP, poderEnTurno } from './mvp.js';
 import { estiloDe } from './catalogo.js';
 import { nuevoMarcadorPuntos, anotar } from '../puntos.js';
 import { SUPER } from '../superpoderes.js';
+import { JUGADAS_BEISBOL } from './deportes.js';
 
 /** Medidas de la cancha (m): x de 0 (tu portería) a 40 (la del rival), y de 0 a 20. */
 export const CANCHA = { largo: 40, ancho: 20, mitad: 20 };
@@ -107,7 +108,7 @@ export const PORTERO_GIGANTE = Object.freeze({ tamano: 2, ataja: 0.1, tope: 0.93
  * Partido nuevo. `mios` y `rivales`: jugadores listos para el partido (el primero es el portero), como los
  * arma jugadorParaPartido. Regresa el estado (se cambia en el lugar con jugar / elegirDefensa).
  */
-export function crearPartidoTurnos({ mios, rivales, formacion = '2-1-2', semilla = 1, energiaInicial = ENERGIA.inicial, nivelCuenta = 40, posesiones = TURNOS.posesiones, nivel = 3, ventaja = [1, 1], formacionRival = '2-1-2', manual = false, mods = null }) {
+export function crearPartidoTurnos({ mios, rivales, formacion = '2-1-2', semilla = 1, energiaInicial = ENERGIA.inicial, nivelCuenta = 40, posesiones = TURNOS.posesiones, nivel = 3, ventaja = [1, 1], formacionRival = '2-1-2', manual = false, mods = null, deporte = 'futbol' }) {
     const rnd = azarTurnos(semilla);
     const m = [sumarMods(mods?.[0]), sumarMods(mods?.[1])];
     const armar = (lista, eq) => {
@@ -120,6 +121,8 @@ export function crearPartidoTurnos({ mios, rivales, formacion = '2-1-2', semilla
         }));
     };
     const p = {
+        // Béisbol (deportes.js): los que ya se embasaron (el primero va más adelante), a quién le toca y cuántos batazos anotaron
+        deporte, corredores: [], turnoBat: [0, 0], anotaciones: [0, 0],
         turnos: true, semilla: semilla >>> 0, rnd, rndDuelo: azarTurnos((semilla ^ 0x9e3779b9) >>> 0), manual: !!manual, mods: m, plan: null, duelo: null,
         pulso: { perfectos: 0, adivinadas: 0, lecturas: 0 }, tiros: [0, 0], nivelCuenta, nivelIa: limitar(nivel, 1, 5), posesionesPorEquipo: posesiones, ventaja: [...ventaja],
         equipos: [armar(mios, 0), armar(rivales, 1)],
@@ -129,8 +132,19 @@ export function crearPartidoTurnos({ mios, rivales, formacion = '2-1-2', semilla
         eq: 0, portador: 0, pases: 0, combo: 0, ultimoPase: null, bono: null,
         defensa: null, defensaPendiente: true, fin: false, ganador: null,
     };
-    p.portador = saque(p, 0);
+    p.portador = beis(p) ? alBat(p, 0) : saque(p, 0);
     return p;
+}
+
+const beis = (p) => p.deporte === 'beisbol';
+/** Béisbol: el siguiente al bat (en orden, sin el jardinero central, los lesionados ni los que están en base). */
+function alBat(p, eq) {
+    const n = p.equipos[eq].length - 1;
+    for (let k = 1; k <= n; k++) {
+        const i = 1 + (p.turnoBat[eq] + k - 1) % n;
+        if (!p.equipos[eq][i].lesionado && !p.corredores.includes(i)) { p.turnoBat[eq] = i; return i; }
+    }
+    return p.portador;
 }
 
 /** El que saca: el de campo sano más cerca del centro de su mitad. */
@@ -161,20 +175,20 @@ export function accionesDisponibles(p) {
     if (p.fin || p.defensaPendiente) return [];
     const j = portadorDe(p), eq = p.eq;
     const lista = [];
-    const sinPases = p.pases >= pasesDe(p, eq) ? `Ya diste ${pasesDe(p, eq)} pases: toca tirar` : '';
+    const sinPases = p.pases >= pasesDe(p, eq) || (beis(p) && p.corredores.length >= 3) ? (beis(p) ? '¡Casa llena! Toca batazo' : `Ya diste ${pasesDe(p, eq)} pases: toca tirar`) : '';
     for (const o of p.equipos[eq]) {
         if (o.i === j.i || o.portero) continue;
-        lista.push({ tipo: 'pase', a: o.i, nombre: o.nombre, motivo: sinPases || (o.lesionado ? 'Lesionado' : '') });
+        lista.push({ tipo: 'pase', a: o.i, nombre: o.nombre, motivo: sinPases || (o.lesionado ? 'Lesionado' : p.corredores.includes(o.i) ? 'Ya está en base' : '') });
     }
     lista.push({ tipo: 'tiro', motivo: j.portero ? 'El portero no tira: pásala' : '' });
     jugadasDe(j.estilo, true).forEach((ju, k) => {
         const costo = Math.max(1, k + 1 - p.mods[eq].barata);
         let motivo = '';
         if (j.portero) motivo = 'El portero no hace jugadas';
-        else if (p.bono) motivo = 'Ya usaste una jugada en esta posesión';
+        else if (p.bono) motivo = `Ya usaste una jugada en esta ${beis(p) ? 'entrada' : 'posesión'}`;
         else if (k === 2 && eq === 0 && !desbloqueado(p.nivelCuenta, 'jugada3')) motivo = 'Se desbloquea en nivel 3';
         else if (p.energia[eq] < costo) motivo = 'Falta energía';
-        lista.push({ tipo: 'jugada', k, nombre: ju.nombre, costo, motivo });
+        lista.push({ tipo: 'jugada', k, nombre: beis(p) ? JUGADAS_BEISBOL[k] : ju.nombre, costo, motivo });
     });
     lista.push({ tipo: 'super', nombre: nombreSuper(j), motivo: j.portero ? 'El portero no usa súper' : j.furia < FURIA.llena ? 'Furia sin llenar' : '' });
     return lista;
@@ -290,6 +304,7 @@ function pase(p, de, a) {
     p.combo = Math.min(pasesDe(p, eq), p.combo + 1);
     p.ultimoPase = de.i;
     p.portador = a.i;
+    if (beis(p)) { p.corredores.push(de.i); p.turnoBat[eq] = a.i; }
     puntos(p, eq, 'pase');
     return emitir(p, { tipo: 'pase', eq, de: de.i, a: a.i, resultado: 'completo' });
 }
@@ -367,26 +382,29 @@ function tiro(p, j, bono, accion = {}) {
         // Rebote (cartas): el balón sigue siendo tuyo, sin pases ni jugada
         if (mods.rebote > 0 && p.rndDuelo() < mods.rebote && !j.lesionado) {
             const e = emitir(p, { ...base, resultado: 'atajada', por: 0, rebote: true });
-            p.combo = 0; p.pases = 0; p.ultimoPase = null;
+            p.combo = 0; p.pases = 0; p.ultimoPase = null; p.corredores = [];
             return e;
         }
         const e = emitir(p, { ...base, resultado: 'atajada', por: 0 });
         cambiarPosesion(p, otro, 0, !!duelo && otro === 0 && zona === portero);
         return e;
     }
+    // Béisbol: anotan los que están en base; en el jonrón (bases vacías, crítico, súper, jugada 3 o pulso perfecto), también el que batea
+    const jonron = beis(p) && (!p.corredores.length || critico || !!bono.superNombre || bono.k === 2 || calidad === 'perfecto');
     // Golazo (cartas): un tiro perfecto con 3 pases o más vale doble
-    const vale = mods.golazo && calidad === 'perfecto' && p.combo >= 3 ? 2 : 1;
+    const vale = beis(p) ? p.corredores.length + (jonron ? 1 : 0) : mods.golazo && calidad === 'perfecto' && p.combo >= 3 ? 2 : 1;
+    p.anotaciones[eq]++;
     p.goles[eq] += vale;
     p.energia[eq] = Math.min(ENERGIA.maxima, p.energia[eq] + mods.energiaGol);
-    if (eq === 0 && j.id) p.golesPor[j.id] = (p.golesPor[j.id] || 0) + vale;
+    if (eq === 0 && j.id) p.golesPor[j.id] = (p.golesPor[j.id] || 0) + (beis(p) ? 1 : vale);
     // Para el resumen del partido simulado: minuto aproximado según las posesiones ya jugadas
     const jugadas = p.posesiones[0] + p.posesiones[1], total = Math.max(1, p.posesionesPorEquipo * 2);
     p.goleadores.push({ eq, nombre: j.nombre, minuto: Math.max(1, Math.min(90 + p.extra, Math.round(1 + (89 * jugadas) / total))) });
-    puntos(p, eq, 'gol');
+    for (let k = 0; k < (beis(p) ? vale : 1); k++) puntos(p, eq, 'gol');
     if (p.ultimoPase !== null && p.ultimoPase !== j.i) puntos(p, eq, 'asistencia');
     puntos(p, otro, 'golRecibido');
     for (const o of rivales) o.furia = Math.min(FURIA.llena, o.furia + TURNOS.furiaGolRecibido);
-    const e = emitir(p, { ...base, resultado: 'gol', asistencia: p.ultimoPase !== j.i ? p.ultimoPase : null, ...(vale > 1 ? { golazo: true } : {}) });
+    const e = emitir(p, { ...base, resultado: 'gol', asistencia: p.ultimoPase !== j.i ? p.ultimoPase : null, ...(beis(p) ? { jonron, carreras: vale } : vale > 1 ? { golazo: true } : {}) });
     cambiarPosesion(p, otro, saque(p, otro));
     return e;
 }
@@ -409,6 +427,14 @@ function cambiarPosesion(p, eq, quien, robo = false) {
     p.portador = quien;
     p.pases = 0;
     p.combo = robo ? Math.min(pasesDe(p, eq), (p.manual && eq === 0 ? 1 : 0) + p.mods[eq].contra) : 0;
+    if (beis(p)) {
+        // En béisbol sale el siguiente al bat; el «contragolpe» es una base por bolas (un corredor ya embasado)
+        const n = p.combo;
+        p.corredores = [];
+        for (let k = 0; k < n; k++) { const i = alBat(p, eq); if (!p.corredores.includes(i)) p.corredores.push(i); }
+        p.portador = alBat(p, eq);
+        p.combo = p.corredores.length;
+    }
     p.contra = p.combo > 0;
     p.ultimoPase = null;
     p.bono = null;
@@ -425,6 +451,8 @@ export const posesionesTotales = (p) => p.posesionesPorEquipo + p.extra;
 
 function revisarFin(p) {
     const [a, b] = p.posesiones;
+    // Béisbol: si el rival ya va ganando, no batea en la última entrada
+    if (beis(p) && a === posesionesTotales(p) && b === a - 1 && p.goles[1] > p.goles[0]) return terminar(p, 1);
     if (a !== b || a < posesionesTotales(p)) return;
     if (p.goles[0] !== p.goles[1]) return terminar(p, p.goles[0] > p.goles[1] ? 0 : 1);
     // Empate: prórroga de una posesión más por equipo (cada vez el tiro pega más) hasta que uno gane la ronda
@@ -506,6 +534,11 @@ export function resultadoTurnos(p) {
     return {
         turnos: true, goles: [...p.goles], golesPor: { ...p.golesPor }, goleadores: [...(p.goleadores || [])], puntos: p.puntos,
         resultado: { empate: false, ganador: p.ganador },
+        // Quiénes jugaron y sus goles, para las estadísticas del teléfono (historial.js)
+        jugadores: p.equipos.flat().map(j => ({ eq: j.eq, nombre: j.nombre, s: { id: j.id } })),
+        registro: Object.fromEntries(Object.entries(p.golesPor).map(([id, goles]) => [id, { goles }])),
+        // Béisbol: para los premios cuenta cada batazo que anota (no cada carrera), así pagan lo mismo los dos deportes
+        deporte: p.deporte, anotaciones: [...p.anotaciones],
         gacha: { usadas: [...p.usadas], lesiones: [...p.lesiones], pulso: { ...p.pulso } },
     };
 }

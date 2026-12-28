@@ -3,7 +3,7 @@
 // y las reglas siguen en duelo.js. Si no hay 3D o tarda, se queda el portero dibujado (SVG).
 import { cargarTres } from '../tres.js';
 import { construir, luces, COLOR as C } from '../objetos3d.js';
-import { poseBaile, ponerPose } from './mundo3d.js';
+import { poseBaile, ponerPose } from '../poses3d.js';
 
 const MITAD = 4.05, ALTO = 2.45;      // de la portería, en metros
 export const X_LADO = Object.freeze([-2.75, 0, 2.75]);

@@ -1,30 +1,23 @@
-// Copa Cantera: al recargar la página se vuelve a la pantalla donde estabas (no a la de entrada).
+// Copa Cantera: al recargar la página se vuelve a la pantalla donde estabas (no al complejo).
 // Se guarda en sessionStorage (solo esa pestaña y mientras siga abierta): abrir el juego de nuevo
-// empieza como siempre. Un partido a medias no se puede retomar: se vuelve al menú de su modo
-// (el torneo de siempre ofrece «Continuar» en el inicio).
+// empieza como siempre. Un partido a medias no se puede retomar: se vuelve al complejo
+// (la Copa ofrece reanudarse ahí).
 
 const CLAVE = 'copaPantalla';
 
-/** Menús del torneo de siempre a los que se puede volver tal cual. */
-const MENUS_CLASICOS = new Set(['inicio', 'entrada', 'seleccion', 'top', 'ayuda', 'reto', 'logros', 'vestidor', 'estadisticas', 'amigo']);
-/** De estos se sabe volver sin esperar a que carguen los jugadores. */
-const SIN_ESPERA = new Set(['inicio', 'entrada']);
-/** Pantallas del gacha a las que se vuelve tal cual (las demás llevan al menú del gacha). */
-const MENUS_GACHA = new Set(['gacha-menu', 'gacha-perfil', 'gacha-seccion']);
+/** Pantallas sueltas a las que se puede volver tal cual. */
+const SUELTAS = new Set(['inicio', 'top', 'ayuda', 'logros', 'vestidor', 'estadisticas', 'amigo']);
 
 /**
- * A dónde ir al recargar según lo guardado `{ p, g, s }` (pantalla, si era del gacha y sección abierta).
- * Regresa null (pantalla normal de arranque), `{ gacha: true, p, s }` o `{ gacha: false, p, esperar }`.
+ * A dónde ir al recargar según lo guardado `{ p, g, s }` (pantalla, si era de tu cuenta y sección abierta).
+ * Regresa null (el complejo), `{ gacha: true, p, s }` (perfil o sección) o `{ gacha: false, p }`.
  */
 export function destinoAlRecargar(guardado) {
     if (!guardado || typeof guardado.p !== 'string') return null;
-    const { p, g, s } = guardado;
-    if (g || p.startsWith('gacha')) {
-        if (p === 'gacha-seccion') return s?.tipo ? { gacha: true, p, s: { tipo: s.tipo, arg: s.arg ?? null } } : { gacha: true, p: 'gacha-menu', s: null };
-        return { gacha: true, p: MENUS_GACHA.has(p) ? p : 'gacha-menu', s: null };
-    }
-    const destino = MENUS_CLASICOS.has(p) ? p : 'inicio';
-    return { gacha: false, p: destino, esperar: !SIN_ESPERA.has(destino) };
+    const { p, s } = guardado;
+    if (p === 'gacha-perfil') return { gacha: true, p, s: null };
+    if (p === 'gacha-seccion' && s?.tipo) return { gacha: true, p, s: { tipo: s.tipo, arg: s.arg ?? null } };
+    return { gacha: false, p: SUELTAS.has(p) ? p : 'inicio' };
 }
 
 export function leerPantalla() {

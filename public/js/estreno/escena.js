@@ -10,6 +10,7 @@ import { cargarTres } from '../juego/tres.js';
 import { cargarModelo } from '../public-index/modelo3d.js';
 import { crearLetrero, textoAjustado } from '../public-index/visor3d.js';
 import { PLANO, TERRENO, armarComplejo } from './complejo.js';
+import { armarPadel } from './padel3d.js';
 import { limitar, mezclar, suave, avance, enTramo, parabola, distanciaPara, parpadeo } from './recorrido.js';
 
 const FOV = 32, SUELO = -9;
@@ -58,71 +59,11 @@ export async function montarEscena(caja, { quieto = false, alPerder } = {}) {
         g.addColorStop(0.5, 'rgba(255,255,255,.12)'); g.addColorStop(1, 'rgba(255,255,255,0)');
         c.fillStyle = g; c.fillRect(0, 0, 128, 128);
     });
-    const reja = lienzo(64, 64, (c) => {
-        c.strokeStyle = 'rgba(200,212,225,.85)'; c.lineWidth = 5;
-        c.strokeRect(0, 0, 64, 64);
-    });
-    reja.wrapS = reja.wrapT = T.RepeatWrapping;
 
     const suelo = new T.Mesh(new T.PlaneGeometry(5000, 5000), new T.MeshStandardMaterial({ color: 0x080b10, roughness: 1 }));
     suelo.rotation.x = -Math.PI / 2;
     suelo.position.y = SUELO;
     escena.add(suelo);
-
-    /* ---------- Cancha de pádel: 20 × 10 m a 6.5 unidades por metro ---------- */
-    function armarPadel(piso, material) {
-        const g = new T.Group();
-        const caja3 = (rol, color, w, h, d, x, y, z) => {
-            const m = new T.Mesh(new T.BoxGeometry(w, h, d), material(rol, new T.Color(color)));
-            m.position.set(x, y, z);
-            g.add(m);
-            return m;
-        };
-        caja3('base', 0x24522b, 150, 6, 86, 0, -5, 0);
-        caja3('floor', piso, 130, 2, 65, 0, -1, 0);
-        const raya = (w, d, x, z) => caja3('line', 0xffffff, w, 0.3, d, x, 0.1, z);
-        raya(1, 65, -45, 0); raya(1, 65, 45, 0); raya(90, 1, 0, 0);
-        // Red
-        const red = caja3('net', 0xc9d4e0, 0.5, 6, 65, 0, 3, 0);
-        red.material.opacity = 0.45;
-        caja3('line', 0xffffff, 0.9, 0.9, 65, 0, 6.2, 0);
-        for (const z of [-33, 33]) caja3('mast', 0x39424e, 1.4, 7, 1.4, 0, 3.5, z);
-        // Cristales del fondo y de las esquinas
-        const cristal = (w, h, d, x, z) => {
-            caja3('glass', 0xa9d8f2, w, h, d, x, h / 2, z);
-            caja3('mast', 0x39424e, w > 1 ? w : 1, 0.8, d > 1 ? d : 1, x, h, z);
-        };
-        const poste = (x, z, h) => caja3('mast', 0x39424e, 1.3, h, 1.3, x, h / 2, z);
-        for (const s of [-1, 1]) {
-            cristal(0.4, 20, 65, s * 65, 0);
-            for (const z of [-32.5, -16.2, 0, 16.2, 32.5]) poste(s * 65, z, 26);
-            for (const l of [-1, 1]) {
-                cristal(13, 20, 0.4, s * 58.5, l * 32.5);
-                cristal(13, 13, 0.4, s * 45.5, l * 32.5);
-                poste(s * 52, l * 32.5, 20); poste(s * 39, l * 32.5, 20); poste(s * 7, l * 32.5, 20);
-            }
-        }
-        // Rejas: arriba del fondo y a los lados; en medio queda la puerta
-        const malla = (w, h, x, y, z, giro) => {
-            const t = reja.clone();
-            t.repeat.set(w / 2.6, h / 2.6);
-            const m = material('fence', new T.Color(0xffffff));
-            m.map = t; m.transparent = true; m.opacity = 0.5; m.depthWrite = false; m.side = T.DoubleSide;
-            const p = new T.Mesh(new T.PlaneGeometry(w, h), m);
-            p.position.set(x, y, z); p.rotation.y = giro;
-            g.add(p);
-        };
-        for (const s of [-1, 1]) {
-            malla(65, 6, s * 65, 23, 0, Math.PI / 2);
-            for (const l of [-1, 1]) malla(32, 20, s * 23, 10, l * 32.5, 0);
-        }
-        // Lámparas
-        for (const x of [-40, 40]) for (const z of [-37, 37]) {
-            caja3('mast', 0x39424e, 1.6, 44, 1.6, x, 20, z);
-            caja3('lamp', 0xfff0c2, 9, 1.6, 4, x, 42, z * 0.94);
-        }
-        return g;
-    }
 
     /* ---------- Montaje de cada cancha con su resplandor y sus haces ---------- */
     const haloMat = (color, op) => new T.SpriteMaterial({ map: halo, color, transparent: true, opacity: op, blending: T.AdditiveBlending, depthWrite: false, fog: false });
@@ -203,7 +144,7 @@ export async function montarEscena(caja, { quieto = false, alPerder } = {}) {
     };
     for (let i = PRIMERA_PADEL; i < CANCHAS.length; i++) {
         const mats = [];
-        preparar(i, armarPadel(CANCHAS[i].piso, materialesDe(mats)), mats);
+        preparar(i, armarPadel(T, CANCHAS[i].piso, materialesDe(mats)), mats);
     }
     await cargarFutbol(0);
     // Las otras dos llegan mientras se ve la entrada; si una falla, el recorrido sigue sin ella

@@ -15,6 +15,7 @@
 // futbolistas juegan en la cancha: `crearModelosFutbolista` tiene la misma interfaz que
 // modelos3d.crearModelos y pasa cada pose del muñeco anterior a los huesos de este modelo.
 import { extremidades } from './vista3d.js';
+import { colorBota } from './gacha/apariencia.js';
 
 export const URL_MODELO = '/modelos/futbolista-2.glb?v=1';
 
@@ -88,7 +89,7 @@ export function coloresDe(c) {
         piel: c.piel, pielOscura: oscuro(c.piel, 0.86), mano: c.mano || c.piel, pelo: c.pelo, barba: c.pelo, ceja: oscuro(c.pelo, 0.88), mecha: c.mecha || c.pelo,
         ojo: '#fbfaf6', iris: c.iris, pupila: '#0b0b0f', brillo: '#ffffff', pestana: '#1a1012', boca: '#5a1518', lengua: '#d9636b', dientes: '#ffffff',
         camisa: c.camisa, franja: c.franja, detalle: c.detalle, short: c.short, ribeteShort: c.ribeteShort || c.franja, medias: c.medias,
-        bota: c.botas, suela: c.suela, detalleBota: c.detalleBota || c.camisa, accesorio: c.colorAccesorio, visera: oscuro(c.colorAccesorio, 0.8),
+        bota: colorBota(c.botas), suela: c.suela, detalleBota: c.detalleBota || c.camisa, accesorio: c.colorAccesorio, visera: oscuro(c.colorAccesorio, 0.8),
         capitan: '#facc15', oro: '#f6b91d', oroOscuro: '#b9780f', gemaRoja: '#e11d48', marco: '#111827', cristal: '#7dd3fc', capa: c.capa,
         guante: c.guante, guanteDetalle: c.guanteDetalle || c.franja,
     };
@@ -394,7 +395,7 @@ const PIELES = ['#f3d2b3', '#e8b48c', '#d6996b', '#c9875a', '#a96e45', '#8a5634'
 const COLORES_PELO = ['#1b120c', '#29201a', '#3b2414', '#5a3a1e', '#8a5a2b', '#c99a55', '#111111', '#6b6b6b'];
 const COLORES_IRIS = ['#5b3a1e', '#3a2412', '#69452b', '#2f5d3a', '#3b6aa0', '#7a5a2b'];
 
-const MECHAS = [null, null, '#f59e0b', '#38bdf8', '#c65cff', '#ef4444'];   // puntas de la cresta (null = del color del pelo)
+const MECHAS = [null, null, '#facc15', '#38bdf8', '#22c55e', '#ef4444'];   // puntas de la cresta (null = del color del pelo)
 // Extras que un jugador puede traer de su id. Barba y bigote no: hay jugadores niños, solo se eligen en el avatar.
 const EXTRAS_AL_AZAR = { munequera: 0.16, cinta: 0.16, capitan: 0.06, punos: 0.1, lentes: 0.08, aretes: 0.08 };
 
@@ -409,7 +410,7 @@ export function configDesdeId(id, { uniforme = {}, portero = false, numero = '' 
         menton: r(4) * 0.8, mejillas: r(5) < 0.4 ? r(6) * 0.8 : 0, caraLarga: r(7) < 0.35 ? r(8) * 0.8 : 0,
         frente: r(9) * 0.6, orejasGrandes: r(10) < 0.3 ? r(11) : 0,
     };
-    const camisa = portero ? (uniforme.portero || '#f59e0b') : (uniforme.camisa || '#d22a2d');
+    const camisa = portero ? (uniforme.portero || '#facc15') : (uniforme.camisa || '#d22a2d');
     return {
         piel: PIELES[hash(id, PIELES.length, 21)], pelo: COLORES_PELO[hash(id, COLORES_PELO.length, 22)],
         peinado: PEINADOS[hash(id, PEINADOS.length, 23)], ceja: CEJAS[hash(id, CEJAS.length, 24)],
@@ -430,7 +431,7 @@ export function configDesdeId(id, { uniforme = {}, portero = false, numero = '' 
 /** Aspecto por categoría en los menús: SR a UR, épico; SP, SS, SSS y MVP, leyenda. Las demás, el uniforme del club. */
 export const aspectoDe = (categoria) => (/^(SR|SSR|UR)$/.test(categoria) ? 'epico' : /^(SP|SS|SSS)$/.test(categoria) ? 'mvp' : null);
 const ASPECTOS = {
-    epico: { camisa: '#5b21b6', franja: '#f3e8ff', short: '#1e1433', ribeteShort: '#c65cff', medias: '#5b21b6', botas: '#c65cff', suela: '#f5f3ff', detalleBota: '#5b21b6', colorNumero: '#ffffff', colorAccesorio: '#c65cff', detalle: '#c65cff', diseno: 'v', extras: ['punos'] },
+    epico: { camisa: '#1746c4', franja: '#e6f1ff', short: '#0c1c44', ribeteShort: '#38d6ff', medias: '#1746c4', botas: '#38d6ff', suela: '#f5f3ff', detalleBota: '#1746c4', colorNumero: '#ffffff', colorAccesorio: '#38d6ff', detalle: '#38d6ff', diseno: 'v', extras: ['punos'] },
     mvp: { camisa: '#fbf7ec', franja: '#f6b91d', short: '#fbf7ec', medias: '#fbf7ec', botas: '#f6b91d', suela: '#fffaf0', detalleBota: '#b3142f', colorNumero: '#b9780f', colorAccesorio: '#f6b91d', diseno: 'lineas', extras: ['corona', 'capa', 'hombreras', 'punos'] },
 };
 /** Viste una configuración con el aspecto de su categoría; la cara, el peinado y el cuerpo no cambian. */

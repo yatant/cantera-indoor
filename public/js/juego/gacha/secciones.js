@@ -182,7 +182,7 @@ export function crearSecciones(c) {
         if (festejar) {
             const f = festejar; festejar = null;
             const el = $('gacha-seccion-cuerpo').querySelector(f.que === 'estrella' ? '.ccg-estrellas-ficha' : '.gacha-ficha-avatar');
-            if (el) requestAnimationFrame(() => estallido(el, f.que === 'categoria' ? 'var(--cc-morado-claro)' : 'var(--cc-oro)'));
+            if (el) requestAnimationFrame(() => estallido(el, f.que === 'categoria' ? 'var(--cc-anil-claro)' : 'var(--cc-oro)'));
         }
     }
 
@@ -260,7 +260,7 @@ export function crearSecciones(c) {
             <button class="btn chico peligro" data-accion="despedir" data-id="${esc(id)}" title="${esc(motivoDespedir(usr, id) || 'Sale del equipo y regresa el 90 % de lo invertido')}"><i class="fa-solid fa-user-minus"></i> Despedir</button></div>
           ${comparar && usr.jugadores[comparar] && comparar !== id ? tablaComparar(usr, id, comparar, enPartido) : ''}
           ${b.mvp ? `<p class="gacha-mvp-titulo" style="--c:${MVP[b.mvp.categoria]?.color}"><i class="fa-solid fa-crown"></i> MVP ${esc(b.mvp.categoria)} · ${esc(b.mvp.nombreEvento || '')}</p>` : ''}
-          <div class="barras gacha-barras">${stats.map(s => `<div>${s.slice(0, 3).toUpperCase()}<b>${Math.round(enPartido[s])}</b><i style="--v:${Math.min(100, enPartido[s])}%;--c:var(--cc-morado-claro)"></i></div>`).join('')}</div>
+          <div class="barras gacha-barras">${stats.map(s => `<div>${s.slice(0, 3).toUpperCase()}<b>${Math.round(enPartido[s])}</b><i style="--v:${Math.min(100, enPartido[s])}%;--c:var(--cc-anil-claro)"></i></div>`).join('')}</div>
           <p class="nota">Crítico ${Math.round((enPartido.combate?.critico || 0) * 100)} % · Precisión ${enPartido.combate?.precision} · Resistencia ${enPartido.combate?.resistencia}</p>
           <p class="nota">${desbloqueado(nc, 'talento') ? `<i class="fa-solid fa-dna"></i> Talento: ${esc(TALENTOS[b.talento]?.nombre || '')} — ${esc(TALENTOS[b.talento]?.detalle || '')}` : `<i class="fa-solid fa-lock"></i> Talento innato: ${esc(textoCandado('talento'))}`}</p>
           <p class="nota"><i class="fa-solid fa-shield-heart"></i> La resistencia aguanta los balonazos: en 0 de aguante sale lesionado ${LESION.horas} h.</p>
@@ -853,14 +853,14 @@ export function crearSecciones(c) {
         const r = c.retoDelDia();
         const jugado = usr.progreso?.retoDia === diaDe(Date.now());
         const estrella = base(r.estrella);
-        const html = `${hero({ arte: bustoJugador(estrella), titulo: `El equipo de ${esc(estrella.nombre)}`, sub: 'Reto de hoy', tono: 'accion',
+        const html = `${hero({ arte: bustoJugador(estrella), titulo: `El equipo de ${esc(estrella.nombre)}`, sub: 'Reto de hoy · béisbol', tono: 'accion',
             chips: `<span class="cc-etiqueta"><i class="fa-regular fa-clock"></i> Nuevo reto en ${hastaManana()}</span>${jugado ? '<span class="cc-etiqueta oferta"><i class="fa-solid fa-check"></i> Completado</span>' : ''}` })}
           <div class="cc-panel cc-modo-info">
             <span class="cc-modo-fila"><i class="fa-solid fa-trophy"></i> Si ganas: <span class="cc-etiqueta premio-chip"><i class="fa-solid fa-puzzle-piece"></i> 10 fragmentos de ${esc(estrella.nombre)}</span></span>
             <span class="cc-modo-fila"><i class="fa-solid fa-handshake-angle"></i> Si pierdes: <span class="cc-etiqueta premio-chip"><i class="fa-solid fa-puzzle-piece"></i> 3 fragmentos</span></span>
-            <span class="cc-modo-fila"><i class="fa-solid fa-calendar-day"></i> Un partido al día <i class="cc-progreso ok" style="--v:${jugado ? 100 : 0}%"></i></span>
+            <span class="cc-modo-fila"><i class="fa-solid fa-calendar-day"></i> 7 entradas de béisbol, una vez al día <i class="cc-progreso ok" style="--v:${jugado ? 100 : 0}%"></i></span>
           </div>
-          ${boton('reto', '<i class="fa-solid fa-futbol"></i> Jugar el reto', jugado ? 'Ya jugaste el reto de hoy' : '')}`;
+          ${boton('reto', '<i class="fa-solid fa-baseball-bat-ball"></i> Jugar el reto', jugado ? 'Ya jugaste el reto de hoy' : '')}`;
         return { titulo: 'Reto diario', html };
     }
 
@@ -1117,7 +1117,7 @@ export function crearSecciones(c) {
         if (actual.tipo === 'tienda' && actual.arg !== 'eventos') return abrir('tiendas');
         if (actual.tipo === 'tienda') return abrir('evento');
         if (VOLVER_A[actual.tipo]) return abrir(VOLVER_A[actual.tipo]);
-        c.ir('gacha-menu');
+        c.ir('inicio');
     }
 
     $('btn-gacha-seccion-volver').addEventListener('click', volver);

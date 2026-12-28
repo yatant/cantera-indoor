@@ -76,11 +76,12 @@ export function mejorPorPoder(lista = []) {
 
 /** Orden de las secciones (el del dock primero) para saber hacia qué lado desliza la transición. */
 export const ORDEN_SECCIONES = ['equipo', 'formacion', 'almas', 'sobres', 'tiendas', 'misiones', 'taller', 'gira', 'historia', 'torre', 'arena', 'liga', 'copaGamers', 'rey', 'duelo', 'doble', 'reto', 'evento', 'ranking', 'amigos', 'club', 'guerraRecursos', 'subasta'];
-const PROFUNDIDAD = { 'gacha-entrada': 0, 'gacha-menu': 1, 'gacha-perfil': 2, 'gacha-seccion': 2, 'gacha-fin': 2 };
+const PROFUNDIDAD = { inicio: 1, 'gacha-perfil': 2, 'gacha-seccion': 2, 'gacha-fin': 2 };
 
-/** Entre pantallas del gacha: 'adelante' (entras), 'atras' (regresas) o null (sin transición). */
+/** Entre el complejo (inicio) y las pantallas de tu cuenta: 'adelante' (entras), 'atras' (regresas) o null (sin transición). */
 export function direccionPantalla(de, a) {
-    if (!de || !a || de === a || !String(a).startsWith('gacha') || !String(de).startsWith('gacha')) return null;
+    const mia = (p) => p === 'inicio' || String(p).startsWith('gacha');
+    if (!de || !a || de === a || !mia(de) || !mia(a)) return null;
     const pd = PROFUNDIDAD[de] ?? 2, pa = PROFUNDIDAD[a] ?? 2;
     return pa >= pd ? 'adelante' : 'atras';
 }
@@ -153,7 +154,7 @@ export function medidorGarantia(llevas, total) {
 /** Color del número flotante del tiro según su potencia (los críticos y súper siempre dorados). */
 export function tonoPotencia(potencia, { critico = false, superTiro = false } = {}) {
     if (critico || superTiro || potencia >= 110) return 'oro';
-    if (potencia >= 80) return 'naranja';
+    if (potencia >= 80) return 'rojo';
     if (potencia >= 55) return 'blanco';
     return 'gris';
 }

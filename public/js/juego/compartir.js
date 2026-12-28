@@ -69,7 +69,7 @@ export async function imagenResultado({ campeon, ronda, puntos, partidos, equipo
     const titulo = campeon ? '¡CAMPEÓN!' : ronda.toUpperCase();
     const grad = x.createLinearGradient(0, 360, 0, 520);
     grad.addColorStop(0, campeon ? '#fff7c2' : '#ffffff');
-    grad.addColorStop(1, campeon ? '#f59e0b' : '#cbd5e1');
+    grad.addColorStop(1, campeon ? '#eab308' : '#cbd5e1');
     x.fillStyle = grad;
     x.fillText(titulo, W / 2, 500);
     x.font = "600 40px Saira, sans-serif";

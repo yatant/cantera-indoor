@@ -58,7 +58,7 @@ export function jugadorDelPartido(partido) {
 export const RESULTADOS_TIRO = {
     gol: { nombre: 'Gol', color: '#22c55e' },
     atajada: { nombre: 'Atajado', color: '#facc15' },
-    poste: { nombre: 'Poste', color: '#f97316' },
+    poste: { nombre: 'Poste', color: '#38bdf8' },
     bloqueado: { nombre: 'Bloqueado', color: '#94a3b8' },
     fuera: { nombre: 'Afuera', color: '#ef4444' },
 };

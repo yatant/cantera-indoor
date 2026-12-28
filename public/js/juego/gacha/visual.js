@@ -11,10 +11,10 @@ import { figuraPorDefecto } from './avatar.js';
 import { imagenObjeto, vitrina } from '../objetos3d.js';
 
 const GRAD = {
-    diamante: `<defs><linearGradient id="ccg-diam" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#cffafe"/><stop offset=".45" stop-color="#22d3ee"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs>`,
-    moneda: `<defs><radialGradient id="ccg-mon" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#fffbe0"/><stop offset=".45" stop-color="#facc15"/><stop offset="1" stop-color="#b45309"/></radialGradient></defs>`,
-    energia: `<defs><linearGradient id="ccg-ene" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f5d0fe"/><stop offset="1" stop-color="#9333ea"/></linearGradient></defs>`,
-    rayo: `<defs><linearGradient id="ccg-rayo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fef9c3"/><stop offset=".5" stop-color="#facc15"/><stop offset="1" stop-color="#ea580c"/></linearGradient></defs>`,
+    diamante: `<defs><linearGradient id="ccg-diam" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#cffafe"/><stop offset=".45" stop-color="#22d3ee"/><stop offset="1" stop-color="#1d4ed8"/></linearGradient></defs>`,
+    moneda: `<defs><radialGradient id="ccg-mon" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#fffbe0"/><stop offset=".45" stop-color="#facc15"/><stop offset="1" stop-color="#a87900"/></radialGradient></defs>`,
+    energia: `<defs><linearGradient id="ccg-ene" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d3f6ff"/><stop offset="1" stop-color="#1f6bff"/></linearGradient></defs>`,
+    rayo: `<defs><linearGradient id="ccg-rayo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fef9c3"/><stop offset=".5" stop-color="#facc15"/><stop offset="1" stop-color="#d9a400"/></linearGradient></defs>`,
 };
 
 // Los degradados van una sola vez en un SVG invisible pero «pintado» (si vivieran dentro de una
@@ -26,7 +26,7 @@ if (typeof document !== 'undefined' && !document.getElementById('ccg-degradados'
 }
 
 /** Iconos SVG de los recursos principales (los demás siguen con Font Awesome).
- *  `energia` es el rayo morado del poder; `rayo` el amarillo de la energía de juego. */
+ *  `energia` es el rayo azul del poder; `rayo` el amarillo de la energía de juego. */
 export const ICONOS = {
     rayo: `<svg class="ccg-ico" viewBox="0 0 32 32" aria-hidden="true">
       <path d="M18 3L6 18h8l-2 11 13-16h-8z" fill="url(#ccg-rayo)" stroke="#fffbeb" stroke-width="1.3" stroke-linejoin="round"/>
@@ -38,18 +38,18 @@ export const ICONOS = {
     monedas: `<svg class="ccg-ico" viewBox="0 0 32 32" aria-hidden="true">
       <circle cx="16" cy="16" r="13" fill="url(#ccg-mon)" stroke="#92400e" stroke-width="1.5"/>
       <circle cx="16" cy="16" r="9.6" fill="none" stroke="#fde68a" stroke-width="1.2" opacity=".85"/>
-      <path d="M16 9.5l1.9 4 4.3.5-3.2 2.9.9 4.3-3.9-2.2-3.9 2.2.9-4.3-3.2-2.9 4.3-.5z" fill="#fde047" stroke="#b45309" stroke-width=".8"/>
+      <path d="M16 9.5l1.9 4 4.3.5-3.2 2.9.9 4.3-3.9-2.2-3.9 2.2.9-4.3-3.2-2.9 4.3-.5z" fill="#fde047" stroke="#a87900" stroke-width=".8"/>
       <path d="M8 11a9 9 0 0 1 6-4" stroke="#fff" stroke-width="1.7" stroke-linecap="round" fill="none" opacity=".85"/></svg>`,
     energia: `<svg class="ccg-ico" viewBox="0 0 32 32" aria-hidden="true">
-      <path d="M18 3L6 18h8l-2 11 13-16h-8z" fill="url(#ccg-ene)" stroke="#fae8ff" stroke-width="1.3" stroke-linejoin="round"/></svg>`,
+      <path d="M18 3L6 18h8l-2 11 13-16h-8z" fill="url(#ccg-ene)" stroke="#e8f6ff" stroke-width="1.3" stroke-linejoin="round"/></svg>`,
     // Arte propio de los recursos que antes usaban iconos genéricos (colores sólidos, sin gradientes compartidos)
     insignias: `<svg class="ccg-ico" viewBox="0 0 32 32" aria-hidden="true">
       <path d="M9 2h5l2 7 2-7h5l-4 10H13z" fill="#dc2626" stroke="#fecaca" stroke-width=".8"/>
-      <circle cx="16" cy="20" r="9" fill="#f59e0b" stroke="#fef3c7" stroke-width="1.4"/>
+      <circle cx="16" cy="20" r="9" fill="#eab308" stroke="#fef3c7" stroke-width="1.4"/>
       <path d="M16 14.5l1.7 3.5 3.8.5-2.8 2.6.7 3.8-3.4-1.9-3.4 1.9.7-3.8-2.8-2.6 3.8-.5z" fill="#fffbeb"/></svg>`,
     materialAscenso: `<svg class="ccg-ico" viewBox="0 0 32 32" aria-hidden="true">
-      <path d="M16 3l10 9h-6v6h-8v-6H6z" fill="#a855f7" stroke="#f3e8ff" stroke-width="1.3" stroke-linejoin="round"/>
-      <rect x="10" y="21" width="12" height="3" rx="1.5" fill="#c084fc"/><rect x="11" y="26" width="10" height="3" rx="1.5" fill="#7c3aed"/></svg>`,
+      <path d="M16 3l10 9h-6v6h-8v-6H6z" fill="#2f7bff" stroke="#e6f1ff" stroke-width="1.3" stroke-linejoin="round"/>
+      <rect x="10" y="21" width="12" height="3" rx="1.5" fill="#5aa2ff"/><rect x="11" y="26" width="10" height="3" rx="1.5" fill="#1d4ed8"/></svg>`,
     libroHabilidad: `<svg class="ccg-ico" viewBox="0 0 32 32" aria-hidden="true">
       <path d="M5 6c4-1 8-1 11 2v19c-3-3-7-3-11-2z" fill="#0ea5e9" stroke="#e0f2fe" stroke-width="1.2" stroke-linejoin="round"/>
       <path d="M27 6c-4-1-8-1-11 2v19c3-3 7-3 11-2z" fill="#0284c7" stroke="#e0f2fe" stroke-width="1.2" stroke-linejoin="round"/>
@@ -59,8 +59,8 @@ export const ICONOS = {
       <path d="M12 8v16M12 9h10l-3 4 3 4H12" fill="#ef4444" stroke="#fee2e2" stroke-width="1.4" stroke-linejoin="round"/></svg>`,
 };
 
-/** Arte de los sobres (SVG): 'gratis' (verde), 'uno' (azul y morado) y 'diez' (dorado, tres sobres apilados). */
-const COLORES_SOBRE = { gratis: ['#16a34a', '#0e7490', '#bbf7d0'], uno: ['#1d4ed8', '#7c3aed', '#c4b5fd'], diez: ['#b45309', '#f59e0b', '#fde68a'], cien: ['#6d28d9', '#db2777', '#fbcfe8'], evento: ['#b91c1c', '#f59e0b', '#fde68a'] };
+/** Arte de los sobres (SVG): 'gratis' (verde), 'uno' (azul) y 'diez' (dorado, tres sobres apilados). */
+const COLORES_SOBRE = { gratis: ['#16a34a', '#0e7490', '#bbf7d0'], uno: ['#1d4ed8', '#0ea5e9', '#bfdbfe'], diez: ['#a87900', '#eab308', '#fde68a'], cien: ['#b91c1c', '#1d4ed8', '#bfdbfe'], evento: ['#b91c1c', '#eab308', '#fde68a'] };
 /** Objeto 3D de cada sobre (objetos3d.js); el dibujo SVG queda de respaldo. */
 export const objetoSobre = (tipo) => (tipo === 'uno' ? 'sobre' : `sobre-${tipo}`);
 export function sobreArte(tipo = 'uno') {
@@ -386,7 +386,7 @@ export function estallido(el, color = 'var(--cc-oro)') {
 // ------------------------------------------------------------------ Cofre de premios
 
 const COFRE_SVG = `<svg viewBox="0 0 96 80" aria-hidden="true">
-  <path class="ccg-cofre-tapa" d="M10 30 Q48 2 86 30 V38 H10z" fill="#b45309" stroke="#fde68a" stroke-width="3" stroke-linejoin="round"/>
+  <path class="ccg-cofre-tapa" d="M10 30 Q48 2 86 30 V38 H10z" fill="#a87900" stroke="#fde68a" stroke-width="3" stroke-linejoin="round"/>
   <rect x="10" y="36" width="76" height="38" rx="5" fill="#92400e" stroke="#fde68a" stroke-width="3"/>
   <path d="M10 48h76M30 36v38M66 36v38" stroke="#fbbf24" stroke-width="3"/>
   <rect x="41" y="42" width="14" height="16" rx="3" fill="#facc15" stroke="#78350f" stroke-width="2"/>

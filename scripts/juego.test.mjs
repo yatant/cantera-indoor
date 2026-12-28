@@ -14,10 +14,9 @@ import {
 } from '../public/js/juego/penales.js';
 import { LOGROS, nuevoResumen, registrarEvento, logrosNuevos } from '../public/js/juego/logros.js';
 import { UNIFORMES_PROPIOS, BALONES, desbloqueado, elegido, siguienteDesbloqueo, uniformeRival } from '../public/js/juego/vestidor.js';
-import { diaReto, equiposDelDia, nivelReto, textoDia } from '../public/js/juego/reto.js';
+import { diaReto } from '../public/js/juego/reto.js';
 import { FORMACIONES, formacionRival } from '../public/js/juego/cancha.js';
 import { puntosMaximos, golesDeMarcadores } from '../public/js/juego/puntos.js';
-import { LIMITE_ABANDONO } from '../public/js/juego/guardado.js';
 import {
     crearPartido, paso, ejecutarTiro, ejecutarPase, intentarEntrada, barrerse, ejecutarPaseHueco, ejecutarVaselina,
     prepararTiroLibre, probTarjeta, esCentro, EXPULSION, golpearConPoder, activarDefensa,
@@ -26,7 +25,6 @@ import { DURACION_EFECTO, segundosEfecto } from '../public/js/juego/poderes.js';
 import { enCancha, mejorPase } from '../public/js/juego/ia.js';
 import { narrar, puedeHablar, nombreCorto } from '../public/js/juego/narrador.js';
 import { crearGrabadora, indiceGol, velocidadEn, vistaDe } from '../public/js/juego/repeticion.js';
-import { serializarTorneo, restaurarTorneo, VIGENCIA_MS } from '../public/js/juego/guardado.js';
 import { PASOS, crearPractica, avanzarPractica } from '../public/js/juego/practica.js';
 import {
     aMundo, rumbo, poseJugador, extremidades, metaCamara, vistaQueSeUsa, pixelesPorMetro, OPCIONES_VISTA, NOMBRES_VISTA,
@@ -739,34 +737,6 @@ test('repetición: guarda solo los últimos segundos y encuentra el gol', () => 
     assert.equal(g.clip().length, 0);
 });
 
-// ---------------- Torneo guardado
-
-test('torneo guardado: se rearma igual (equipo, portero, rivales y partidos)', () => {
-    const elegidos = todos.slice(30, 36);
-    const t = { equipo: ordenarConPortero(elegidos, elegidos[4].id), semilla: 77, nivel: 3, partidos: [{ total: 900, gano: true, marcador: '2-1', lineas: [] }, { total: 1200, gano: true, marcador: '3-0', lineas: [] }] };
-    t.rivales = armarRivales(todos, elegidos.map(j => j.id), 77);
-    const g = JSON.parse(JSON.stringify(serializarTorneo(t, 1000)));
-    const r = restaurarTorneo(g, todos, 2000);
-    assert.equal(r.equipo[0].id, elegidos[4].id, 'mismo portero');
-    assert.deepEqual(r.equipo.map(j => j.id).sort(), elegidos.map(j => j.id).sort());
-    assert.equal(r.nivel, 3);
-    assert.deepEqual(r.rivales.map(x => x.jugadores.map(j => j.id)), t.rivales.map(x => x.jugadores.map(j => j.id)));
-    assert.equal(r.partidos[1].marcador, '3-0');
-});
-
-test('torneo guardado: se descarta si es viejo, raro o falta un jugador', () => {
-    const elegidos = todos.slice(30, 36);
-    const t = { equipo: ordenarConPortero(elegidos), semilla: 1, nivel: 2, partidos: [{ total: 10, gano: true, marcador: '1-0' }] };
-    const g = serializarTorneo(t, 0);
-    assert.ok(restaurarTorneo(g, todos, 10));
-    assert.equal(restaurarTorneo(g, todos, VIGENCIA_MS + 1), null);
-    assert.equal(restaurarTorneo({ ...g, nivel: 3 }, todos, 10), null, 'partidos que no cuadran');
-    assert.equal(restaurarTorneo({ ...g, partidos: [{ total: 10, gano: false }] }, todos, 10), null);
-    assert.equal(restaurarTorneo(g, todos.filter(j => j.id !== elegidos[2].id), 10), null);
-    assert.equal(restaurarTorneo(null, todos), null);
-    assert.equal(restaurarTorneo({ ...g, v: 99 }, todos, 10), null);
-});
-
 // ---------------- Práctica
 
 test('práctica: los pasos avanzan con lo que hace el participante', () => {
@@ -1008,17 +978,6 @@ test('tope de puntos: 5,000 por gol + 15,000 por partido + campeón, y suma de g
     assert.ok(totalTorneo(partidos, true) <= puntosMaximos(5, 5, true), `${totalTorneo(partidos, true)}`);
 });
 
-// ---------------- Abandono
-
-test('salir a media partida después del primer minuto cuenta como derrota', () => {
-    const elegidos = todos.slice(30, 36);
-    const t = { equipo: ordenarConPortero(elegidos), semilla: 1, nivel: 2, partidos: [{ total: 10, gano: true, marcador: '1-0' }] };
-    const temprano = restaurarTorneo(serializarTorneo(t, 0, { tiempo: 20, goles: [0, 1] }), todos, 10);
-    assert.equal(temprano.abandonado, null, 'en el primer minuto se vuelve a jugar');
-    const tarde = restaurarTorneo(serializarTorneo(t, 0, { tiempo: LIMITE_ABANDONO + 5, goles: [1, 2] }), todos, 10);
-    assert.deepEqual(tarde.abandonado, { marcador: '1-2' });
-});
-
 // ---------------- Logros
 
 test('logros: se ganan con lo que pasa en el partido y no se repiten', () => {
@@ -1052,28 +1011,9 @@ test('vestidor: se desbloquea con puntos y lo bloqueado no se puede usar', () =>
     assert.equal(otro.camisa, '#2563eb');
 });
 
-// ---------------- Reto del día
+// ---------------- Día
 
-test('reto del día: el mismo día da los mismos equipos y otro día cambia', () => {
-    const dia = diaReto(new Date(Date.UTC(2026, 10, 22, 12)));
-    assert.equal(dia, 20261122);
-    assert.equal(textoDia(dia), '22 de noviembre');
-    assert.ok(nivelReto(dia) >= 2 && nivelReto(dia) <= 4);
-    const a = equiposDelDia(todos, dia), b = equiposDelDia(todos, dia), c = equiposDelDia(todos, dia + 1);
-    assert.deepEqual(a.equipo.map(j => j.id), b.equipo.map(j => j.id));
-    assert.notDeepEqual(a.equipo.map(j => j.id), c.equipo.map(j => j.id));
-    assert.equal(a.equipo.length, POR_EQUIPO);
-    assert.equal(a.rival.jugadores.length, POR_EQUIPO);
-    assert.equal(new Set(a.equipo.map(j => j.id)).size, POR_EQUIPO);
-    assert.ok(Math.abs(mediaEquipo(a.equipo) - a.rival.media) <= 12, 'parejos');
-});
-
-test('reto del día con pocos jugadores: equipos completos sin repetidos dentro de cada uno', () => {
-    const pocos = todos.slice(0, 8);
-    const { equipo: e, rival } = equiposDelDia(pocos, 20260101);
-    assert.equal(new Set(e.map(j => j.id)).size, POR_EQUIPO);
-    assert.equal(new Set(rival.jugadores.map(j => j.id)).size, POR_EQUIPO);
-});
+test('día en hora UTC como AAAAMMDD', () => assert.equal(diaReto(new Date(Date.UTC(2026, 10, 22, 12))), 20261122));
 
 // ── Sprites de pixel art (sprite.js) ──
 import { spriteLado, spriteFrente, suavizar, ANCHO_SPRITE, ALTO_SPRITE, PEINADOS, PASES_SUAVIZADO } from '../public/js/juego/sprite.js';
@@ -1242,7 +1182,6 @@ import {
 } from '../public/js/juego/superpoderes.js';
 import { activarSuper } from '../public/js/juego/motor.js';
 import { porteroEnArco, margenPase, regate, lineaLibre, vieneSolo } from '../public/js/juego/ia.js';
-import { nivelPorElecciones, bonusDe, siguienteNivel, aplicarProgreso, UMBRALES, NIVEL_MAXIMO } from '../public/js/juego/progreso.js';
 import {
     nuevoHistorial, leerHistorial, sumarPartido, sumarElegidos, ranking, rankingDe, valor, MAX_JUGADORES,
 } from '../public/js/juego/historial.js';
@@ -1481,27 +1420,6 @@ test('IA: un rival en la línea corta el pase; el regate queda en la cancha; man
     assert.equal(vieneSolo(p, a), true);
     r.x = ANCHO / 2; r.y = 5;
     assert.equal(vieneSolo(p, a), false);
-});
-
-test('progreso: los más elegidos suben de nivel y de estadísticas (tope 99)', () => {
-    assert.equal(nivelPorElecciones(0), 1);
-    assert.equal(nivelPorElecciones(UMBRALES[1]), 2);
-    assert.equal(nivelPorElecciones(UMBRALES[1] - 1), 1);
-    assert.equal(nivelPorElecciones(99999), NIVEL_MAXIMO);
-    assert.equal(bonusDe(1), 0);
-    assert.equal(bonusDe(NIVEL_MAXIMO), NIVEL_MAXIMO - 1);
-    const sig = siguienteNivel(5);
-    assert.equal(sig.nivel, 2); assert.equal(sig.faltan, UMBRALES[2] - 5);
-    assert.ok(sig.avance > 0 && sig.avance < 1);
-    assert.equal(siguienteNivel(99999).siguiente, null);
-    const base = todos.slice(0, 3);
-    const subidos = aplicarProgreso(base, { [base[0].id]: 60, [base[1].id]: 0 });
-    assert.equal(subidos[0].nivel, nivelPorElecciones(60));
-    assert.equal(subidos[0].tiro, Math.min(99, base[0].tiro + bonusDe(subidos[0].nivel)));
-    assert.ok(subidos[0].media >= base[0].media);
-    assert.equal(subidos[1].tiro, base[1].tiro);
-    const tope = aplicarProgreso([{ ...base[2], tiro: 98 }], { [base[2].id]: 99999 })[0];
-    assert.equal(tope.tiro, 99);
 });
 
 test('historial del teléfono: suma partidos, elegidos y ordena faltistas', () => {
@@ -1940,15 +1858,9 @@ test('penales 3D: portería ↔ mundo, vuelo del balón y lanzamiento del porter
 test('recargar la página: vuelve a la pantalla donde estaba', async () => {
     const { destinoAlRecargar } = await import('../public/js/juego/recargar.js');
     assert.equal(destinoAlRecargar(null), null);
-    assert.deepEqual(destinoAlRecargar({ p: 'gacha-menu', g: true }), { gacha: true, p: 'gacha-menu', s: null });
-    assert.deepEqual(destinoAlRecargar({ p: 'gacha-perfil', g: true }), { gacha: true, p: 'gacha-perfil', s: null });
-    assert.deepEqual(destinoAlRecargar({ p: 'gacha-seccion', g: true, s: { tipo: 'jugador', arg: 'abc' } }), { gacha: true, p: 'gacha-seccion', s: { tipo: 'jugador', arg: 'abc' } });
-    assert.deepEqual(destinoAlRecargar({ p: 'gacha-seccion', g: true, s: null }), { gacha: true, p: 'gacha-menu', s: null });
-    // Un partido del gacha a medias no se retoma: al menú del gacha
-    assert.deepEqual(destinoAlRecargar({ p: 'partido', g: true }), { gacha: true, p: 'gacha-menu', s: null });
-    assert.deepEqual(destinoAlRecargar({ p: 'gacha-fin', g: true }), { gacha: true, p: 'gacha-menu', s: null });
-    // Torneo de siempre: menús tal cual (esperando a los jugadores si hace falta); partido a medias, al inicio
-    assert.deepEqual(destinoAlRecargar({ p: 'inicio', g: false }), { gacha: false, p: 'inicio', esperar: false });
-    assert.deepEqual(destinoAlRecargar({ p: 'top', g: false }), { gacha: false, p: 'top', esperar: true });
-    assert.deepEqual(destinoAlRecargar({ p: 'partido', g: false }), { gacha: false, p: 'inicio', esperar: false });
+    assert.deepEqual(destinoAlRecargar({ p: 'gacha-perfil' }), { gacha: true, p: 'gacha-perfil', s: null });
+    assert.deepEqual(destinoAlRecargar({ p: 'gacha-seccion', s: { tipo: 'jugador', arg: 'abc' } }), { gacha: true, p: 'gacha-seccion', s: { tipo: 'jugador', arg: 'abc' } });
+    for (const p of ['inicio', 'top', 'vestidor']) assert.deepEqual(destinoAlRecargar({ p }), { gacha: false, p });
+    // Lo que no se puede retomar (partido, minijuego, sección sin nombre) y las pantallas que ya no existen: al complejo
+    for (const p of ['partido', 'arcade', 'gacha-fin', 'gacha-seccion', 'gacha-menu', 'seleccion']) assert.deepEqual(destinoAlRecargar({ p }), { gacha: false, p: 'inicio' });
 });

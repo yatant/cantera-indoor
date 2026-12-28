@@ -30,16 +30,16 @@ const COLORES = {
 
 /** Colores de cada equipo: 0 = participante; rivales por nivel. */
 export const UNIFORMES = [
-    { camisa: '#d22a2d', short: '#ffffff', medias: '#d22a2d', numero: '#ffffff', portero: '#f59e0b', franja: '#ffffff' },
-    { camisa: '#16a34a', short: '#14532d', medias: '#ffffff', numero: '#ffffff', portero: '#a855f7' },
-    { camisa: '#2563eb', short: '#1e3a8a', medias: '#1e3a8a', numero: '#ffffff', portero: '#f97316', franja: '#93c5fd' },
-    { camisa: '#7c3aed', short: '#2e1065', medias: '#2e1065', numero: '#ffffff', portero: '#22c55e' },
+    { camisa: '#d22a2d', short: '#ffffff', medias: '#d22a2d', numero: '#ffffff', portero: '#facc15', franja: '#ffffff' },
+    { camisa: '#16a34a', short: '#14532d', medias: '#ffffff', numero: '#ffffff', portero: '#38bdf8' },
+    { camisa: '#2563eb', short: '#1e3a8a', medias: '#1e3a8a', numero: '#ffffff', portero: '#ef4444', franja: '#93c5fd' },
+    { camisa: '#0891b2', short: '#083344', medias: '#083344', numero: '#ffffff', portero: '#22c55e' },
     { camisa: '#111827', short: '#111827', medias: '#facc15', numero: '#facc15', portero: '#ef4444', franja: '#facc15' },
     { camisa: '#facc15', short: '#ffffff', medias: '#facc15', numero: '#111827', portero: '#0ea5e9', franja: '#111827' },
 ];
 const PIEL = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#ffdbac'];
 const PELO = ['#1f1308', '#3b2414', '#5a3a1e', '#111111', '#7a5230'];
-const COLORES_PUBLICO = ['#d22a2d', '#ffffff', '#facc15', '#2563eb', '#16a34a', '#f97316', '#e5e7eb', '#111827', '#a855f7', '#d22a2d'];
+const COLORES_PUBLICO = ['#d22a2d', '#ffffff', '#facc15', '#2563eb', '#16a34a', '#ef4444', '#e5e7eb', '#111827', '#38bdf8', '#d22a2d'];
 
 /**
  * Colores de cada clima (clima.js): cielo de arriba y de abajo, pasto, tinte de toda la pantalla y
@@ -49,7 +49,7 @@ export const PALETAS = {
     despejado: { cielo: ['#05070c', '#161b26'], pasto: ['#2b8a37', '#33a043'], tinte: null, luces: 1 },
     lluvia: { cielo: ['#030407', '#151a22'], pasto: ['#21732d', '#288535'], tinte: 'rgba(40,64,96,.16)', luces: 1.15 },
     nieve: { cielo: ['#1b2433', '#3b4759'], pasto: ['#3f7d47', '#478a50'], tinte: 'rgba(219,234,254,.08)', luces: 0.9 },
-    atardecer: { cielo: ['#2a1745', '#f2723a'], pasto: ['#3a8a32', '#43993a'], tinte: 'rgba(251,146,60,.10)', luces: 0.55 },
+    atardecer: { cielo: ['#10244d', '#e8564a'], pasto: ['#3a8a32', '#43993a'], tinte: 'rgba(255,120,100,.10)', luces: 0.55 },
 };
 /** Charcos fijos en la cancha cuando llueve (x, y en metros y tamaño). */
 const CHARCOS = [[6, 9, 1.6], [22, 15, 1.2], [11, 30, 1.9], [25, 37, 1.4], [16, 22, 1.1], [4, 41, 1.3], [19, 5, 1.0]];
@@ -248,9 +248,9 @@ export function crearDibujo(canvas, capa = null) {
             const sx = estado.ancho * 0.7 - (estado.camU - LARGO / 2) * g.s * 0.08, sy = fondo.y * 0.55;
             const sol = ctx.createRadialGradient(sx, sy, 0, sx, sy, g.s * 9);
             sol.addColorStop(0, 'rgba(255,237,180,.95)');
-            sol.addColorStop(0.08, 'rgba(253,186,116,.75)');
-            sol.addColorStop(0.4, 'rgba(249,115,22,.18)');
-            sol.addColorStop(1, 'rgba(249,115,22,0)');
+            sol.addColorStop(0.08, 'rgba(255,214,102,.75)');
+            sol.addColorStop(0.4, 'rgba(239,68,68,.18)');
+            sol.addColorStop(1, 'rgba(239,68,68,0)');
             ctx.fillStyle = sol;
             ctx.fillRect(0, 0, estado.ancho, fondo.y);
         } else if (alta()) {
@@ -913,7 +913,7 @@ export function crearDibujo(canvas, capa = null) {
         const rapidez = Math.hypot(a.vx, a.vy);
         const cuadro = !amonestado && rapidez > 1.2 ? Math.floor((((a.carrera * 2.3 / (Math.PI * 2)) % 1) + 1) % 1 * 8) : -1;
         const lado = amonestado ? (amonestado.y < a.y ? 1 : -1) : a.dir >= 0 ? 1 : -1;
-        const img = spriteDe({ piel: PIEL[2], pelo: PELO[3], peinado: 1, camisa: '#ec4899', short: '#111111', medias: '#111111',
+        const img = spriteDe({ piel: PIEL[2], pelo: PELO[3], peinado: 1, camisa: '#facc15', short: '#111111', medias: '#111111',
             franja: '#111111', guantes: false, cuadro, pose: amonestado ? 'arriba' : 'normal', cara: amonestado ? 'grito' : 'normal' });
         const esc = H / ALTO_JUGADOR_PX;
         ctx.save();
@@ -1113,11 +1113,11 @@ export function crearDibujo(canvas, capa = null) {
         const r = Math.max(8, p.k * 0.55);
         ctx.save();
         const cola = ctx.createLinearGradient(x, y, x + 120, y - 160);
-        cola.addColorStop(0, 'rgba(253,186,116,.9)'); cola.addColorStop(1, 'rgba(244,63,94,0)');
+        cola.addColorStop(0, 'rgba(255,214,102,.9)'); cola.addColorStop(1, 'rgba(244,63,94,0)');
         ctx.strokeStyle = cola; ctx.lineWidth = r * 1.4; ctx.lineCap = 'round';
         ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 120, y - 160); ctx.stroke();
         const bola = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, 1, x, y, r);
-        bola.addColorStop(0, '#fff7ed'); bola.addColorStop(0.4, '#fb923c'); bola.addColorStop(1, '#9f1239');
+        bola.addColorStop(0, '#fff7ed'); bola.addColorStop(0.4, '#ff5a3f'); bola.addColorStop(1, '#8a1220');
         ctx.fillStyle = bola;
         ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
@@ -1205,22 +1205,22 @@ export function crearDibujo(canvas, capa = null) {
         const rnd = Math.random;
         const agregar = (q) => estado.particulas.push({ x: b.x + (rnd() - 0.5) * 0.3 * escala, y: b.y + (rnd() - 0.5) * 0.3 * escala, z: b.z + 0.22 * escala, vx: 0, vy: 0, vz: 0, ...q });
         if (poder === 'fuego') {
-            for (let n = 0; n < 2; n++) agregar({ vz: 1.5 + rnd() * 2, vida: 0.35 + rnd() * 0.3, color: rnd() < 0.5 ? '#f97316' : '#fde047', flota: true, tam: 0.12 });
+            for (let n = 0; n < 2; n++) agregar({ vz: 1.5 + rnd() * 2, vida: 0.35 + rnd() * 0.3, color: rnd() < 0.5 ? '#ff4a35' : '#fde047', flota: true, tam: 0.12 });
         } else if (poder === 'hielo') {
             agregar({ vx: (rnd() - 0.5) * 2, vy: (rnd() - 0.5) * 2, vz: 0.5, vida: 0.7, color: rnd() < 0.5 ? '#ffffff' : '#bfdbfe', flota: true, tam: 0.1, copo: true });
         } else if (poder === 'rayo') {
             if (rnd() < 0.7) agregar({ vx: (rnd() - 0.5) * 6, vy: (rnd() - 0.5) * 6, vz: (rnd() - 0.5) * 4, vida: 0.18, color: rnd() < 0.5 ? '#fde047' : '#ffffff', flota: true, tam: 0.08 });
         } else if (poder === 'fantasma') {
-            agregar({ vz: 0.4, vida: 0.6, color: 'rgba(196,181,253,.55)', flota: true, tam: 0.28 });
+            agregar({ vz: 0.4, vida: 0.6, color: 'rgba(191,219,254,.55)', flota: true, tam: 0.28 });
         } else if (poder === 'canon') {
             agregar({ vz: 0.6, vida: 0.6, color: rnd() < 0.5 ? 'rgba(120,120,120,.6)' : 'rgba(239,68,68,.7)', flota: true, tam: 0.2 });
         } else if (poder === 'chanfle') {
             agregar({ vz: 0, vida: 0.45, color: 'rgba(34,211,238,.7)', flota: true, tam: 0.1 });
         } else if (poder === 'meteoro') {
-            for (let n = 0; n < 3; n++) agregar({ vz: 0.5 + rnd(), vida: 0.4 + rnd() * 0.4, color: ['#fb923c', '#fde047', '#f43f5e'][n], flota: true, tam: 0.16 + rnd() * 0.1 });
+            for (let n = 0; n < 3; n++) agregar({ vz: 0.5 + rnd(), vida: 0.4 + rnd() * 0.4, color: ['#ff5a3f', '#fde047', '#f43f5e'][n], flota: true, tam: 0.16 + rnd() * 0.1 });
         } else if (poder === 'gigante') {
             if (b.z < 0.3) agregar({ vx: (rnd() - 0.5) * 3, vy: (rnd() - 0.5) * 3, vz: 1 + rnd() * 2, z: 0.05, vida: 0.5, color: rnd() < 0.5 ? '#7c5a2c' : '#4ade80', tam: 0.1 });
-            if (rnd() < 0.5) agregar({ vz: 0.8, vida: 0.4, color: 'rgba(244,114,182,.6)', flota: true, tam: 0.16 });
+            if (rnd() < 0.5) agregar({ vz: 0.8, vida: 0.4, color: 'rgba(74,222,128,.6)', flota: true, tam: 0.16 });
         }
     }
 
@@ -1264,8 +1264,8 @@ export function crearDibujo(canvas, capa = null) {
         if (escala > 1.2) {
             // Aura rosa del balón gigante
             const aura = ctx.createRadialGradient(p.x, p.y, r * 0.8, p.x, p.y, r * 1.9);
-            aura.addColorStop(0, 'rgba(244,114,182,.45)');
-            aura.addColorStop(1, 'rgba(244,114,182,0)');
+            aura.addColorStop(0, 'rgba(74,222,128,.45)');
+            aura.addColorStop(1, 'rgba(74,222,128,0)');
             ctx.fillStyle = aura;
             ctx.fillRect(p.x - r * 2, p.y - r * 2, r * 4, r * 4);
         }
@@ -1397,6 +1397,17 @@ export function crearDibujo(canvas, capa = null) {
         ctx.strokeText(corto(j.nombre), x + (izquierda ? 22 : -22), y);
         ctx.fillStyle = '#fde68a';
         ctx.fillText(corto(j.nombre), x + (izquierda ? 22 : -22), y);
+    }
+
+    /** Fútbol Loco: cajas sorpresa en la vista clásica (en 3D las pone dibujo3d.js). */
+    function cajasLocas(g, partido) {
+        for (const c of partido.loco.cajas) {
+            const p = proyectar(g, c.x, c.y, 0.5 + (1 - Math.min(1, c.t / 0.5)) * 6), l = 0.95 * p.k;
+            ctx.fillStyle = '#ffd92e'; ctx.strokeStyle = '#0c2047'; ctx.lineWidth = 3;
+            ctx.fillRect(p.x - l / 2, p.y - l / 2, l, l); ctx.strokeRect(p.x - l / 2, p.y - l / 2, l, l);
+            ctx.fillStyle = '#0c2047'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `900 ${Math.round(l * 0.8)}px sans-serif`;
+            ctx.fillText('?', p.x, p.y + 1);
+        }
     }
 
     /** Radar con todos los jugadores (arriba al centro): ayuda a ver lo que queda fuera de cámara. */
@@ -1626,11 +1637,11 @@ export function crearDibujo(canvas, capa = null) {
             const rnd = Math.random;
             if (poder === 'rayo') estado.rayos.push({ x, y, t: 0.35, semilla: rnd() });
             if (poder === 'canon' || poder === 'gigante') {
-                estado.ondas.push({ x, y, t: 0.6, dura: 0.6, radio: 6, color: poder === 'canon' ? '#fca5a5' : '#f9a8d4' });
+                estado.ondas.push({ x, y, t: 0.6, dura: 0.6, radio: 6, color: poder === 'canon' ? '#fca5a5' : '#bfdbfe' });
                 estado.sacudida = Math.max(estado.sacudida, 0.5);
             }
             if (poder === 'hielo') estado.escarcha = 1.2;
-            const colores = { fuego: ['#f97316', '#fde047'], hielo: ['#ffffff', '#bfdbfe'], fantasma: ['#c4b5fd', '#ede9fe'], chanfle: ['#22d3ee', '#a5f3fc'], canon: ['#ef4444', '#9ca3af'], rayo: ['#fde047', '#ffffff'], gigante: ['#f472b6', '#fbcfe8'] }[poder] || ['#fff', '#fff'];
+            const colores = { fuego: ['#ff4a35', '#fde047'], hielo: ['#ffffff', '#bfdbfe'], fantasma: ['#bfdbfe', '#eff6ff'], chanfle: ['#22d3ee', '#a5f3fc'], canon: ['#ef4444', '#9ca3af'], rayo: ['#fde047', '#ffffff'], gigante: ['#4ade80', '#bbf7d0'] }[poder] || ['#fff', '#fff'];
             for (let n = 0; n < 24; n++) {
                 const a = rnd() * Math.PI * 2, v = 2 + rnd() * 4;
                 estado.particulas.push({ x, y, z: 0.4, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 1 + rnd() * 3, vida: 0.4 + rnd() * 0.4, color: colores[n % 2], flota: true, tam: 0.1 });
@@ -1647,7 +1658,7 @@ export function crearDibujo(canvas, capa = null) {
                 estado.ondas.push({ x, y, t: 0.45, dura: 0.45, radio: PODERES_DEFENSA.viento.radio * 0.6, color: '#ecfdf5' });
                 estado.sacudida = Math.max(estado.sacudida, 0.3);
             }
-            const colores = { guante: ['#fbbf24', '#fef3c7'], iman: ['#ef4444', '#e5e7eb'], viento: ['#6ee7b7', '#ffffff'], lodo: ['#7c5223', '#a16207'], lento: ['#c4b5fd', '#ede9fe'] }[poder] || ['#fff', '#fff'];
+            const colores = { guante: ['#fbbf24', '#fef3c7'], iman: ['#ef4444', '#e5e7eb'], viento: ['#6ee7b7', '#ffffff'], lodo: ['#7c5223', '#a16207'], lento: ['#bfdbfe', '#eff6ff'] }[poder] || ['#fff', '#fff'];
             for (let n = 0; n < 22; n++) {
                 const a = rnd() * Math.PI * 2, v = poder === 'viento' ? 5 + rnd() * 5 : 1.5 + rnd() * 3.5;
                 estado.particulas.push({ x, y, z: poder === 'lodo' ? 0.05 : 0.6, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 1 + rnd() * 3, vida: 0.4 + rnd() * 0.4, color: colores[n % 2], flota: poder !== 'lodo', tam: 0.1 });
@@ -1673,7 +1684,7 @@ export function crearDibujo(canvas, capa = null) {
             if (e.poder === 'teletransporte' && e.x2 !== undefined) {
                 chispas(e.x2, e.y2, 30, 3);
                 estado.ondas.push({ x: e.x, y: e.y, t: 0.5, dura: 0.5, radio: 2.5, color: d.color });
-                estado.ondas.push({ x: e.x2, y: e.y2, t: 0.5, dura: 0.5, radio: 2.5, color: '#f5d0fe' });
+                estado.ondas.push({ x: e.x2, y: e.y2, t: 0.5, dura: 0.5, radio: 2.5, color: '#bfdbfe' });
             } else if (e.poder === 'terremoto') {
                 estado.sacudida = Math.max(estado.sacudida, 1.3);
                 for (let n = 0; n < 5; n++) estado.grietas.push({ x: e.x + (rnd() - 0.5) * 14, y: e.y + (rnd() - 0.5) * 20, t: 2.5, semilla: rnd() });
@@ -1705,7 +1716,7 @@ export function crearDibujo(canvas, capa = null) {
                     estado.particulas.push({ x, y, z: 0.9, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 1 + rnd() * 3, vida: 0.6 + rnd() * 0.4, color: rnd() < 0.5 ? '#ffffff' : '#93c5fd', tam: 0.09 });
                 }
             } else if (tipo === 'aplastar') {
-                estado.ondas.push({ x, y, t: 0.5, dura: 0.5, radio: 3, color: '#fbcfe8' });
+                estado.ondas.push({ x, y, t: 0.5, dura: 0.5, radio: 3, color: '#bbf7d0' });
                 estado.sacudida = Math.max(estado.sacudida, 0.4);
                 for (let n = 0; n < 14; n++) {
                     const a = rnd() * Math.PI * 2;
@@ -1784,10 +1795,10 @@ export function crearDibujo(canvas, capa = null) {
             flotantes(g, dt);
             if ((partido.defensa || []).some(d => defensaActiva(d, 'lento'))) {
                 // Cámara lenta: tinte lila y franjas que bajan despacio
-                ctx.fillStyle = 'rgba(167,139,250,.2)';
+                ctx.fillStyle = 'rgba(96,165,250,.2)';
                 ctx.fillRect(0, 0, estado.ancho, estado.alto);
                 const orilla = ctx.createRadialGradient(estado.ancho / 2, estado.alto / 2, estado.alto * 0.35, estado.ancho / 2, estado.alto / 2, estado.ancho * 0.7);
-                orilla.addColorStop(0, 'rgba(91,33,182,0)'); orilla.addColorStop(1, 'rgba(91,33,182,.45)');
+                orilla.addColorStop(0, 'rgba(23,70,196,0)'); orilla.addColorStop(1, 'rgba(23,70,196,.45)');
                 ctx.fillStyle = orilla;
                 ctx.fillRect(0, 0, estado.ancho, estado.alto);
                 ctx.fillStyle = 'rgba(255,255,255,.07)';
@@ -1806,6 +1817,7 @@ export function crearDibujo(canvas, capa = null) {
             }
             if (partido.repeticion) marcoRepeticion();
             else {
+                if (partido.loco && !capa) cajasLocas(g, partido);
                 if (!partido.sinRadar) radar(partido, uniformes);   // por turnos se ve toda la cancha
                 indicadorFuera(g, partido, 0);
                 if (partido.humanos?.[1] && !partido.enLinea) indicadorFuera(g, partido, 1);

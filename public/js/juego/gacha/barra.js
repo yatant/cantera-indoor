@@ -1,5 +1,5 @@
 // Juego gacha: barra superior global (sistema de diseño, css/juego-sistema.css → «Barra superior global»).
-// El home (#p-gacha-menu) usa la versión completa; cada sección (#p-gacha-seccion) la compacta con el mismo
+// El home (#p-inicio) usa la versión completa; cada sección (#p-gacha-seccion) la compacta con el mismo
 // chip de cuenta (avatar + nivel + XP) y las mismas píldoras de energía, monedas y diamantes.
 import { avanceCuenta } from './reglas.js';
 import { ENERGIA_JUEGO, energiaJuego, textoSiguiente } from './energia.js';
