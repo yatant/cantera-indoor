@@ -30,6 +30,11 @@ object CamposError {
         Regex("^El stock mínimo") to "stockMinimo",
         Regex("^Ya hay otro producto con ese código de barras") to "codigo",
         Regex("^La foto debe ser un enlace") to "imagenUrl",
+        // Promociones (Catálogo) y descuento con PIN (Caja)
+        Regex("^El porcentaje va de") to "porcentaje",
+        Regex("^Las piezas que lleva") to "lleva",
+        Regex("^Las piezas que paga") to "paga",
+        Regex("^(El descuento (va de|es muy chico|debe ser menor)|Escribe de cuánto es el descuento)") to "valor",
         // Inventario (movimiento y traspaso)
         Regex("^(Escribe una cantidad entera|Escribe cuántas piezas pasan)") to "cantidad",
         Regex("^En .+ solo hay \\d+ piezas?\\.$") to "cantidad",

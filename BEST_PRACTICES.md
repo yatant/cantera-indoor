@@ -195,6 +195,7 @@ Después de desplegar, abre la web, la TV y la app y verifica el flujo tocado.
 - **Código:** todo cambio termina en GitHub (`git push`), no solo en la computadora.
 - **Alerta de presupuesto** en Google Cloud Billing para enterarte de cualquier pico.
 - **Monitoreo de uso:** Firebase Console → Firestore → Uso; Google Cloud → Monitoring para detalle por operación.
+- **Errores de la web:** `public/js/errores-web.js` va como primer script en la web, la TV y todas las páginas del panel (`scripts/errores-web.test.mjs` lo revisa). Al primer error descarga `errores-web-enviar.js` y suma 1 en `errores_web/{día_huella}`. Sin errores no cuesta nada; con errores, máximo 5 escrituras por navegador al día. No guarda correos, teléfonos ni parámetros de la dirección. El admin los ve y borra en Cuenta → Errores de la web. Con `createApp`, conecta `app.config.errorHandler` a `window.reportarError`.
 - **App Check: apagado** en la web, el panel y la app. La protección son las reglas (`firestore.rules`, `database.rules.json`).
   - Se quitó de la web pública (diciembre 2026) porque Firestore esperaba el pase de reCAPTCHA antes de pedir datos: en la primera visita (o tras más de una hora) los partidos tardaban ~5 s en verse; sin él, menos de 1 s. Además descargaba ~360 KB y, en modo de monitoreo, no bloqueaba nada.
   - El panel web (`/admin/`) y la app Android ya no lo usaban: todo ahí exige sesión. Se quitó por los tokens de depuración por teléfono y la huella de Play Integrity.

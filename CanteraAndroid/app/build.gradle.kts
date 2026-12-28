@@ -85,6 +85,9 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
 
+    // Leer códigos de barras con la cámara (caja y catálogo): lo hace Google Play Services, sin pedir permiso de cámara.
+    implementation(libs.play.services.code.scanner)
+
     // Transmisión en vivo a Facebook, YouTube u otro servidor RTMP (ui/transmision/): cámara, micrófono y envío.
     implementation(libs.rootencoder.library)
 

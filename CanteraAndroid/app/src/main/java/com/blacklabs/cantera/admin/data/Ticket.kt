@@ -66,10 +66,17 @@ object Ticket {
         envolver("Cajero: ${t.cajero}", columnas).forEach { add(LineaTicket(it)) }
         add(sep)
         t.items.forEach { i ->
-            renglon("${i.cantidad} x ${i.nombre}", dinero(i.subtotalCent), columnas).forEach { add(LineaTicket(it)) }
+            renglon("${i.cantidad} x ${i.nombre}", dinero(i.listaCent), columnas).forEach { add(LineaTicket(it)) }
             if (i.cantidad > 1) add(LineaTicket("    ${dinero(i.precioCent)} c/u"))
+            if (i.promoCent > 0) renglon("  ${i.promo.ifEmpty { "Promoción" }}", "-${dinero(i.promoCent)}", columnas).forEach { add(LineaTicket(it)) }
         }
         add(sep)
+        // Lo que se descontó con PIN (el resto del descuento de cada renglón es de su promoción, que va debajo de él)
+        val manual = t.items.sumOf { it.descuentoCent - it.promoCent }
+        if (manual > 0) {
+            add(LineaTicket(renglon("Subtotal", dinero(t.totalCent + manual), columnas).first()))
+            add(LineaTicket(renglon("Descuento", "-${dinero(manual)}", columnas).first()))
+        }
         add(LineaTicket(renglon("TOTAL", dinero(t.totalCent), columnas / 2).first(), negrita = true, grande = true))
         add(LineaTicket(renglon("${t.unidades} piezas", METODOS[t.metodo] ?: t.metodo, columnas).first()))
         t.pagoConCent?.let { pago ->

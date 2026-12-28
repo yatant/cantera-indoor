@@ -1454,3 +1454,18 @@ main#contenido:focus { outline: none; }
 @media (max-width: 420px) { .pasos button { font-size: 11px; gap: 4px; } }
 /* Por pasos: alto fijo, no cambia de tamaño al cambiar de paso (si un paso es más largo se desplaza por dentro) */
 .form-vista.con-pasos { height: min(92vh, 720px); }
+
+/* ---------- Caja: promociones, descuento con PIN y lector con la cámara ---------- */
+.promo-linea { display: block; font-size: 12px; font-weight: 700; color: var(--win); }
+.descuento-ticket { display: flex; align-items: center; gap: 8px; padding-top: 10px; font-size: 13px; color: var(--text-2); }
+.descuento-ticket > span { flex: 1; min-width: 0; }
+.search .btn-camara { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); }
+.search:has(.btn-camara) .input { padding-right: 56px; }
+.lista-promos { max-height: 50vh; overflow: auto; }
+.lista-promos .linea { width: 100%; grid-template-columns: minmax(0, 1fr) auto; background: none; border: 0; border-bottom: 1px solid var(--border); color: inherit; font: inherit; text-align: left; cursor: pointer; min-height: 48px; }
+.lista-promos .linea > span:first-child { display: grid; gap: 2px; }
+.lista-promos .faint { font-size: 12px; }
+.lector { width: min(480px, 94vw); }
+.lector-vista { position: relative; overflow: hidden; border-radius: 12px; background: #000; aspect-ratio: 4 / 3; }
+.lector-vista video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.lector-vista::after { content: ''; position: absolute; inset: 28% 10%; border: 3px solid #fff; border-radius: 12px; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .35); pointer-events: none; }

@@ -211,9 +211,13 @@ private fun VentaCard(v: VentaGuardada, abierta: Boolean, onClick: () -> Unit, o
                 v.items.forEach { it ->
                     Row {
                         Text("${it.cantidad} × ${it.nombre} (${dinero(it.precioCent)})", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                        Text(dinero(it.subtotalCent), style = MaterialTheme.typography.bodySmall)
+                        Text(dinero(it.listaCent), style = MaterialTheme.typography.bodySmall)
                     }
                 }
+                v.items.filter { it.promoCent > 0 }.forEach { RenglonDescuento("${it.promo} (${it.nombre})", it.promoCent) }
+                if (v.descuentoManualCent > 0) RenglonDescuento(
+                    "Descuento · autorizó ${v.autorizoNombre}" + v.motivo.ifBlank { null }?.let { " · $it" }.orEmpty(), v.descuentoManualCent,
+                )
                 if (v.esCortesia) {
                     Text(
                         "Cortesía sin cobrar · costo ${dinero(v.costoCent)}" + v.motivo.ifBlank { null }?.let { " · $it" }.orEmpty(),
@@ -234,5 +238,14 @@ private fun VentaCard(v: VentaGuardada, abierta: Boolean, onClick: () -> Unit, o
                 }
             }
         }
+    }
+}
+
+/** Lo que se descontó en una venta: promoción o descuento con PIN. */
+@Composable
+private fun RenglonDescuento(texto: String, cent: Long) {
+    Row {
+        Text(texto, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+        Text("−${dinero(cent)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Errores de la web · Cantera Panel</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="/icons/icono.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/saira.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/saira-italica.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/fuentes.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
+  <link rel="stylesheet" href="/css/cantera.css">
+  <link rel="stylesheet" href="/css/admin.css">
+  <link rel="stylesheet" href="/css/admin-pantallas.css">
+  <script src="/js/errores-web.js" defer></script>
+  <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
+  <script src="/js/tema.js"></script>
+</head>
+<body>
+<div id="app" v-cloak>
+<pos-marco>
+  <section>
+    <div class="page-head"><div><h1>Errores de la web</h1><p>Fallos de la web pública, la TV y el panel en los teléfonos y computadoras de quienes los usan. Los de la app están en Firebase → Crashlytics.</p></div>
+      <button class="btn" :disabled="s.cargando" @click="cargar"><i class="fa-solid fa-rotate"></i> Actualizar</button></div>
+    <div v-if="s.cargando" class="esqueleto" role="status" aria-label="Cargando…"></div>
+    <div v-else-if="s.error" class="card empty"><i class="fa-solid fa-triangle-exclamation"></i><h3>No se pudieron leer</h3><p>{{ s.error }}</p></div>
+    <div v-else-if="!errores.length" class="card empty"><i class="fa-solid fa-circle-check"></i><h3>Sin errores</h3><p>Cuando algo falle en la web aparecerá aquí.</p></div>
+    <template v-else>
+      <div v-for="e in errores" :key="e.ids[0]" class="card" style="margin-bottom:10px;padding:12px 14px">
+        <div class="entrada-top"><b style="overflow-wrap:anywhere">{{ e.mensaje }}</b><span class="chip">{{ e.veces }} {{ e.veces === 1 ? 'vez' : 'veces' }}</span></div>
+        <div class="faint" style="font-size:13px;overflow-wrap:anywhere">{{ e.pagina }}<template v-if="e.origen"> · {{ e.origen }}</template></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px"><span class="faint" style="font-size:12px">Último: {{ e.ultimoDia }} · {{ e.navegador }}<template v-if="e.dias > 1"> · {{ e.dias }} días</template></span>
+          <button class="btn sm" :disabled="s.quitando" @click="quitar(e)"><i class="fa-solid fa-check"></i> Ya se arregló</button></div>
+      </div>
+    </template>
+  </section>
+</pos-marco>
+</div>
+<script type="module" src="/js/admin/cuenta/errores.js"></script>
+</body>
+</html>

@@ -114,4 +114,19 @@ class CamposErrorTest {
             "Sin conexión. Intenta de nuevo." to null,
         ).forEach { (m, esperado) -> assertEquals(m, esperado, CamposError.campo(m, c)) }
     }
+
+    @Test
+    fun `promociones y descuento de la caja`() {
+        val c = listOf("nombre", "lleva", "paga", "porcentaje", "valor", "pin")
+        listOf(
+            "El porcentaje va de 1 a 100." to "porcentaje",
+            "Las piezas que lleva van de 2 a 20." to "lleva",
+            "Las piezas que paga deben ser menos que las que lleva." to "paga",
+            "El descuento va de 1 a 99 %." to "valor",
+            "Escribe de cuánto es el descuento." to "valor",
+            "El descuento es muy chico para este ticket." to "valor",
+            "El descuento debe ser menor que el total. Para no cobrar nada usa Cortesía." to "valor",
+            "Elige la categoría." to null,
+        ).forEach { (m, esperado) -> assertEquals(m, esperado, CamposError.campo(m, c)) }
+    }
 }
