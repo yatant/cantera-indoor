@@ -124,4 +124,30 @@ class TicketTest {
         assertEquals(0x1B.toByte(), sin[2]); assertEquals(0x61.toByte(), sin[3])
         assertEquals(0x04.toByte(), sin.last())
     }
+
+    @Test
+    fun `la promocion va debajo de su producto y el descuento con PIN antes del total`() {
+        val items = listOf(
+            item("Coca-Cola 600 ml", 2, 2500).copy(descuentoCent = 2700, promoCent = 2500, promo = "2x1 en bebidas"),
+            item("Papas", 1, 1800).copy(descuentoCent = 100),
+        )
+        val l = Ticket.lineas(venta.copy(items = items, pagoConCent = 5000), 32).map { it.texto }
+        fun sp(n: Int) = " ".repeat(n)
+        assertEquals(
+            listOf(
+                "2 x Coca-Cola 600 ml" + sp(6) + "\$50.00",
+                "    \$25.00 c/u",
+                "  2x1 en bebidas" + sp(9) + "-\$25.00",
+                "1 x Papas" + sp(17) + "\$18.00",
+                "-".repeat(32),
+                "Subtotal" + sp(18) + "\$43.00",
+                "Descuento" + sp(17) + "-\$3.00",
+                "TOTAL     \$40.00",
+                "3 piezas" + sp(16) + "Efectivo",
+                "Pagó con" + sp(18) + "\$50.00",
+                "Cambio" + sp(20) + "\$10.00",
+            ),
+            l.drop(5).dropLast(2),
+        )
+    }
 }

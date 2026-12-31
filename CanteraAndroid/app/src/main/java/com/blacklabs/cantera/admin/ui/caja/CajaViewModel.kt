@@ -3,6 +3,12 @@ package com.blacklabs.cantera.admin.ui.caja
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.blacklabs.cantera.admin.data.Autorizacion
+import com.blacklabs.cantera.admin.data.Codigos
+import com.blacklabs.cantera.admin.data.Cuenta
+import com.blacklabs.cantera.admin.data.DescuentoAutorizado
+import com.blacklabs.cantera.admin.data.DescuentoManual
+import com.blacklabs.cantera.admin.data.Descuentos
+import com.blacklabs.cantera.admin.data.Promocion
 import com.blacklabs.cantera.admin.data.IntentosPin
 import com.blacklabs.cantera.admin.data.MasVendidos
 import com.blacklabs.cantera.admin.data.PinAdmin
@@ -77,6 +83,11 @@ data class CajaUiState(
     val dandoCortesia: Boolean = false,
     /** Error de la cortesía en curso (PIN incorrecto, bloqueo…), para mostrarlo dentro del diálogo. */
     val errorCortesia: String? = null,
+    val promociones: List<Promocion> = emptyList(),
+    /** Descuento autorizado con PIN para el ticket de ahora; si cambia el carrito, se quita. */
+    val descuento: DescuentoAutorizado? = null,
+    val revisandoDescuento: Boolean = false,
+    val errorDescuento: String? = null,
     /** Último ticket cobrado en este dispositivo, para reimprimirlo. */
     val ultimoTicket: TicketVenta? = null,
 ) {
@@ -87,7 +98,13 @@ data class CajaUiState(
     val variosPuntos get() = PuntosVenta.disponibles(puntosGuardados, inactivos = true).size > 1
 
     val salidasCent get() = salidas.filterNot { it.cancelado }.sumOf { it.montoCent }
-    val totalCent get() = carrito.sumOf { it.subtotalCent }
+    /** Promociones del día y descuento autorizado, por renglón ([Descuentos], igual que la web). */
+    val cuenta: Cuenta by lazy { cuentaCon(descuento?.manual) }
+    val totalCent get() = cuenta.totalCent
+
+    fun cuentaCon(manual: DescuentoManual?) =
+        Descuentos.calcular(carrito.map { it.producto to it.cantidad }, promociones, LocalDateTime.now().dayOfWeek.value % 7, manual)
+
     val unidades get() = carrito.sumOf { it.cantidad }
     val categorias get() = productos.map { it.categoria }.distinct().sorted()
 
@@ -135,6 +152,8 @@ class CajaViewModel(
     private var inicializandoVendidos = false
     private var activosCatalogo: List<Producto> = emptyList()
     private var intentosPin = IntentosPin()
+    /** Productos y cantidades del ticket para el que se autorizó el descuento. */
+    private var carritoAutorizado: List<Pair<String, Long>> = emptyList()
 
     init {
         viewModelScope.launch {
@@ -168,6 +187,17 @@ class CajaViewModel(
         }
         viewModelScope.launch {
             repo.pines().collect { l -> _state.update { it.copy(autorizadores = PinCortesia.autorizadores(l)) } }
+        }
+        viewModelScope.launch {
+            repo.promociones().collect { l -> _state.update { it.copy(promociones = l) } }
+        }
+        // El admin autorizó el descuento para ese ticket: si cambian los productos o las cantidades, se quita
+        viewModelScope.launch {
+            _state.map { s -> s.carrito.map { it.producto.id to it.cantidad } }.distinctUntilChanged().collect { ahora ->
+                if (_state.value.descuento == null || ahora == carritoAutorizado) return@collect
+                _state.update { it.copy(descuento = null) }
+                if (ahora.isNotEmpty()) _mensajes.emit("Cambió el ticket: el descuento se quitó. Vuelve a autorizarlo.")
+            }
         }
         viewModelScope.launch {
             repo.catalogo.collect { cat ->
@@ -248,7 +278,7 @@ class CajaViewModel(
         val codigo = texto.trim()
         if (codigo.isEmpty()) return false
         val s = _state.value
-        val porCodigo = s.productos.firstOrNull { it.codigo.isNotEmpty() && it.codigo == codigo }
+        val porCodigo = Codigos.producto(s.productos, codigo)
         val producto = porCodigo ?: s.filtrar(texto, categoria).singleOrNull()
         if (producto == null) {
             _mensajes.tryEmit(if (codigo.all { it.isDigit() }) "No hay ningún producto con el código $codigo" else "Elige el producto de la lista")
@@ -362,6 +392,57 @@ class CajaViewModel(
 
     // ---------- Cortesía (sale sin cobrarse con el PIN de un admin; ver POS.md → «Cortesías») ----------
 
+    /** Lo que se puede revisar sin calcular el hash: bloqueo, quién autoriza y PIN vacío. */
+    private fun errorAntesDelPin(admin: PinAdmin?, pin: String): String? {
+        val espera = intentosPin.segundosBloqueo(System.currentTimeMillis())
+        return when {
+            espera > 0 -> "Demasiados intentos. Espera $espera s."
+            admin == null -> "Elige quién autoriza."
+            pin.isEmpty() -> "Escribe el PIN."
+            else -> null
+        }
+    }
+
+    /** Revisa el PIN de [admin] y cuenta los intentos. Regresa el error para el usuario, o null si es correcto. */
+    private suspend fun revisarPin(admin: PinAdmin, pin: String): String? {
+        // PBKDF2 tarda un poco a propósito: fuera del hilo principal
+        if (withContext(Dispatchers.Default) { PinCortesia.verificar(pin, admin) }) {
+            intentosPin = IntentosPin()
+            return null
+        }
+        intentosPin = intentosPin.fallo(System.currentTimeMillis())
+        val bloqueo = intentosPin.segundosBloqueo(System.currentTimeMillis())
+        return if (bloqueo > 0) "PIN incorrecto. Espera $bloqueo s para volver a intentar."
+        else "PIN incorrecto. Te quedan ${PinCortesia.INTENTOS_MAX - intentosPin.fallos} intentos."
+    }
+
+    // ---------- Descuento al ticket con el PIN de un admin (ver POS.md → «Promociones y descuentos») ----------
+
+    fun limpiarErrorDescuento() = _state.update { it.copy(errorDescuento = null) }
+
+    fun quitarDescuento() = _state.update { it.copy(descuento = null) }
+
+    /** [valor]: porcentaje entero o centavos; null si no se pudo leer lo escrito. */
+    fun aplicarDescuento(porcentaje: Boolean, valor: Long?, admin: PinAdmin?, pin: String, motivo: String, onDone: () -> Unit) {
+        val s = _state.value
+        if (s.revisandoDescuento || s.carrito.isEmpty()) return
+        val e = Descuentos.error(porcentaje, valor, s.cuenta.baseCent) ?: errorAntesDelPin(admin, pin)
+        if (e != null || admin == null || valor == null) return _state.update { it.copy(errorDescuento = e) }
+        _state.update { it.copy(revisandoDescuento = true, errorDescuento = null) }
+        viewModelScope.launch {
+            val msg = revisarPin(admin, pin)
+            if (msg != null) {
+                _state.update { it.copy(revisandoDescuento = false, errorDescuento = msg) }
+                return@launch
+            }
+            carritoAutorizado = s.carrito.map { it.producto.id to it.cantidad }
+            val autorizado = DescuentoAutorizado(DescuentoManual(porcentaje, valor), Autorizacion(admin.uid, admin.nombre, motivo.trim()))
+            _state.update { it.copy(revisandoDescuento = false, descuento = autorizado) }
+            onDone()
+            _mensajes.emit("Descuento de ${dinero(_state.value.cuenta.manualCent)} aplicado, autorizó ${admin.nombre}")
+        }
+    }
+
     fun limpiarErrorCortesia() = _state.update { it.copy(errorCortesia = null) }
 
     /** Revisa el PIN de [admin] y registra el carrito como cortesía: baja del stock, total $0, no cuenta en el efectivo. */
@@ -369,24 +450,16 @@ class CajaViewModel(
         val s = _state.value
         if (s.dandoCortesia || s.carrito.isEmpty()) return
         val turno = s.turno ?: return _state.update { it.copy(errorCortesia = "Abre tu turno antes de dar una cortesía.") }
-        val espera = intentosPin.segundosBloqueo(System.currentTimeMillis())
-        if (espera > 0) return _state.update { it.copy(errorCortesia = "Demasiados intentos. Espera $espera s.") }
-        if (admin == null) return _state.update { it.copy(errorCortesia = "Elige quién autoriza.") }
-        if (pin.isEmpty()) return _state.update { it.copy(errorCortesia = "Escribe el PIN.") }
+        errorAntesDelPin(admin, pin)?.let { e -> return _state.update { it.copy(errorCortesia = e) } }
+        if (admin == null) return
         _state.update { it.copy(dandoCortesia = true, errorCortesia = null) }
         viewModelScope.launch {
-            // PBKDF2 tarda un poco a propósito: fuera del hilo principal
-            val correcto = withContext(Dispatchers.Default) { PinCortesia.verificar(pin, admin) }
-            if (!correcto) {
-                intentosPin = intentosPin.fallo(System.currentTimeMillis())
-                val bloqueo = intentosPin.segundosBloqueo(System.currentTimeMillis())
-                val msg = if (bloqueo > 0) "PIN incorrecto. Espera $bloqueo s para volver a intentar."
-                else "PIN incorrecto. Te quedan ${PinCortesia.INTENTOS_MAX - intentosPin.fallos} intentos."
+            revisarPin(admin, pin)?.let { msg ->
                 _state.update { it.copy(dandoCortesia = false, errorCortesia = msg) }
                 return@launch
             }
-            intentosPin = IntentosPin()
             val venta = VentaNueva(
+                // A precio de lista: las promociones no cuentan en lo que se regala
                 items = s.carrito.map {
                     ItemVenta(it.producto.id, it.producto.nombre, it.producto.categoria, it.cantidad, it.producto.precioCent, it.producto.costoCent)
                 },
@@ -405,7 +478,7 @@ class CajaViewModel(
                 }
             }.onSuccess { r ->
                 val confirmada = r.confirmada
-                _state.update { it.copy(dandoCortesia = false, carrito = emptyList()) }
+                _state.update { it.copy(dandoCortesia = false, carrito = emptyList(), descuento = null) }
                 onDone()
                 val txt = "Cortesía registrada: ${venta.unidades} piezas (costo ${dinero(venta.costoCent)}), autorizó ${admin.nombre}"
                 _mensajes.emit(if (confirmada) txt else "$txt · guardada sin conexión; se subirá sola")
@@ -427,9 +500,7 @@ class CajaViewModel(
             return
         }
         val venta = VentaNueva(
-            items = s.carrito.map {
-                ItemVenta(it.producto.id, it.producto.nombre, it.producto.categoria, it.cantidad, it.producto.precioCent, it.producto.costoCent)
-            },
+            items = s.cuenta.lineas.map { it.item() },
             metodo = metodo,
             cajeroId = usuario.uid,
             cajeroNombre = usuario.nombreVisible,
@@ -438,6 +509,7 @@ class CajaViewModel(
             turnoId = turno.id,
             puntoId = turno.punto,
             puntoNombre = s.nombrePunto,
+            descuento = s.descuento,
         )
         val productos = s.carrito.associate { it.producto.id to it.producto }
         viewModelScope.launch {
@@ -451,7 +523,7 @@ class CajaViewModel(
                 val ticket = venta.ticket(r.id, punto = if (s.variosPuntos) s.nombrePunto else "")
                 _state.update {
                     it.copy(
-                        cobrando = false, carrito = emptyList(), turnoCent = it.turnoCent + venta.totalCent, turnoTickets = it.turnoTickets + 1,
+                        cobrando = false, carrito = emptyList(), descuento = null, turnoCent = it.turnoCent + venta.totalCent, turnoTickets = it.turnoTickets + 1,
                         ultimoTicket = ticket,
                     )
                 }

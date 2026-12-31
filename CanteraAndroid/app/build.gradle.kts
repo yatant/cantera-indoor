@@ -21,8 +21,8 @@ android {
         applicationId = "com.blacklabs.cantera.admin"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.2.0"
+        versionCode = 4
+        versionName = "1.3.0"
     }
 
     buildTypes {
@@ -84,6 +84,9 @@ dependencies {
     // Fotos de los productos (catálogo y caja), con caché en disco para verlas sin conexión
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
+
+    // Leer códigos de barras con la cámara (caja y catálogo): lo hace Google Play Services, sin pedir permiso de cámara.
+    implementation(libs.play.services.code.scanner)
 
     // Transmisión en vivo a Facebook, YouTube u otro servidor RTMP (ui/transmision/): cámara, micrófono y envío.
     implementation(libs.rootencoder.library)

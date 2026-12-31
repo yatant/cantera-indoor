@@ -76,7 +76,7 @@ function lineaGuardada(clave) {
     } catch { return null; }
 }
 
-createApp({
+const app = createApp({
     setup() {
         const state = reactive({
             partido: null,
@@ -603,4 +603,7 @@ createApp({
             marquesina, duracionMarquesina, textoEvento, iconoEvento, FALTAS_AVISO, previa, nocturno, apertura,
         };
     }
-}).mount('#app');
+});
+// Los errores que Vue atrapa también se reportan (errores-web.js)
+app.config.errorHandler = (e) => (window.reportarError ? window.reportarError(e) : console.error(e));
+app.mount('#app');

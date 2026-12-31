@@ -76,6 +76,7 @@ crearPagina({
                     label: 'Cancelaciones', valor: (a.cancelaciones?.tickets || 0).toLocaleString('es-MX'),
                     nota: a.cancelaciones?.cent ? dinero(a.cancelaciones.cent) : '', sinVs: true,
                 },
+                ...(a.descuentos?.tickets > 0 ? [{ label: 'Descuentos', valor: dinero(a.descuentos.cent), nota: `en ${a.descuentos.tickets} ${a.descuentos.tickets === 1 ? 'ticket' : 'tickets'} · ya restado de las ventas`, sinVs: true }] : []),
                 ...(cort ? [{ label: 'Cortesías', valor: dinero(cort.costoCent), nota: `${cort.unidades} pzas a costo · valían ${dinero(cort.valorCent)}`, sinVs: true }] : []),
                 ...(s.stats.gastos ? [
                     { label: 'Gastos', valor: dinero(s.stats.gastos.totalCent), nota: 'Sueldos, renta, compras…', sinVs: true },

@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="/css/cantera.css">
   <link rel="stylesheet" href="/css/admin.css">
   <link rel="stylesheet" href="/css/admin-pantallas.css">
+  <script src="/js/errores-web.js" defer></script>
   <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
   <script src="/js/tema.js"></script>
 </head>
@@ -41,7 +42,7 @@
       </div>
       <div class="caja">
         <div class="caja-productos">
-          <div class="search" style="max-width:none;margin-bottom:10px"><i class="fa-solid fa-barcode"></i><input class="input" v-model="s.busqueda" placeholder="Buscar o escanear código…" @keydown.enter.prevent="enter" v-foco></div>
+          <div class="search" style="max-width:none;margin-bottom:10px"><i class="fa-solid fa-barcode"></i><input class="input" v-model="s.busqueda" placeholder="Buscar o escanear código…" @keydown.enter.prevent="enter" v-foco><button v-if="hayCamara" type="button" class="btn sm btn-camara" @click="escanear" title="Leer el código con la cámara" aria-label="Leer el código con la cámara"><i class="fa-solid fa-camera"></i></button></div>
           <div class="chips" style="margin-bottom:12px">
             <button :class="{ on: s.categoria == null }" @click="s.categoria = null">{{ usaMasVendidos ? 'Más vendidos' : 'Todos' }}</button>
             <button v-if="usaMasVendidos" :class="{ on: s.categoria === TODOS }" @click="s.categoria = TODOS">Todos</button>
@@ -58,13 +59,14 @@
           </div>
         </div>
         <aside class="card carrito">
-          <h2 class="sec" style="justify-content:space-between">Ticket <span v-if="s.carrito.length" style="display:flex;gap:6px"><button class="btn sm" title="Sale sin cobrarse con el PIN de un admin" @click="abrirCortesia"><i class="fa-solid fa-gift"></i> Cortesía</button><button class="btn sm" @click="vaciar">Vaciar</button></span></h2>
+          <h2 class="sec" style="justify-content:space-between">Ticket <span v-if="s.carrito.length" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button v-if="!s.descuento" class="btn sm" title="Con el PIN de un admin" @click="abrirDescuento"><i class="fa-solid fa-percent"></i> Descuento</button><button class="btn sm" title="Sale sin cobrarse con el PIN de un admin" @click="abrirCortesia"><i class="fa-solid fa-gift"></i> Cortesía</button><button class="btn sm" @click="vaciar">Vaciar</button></span></h2>
           <div v-if="!s.carrito.length" class="faint" style="padding:20px 0;text-align:center">Toca un producto o escanéalo.</div>
-          <div v-for="x in s.carrito" :key="x.producto.id" class="linea">
-            <div style="min-width:0"><b class="truncate" style="display:block">{{ x.producto.nombre }}</b><span class="faint" style="font-size:12px">{{ dinero(x.producto.precioCent) }} c/u</span></div>
+          <div v-for="x in cuenta.lineas" :key="x.producto.id" class="linea">
+            <div style="min-width:0"><b class="truncate" style="display:block">{{ x.producto.nombre }}</b><span class="faint" style="font-size:12px">{{ dinero(x.producto.precioCent) }} c/u</span><span v-if="x.promoCent" class="promo-linea"><i class="fa-solid fa-tag"></i> {{ x.promo }} −{{ dinero(x.promoCent) }}</span></div>
             <div class="cantidad"><button class="btn sm" @click="cambiarCantidad(x.producto.id, x.cantidad - 1)" :aria-label="'Quitar uno de ' + x.producto.nombre">−</button><b aria-live="polite">{{ x.cantidad }}</b><button class="btn sm" @click="cambiarCantidad(x.producto.id, x.cantidad + 1)" :aria-label="'Agregar uno de ' + x.producto.nombre">+</button></div>
-            <b class="r">{{ dinero(x.producto.precioCent * x.cantidad) }}</b>
+            <b class="r">{{ dinero(x.subtotalCent - x.promoCent) }}</b>
           </div>
+          <div v-if="s.descuento" class="descuento-ticket"><span><i class="fa-solid fa-percent"></i> Descuento{{ s.descuento.tipo === 'porcentaje' ? ' ' + s.descuento.valor + ' %' : '' }} · autorizó {{ s.descuento.autorizoNombre }}</span><b>−{{ dinero(cuenta.manualCent) }}</b><button type="button" class="icon-btn" aria-label="Quitar el descuento" @click="quitarDescuento"><i class="fa-solid fa-xmark"></i></button></div>
           <div class="total-ticket"><span>{{ unidades }} piezas</span><b>{{ dinero(total) }}</b></div>
           <button class="btn primary cobrar" :disabled="!s.carrito.length" @click="abrirCobro">Cobrar {{ dinero(total) }}</button>
         </aside>
@@ -110,7 +112,7 @@
     :error="s.cortesia.campo ? '' : s.cortesia.error" :enviando="s.cortesia.enviando" :puede-guardar="!!admins.length" @guardar="darCortesia" @cerrar="s.cortesia.enviando || (s.cortesia = null)">
     <template v-slot:previa>
       <tarjeta-previa icono="fa-solid fa-gift" :titulo="(admins.find(a => a.id === s.cortesia.autorizoId)?.nombre ? 'Autoriza ' + admins.find(a => a.id === s.cortesia.autorizoId).nombre : '¿Quién autoriza?')"
-        :vacio="!s.cortesia.autorizoId" :detalle="unidades + ' piezas · costo ' + dinero(costoCarrito) + ' · no cuenta en tu efectivo'" :dato="dinero(total)">
+        :vacio="!s.cortesia.autorizoId" :detalle="unidades + ' piezas · costo ' + dinero(costoCarrito) + ' · no cuenta en tu efectivo'" :dato="dinero(cuenta.subtotalCent)">
         <span v-if="s.cortesia.motivo.trim()" class="chip-cat">{{ s.cortesia.motivo.trim() }}</span>
       </tarjeta-previa>
     </template>
@@ -120,6 +122,25 @@
       <div class="field">¿Quién autoriza?<div class="chips"><button type="button" v-for="a in admins" :key="a.id" :class="{ on: s.cortesia.autorizoId === a.id }" @click="s.cortesia.autorizoId = a.id">{{ a.nombre }}</button></div></div>
       <label class="field">PIN del administrador<input v-model="s.cortesia.pin" type="password" inputmode="numeric" autocomplete="off" maxlength="6" pattern="[0-9]*" v-foco :aria-invalid="s.cortesia.campo === 'pin'" aria-describedby="error-pin" @input="limpiarCampo(s.cortesia, 'pin')"><error-campo :f="s.cortesia" campo="pin"></error-campo></label>
       <label class="field">Motivo (opcional)<input v-model="s.cortesia.motivo" maxlength="120" placeholder="Consumo del jefe, premio al árbitro…"></label>
+    </div>
+  </form-vista>
+
+  <form-vista v-if="s.descuentoDialogo" titulo="Descuento al ticket" texto-guardar="Aplicar descuento" texto-guardando="Revisando…"
+    :error="s.descuentoDialogo.campo ? '' : s.descuentoDialogo.error" :enviando="s.descuentoDialogo.enviando" :puede-guardar="!!admins.length" @guardar="aplicarDescuento" @cerrar="s.descuentoDialogo.enviando || (s.descuentoDialogo = null)">
+    <template v-slot:previa>
+      <tarjeta-previa icono="fa-solid fa-percent" :titulo="previaDescuento ? 'Descuento de ' + dinero(previaDescuento.manualCent) : '¿De cuánto es el descuento?'"
+        :vacio="!previaDescuento" :detalle="'Ticket de ' + dinero(baseDescuento)" :dato="dinero(previaDescuento ? previaDescuento.totalCent : baseDescuento)">
+        <span v-if="s.descuentoDialogo.motivo.trim()" class="chip-cat">{{ s.descuentoDialogo.motivo.trim() }}</span>
+      </tarjeta-previa>
+    </template>
+    <div v-if="!admins.length" class="error">Ningún administrador tiene PIN. Cada admin lo crea en Cuenta → PIN de cortesías.</div>
+    <div v-else style="display:grid;gap:14px">
+      <div class="field">Tipo<div class="seg"><button type="button" :class="{ on: s.descuentoDialogo.tipo === 'porcentaje' }" @click="s.descuentoDialogo.tipo = 'porcentaje'">Porcentaje</button><button type="button" :class="{ on: s.descuentoDialogo.tipo === 'monto' }" @click="s.descuentoDialogo.tipo = 'monto'">Cantidad en pesos</button></div></div>
+      <label class="field">{{ s.descuentoDialogo.tipo === 'monto' ? 'Pesos de descuento' : 'Porcentaje de descuento' }}<input v-model="s.descuentoDialogo.valor" inputmode="decimal" :placeholder="s.descuentoDialogo.tipo === 'monto' ? '$20.00' : '10'" v-foco :aria-invalid="s.descuentoDialogo.campo === 'valor'" aria-describedby="error-valor" @input="limpiarCampo(s.descuentoDialogo, 'valor')"><error-campo :f="s.descuentoDialogo" campo="valor"></error-campo></label>
+      <div class="field">¿Quién autoriza?<div class="chips"><button type="button" v-for="a in admins" :key="a.id" :class="{ on: s.descuentoDialogo.autorizoId === a.id }" @click="s.descuentoDialogo.autorizoId = a.id">{{ a.nombre }}</button></div></div>
+      <label class="field">PIN del administrador<input v-model="s.descuentoDialogo.pin" type="password" inputmode="numeric" autocomplete="off" maxlength="6" pattern="[0-9]*" :aria-invalid="s.descuentoDialogo.campo === 'pin'" aria-describedby="error-pin" @input="limpiarCampo(s.descuentoDialogo, 'pin')"><error-campo :f="s.descuentoDialogo" campo="pin"></error-campo></label>
+      <label class="field">Motivo (opcional)<input v-model="s.descuentoDialogo.motivo" maxlength="120" placeholder="Cliente frecuente, producto golpeado…"></label>
+      <p class="faint" style="font-size:12px;margin:0">Si después cambias el ticket, el descuento se quita y hay que autorizarlo otra vez.</p>
     </div>
   </form-vista>
 

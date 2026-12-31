@@ -133,6 +133,9 @@ export function sumarResumenes(lista) {
     return total;
 }
 
+/** Importe cobrado de un renglón: precio de lista por cantidad menos su descuento (promoción y descuento manual). */
+export const importeItem = (i) => i.cantidad * i.precioCent - (i.descuentoCent || 0);
+
 /**
  * Lo que una venta suma (signo 1) o resta (signo -1) a su resumen diario o mensual.
  * Mismo formato que ResumenPos.diario / ResumenPos.mensual de la app.
@@ -154,11 +157,11 @@ export function deltasVenta(v, signo, mensual) {
         const cat = it.categoria || SIN_CATEGORIA;
         const p = productos[it.productoId] ??= { nombre: it.nombre, categoria: cat, unidades: 0, cent: 0, costoCent: 0 };
         p.unidades += s * it.cantidad;
-        p.cent += s * it.cantidad * it.precioCent;
+        p.cent += s * importeItem(it);
         p.costoCent += s * it.cantidad * (it.costoCent || 0);
         const c = categorias[cat] ??= { unidades: 0, cent: 0 };
         c.unidades += s * it.cantidad;
-        c.cent += s * it.cantidad * it.precioCent;
+        c.cent += s * importeItem(it);
     }
     const r = {
         numTickets: s,
@@ -171,6 +174,9 @@ export function deltasVenta(v, signo, mensual) {
         categorias,
         cajeros: { [v.cajeroId]: { nombre: v.cajeroNombre, ...par() } },
     };
+    // Promociones y descuentos: cuántos tickets los llevaron y cuánto se dejó de cobrar
+    const descuento = (v.items || []).reduce((t, i) => t + (i.descuentoCent || 0), 0);
+    if (descuento > 0) r.descuentos = { tickets: s, cent: s * descuento };
     // Desglose por punto de venta (las ventas de antes de los puntos no lo llevan)
     if (v.puntoId) r.puntos = { [v.puntoId]: { nombre: v.puntoNombre || v.puntoId, ...par() } };
     if (mensual) {

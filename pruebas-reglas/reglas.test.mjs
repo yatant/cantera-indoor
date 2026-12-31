@@ -356,6 +356,46 @@ await caso('el cajero no cambia las categorías', () =>
   assertFails(setDoc(doc(db('caja'), 'pos_config/categorias'), { lista: arrayUnion('Ropa') }, { merge: true })));
 await caso('las categorías solo llevan la lista', () =>
   assertFails(setDoc(doc(db('ana'), 'pos_config/categorias'), { lista: ['Bebidas'], otra: 1 })));
+console.log('Errores de la web');
+const hoyIso = new Date().toISOString().slice(0, 10), idError = hoyIso + '_0a1b2c3d';
+const errorWeb = (extra = {}) => ({ dia: hoyIso, mensaje: 'TypeError: x', origen: '/js/tv.js:20', pagina: '/tv', navegador: 'Chrome 141 · Android', version: 'abc', veces: increment(1), ultima: serverTimestamp(), ...extra });
+const mandarError = (uid, id, extra) => setDoc(doc(db(uid), 'errores_web/' + id), errorWeb(extra), { merge: true });
+await caso('un visitante sin sesión reporta un error', () => assertSucceeds(mandarError(null, idError)));
+await caso('el mismo error suma de uno en uno', () => assertSucceeds(mandarError(null, idError, { navegador: 'Safari 26 · iOS' })));
+await caso('no se suman varios de golpe', () => assertFails(mandarError(null, idError, { veces: increment(50) })));
+await caso('no se cambia el texto de un error ya reportado', () => assertFails(mandarError(null, idError, { mensaje: 'otro' })));
+await caso('un error nuevo no empieza en 100', () => assertFails(mandarError(null, hoyIso + '_00000001', { veces: 100 })));
+await caso('no se guardan campos de más', () => assertFails(mandarError(null, hoyIso + '_00000002', { correo: 'a@b.com' })));
+await caso('no se guardan textos largos', () => assertFails(mandarError(null, hoyIso + '_00000003', { mensaje: 'x'.repeat(301) })));
+await caso('no se reporta con otra fecha', () => assertFails(mandarError(null, '2020-01-01_00000004', { dia: '2020-01-01' })));
+await caso('el id lleva el día y la huella', () => assertFails(mandarError(null, 'cualquiera')));
+await caso('un visitante no lee los errores', () => assertFails(getDoc(doc(db(null), 'errores_web/' + idError))));
+await caso('el cajero no lee ni borra errores', async () => {
+  await assertFails(getDoc(doc(db('caja'), 'errores_web/' + idError)));
+  await assertFails(deleteDoc(doc(db('caja'), 'errores_web/' + idError)));
+});
+await caso('el admin lee y borra errores', async () => {
+  await assertSucceeds(getDocs(query(collection(db('ana'), 'errores_web'), orderBy('ultima', 'desc'), limit(200))));
+  await assertSucceeds(deleteDoc(doc(db('ana'), 'errores_web/' + idError)));
+});
+
+console.log('Promociones y descuentos');
+const promo = { id: 'p1', nombre: '2x1', tipo: 'nxm', lleva: 2, paga: 1, porcentaje: 0, aplica: 'todo', valor: '', dias: [], activo: true };
+await caso('el admin guarda promociones', () => assertSucceeds(setDoc(doc(db('ana'), 'pos_config/promociones'), { lista: [promo] })));
+await caso('el cajero lee las promociones', () => assertSucceeds(getDoc(doc(db('caja'), 'pos_config/promociones'))));
+await caso('el cajero no cambia las promociones', () => assertFails(setDoc(doc(db('caja'), 'pos_config/promociones'), { lista: [] })));
+await caso('el cajero no lee las categorías', () => assertFails(getDoc(doc(db('caja'), 'pos_config/categorias'))));
+await caso('el árbitro no lee las promociones', () => assertFails(getDoc(doc(db('rafa'), 'pos_config/promociones'))));
+await caso('no caben más de 50 promociones', () =>
+  assertFails(setDoc(doc(db('ana'), 'pos_config/promociones'), { lista: Array(51).fill(promo) })));
+const conDescuento = (extra = {}) => venta({ totalCent: 3600, descuentoManualCent: 400, autorizoId: 'ana', autorizoNombre: 'ana', motivo: '', ...extra });
+await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), 'pos_pines/ana'), { nombre: 'ana', sal: '0'.repeat(32), hash: 'a'.repeat(64), iteraciones: 100000 }));
+await caso('el cajero registra una venta con descuento autorizado por un admin con PIN', () => assertSucceeds(batchVenta('caja', 'd1', { v: conDescuento() })));
+await caso('el cajero no se autoriza su propio descuento', () => assertFails(batchVenta('caja', 'd2', { v: conDescuento({ autorizoId: 'caja' }) })));
+await caso('un descuento sin autorizador se rechaza', () => assertFails(batchVenta('caja', 'd3', { v: venta({ descuentoManualCent: 400 }) })));
+await caso('un descuento no deja el total en cero', () => assertFails(batchVenta('caja', 'd4', { v: conDescuento({ totalCent: 0 }) })));
+await caso('el descuento es un entero mayor que cero', () => assertFails(batchVenta('caja', 'd5', { v: conDescuento({ descuentoManualCent: -5 }) })));
+
 await caso('no se crean otros documentos de configuración', () =>
   assertFails(setDoc(doc(db('ana'), 'pos_config/otra'), { lista: [] })));
 

@@ -37,6 +37,7 @@ class PosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
     private val personalRef get() = db.collection("pos_personal")
     private val puntosRef get() = db.collection("pos_puntos")
     private val categoriasRef get() = db.collection("pos_config").document("categorias")
+    private val promocionesRef get() = db.collection("pos_config").document("promociones")
     private val pinesRef get() = db.collection("pos_pines")
     private fun resumenDiarioRef(dia: String) = db.collection("pos_resumen_diario").document(dia)
     private fun resumenMensualRef(mes: String) = db.collection("pos_resumen_mensual").document(mes)
@@ -121,6 +122,30 @@ class PosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
         else categoriasRef.update("lista", FieldValue.arrayRemove(categoria)).await()
     }
 
+    // ---------- Promociones (`pos_config/promociones`) ----------
+    // Un solo documento con toda la lista: la caja las lee con 1 lectura. Igual que la web (escucharPromociones, guardarPromociones).
+
+    /** Promociones guardadas (también las apagadas), en vivo. Sin permiso la lista queda vacía: la caja cobra a precio de lista. */
+    fun promociones(): Flow<List<Promocion>> = callbackFlow {
+        val registration = promocionesRef.addSnapshotListener { snap, error ->
+            MedidorLecturas.contar("tienda", snap)
+            if (error != null) {
+                trySend(emptyList())
+                return@addSnapshotListener
+            }
+            trySend((snap?.get("lista") as? List<*>).orEmpty().mapNotNull { it as? Map<*, *> }.map(Promocion::de))
+        }
+        awaitClose { registration.remove() }
+    }
+
+    /** Guarda la lista completa (admin). [detalle]: lo que cambió, para la bitácora. */
+    suspend fun guardarPromociones(lista: List<Promocion>, detalle: String, usuario: Usuario) {
+        val b = db.batch()
+        b.set(promocionesRef, mapOf("lista" to lista.map { it.toMap() }))
+        Bitacora.en(b, db, usuario, AccionBitacora.Promocion, detalle, "pos_config/promociones")
+        b.commit().await()
+    }
+
     /**
      * Pasa los productos de antes de los puntos de venta (solo `stock`) a `existencias.principal`, en transacciones
      * (así no pisa una venta que entre al mismo tiempo). Lo hace el admin una vez; cuesta 1 lectura y 1 escritura
@@ -164,6 +189,14 @@ class PosRepository(private val db: FirebaseFirestore = Firebase.firestore) {
             Bitacora.en(
                 batch, db, usuario, AccionBitacora.Cortesia,
                 PinCortesia.detalle(venta.items, venta.costoCent, c.autorizoNombre, c.motivo), "pos_ventas/${ventaRef.id}",
+            )
+        }
+        val d = venta.descuento
+        if (d != null && usuario != null) {
+            Bitacora.en(
+                batch, db, usuario, AccionBitacora.Descuento,
+                Descuentos.detalle(venta.descuentoManualCent, d.manual, venta.totalCent + venta.descuentoManualCent, d.autorizacion.autorizoNombre, d.autorizacion.motivo),
+                "pos_ventas/${ventaRef.id}",
             )
         }
         // `ultimaVenta` liga cada resumen con este ticket: las reglas no aceptan uno sin el otro.

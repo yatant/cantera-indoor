@@ -27,6 +27,11 @@ export const REGLAS_CAMPO = [
     [/^El stock mínimo/, 'stockMinimo'],
     [/^Ya hay otro producto con ese código de barras/, 'codigo'],
     [/^La foto debe ser un enlace/, 'imagenUrl'],
+    // Promociones (Catálogo) y descuento con PIN (Caja)
+    [/^El porcentaje va de/, 'porcentaje'],
+    [/^Las piezas que lleva/, 'lleva'],
+    [/^Las piezas que paga/, 'paga'],
+    [/^(El descuento (va de|es muy chico|debe ser menor)|Escribe de cuánto es el descuento)/, 'valor'],
     // Inventario (movimiento y traspaso)
     [/^(Escribe una cantidad entera|Escribe cuántas piezas pasan)/, 'cantidad'],
     [/^En .+ solo hay \d+ piezas?\.$/, 'cantidad'],

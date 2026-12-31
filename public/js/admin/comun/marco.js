@@ -91,6 +91,8 @@ export const SECCIONES = [
             { id: 'patrocinadores', nombre: 'Patrocinadores', icono: 'fa-handshake' },
             // Claves para transmitir en vivo desde la app (la transmisión es solo de Android)
             { id: 'claves', nombre: 'Claves de transmisión', icono: 'fa-key' },
+            // Fallos de JavaScript de la web y del panel (los de la app están en Crashlytics)
+            { id: 'errores', nombre: 'Errores de la web', icono: 'fa-bug' },
         ],
     },
 ];
@@ -98,7 +100,7 @@ export const SECCIONES = [
 /** Páginas que ya existen en la web. Las demás no salen en la navegación. */
 const LISTAS = new Set([
     'inicio', 'torneos', 'jornada', 'partidos/index', 'partidos/marcador', 'cobros/equipos', 'cobros/rentas', 'cobros/padel', 'cobros/ocupacion', 'cobros/historial',
-    'escuela', 'jugadores/index', 'jugadores/edades', 'jugadores/duplicados', 'cuenta/index', 'cuenta/usuarios', 'cuenta/bitacora', 'cuenta/patrocinadores', 'cuenta/claves',
+    'escuela', 'jugadores/index', 'jugadores/edades', 'jugadores/duplicados', 'cuenta/index', 'cuenta/usuarios', 'cuenta/bitacora', 'cuenta/patrocinadores', 'cuenta/claves', 'cuenta/errores',
     'tienda/caja', 'tienda/tablero', 'tienda/estadisticas', 'tienda/ventas', 'tienda/cortes', 'tienda/gastos', 'tienda/resultados', 'tienda/catalogo', 'tienda/inventario', 'tienda/compras', 'tienda/proveedores', 'tienda/puntos',
 ]);
 
@@ -642,6 +644,7 @@ export function crearPagina({ seccion, sub = 'index', setup = () => ({}), rediri
     document.documentElement.dataset.seccion = seccion;
 
     const app = createApp({ setup: () => setup(ctx) || {} });
+    app.config.errorHandler = (e) => (window.reportarError ? window.reportarError(e) : console.error(e));
     app.component('pos-marco', Marco);
     registrarVisuales(app);
     registrarIlustraciones(app);

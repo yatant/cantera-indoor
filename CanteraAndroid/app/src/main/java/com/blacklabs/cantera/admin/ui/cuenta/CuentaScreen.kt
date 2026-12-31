@@ -101,6 +101,7 @@ fun CuentaScreen(usuario: Usuario, onLogout: () -> Unit, vm: CuentaViewModel = v
     var verBitacora by remember { mutableStateOf(false) }
     var verPatrocinadores by remember { mutableStateOf(false) }
     var verClaves by remember { mutableStateOf(false) }
+    var verErroresWeb by remember { mutableStateOf(false) }
 
     LaunchedEffect(usuariosVm) {
         merge(vm.mensajes, usuariosVm?.mensajes ?: kotlinx.coroutines.flow.emptyFlow()).collect { snackbar.showSnackbar(it) }
@@ -194,6 +195,7 @@ fun CuentaScreen(usuario: Usuario, onLogout: () -> Unit, vm: CuentaViewModel = v
                     }
                     item { TarjetaAdministrar("Patrocinadores", "Logos que salen en la TV y al pie de la web pública.", "Administrar patrocinadores") { verPatrocinadores = true } }
                     item { TarjetaAdministrar("Claves de transmisión", "Claves de Facebook, YouTube u otro servidor, para elegirlas al transmitir en vivo.", "Administrar claves") { verClaves = true } }
+                    item { TarjetaAdministrar("Errores de la web", "Fallos de la web pública, la TV y el panel, con cuántas veces pasaron y en qué navegador.", "Ver errores") { verErroresWeb = true } }
                 }
                 if (usuariosVm != null && usuariosState != null) {
                     item {
@@ -225,6 +227,7 @@ fun CuentaScreen(usuario: Usuario, onLogout: () -> Unit, vm: CuentaViewModel = v
 
     if (verBitacora) BitacoraDialog(onDismiss = { verBitacora = false })
     if (verPatrocinadores) PatrocinadoresDialog(usuario, onDismiss = { verPatrocinadores = false })
+    if (verErroresWeb) ErroresWebDialog(onDismiss = { verErroresWeb = false })
     if (verClaves) ClavesTransmisionDialog(usuario, onDismiss = { verClaves = false })
     if (editarNombre) {
         NombreDialog(

@@ -43,7 +43,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.QrCodeScanner
@@ -87,6 +86,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.blacklabs.cantera.admin.data.MetodoPago
 import com.blacklabs.cantera.admin.data.Producto
 import com.blacklabs.cantera.admin.ui.components.ImagenProducto
+import com.blacklabs.cantera.admin.ui.components.BotonCamara
 import com.blacklabs.cantera.admin.data.Usuario
 import com.blacklabs.cantera.admin.data.dinero
 import com.blacklabs.cantera.admin.data.parseCentavos
@@ -122,6 +122,7 @@ fun CajaContenido(
     var salida by remember { mutableStateOf(false) }
     var cortesia by remember { mutableStateOf(false) }
     var impresora by remember { mutableStateOf(false) }
+    var descuento by remember { mutableStateOf(false) }
     val control = rememberControlImpresora(snackbar)
     val buscador = remember { FocusRequester() }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -161,6 +162,8 @@ fun CajaContenido(
                 onCorte = { corte = true },
                 onSalida = { salida = true },
                 onImpresora = { impresora = true },
+                onCodigo = { c -> if (!vm.enter(c, null)) texto = c },
+                onErrorCamara = { scope.launch { snackbar.showSnackbar(it) } },
                 buscador = buscador,
                 modifier = mod,
             )
@@ -177,6 +180,8 @@ fun CajaContenido(
                     onVaciar = vaciar,
                     onCobrar = { cobrar = true },
                     onCortesia = { vm.limpiarErrorCortesia(); cortesia = true },
+                    onDescuento = { vm.limpiarErrorDescuento(); descuento = true },
+                    onQuitarDescuento = vm::quitarDescuento,
                     modifier = Modifier.width(panelAncho).fillMaxHeight(),
                 )
             }
@@ -208,6 +213,8 @@ fun CajaContenido(
                 onVaciar = { vaciar(); verCarrito = false },
                 onCobrar = { verCarrito = false; cobrar = true },
                 onCortesia = { verCarrito = false; vm.limpiarErrorCortesia(); cortesia = true },
+                onDescuento = { verCarrito = false; vm.limpiarErrorDescuento(); descuento = true },
+                onQuitarDescuento = vm::quitarDescuento,
                 modifier = Modifier.fillMaxWidth().height(520.dp).navigationBarsPadding(),
             )
         }
@@ -233,13 +240,21 @@ fun CajaContenido(
     if (cortesia && state.carrito.isNotEmpty()) {
         CortesiaDialog(
             unidades = state.unidades,
-            valorCent = state.totalCent,
+            valorCent = state.cuenta.subtotalCent,
             costoCent = state.costoCarritoCent,
             autorizadores = state.autorizadores,
             enviando = state.dandoCortesia,
             error = state.errorCortesia,
             onRegistrar = { admin, pin, motivo -> vm.darCortesia(admin, pin, motivo) { cortesia = false } },
             onDismiss = { cortesia = false },
+        )
+    }
+
+    if (descuento && state.carrito.isNotEmpty()) {
+        DescuentoDialog(
+            state = state,
+            onAplicar = { porcentaje, valor, admin, pin, motivo -> vm.aplicarDescuento(porcentaje, valor, admin, pin, motivo) { descuento = false } },
+            onDismiss = { descuento = false },
         )
     }
 
@@ -268,6 +283,8 @@ private fun Catalogo(
     onCorte: () -> Unit,
     onSalida: () -> Unit,
     onImpresora: () -> Unit,
+    onCodigo: (String) -> Unit,
+    onErrorCamara: (String) -> Unit,
     buscador: FocusRequester,
     modifier: Modifier = Modifier,
 ) {
@@ -298,6 +315,7 @@ private fun Catalogo(
             leadingIcon = { Icon(Icons.Default.QrCodeScanner, null) },
             trailingIcon = {
                 if (texto.isNotEmpty()) IconButton(onClick = { onTexto("") }) { Icon(Icons.Default.Close, "Borrar búsqueda") }
+                else BotonCamara(onCodigo, onErrorCamara)
             },
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
@@ -386,34 +404,30 @@ private fun PanelCarrito(
     onVaciar: () -> Unit,
     onCobrar: () -> Unit,
     onCortesia: () -> Unit,
+    onDescuento: () -> Unit,
+    onQuitarDescuento: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("TICKET", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
             if (state.carrito.isNotEmpty()) {
-                // Sale sin cobrarse con el PIN de un admin
-                TextButton(onClick = onCortesia, enabled = !state.cobrando && !state.dandoCortesia) {
-                    Icon(Icons.Default.CardGiftcard, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Cortesía")
-                }
-                TextButton(onClick = onVaciar) {
-                    Icon(Icons.Outlined.DeleteSweep, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Vaciar")
-                }
+                // Con el PIN de un admin: descuento al ticket, o cortesía (sale sin cobrarse)
+                if (state.descuento == null) TextButton(onClick = onDescuento, enabled = !state.cobrando, contentPadding = PaddingValues(horizontal = 8.dp)) { Text("Descuento") }
+                TextButton(onClick = onCortesia, enabled = !state.cobrando && !state.dandoCortesia, contentPadding = PaddingValues(horizontal = 8.dp)) { Text("Cortesía") }
+                IconButton(onClick = onVaciar) { Icon(Icons.Outlined.DeleteSweep, "Vaciar el ticket") }
             }
         }
         if (state.carrito.isEmpty()) {
             EmptyState(Icons.Default.ShoppingCart, "Ticket vacío", Modifier.weight(1f), subtitle = "Toca un producto o escanea su código.")
         } else {
             LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(vertical = 4.dp)) {
-                items(state.carrito, key = { it.producto.id }) { l -> Box(Modifier.animateItem()) {
+                items(state.cuenta.lineas, key = { it.producto.id }) { l -> Box(Modifier.animateItem()) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(l.producto.nombre, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text("${dinero(l.producto.precioCent)} c/u", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (l.promoCent > 0) Text("${l.promo} −${dinero(l.promoCent)}", style = MaterialTheme.typography.labelMedium, color = Emerald500)
                         }
                         FilledTonalIconButton(onClick = { onCantidad(l.producto.id, l.cantidad - 1) }, modifier = Modifier.size(48.dp)) {
                             Icon(Icons.Default.Remove, "Quitar uno")
@@ -423,7 +437,7 @@ private fun PanelCarrito(
                             Icon(Icons.Default.Add, "Agregar uno")
                         }
                         Text(
-                            dinero(l.subtotalCent),
+                            dinero(l.subtotalCent - l.promoCent),
                             style = MaterialTheme.typography.titleSmall,
                             textAlign = androidx.compose.ui.text.style.TextAlign.End,
                             modifier = Modifier.width(88.dp),
@@ -434,6 +448,16 @@ private fun PanelCarrito(
         }
         HorizontalDivider()
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            state.descuento?.let { d ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Descuento${if (d.manual.porcentaje) " ${d.manual.valor} %" else ""} · autorizó ${d.autorizacion.autorizoNombre}",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f),
+                    )
+                    Text("−${dinero(state.cuenta.manualCent)}", style = MaterialTheme.typography.titleSmall)
+                    IconButton(onClick = onQuitarDescuento, enabled = !state.cobrando) { Icon(Icons.Default.Close, "Quitar el descuento") }
+                }
+            }
             Row(verticalAlignment = Alignment.Bottom) {
                 Text("TOTAL · ${state.unidades} PZAS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                 Text(dinero(state.totalCent), style = MaterialTheme.typography.headlineMedium)

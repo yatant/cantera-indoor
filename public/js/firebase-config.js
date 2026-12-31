@@ -3,18 +3,7 @@ import { getDatabase } from "https://www.gstatic.com/firebasejs/12.19.0/firebase
 import {
     initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache,
 } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
-
-// Misma configuración que FirebaseConfig.kt de la app Android.
-const firebaseConfig = {
-    apiKey: "AIzaSyAHGDLrxRd4OxWk-ixOyN-wwvOra40mPMQ",
-    authDomain: "cantera-indoor.firebaseapp.com",
-    projectId: "cantera-indoor",
-    databaseURL: "https://cantera-indoor-default-rtdb.firebaseio.com",
-    storageBucket: "cantera-indoor.firebasestorage.app",
-    messagingSenderId: "671705256156",
-    appId: "1:671705256156:web:7a2a499fe19f39c0c8e419",
-    measurementId: "G-JTHGYSX76M",
-};
+import { firebaseConfig } from "./firebase-datos.js";
 
 // Las páginas con sesión (panel, manual y presentación) usan la app por defecto, donde vive la sesión.
 // Las demás (web pública, TV y juego) usan otra app con su propia copia local de Firestore: con la copia
