@@ -128,7 +128,8 @@
               <span class="slot-marcas">
                 <i v-if="s.locales[slotKey(d, h)].corto" class="fa-solid fa-lock" data-tip="Se cambia en Torneos"></i>
                 <i v-if="s.locales[slotKey(d, h)].status === 'finalizado'" class="fa-solid fa-circle-check" data-tip="Finalizado"></i>
-                <span v-else-if="cambiado(slotKey(d, h))" class="pill-cambio">Sin publicar</span>
+                <span v-else-if="esNuevo(slotKey(d, h))" class="pill-cambio nuevo">Nuevo</span>
+                <span v-else-if="cambiado(slotKey(d, h))" class="pill-cambio sin-publicar" role="img" title="Sin publicar" aria-label="Sin publicar"><i class="fa-solid fa-pen" aria-hidden="true"></i><span class="txt"> Sin publicar</span></span>
                 <i v-if="rentasPorSlot[slotKey(d, h)]" class="fa-solid fa-triangle-exclamation malo" :data-tip="'Choca con renta: ' + rentasPorSlot[slotKey(d, h)].map(textoRenta).join(', ')"></i>
                 <i v-if="choquesOtras[slotKey(d, h)]" class="fa-solid fa-link-slash malo" :data-tip="'Se empalma: ' + textoEmpalmes(choquesOtras[slotKey(d, h)])"></i>
               </span>

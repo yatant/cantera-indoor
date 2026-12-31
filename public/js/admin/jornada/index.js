@@ -165,6 +165,8 @@ crearPagina({
             const q = s.filtroEquipos.trim().toLowerCase();
             return q ? equiposLista.value.filter(e => e.nombre.toLowerCase().includes(q) || e.nombreTorneo.toLowerCase().includes(q)) : equiposLista.value;
         });
+        /** Lo acaba de poner el autogenerador (vista previa): lleva «Nuevo» en vez de «Sin publicar». */
+        const esNuevo = (k) => !!s.previa?.nuevos.includes(k);
         /** Clases de un horario: estado (libre, ocupado, rentado, sin rival, cambiado, choque) y si el filtro lo apaga. */
         function claseSlot(k) {
             const p = s.locales[k], renta = rentasPorSlot.value[k], f = s.filtro;
@@ -174,7 +176,7 @@ crearPagina({
                 ocupado: !!p, corto: !!p?.corto, apartado: !p && !!apartados.value[k], libre: !renta && libre(k), rentado: !p && !!renta, 'sin-rival': p && !p.visitor, jugado,
                 cambiado: cambiado(k), choque: p && !jugado && (!!renta || !!choquesOtras.value[k]),
                 apagado: !!f && (p ? p.torneoId !== f : !libreDelFiltro), resaltado: !!libreDelFiltro,
-                nuevo: !!s.previa?.nuevos.includes(k),
+                nuevo: esNuevo(k),
                 ...(s.arrastrando || s.arrastrandoEquipo ? { 'destino-ok': puedeSoltar(k), 'destino-no': k !== s.arrastrando && !puedeSoltar(k), 'destino-sobre': s.sobre === k, 'arrastrado': s.arrastrando === k } : {}),
             };
         }
@@ -437,7 +439,7 @@ crearPagina({
             abrirCompartir, cerrarCompartir, copiarTexto, descargarImagenes, compartirNativo, abrirFacebook,
             hoy, diaVista, verEquipos, colorTorneo, totalSemana, ocupadosSemana, avance, sinRivalSemana, chocanRenta,
             horariosEquipo, asignarEquipo, arrastrarEquipo,
-            equiposLista, avisosSemana, sinPartido, equiposFiltrados, claseSlot, colorSlot, libreTexto,
+            equiposLista, avisosSemana, sinPartido, equiposFiltrados, claseSlot, esNuevo, colorSlot, libreTexto,
             alArrastrar, alPasar, alSoltar, finArrastre, avisoSoltar, irAChoque, aplicarPrevia, descartarPrevia, textoPublicar,
         };
     },
