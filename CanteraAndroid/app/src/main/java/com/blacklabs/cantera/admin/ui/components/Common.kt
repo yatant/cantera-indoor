@@ -102,13 +102,13 @@ fun widthClassOf(width: Dp): WidthClass = when {
 }
 
 @Composable
-fun StatusChip(status: TorneoStatus, modifier: Modifier = Modifier) {
+fun StatusChip(status: TorneoStatus, modifier: Modifier = Modifier, texto: String = status.label) {
     val (bg, fg) = when (status) {
         TorneoStatus.Liguilla -> Amber100 to Amber900
         TorneoStatus.Activo -> Emerald100 to Emerald700
         TorneoStatus.Inactivo -> Neutral200 to Neutral700
     }
-    Pill(text = status.label, background = bg, content = fg, modifier = modifier, punto = true, late = status == TorneoStatus.Activo)
+    Pill(text = texto, background = bg, content = fg, modifier = modifier, punto = true, late = status == TorneoStatus.Activo)
 }
 
 @Composable

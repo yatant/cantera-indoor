@@ -4,6 +4,7 @@
  * Pruebas: scripts/portada.test.mjs.
  */
 import { DIAS, normalizar } from './utils.js';
+import { esCorto, tipoDe } from './torneo-corto.js';
 import { procesarEstadisticas } from './stats-engine.js';
 
 /** Colores para los equipos (no hay escudos guardados: cada equipo toma uno fijo de su nombre). */
@@ -100,7 +101,7 @@ export function podio(goleadores) {
  * Sale de los torneos que ya están cargados: no lee nada nuevo.
  */
 export function torneoDePortada(torneos, miTorneoId) {
-    const l = torneos || [];
+    const l = (torneos || []).filter(t => !esCorto(t)); // los cortos no tienen tabla general
     return l.find(t => t.id === miTorneoId) || l.find(t => t.status === 'activo') || l[0] || null;
 }
 
@@ -191,6 +192,11 @@ export function fasesTorneo(t) {
     if (!t) return [];
     const campeon = t.configLiguilla?.campeon || '';
     const enLiguilla = t.status === 'liguilla';
+    if (esCorto(t)) return [
+        ...(tipoDe(t) === 'mundial' ? [{ id: 'regular', titulo: 'Grupos', estado: t.configLiguilla ? 'hecha' : 'actual' }] : []),
+        { id: 'liguilla', titulo: 'Eliminatorias', estado: campeon ? 'hecha' : t.configLiguilla ? 'actual' : 'pendiente' },
+        { id: 'campeon', titulo: 'Campeón', estado: campeon ? 'hecha' : 'pendiente' },
+    ];
     if (!enLiguilla && !t.configLiguilla) return [{ id: 'regular', titulo: 'Fase regular', estado: 'actual' }];
     return [
         { id: 'regular', titulo: 'Fase regular', estado: enLiguilla || campeon ? 'hecha' : 'actual' },

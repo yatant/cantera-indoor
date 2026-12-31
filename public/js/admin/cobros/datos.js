@@ -145,9 +145,10 @@ export const guardarConfigRentas = (precioHoraCent) => setDoc(configRentasRef, {
 
 export const DURACION_PARTIDO_MIN = 50;
 
-/** Minutos de inicio y fin de un partido: hasta el siguiente horario del esquema o 50 min. */
+/** Minutos de inicio y fin de un partido: hasta el siguiente horario del esquema o 50 min (el último, o uno fuera del esquema). */
 export function intervaloSlot(dia, hora) {
     const ini = minutosDe(hora);
+    if (!(ESQUEMA[dia] || []).includes(hora)) return [ini, ini + DURACION_PARTIDO_MIN];
     const sig = (ESQUEMA[dia] || []).map(minutosDe).filter(m => m > ini);
     return [ini, sig.length ? Math.min(...sig) : ini + DURACION_PARTIDO_MIN];
 }
@@ -158,15 +159,15 @@ export function intervaloSlot(dia, hora) {
  */
 export async function ocupado(canchaId, fecha, exceptoId, rentasConocidas = null) {
     const d = new Date(fecha + 'T12:00');
-    const dia = d.getDay() === 0 ? null : DIAS[d.getDay() - 1];
+    const dia = ['Domingo', ...DIAS][d.getDay()]; // en domingo solo hay partidos de torneos cortos
     let partidos = [];
-    if (dia) {
+    {
         try {
             const s = await getDoc(doc(db, 'jornadas_semanales', jornadaId(obtenerIdSemana(d), canchaId)));
             partidos = Object.entries(s.get('partidos') || {}).filter(([k]) => k.split('-')[0] === dia).map(([k, p]) => {
                 const [ini, fin] = intervaloSlot(dia, k.slice(k.indexOf('-') + 1));
                 const nom = (x) => (typeof x === 'string' ? x : x?.nombre) || '?';
-                return { ini, fin, texto: `${nom(p.local)} vs ${nom(p.visitor)} (liga)` };
+                return { ini, fin, texto: `${nom(p.local)} vs ${nom(p.visitor)} (${p.corto ? p.nombreTorneo : 'liga'})`, torneoId: p.torneoId || '' };
             });
         } catch { /* sin jornada: solo rentas */ }
     }

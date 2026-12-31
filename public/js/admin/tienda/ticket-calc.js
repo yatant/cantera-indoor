@@ -51,10 +51,13 @@ export function renglon(izq, der, cols) {
 
 /**
  * Renglones del ticket. [t]: { ventaId, fechaLocal, cajero, punto (vacío si solo hay uno), items: [{ nombre,
- * cantidad, precioCent }], metodo, pagoConCent (solo efectivo, opcional) }.
+ * cantidad, precioCent, descuentoCent, promoCent, promo }] (los tres últimos, solo con descuento), metodo, pagoConCent (solo efectivo, opcional) }.
  */
 export function lineasTicket(t, cols) {
-    const total = t.items.reduce((s, i) => s + i.cantidad * i.precioCent, 0);
+    const suma = (f) => t.items.reduce((s, i) => s + f(i), 0);
+    const total = suma(i => i.cantidad * i.precioCent - (i.descuentoCent || 0));
+    // Lo que se descontó con PIN (el resto del descuento de cada renglón es de su promoción, que va debajo de él)
+    const manual = suma(i => (i.descuentoCent || 0) - (i.promoCent || 0));
     const piezas = t.items.reduce((s, i) => s + i.cantidad, 0);
     const sep = linea('-'.repeat(cols));
     const l = [encabezado(cols)];
@@ -66,8 +69,13 @@ export function lineasTicket(t, cols) {
     for (const i of t.items) {
         renglon(`${i.cantidad} x ${i.nombre}`, dinero(i.cantidad * i.precioCent), cols).forEach(x => l.push(linea(x)));
         if (i.cantidad > 1) l.push(linea(`    ${dinero(i.precioCent)} c/u`));
+        if (i.promoCent > 0) renglon(`  ${i.promo || 'Promoción'}`, `-${dinero(i.promoCent)}`, cols).forEach(x => l.push(linea(x)));
     }
     l.push(sep);
+    if (manual > 0) {
+        l.push(linea(renglon('Subtotal', dinero(total + manual), cols)[0]));
+        l.push(linea(renglon('Descuento', `-${dinero(manual)}`, cols)[0]));
+    }
     l.push(linea(renglon('TOTAL', dinero(total), Math.floor(cols / 2))[0], { negrita: true, grande: true }));
     l.push(linea(renglon(`${piezas} piezas`, METODOS[t.metodo] || t.metodo, cols)[0]));
     if (t.pagoConCent != null) {

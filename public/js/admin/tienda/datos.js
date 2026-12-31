@@ -7,7 +7,8 @@ import {
 // Lecturas medidas por módulo (?medir → lecturasPanel() en la consola)
 import { onSnapshot, getDoc, getDocs } from '../comun/lecturas.js';
 import { conConfirmacion } from '../comun/conexion.js';
-import { deltasVenta, deltasCancelacion, esCortesia, METODO_CORTESIA } from './resumen.js';
+import { deltasVenta, deltasCancelacion, esCortesia, METODO_CORTESIA, importeItem } from './resumen.js';
+import { promocionDe, detalleDescuento } from './promociones-calc.js';
 import { cortesiasDelTurno, detalleCortesia } from './cortesias-calc.js';
 import { totalCompra, estadoConPagado, pagosDelCajon } from './compras-calc.js';
 import {
@@ -25,6 +26,7 @@ const comprasRef = collection(db, 'pos_compras');
 const pagosProvRef = collection(db, 'pos_pagos_proveedor');
 const puntosRef = collection(db, 'pos_puntos');
 const categoriasRef = doc(db, 'pos_config', 'categorias');
+const promocionesRef = doc(db, 'pos_config', 'promociones');
 const pinesRef = collection(db, 'pos_pines');
 const dineroTxt = (c) => '$' + (c / 100).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -90,6 +92,22 @@ export async function agregarCategoria(guardadas, categoria) {
 export async function quitarCategoria(guardadas, categoria) {
     if (guardadas == null) await setDoc(categoriasRef, { lista: CATEGORIAS_BASE.filter(c => c !== categoria) });
     else await updateDoc(categoriasRef, { lista: arrayRemove(categoria) });
+}
+
+// ---------- Promociones (`pos_config/promociones`) ----------
+// Un solo documento con toda la lista: la caja las lee con 1 lectura. Igual que PosRepository.kt (promociones, guardarPromociones).
+
+/** Promociones guardadas (también las apagadas), en vivo. Sin permiso, la lista queda vacía: la caja cobra a precio de lista. */
+export function escucharPromociones(cb) {
+    return onSnapshot(promocionesRef, (s) => cb((s.exists() ? s.get('lista') || [] : []).map(promocionDe)), () => cb([]));
+}
+
+/** Guarda la lista completa (admin). [detalle]: lo que cambió, para la bitácora. */
+export async function guardarPromociones(lista, detalle, usuario) {
+    const b = writeBatch(db);
+    b.set(promocionesRef, { lista });
+    bitacora(b, usuario, 'promocion', detalle, 'pos_config/promociones');
+    await b.commit();
 }
 
 /**
@@ -319,23 +337,27 @@ const ahoraLocalTxt = (d = new Date()) => new Date(d.getTime() - d.getTimezoneOf
 /**
  * Registra la venta en un solo batch (todo o nada): el ticket, lo que suma a los resúmenes del día y
  * del mes (con `ultimaVenta`, que exigen las reglas) y el stock del punto y `vendidos` de cada producto.
- * [items]: [{ productoId, nombre, categoria, cantidad, precioCent, costoCent }].
+ * [items]: [{ productoId, nombre, categoria, cantidad, precioCent, costoCent, descuentoCent?, promoCent?, promo? }] (itemsDeCuenta).
  * [productos]: { id: producto } del carrito (con sus existencias); [punto]: { id, nombre } del turno.
  * [cortesia]: { autorizoId, autorizoNombre, motivo } si el producto sale sin cobrarse con el PIN de un admin:
- * total $0, baja el stock igual y queda en la bitácora. Igual que PosRepository.registrarVenta en la app.
+ * total $0, baja el stock igual y queda en la bitácora. [descuento]: { tipo, valor, cent, autorizoId, autorizoNombre, motivo }
+ * si un admin autorizó un descuento con su PIN (ya repartido en los items). Igual que PosRepository.registrarVenta en la app.
  */
-export async function registrarVenta({ items, metodo, pagoConCent, turnoId, punto, productos, cortesia = null }, usuario, alRechazar = () => {}) {
+export async function registrarVenta({ items, metodo, pagoConCent, turnoId, punto, productos, cortesia = null, descuento = null }, usuario, alRechazar = () => {}) {
     const ahora = new Date(), local = ahoraLocalTxt(ahora), dia = local.slice(0, 10);
-    const totalCent = cortesia ? 0 : items.reduce((t, i) => t + i.cantidad * i.precioCent, 0);
+    const totalCent = cortesia ? 0 : items.reduce((t, i) => t + importeItem(i), 0);
+    const autoriza = cortesia || descuento;
     const v = {
         fechaLocal: local, dia, mes: dia.slice(0, 7), hora: ahora.getHours(), diaSemana: ahora.getDay(), items, totalCent,
         costoCent: items.reduce((t, i) => t + i.cantidad * (i.costoCent || 0), 0), unidades: items.reduce((t, i) => t + i.cantidad, 0),
         metodo: cortesia ? METODO_CORTESIA : metodo, cajeroId: usuario.uid, cajeroNombre: usuario.nombre, estado: 'ok', turnoId, puntoId: punto.id, puntoNombre: punto.nombre,
         ...(!cortesia && metodo === 'efectivo' && pagoConCent != null ? { pagoConCent, cambioCent: Math.max(0, pagoConCent - totalCent) } : {}),
-        ...(cortesia ? { autorizoId: cortesia.autorizoId, autorizoNombre: cortesia.autorizoNombre, motivo: (cortesia.motivo || '').trim() } : {}),
+        ...(autoriza ? { autorizoId: autoriza.autorizoId, autorizoNombre: autoriza.autorizoNombre, motivo: (autoriza.motivo || '').trim() } : {}),
+        ...(descuento ? { descuentoManualCent: descuento.cent } : {}),
     };
     const ref = doc(ventasRef), b = writeBatch(db);
     if (cortesia) bitacora(b, usuario, 'cortesia', detalleCortesia(items, v.costoCent, cortesia.autorizoNombre, cortesia.motivo, dineroTxt), 'pos_ventas/' + ref.id);
+    if (descuento) bitacora(b, usuario, 'descuento', detalleDescuento(descuento.cent, descuento, totalCent + descuento.cent, descuento.autorizoNombre, descuento.motivo, dineroTxt), 'pos_ventas/' + ref.id);
     b.set(ref, { ...v, fecha: serverTimestamp() });
     b.set(resumenRef('diario', v.dia), { ...incrementos(deltasVenta(v, 1, false)), ultimaVenta: ref.id }, { merge: true });
     b.set(resumenRef('mensual', v.mes), { ...incrementos(deltasVenta(v, 1, true)), ultimaVenta: ref.id }, { merge: true });

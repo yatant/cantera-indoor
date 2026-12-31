@@ -6,7 +6,7 @@ import {
     minutosPara, textoCuentaRegresiva, tablaConMovimiento, figurasDeTorneo, laminasDeEspera, torneoPorNombre,
     eventosNuevos, eventosIniciales, textoEvento, agregarEventos, goleadoresDelPartido, itemsMarquesina,
     claveDePartido, MAX_EVENTOS, DURACION_CORTA_MS,
-    previaDePartido, recordsDeTorneos, esHorarioNocturno, proximaApertura, firmaDeTexto, copaParaTV,
+    previaDePartido, recordsDeTorneos, esHorarioNocturno, esquemaConJornada, proximaApertura, firmaDeTexto, copaParaTV,
 } from '../public/js/public-index/tv-pantalla.js';
 
 const j = (nombre, extra = {}) => ({ nombre, ...extra });
@@ -189,6 +189,12 @@ test('modo nocturno fuera del horario de la cancha', () => {
     // Lunes en la noche: el siguiente día con horarios es el sábado
     assert.deepEqual(proximaApertura(a(23, 50), esquema, dias), { dia: 'Sábado', hora: '09:00', hoy: false });
     assert.equal(proximaApertura(a(10, 0), {}, dias), null);
+    // Un torneo corto que juega a las 08:00 adelanta la apertura; lo que ya pasó de la semana no cuenta para la siguiente
+    const jornada = { 'Domingo-09:00': {}, 'Lunes-08:00': {}, 'Martes-10:00': {} };
+    const con = (h, m) => proximaApertura(a(h, m), esquemaConJornada(a(h, m), esquema, jornada, dias), dias);
+    assert.deepEqual(con(1, 0), { dia: 'Lunes', hora: '08:00', hoy: true });
+    assert.deepEqual(con(23, 50), { dia: 'Martes', hora: '10:00', hoy: false });
+    assert.equal(esquemaConJornada(a(1, 0), esquema, jornada, dias).Domingo, undefined);
 });
 
 test('la firma cambia si cambia el archivo', () => {

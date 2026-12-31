@@ -156,6 +156,11 @@
     },
     {
       "collectionGroup": "torneos",
+      "fieldPath": "corto",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "torneos",
       "fieldPath": "horariosPermitidos",
       "indexes": []
     },

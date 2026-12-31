@@ -137,6 +137,9 @@ fun JornadaScreen(
 ) {
     val esquema = LocalCancha.current.esquema
     val state by vm.state.collectAsStateWithLifecycle()
+    // El domingo solo existe si un torneo corto juega ese día en esta cancha
+    val dia = dia.takeIf { it in state.dias } ?: state.dias.first()
+    val apartados = state.apartados
     val snackbar = remember { SnackbarHostState() }
     var slotAbierto by rememberSaveable { mutableStateOf<String?>(null) }
     // Equipo elegido en la lista de Equipos: el editor se abre con él como local (asignarEquipo en el panel web)
@@ -171,8 +174,8 @@ fun JornadaScreen(
     }
 
     // Si el torneo filtrado ya no está (inactivo o borrado), quita el filtro
-    LaunchedEffect(state.torneos, torneoFiltro) {
-        if (torneoFiltro != null && !state.cargandoTorneos && state.torneos.none { it.id == torneoFiltro }) onTorneoFiltro(null)
+    LaunchedEffect(state.enCancha, torneoFiltro) {
+        if (torneoFiltro != null && !state.cargandoTorneos && state.enCancha.none { it.id == torneoFiltro }) onTorneoFiltro(null)
     }
 
     val cambiados = state.slotsCambiados
@@ -181,7 +184,7 @@ fun JornadaScreen(
     // Asignar partido desde la lista de Equipos (horariosEquipo / asignarEquipo en el panel web)
     val claves = remember(esquema) { esquema.flatMap { (d, hs) -> hs.map { Horarios.slotKey(d, it) } } }
     val horariosDe: (EquipoJornada) -> List<JornadaGenerator.HorarioParaEquipo> = { eq ->
-        JornadaGenerator.horariosParaEquipo(state.torneos.firstOrNull { it.id == eq.torneoId }, claves, state.locales.keys)
+        JornadaGenerator.horariosParaEquipo(state.torneos.firstOrNull { it.id == eq.torneoId }, claves, state.locales.keys + apartados.keys)
     }
     val notaDe: (EquipoJornada, String) -> String? = { eq, k ->
         when {
@@ -198,12 +201,18 @@ fun JornadaScreen(
     }
     val choques = rentas.filterKeys { it in state.locales && state.locales[it]?.finalizado != true }
     val empalmes = state.choques
-    val orden = { k: String -> Horarios.dias.indexOf(Horarios.diaDe(k)) * 10_000 + AgendaRentas.intervaloSlot(Horarios.diaDe(k), Horarios.horaDe(k), esquema).first }
+    val orden = { k: String -> state.dias.indexOf(Horarios.diaDe(k)) * 10_000 + AgendaRentas.intervaloSlot(Horarios.diaDe(k), Horarios.horaDe(k), esquema).first }
+    /** Abre el editor de [k]; los partidos de torneos cortos y lo que apartan solo avisan. */
+    fun abrirSlot(k: String) {
+        val p = state.locales[k]
+        val aviso = if (p?.corto != null) "${p.nombreTorneo}: su calendario se cambia en Torneos." else if (p == null) state.textoApartado(k, apartados)?.let { "$it." } else null
+        if (aviso != null) scope.launch { snackbar.showSnackbar(aviso) } else slotAbierto = k
+    }
     /** Abre el primer partido con choque (renta u otra cancha): cambia al día y abre su editor (igual que el panel). */
     fun irAChoque(renta: Boolean) {
         val k = (if (renta) choques.keys else empalmes.keys).minByOrNull(orden) ?: return
         onDiaChange(Horarios.diaDe(k))
-        slotAbierto = k
+        abrirSlot(k)
     }
     val nuevos = state.previaNuevos.toSet()
     val previa: @Composable () -> Unit = {
@@ -287,8 +296,8 @@ fun JornadaScreen(
                     onIrAChoque = ::irAChoque,
                 )
                 if (widthClass != WidthClass.Compact) previa()
-                if (state.torneos.size > 1) {
-                    FiltroTorneos(state.torneos, torneoFiltro, onTorneoFiltro)
+                if (state.enCancha.size > 1) {
+                    FiltroTorneos(state.enCancha, torneoFiltro, onTorneoFiltro)
                 }
                 LeyendaJornada()
                 // Tablero vacío: invita a autogenerar (.vacio-jornada en la web)
@@ -316,8 +325,11 @@ fun JornadaScreen(
                             filtro = torneoFiltro,
                             diaSeleccionado = dia,
                             onDiaClick = onDiaChange,
-                            onSlotClick = { slotAbierto = it },
+                            onSlotClick = ::abrirSlot,
                             nuevos = nuevos,
+                            dias = state.dias,
+                            horasDe = state::horas,
+                            apartadoPor = { state.textoApartado(it, apartados) },
                         )
                     }
                 }
@@ -326,7 +338,7 @@ fun JornadaScreen(
                 // [cabecera]: en el teléfono el resumen va dentro de la lista y se desplaza con los horarios
                 // (antes era un bloque fijo que, abierto, tapaba los horarios y no dejaba hacer scroll)
                 val horariosDelDia: @Composable (Modifier, (@Composable () -> Unit)?) -> Unit = { mod, cabecera ->
-                    DiasPager(dia = dia, onDiaChange = onDiaChange, modifier = mod) { d ->
+                    DiasPager(dia = dia, onDiaChange = onDiaChange, modifier = mod, dias = state.dias) { d ->
                         LazyColumn(
                             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 104.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -342,7 +354,7 @@ fun JornadaScreen(
                                     },
                                 ) { cabecera() }
                             }
-                            items(esquema[d].orEmpty(), key = { it }) { hora ->
+                            items(state.horas(d), key = { it }) { hora ->
                                 val key = Horarios.slotKey(d, hora)
                                 SlotCard(
                                     hora = hora,
@@ -350,11 +362,12 @@ fun JornadaScreen(
                                     cambiado = key in cambiados,
                                     permitidos = permitidos[key].orEmpty(),
                                     filtro = torneoFiltro,
-                                    onClick = { slotAbierto = key },
+                                    onClick = { abrirSlot(key) },
                                     modifier = Modifier.animateItem(),
                                     rentas = rentas[key].orEmpty(),
                                     empalmes = empalmes[key].orEmpty(),
                                     nuevo = key in nuevos,
+                                    apartado = state.textoApartado(key, apartados),
                                 )
                             }
                         }
@@ -382,7 +395,7 @@ fun JornadaScreen(
                         // (.plegable-jornada en la web). Con el tablero vacío se muestran abiertos.
                         var abierto by rememberSaveable { mutableStateOf(false) }
                         val avisos = choques.size + empalmes.size + state.locales.values.count { it.visitor == null }
-                        val total = esquema.values.sumOf { it.size }
+                        val total = state.totalSlots
                         BarraResumenPlegable(
                             ocupados = state.locales.size,
                             total = total,
@@ -390,7 +403,7 @@ fun JornadaScreen(
                             abierto = abierto || state.locales.isEmpty(),
                             onToggle = { abierto = !abierto },
                         )
-                        DayStrip(seleccionado = dia, resumen = state.resumenDias, onSelect = onDiaChange)
+                        DayStrip(seleccionado = dia, resumen = state.resumenDias, onSelect = onDiaChange, dias = state.dias)
                         val verEncabezado = abierto || state.locales.isEmpty()
                         horariosDelDia(Modifier.fillMaxSize()) {
                             AnimatedVisibility(verEncabezado) { Column { encabezado() } }
@@ -409,7 +422,7 @@ fun JornadaScreen(
             actual = actual,
             torneos = state.torneos,
             equipos = state.equipos,
-            ocupados = state.locales.keys,
+            ocupados = state.locales.keys + apartados.keys,
             rentasPorSlot = rentas,
             empalmesOtras = state.ocupados,
             torneoInicial = equipoAsignar?.torneoId ?: torneoFiltro,
@@ -436,7 +449,7 @@ fun JornadaScreen(
     if (confirmarLimpiar) {
         ConfirmDialog(
             title = "¿Limpiar tablero?",
-            text = "Se quitarán todos los partidos del tablero. No se borra nada en la web hasta que publiques.",
+            text = (if (state.locales.values.any { it.corto != null }) "Se quitarán los partidos de liga del tablero (los torneos cortos se quedan)." else "Se quitarán todos los partidos del tablero.") + " No se borra nada en la web hasta que publiques.",
             confirmLabel = "Limpiar",
             destructive = true,
             onConfirm = {
@@ -452,14 +465,14 @@ fun JornadaScreen(
             "La web, la TV y Partidos se actualizan al instante."
         val avisoRentas = if (choques.isEmpty()) "" else {
             val lista = choques.entries
-                .sortedBy { (k, _) -> Horarios.dias.indexOf(Horarios.diaDe(k)) * 10_000 + AgendaRentas.intervaloSlot(Horarios.diaDe(k), Horarios.horaDe(k), esquema).first }
+                .sortedBy { (k, _) -> state.dias.indexOf(Horarios.diaDe(k)) * 10_000 + AgendaRentas.intervaloSlot(Horarios.diaDe(k), Horarios.horaDe(k), esquema).first }
                 .joinToString("\n") { (k, r) -> "• ${Horarios.diaDe(k)} ${Horarios.horaDe(k)}: renta ${r.joinToString(", ", transform = AgendaRentas::textoRenta)}" }
             "\n\n⚠ ${if (choques.size == 1) "1 partido choca" else "${choques.size} partidos chocan"} con rentas apartadas:\n$lista\n\n" +
                 "Mueve el partido o cambia la renta en Cobros → Rentas antes de publicar."
         }
         val avisoEmpalmes = if (empalmes.isEmpty()) "" else {
             val lista = empalmes.entries
-                .sortedBy { (k, _) -> Horarios.dias.indexOf(Horarios.diaDe(k)) * 10_000 + AgendaRentas.intervaloSlot(Horarios.diaDe(k), Horarios.horaDe(k), esquema).first }
+                .sortedBy { (k, _) -> state.dias.indexOf(Horarios.diaDe(k)) * 10_000 + AgendaRentas.intervaloSlot(Horarios.diaDe(k), Horarios.horaDe(k), esquema).first }
                 .joinToString("\n") { (k, e) -> "• ${Horarios.diaDe(k)} ${Horarios.horaDe(k)}: ${e.joinToString("; ") { it.texto }}" }
             "\n\n⚠ ${if (empalmes.size == 1) "1 partido se empalma" else "${empalmes.size} partidos se empalman"} con jugadores que también juegan en otra cancha a esa hora:\n$lista"
         }
@@ -742,14 +755,17 @@ private fun TableroVacio(onAutogenerar: () -> Unit) {
     }
 }
 
+/** Hoy según los días que se ven: en domingo, el lunes, salvo que se vea el domingo (torneos cortos). */
+private fun diaDeHoyEn(dias: Collection<String>) = Horarios.diaDeJuego(dias.map { "$it-" })
+
 /** Días como pestañas verticales con su avance, para la columna lateral en tablet (.jornada-lado .tira-dias en la web). */
 @Composable
 private fun DiasVerticales(seleccionado: String, resumen: Map<String, DiaResumen>, onSelect: (String) -> Unit) {
-    val hoy = Horarios.diaDeHoy()
+    val hoy = diaDeHoyEn(resumen.keys)
     val acento = LocalAcento.current
     val c = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Horarios.dias.forEach { d ->
+        resumen.keys.forEach { d ->
             val on = d == seleccionado
             val r = resumen[d]
             val avance = if (r == null || r.total == 0) 0f else r.hechos / r.total.toFloat()
@@ -795,7 +811,7 @@ private fun CabeceraDia(dia: String, r: DiaResumen?) {
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(dia.uppercase(), style = MaterialTheme.typography.headlineSmall)
-                if (dia == Horarios.diaDeHoy()) {
+                if (dia == diaDeHoyEn(listOf(dia))) {
                     Spacer(Modifier.width(8.dp))
                     Surface(shape = CircleShape, color = acento, contentColor = Color.White) {
                         Text("HOY", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))

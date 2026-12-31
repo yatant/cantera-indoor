@@ -11,6 +11,8 @@
 // Si cambian las plantillas, los partidos se reescriben con recompactar (expandir con las de antes y
 // compactar con las nuevas): así quien sale de una plantilla vuelve a guardarse con su nombre.
 
+import { conLlave } from './torneo-corto.js';
+
 const SEP = ':';
 /** Ids de Firestore: letras y números (sin «:»). */
 const ID_VALIDO = /^[A-Za-z0-9_-]+$/;
@@ -127,9 +129,15 @@ export const compactarPartidos = (games, equipos) => {
 export const recompactar = (games, antes, despues, cambiar = (gs) => gs) =>
     compactarPartidos(cambiar(expandirPartidos(games, antes)), despues);
 
-/** El torneo con sus partidos en formato completo (el mismo objeto si no traía ninguno compacto). */
+/**
+ * El torneo con sus partidos en formato completo (el mismo objeto si no traía ninguno compacto). Los torneos cortos salen
+ * además con su llave ya calculada en `configLiguilla` (ver torneo-corto.js).
+ */
 export function expandirTorneo(t) {
-    if (!esObjeto(t) || !Array.isArray(t.games)) return t;
+    return esObjeto(t) ? conLlave(conPartidosCompletos(t)) : t;
+}
+function conPartidosCompletos(t) {
+    if (!Array.isArray(t.games)) return t;
     const nombres = nombresPlantilla(t.equipos);
     let cambio = false;
     const games = t.games.map(g => { const e = expandirPartido(g, nombres); if (e !== g) cambio = true; return e; });

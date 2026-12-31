@@ -16,7 +16,8 @@ Todos los importes van en **centavos** (enteros): $25.50 se guarda como `2550`. 
 | `pos_productos/{id}` | producto | `nombre`, `codigo` (barras), `categoria`, `precioCent`, `costoCent`, `existencias` (piezas por punto de venta: `{ principal: 20, cancha: 8 }`), `stockMinimo` (por punto), `activo`, `vendidos` (piezas vendidas en la caja, para ordenar los más vendidos), `puntoUltimaVenta` (punto de la última venta, para las reglas), `imagenUrl` (foto; vacía si no tiene). Los productos de antes de los puntos solo tienen `stock` (es del principal) |
 | `pos_puntos/{id}` | punto de venta | `nombre`, `activo`. El `principal` existe aunque no tenga documento |
 | `pos_config/categorias` | catálogo de categorías | `lista` (textos). Si no existe se usan las base: Bebidas, Botanas, Dulces, Comida, Artículos deportivos |
-| `pos_ventas/{id}` | venta (ticket) | `fecha` (servidor), `fechaLocal`, `dia`, `mes`, `hora`, `diaSemana`, `items[]`, `totalCent`, `costoCent`, `unidades`, `metodo` (`efectivo`/`tarjeta`/`transferencia`, o `cortesia`), `cajeroId`, `cajeroNombre`, `estado` (`ok`/`cancelada`), `pagoConCent`, `cambioCent`, `turnoId`, `puntoId`, `puntoNombre`; las cortesías llevan `totalCent: 0`, `autorizoId`, `autorizoNombre` y `motivo` |
+| `pos_config/promociones` | promociones de la caja | `lista` (máximo 50): `id`, `nombre`, `tipo` (`nxm`/`porcentaje`), `lleva`, `paga`, `porcentaje`, `aplica` (`todo`/`categoria`/`producto`), `valor`, `dias` (0 = domingo; vacío = todos), `activo`. Ver [Promociones y descuentos](#promociones-y-descuentos) |
+| `pos_ventas/{id}` | venta (ticket) | `fecha` (servidor), `fechaLocal`, `dia`, `mes`, `hora`, `diaSemana`, `items[]`, `totalCent`, `costoCent`, `unidades`, `metodo` (`efectivo`/`tarjeta`/`transferencia`, o `cortesia`), `cajeroId`, `cajeroNombre`, `estado` (`ok`/`cancelada`), `pagoConCent`, `cambioCent`, `turnoId`, `puntoId`, `puntoNombre`; las cortesías llevan `totalCent: 0`, `autorizoId`, `autorizoNombre` y `motivo`. Con descuento, el renglón lleva `descuentoCent` (todo lo que se le quitó), `promoCent` y `promo` (nombre de la promoción), y la venta con descuento manual lleva `descuentoManualCent`, `autorizoId`, `autorizoNombre` y `motivo` |
 | `pos_pines/{uid}` | admin con PIN de cortesías | `nombre`, `sal` (16 bytes en hex), `hash` (PBKDF2-SHA256 en hex), `iteraciones`, `actualizado`. Nunca el PIN |
 | `pos_resumen_diario/{2026-11-06}` | día | totales del día (ver abajo) |
 | `pos_resumen_mensual/{2026-11}` | mes | totales del mes, más `dias`, `diasSemana` y `diaHora` |
@@ -50,6 +51,7 @@ Contadores de cada resumen (todos con `cent` y `tickets`, o `unidades` y `cent`)
 | `cajeros.{uid}` | ventas por cajero |
 | `puntos.{puntoId}` | ventas por punto de venta (`nombre`, `cent`, `tickets`; las ventas de antes de los puntos no lo llevan) |
 | `cancelaciones` | tickets y dinero cancelados (las cortesías no cuentan aquí) |
+| `descuentos` | `tickets` y `cent` que se descontaron (promociones y descuento con PIN). Los demás contadores ya van con lo cobrado, sin el descuento |
 | `cortesias` | `tickets`, `unidades`, `costoCent`, `valorCent` (a precio de lista) de lo que salió sin cobrar |
 | `cortesiasPor.{uid}` | por admin que autorizó: `nombre`, `tickets`, `unidades`, `cent` (costo) |
 | solo mensual: `dias.{01-31}`, `diasSemana.{0-6}`, `diaHora.{dow_h}` | gráfica del mes, mapa de calor día × hora |
@@ -119,6 +121,25 @@ El cálculo está en `data/Pos.kt` (`CorteCaja`) con pruebas en `CorteCajaTest.k
 
 Si una venta del turno se cancela **después** del corte, el corte guardado no cambia (refleja lo que había en ese momento).
 
+## Promociones y descuentos
+
+- **Promociones** (Catálogo → **Promociones**, solo admin): «lleva N, paga M» o porcentaje, para toda la tienda, una categoría o un producto, todos los días o solo algunos. La caja las aplica sola. No se suman: a cada producto le toca la que más descuenta. «Lleva N, paga M» cuenta piezas del mismo producto.
+- **Descuento al ticket** (Caja → **Descuento**): porcentaje (1 a 99) o pesos, con el **PIN de un admin** (el mismo de las cortesías, con el mismo bloqueo tras 5 fallos). Va sobre lo que queda después de las promociones. Si el ticket cambia, se quita y hay que autorizarlo otra vez. Para no cobrar nada está la cortesía.
+- El porcentaje se redondea a 50 centavos. El descuento manual se reparte entre los renglones según su importe, para que productos, categorías y ganancia cuadren con lo cobrado.
+- El ticket muestra la promoción bajo su producto y, con descuento, «Subtotal» y «Descuento» antes del total. Ventas muestra lo mismo y quién autorizó. Estadísticas tiene el KPI **Descuentos**.
+- Bitácora: `descuento` (en el mismo batch que la venta) y `promocion` (crear, cambiar o quitar).
+- Sin costo extra por venta: las promociones son un solo documento que la caja escucha.
+- Las reglas revisan que un descuento manual lleve un admin activo con PIN; el PIN y el importe los calcula la caja (igual que en las cortesías).
+- Lógica espejo: `data/Promociones.kt` (`PromocionesTest`) ↔ `public/js/admin/tienda/promociones-calc.js` (`scripts/promociones.test.mjs`). Pantallas: `ui/caja/DescuentoDialog.kt` y `ui/tienda/PromocionesDialog.kt` ↔ `caja.html` y `catalogo.html`.
+
+## Leer códigos con la cámara
+
+Botón de cámara en el buscador de la caja y en el campo de código del producto.
+
+- **App:** lector de Google Play Services (`ui/components/LectorCamara.kt`), sin permiso de cámara. La primera vez puede tardar en descargarse.
+- **Web:** `public/js/admin/comun/lector-camara.js` usa `BarcodeDetector` del navegador; donde no existe (Safari, Firefox) descarga ZXing al tocar el botón. Pide permiso de cámara y necesita https.
+- Un UPC de 12 dígitos leído como EAN de 13 pierde el 0 inicial, y la búsqueda acepta el código con o sin ese 0: `data/Codigos.kt` (`CodigosTest`) ↔ `codigos-calc.js` (`scripts/codigos.test.mjs`).
+
 ## Cortesías
 
 Lo que sale de la tienda **sin cobrarse** (por ejemplo, el refresco que toma el jefe) con el **PIN de un admin**. Así baja del inventario sin descuadrarle el corte al cajero. App: botón **Cortesía** del ticket (`ui/caja/CortesiaDialog.kt`) y Cuenta → **PIN de cortesías** (`ui/cuenta/PinCortesiaSeccion.kt`). Web: los mismos en `/admin/tienda/caja` y `/admin/cuenta`.
@@ -173,7 +194,8 @@ Botón **Pedido sugerido** en Compras (app: `ui/tienda/PedidoSugeridoDialog.kt`;
 
 - El catálogo lo leen admin y cajero; solo el admin lo edita. La caja solo puede **bajar** el stock de **un** punto por venta (`existencias.{puntoUltimaVenta}`) y `vendidos` debe subir exactamente lo mismo.
 - Puntos de venta: los lee admin y cajero, los escribe el admin (`nombre` de 1 a 40 letras y `activo`); nadie los borra. Un turno solo se abre en un punto activo (o en el principal sin documento).
-- `pos_config/categorias`: solo el admin, con un solo campo `lista`.
+- `pos_config/categorias` y `pos_config/promociones`: los escribe solo el admin, con un solo campo `lista` (hasta 300 y 50). El cajero lee las promociones.
+- Una venta con descuento manual debe llevar `autorizoId` de un admin activo con `pos_pines/{uid}`.
 - La caja solo crea ventas a su nombre, con `fecha` del servidor y `estado: ok`. Una cortesía (`metodo: cortesia`) va con total 0, sin pago y autorizada por un admin activo con `pos_pines/{uid}`; su resumen suma 1 a `cortesias.tickets` en vez de `numTickets`.
 - `pos_pines`: lo leen admin y cajero; cada admin escribe solo el suyo (`nombre`, `sal` y `hash` en hex, `iteraciones`, `actualizado` del servidor); cualquier admin lo borra. Además, cada venta tiene que ir con sus dos resúmenes en el mismo batch (`ultimaVenta` apunta a ella), y cada resumen solo puede sumar exactamente 1 ticket de una venta que exista.
 - Los resúmenes los lee solo el admin. Las ventas las lee el admin, y cada cajero solo las suyas (para su corte). Nadie borra ventas; el admin solo las cancela.
@@ -204,7 +226,6 @@ Con más de 20 productos activos, la caja abre en **Más vendidos**: los 20 con 
 
 ## Pendiente
 
-- **Lector de código de barras:** el buscador de la caja ya acepta cualquier lector USB o Bluetooth que funcione como teclado (escribe el código y manda Enter). Falta, si se quiere, leer con la cámara.
 - **Impresión de ticket:** falta probarla con la impresora real (acentos con la página 850, ancho y corte). Ver [Ticket impreso](#ticket-impreso).
 
 ## Ticket impreso

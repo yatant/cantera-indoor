@@ -183,6 +183,7 @@ class MatchViewModel(
                 val jornada = withTimeoutOrNull(TIEMPO_MAXIMO) { repo.jornada(semanaId, cancha).first() }
                     ?: error("No se pudo leer la jornada. Revisa tu conexión.")
                 val partido = jornada[key] ?: error("El partido ya no existe en la jornada")
+                if (partido.porDefinir) error("Este partido todavía no tiene a sus dos equipos: faltan resultados de la ronda anterior.")
                 val torneo = withTimeoutOrNull(TIEMPO_MAXIMO) { buscarTorneo(partido) }
                     ?: error("No se encontró el torneo de este partido")
                 // Nadie cuenta como presente hasta que se marca (o anota/comete falta).
@@ -207,7 +208,8 @@ class MatchViewModel(
                         nombreTorneo = torneo.nombre,
                         torneoId = torneo.id,
                         limiteRefuerzos = torneo.limiteRefuerzos,
-                        enLiguilla = torneo.status == com.blacklabs.cantera.admin.data.TorneoStatus.Liguilla && torneo.configLiguilla != null,
+                        enLiguilla = if (partido.corto != null) com.blacklabs.cantera.admin.domain.TorneoCorto.exigeGanador(partido.corto)
+                        else torneo.status == com.blacklabs.cantera.admin.data.TorneoStatus.Liguilla && torneo.configLiguilla != null,
                     )
                 }
                 // La TV (en_vivo de la cancha) se consulta aparte: si tarda o falla, el marcador ya está listo.
@@ -479,6 +481,7 @@ class MatchViewModel(
                     timestamp = Instant.now().toString(),
                     mvp = mvp,
                     empateDesempate = empate,
+                    corto = p.corto,
                 )
 
                 val torneo = buscarTorneo(p) ?: error("No se encontró el torneo")

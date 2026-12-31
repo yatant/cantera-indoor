@@ -74,4 +74,15 @@ class HorariosTest {
         org.junit.Assert.assertEquals(java.time.LocalDate.of(2026, 12, 14), Horarios.fechaDe("Lunes", domingo))
         org.junit.Assert.assertEquals("7 dic", Horarios.fechaCorta("Lunes", jueves))
     }
+
+    @Test
+    fun `horarios que ya pasaron en la semana`() {
+        fun pasados(dia: Int, hora: Int, minuto: Int) = Horarios.pasados(ZonedDateTime.of(2026, 11, dia, hora, minuto, 0, 0, zona))
+        val jueves = pasados(5, 18, 0)
+        assertEquals(true, "Lunes-21:40" in jueves && "Jueves-18:00" in jueves)
+        assertEquals(false, "Jueves-18:50" in jueves || "Viernes-15:00" in jueves)
+        assertEquals(9 + 8 + 8 + 4, jueves.size)
+        assertEquals(0, pasados(1, 23, 0).size) // domingo: empieza la semana
+        assertEquals(true, "Sábado-09:00" in pasados(7, 9, 5))
+    }
 }

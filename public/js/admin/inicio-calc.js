@@ -2,11 +2,12 @@
 // resúmenes de la tienda, turnos, compras).
 // Espejo de domain/Inicio.kt en la app; mismos casos en scripts/inicio.test.mjs e InicioTest.kt.
 // No lee Firestore: inicio.js le pasa lo que ya escucha.
-import { ESQUEMA, diaDeSlot, horaDeSlot } from './comun/horarios.js';
+import { diaDeSlot, horaDeSlot } from './comun/horarios.js';
 import { dinero } from './tienda/resumen.js';
 import { suspendidosPendientes, fueExpulsado } from './partidos/suspensiones.js';
 import { normalizarNombre } from './comun/nombres.js';
 import { tablaPosiciones, crucesPendientes } from './torneos/dominio.js';
+import { esCorto } from '../public-index/torneo-corto.js';
 import { mesAnterior } from './tienda/pedido-calc.js';
 import { diasDelMes, variacionPct } from './tienda/tablero-calc.js';
 
@@ -21,14 +22,13 @@ export const minutosDe = (hhmm) => { const [h, m] = String(hhmm).split(':').map(
 
 /** Partidos programados de [dia] (los que ya tienen local), en el orden del horario. Igual que Partidos. */
 export function partidosDelDia(partidos, dia) {
-    const orden = ESQUEMA[dia] || [];
     return Object.entries(partidos || {})
         .filter(([k, p]) => diaDeSlot(k) === dia && nombreDe(p?.local))
         .map(([k, p]) => ({
             key: k, hora: horaDeSlot(k), local: nombreDe(p.local), visitor: nombreDe(p.visitor),
-            torneo: p.nombreTorneo || '', torneoId: p.torneoId || '', finalizado: p.status === 'finalizado',
+            torneo: p.nombreTorneo || '', torneoId: p.torneoId || '', finalizado: p.status === 'finalizado', porDefinir: !!p.porDefinir,
         }))
-        .sort((a, b) => orden.indexOf(a.hora) - orden.indexOf(b.hora) || a.hora.localeCompare(b.hora));
+        .sort((a, b) => a.hora.localeCompare(b.hora));
 }
 
 /**
@@ -42,7 +42,7 @@ export function resumenDelDia(partidos, dia, ahoraMin = null, enVivoKey = null) 
     const lista = partidosDelDia(partidos, dia).map(p => ({ ...p, enVivo: !p.finalizado && p.key === enVivoKey }));
     const jugados = lista.filter(p => p.finalizado);
     const pendientes = lista.filter(p => !p.finalizado);
-    const atrasado = (p) => ahoraMin != null && !!p.visitor && !p.enVivo && ahoraMin - minutosDe(p.hora) > ATRASO_MIN;
+    const atrasado = (p) => ahoraMin != null && !!p.visitor && !p.porDefinir && !p.enVivo && ahoraMin - minutosDe(p.hora) > ATRASO_MIN;
     const atrasados = pendientes.filter(atrasado);
     const proximos = pendientes.filter(p => !atrasado(p));
     return {
@@ -53,7 +53,7 @@ export function resumenDelDia(partidos, dia, ahoraMin = null, enVivoKey = null) 
         atrasados,
         proximos,
         enJuego: proximos.find(p => p.enVivo) || null,
-        siguiente: proximos.find(p => p.visitor && !p.enVivo) || null,
+        siguiente: proximos.find(p => p.visitor && !p.porDefinir && !p.enVivo) || null,
     };
 }
 
@@ -66,7 +66,8 @@ export function actividadTorneos(partidos) {
     for (const p of Object.values(partidos || {})) {
         if (!nombreDe(p?.local)) continue;
         const id = p.torneoId || p.nombreTorneo || '';
-        const t = por.get(id) || { id, nombre: p.nombreTorneo || 'Sin torneo', programados: 0, jugados: 0 };
+        const t = por.get(id) || { id, // Los de torneos cortos traen también la ronda: «Copa - Final»
+            nombre: (p.corto ? String(p.nombreTorneo || '').replace(/ - [^-]*$/, '') : p.nombreTorneo) || 'Sin torneo', programados: 0, jugados: 0 };
         t.programados++;
         if (p.status === 'finalizado') t.jugados++;
         por.set(id, t);
@@ -251,20 +252,22 @@ export const VUELTA_CERCA_PCT = 80;
 export function estadoTorneos(torneos) {
     const r = (torneos || []).map(t => {
         const c = t.configLiguilla;
-        const base = { id: t.id, nombre: t.nombre || 'Torneo', lider: null, liderPts: 0, jugados: 0, vuelta: 0, pct: 0, aviso: null, ronda: null, pendientes: 0, campeon: null };
+        const base = { id: t.id, nombre: t.nombre || 'Torneo', corto: esCorto(t), lider: null, liderPts: 0, jugados: 0, vuelta: 0, pct: 0, aviso: null, ronda: null, pendientes: 0, campeon: null };
         if (t.status === 'liguilla' && c) {
             if (c.campeon) return { ...base, fase: 'campeon', campeon: c.campeon };
             return { ...base, fase: 'liguilla', ronda: c.rondaActual || null, pendientes: crucesPendientes(t).length };
         }
         const n = (t.equipos || []).length;
-        const vuelta = n * (n - 1) / 2;
+        // En un torneo corto la fase regular es la de grupos (y no hay un solo líder)
+        const corto = esCorto(t);
+        const vuelta = corto ? (t.corto?.partidos || []).filter(p => p.grupo).length : n * (n - 1) / 2;
         const jugados = (t.games || []).length;
         const pct = vuelta > 0 ? Math.min(100, Math.round(jugados * 100 / vuelta)) : 0;
-        const tabla = jugados ? tablaPosiciones(t) : [];
+        const tabla = jugados && !corto ? tablaPosiciones(t) : [];
         return {
             ...base, fase: 'regular', jugados, vuelta, pct,
             lider: tabla[0]?.nombre || null, liderPts: tabla[0]?.pts || 0,
-            aviso: vuelta > 0 && jugados >= vuelta ? 'Vuelta completa' : pct >= VUELTA_CERCA_PCT ? 'Vuelta por cerrar' : null,
+            aviso: corto ? null : vuelta > 0 && jugados >= vuelta ? 'Vuelta completa' : pct >= VUELTA_CERCA_PCT ? 'Vuelta por cerrar' : null,
         };
     });
     const orden = { liguilla: 0, campeon: 1, regular: 2 };

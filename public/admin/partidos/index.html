@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="/css/cantera.css">
   <link rel="stylesheet" href="/css/admin.css">
   <link rel="stylesheet" href="/css/admin-pantallas.css">
+  <script src="/js/errores-web.js" defer></script>
   <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
   <script src="/js/tema.js"></script>
 </head>
@@ -26,14 +27,14 @@
       <div class="seg"><button v-for="c in CANCHAS" :key="c.id" :class="{ on: s.cancha === c.id }" @click="s.cancha = c.id">{{ c.corto }}</button></div>
     </div>
     <div class="dias-semana">
-      <button v-for="d in DIAS" :key="d" :class="{ on: s.dia === d }" @click="s.dia = d"><b>{{ d.slice(0, 3) }}</b><span>{{ fechaDia(d) }}</span><small v-if="cuantos(d)">{{ cuantos(d) }}</small></button>
+      <button v-for="d in dias" :key="d" :class="{ on: s.dia === d }" @click="s.dia = d"><b>{{ d.slice(0, 3) }}</b><span>{{ fechaDia(d) }}</span><small v-if="cuantos(d)">{{ cuantos(d) }}</small></button>
     </div>
     <div v-if="s.cargando" class="esqueleto" role="status" aria-label="Cargando…"></div>
     <div v-else-if="!delDia.length" class="card empty"><i class="fa-solid fa-futbol"></i><h3>Sin partidos el {{ s.dia.toLowerCase() }}</h3><p>La jornada se arma y se publica en Jornada.</p></div>
     <template v-else>
       <h2 v-if="pendientes.length" class="sec">Por jugar <span class="cuenta-n">{{ pendientes.length }}</span></h2>
       <div class="cuentas">
-        <a v-for="(p, i) in pendientes" :key="p.key" class="card partido-card entrada" :class="{ destacado: p.key === siguiente, 'sin-rival': !p.visitor }" :style="{ '--n': i }" :href="url(p)">
+        <a v-for="(p, i) in pendientes" :key="p.key" class="card partido-card entrada" :class="{ destacado: p.key === siguiente, 'sin-rival': !p.visitor || p.porDefinir }" :style="{ '--n': i }" :href="p.porDefinir ? null : url(p)">
           <span class="hora-bloque"><b>{{ p.hora }}</b><small>HRS</small></span>
           <span class="partido-info">
             <span class="partido-torneo"><span class="faint truncate">{{ p.torneo }}</span><span v-if="p.key === siguiente" class="pill-siguiente">Siguiente</span></span>
@@ -41,7 +42,7 @@
               <span><escudo-equipo :nombre="p.local" tam="chico"></escudo-equipo><b class="truncate">{{ p.local }}</b></span>
               <span><escudo-equipo :nombre="p.visitor" tam="chico"></escudo-equipo><small class="faint">vs</small><b class="truncate" :class="{ 'falta-rival': !p.visitor }">{{ p.visitor || 'Falta rival' }}</b></span>
             </span>
-            <span class="partido-accion"><i class="fa-solid" :class="p.visitor ? 'fa-stopwatch' : 'fa-calendar-plus'"></i>{{ p.visitor ? 'Abrir marcador' : 'Asignar rival en Jornada' }}</span>
+            <span class="partido-accion"><i class="fa-solid" :class="p.porDefinir ? 'fa-lock' : p.visitor ? 'fa-stopwatch' : 'fa-calendar-plus'"></i>{{ p.porDefinir ? 'Falta definir los equipos' : p.visitor ? 'Abrir marcador' : 'Asignar rival en Jornada' }}</span>
           </span>
         </a>
       </div>

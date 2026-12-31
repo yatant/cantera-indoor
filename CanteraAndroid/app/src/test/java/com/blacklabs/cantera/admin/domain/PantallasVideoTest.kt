@@ -1,10 +1,12 @@
 package com.blacklabs.cantera.admin.domain
 
+import com.blacklabs.cantera.admin.data.Corto
 import com.blacklabs.cantera.admin.data.Equipo
 import com.blacklabs.cantera.admin.data.Game
 import com.blacklabs.cantera.admin.data.GamePlayer
 import com.blacklabs.cantera.admin.data.GameTeam
 import com.blacklabs.cantera.admin.data.JugadorEquipo
+import com.blacklabs.cantera.admin.data.TipoTorneo
 import com.blacklabs.cantera.admin.data.Torneo
 import com.blacklabs.cantera.admin.data.TorneoStatus
 import com.blacklabs.cantera.admin.domain.AvisosVideo.EquipoVivo
@@ -78,6 +80,28 @@ class PantallasVideoTest {
         assertEquals("+9", PantallasVideo.diferencia(tabla.first().dg))
         assertEquals("-9", PantallasVideo.diferencia(tabla.last().dg))
         assertTrue(PantallasVideo.tabla(null, "A", "B").isEmpty())
+    }
+
+    @Test
+    fun `en un Mundial la tabla es la de su grupo y en eliminacion directa no hay`() {
+        val sorteo = listOf("A1", "B1", "A2", "B2", "A3", "B3")
+        fun corto(tipo: TipoTorneo) = torneo(sorteo.map { Equipo(it) }).copy(
+            tipo = tipo, corto = Corto(sorteo, true, emptyList(), TorneoCorto.armarPartidos(tipo, sorteo, true), publicado = true),
+        )
+        val m = corto(TipoTorneo.Mundial)
+        val primero = m.corto!!.partidos.first { it.grupo == "A" }
+        // El de semifinales no cuenta en la tabla
+        val t = m.copy(games = listOf(g(primero.local!!, 2, primero.visitante!!, 0).copy(corto = primero.id), g("A1", 0, "B1", 9).copy(corto = "S1")))
+        val grupo = PantallasVideo.tabla(t, "A1", "a2")
+        assertEquals(setOf("A1", "A2", "A3"), grupo.map { it.nombre }.toSet())
+        assertEquals(listOf("", "", ""), grupo.map { it.grupo })
+        assertEquals(listOf<Any?>(primero.local, 3, 2), grupo.first().let { listOf<Any?>(it.nombre, it.pts, it.dg) })
+        val dos = PantallasVideo.tabla(t, "A1", "B2")
+        assertEquals(listOf("A1", "A2", "A3", "B1", "B2", "B3"), dos.map { "${it.grupo}${it.lugar}" })
+        assertEquals(setOf("A1", "B2"), dos.filter { it.delPartido }.map { it.nombre }.toSet())
+        val d = corto(TipoTorneo.Directa)
+        assertTrue(!PantallasVideo.conTabla(d) && PantallasVideo.tabla(d, "A1", "B1").isEmpty())
+        assertTrue(PantallasVideo.conTabla(t) && PantallasVideo.conTabla(null))
     }
 
     @Test

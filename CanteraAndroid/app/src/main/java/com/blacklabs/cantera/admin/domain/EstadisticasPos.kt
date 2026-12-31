@@ -208,6 +208,10 @@ data class EstadisticasPos(
                     "Cancelaciones", "${canc.n("tickets")}",
                     nota = if (canc.n("cent") > 0) dinero(canc.n("cent")) else "", sinVs = true,
                 ),
+                a.m("descuentos").takeIf { it.n("tickets") > 0 }?.let {
+                    val n = it.n("tickets")
+                    Kpi("Descuentos", dinero(it.n("cent")), nota = "en $n ${if (n == 1L) "ticket" else "tickets"} · ya restado de las ventas", sinVs = true)
+                },
                 cort?.let {
                     Kpi("Cortesías", dinero(it.n("costoCent")), nota = "${it.n("unidades")} pzas a costo · valían ${dinero(it.n("valorCent"))}", sinVs = true)
                 },

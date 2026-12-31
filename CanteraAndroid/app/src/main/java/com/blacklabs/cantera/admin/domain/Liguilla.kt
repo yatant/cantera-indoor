@@ -5,6 +5,7 @@ import com.blacklabs.cantera.admin.data.Cruce
 import com.blacklabs.cantera.admin.data.Game
 import com.blacklabs.cantera.admin.data.Ronda
 import com.blacklabs.cantera.admin.data.Torneo
+import com.blacklabs.cantera.admin.data.TorneoStatus
 import java.time.Instant
 import java.time.OffsetDateTime
 
@@ -120,6 +121,18 @@ object Liguilla {
     }
 
     fun ganadorDe(torneo: Torneo, cruce: Cruce): String? = cruce.ganador ?: partidoDe(torneo, cruce)?.ganador
+
+    /**
+     * Estados que se pueden elegir al editar un torneo. «Liguilla» no se pone a mano: solo aparece si ya se inició con su
+     * botón, para poder pausar el torneo y regresarlo. [actual]: el del borrador. Igual que estadosDisponibles de
+     * torneos/dominio.js en el panel web.
+     */
+    fun estadosDisponibles(torneo: Torneo?, actual: TorneoStatus? = null): List<TorneoStatus> {
+        val config = torneo?.configLiguilla
+        val iniciada = actual == TorneoStatus.Liguilla || torneo?.status == TorneoStatus.Liguilla || (config != null && config.campeon == null)
+        return if (iniciada) listOf(TorneoStatus.Activo, TorneoStatus.Liguilla, TorneoStatus.Inactivo)
+        else listOf(TorneoStatus.Activo, TorneoStatus.Inactivo)
+    }
 
     /** Cruces de la ronda actual que todavía no se juegan (los que hay que programar). */
     fun crucesPendientes(torneo: Torneo): List<Cruce> {

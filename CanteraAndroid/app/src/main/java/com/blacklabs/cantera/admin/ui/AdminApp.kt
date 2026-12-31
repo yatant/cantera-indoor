@@ -79,6 +79,7 @@ import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.animation.Crossfade
 import androidx.compose.material.icons.outlined.Home
+import com.blacklabs.cantera.admin.ui.components.ConfirmDialog
 import com.blacklabs.cantera.admin.ui.torneos.TorneosViewModel
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -205,6 +206,12 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
     val seccion = seccionGuardada.takeIf { it in secciones } ?: secciones.first()
     val esAdmin = usuario.esAdmin
     var verMas by remember { mutableStateOf(false) }
+    // Torneo a medio editar: cambiar de cancha o de sección lo pierde, así que pregunta antes (como avisarAlSalir en la web)
+    var torneoSinGuardar by remember { mutableStateOf(false) }
+    var salidaPendiente by remember { mutableStateOf<(() -> Unit)?>(null) }
+    fun conAviso(accion: () -> Unit) {
+        if (torneoSinGuardar && seccion == Seccion.Torneos) salidaPendiente = accion else accion()
+    }
     // El cajero solo ve la caja: no se descargan torneos, jornada ni jugadores
     val veLiga = usuario.rol != Rol.Cajero
     // Clave del partido abierto en el marcador ("Lunes-15:00"); sobrevive a la rotación.
@@ -243,6 +250,10 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
     // Una por cancha, para que cambiar de cancha no mezcle ni pierda lo que falta publicar.
     val jornadaVm: JornadaViewModel? = if (veLiga) viewModel(key = "jornada-${cancha.id}-$semana") { JornadaViewModel(cancha, conRentas = esAdmin) } else null
     val jornada = jornadaVm?.state?.collectAsStateWithLifecycle()?.value
+    // En domingo se abre el lunes, salvo que un torneo corto juegue hoy
+    LaunchedEffect(jornada?.cargandoJornada, canchaId, semana) {
+        if (jornada?.cargandoJornada == false && dia == Horarios.diaDeHoy()) dia = Horarios.diaDeJuego(jornada.remotos.keys)
+    }
     val torneosFlow = remember(veLiga) {
         if (veLiga) CanteraRepository.instance.torneos().catch { emit(emptyList()) } else kotlinx.coroutines.flow.flowOf(emptyList())
     }
@@ -316,7 +327,7 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
                 enBarra.forEach { s ->
                     item(
                         selected = s == seccion,
-                        onClick = { seccionGuardada = s; pestanaPedida = null },
+                        onClick = { if (s != seccion) conAviso { seccionGuardada = s; pestanaPedida = null } },
                         colors = coloresBarra.getValue(s),
                         icon = {
                             BadgedBox(
@@ -347,7 +358,7 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
             val consumed = if (layoutType == NavigationSuiteType.NavigationBar) WindowInsets.navigationBars else WindowInsets(0)
             val conCancha = seccion.conCancha || (seccion == Seccion.Inicio && veLiga)
             Column(Modifier.fillMaxSize().consumeWindowInsets(consumed)) {
-                if (conCancha) CanchaBar(cancha, onSelect = { canchaId = it.id })
+                if (conCancha) CanchaBar(cancha, onSelect = { c -> if (c.id != canchaId) conAviso { canchaId = c.id } })
                 Box(
                     Modifier.weight(1f).fillMaxWidth()
                         .consumeWindowInsets(if (conCancha) WindowInsets.statusBars else WindowInsets(0)),
@@ -392,9 +403,12 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
                                 vm = viewModel(key = "torneos-${cancha.id}") { TorneosViewModel(cancha, usuario) },
                                 programadosPorTorneo = programadosPorTorneo,
                                 onVerJornada = { id ->
-                                    torneoFiltro = id
-                                    seccionGuardada = Seccion.Jornada
+                                    conAviso {
+                                        torneoFiltro = id
+                                        seccionGuardada = Seccion.Jornada
+                                    }
                                 },
+                                onSinGuardar = { torneoSinGuardar = it },
                             )
                             Seccion.Jornada -> JornadaScreen(
                                 onLogout = onLogout,
@@ -449,6 +463,21 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
             }
         }
 
+        salidaPendiente?.let { accion ->
+            ConfirmDialog(
+                title = "Cambios sin guardar",
+                text = "Si sales ahora perderás los cambios de este torneo.",
+                confirmLabel = "Descartar",
+                destructive = true,
+                onConfirm = {
+                    salidaPendiente = null
+                    torneoSinGuardar = false
+                    accion()
+                },
+                onDismiss = { salidaPendiente = null },
+            )
+        }
+
         if (verMas && enMas.isNotEmpty()) {
             ModalBottomSheet(onDismissRequest = { verMas = false }) {
                 Column(Modifier.navigationBarsPadding().padding(bottom = 16.dp)) {
@@ -457,9 +486,11 @@ fun AdminApp(usuario: Usuario, onLogout: () -> Unit) {
                             headlineContent = { Text(s.etiqueta(usuario.rol)) },
                             leadingContent = { Icon(if (s == seccion) s.iconSelected else s.icon, contentDescription = null, tint = colorDeSeccion(s.id)) },
                             modifier = Modifier.clickable {
-                                seccionGuardada = s
-                                pestanaPedida = null
                                 verMas = false
+                                conAviso {
+                                    seccionGuardada = s
+                                    pestanaPedida = null
+                                }
                             },
                         )
                     }

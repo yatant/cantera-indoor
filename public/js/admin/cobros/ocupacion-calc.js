@@ -9,8 +9,8 @@
 export const DURACION_PARTIDO_MIN = 50;
 export const DURACION_PADEL_MIN = 60;
 
-/** Días de la jornada en el orden de getUTCDay() (domingo = null: no hay liga). */
-const DIAS_JORNADA = [null, 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+/** Días de la jornada en el orden de getUTCDay() (en domingo solo hay partidos de torneos cortos). */
+const DIAS_JORNADA = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 /** Ids del horario del pádel en el orden de getUTCDay(). */
 const DIAS_PADEL = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
 
@@ -45,9 +45,10 @@ export function ventanaFutbol(dia, esquema) {
     return horas.length ? [horas[0], horas[horas.length - 1] + DURACION_PARTIDO_MIN] : null;
 }
 
-/** Un partido en ese horario: hasta el siguiente horario del esquema o 50 minutos. */
+/** Un partido en ese horario: hasta el siguiente horario del esquema o 50 minutos (el último, o uno fuera del esquema). */
 export function intervaloSlot(dia, hora, esquema) {
     const ini = minutosDe(hora);
+    if (!(esquema?.[dia] || []).includes(hora)) return [ini, ini + DURACION_PARTIDO_MIN];
     const sig = (esquema?.[dia] || []).map(minutosDe).filter(m => m != null && m > ini);
     return [ini, sig.length ? Math.min(...sig) : ini + DURACION_PARTIDO_MIN];
 }
@@ -98,11 +99,11 @@ export function ocupacionCanchas({ dias, esquema, canchas = [], jornadas = [], r
         const deRentas = rentas.filter(r => r.canchaId === c.id && r.estado !== 'cancelada' && enPeriodo.has(r.fecha));
         for (const d of dias) {
             const i = indiceDia(d), dia = DIAS_JORNADA[fechaUtc(d).getUTCDay()];
-            const ventana = dia ? ventanaFutbol(dia, esquema) : null;
+            const ventana = ventanaFutbol(dia, esquema);
             const domingo = sumarDias(d, -fechaUtc(d).getUTCDay());
-            const liga = dia ? Object.entries(porSemana.get(domingo) || {})
+            const liga = Object.entries(porSemana.get(domingo) || {})
                 .filter(([k, p]) => k.slice(0, k.indexOf('-')) === dia && nombreDe(p?.visitor))
-                .map(([k]) => intervaloSlot(dia, k.slice(k.indexOf('-') + 1), esquema)) : [];
+                .map(([k]) => intervaloSlot(dia, k.slice(k.indexOf('-') + 1), esquema));
             const rs = deRentas.filter(r => r.fecha === d && minutosDe(r.inicio) != null)
                 .map(r => [minutosDe(r.inicio), minutosDe(r.inicio) + (Number(r.minutos) || 0)]);
             sumarDia(f, i, ventana, liga, rs);

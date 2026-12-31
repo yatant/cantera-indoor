@@ -75,6 +75,15 @@ export function partidoDelCruce(torneo, cruce) {
 }
 export const ganadorDelCruce = (torneo, cruce) => cruce.ganador || (partidoDelCruce(torneo, cruce) ? ganadorDe(partidoDelCruce(torneo, cruce)) : null);
 
+/**
+ * Estados que se pueden elegir al editar un torneo. «Liguilla» no se pone a mano: solo aparece si ya se inició con su
+ * botón, para poder pausar el torneo y regresarlo. [actual]: el del borrador. Igual que Liguilla.estadosDisponibles.
+ */
+export function estadosDisponibles(torneo, actual = null) {
+    const iniciada = actual === 'liguilla' || torneo?.status === 'liguilla' || (!!torneo?.configLiguilla && !torneo.configLiguilla.campeon);
+    return iniciada ? ['activo', 'liguilla', 'inactivo'] : ['activo', 'inactivo'];
+}
+
 /** Cruces de la ronda actual que todavía no se juegan. */
 export function crucesPendientes(torneo) {
     const c = torneo.configLiguilla; if (!c || c.campeon) return [];
@@ -179,7 +188,7 @@ export function renombradorEquipos(renombres) {
     return {
         vacio, nombre,
         games: (gs) => (Array.isArray(gs) ? gs.map(g => con(con(con(g, 'local', equipo), 'visitor', equipo), 'ganadorShootouts', valor)) : gs),
-        configLiguilla: (c) => (c && typeof c === 'object' ? con(con(con(con(c, 'equiposEnJuego', lista), 'equiposClasificados', lista), 'campeon', valor), 'rondas',
+        configLiguilla: (c) => (c && typeof c === 'object' ? con(con(con(con(con(c, 'equiposEnJuego', lista), 'equiposClasificados', lista), 'campeon', valor), 'tercerLugar', cruce), 'rondas',
             r => (r && typeof r === 'object' ? Object.fromEntries(Object.entries(r).map(([k, v]) => [k, ronda(v)])) : r)) : c),
         partidosJornada: (ps, torneoId) => (ps && typeof ps === 'object' ? Object.fromEntries(Object.entries(ps).map(([k, p]) =>
             [k, p?.torneoId !== torneoId ? p : con(con(p, 'local', equipo), 'visitor', equipo)])) : ps),

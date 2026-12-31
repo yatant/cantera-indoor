@@ -8,7 +8,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.blacklabs.cantera.admin.data.CanteraRepository
 import com.blacklabs.cantera.admin.data.ConfigLiguilla
+import com.blacklabs.cantera.admin.data.Corto
 import com.blacklabs.cantera.admin.data.Equipo
+import com.blacklabs.cantera.admin.data.TipoTorneo
 import com.blacklabs.cantera.admin.data.Jugador
 import com.blacklabs.cantera.admin.data.JugadorEquipo
 import com.blacklabs.cantera.admin.data.Torneo
@@ -18,8 +20,14 @@ import com.blacklabs.cantera.admin.data.CobrosRepository
 import com.blacklabs.cantera.admin.data.CuotasTorneo
 import com.blacklabs.cantera.admin.data.Usuario
 import com.blacklabs.cantera.admin.data.dinero
+import com.blacklabs.cantera.admin.data.normalizarNombre
+import com.blacklabs.cantera.admin.domain.AgendaRentas
 import com.blacklabs.cantera.admin.domain.Elegibilidad
+import com.blacklabs.cantera.admin.domain.Empalmes
+import com.blacklabs.cantera.admin.domain.TorneoCorto
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 import com.blacklabs.cantera.admin.domain.EstadisticasTorneo
 import com.blacklabs.cantera.admin.domain.Liguilla
 import com.blacklabs.cantera.admin.domain.RenombrarEquipos
@@ -50,14 +58,22 @@ data class TorneoDraft(
     val cuotas: CuotasTorneo = CuotasTorneo(),
     /** "2026-12-01": después de ese día ya no se agregan jugadores (salvo que el admin lo autorice). */
     val limiteRefuerzos: String? = null,
+    val tipo: TipoTorneo = TipoTorneo.Liga,
+    /** Sorteo, horarios propios y calendario; solo se usa si [esCorto]. */
+    val corto: Corto = Corto(),
 ) {
+    val esCorto get() = tipo != TipoTorneo.Liga
     val esNuevo get() = id == null
     val cancha get() = Canchas.de(canchaId)
 
     companion object {
         fun from(t: Torneo) = TorneoDraft(
-            t.id, t.nombre, t.status, t.equipos, t.horariosPermitidos.toSet(), t.canchaId,
+            t.id, t.nombre,
+            // La fase de un torneo corto se calcula sola: aquí solo está activo o inactivo hasta que tiene campeón
+            if (TorneoCorto.esCorto(t) && t.status != TorneoStatus.Inactivo && t.configLiguilla?.campeon == null) TorneoStatus.Activo else t.status,
+            t.equipos, t.horariosPermitidos.toSet(), t.canchaId,
             cuotas = t.cuotas, limiteRefuerzos = t.limiteRefuerzos,
+            tipo = t.tipo, corto = t.corto ?: Corto(),
         )
     }
 }
@@ -88,6 +104,10 @@ data class TorneosUiState(
     val original: TorneoDraft? = null,
     val guardando: Boolean = false,
     val pendienteForzar: PendienteForzar? = null,
+    /** Activos de todas las canchas: para no empalmar jugadores al armar un torneo corto. */
+    val activosTodos: List<Torneo> = emptyList(),
+    /** Revisando la cancha, generando o publicando el calendario de un torneo corto. */
+    val ocupadoCorto: Boolean = false,
 ) {
     /** Solo los torneos de [cancha]: los activos y, si ya se descargaron, los inactivos. */
     val torneos: List<Torneo>
@@ -95,6 +115,20 @@ data class TorneosUiState(
     val visibles get() = if (mostrarInactivos) torneos else activos
     val hayCambios get() = draft != null && draft != original
     val torneoEditado get() = draft?.id?.let { id -> torneos.firstOrNull { it.id == id } }
+
+    /** El borrador de un torneo corto con los resultados que van llegando. */
+    val vistaCorto: Torneo? get() = draft?.takeIf { it.esCorto }?.let { d ->
+        Torneo(
+            d.id.orEmpty(), d.nombre, TorneoStatus.Activo, d.equipos, emptyList(), torneoEditado?.games.orEmpty(), null,
+            canchaId = d.canchaId, tipo = d.tipo, corto = d.corto,
+        )
+    }
+
+    /** Partidos del torneo corto que ya se jugaron. */
+    val jugadosCorto: Set<String> get() = torneoEditado?.games.orEmpty().mapNotNull { it.corto }.toSet()
+
+    /** Con partidos jugados o publicados ya no se cambia el tipo. */
+    val tipoFijo get() = torneoEditado?.games.orEmpty().isNotEmpty() || draft?.corto?.semanas.orEmpty().isNotEmpty()
 
     /** Aviso si el documento del torneo abierto se acerca al límite de Firestore (ver TamanoTorneo). */
     val avisoTamano get() = torneoEditado?.let { TamanoTorneo.aviso(it.nombre, TamanoTorneo.estimar(it)) }
@@ -124,7 +158,7 @@ class TorneosViewModel(
                     _mensajes.emit("Error al cargar torneos: ${e.message}")
                 }
                 .collect { lista ->
-                    _state.update { it.copy(cargando = false, activos = lista.filter { t -> t.canchaId == cancha.id }) }
+                    _state.update { it.copy(cargando = false, activos = lista.filter { t -> t.canchaId == cancha.id }, activosTodos = lista) }
                 }
         }
     }
@@ -166,7 +200,21 @@ class TorneosViewModel(
     // ---------- Edición del borrador ----------
 
     private fun editar(block: (TorneoDraft) -> TorneoDraft) =
-        _state.update { s -> s.copy(draft = s.draft?.let(block)) }
+        _state.update { s -> s.copy(draft = s.draft?.let(block)?.let { d -> if (d.esCorto && s.jugadosCorto.isEmpty()) alDia(d) else d }) }
+
+    /** Si cambian los equipos (altas y bajas) el sorteo se ajusta y hay que volver a generar el calendario. */
+    private fun alDia(d: TorneoDraft): TorneoDraft {
+        val sorteo = TorneoCorto.ajustarSorteo(d.corto.sorteo, d.equipos.map { it.nombre })
+        return if (sorteo == d.corto.sorteo) d else d.copy(corto = d.corto.copy(sorteo = sorteo, partidos = emptyList()))
+    }
+
+    /** Con partidos jugados, un torneo corto ya no agrega ni quita equipos. */
+    fun equiposCerrados(): Boolean {
+        val s = _state.value
+        if (s.draft?.esCorto != true || s.jugadosCorto.isEmpty()) return false
+        _mensajes.tryEmit("Este torneo ya tiene partidos jugados: no se pueden agregar ni quitar equipos.")
+        return true
+    }
 
     fun setNombre(nombre: String) = editar { it.copy(nombre = nombre) }
     fun setCuotas(cuotas: CuotasTorneo) = editar { it.copy(cuotas = cuotas) }
@@ -184,7 +232,7 @@ class TorneosViewModel(
     fun agregarEquipo(nombre: String): Boolean {
         val limpio = nombre.trim().uppercase()
         val draft = _state.value.draft ?: return false
-        if (limpio.isEmpty()) return false
+        if (limpio.isEmpty() || equiposCerrados()) return false
         // Sin importar acentos ni espacios ("ATLÉTICO" = "ATLETICO"), igual que el panel (Interaccion.repetidos)
         if (Interaccion.repetidos(listOf(limpio), draft.equipos.map { it.nombre }).isNotEmpty()) {
             _mensajes.tryEmit("Ya existe un equipo llamado $limpio")
@@ -197,6 +245,7 @@ class TorneosViewModel(
     /** Agrega varios equipos de una lista pegada (uno por línea o separados por coma). Devuelve cuántos entraron. */
     fun agregarEquipos(texto: String): Int {
         val draft = _state.value.draft ?: return 0
+        if (equiposCerrados()) return 0
         val existentes = draft.equipos.map { it.nombre }
         val todos = separarNombres(texto)
         val nuevos = mutableListOf<String>()
@@ -220,6 +269,7 @@ class TorneosViewModel(
             d.copy(
                 equipos = d.equipos.mapIndexed { i, eq -> if (i == index) eq.copy(nombre = limpio) else eq },
                 renombres = registrarRenombre(d, actual, limpio),
+                corto = TorneoCorto.renombrarCorto(d.corto) { if (normalizarNombre(it) == normalizarNombre(actual)) limpio else it },
             )
         }
         return true
@@ -244,12 +294,15 @@ class TorneosViewModel(
 
     fun descartar() = _state.update { it.copy(draft = it.original) }
 
-    fun eliminarEquipo(index: Int) = editar { d ->
-        val nombre = d.equipos.getOrNull(index)?.nombre
-        d.copy(
-            equipos = d.equipos.filterIndexed { i, _ -> i != index },
-            renombres = d.renombres.filterValues { it != nombre },
-        )
+    fun eliminarEquipo(index: Int) {
+        if (equiposCerrados()) return
+        editar { d ->
+            val nombre = d.equipos.getOrNull(index)?.nombre
+            d.copy(
+                equipos = d.equipos.filterIndexed { i, _ -> i != index },
+                renombres = d.renombres.filterValues { it != nombre },
+            )
+        }
     }
 
     fun moverEquipo(index: Int, delta: Int) = editar { d ->
@@ -348,6 +401,173 @@ class TorneosViewModel(
         })
     }
 
+    // ---------- Torneos cortos (espejo de public/js/admin/torneos/corto.js; las reglas, en domain/TorneoCorto.kt) ----------
+
+    fun setTipo(tipo: TipoTorneo) {
+        val s = _state.value
+        if (tipo == s.draft?.tipo) return
+        if (s.tipoFijo) {
+            _mensajes.tryEmit("El tipo ya no se puede cambiar: el torneo ya tiene partidos.")
+            return
+        }
+        editar { it.copy(tipo = tipo, corto = it.corto.copy(partidos = emptyList())) }
+    }
+
+    private fun editarCorto(block: (Corto) -> Corto) = editar { it.copy(corto = block(it.corto)) }
+
+    fun sortear() {
+        if (_state.value.jugadosCorto.isEmpty()) editarCorto { it.copy(sorteo = it.sorteo.shuffled(), partidos = emptyList()) }
+    }
+
+    fun intercambiarSorteo(a: String, b: String) {
+        if (_state.value.jugadosCorto.isNotEmpty()) return
+        editarCorto { c -> c.copy(sorteo = c.sorteo.map { if (it == a) b else if (it == b) a else it }, partidos = emptyList()) }
+    }
+
+    fun setTercerLugar(si: Boolean) {
+        if (_state.value.jugadosCorto.isEmpty()) editarCorto { it.copy(tercerLugar = si, partidos = emptyList()) }
+    }
+
+    private fun ahoraTexto() = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
+
+    /** Hace una tarea del calendario a la vez y avisa si falla. */
+    private fun tareaCorto(alFallar: String, tarea: suspend (TorneoDraft) -> Unit) {
+        val d = _state.value.draft ?: return
+        if (_state.value.ocupadoCorto) return
+        _state.update { it.copy(ocupadoCorto = true) }
+        viewModelScope.launch {
+            runCatching { tarea(d) }.onFailure { _mensajes.emit("$alFallar: ${it.message}") }
+            _state.update { it.copy(ocupadoCorto = false) }
+        }
+    }
+
+    /** ¿El borrador sigue siendo el mismo torneo con el mismo sorteo? (mientras se leía pudo cambiar) */
+    private fun sigue(d: TorneoDraft) = _state.value.draft.let { it != null && it.id == d.id && it.tipo == d.tipo && it.corto.sorteo == d.corto.sorteo }
+
+    /** Partidos y rentas de ese día en la cancha, sin contar los de este mismo torneo. */
+    private suspend fun ocupadoEse(d: TorneoDraft, fecha: String): List<TorneoCorto.Ocupado> {
+        val dia = LocalDate.parse(fecha)
+        val partidos = repo.leerJornada(TorneoCorto.semanaDeFecha(fecha), d.cancha).filterValues { d.id == null || it.torneoId != d.id }
+        val rentas = cobrosRepo.leerRentas(fecha, fecha)
+        return AgendaRentas.agenda(
+            AgendaRentas.partidosDelDia(dia, partidos, d.cancha.esquema),
+            AgendaRentas.rentasDelDia(rentas, fecha, d.canchaId),
+        ).map { TorneoCorto.Ocupado(it.inicioMin, it.finMin, it.descripcion) }
+    }
+
+    /** Agrega [seguidos] horarios, uno cada 50 minutos desde [hora], hasta el primero que no se pueda. */
+    fun agregarHorarios(fecha: String, hora: String, seguidos: Int, onListo: () -> Unit) {
+        val previo = TorneoCorto.errorHorario(_state.value.draft?.corto?.horarios.orEmpty(), fecha, hora, ahora = ahoraTexto())
+        if (previo != null) {
+            _mensajes.tryEmit(previo)
+            return
+        }
+        tareaCorto("No se pudo revisar la cancha") { d ->
+            val ocupado = ocupadoEse(d, fecha)
+            if (!sigue(d)) return@tareaCorto
+            val n = seguidos.coerceIn(1, 12)
+            var puestos = 0
+            var error: String? = null
+            var h = hora
+            while (puestos < n && error == null) {
+                val m = TorneoCorto.minutos(hora) + TorneoCorto.DURACION_MIN * puestos
+                h = "%02d:%02d".format(java.util.Locale.US, m / 60, m % 60)
+                error = TorneoCorto.errorHorario(_state.value.draft?.corto?.horarios.orEmpty(), fecha, h, ocupado, ahoraTexto())
+                if (error == null) {
+                    val nuevo = "$fecha $h"
+                    editarCorto { it.copy(horarios = (it.horarios + nuevo).sorted()) }
+                    puestos++
+                }
+            }
+            if (puestos > 0) onListo()
+            if (error != null) _mensajes.emit((if (puestos > 0) "Se agregaron $puestos. " else "") + (if (n > 1) "$h: " else "") + error)
+        }
+    }
+
+    fun quitarHorarioCorto(h: String) {
+        val s = _state.value
+        val usado = s.draft?.corto?.partidos.orEmpty().any { it.horario == h }
+        if (usado && s.jugadosCorto.isNotEmpty()) {
+            _mensajes.tryEmit("Ese horario tiene partido: primero muévelo a otro.")
+            return
+        }
+        editarCorto { it.copy(horarios = it.horarios - h, partidos = if (usado) emptyList() else it.partidos) }
+    }
+
+    /** Horas en las que un equipo tiene jugadores en otra cancha: «2027-01-15 10:00» → empalmes. */
+    private suspend fun empalmesOtras(d: TorneoDraft): Map<String, List<Empalmes.Empalme>> {
+        val s = _state.value
+        val jornadas = d.corto.horarios.map { TorneoCorto.semanaDeFecha(it.take(10)) }.distinct().associateWith { semana ->
+            Canchas.todas.filter { it.id != d.canchaId }.associate { it.id to repo.leerJornada(semana, it) }
+        }
+        val torneo = Torneo(
+            d.id ?: "nuevo", d.nombre, TorneoStatus.Activo, d.equipos, emptyList(), emptyList(), null,
+            canchaId = d.canchaId, tipo = d.tipo, corto = d.corto,
+        )
+        return Empalmes.ocupadosCorto(torneo, s.activosTodos, jornadas)
+    }
+
+    fun generarCalendario() {
+        if (_state.value.jugadosCorto.isNotEmpty()) return
+        tareaCorto("No se pudo generar") { d ->
+            val empalmes = empalmesOtras(d).mapValues { (_, l) -> l.map { it.equipo } }
+            if (!sigue(d)) return@tareaCorto
+            val c = _state.value.draft?.corto ?: return@tareaCorto
+            val r = TorneoCorto.programar(
+                TorneoCorto.armarPartidos(d.tipo, c.sorteo, c.tercerLugar), c.horarios.filter { it > ahoraTexto() }, empalmes,
+            )
+            if (r.error == null) editarCorto { it.copy(partidos = r.partidos) }
+            _mensajes.emit(
+                r.error ?: ((if (r.seguidos) "Calendario listo, pero a algunos equipos les pueden tocar dos partidos seguidos; con más horarios descansan." else "Calendario listo.") +
+                    " Revísalo, guarda y publícalo."),
+            )
+        }
+    }
+
+    /** Mueve un partido (o lo cambia con otro de su ronda) y avisa si alguien ya juega a esa hora en otra cancha. */
+    fun moverPartidoCorto(id: String, horario: String) {
+        val s = _state.value
+        val partidos = s.draft?.corto?.partidos ?: return
+        val error = TorneoCorto.errorMover(partidos, id, horario, s.jugadosCorto)
+        if (error != null) {
+            _mensajes.tryEmit(error)
+            return
+        }
+        editarCorto { it.copy(partidos = TorneoCorto.moverPartido(it.partidos, id, horario)) }
+        val d = _state.value.draft ?: return
+        viewModelScope.launch {
+            // El aviso es solo ayuda: si no se puede leer, no pasa nada
+            runCatching {
+                val suyos = TorneoCorto.posibles(d.corto.partidos, id).map(::normalizarNombre)
+                empalmesOtras(d)[horario].orEmpty().firstOrNull { normalizarNombre(it.equipo) in suyos }?.let { _mensajes.emit("Ojo: ${it.texto}.") }
+            }
+        }
+    }
+
+    /** Desde que se agregaron los horarios pudo apartarse una renta o publicarse la liga: se revisa antes de confirmar. */
+    fun revisarPublicacion(onListo: () -> Unit) = tareaCorto("No se pudo revisar la cancha") { d ->
+        val jugados = _state.value.jugadosCorto
+        val ocupado = d.corto.partidos.map { it.fecha }.distinct().associateWith { ocupadoEse(d, it) }
+        val malo = d.corto.partidos.filter { it.id !in jugados }.firstNotNullOfOrNull { p ->
+            TorneoCorto.errorHorario(emptyList(), p.fecha, p.hora, ocupado[p.fecha].orEmpty())?.let { p to it }
+        }
+        when {
+            _state.value.draft != d -> Unit
+            malo != null -> _mensajes.emit("${malo.first.id} (${tituloFecha(malo.first.fecha)} ${malo.first.hora}): ${malo.second} Muévelo antes de publicar.")
+            else -> onListo()
+        }
+    }
+
+    fun publicarCalendario() = tareaCorto("No se pudo publicar") { d ->
+        val id = d.id ?: return@tareaCorto
+        val semanas = repo.publicarCorto(id)
+        _state.update { s ->
+            fun con(x: TorneoDraft?) = if (x?.id == id) x.copy(corto = x.corto.copy(publicado = true, semanas = semanas)) else x
+            s.copy(draft = con(s.draft), original = con(s.original))
+        }
+        _mensajes.emit("¡Calendario publicado!")
+    }
+
     // ---------- Persistencia ----------
 
     /** Guarda el borrador. Devuelve el id del torneo (nuevo o existente) vía [onSaved]. */
@@ -364,11 +584,11 @@ class TorneosViewModel(
             runCatching {
                 val horarios = d.horarios.sorted()
                 if (d.id == null) {
-                    val id = repo.crearTorneo(d.nombre.trim(), d.status, d.equipos, horarios, d.cancha, d.cuotas, d.limiteRefuerzos)
+                    val id = repo.crearTorneo(d.nombre.trim(), d.status, d.equipos, horarios, d.cancha, d.cuotas, d.limiteRefuerzos, d.tipo, d.corto)
                     id to CanteraRepository.TorneoGuardado(d.equipos, 0)
                 } else {
                     // Los equipos guardados pueden traer refuerzos agregados mientras se editaba
-                    d.id to repo.actualizarTorneo(d.id, d.nombre.trim(), d.status, base, d.equipos, horarios, d.renombres, d.cuotas, d.limiteRefuerzos)
+                    d.id to repo.actualizarTorneo(d.id, d.nombre.trim(), d.status, base, d.equipos, horarios, d.renombres, d.cuotas, d.limiteRefuerzos, d.tipo, d.corto)
                 }.also {
                     // Cambiar las cuotas cambia lo que deben todos los equipos: que quede registrado
                     if (d.id != null && cuotasAntes != null && cuotasAntes != d.cuotas && usuario != null) {
@@ -383,7 +603,10 @@ class TorneosViewModel(
                     }
                 }
             }.onSuccess { (id, resultado) ->
-                val guardado = d.copy(id = id, equipos = resultado.equipos, renombres = emptyMap())
+                val guardado = d.copy(
+                    id = id, equipos = resultado.equipos, renombres = emptyMap(),
+                    corto = if (d.esCorto) resultado.corto ?: TorneoCorto.guardarCorto(null, d.corto) else Corto(),
+                )
                 _state.update { it.copy(guardando = false, draft = guardado, original = guardado) }
                 // Pudo pasar de activo a inactivo o al revés: la lista de inactivos no es en tiempo real
                 if (_state.value.mostrarInactivos || d.status == TorneoStatus.Inactivo) cargarInactivos()
@@ -441,6 +664,11 @@ class TorneosViewModel(
                 } else {
                     val cierre = EstadisticasTorneo.alCerrar(torneo, campeon)
                     avisoSalon(repo.cerrarLiguilla(torneo.id, config, cierre.stats))
+                    // Un torneo corto está guardado como activo hasta este momento
+                    if (TorneoCorto.esCorto(torneo)) _state.update { s ->
+                        if (s.draft?.id != torneo.id) s
+                        else s.copy(draft = s.draft.copy(status = TorneoStatus.Liguilla), original = s.original?.copy(status = TorneoStatus.Liguilla))
+                    }
                     if (cierre.goleadores.isEmpty()) exito
                     else "$exito · Goleador: ${cierre.goleadores.joinToString(", ")} (${cierre.golesGoleador})"
                 }

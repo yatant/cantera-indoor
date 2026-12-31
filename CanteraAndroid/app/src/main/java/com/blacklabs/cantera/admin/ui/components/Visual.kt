@@ -86,13 +86,13 @@ object Visual {
 
     /**
      * Tipo de entrada de la bitácora, para su color e icono: "quita" (cancelar, quitar, eliminar), "autoriza"
-     * (fuera de regla, cortesías), "ajusta" (inventario, recálculos, archivar) o "cambia". Espejo de tonoAccion.
+     * (fuera de regla, cortesías, descuentos), "ajusta" (inventario, recálculos, archivar) o "cambia". Espejo de tonoAccion.
      */
     fun tonoAccion(accion: String?): String {
         val a = accion.orEmpty()
         return when {
             Regex("cancel|quitado|eliminado").containsMatchIn(a) -> "quita"
-            a in setOf("elegibilidad_forzada", "cortesia", "pin_cortesia") -> "autoriza"
+            a in setOf("elegibilidad_forzada", "cortesia", "pin_cortesia", "descuento") -> "autoriza"
             a in setOf("inventario", "resumen_recalculado", "torneo_archivado") -> "ajusta"
             else -> "cambia"
         }

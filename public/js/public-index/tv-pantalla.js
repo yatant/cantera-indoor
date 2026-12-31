@@ -1,5 +1,6 @@
 // Lógica pura de la pantalla de TV (/tv): carrusel de espera, marquesina, línea de tiempo y final.
 // Sin Firebase ni DOM para poder probarla en Node (scripts/tv-pantalla.test.mjs).
+import { esCorto } from './torneo-corto.js';
 import { procesarEstadisticas, golesDe, ganadorDe } from './stats-engine.js';
 
 const norm = (s) => (s || '').trim().toUpperCase();
@@ -112,8 +113,10 @@ export function laminasDeEspera({ proximos = [], ultimos = [], torneos = [], pat
     const l = [];
     if (previa) l.push({ id: 'previa', tipo: 'previa', dur: DURACION_PREVIA_MS });
     if (proximos.length) l.push({ id: 'proximos', tipo: 'proximos', dur: DURACION_LAMINA_MS });
-    torneos.filter(t => (t.games || []).length).forEach(t => {
-        l.push({ id: 'tabla:' + t.id, tipo: 'tabla', torneoId: t.id, dur: DURACION_LAMINA_MS });
+    torneos.filter(t => (t.games || []).length || (esCorto(t) && t.configLiguilla)).forEach(t => {
+        // Torneos cortos: la llave o, mientras se juegan los grupos del Mundial, sus tablas
+        if (esCorto(t)) l.push({ id: 'tabla:' + t.id, tipo: t.configLiguilla ? 'llave' : 'grupos', torneoId: t.id, dur: DURACION_LAMINA_MS });
+        if (!esCorto(t)) l.push({ id: 'tabla:' + t.id, tipo: 'tabla', torneoId: t.id, dur: DURACION_LAMINA_MS });
         const f = figurasDeTorneo(t);
         if (f.goleadores.length || f.mvps.length) l.push({ id: 'figuras:' + t.id, tipo: 'figuras', torneoId: t.id, dur: DURACION_LAMINA_MS });
     });
@@ -128,7 +131,9 @@ export function laminasDeEspera({ proximos = [], ultimos = [], torneos = [], pat
 
 /** Torneo de esta cancha con ese nombre (el marcador en vivo solo trae el nombre del torneo). */
 export function torneoPorNombre(torneos, nombre) {
-    return (torneos || []).find(t => norm(t.nombre) === norm(nombre)) || null;
+    // En liguilla y torneos cortos llega con su ronda: «COPA - Semifinales»
+    const de = (n) => (torneos || []).find(t => norm(t.nombre) === norm(n));
+    return de(nombre) || de(String(nombre || '').split(' - ')[0]) || null;
 }
 
 // ---------- Eventos del partido en vivo ----------
@@ -359,6 +364,19 @@ export function esHorarioNocturno(ahora, horasHoy) {
     const a = new Date(ahora);
     const ya = a.getHours() * 60 + a.getMinutes();
     return ya < Math.min(...mins) - DESPIERTA_ANTES_MIN || ya > Math.max(...mins) + DUERME_DESPUES_MIN;
+}
+
+/**
+ * El esquema más las horas de los partidos de esta semana (los torneos cortos juegan fuera del horario normal). Solo de
+ * hoy en adelante: [jornada] es de la semana en curso, de domingo a sábado. [dias]: nombres de domingo a sábado.
+ */
+export function esquemaConJornada(ahora, esquema, jornada, dias) {
+    const hoy = new Date(ahora).getDay(), r = { ...esquema };
+    for (const k of Object.keys(jornada || {})) {
+        const i = k.indexOf('-'), dia = k.slice(0, i);
+        if (dias.indexOf(dia) >= hoy) r[dia] = [...(r[dia] || []), k.slice(i + 1)];
+    }
+    return r;
 }
 
 /**

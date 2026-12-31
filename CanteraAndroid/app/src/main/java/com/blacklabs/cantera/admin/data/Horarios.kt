@@ -8,6 +8,9 @@ import java.time.temporal.ChronoUnit
 object Horarios {
     val dias = listOf("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado")
 
+    /** No está en [dias]: solo tiene partidos si un torneo corto juega ese día. Es el primer día de la semana. */
+    const val DOMINGO = "Domingo"
+
     val esquema: Map<String, List<String>> = mapOf(
         "Lunes" to listOf("15:00", "15:50", "16:40", "17:30", "18:20", "19:10", "20:00", "20:50", "21:40"),
         "Martes" to listOf("15:30", "16:45", "18:00", "18:50", "19:40", "20:30", "21:20", "22:10"),
@@ -26,6 +29,9 @@ object Horarios {
     fun diaDe(slotKey: String) = slotKey.substringBefore('-')
     fun horaDe(slotKey: String) = slotKey.substringAfter('-')
 
+    fun diaDeFecha(fecha: java.time.LocalDate): String =
+        if (fecha.dayOfWeek == DayOfWeek.SUNDAY) DOMINGO else dias[fecha.dayOfWeek.value - 1]
+
     /**
      * Fecha de [dia] en la semana de [now] (la semana va de domingo a sábado, como el id de semana).
      * Igual que fechasDeLaSemana() de la web (public-index/utils.js).
@@ -40,9 +46,23 @@ object Horarios {
     fun fechaCorta(dia: String, now: ZonedDateTime = ZonedDateTime.now()): String =
         fechaDe(dia, now).format(java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.forLanguageTag("es-MX"))).replace(".", "")
 
+    /** Horarios de esta semana (domingo a sábado) que ya empezaron a la hora [now]. Igual que horariosPasados() del panel web. */
+    fun pasados(now: ZonedDateTime = ZonedDateTime.now()): Set<String> {
+        val hoy = now.dayOfWeek.value % 7 - 1 // domingo = -1: no ha pasado ninguno
+        val hora = "%02d:%02d".format(java.util.Locale.ROOT, now.hour, now.minute)
+        return dias.flatMapIndexed { i, d -> esquema.getValue(d).filter { i < hoy || (i == hoy && it <= hora) }.map { slotKey(d, it) } }.toSet()
+    }
+
     /** Día de hoy en la lista de [dias] (domingo cae en lunes, igual que la web). */
     fun diaDeHoy(now: ZonedDateTime = ZonedDateTime.now()): String =
         if (now.dayOfWeek == DayOfWeek.SUNDAY) dias.first() else dias[now.dayOfWeek.value - 1]
+
+    /**
+     * Día que se abre primero: hoy; en domingo, el lunes, salvo que ese domingo haya partidos (torneos cortos).
+     * [claves]: horarios con partido de la jornada. Igual que diaDeJuego de la web.
+     */
+    fun diaDeJuego(claves: Collection<String>, now: ZonedDateTime = ZonedDateTime.now()): String =
+        if (now.dayOfWeek == DayOfWeek.SUNDAY && claves.any { diaDe(it) == DOMINGO }) DOMINGO else diaDeHoy(now)
 
     /**
      * Réplica exacta de obtenerIdSemana() de la web, p. ej. "2026-W45".

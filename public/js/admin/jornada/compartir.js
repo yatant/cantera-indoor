@@ -21,7 +21,7 @@ const corta = (f) => `${f.getDate()} ${f.toLocaleDateString('es-MX', { month: 's
 export function porDia(partidos, fechas) {
     const lista = Object.entries(partidos).filter(([, p]) => p?.local);
     const torneos = new Set(lista.map(([, p]) => p.nombreTorneo).filter(Boolean));
-    const dias = DIAS.map(dia => ({
+    const dias = ['Domingo', ...DIAS].map(dia => ({
         dia, fecha: fechas[dia],
         partidos: lista.filter(([k]) => diaDeSlot(k) === dia)
             .map(([k, p]) => ({ hora: horaDeSlot(k), local: p.local, visitor: p.visitor || 'Por definir', torneo: p.nombreTorneo || '' }))

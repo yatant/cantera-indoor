@@ -125,3 +125,18 @@ test('Cuenta (WhatsApp y patrocinadores), rentas y pádel (mismos casos en Campo
     ];
     for (const [m, c] of casos) assert.equal(campoDeError(m, C), c, m);
 });
+
+test('promociones y descuento de la caja', () => {
+    const C = ['nombre', 'lleva', 'paga', 'porcentaje', 'valor', 'pin'];
+    const casos = [
+        ['El porcentaje va de 1 a 100.', 'porcentaje'],
+        ['Las piezas que lleva van de 2 a 20.', 'lleva'],
+        ['Las piezas que paga deben ser menos que las que lleva.', 'paga'],
+        ['El descuento va de 1 a 99 %.', 'valor'],
+        ['Escribe de cuánto es el descuento.', 'valor'],
+        ['El descuento es muy chico para este ticket.', 'valor'],
+        ['El descuento debe ser menor que el total. Para no cobrar nada usa Cortesía.', 'valor'],
+        ['Elige la categoría.', ''],
+    ];
+    for (const [m, c] of casos) assert.equal(campoDeError(m, C), c, m);
+});

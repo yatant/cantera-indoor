@@ -1081,8 +1081,9 @@ button.dato { cursor: pointer; } button.dato:hover { filter: brightness(.97); }
 .mini-barra > span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, color-mix(in srgb, var(--acento) 70%, #fff), var(--acento)); transition: width .4s var(--curva); }
 
 /* Semana en una fila */
-.semana-jornada { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; padding-bottom: 6px; align-items: start; }
-.dia-col { display: grid; gap: 6px; align-content: start; padding: 8px; border-radius: var(--radius); background: color-mix(in srgb, var(--surface-2) 60%, transparent); border: 1px solid transparent; min-width: 0; }
+.semana-jornada { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; padding-bottom: 6px; align-items: start; }
+/* La columna manda el ancho (minmax(0, 1fr)): una etiqueta larga nunca ensancha la tarjeta sobre el día de al lado */
+.dia-col { container: dia / inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; align-content: start; padding: 8px; border-radius: var(--radius); background: color-mix(in srgb, var(--surface-2) 60%, transparent); border: 1px solid transparent; min-width: 0; }
 .dia-col.hoy { background: color-mix(in srgb, var(--acento) 7%, var(--surface-2)); border-color: var(--acento-borde); }
 .dia-cab { position: sticky; top: 130px; z-index: 2; padding: 8px 10px; border-radius: 12px; background: var(--surface); box-shadow: var(--shadow); display: grid; gap: 4px; margin-bottom: 2px; }
 .dia-cab > div:first-child { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
@@ -1106,6 +1107,7 @@ button.dato { cursor: pointer; } button.dato:hover { filter: brightness(.97); }
 .slot-marcas { grid-area: marcas; display: flex; gap: 5px; align-items: center; font-size: 13px; }
 .slot-marcas .fa-circle-check { color: var(--win); }
 .slot-marcas .malo { color: var(--live); }
+.pill-cambio.nuevo { background: var(--gold); color: var(--surface); }
 .pill-cambio { font-size: 9.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; padding: 2px 7px; border-radius: 999px; background: var(--gold-soft); color: var(--gold); white-space: nowrap; }
 .slot2.libre, .slot2.rentado { grid-template-columns: 44px minmax(0, 1fr) auto auto; grid-template-areas: "hora libre puntos mas"; border-style: dashed; border-left-style: solid; background: transparent; }
 .slot-libre { grid-area: libre; font-size: 12.5px; color: var(--text-3); font-weight: 600; }
@@ -1134,6 +1136,29 @@ button.dato { cursor: pointer; } button.dato:hover { filter: brightness(.97); }
 .semana-jornada .dia-col:nth-child(4) > .slot2 { animation-delay: 90ms; } .semana-jornada .dia-col:nth-child(5) > .slot2 { animation-delay: 120ms; }
 .semana-jornada .dia-col:nth-child(6) > .slot2 { animation-delay: 150ms; }
 
+/* Columna angosta (semana completa): hora y marcas arriba, el torneo en su renglón y los equipos a todo lo ancho,
+   hasta en 2 renglones. Espejo de SlotCard(compacta) en JornadaTablero.kt */
+@container dia (max-width: 239px) {
+  .slot2.ocupado { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "hora marcas" "torneo torneo" "eq1 eq1" "eq2 eq2"; gap: 4px 6px; padding: 8px; }
+  .slot2.ocupado .hora { border-right: 0; padding-right: 0; }
+  .slot2.ocupado .slot-marcas { justify-content: flex-end; }
+  .slot2.ocupado .slot-eq b { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+  .slot2.ocupado .slot-eq .escudo { flex: none; }
+  .pill-cambio.sin-publicar { padding: 3px 6px; }
+  .pill-cambio.sin-publicar .txt { display: none; }
+  .slot2.apartado .slot-libre { white-space: normal; }
+}
+/* Laptop: los horarios libres dejan solo hora, puntos y «+» */
+@container dia (max-width: 149px) {
+  .slot2 { padding-inline: 6px; column-gap: 5px; }
+  .slot2.libre { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "hora puntos mas"; }
+  .slot2.libre .slot-libre { display: none; }
+  .slot2.libre .slot-puntos { justify-content: flex-end; flex-wrap: wrap; }
+  .slot2.ocupado .slot-eq { gap: 5px; }
+  .slot2.ocupado .slot-eq b { font-size: 13px; }
+  .slot2.ocupado .slot-torneo { font-size: 9.5px; letter-spacing: 0; }
+}
+
 /* Panel lateral de equipos */
 .panel-lateral-bg { place-items: stretch end; padding: 0; }
 /* Alto fijo a la pantalla (antes crecía con la lista y no se podía desplazar): la lista de equipos se desplaza adentro */
@@ -1150,7 +1175,7 @@ button.dato { cursor: pointer; } button.dato:hover { filter: brightness(.97); }
 
 /* Teléfono y tablet: un día a la vez con la tira de días arriba (las 6 columnas necesitan ~1000 px) */
 @media (max-width: 1279px) {
-  .tira-dias { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; margin-bottom: 10px; position: sticky; top: 64px; z-index: 5; padding: 6px 0; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); }
+  .tira-dias { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; margin-bottom: 10px; position: sticky; top: 64px; z-index: 5; padding: 6px 0; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); }
   .tira-dias button { position: relative; display: grid; gap: 3px; justify-items: center; padding: 7px 4px 8px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text); transition: transform .2s var(--curva-rebote), background-color .2s; }
   .tira-dias button small { font-size: 10px; font-weight: 800; color: var(--text-3); letter-spacing: .04em; }
   .tira-dias button b { font-size: 14px; font-variant-numeric: tabular-nums; }
@@ -1159,7 +1184,7 @@ button.dato { cursor: pointer; } button.dato:hover { filter: brightness(.97); }
   .tira-dias button.on { background: linear-gradient(160deg, color-mix(in srgb, var(--acento) 85%, #fff), var(--acento)); border-color: transparent; color: #fff; box-shadow: 0 8px 16px -8px color-mix(in srgb, var(--acento) 80%, transparent); }
   .tira-dias button.on small { color: rgba(255, 255, 255, .85); } .tira-dias button.on .mini-barra { background: rgba(255, 255, 255, .3); } .tira-dias button.on .mini-barra > span { background: #fff; }
   .tira-dias .alerta { position: absolute; top: 5px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--gold); }
-  .semana-jornada { grid-template-columns: 1fr; overflow: visible; }
+  .semana-jornada { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); overflow: visible; }
   .dia-col, .dia-col.hoy { display: none; background: transparent; border: 0; padding: 0; }
   .barra-jornada { position: static; }
   .dia-col.visible { display: grid; animation: subir .3s var(--curva); }
@@ -1186,7 +1211,7 @@ button.dato { cursor: pointer; } button.dato:hover { filter: brightness(.97); }
   .jornada-lado .filtro-torneos { flex-wrap: wrap; overflow: visible; }
   .jornada-lado .leyenda-jornada { gap: 6px 12px; }
   /* Días como pestañas verticales */
-  .jornada-lado .tira-dias { position: static; grid-template-columns: 1fr; gap: 6px; padding: 0; background: none; backdrop-filter: none; order: -1; }
+  .jornada-lado .tira-dias { position: static; grid-auto-flow: row; grid-template-columns: 1fr; gap: 6px; padding: 0; background: none; backdrop-filter: none; order: -1; }
   .jornada-lado .tira-dias button { grid-template-columns: 44px 1fr auto; grid-template-areas: "dia barra num"; align-items: center; justify-items: start; padding: 10px 12px; text-align: left; }
   .jornada-lado .tira-dias button small { grid-area: dia; font-size: 12px; }
   .jornada-lado .tira-dias button .mini-barra { grid-area: barra; width: 100%; }
@@ -1201,6 +1226,12 @@ button.dato { cursor: pointer; } button.dato:hover { filter: brightness(.97); }
 @media (min-width: 1280px) {
   .jornada-cuerpo { grid-template-columns: minmax(280px, 330px) minmax(0, 1fr); }
   .jornada-horarios .dia-cab { top: 76px; }
+}
+/* Laptop: lado y separaciones más angostos para que los 6 días respiren */
+@media (min-width: 1280px) and (max-width: 1439px) {
+  .jornada-cuerpo { grid-template-columns: 230px minmax(0, 1fr); gap: 12px; }
+  .semana-jornada { gap: 6px; }
+  .dia-col { padding: 5px; }
 }
 
 /* Teléfono: barra plegable del resumen (espejo de BarraResumenPlegable en la app) */
@@ -1275,7 +1306,6 @@ mark.coincide { background: color-mix(in srgb, var(--gold) 35%, transparent); co
 .previa-jornada > i { color: var(--gold); }
 .previa-jornada .grow { flex: 1; min-width: 180px; }
 .slot2.nuevo { box-shadow: 0 0 0 2px var(--gold), 0 6px 18px -8px var(--gold); }
-.slot2.nuevo::before { content: "Nuevo"; position: absolute; top: 4px; right: 6px; font-size: 10px; font-weight: 800; color: var(--gold); text-transform: uppercase; letter-spacing: .06em; }
 .slot2 { position: relative; }
 .slot2[draggable="true"] { cursor: grab; }
 .slot2.arrastrado { opacity: .45; }
@@ -1454,3 +1484,18 @@ main#contenido:focus { outline: none; }
 @media (max-width: 420px) { .pasos button { font-size: 11px; gap: 4px; } }
 /* Por pasos: alto fijo, no cambia de tamaño al cambiar de paso (si un paso es más largo se desplaza por dentro) */
 .form-vista.con-pasos { height: min(92vh, 720px); }
+
+/* ---------- Caja: promociones, descuento con PIN y lector con la cámara ---------- */
+.promo-linea { display: block; font-size: 12px; font-weight: 700; color: var(--win); }
+.descuento-ticket { display: flex; align-items: center; gap: 8px; padding-top: 10px; font-size: 13px; color: var(--text-2); }
+.descuento-ticket > span { flex: 1; min-width: 0; }
+.search .btn-camara { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); }
+.search:has(.btn-camara) .input { padding-right: 56px; }
+.lista-promos { max-height: 50vh; overflow: auto; }
+.lista-promos .linea { width: 100%; grid-template-columns: minmax(0, 1fr) auto; background: none; border: 0; border-bottom: 1px solid var(--border); color: inherit; font: inherit; text-align: left; cursor: pointer; min-height: 48px; }
+.lista-promos .linea > span:first-child { display: grid; gap: 2px; }
+.lista-promos .faint { font-size: 12px; }
+.lector { width: min(480px, 94vw); }
+.lector-vista { position: relative; overflow: hidden; border-radius: 12px; background: #000; aspect-ratio: 4 / 3; }
+.lector-vista video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.lector-vista::after { content: ''; position: absolute; inset: 28% 10%; border: 3px solid #fff; border-radius: 12px; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .35); pointer-events: none; }

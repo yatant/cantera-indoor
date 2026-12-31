@@ -20,8 +20,12 @@ import com.blacklabs.cantera.admin.data.TorneoStatus
  *    un rival que ya juega, siempre que sobre horario. Nadie juega más de 2 veces por semana.
  * 8. Un equipo nunca juega a la hora en que alguno de sus jugadores juega en otra cancha ([ocupadosEquipo],
  *    ver [Empalmes]). Si un cruce no cabe por eso, se vuelve a intentar con los que quedaron libres.
+ * 9. No se usan los horarios que ya pasaron (`pasados`).
+ * 10. Con `llenar`, los horarios que sobran se llenan con segundos partidos, nunca en liguilla (ver [RellenoJornada]).
+ * 11. No crea, mueve ni completa partidos de torneos cortos (tienen su propio calendario, ver [TorneoCorto]) ni usa los
+ *     horarios que se les enciman.
  *
- * En liguilla solo se programan los cruces pendientes de la ronda actual.
+ * En liguilla solo se programan los cruces pendientes de la ronda actual, aunque el equipo ya haya jugado una vez esa semana.
  */
 object JornadaGenerator {
 
@@ -32,19 +36,23 @@ object JornadaGenerator {
         val sinPartido: List<String>,
         /** Horarios que tenían un solo equipo y se completaron con rival (sin mover al equipo). */
         val completados: List<String> = emptyList(),
+        /** Cuántos de los agregados son segundos partidos para llenar horarios (regla 10). */
+        val segundos: Int = 0,
+        /** Cruces de liguilla ("A vs B") que no tuvieron lugar esta semana. */
+        val liguillaPendiente: List<String> = emptyList(),
     )
 
     /** Un equipo se identifica por su torneo, por si dos torneos repiten nombre. */
-    private data class EquipoId(val torneoId: String, val nombre: String)
+    internal data class EquipoId(val torneoId: String, val nombre: String)
 
     /** Un partido por colocar: en liguilla ya trae los equipos, en temporada regular se definen después. */
     private data class Hueco(val torneo: Torneo, val cruce: Pair<String, String>?, val extra: Boolean = false)
 
     /** Nombre normalizado para comparar equipos ("Tigres " = "tigres"). */
-    private fun clave(nombre: String) = nombre.trim().lowercase()
+    internal fun clave(nombre: String) = nombre.trim().lowercase()
 
     /** Máximo de partidos por equipo en una semana (el segundo solo para que nadie se quede sin jugar). */
-    private const val MAX_POR_SEMANA = 2
+    internal const val MAX_POR_SEMANA = 2
 
     /** Posición de cada horario de la cancha en la semana; los que no existen en la cancha se ignoran. */
     private fun ordenSlots(cancha: Cancha): Map<String, Int> = Horarios.dias
@@ -94,9 +102,15 @@ object JornadaGenerator {
         bloqueados: Set<String> = emptySet(),
         /** Horario → nombres normalizados de equipos que no pueden jugar ahí (regla 8). */
         ocupadosEquipo: Map<String, Set<String>> = emptyMap(),
+        /** Horarios que ya pasaron (regla 9). */
+        pasados: Set<String> = emptySet(),
+        /** Segundos partidos en los horarios que sobren (regla 10). */
+        llenar: Boolean = false,
     ): Resultado {
+        val torneos = torneos.filter { !TorneoCorto.esCorto(it) }
+        val bloqueados = bloqueados + pasados + TorneoCorto.bloqueadosPorCortos(actuales, ordenSlots(cancha).keys).keys
         // Primero: los horarios con un solo equipo se completan con un rival ahí mismo (el equipo no se mueve)
-        val (completos, completados) = completarSinRival(torneos, actuales, cancha, ocupadosEquipo)
+        val (completos, completados) = completarSinRival(torneos, actuales, cancha, ocupadosEquipo, pasados)
         val actuales = completos
         var r = generarUnaVez(torneos, actuales, cancha, bloqueados, ocupadosEquipo)
         // Regla 8: si algún cruce no cupo, los equipos que quedaron libres se vuelven a cruzar entre sí
@@ -106,7 +120,71 @@ object JornadaGenerator {
             if (otra.agregados == 0) break
             r = otra
         }
-        return Resultado(r.partidos, r.partidos.size - actuales.size, r.sinPartido, completados)
+        val (partidos, segundos) = RellenoJornada.rellenar(torneos, r.partidos, ordenSlots(cancha).keys.toList(), bloqueados, ocupadosEquipo, llenar)
+        val activos = torneos.filter { it.status != TorneoStatus.Inactivo }
+        return Resultado(
+            partidos = partidos,
+            agregados = partidos.size - actuales.size,
+            sinPartido = equiposSinPartido(activos, contarTablero(activos, partidos.values)),
+            completados = completados,
+            segundos = segundos,
+            liguillaPendiente = activos.filter(::esLiguilla).flatMap { t ->
+                Liguilla.crucesPendientes(t).filter { !cruceEnTablero(t, it.local, it.visitante, partidos.values) }.map { "${it.local} vs ${it.visitante}" }
+            },
+        )
+    }
+
+    /** Texto de lo que hizo distinto el autogenerador: segundos partidos, liguilla sin lugar y horarios pasados. Igual que avisoAutogenerar de generador.js. */
+    fun avisoAutogenerar(r: Resultado, pasadosLibres: Int): String {
+        val segundos = when (r.segundos) {
+            0 -> ""
+            1 -> " 1 es un segundo partido para llenar horarios."
+            else -> " ${r.segundos} son segundos partidos para llenar horarios."
+        }
+        val l = r.liguillaPendiente
+        val liguilla = if (l.isEmpty()) "" else
+            (if (l.size == 1) " 1 cruce de liguilla quedó" else " ${l.size} cruces de liguilla quedaron") +
+                " sin lugar (falta horario o un equipo ya juega 2 veces esta semana): " +
+                l.take(3).joinToString(", ") + (if (l.size > 3) " y ${l.size - 3} más" else "") + "."
+        val pasados = when (pasadosLibres) {
+            0 -> ""
+            1 -> " No se usó 1 horario que ya pasó."
+            else -> " No se usaron $pasadosLibres horarios que ya pasaron."
+        }
+        return segundos + liguilla + pasados
+    }
+
+    private fun esLiguilla(t: Torneo) = t.status == TorneoStatus.Liguilla && t.configLiguilla != null
+
+    /**
+     * Partidos de la semana por equipo. Los nombres se comparan sin mayúsculas ni espacios de más, y si el partido no trae
+     * un torneo conocido (datos viejos o torneo recreado) se cuenta en el torneo que tenga a esos equipos.
+     */
+    internal fun contarTablero(activos: List<Torneo>, partidos: Collection<PartidoSemana>): MutableMap<EquipoId, Int> {
+        val veces = mutableMapOf<EquipoId, Int>()
+        for (p in partidos) {
+            if (p.corto != null) continue // de un torneo corto: no cuenta para la liga aunque se repitan nombres de equipos
+            val nombres = listOfNotNull(p.local, p.visitor).map(::clave)
+            val torneosDelPartido = activos.filter { it.id == p.torneoId }.ifEmpty {
+                activos.filter { t -> t.equipos.map { clave(it.nombre) }.containsAll(nombres) }
+            }
+            for (t in torneosDelPartido) for (n in nombres) veces.merge(EquipoId(t.id, n), 1, Int::plus)
+        }
+        return veces
+    }
+
+    /** Equipos sin ningún partido en la semana (en liguilla, solo los que tienen cruce pendiente). */
+    private fun equiposSinPartido(activos: List<Torneo>, veces: Map<EquipoId, Int>): List<String> = activos.flatMap { t ->
+        val enLiguilla = if (esLiguilla(t)) Liguilla.crucesPendientes(t).flatMap { listOf(it.local, it.visitante) }.toSet() else null
+        t.equipos.map { it.nombre }.filter { (enLiguilla == null || it in enLiguilla) && EquipoId(t.id, clave(it)) !in veces }
+    }
+
+    /** El cruce ya está programado sin jugar (o uno de sus equipos espera rival en un horario). */
+    private fun cruceEnTablero(t: Torneo, local: String, visitante: String, partidos: Collection<PartidoSemana>): Boolean {
+        val par = listOf(clave(local), clave(visitante))
+        return partidos.any { p ->
+            p.torneoId == t.id && !p.finalizado && clave(p.local) in par && (p.visitor == null || clave(p.visitor) in par)
+        }
     }
 
     /**
@@ -120,6 +198,7 @@ object JornadaGenerator {
         actuales: Map<String, PartidoSemana>,
         cancha: Cancha = Canchas.rapido,
         ocupadosEquipo: Map<String, Set<String>> = emptyMap(),
+        pasados: Set<String> = emptySet(),
     ): Pair<Map<String, PartidoSemana>, List<String>> {
         val orden = ordenSlots(cancha)
         val activos = torneos.filter { it.status != TorneoStatus.Inactivo }
@@ -127,7 +206,7 @@ object JornadaGenerator {
         val completados = mutableListOf<String>()
         val veces = actuales.values.flatMap { p -> listOfNotNull(p.local, p.visitor).map { EquipoId(p.torneoId, clave(it)) } }
             .groupingBy { it }.eachCount().toMutableMap()
-        val pendientes = actuales.filter { (_, p) -> p.visitor == null && !p.finalizado }.keys
+        val pendientes = actuales.filter { (k, p) -> p.visitor == null && !p.finalizado && k !in pasados }.keys
             .sortedBy { orden[it] ?: Int.MAX_VALUE }
         for (k in pendientes) {
             val p = actuales.getValue(k)
@@ -176,19 +255,7 @@ object JornadaGenerator {
         val activos = torneos.filter { it.status != TorneoStatus.Inactivo }
 
         // Regla 6: quien ya está en el tablero no vuelve a jugar esta semana (salvo el partido extra de la regla 7).
-        // Los nombres se comparan sin mayúsculas ni espacios de más, y si el partido no trae un torneo
-        // conocido (datos viejos o torneo recreado) se cuenta en el torneo que tenga a esos equipos.
-        val vecesEnTablero = mutableMapOf<EquipoId, Int>()
-        for (p in actuales.values) {
-            val nombres = listOfNotNull(p.local, p.visitor).map(::clave)
-            val torneosDelPartido = activos.filter { it.id == p.torneoId }.ifEmpty {
-                activos.filter { t -> t.equipos.map { clave(it.nombre) }.containsAll(nombres) }
-            }
-            for (t in torneosDelPartido) for (n in nombres) {
-                val id = EquipoId(t.id, n)
-                vecesEnTablero[id] = (vecesEnTablero[id] ?: 0) + 1
-            }
-        }
+        val vecesEnTablero = contarTablero(activos, actuales.values)
         fun enTablero(t: Torneo, nombre: String) = vecesEnTablero[EquipoId(t.id, clave(nombre))] ?: 0
         val libresPorTorneo = activos.associate { t ->
             t.id to t.equipos.map { it.nombre }.filter { enTablero(t, it) == 0 }
@@ -200,9 +267,10 @@ object JornadaGenerator {
         val huecosExtra = mutableListOf<Hueco>()
         for (t in activos) {
             if (t.status == TorneoStatus.Liguilla && t.configLiguilla != null) {
-                val libres = libresPorTorneo[t.id].orEmpty().toSet()
+                // Un equipo que ya jugó esta semana (p. ej. la última jornada regular) puede jugar su cruce, hasta el máximo
                 Liguilla.crucesPendientes(t)
-                    .filter { it.local in libres && it.visitante in libres }
+                    .filter { enTablero(t, it.local) < MAX_POR_SEMANA && enTablero(t, it.visitante) < MAX_POR_SEMANA }
+                    .filter { !cruceEnTablero(t, it.local, it.visitante, actuales.values) }
                     .forEach { huecosLiguilla += Hueco(t, it.local to it.visitante) }
             } else {
                 val libres = libresPorTorneo[t.id].orEmpty()
@@ -252,7 +320,6 @@ object JornadaGenerator {
 
         // ---- Reglas 2, 4 y 5: decidir los cruces de cada torneo ----
         val resultado = actuales.toMutableMap()
-        val juegan = mutableSetOf<EquipoId>()
         for (t in activos) {
             val asignados = slotsPorTorneo[t.id].orEmpty()
             if (asignados.isEmpty()) continue
@@ -286,21 +353,10 @@ object JornadaGenerator {
                     torneoId = t.id,
                     nombreTorneo = nombreTorneo,
                 )
-                juegan += EquipoId(t.id, cruce.first)
-                juegan += EquipoId(t.id, cruce.second)
             }
         }
 
-        val sinPartido = activos.flatMap { t ->
-            val libres = libresPorTorneo[t.id].orEmpty()
-            val enLiguilla = if (t.status == TorneoStatus.Liguilla && t.configLiguilla != null) {
-                Liguilla.crucesPendientes(t).flatMap { listOf(it.local, it.visitante) }.toSet()
-            } else null
-            libres
-                .filter { enLiguilla == null || it in enLiguilla } // eliminados de liguilla no cuentan
-                .filter { EquipoId(t.id, it) !in juegan }
-        }
-        return Resultado(resultado, resultado.size - actuales.size, sinPartido)
+        return Resultado(resultado, resultado.size - actuales.size, equiposSinPartido(activos, contarTablero(activos, resultado.values)))
     }
 
     /**

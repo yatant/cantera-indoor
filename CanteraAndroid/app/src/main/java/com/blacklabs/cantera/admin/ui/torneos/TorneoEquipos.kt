@@ -117,7 +117,7 @@ internal fun EquiposSection(draft: TorneoDraft, vm: TorneosViewModel, onOpenEqui
         } else {
             Text(
                 buildString {
-                    append("Toca un equipo para editar su plantilla. El orden define la siembra de la liguilla.")
+                    append("Toca un equipo para editar su plantilla." + if (draft.esCorto) "" else " El orden define la siembra de la liguilla.")
                     if (sinPlantilla > 0) append(" $sinPlantilla sin jugadores.")
                 },
                 style = MaterialTheme.typography.bodySmall,

@@ -37,7 +37,7 @@ class AgendaRentasTest {
     fun `solo cuentan los partidos de ese dia y el domingo no hay jornada`() {
         val partidos = mapOf("Lunes-15:00" to partido("Lunes-15:00"))
         assertTrue(AgendaRentas.partidosDelDia(sabado, partidos, Horarios.esquema).isEmpty())
-        assertNull(AgendaRentas.diaJornada(LocalDate.of(2026, 11, 15)))
+        assertEquals("Domingo", AgendaRentas.diaJornada(LocalDate.of(2026, 11, 15)))
     }
 
     @Test

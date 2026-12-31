@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="/css/cantera.css">
   <link rel="stylesheet" href="/css/admin.css">
   <link rel="stylesheet" href="/css/admin-pantallas.css">
+  <script src="/js/errores-web.js" defer></script>
   <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
   <script src="/js/tema.js"></script>
 </head>
@@ -71,9 +72,9 @@
       </div>
 
       <!-- Resaltar un torneo: sus partidos y sus horarios libres (espejo de FiltroTorneos) -->
-      <div v-if="torneos.length > 1" class="chips filtro-torneos">
+      <div v-if="enCancha.length > 1" class="chips filtro-torneos">
         <button :class="{ on: !s.filtro }" @click="s.filtro = null">Todos</button>
-        <button v-for="t in torneos" :key="t.id" :class="{ on: s.filtro === t.id }" class="con-color" :style="{ '--t': colorTorneo(t.id) }" @click="s.filtro = s.filtro === t.id ? null : t.id"><span class="punto-torneo"></span>{{ t.nombre }}</button>
+        <button v-for="t in enCancha" :key="t.id" :class="{ on: s.filtro === t.id }" class="con-color" :style="{ '--t': colorTorneo(t.id) }" @click="s.filtro = s.filtro === t.id ? null : t.id"><span class="punto-torneo"></span>{{ t.nombre }}</button>
       </div>
 
       <div class="leyenda-jornada" aria-label="Leyenda">
@@ -84,7 +85,7 @@
 
       <!-- Teléfono: un día a la vez con la tira de días (espejo de DayStrip) -->
       <nav class="tira-dias" aria-label="Días">
-        <button v-for="d in DIAS" :key="d" :class="{ on: diaVista === d, hoy: d === hoy }" @click="s.dia = d">
+        <button v-for="d in dias" :key="d" :class="{ on: diaVista === d, hoy: d === hoy }" @click="s.dia = d">
           <small>{{ d === hoy ? 'HOY' : d.slice(0, 3).toUpperCase() }}</small>
           <b>{{ resumenDia(d).ocupados }}/{{ resumenDia(d).total }}</b>
           <span class="mini-barra"><span :style="{ width: (resumenDia(d).ocupados / resumenDia(d).total * 100) + '%' }"></span></span>
@@ -110,26 +111,31 @@
       </div>
       <!-- Semana completa en una fila: una columna por día -->
       <div class="semana-jornada">
-        <div v-for="d in DIAS" :key="d" class="dia-col" :class="{ hoy: d === hoy, visible: diaVista === d }">
+        <div v-for="d in dias" :key="d" class="dia-col" :class="{ hoy: d === hoy, visible: diaVista === d }">
           <div class="dia-cab">
             <div><b class="dia-nombre">{{ d }}</b><span v-if="d === hoy" class="pill-hoy">Hoy</span></div>
             <div class="faint dia-fecha">{{ fechaDia(d) }}</div>
             <div class="dia-avance"><span class="mini-barra"><span :style="{ width: (resumenDia(d).ocupados / resumenDia(d).total * 100) + '%' }"></span></span>
               <span :class="{ bajo: resumenDia(d).alerta }">{{ resumenDia(d).ocupados }}/{{ resumenDia(d).total }}</span></div>
           </div>
-          <button v-for="h in ESQUEMA[d]" :key="h" :id="'slot-' + slotKey(d, h)" class="slot2" :class="claseSlot(slotKey(d, h))" :style="{ '--t': colorSlot(slotKey(d, h)) }" @click="abrir(slotKey(d, h))"
-                  :draggable="!!s.locales[slotKey(d, h)] && s.locales[slotKey(d, h)].status !== 'finalizado'" @dragstart="alArrastrar(slotKey(d, h), $event)" @dragover="alPasar(slotKey(d, h), $event)" @dragleave="s.sobre === slotKey(d, h) && (s.sobre = null)" @drop.prevent="alSoltar(slotKey(d, h))" @dragend="finArrastre">
+          <button v-for="h in horas(d)" :key="h" :id="'slot-' + slotKey(d, h)" class="slot2" :class="claseSlot(slotKey(d, h))" :style="{ '--t': colorSlot(slotKey(d, h)) }" @click="abrir(slotKey(d, h))"
+                  :draggable="!!s.locales[slotKey(d, h)] && !s.locales[slotKey(d, h)].corto && s.locales[slotKey(d, h)].status !== 'finalizado'" @dragstart="alArrastrar(slotKey(d, h), $event)" @dragover="alPasar(slotKey(d, h), $event)" @dragleave="s.sobre === slotKey(d, h) && (s.sobre = null)" @drop.prevent="alSoltar(slotKey(d, h))" @dragend="finArrastre">
             <span class="hora">{{ h }}</span>
             <template v-if="s.locales[slotKey(d, h)]">
               <span class="slot-torneo truncate">{{ s.locales[slotKey(d, h)].nombreTorneo }}</span>
               <span class="slot-eq eq1"><escudo-equipo :nombre="s.locales[slotKey(d, h)].local" tam="chico"></escudo-equipo><b class="truncate">{{ s.locales[slotKey(d, h)].local }}</b></span>
               <span class="slot-eq eq2"><escudo-equipo :nombre="s.locales[slotKey(d, h)].visitor" tam="chico"></escudo-equipo><b class="truncate" :class="{ 'falta-rival': !s.locales[slotKey(d, h)].visitor }">{{ s.locales[slotKey(d, h)].visitor || 'Falta rival' }}</b></span>
               <span class="slot-marcas">
+                <i v-if="s.locales[slotKey(d, h)].corto" class="fa-solid fa-lock" data-tip="Se cambia en Torneos"></i>
                 <i v-if="s.locales[slotKey(d, h)].status === 'finalizado'" class="fa-solid fa-circle-check" data-tip="Finalizado"></i>
-                <span v-else-if="cambiado(slotKey(d, h))" class="pill-cambio">Sin publicar</span>
+                <span v-else-if="esNuevo(slotKey(d, h))" class="pill-cambio nuevo">Nuevo</span>
+                <span v-else-if="cambiado(slotKey(d, h))" class="pill-cambio sin-publicar" role="img" title="Sin publicar" aria-label="Sin publicar"><i class="fa-solid fa-pen" aria-hidden="true"></i><span class="txt"> Sin publicar</span></span>
                 <i v-if="rentasPorSlot[slotKey(d, h)]" class="fa-solid fa-triangle-exclamation malo" :data-tip="'Choca con renta: ' + rentasPorSlot[slotKey(d, h)].map(textoRenta).join(', ')"></i>
                 <i v-if="choquesOtras[slotKey(d, h)]" class="fa-solid fa-link-slash malo" :data-tip="'Se empalma: ' + textoEmpalmes(choquesOtras[slotKey(d, h)])"></i>
               </span>
+            </template>
+            <template v-else-if="apartados[slotKey(d, h)]">
+              <span class="slot-libre truncate"><i class="fa-solid fa-lock"></i> {{ textoApartado(slotKey(d, h)) }}</span>
             </template>
             <template v-else-if="rentasPorSlot[slotKey(d, h)]">
               <span class="slot-libre renta-txt truncate"><i class="fa-solid fa-calendar-xmark"></i> Rentada · {{ rentasPorSlot[slotKey(d, h)].map(textoRenta).join(', ') }}</span>

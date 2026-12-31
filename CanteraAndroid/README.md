@@ -81,7 +81,7 @@ La app no usa App Check: todo lo que hace exige sesión y lo protegen las reglas
 
 ### Crashlytics
 
-Si la app se cierra sola, el reporte llega a **Firebase Console → Crashlytics** con la pantalla, el modelo de teléfono, la versión y el `uid` de la cuenta (no se manda correo ni nombre). Los reportes se suben la siguiente vez que se abre la app con internet.
+Si la app se cierra sola, el reporte llega a **Firebase Console → Crashlytics** con la pantalla, el modelo de teléfono, la versión y el `uid` de la cuenta (no se manda correo ni nombre). Los reportes se suben la siguiente vez que se abre la app con internet. Los fallos de la web y del panel se ven en Cuenta → **Errores de la web** (`ui/cuenta/ErroresWebDialog.kt`).
 
 **Permisos (`firestore.rules`):** cualquiera puede leer torneos, jornadas, marcador en vivo y `resumen/jugadores`. Las fichas de `jugadores` solo las leen administradores y árbitros. Escriben solo las cuentas con perfil activo en `usuarios/{uid}` (`rol`: `admin`, `arbitro` o `cajero`); el primer usuario que entra se vuelve administrador y da de alta a los demás desde la pestaña Cuenta. Las reglas se publican con `firebase deploy --only firestore:rules` desde la raíz del proyecto (pruebas: `cd pruebas-reglas && npm test`).
 

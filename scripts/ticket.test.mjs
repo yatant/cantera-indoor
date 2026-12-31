@@ -71,6 +71,27 @@ test('con tarjeta no hay pago ni cambio y el punto va arriba', () => {
     assert.ok(!l.some(x => x.startsWith('Pagó con') || x.startsWith('Cambio')));
 });
 
+test('la promoción va debajo de su producto y el descuento con PIN antes del total', () => {
+    const items = [
+        { nombre: 'Coca-Cola 600 ml', cantidad: 2, precioCent: 2500, descuentoCent: 2700, promoCent: 2500, promo: '2x1 en bebidas' },
+        { nombre: 'Papas', cantidad: 1, precioCent: 1800, descuentoCent: 100 },
+    ];
+    const l = lineasTicket({ ...venta, items, pagoConCent: 5000 }, 32).map(x => x.texto), sep = '-'.repeat(32);
+    assert.deepEqual(l.slice(5, -2), [
+        '2 x Coca-Cola 600 ml' + sp(6) + '$50.00',
+        '    $25.00 c/u',
+        '  2x1 en bebidas' + sp(9) + '-$25.00',
+        '1 x Papas' + sp(17) + '$18.00',
+        sep,
+        'Subtotal' + sp(18) + '$43.00',
+        'Descuento' + sp(17) + '-$3.00',
+        'TOTAL     $40.00',
+        '3 piezas' + sp(16) + 'Efectivo',
+        'Pagó con' + sp(18) + '$50.00',
+        'Cambio' + sp(20) + '$10.00',
+    ]);
+});
+
 test('prueba de impresora', () => {
     const l = lineasPrueba(48, '2026-11-16T18:05:00').map(x => x.texto);
     assert.equal(l[1], 'Prueba de impresora');

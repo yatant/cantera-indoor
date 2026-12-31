@@ -4,7 +4,8 @@ import { db, rtdb } from '../comun/firebase.js';
 import { torneosRef, jornadaRef, sumarStats, lideresTrasSumar, runTransaction, doc, arrayUnion, FieldPath, avisarCambio, VERSION_TORNEOS, VERSION_JORNADAS } from '../comun/liga.js';
 import { canchaDe, enVivoId } from '../../public-index/canchas.js';
 import { estimarTamano } from '../torneos/dominio.js';
-import { compactarPartido } from '../../public-index/partidos-compactos.js';
+import { compactarPartido, expandirTorneo } from '../../public-index/partidos-compactos.js';
+import { resolver, porActualizar } from '../../public-index/torneo-corto.js';
 import { ref, get, set, runTransaction as rtdbTransaction } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-database.js';
 
 export class PartidoYaFinalizado extends Error { constructor() { super('Este partido ya estaba finalizado; no se volvió a guardar'); } }
@@ -12,7 +13,8 @@ export class PartidoYaFinalizado extends Error { constructor() { super('Este par
 /**
  * Guarda el resultado, marca el partido como finalizado y suma estadísticas en una transacción.
  * Si ya estaba finalizado lanza PartidoYaFinalizado sin escribir nada. [actualizarEquipos] recibe los
- * equipos leídos dentro de la transacción (para agregar refuerzos). Regresa el tamaño del torneo.
+ * equipos leídos dentro de la transacción (para agregar refuerzos). Si es de un torneo corto, también pone en las jornadas
+ * a los equipos que con este resultado ya tienen rival. Regresa el tamaño del torneo.
  */
 export async function guardarResultado({ key, torneoId }, canchaId, semana, game, stats, actualizarEquipos) {
     const tRef = doc(torneosRef, torneoId), jRef = jornadaRef(semana, canchaId);
@@ -21,14 +23,23 @@ export async function guardarResultado({ key, torneoId }, canchaId, semana, game
         if (js.get(new FieldPath('partidos', key, 'status')) === 'finalizado') throw new PartidoYaFinalizado();
         if (!js.exists()) throw new Error(`No existe la jornada ${semana}`);
         if (!ts.exists()) throw new Error('No se encontró el torneo');
+        const d = ts.data(), otras = [];
+        if (game.corto) {
+            const p = resolver(expandirTorneo({ id: torneoId, ...d })).find(x => x.id === game.corto);
+            if (!p || p.local !== game.local.nombre || p.visitante !== game.visitor.nombre) throw new Error('El calendario de este torneo cambió y falta publicarlo (Torneos → Publicar calendario).');
+            for (const sem of (d.corto.semanas || []).filter(x => x !== semana)) otras.push(await tx.get(jornadaRef(sem, canchaId)));
+        }
         const equipos = actualizarEquipos(ts.get('equipos') || []);
         // Compacto: los jugadores de la plantilla se guardan sin su nombre (ver partidos-compactos.js)
         const compacto = compactarPartido(game, equipos);
         tx.update(tRef, { games: arrayUnion(compacto), equipos });
         tx.update(jRef, new FieldPath('partidos', key, 'status'), 'finalizado');
+        const despues = { ...d, games: [...(d.games || []), compacto], equipos };
+        if (game.corto) for (const j of [js, ...otras]) {
+            for (const [k, p] of porActualizar(j.get('partidos'), expandirTorneo({ id: torneoId, ...despues }))) if (j !== js || k !== key) tx.update(j.ref, new FieldPath('partidos', k), p);
+        }
         sumarStats(tx, stats);
-        const d = ts.data();
-        return estimarTamano({ ...d, games: [...(d.games || []), compacto], equipos }, torneoId);
+        return estimarTamano(despues, torneoId);
     });
     // La web pública y la TV ven el resultado (versiones/ en Realtime Database)
     avisarCambio(VERSION_TORNEOS, VERSION_JORNADAS);

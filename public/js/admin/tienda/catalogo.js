@@ -7,12 +7,17 @@ import { crearPagina } from '../comun/marco.js';
 import { normalizar } from '../comun/formato.js';
 import {
     escucharProductos, crearProducto, guardarProducto, escucharPuntos, escucharCategorias, agregarCategoria, quitarCategoria, migrarExistencias,
+    escucharPromociones, guardarPromociones,
 } from './datos.js';
 import {
     puntosDisponibles, existenciasDe, existenciaTotal, esDeAntes, unirCategorias, categoriaParaGuardar, esCategoriaNueva, usoCategorias,
     limpiarCategoria, CATEGORIAS_BASE,
 } from './puntos-calc.js';
 import { dinero, parseCentavos, centavosATexto, SIN_CATEGORIA } from './resumen.js';
+import { errorPromocion, describirPromocion, promocionDe, MAX_PROMOCIONES, TIPOS_PROMOCION, APLICA_PROMOCION } from './promociones-calc.js';
+import { hayCamara, escanearCodigo } from '../comun/lector-camara.js';
+import { confirmar } from '../comun/dialogo.js';
+import { DIAS_SEMANA } from './resumen.js';
 import { buscarEnOpenFoodFacts, codigoValido } from './openfoodfacts.js';
 
 const { reactive, computed, watch } = Vue;
@@ -23,6 +28,7 @@ crearPagina({
         const s = reactive({
             productos: [], cargandoProductos: true, catalogo: { busqueda: '', inactivos: false, editor: null },
             puntosGuardados: [], categoriasGuardadas: null, categorias: null,
+            promociones: [], promos: null,
         });
         let migrando = false;
 
@@ -37,6 +43,7 @@ crearPagina({
                 }
             }, (e) => { s.cargandoProductos = false; avisar(msj(e), true); }),
             escucharPuntos((l) => (s.puntosGuardados = l)),
+            escucharPromociones((l) => (s.promociones = l)),
             escucharCategorias((l) => (s.categoriasGuardadas = l), (e) => avisar('No se pudieron leer las categorías: ' + msj(e), true)),
         ]);
 
@@ -173,7 +180,49 @@ crearPagina({
             finally { c.enviando = false; }
         }
 
+        // ----- Promociones (la caja las aplica sola) -----
+        const nombreDe = (id) => s.productos.find(p => p.id === id)?.nombre || '';
+        const textoPromo = (p) => describirPromocion(p, nombreDe(p.valor));
+        /** Lista y, al tocar «Nueva» o una promoción, su formulario ([editor]). */
+        const abrirPromociones = () => (s.promos = { editor: null, error: '', campo: '', enviando: false });
+        function editarPromocion(p = null) {
+            s.promos.error = ''; s.promos.campo = '';
+            s.promos.editor = p
+                ? { ...p, dias: [...p.dias], lleva: String(p.lleva || 2), paga: String(p.paga || 1), porcentaje: String(p.porcentaje || '') }
+                : { id: '', nombre: '', tipo: 'nxm', lleva: '2', paga: '1', porcentaje: '', aplica: 'todo', valor: '', dias: [], activo: true };
+        }
+        const alternarDia = (d) => { const e = s.promos.editor; e.dias = e.dias.includes(d) ? e.dias.filter(x => x !== d) : [...e.dias, d].sort((a, b) => a - b); };
+        async function escribirPromociones(lista, detalle, exito) {
+            const f = s.promos;
+            f.enviando = true;
+            try { await guardarPromociones(lista, detalle, usuario()); avisar(exito); f.editor = null; f.error = ''; }
+            catch (e) { f.error = msj(e); f.campo = ''; }
+            finally { f.enviando = false; }
+        }
+        async function guardarPromocion() {
+            const f = s.promos, e = f.editor;
+            f.error = errorPromocion(e) || (!e.id && s.promociones.length >= MAX_PROMOCIONES ? `Solo caben ${MAX_PROMOCIONES} promociones: quita una que ya no uses.` : '');
+            f.campo = campoDeError(f.error, ['nombre', 'lleva', 'paga', 'porcentaje']);
+            if (f.error) return;
+            const p = promocionDe({ ...e, id: e.id || crypto.randomUUID(), nombre: e.nombre.trim(), valor: e.aplica === 'todo' ? '' : e.valor });
+            const lista = e.id ? s.promociones.map(x => (x.id === p.id ? p : x)) : [...s.promociones, p];
+            await escribirPromociones(lista, `${e.id ? 'Cambió' : 'Creó'} «${p.nombre}»: ${textoPromo(p)}${p.activo ? '' : ' (apagada)'}`, 'Promoción guardada');
+        }
+        async function quitarPromocion() {
+            const e = s.promos.editor, p = s.promociones.find(x => x.id === e.id);
+            if (!p || !await confirmar('La caja deja de aplicarla. Las ventas ya cobradas no cambian.', { titulo: `¿Quitar «${p.nombre}»?`, boton: 'Quitar', peligro: true })) return;
+            await escribirPromociones(s.promociones.filter(x => x.id !== p.id), `Quitó «${p.nombre}»: ${textoPromo(p)}`, 'Promoción quitada');
+        }
+
+        /** Pone en el editor el código leído con la cámara. */
+        async function escanear() {
+            const codigo = await escanearCodigo().catch((e) => { avisar(e.message, true); return null; });
+            const e = s.catalogo.editor;
+            if (codigo && e) { e.codigo = codigo; if (e.campo === 'codigo') { e.error = ''; e.campo = ''; } }
+        }
+
         return {
+            hayCamara, escanear, abrirPromociones, editarPromocion, alternarDia, guardarPromocion, quitarPromocion, textoPromo, TIPOS_PROMOCION, APLICA_PROMOCION, DIAS_SEMANA,
             s, categoriasCatalogo, productosFiltrados, abrirEditor, guardarEditor, siguienteEditor, PASOS_PRODUCTO, margen, generarCodigo, barras, esCodigoInterno, buscarOff, codigoValido, dinero, parseCentavos,
             puntos, variosPuntos, stockPorPunto, existenciaTotal, categoriaFinal, categoriaEsNueva, uso, abrirCategorias, agregarCat, quitarCat,
         };

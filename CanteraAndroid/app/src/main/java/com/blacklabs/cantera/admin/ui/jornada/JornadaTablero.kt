@@ -31,7 +31,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.EventBusy
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Badge
@@ -83,23 +85,27 @@ internal fun Tablero(
     onSlotClick: (String) -> Unit,
     /** Horarios que llenó el autogenerador y aún no se aplican (van resaltados). */
     nuevos: Set<String> = emptySet(),
+    dias: List<String> = Horarios.dias,
+    horasDe: (String) -> List<String>,
+    /** «COPA juega a las 17:00» si un torneo corto aparta ese horario. */
+    apartadoPor: (String) -> String? = { null },
 ) {
-    val esquema = LocalCancha.current.esquema
     val colores = MaterialTheme.colorScheme
     val acento = com.blacklabs.cantera.admin.ui.components.LocalAcento.current
-    val hoy = Horarios.diaDeHoy()
-    // Las 6 columnas llenan el ancho; si no caben a 200 dp, se desplazan de lado (.semana-jornada en la web)
+    val hoy = Horarios.diaDeJuego(dias.map { "$it-" })
+    // Las columnas (6, o 7 con domingo) llenan el ancho; si no caben a 200 dp, se desplazan de lado (.semana-jornada en la web)
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
-    val anchoCol = ((maxWidth - 32.dp - 12.dp * 5) / 6).coerceAtLeast(200.dp)
+    val anchoCol = ((maxWidth - 32.dp - 12.dp * (dias.size - 1)) / dias.size).coerceAtLeast(200.dp)
     Row(
         Modifier.fillMaxSize().horizontalScroll(rememberScrollState()).padding(16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Horarios.dias.forEach { dia ->
+        dias.forEach { dia ->
             val seleccionado = dia == diaSeleccionado
             val esHoy = dia == hoy
-            val delDia = esquema[dia].orEmpty()
+            val delDia = horasDe(dia)
             val hechos = delDia.count { Horarios.slotKey(dia, it) in partidos }
+            val total = delDia.count { apartadoPor(Horarios.slotKey(dia, it)) == null }
             Surface(
                 shape = MaterialTheme.shapes.large,
                 color = if (esHoy) acento.copy(alpha = 0.07f).compositeOver(colores.surfaceContainer) else colores.surfaceContainer,
@@ -126,13 +132,13 @@ internal fun Tablero(
                             Text(Horarios.fechaCorta(dia), style = MaterialTheme.typography.bodySmall, color = colores.onSurfaceVariant)
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 androidx.compose.material3.LinearProgressIndicator(
-                                    progress = { if (delDia.isEmpty()) 0f else hechos / delDia.size.toFloat() },
+                                    progress = { if (total == 0) 0f else hechos / total.toFloat() },
                                     modifier = Modifier.weight(1f).height(4.dp),
                                     color = acento,
                                     trackColor = colores.surfaceContainerHighest,
                                     drawStopIndicator = {},
                                 )
-                                Text("$hechos/${delDia.size}", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 8.dp))
+                                Text("$hechos/$total", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 8.dp))
                             }
                         }
                     }
@@ -148,6 +154,8 @@ internal fun Tablero(
                             filtro = filtro,
                             onClick = { onSlotClick(key) },
                             nuevo = key in nuevos,
+                            apartado = apartadoPor(key),
+                            compacta = anchoCol < 240.dp,
                         )
                     }
                     Spacer(Modifier.height(72.dp))
@@ -173,8 +181,31 @@ internal fun SlotCard(
     empalmes: List<Empalmes.Empalme> = emptyList(),
     /** Lo acaba de poner el autogenerador (vista previa): borde dorado, como .slot2.nuevo en la web. */
     nuevo: Boolean = false,
+    /** Por qué no se puede usar (lo aparta un torneo corto): «COPA juega a las 17:00». */
+    apartado: String? = null,
+    /** Columna angosta: el torneo va en su propio renglón y «Sin publicar» es un lápiz (@container dia en la web). */
+    compacta: Boolean = false,
 ) {
     val colores = MaterialTheme.colorScheme
+    if (partido == null && apartado != null) {
+        // Horario apartado por un torneo corto (.slot2.apartado en la web)
+        Surface(
+            onClick = onClick,
+            shape = MaterialTheme.shapes.medium,
+            color = colores.surfaceContainerHigh,
+            modifier = modifier.fillMaxWidth().heightIn(min = 56.dp).alpha(0.6f),
+        ) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(hora, style = MaterialTheme.typography.titleMedium, color = colores.onSurfaceVariant)
+                Text(
+                    apartado, style = MaterialTheme.typography.labelMedium, color = colores.onSurfaceVariant,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 10.dp).weight(1f),
+                )
+                Icon(Icons.Default.Lock, "Apartado", Modifier.size(18.dp), tint = colores.outline)
+            }
+        }
+        return
+    }
     if (partido == null && rentas.isNotEmpty()) {
         // Horario rentado: se puede abrir, pero se avisa que está ocupado
         OutlinedCard(
@@ -260,17 +291,21 @@ internal fun SlotCard(
             Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(hora, style = MaterialTheme.typography.titleMedium)
-                    TorneoEtiqueta(
-                        partido.torneoId,
-                        partido.nombreTorneo,
-                        Modifier.padding(start = 10.dp).weight(1f),
-                    )
+                    if (compacta) {
+                        Spacer(Modifier.weight(1f))
+                    } else {
+                        TorneoEtiqueta(partido.torneoId, partido.nombreTorneo, Modifier.padding(start = 10.dp).weight(1f))
+                    }
                     when {
+                        partido.corto != null && !partido.finalizado -> Icon(Icons.Default.Lock, "Se cambia en Torneos", Modifier.size(18.dp), tint = colores.onSurfaceVariant)
                         partido.finalizado -> Icon(Icons.Default.CheckCircle, "Finalizado", Modifier.size(18.dp), tint = colores.primary)
+                        nuevo -> Pill("Nuevo", background = colores.tertiary, content = colores.onTertiary)
+                        cambiado && compacta -> Icon(Icons.Default.Edit, "Sin publicar", Modifier.size(18.dp), tint = colores.tertiary)
                         cambiado -> Pill("Sin publicar", background = colores.tertiaryContainer, content = colores.onTertiaryContainer)
                     }
                 }
-                Enfrentamiento(partido.local, partido.visitor)
+                if (compacta) TorneoEtiqueta(partido.torneoId, partido.nombreTorneo)
+                Enfrentamiento(partido.local, partido.visitor, renglones = if (compacta) 2 else 1)
                 if (chocaRenta) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.Warning, null, Modifier.size(16.dp), tint = colores.error)

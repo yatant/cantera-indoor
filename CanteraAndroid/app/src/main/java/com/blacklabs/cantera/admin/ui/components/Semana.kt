@@ -57,7 +57,7 @@ fun DayStrip(
     modifier: Modifier = Modifier,
     dias: List<String> = Horarios.dias,
 ) {
-    val hoy = Horarios.diaDeHoy()
+    val hoy = Horarios.diaDeJuego(dias.map { "$it-" })
     Row(
         modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -164,6 +164,8 @@ fun DiasPager(
     dias: List<String> = Horarios.dias,
     content: @Composable (String) -> Unit,
 ) {
+    // Si el domingo aparece o desaparece, el carrusel se arma de nuevo en el día elegido
+    androidx.compose.runtime.key(dias) {
     val pagerState = rememberPagerState(initialPage = dias.indexOf(dia).coerceAtLeast(0)) { dias.size }
     val alCambiar by rememberUpdatedState(onDiaChange)
 
@@ -181,6 +183,7 @@ fun DiasPager(
         key = { dias[it] },
         modifier = modifier,
     ) { page -> content(dias[page]) }
+    }
 }
 
 /** Punto de color de un torneo. */
@@ -205,16 +208,16 @@ fun TorneoEtiqueta(torneoId: String, nombre: String, modifier: Modifier = Modifi
     }
 }
 
-/** Local contra visitante, uno debajo del otro. Sin visitante muestra el aviso en color de alerta. */
+/** Local contra visitante, uno debajo del otro. Sin visitante muestra el aviso en color de alerta. [renglones]: máximo por nombre. */
 @Composable
-fun Enfrentamiento(local: String, visitor: String?, modifier: Modifier = Modifier, grande: Boolean = false) {
+fun Enfrentamiento(local: String, visitor: String?, modifier: Modifier = Modifier, grande: Boolean = false, renglones: Int = 1) {
     val estilo = (if (grande) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall).merge(TeamNameStyle)
     val escudo = if (grande) 22.dp else 18.dp
     // Cada equipo con su escudo de color (Escudo en Identidad.kt; en la web, .escudo.chico)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Escudo(local, ancho = escudo)
-            Text(local, style = estilo, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp))
+            Text(local, style = estilo, maxLines = renglones, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp))
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Escudo(visitor, ancho = escudo)
@@ -228,7 +231,7 @@ fun Enfrentamiento(local: String, visitor: String?, modifier: Modifier = Modifie
                 visitor ?: "Falta rival",
                 style = estilo,
                 color = if (visitor == null) MaterialTheme.colorScheme.tertiary else Color.Unspecified,
-                maxLines = 1,
+                maxLines = renglones,
                 overflow = TextOverflow.Ellipsis,
             )
         }

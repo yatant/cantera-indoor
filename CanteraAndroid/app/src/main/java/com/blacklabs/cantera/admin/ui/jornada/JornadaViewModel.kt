@@ -15,6 +15,7 @@ import com.blacklabs.cantera.admin.domain.AgendaRentas
 import com.blacklabs.cantera.admin.domain.CambiosJornada
 import com.blacklabs.cantera.admin.domain.Empalmes
 import com.blacklabs.cantera.admin.domain.JornadaGenerator
+import com.blacklabs.cantera.admin.domain.TorneoCorto
 import com.blacklabs.cantera.admin.ui.components.DiaResumen
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,7 +40,10 @@ data class JornadaUiState(
     val domingo: LocalDate = AgendaRentas.domingoDe(LocalDate.now()),
     val cargandoTorneos: Boolean = true,
     val cargandoJornada: Boolean = true,
+    /** Los que se programan aquí: los torneos cortos tienen su propio calendario en Torneos. */
     val torneos: List<Torneo> = emptyList(),
+    /** Todos los activos de esta cancha, con los cortos (para el filtro). */
+    val enCancha: List<Torneo> = emptyList(),
     /** Lo que está publicado en Firestore. */
     val remotos: Map<String, PartidoSemana> = emptyMap(),
     /** Lo que se está editando en el tablero (se publica con el botón). */
@@ -66,11 +70,27 @@ data class JornadaUiState(
     val slotsCambiados: Set<String>
         get() = (locales.keys + remotos.keys).filterTo(mutableSetOf()) { locales[it] != remotos[it] }
 
-    val totalSlots get() = cancha.totalSlots
+    /** Días del tablero: el domingo solo si un torneo corto juega ese día. */
+    val dias: List<String> get() = TorneoCorto.diasConPartidos(locales)
+
+    /** Horas de [dia]: las de la cancha y las que solo tienen los torneos cortos. */
+    fun horas(dia: String): List<String> = TorneoCorto.horasDelDia(locales, dia, cancha.esquema)
+
+    private val claves get() = cancha.esquema.flatMap { (d, hs) -> hs.map { Horarios.slotKey(d, it) } }
+
+    /** Horarios de liga que un torneo corto aparta porque juega encima: horario → clave de su partido. */
+    val apartados: Map<String, String> get() = TorneoCorto.bloqueadosPorCortos(locales, claves).filterKeys { it !in locales }
+
+    /** «COPA juega a las 17:00». */
+    fun textoApartado(slot: String, apartados: Map<String, String> = this.apartados): String? = apartados[slot]?.let { k ->
+        "${locales[k]?.nombreTorneo.orEmpty().substringBefore(" - ")} juega a las ${Horarios.horaDe(k)}"
+    }
+
+    val totalSlots get() = resumenDias.values.sumOf { it.total }
 
     /** Horarios de esta cancha que tienen una renta apartada encima. */
     val rentasPorSlot: Map<String, List<Renta>>
-        get() = AgendaRentas.rentasPorSlot(domingo, cancha.esquema, rentas, cancha.id)
+        get() = AgendaRentas.rentasPorSlot(domingo, cancha.esquema, rentas, cancha.id, locales)
 
     /** Partidos del tablero que chocan con una renta apartada. */
     val choquesRentas: Map<String, List<Renta>>
@@ -81,17 +101,20 @@ data class JornadaUiState(
      * cancha. El autogenerador los evita y a mano se avisa.
      */
     val ocupados: Map<String, List<Empalmes.Empalme>>
-        get() = Empalmes.ocupados(cancha.id, torneosTodas, otrasJornadas)
+        get() = Empalmes.ocupados(cancha.id, torneosTodas, otrasJornadas, (claves + locales.keys).distinct())
 
     /** Partidos del tablero con jugadores que también juegan en otra cancha a esa hora (sin contar los ya jugados). */
     val choques: Map<String, List<Empalmes.Empalme>>
-        get() = Empalmes.choques(locales.filterValues { !it.finalizado }, ocupados)
+        get() = Empalmes.choques(locales.filterValues { !it.finalizado && !it.porDefinir }, ocupados)
 
     /** Ocupados / total por día, con aviso si algún partido no tiene rival. */
     val resumenDias: Map<String, DiaResumen>
-        get() = Horarios.dias.associateWith { dia ->
-            val delDia = locales.values.filter { it.dia == dia }
-            DiaResumen(delDia.size, cancha.esquema[dia].orEmpty().size, alerta = delDia.any { it.visitor == null })
+        get() {
+            val apartados = apartados
+            return dias.associateWith { dia ->
+                val delDia = locales.values.filter { it.dia == dia }
+                DiaResumen(delDia.size, horas(dia).count { Horarios.slotKey(dia, it) !in apartados }, alerta = delDia.any { it.visitor == null })
+            }
         }
 
     /** Torneos que tienen permitido cada horario, para mostrarlos en los horarios libres. */
@@ -140,7 +163,8 @@ class JornadaViewModel(
                     _state.update {
                         it.copy(
                             cargandoTorneos = false,
-                            torneos = lista.filter { t -> t.status != TorneoStatus.Inactivo && t.canchaId == cancha.id },
+                            torneos = lista.filter { t -> t.status != TorneoStatus.Inactivo && t.canchaId == cancha.id && !TorneoCorto.esCorto(t) },
+                            enCancha = lista.filter { t -> t.status != TorneoStatus.Inactivo && t.canchaId == cancha.id },
                             torneosTodas = lista.filter { t -> t.status != TorneoStatus.Inactivo },
                         )
                     }
@@ -159,8 +183,8 @@ class JornadaViewModel(
                 .catch { e -> _mensajes.emit("Error al cargar la jornada: ${e.message}") }
                 .collect { remotos ->
                     _state.update { s ->
-                        // Si no hay ediciones locales, el tablero sigue a Firestore
-                        val locales = if (s.locales == s.remotos) remotos else s.locales
+                        // Sin ediciones el tablero sigue a Firestore; con ellas, solo los partidos de torneos cortos
+                        val locales = if (s.locales == s.remotos) remotos else TorneoCorto.conCortos(s.locales, remotos)
                         s.copy(cargandoJornada = false, remotos = remotos, locales = locales)
                     }
                 }
@@ -168,8 +192,8 @@ class JornadaViewModel(
         if (conRentas) {
             val domingo = _state.value.domingo
             viewModelScope.launch {
-                // Lunes a sábado: los días con jornada
-                cobros.rentas(domingo.plusDays(1).toString(), domingo.plusDays(6).toString())
+                // Domingo a sábado (en domingo solo hay partidos de torneos cortos)
+                cobros.rentas(domingo.toString(), domingo.plusDays(6).toString())
                     .catch { e -> _mensajes.emit("No se pudieron cargar las rentas: ${e.message}") }
                     .collect { l -> _state.update { it.copy(rentas = l) } }
             }
@@ -240,8 +264,11 @@ class JornadaViewModel(
             return
         }
         val rentados = s.rentasPorSlot.keys
+        // Si la semana cambió con la pantalla abierta, todos sus horarios ya pasaron
+        val pasados = if (s.semanaId == Horarios.semanaId()) Horarios.pasados()
+        else s.cancha.esquema.flatMap { (dia, horas) -> horas.map { Horarios.slotKey(dia, it) } }.toSet()
         val bloqueosJugadores = Empalmes.bloqueos(s.ocupados)
-        val r = JornadaGenerator.generar(s.torneos, s.locales, s.cancha, bloqueados = rentados, ocupadosEquipo = bloqueosJugadores)
+        val r = JornadaGenerator.generar(s.torneos, s.locales, s.cancha, bloqueados = rentados, ocupadosEquipo = bloqueosJugadores, pasados = pasados, llenar = true)
         val completados = r.completados.size
         val hubo = r.agregados > 0 || completados > 0
         // Vista previa: los nuevos salen resaltados hasta «Aplicar» o «Descartar» (igual que el panel web)
@@ -263,16 +290,23 @@ class JornadaViewModel(
             in 2..4 -> " Sin partido: ${r.sinPartido.joinToString(", ")}."
             else -> " ${r.sinPartido.size} equipos sin partido (faltan horarios o rival)."
         }
-        val conRenta = rentados.count { it !in s.locales }
+        val apartados = s.apartados
+        val conRenta = rentados.count { it !in s.locales && it !in pasados && it !in apartados }
+        val conCorto = apartados.keys.count { it !in pasados }
+        val avisoCortos = when (conCorto) {
+            0 -> ""
+            1 -> " Se respetó 1 horario apartado por torneos cortos."
+            else -> " Se respetaron $conCorto horarios apartados por torneos cortos."
+        }
         val avisoRentas = if (conRenta > 0) " Se saltaron $conRenta horarios con renta." else ""
         val avisoEmpalmes = if (bloqueosJugadores.isNotEmpty() && hubo && porJugadores == 0) " Sin empalmes con otras canchas." else ""
-        _mensajes.tryEmit(base + faltan + avisoRentas + avisoEmpalmes + Empalmes.avisoJugadores(porJugadores) + if (hubo) " Revisa los resaltados y aplica o descarta." else "")
+        _mensajes.tryEmit(base + faltan + JornadaGenerator.avisoAutogenerar(r, pasados.count { it !in s.locales && it !in apartados }) + avisoRentas + avisoCortos + avisoEmpalmes + Empalmes.avisoJugadores(porJugadores) + if (hubo) " Revisa los resaltados y aplica o descarta." else "")
     }
 
-    /** Deja el tablero vacío y regresa lo que había (para «Deshacer»). */
+    /** Deja el tablero sin partidos de liga (los de torneos cortos se quedan) y regresa lo que había (para «Deshacer»). */
     fun limpiar(): Map<String, PartidoSemana> {
         val antes = _state.value.locales
-        _state.update { it.copy(locales = emptyMap(), previaNuevos = emptyList(), previaAntes = null) }
+        _state.update { it.copy(locales = TorneoCorto.conCortos(emptyMap(), it.locales), previaNuevos = emptyList(), previaAntes = null) }
         return antes
     }
 
@@ -288,8 +322,8 @@ class JornadaViewModel(
         viewModelScope.launch {
             _state.update { it.copy(publicando = true, previaNuevos = emptyList(), previaAntes = null) }
             runCatching { repo.publicarJornada(s.semanaId, s.cancha, s.locales) }
-                .onSuccess {
-                    _state.update { it.copy(publicando = false, remotos = s.locales) }
+                .onSuccess { guardado ->
+                    _state.update { it.copy(publicando = false, remotos = guardado, locales = guardado) }
                     _mensajes.emit("¡Jornada publicada!")
                 }
                 .onFailure { e ->

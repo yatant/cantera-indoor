@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="/css/cantera.css">
   <link rel="stylesheet" href="/css/admin.css">
   <link rel="stylesheet" href="/css/admin-pantallas.css">
+  <script src="/js/errores-web.js" defer></script>
   <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous"></script>
   <script src="/js/tema.js"></script>
 </head>
@@ -25,6 +26,7 @@
       <div><h1>Catálogo</h1><p>{{ s.productos.filter(p => p.activo !== false).length }} productos activos. Los cambios llegan a la caja al momento.</p></div>
       <span style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn" @click="abrirCategorias"><i class="fa-solid fa-layer-group"></i> Categorías</button>
+        <button class="btn" @click="abrirPromociones"><i class="fa-solid fa-percent"></i> Promociones</button>
         <button class="btn primary" @click="abrirEditor()" data-atajo="n" title="Atajo: N"><i class="fa-solid fa-plus"></i> Nuevo producto</button>
       </span>
     </div>
@@ -76,6 +78,7 @@
       <label class="field">Escanéalo o escríbelo
         <span class="input-accion">
           <input v-model.trim="s.catalogo.editor.codigo" inputmode="numeric" placeholder="Pasa el lector aquí" v-foco :aria-invalid="s.catalogo.editor.campo === 'codigo'" aria-describedby="error-codigo" @input="limpiarCampo(s.catalogo.editor, 'codigo')">
+          <button v-if="hayCamara" type="button" class="btn sm" @click="escanear" title="Leer el código con la cámara" aria-label="Leer el código con la cámara"><i class="fa-solid fa-camera"></i></button>
           <button type="button" class="btn sm" :disabled="!codigoValido(s.catalogo.editor.codigo) || esCodigoInterno(s.catalogo.editor.codigo) || s.catalogo.editor.buscando" @click="buscarOff" title="Buscar en Open Food Facts"><i :class="s.catalogo.editor.buscando ? 'fa-solid fa-spinner fa-spin' : 'fa-solid fa-magnifying-glass'"></i></button>
           <button type="button" class="btn sm" @click="generarCodigo" title="Generar un código interno"><i class="fa-solid fa-wand-magic-sparkles"></i> Generar</button>
         </span>
@@ -146,6 +149,46 @@
     </div>
   </div>
   <label class="field" style="margin-top:12px">Nueva categoría<input v-model="s.categorias.nueva" maxlength="40" placeholder="Ej. Helados" :aria-invalid="s.categorias.campo === 'nombre'" aria-describedby="error-nombre" @input="limpiarCampo(s.categorias, 'nombre')"><error-campo :f="s.categorias" campo="nombre"></error-campo></label>
+</form-vista>
+
+<div v-if="s.promos && !s.promos.editor" class="modal-bg" @click.self="s.promos = null">
+  <div class="card modal">
+    <h3>Promociones</h3>
+    <p class="muted" style="margin-top:-6px">La caja las aplica sola. Si a un producto le tocan varias, usa la que más descuenta.</p>
+    <div v-if="!s.promociones.length" class="faint" style="padding:16px 0;text-align:center">Aún no hay promociones.</div>
+    <div class="lista-promos">
+      <button v-for="p in s.promociones" :key="p.id" type="button" class="linea" @click="editarPromocion(p)">
+        <span><b>{{ p.nombre }}</b><span class="faint">{{ textoPromo(p) }}</span></span>
+        <span class="chip">{{ p.activo ? 'Activa' : 'Apagada' }}</span>
+      </button>
+    </div>
+    <div class="acciones"><button type="button" class="btn" @click="s.promos = null">Cerrar</button><button type="button" class="btn primary" @click="editarPromocion()"><i class="fa-solid fa-plus"></i> Nueva promoción</button></div>
+  </div>
+</div>
+
+<form-vista v-if="s.promos?.editor" :titulo="s.promos.editor.id ? 'Editar promoción' : 'Nueva promoción'" texto-cancelar="Volver"
+  :error="s.promos.campo ? '' : s.promos.error" :enviando="s.promos.enviando" @guardar="guardarPromocion" @cerrar="s.promos.editor = null">
+  <template v-slot:previa>
+    <tarjeta-previa icono="fa-solid fa-percent" :titulo="s.promos.editor.nombre.trim() || 'Nombre de la promoción'" :vacio="!s.promos.editor.nombre.trim()"
+      :detalle="textoPromo(s.promos.editor)" :dato="s.promos.editor.activo ? 'Activa' : 'Apagada'"></tarjeta-previa>
+  </template>
+  <div style="display:grid;gap:14px">
+    <label class="field">Nombre (sale en el ticket)<input v-model="s.promos.editor.nombre" maxlength="40" placeholder="Ej. 2x1 en refrescos" v-foco :aria-invalid="s.promos.campo === 'nombre'" aria-describedby="error-nombre" @input="limpiarCampo(s.promos, 'nombre')"><error-campo :f="s.promos" campo="nombre"></error-campo></label>
+    <div class="field">Tipo<div class="seg"><button type="button" v-for="(n, k) in TIPOS_PROMOCION" :key="k" :class="{ on: s.promos.editor.tipo === k }" @click="s.promos.editor.tipo = k">{{ n }}</button></div></div>
+    <div v-if="s.promos.editor.tipo === 'nxm'" class="form">
+      <label class="field">Lleva (piezas)<input v-model="s.promos.editor.lleva" inputmode="numeric" maxlength="2" :aria-invalid="s.promos.campo === 'lleva'" aria-describedby="error-lleva" @input="limpiarCampo(s.promos, 'lleva')"><error-campo :f="s.promos" campo="lleva"></error-campo></label>
+      <label class="field">Paga (piezas)<input v-model="s.promos.editor.paga" inputmode="numeric" maxlength="2" :aria-invalid="s.promos.campo === 'paga'" aria-describedby="error-paga" @input="limpiarCampo(s.promos, 'paga')"><error-campo :f="s.promos" campo="paga"></error-campo></label>
+      <p class="faint full" style="font-size:12px;margin:0">Cuenta piezas del mismo producto; no mezcla productos distintos.</p>
+    </div>
+    <label v-else class="field">Porcentaje de descuento<input v-model="s.promos.editor.porcentaje" inputmode="numeric" maxlength="3" placeholder="10" :aria-invalid="s.promos.campo === 'porcentaje'" aria-describedby="error-porcentaje" @input="limpiarCampo(s.promos, 'porcentaje')"><error-campo :f="s.promos" campo="porcentaje"></error-campo>
+      <small class="faint">Se redondea a 50 centavos.</small></label>
+    <div class="field">Aplica a<div class="seg"><button type="button" v-for="(n, k) in APLICA_PROMOCION" :key="k" :class="{ on: s.promos.editor.aplica === k }" @click="s.promos.editor.aplica = k; s.promos.editor.valor = ''">{{ n }}</button></div></div>
+    <label v-if="s.promos.editor.aplica === 'categoria'" class="field">Categoría<select v-model="s.promos.editor.valor"><option value="" disabled>Elige…</option><option v-for="c in categoriasCatalogo" :key="c" :value="c">{{ c }}</option></select></label>
+    <label v-if="s.promos.editor.aplica === 'producto'" class="field">Producto<select v-model="s.promos.editor.valor"><option value="" disabled>Elige…</option><option v-for="p in s.productos.filter(x => x.activo !== false)" :key="p.id" :value="p.id">{{ p.nombre }}</option></select></label>
+    <div class="field">Días (ninguno = todos)<div class="chips"><button type="button" v-for="(n, d) in DIAS_SEMANA" :key="d" :class="{ on: s.promos.editor.dias.includes(d) }" :aria-pressed="s.promos.editor.dias.includes(d)" @click="alternarDia(d)">{{ n }}</button></div></div>
+    <label class="check"><input type="checkbox" v-model="s.promos.editor.activo"> Activa (la caja la aplica)</label>
+    <button v-if="s.promos.editor.id" type="button" class="btn danger" :disabled="s.promos.enviando" @click="quitarPromocion"><i class="fa-solid fa-trash"></i> Quitar promoción</button>
+  </div>
 </form-vista>
 </pos-marco>
 </div>

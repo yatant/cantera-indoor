@@ -53,6 +53,11 @@
             android:exported="false"
             android:foregroundServiceType="camera|microphone" />
 
+        <!-- Lector de códigos con la cámara (ui/components/LectorCamara.kt): Play Services lo descarga al instalar la app -->
+        <meta-data
+            android:name="com.google.mlkit.vision.DEPENDENCIES"
+            android:value="barcode_ui" />
+
         <!-- Recibos (imagen) que se comparten por WhatsApp u otra app: ui/components/Recibo.kt -->
         <provider
             android:name="androidx.core.content.FileProvider"

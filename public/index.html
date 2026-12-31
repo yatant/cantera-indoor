@@ -72,6 +72,7 @@
   <!-- Módulos de la app y de Firebase: se piden juntos en vez de uno tras otro -->
   <link rel="modulepreload" href="/js/public-app.js">
   <link rel="modulepreload" href="/js/firebase-config.js">
+  <link rel="modulepreload" href="/js/firebase-datos.js">
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js" crossorigin>
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js" crossorigin>
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.19.0/firebase-database.js" crossorigin>
@@ -83,6 +84,7 @@
   <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous"></noscript>
   <link rel="stylesheet" href="/css/cantera.css">
   <link rel="stylesheet" href="/css/sitio.css">
+  <script src="/js/errores-web.js" defer></script>
   <script src="https://unpkg.com/vue@3.5.44/dist/vue.global.prod.js" integrity="sha384-tORx0bXmMnTC28EYQe1coaGZKSQupXQEYDBNex8xkzJ9iqUoNy9Y+VFBhVxi4kUr" crossorigin="anonymous" defer></script>
   <link rel="stylesheet" href="/css/index.css">
   <link rel="stylesheet" href="/css/rediseno.css">
@@ -454,7 +456,7 @@
       </div>
 
       <div v-if="!busqueda" class="days" role="tablist">
-        <button v-for="d in DIAS" :key="d" class="day" :class="{ on: dia === d, today: esHoy(d), vacio: !cuentaPorDia[d] }" @click="elegirDia(d)" role="tab" :aria-selected="dia === d">
+        <button v-for="d in diasSemana" :key="d" class="day" :class="{ on: dia === d, today: esHoy(d), vacio: !cuentaPorDia[d] }" @click="elegirDia(d)" role="tab" :aria-selected="dia === d">
           <span class="d-name">{{ esHoy(d) ? 'Hoy' : d.slice(0, 3) }}</span>
           <span class="d-num">{{ fechaCorta(d) }}</span>
           <span class="d-count">{{ cuentaPorDia[d] ? cuentaPorDia[d] + (cuentaPorDia[d] === 1 ? ' partido' : ' partidos') : 'Sin partidos' }}</span>
@@ -468,11 +470,11 @@
       </div>
       <div v-else-if="partidosDelDia.length === 0" class="empty vacio-ilustrado">
         <svg class="vacio-ilu" viewBox="0 0 120 90" aria-hidden="true"><use href="#ilu-vacio"/></svg>
-        <h3>{{ busqueda ? 'Sin coincidencias' : DIAS.some(d => cuentaPorDia[d]) ? 'No hay partidos este día' : 'Aún no se publica la jornada' }}</h3>
-        <p>{{ busqueda ? 'Prueba con otro nombre de equipo o torneo.' : DIAS.some(d => cuentaPorDia[d]) ? 'Elige otro día de la semana.' : 'En cuanto se programen los partidos de ' + canchaActual.nombre + ' aparecerán aquí.' }}</p>
+        <h3>{{ busqueda ? 'Sin coincidencias' : diasSemana.some(d => cuentaPorDia[d]) ? 'No hay partidos este día' : 'Aún no se publica la jornada' }}</h3>
+        <p>{{ busqueda ? 'Prueba con otro nombre de equipo o torneo.' : diasSemana.some(d => cuentaPorDia[d]) ? 'Elige otro día de la semana.' : 'En cuanto se programen los partidos de ' + canchaActual.nombre + ' aparecerán aquí.' }}</p>
         <div v-if="!busqueda" class="vacio-acciones">
-          <button v-if="DIAS.find(d => cuentaPorDia[d] && DIAS.indexOf(d) > DIAS.indexOf(dia)) || DIAS.find(d => cuentaPorDia[d])" class="btn-vacio" @click="elegirDia(DIAS.find(d => cuentaPorDia[d] && DIAS.indexOf(d) > DIAS.indexOf(dia)) || DIAS.find(d => cuentaPorDia[d]))">
-            <i class="fa-solid fa-calendar-day" aria-hidden="true"></i> Ver el {{ (DIAS.find(d => cuentaPorDia[d] && DIAS.indexOf(d) > DIAS.indexOf(dia)) || DIAS.find(d => cuentaPorDia[d])).toLowerCase() }}
+          <button v-if="diasSemana.find(d => cuentaPorDia[d] && diasSemana.indexOf(d) > diasSemana.indexOf(dia)) || diasSemana.find(d => cuentaPorDia[d])" class="btn-vacio" @click="elegirDia(diasSemana.find(d => cuentaPorDia[d] && diasSemana.indexOf(d) > diasSemana.indexOf(dia)) || diasSemana.find(d => cuentaPorDia[d]))">
+            <i class="fa-solid fa-calendar-day" aria-hidden="true"></i> Ver el {{ (diasSemana.find(d => cuentaPorDia[d] && diasSemana.indexOf(d) > diasSemana.indexOf(dia)) || diasSemana.find(d => cuentaPorDia[d])).toLowerCase() }}
           </button>
           <button v-else class="btn-vacio" @click="cambiarSemana(-1)"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> Ver la semana pasada</button>
         </div>
@@ -609,7 +611,7 @@
               <rect x="10" y="10" width="580" height="180" rx="12"/><line x1="300" y1="10" x2="300" y2="190"/><circle cx="300" cy="100" r="40"/><rect x="10" y="55" width="54" height="90"/><rect x="536" y="55" width="54" height="90"/>
             </svg>
             <div>
-              <span class="pill-white">{{ torneoActual.status === 'liguilla' ? (torneoActual.configLiguilla?.campeon ? 'Finalizado' : 'Liguilla') : 'Temporada regular' }}</span>
+              <span class="pill-white">{{ faseTexto(torneoActual) }}</span>
               <h2 class="mt-10">{{ torneoActual.nombre }}</h2>
             </div>
             <div class="stats">
@@ -643,7 +645,7 @@
 
           <!-- Liguilla -->
           <template v-if="cuadroActual.length">
-            <h2 class="sec ancla" id="t-liguilla">Liguilla<span class="fase-tabla fase-elim"><i class="fa-solid fa-bolt" aria-hidden="true"></i> Eliminatorias</span></h2>
+            <h2 class="sec ancla" id="t-liguilla">{{ tipoDe(torneoActual) === 'liga' ? 'Liguilla' : 'Eliminación directa' }}<span class="fase-tabla fase-elim"><i class="fa-solid fa-bolt" aria-hidden="true"></i> Eliminatorias</span></h2>
             <div class="bracket bracket-marco">
               <div v-for="(r, ri) in cuadroActual" :key="r.nombre" class="round" :class="{ now: r.actual, ultima: ri === cuadroActual.length - 1 && !torneoActual.configLiguilla?.campeon }">
                 <h3><span v-if="r.actual" class="live-dot actual"></span>{{ r.nombre }}</h3>
@@ -665,8 +667,27 @@
             </div>
           </template>
 
-          <div class="grid-2">
-            <div>
+          <div v-if="terceroActual && cuadroActual.length" class="card tie tercer-lugar">
+            <div class="label">Tercer lugar</div>
+            <div v-for="(eq, k) in [terceroActual.textoLocal, terceroActual.textoVisitante]" :key="k" class="tie-row" :class="{ w: terceroActual.ganador === eq, l: terceroActual.ganador && terceroActual.ganador !== eq }"><span class="team truncate">{{ eq }}</span><b>{{ terceroActual.marcador ? terceroActual.marcador[k] : '' }}</b></div>
+          </div>
+
+          <!-- Mundial: una tabla por grupo -->
+          <template v-if="gruposActual.length">
+            <h2 class="sec ancla" id="t-tabla">Grupos</h2>
+            <div class="grupos-mundial">
+              <div v-for="g in gruposActual" :key="g.grupo" class="card table-wrap">
+                <table class="standings">
+                  <thead><tr><th>#</th><th class="col-eq">Grupo {{ g.grupo }}</th><th>PJ</th><th>DG</th><th>PTS</th></tr></thead>
+                  <tbody><tr v-for="(e, i) in g.tabla" :key="e.nombre" :class="{ top: pasanActual.has(e.nombre), hl: esMiEquipo(torneoActual.id, e.nombre) }" class="tocable" tabindex="0" @click="abrirEquipo(torneoActual.id, e.nombre)" @keydown.enter="abrirEquipo(torneoActual.id, e.nombre)">
+                    <td class="pos">{{ i + 1 }}</td><td class="name"><span class="team">{{ e.nombre }}</span> <i v-if="pasanActual.has(e.nombre)" class="fa-solid fa-circle-check c-gana" title="Clasificado"></i></td><td>{{ e.pj }}</td><td>{{ e.dg > 0 ? '+' + e.dg : e.dg }}</td><td class="pts">{{ e.pts }}</td></tr></tbody>
+                </table>
+              </div>
+            </div>
+          </template>
+
+          <div :class="tipoDe(torneoActual) === 'liga' ? 'grid-2' : ''">
+            <div v-if="tipoDe(torneoActual) === 'liga'">
               <h2 class="sec ancla" id="t-tabla">Tabla de posiciones<span v-if="torneoActual.configLiguilla" class="fase-tabla">Fase regular</span></h2>
               <div class="card">
                 <div class="table-wrap">

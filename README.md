@@ -60,9 +60,17 @@ Definidas en `public/js/public-index/canchas.js` y `CanteraAndroid/…/data/Canc
 - **Juego limpio** en el editor (app y panel): faltas, amarillas, rojas y puntos por partido de cada equipo, y los 5 jugadores más castigados (`domain/JuegoLimpio.kt` ↔ `admin/torneos/juego-limpio.js`). 0 lecturas.
 - **Cédula arbitral** para imprimir desde el marcador: plantillas con suspendidos marcados, casillas, refuerzos, marcador, MVP y firmas (`domain/Cedula.kt` ↔ `admin/partidos/cedula.js`; la app imprime con el servicio de impresión de Android).
 
+### Torneos cortos: eliminación directa y Mundial (app y panel)
+
+- `torneos/{id}.tipo` = `directa` (4 a 8 equipos) o `mundial` (4 a 12, grupos y eliminatorias). Sin `tipo` es de liga. Duran una semana cuando mucho.
+- Todo lo suyo va en `torneos/{id}.corto`: `sorteo`, `tercerLugar`, `horarios` propios (`'2027-01-15 10:00'`, cualquier día y hora), `partidos` (id, ronda, fecha, hora y equipos o de dónde salen: `1A`, `G:C1`, `P:S1`, `T1`…), `publicado` y `semanas`. Cada partido jugado guarda su id en `games[].corto`.
+- **La llave no se guarda, se calcula de los resultados** (`conLlave`), con el formato de `configLiguilla`: así la leen la web, la TV, Inicio y el Salón. En Firestore el torneo sigue `activo` hasta «Cerrar torneo».
+- «Publicar calendario» copia sus partidos a `jornadas_semanales` con `corto` (y `porDefinir` si falta un equipo). Guardar un resultado llena la siguiente ronda en la misma transacción. Jornada nunca los crea, cambia ni borra (`conservarCortos`), y el autogenerador respeta los horarios que se enciman (50 minutos por juego) y a todos los que podrían llegar a un partido sin definir.
+- Lógica pura: `public-index/torneo-corto.js` ↔ `domain/TorneoCorto.kt` (`scripts/torneo-corto.test.mjs` ↔ `TorneoCortoTest.kt`). Pantallas: `admin/torneos/corto.js` ↔ `ui/torneos/TorneoCortoSection.kt`.
+
 ### Jornada semanal (app)
 - Un documento por semana y cancha (`2026-W45`, `2026-W45_f7`).
-- Autogenerador (`domain/JornadaGenerator.kt`): arma un calendario "todos contra todos" (con 12 equipos, 11 jornadas sin repetir rival), nunca más de 2 partidos por equipo y sin dejar equipos sin jugar.
+- Autogenerador (`domain/JornadaGenerator.kt`): arma un calendario "todos contra todos" (con 12 equipos, 11 jornadas sin repetir rival), nunca más de 2 partidos por equipo y sin dejar equipos sin jugar. Los horarios que sobran se llenan con segundos partidos (`domain/RellenoJornada.kt` ↔ `rellenar` en `jornada/generador.js`; nunca en liguilla), no usa horarios que ya pasaron (`Horarios.pasados` ↔ `horariosPasados`) y programa los cruces de liguilla aunque el equipo ya haya jugado una vez esa semana.
 - Los partidos a mano también respetan los horarios permitidos del torneo (`JornadaGenerator.horarioPermitido`); uno viejo fuera de horario puede quedarse donde está, pero no moverse a otro no permitido.
 - **Jugadores en dos canchas a la misma hora** (`domain/Empalmes.kt` / `jornada/empalmes.js`): la Jornada revisa las plantillas de los torneos activos; un equipo que comparte jugadores (por ficha o por nombre) con otro que ya juega a esa hora en lo publicado de otra cancha no puede jugar ahí. El autogenerador lo evita; a mano, la Jornada avisa con los nombres en el horario, al guardar, al autogenerar y al publicar. (Antes se ligaban equipos a mano en `equipos_ligados`; se quitó.)
 
@@ -223,6 +231,9 @@ Juego de fútbol con los jugadores reales de la cancha, para celular y computado
 - **Catálogo de categorías**: al dar de alta un producto se elige la categoría de una lista; si no existe se escribe y queda guardada como disponible.
 - **Caja** en la app y en el panel web (cajero y admin), también **sin conexión** (ver «Sin conexión» abajo). Se cobra dentro de un **turno** y al cerrarlo se hace el **corte de caja**: el cajero cuenta el efectivo y la app le dice si cuadra con el fondo + ventas en efectivo. El admin ve los cortes en Tienda → Cortes, con faltantes y sobrantes en total y **por cajero** (`domain/CortesCajeros.kt` ↔ `tienda/cortes-calc.js`).
 - **Ticket impreso** (Caja → Impresora, app y web): impresora térmica ESC/POS de 80 o 58 mm; la app imprime por Bluetooth y la web con la impresora del sistema (USB). Imprimir al cobrar, prueba y reimprimir el último. Ver [`POS.md`](POS.md#ticket-impreso).
+- **Promociones y descuentos:** promociones que la caja aplica sola (2×1, 3×2 o porcentaje, por categoría, producto y día) y descuento al ticket con el **PIN de un admin**. Ver [`POS.md`](POS.md#promociones-y-descuentos).
+- **Códigos con la cámara** en la caja y el catálogo, además del lector USB o Bluetooth. Ver [`POS.md`](POS.md#leer-códigos-con-la-cámara).
+- **Errores de la web** (Cuenta → Errores de la web, solo admin): fallos de JavaScript de la web, la TV y el panel. Los de la app van a Crashlytics. Ver [`BEST_PRACTICES.md`](BEST_PRACTICES.md#9-operación-respaldos-y-costos).
 - **Cortesías** (Caja → Cortesía): lo que sale sin cobrarse (p. ej. lo que toma el jefe) con el **PIN de un admin**. Baja del inventario, no descuadra el corte, va a la bitácora y Estadísticas muestra su costo y quién autorizó. Cada admin crea su PIN en Cuenta. Ver [`POS.md`](POS.md#cortesías).
 - **Gastos y sueldos** (Tienda → Gastos, admin): renta, servicios, compras, sueldos por persona; las salidas de efectivo de la caja se restan en el corte. Estadísticas muestra la ganancia real (ventas − costo − gastos).
 - **Tienda** (admin): estadísticas, ventas, catálogo e inventario en la app y en `/admin/tienda`.
@@ -360,10 +371,11 @@ Detalles importantes:
 | `publico/patrocinadores` | Patrocinadores de la TV y la web: `lista` (`id`, `nombre`, `imagenUrl` https, `enlace`, `descripcion` hasta 90 letras para la transmisión, `activo`), máximo 20 | Pública (escribe el admin) |
 | `publico/contacto` | WhatsApp del negocio para la web: `whatsapp` (10 dígitos o vacío), `actualizado`, `actualizadoPor` | Pública (escribe el admin) |
 | `pos_productos`, `pos_ventas`, `pos_resumen_diario`, `pos_resumen_mensual`, `pos_movimientos`, `pos_turnos`, `pos_gastos`, `pos_personal` | Punto de venta ([POS.md](POS.md)); cada producto lleva su stock por punto en `existencias.{puntoId}` | Admin (el cajero lee el catálogo, sus ventas y sus turnos) |
-| `pos_puntos/{id}`, `pos_config/categorias` | Puntos de venta (`nombre`, `activo`) y catálogo de categorías (`lista`) ([POS.md](POS.md#puntos-de-venta)) | Puntos: admin y cajero (escribe el admin). Categorías: admin |
+| `pos_puntos/{id}`, `pos_config/categorias`, `pos_config/promociones` | Puntos de venta (`nombre`, `activo`), catálogo de categorías y promociones (`lista`) ([POS.md](POS.md#puntos-de-venta)) | Puntos y promociones: admin y cajero (escribe el admin). Categorías: admin |
 | `escuela_alumnos`, `escuela_pagos`, `escuela_config` | Escuelita ([ESCUELA.md](ESCUELA.md)) | Admin |
 | `cobros`, `rentas`, `rentas_config` | Cuotas de equipos y rentas ([COBROS.md](COBROS.md)) | Admin y cajero |
 | `padel_config/general`, `padel_apartados/{AAAA-MM}` | Pádel: horario y precio; apartados del mes en un documento ([COBROS.md](COBROS.md#rentas-de-pádel-solo-admin)) | Admin |
+| `errores_web/{día_huella}` | Fallos de la web: `dia`, `mensaje`, `origen`, `pagina`, `navegador`, `version`, `veces`, `ultima` | Admin (escribe cualquier visitante, con forma estricta) |
 | `bitacora` | Acciones sensibles: quién, qué y cuándo ([COBROS.md](COBROS.md)) | Admin |
 
 Decisiones de diseño:
@@ -444,6 +456,16 @@ cd CanteraAndroid
 ```
 
 Incluye liguilla, generador de jornada, estadísticas de torneo y del POS, resúmenes, cobranza de la escuelita, canchas, horarios, tamaño de torneo y renombrado de equipos. También las **pruebas de UI** de cobrar y del corte de caja (`ui/caja/CajaUiTest.kt`), que corren con Robolectric sin emulador.
+
+### Simulación de jornadas
+
+Doble clic en `probar-jornadas.command` o:
+
+```bash
+npm run probar:jornadas            # agrega -- --app para correr también las pruebas de Kotlin
+```
+
+Juega 18 jornadas y las finales con el generador real del panel (`herramientas/simular-jornadas/`): torneos de 7 a 18 equipos, 15 jugadores por equipo y jugadores repetidos entre categorías y canchas. También 120 torneos cortos (eliminación directa y Mundial) metidos entre las ligas. **❌** es una regla rota (termina con error); **⚠️** es un límite conocido. No usa Firebase ni toca datos. Opciones: `--jornadas 18`, `--semilla 1`.
 
 ### Recalculo de resúmenes del POS
 
@@ -531,7 +553,7 @@ Luego abre un Pull Request hacia `main`. Convenciones en [`BEST_PRACTICES.md`](B
 - **Historiales por páginas con cursor** (`admin/comun/paginas.js` ↔ `domain/Paginas.kt`): la bitácora escucha en vivo solo las 100 más recientes y «Cargar más» pide las 100 anteriores una vez con `startAfter` (antes el panel volvía a escuchar 200, 300… y leía todo otra vez).
 - La app comparte **una sola escucha de torneos activos** entre la barra, Torneos, Jornada, Cobros y Partidos (`CanteraRepository.torneos()` con `shareIn`), igual que el catálogo de la tienda.
 - **Medir lecturas por visita:** abre la web con `?medir` y escribe `lecturasCantera()` en la consola: cuenta los documentos que llegan del servidor por sección (aprox.). Hoy una visita nueva cuesta ~6 (uno por torneo activo + jornada + jugadores).
-- Los mapas grandes que nunca se consultan (`torneos.games/equipos/configLiguilla/…`, `jornadas_semanales.partidos`, `resumen.jugadores`) están fuera de los índices (`firestore.indexes.json → fieldOverrides`): las escrituras son más baratas y rápidas. Despliega con `firebase deploy --only firestore:indexes`.
+- Los mapas grandes que nunca se consultan (`torneos.games/equipos/configLiguilla/corto/…`, `jornadas_semanales.partidos`, `resumen.jugadores`) están fuera de los índices (`firestore.indexes.json → fieldOverrides`): las escrituras son más baratas y rápidas. Despliega con `firebase deploy --only firestore:indexes`.
 
 ---
 
