@@ -96,4 +96,19 @@ class LiguillaTest {
         val despues = Liguilla.avanzar(t.copy(configLiguilla = campeon.config, games = games))
         assertTrue(despues is Liguilla.Avance.Error)
     }
+
+    // Mismos casos que scripts/estados-torneo.test.mjs
+    @Test
+    fun `liguilla no se puede elegir a mano, solo aparece si ya se inicio`() {
+        val sin = listOf(TorneoStatus.Activo, TorneoStatus.Inactivo)
+        val con = listOf(TorneoStatus.Activo, TorneoStatus.Liguilla, TorneoStatus.Inactivo)
+        val t = iniciada()
+        assertEquals(sin, Liguilla.estadosDisponibles(null, TorneoStatus.Activo))
+        assertEquals(sin, Liguilla.estadosDisponibles(t.copy(status = TorneoStatus.Activo, configLiguilla = null), TorneoStatus.Activo))
+        assertEquals(con, Liguilla.estadosDisponibles(t.copy(status = TorneoStatus.Liguilla), TorneoStatus.Liguilla))
+        assertEquals(con, Liguilla.estadosDisponibles(t.copy(status = TorneoStatus.Liguilla), TorneoStatus.Inactivo))
+        assertEquals(con, Liguilla.estadosDisponibles(t.copy(status = TorneoStatus.Inactivo), TorneoStatus.Inactivo))
+        val archivado = t.copy(status = TorneoStatus.Inactivo, configLiguilla = t.configLiguilla!!.copy(campeon = "A"))
+        assertEquals(sin, Liguilla.estadosDisponibles(archivado, TorneoStatus.Inactivo))
+    }
 }

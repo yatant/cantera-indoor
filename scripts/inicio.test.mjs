@@ -74,6 +74,8 @@ test('actividad por torneo en la semana: programados y jugados, de más a menos'
         { id: 'b', nombre: 'Copa B', programados: 2, jugados: 0 },
     ]);
     assert.deepEqual(actividadTorneos(undefined), []);
+    // De un torneo corto, el nombre va sin la ronda
+    assert.equal(actividadTorneos({ 'Lunes-15:00': { local: 'A', visitor: 'B', nombreTorneo: 'Copa - Final', torneoId: 'c', corto: 'F' } })[0].nombre, 'Copa');
 });
 
 test('porcentaje entero', () => {

@@ -24,7 +24,7 @@
     <div class="page-head">
       <div><h1>Torneos</h1><p>Equipos, plantillas, horarios, cuotas y liguilla de cada torneo.</p></div>
       <div class="toolbar" style="margin:0">
-        <div class="seg"><button v-for="c in CANCHAS" :key="c.id" :class="{ on: s.cancha === c.id }" @click="s.cancha = c.id; s.draft = null; s.original = null">{{ c.corto }}</button></div>
+        <div class="seg"><button v-for="c in CANCHAS" :key="c.id" :class="{ on: s.cancha === c.id }" @click="elegirCancha(c.id)">{{ c.corto }}</button></div>
         <button class="btn primary" @click="abrir(null)" data-atajo="n" title="Atajo: N"><i class="fa-solid fa-plus"></i> Nuevo torneo</button>
       </div>
     </div>
@@ -37,8 +37,8 @@
         <div v-if="s.cargando || s.cargandoInactivos" class="esqueleto" role="status" aria-label="Cargando…"></div>
         <div v-else-if="!visibles.length" class="card empty con-ilustracion"><ilustracion nombre="trofeo"></ilustracion><h3>No hay torneos</h3><p>Pulsa “Nuevo torneo” para crear uno.</p></div>
         <button v-for="t in visibles" :key="t.id" class="card item-torneo" :class="{ on: s.draft?.id === t.id }" @click="abrir(t)">
-          <div style="display:flex;justify-content:space-between;gap:8px"><b class="truncate">{{ t.nombre }}</b><span class="estado-t" :class="t.status">{{ ESTADOS[t.status] }}</span></div>
-          <div class="faint" style="font-size:12px">{{ (t.equipos || []).length }} equipos · {{ totalJugadores(t) }} jugadores · {{ (t.games || []).length }} partidos</div>
+          <div style="display:flex;justify-content:space-between;gap:8px"><b class="truncate">{{ t.nombre }}</b><span class="estado-t" :class="t.status">{{ nombreEstado(t.status, t) }}</span></div>
+          <div class="faint" style="font-size:12px"><template v-if="tipoDe(t) !== 'liga'">{{ TIPOS[tipoDe(t)] }} · </template>{{ (t.equipos || []).length }} equipos · {{ totalJugadores(t) }} jugadores · {{ (t.games || []).length }} partidos</div>
         </button>
       </aside>
       <div v-if="!s.draft" class="card empty editor-vacio con-ilustracion"><ilustracion nombre="trofeo"></ilustracion><h3>Selecciona un torneo</h3><p>O crea uno nuevo para empezar a editar.</p></div>
@@ -63,7 +63,15 @@
           <h2 class="sec">Nombre y estado</h2>
           <label class="field">Nombre del torneo<input v-model="s.draft.nombre" placeholder="Ej. Liga Infantil 2026" maxlength="80"></label>
           <div v-if="!s.draft.nombre.trim()" class="faint" style="font-size:12px;margin-top:4px">Escribe un nombre para poder guardar.</div>
-          <div class="chips" style="margin-top:12px"><button v-for="(n, k) in ESTADOS" :key="k" :class="{ on: s.draft.status === k }" @click="s.draft.status = k">{{ n }}</button></div>
+          <div class="chips" style="margin-top:12px"><button v-for="k in estados" :key="k" :class="{ on: s.draft.status === k }" @click="s.draft.status = k">{{ cortoAbierto && k === 'liguilla' ? 'Terminado' : ESTADOS[k] }}</button></div>
+        </div>
+
+        <div class="card panel">
+          <h2 class="sec">Tipo de torneo</h2>
+          <div class="tipos-torneo" role="radiogroup" aria-label="Tipo de torneo">
+            <button v-for="(nombre, k) in TIPOS" :key="k" type="button" role="radio" :aria-checked="tipoDe(s.draft) === k" :class="{ on: tipoDe(s.draft) === k }" :disabled="tipoFijo && tipoDe(s.draft) !== k" @click="elegirTipo(k)"><b>{{ nombre }}</b><span>{{ AYUDA[k] }}</span></button>
+          </div>
+          <p v-if="tipoFijo" class="faint" style="font-size:12px;margin:8px 0 0">El tipo ya no se cambia porque el torneo ya tiene partidos.</p>
         </div>
 
         <div class="card panel" id="t-equipos">
@@ -91,7 +99,91 @@
           </div>
         </div>
 
-        <div class="card panel" id="t-horarios">
+        <!-- Torneos cortos: sorteo, horarios propios, calendario y resultados (espejo de TorneoCortoSection.kt) -->
+        <template v-if="cortoAbierto">
+          <div class="card panel" id="t-sorteo">
+            <h2 class="sec">{{ s.draft.tipo === 'mundial' ? 'Grupos' : 'Cruces' }}</h2>
+            <p v-if="errorTipo" class="aviso-corto">{{ errorTipo }}</p>
+            <template v-else>
+              <div class="tarjetas-sorteo">
+                <div v-for="g in tarjetasSorteo" :key="g.titulo" class="tarjeta-sorteo"><div class="label">{{ g.titulo }}</div>
+                  <button v-for="n in g.equipos" :key="n" type="button" :class="{ on: s.corto.elegido === n }" :aria-pressed="s.corto.elegido === n" :disabled="jugados.size > 0" @click="tocarSorteo(n)"><escudo-equipo :nombre="n" tam="chico"></escudo-equipo><span class="truncate">{{ n }}</span></button>
+                </div>
+              </div>
+              <p v-if="!jugados.size" class="faint" style="font-size:12px;margin:8px 0">{{ s.corto.elegido ? 'Toca otro equipo para cambiarlo de lugar con ' + s.corto.elegido + '.' : 'Toca un equipo y luego otro para cambiarlos de lugar.' }}</p>
+              <p v-else class="faint" style="font-size:12px;margin:8px 0">Ya hay partidos jugados: el sorteo no se cambia.</p>
+              <div class="toolbar" style="margin:0"><button type="button" class="btn" :disabled="jugados.size > 0" @click="sortear"><i class="fa-solid fa-shuffle"></i> {{ s.draft.corto.partidos.length ? 'Volver a sortear' : 'Sortear' }}</button>
+                <label class="check"><input type="checkbox" :checked="s.draft.corto.tercerLugar" :disabled="jugados.size > 0" @change="cambiarTercero"> Jugar tercer lugar</label></div>
+            </template>
+          </div>
+
+          <div class="card panel" id="t-horarios">
+            <h2 class="sec">Días y horarios · {{ s.draft.corto.horarios.length }}</h2>
+            <p class="muted" style="margin:0 0 12px">Cualquier día y hora, aunque la liga no juegue. Solo existen para este torneo.<template v-if="necesita"> Necesitas {{ necesita }}.<template v-if="s.draft.tipo === 'mundial'"> Con menos días, un equipo juega más de una vez el mismo día.</template></template></p>
+            <form class="form-horario" @submit.prevent="agregarHorarios">
+              <label class="field">Día<input type="date" v-model="s.corto.fecha" :min="hoyIso" required></label>
+              <div class="field">Hora<div class="hora-elegir">
+                <select v-model="horaElegida" aria-label="Hora" required><option value="" disabled>--</option><option v-for="h in HORAS_ELEGIR" :key="h" :value="h">{{ h }}</option></select><b aria-hidden="true">:</b>
+                <select v-model="minutoElegido" aria-label="Minutos" :disabled="!horaElegida" required><option value="" disabled>--</option><option v-for="m in MINUTOS_ELEGIR" :key="m" :value="m">{{ m }}</option></select>
+              </div></div>
+              <label class="field">Juegos seguidos<input type="number" inputmode="numeric" min="1" max="12" v-model.number="s.corto.seguidos"></label>
+              <button class="btn primary" :disabled="s.corto.revisando" :aria-busy="s.corto.revisando">Agregar</button>
+            </form>
+            <p v-if="quitaNuevo" class="faint" style="font-size:12px;margin:6px 0 0">{{ quitaNuevo }}</p>
+            <div v-for="d in horariosPorDia" :key="d.fecha" class="dia-corto">
+              <b>{{ d.titulo }}</b>
+              <div class="slots-corto"><span v-for="h in d.horas" :key="h.h" class="slot-corto" :class="{ usado: h.partido }"><b>{{ h.hora }}</b><small>{{ textoQuita(h.quita) }}</small><button type="button" :aria-label="'Quitar ' + d.titulo + ' ' + h.hora" @click="quitarHorario(h.h)"><i class="fa-solid fa-xmark"></i></button></span></div>
+            </div>
+          </div>
+
+          <div class="card panel" id="t-calendario">
+            <h2 class="sec">Calendario <span v-if="calendario.length" class="estado-t" :class="s.draft.corto.publicado ? 'activo' : 'inactivo'">{{ s.draft.corto.publicado ? 'Publicado' : 'Sin publicar' }}</span></h2>
+            <p v-if="!calendario.length" class="muted" style="margin:0 0 12px">Acomoda los partidos en tus horarios, cada ronda después de la anterior y sin empalmar jugadores con otras canchas.</p>
+            <div v-for="d in calendario" :key="d.fecha" class="dia-corto">
+              <b>{{ d.titulo }}</b>
+              <div v-for="p in d.partidos" :key="p.id" class="fila-corto">
+                <b class="hora">{{ p.hora }}</b>
+                <div style="min-width:0;flex:1"><small class="faint">{{ p.ronda }} · {{ p.id }}</small>
+                  <div class="truncate"><b :class="{ 'ok-txt': p.ganador && p.ganador === p.local, faint: !p.local }">{{ p.textoLocal }}</b> <span class="faint">{{ p.marcador ? p.marcador[0] + ' - ' + p.marcador[1] : 'vs' }}</span> <b :class="{ 'ok-txt': p.ganador && p.ganador === p.visitante, faint: !p.visitante }">{{ p.textoVisitante }}</b></div></div>
+                <select v-if="!p.jugado" class="input" :value="p.fecha + ' ' + p.hora" :aria-label="'Mover ' + p.id" @change="mover(p, $event.target.value)"><option v-for="h in destinos(p)" :key="h" :value="h">{{ textoDestino(p, h) }}</option></select>
+                <i v-else class="fa-solid fa-circle-check ok-txt" title="Jugado"></i>
+              </div>
+            </div>
+            <p v-if="calendario.length" class="faint" style="font-size:12px;margin:10px 0">{{ efectoLigas ? 'Las ligas de esta cancha no podrán usar: ' + efectoLigas : 'No quita horarios a las ligas.' }}</p>
+            <p v-if="calendario.length && hayCambios" class="aviso-corto">Guarda los cambios para poder publicar.</p>
+            <div class="acciones" style="justify-content:flex-start">
+              <button type="button" class="btn" :class="{ primary: !calendario.length }" :disabled="!!errorTipo || jugados.size > 0 || s.corto.generando" :aria-busy="s.corto.generando" @click="generar"><i class="fa-solid fa-wand-magic-sparkles"></i> {{ calendario.length ? 'Volver a generar' : 'Generar calendario' }}</button>
+              <button v-if="calendario.length" type="button" class="btn primary" :disabled="hayCambios || !s.draft.id || s.draft.corto.publicado || s.corto.publicando" :aria-busy="s.corto.publicando" @click="publicarCalendario"><i class="fa-solid fa-cloud-arrow-up"></i> Publicar calendario</button>
+            </div>
+          </div>
+
+          <div v-if="grupos.length" class="card panel tabla-wrap">
+            <h2 class="sec">Tablas de grupos</h2>
+            <div class="tablas-grupos">
+              <table v-for="g in grupos" :key="g.grupo" class="tabla">
+                <thead><tr><th>#</th><th>Grupo {{ g.grupo }}</th><th class="r">PJ</th><th class="r">DG</th><th class="r">Pts</th></tr></thead>
+                <tbody><tr v-for="(f, i) in g.tabla" :key="f.nombre" :class="{ pasa: pasan.has(f.nombre), tercero: pasan.has(f.nombre) && i === 2 }"><td>{{ i + 1 }}</td><td><b>{{ f.nombre }}</b></td><td class="r">{{ f.pj }}</td><td class="r">{{ f.dg }}</td><td class="r"><b>{{ f.pts }}</b></td></tr></tbody>
+              </table>
+            </div>
+            <p class="faint" style="font-size:12px;margin:8px 0 0">{{ s.draft.corto.sorteo.length <= 5 ? 'Los 2 primeros juegan la final.' : s.draft.corto.sorteo.length <= 8 ? 'Pasan los 2 primeros de cada grupo.' : s.draft.corto.sorteo.length === 9 ? 'Pasan los 3 primeros y el mejor segundo.' : 'Pasan los 2 primeros de cada grupo y los 2 mejores terceros.' }}</p>
+          </div>
+
+          <div v-if="eliminatorias.length" class="card panel">
+            <h2 class="sec">Eliminatorias</h2>
+            <div v-if="torneo?.configLiguilla?.campeon"><div class="label">🏆 Campeón</div><div class="campeon">{{ torneo.configLiguilla.campeon }}</div></div>
+            <div class="llave-corto">
+              <div v-for="r in eliminatorias" :key="r.nombre"><div class="label">{{ r.nombre }}</div>
+                <div v-for="p in r.partidos" :key="p.id" class="cruce"><span :class="{ gana: p.ganador && p.ganador === p.local, faint: !p.local }">{{ p.textoLocal }}</span><span class="faint">{{ p.marcador ? p.marcador[0] + ' - ' + p.marcador[1] : 'vs' }}</span><span :class="{ gana: p.ganador && p.ganador === p.visitante, faint: !p.visitante }">{{ p.textoVisitante }}</span></div>
+              </div>
+            </div>
+            <div v-if="torneo" class="acciones" style="justify-content:flex-start">
+              <button v-if="!torneo.configLiguilla?.campeon" class="btn primary" :disabled="!!cierre?.error || hayCambios" @click="prepararCierre"><i class="fa-solid fa-trophy"></i> Cerrar torneo</button>
+              <button v-else-if="torneo.status !== 'inactivo'" class="btn" :disabled="hayCambios" @click="prepararArchivo"><i class="fa-solid fa-box-archive"></i> Archivar torneo</button>
+            </div>
+          </div>
+        </template>
+
+        <div v-if="!cortoAbierto" class="card panel" id="t-horarios">
           <h2 class="sec">Horarios permitidos · {{ s.draft.horarios.length }}</h2>
           <div class="chips" style="margin-bottom:12px">
             <button v-for="a in ATAJOS" :key="a[0]" @click="atajo(a[1])">{{ a[0] }}</button>
@@ -121,7 +213,7 @@
           <p class="faint" style="font-size:12px;margin:8px 0 0">0 = no se cobra. Después de la fecha límite ya no se agregan jugadores (salvo que lo autorices; queda en la bitácora).</p>
         </div>
 
-        <div v-if="torneo" class="card panel">
+        <div v-if="torneo && !cortoAbierto" class="card panel">
           <h2 class="sec">Liguilla <span class="estado-t" :class="torneo.status">{{ ESTADOS[torneo.status] }}</span></h2>
           <template v-if="torneo.configLiguilla && (torneo.status === 'liguilla' || torneo.configLiguilla.campeon)">
             <div v-if="torneo.configLiguilla.campeon"><div class="label">🏆 Campeón</div><div class="campeon">{{ torneo.configLiguilla.campeon }}</div></div>

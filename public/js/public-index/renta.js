@@ -4,6 +4,7 @@
  * demás se preguntan por WhatsApp. Solo existe en la web pública. Pruebas: scripts/renta.test.mjs.
  */
 import { DIAS } from './utils.js';
+import { chocanHoras } from './torneo-corto.js';
 
 /** Minutos que dura cada horario (igual que el último horario + 50 min de Horarios.esquema). */
 export const DURACION_MIN = 50;
@@ -27,7 +28,9 @@ export function horariosRenta({ jornada = {}, esquema = {}, fechas = {}, ahora =
             if (i < 0 || k.slice(0, i) !== dia || !v?.visitor?.nombre) return;
             ocupadas[k.slice(i + 1)] = { local: v.local?.nombre || '', visitor: v.visitor.nombre };
         });
-        const horas = [...new Set([...(esquema[dia] || []), ...Object.keys(ocupadas)])].sort((a, b) => aMin(a) - aMin(b));
+        const horas = [...new Set([...(esquema[dia] || []), ...Object.keys(ocupadas)])]
+            // Un torneo corto puede jugar a otra hora: la del esquema que se le encima ya no se ofrece
+            .filter(h => ocupadas[h] || !Object.keys(ocupadas).some(o => chocanHoras(o, h))).sort((a, b) => aMin(a) - aMin(b));
         const f = fechas[dia];
         return {
             dia,

@@ -2,7 +2,8 @@
   "private": true,
   "scripts": {
     "construir": "node herramientas/construir-web.mjs",
-    "desplegar:web": "node herramientas/construir-web.mjs && firebase deploy --only hosting --config .firebase-produccion.json"
+    "desplegar:web": "node herramientas/construir-web.mjs && firebase deploy --only hosting --config .firebase-produccion.json",
+    "probar:jornadas": "NODE_NO_WARNINGS=1 node herramientas/simular-jornadas/correr.mjs"
   },
   "dependencies": {
     "puppeteer": "^25.16.0"

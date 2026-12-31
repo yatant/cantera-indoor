@@ -57,7 +57,7 @@ fun DayStrip(
     modifier: Modifier = Modifier,
     dias: List<String> = Horarios.dias,
 ) {
-    val hoy = Horarios.diaDeHoy()
+    val hoy = Horarios.diaDeJuego(dias.map { "$it-" })
     Row(
         modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -164,6 +164,8 @@ fun DiasPager(
     dias: List<String> = Horarios.dias,
     content: @Composable (String) -> Unit,
 ) {
+    // Si el domingo aparece o desaparece, el carrusel se arma de nuevo en el día elegido
+    androidx.compose.runtime.key(dias) {
     val pagerState = rememberPagerState(initialPage = dias.indexOf(dia).coerceAtLeast(0)) { dias.size }
     val alCambiar by rememberUpdatedState(onDiaChange)
 
@@ -181,6 +183,7 @@ fun DiasPager(
         key = { dias[it] },
         modifier = modifier,
     ) { page -> content(dias[page]) }
+    }
 }
 
 /** Punto de color de un torneo. */

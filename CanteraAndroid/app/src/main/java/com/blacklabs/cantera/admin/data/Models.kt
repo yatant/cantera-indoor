@@ -1,6 +1,7 @@
 package com.blacklabs.cantera.admin.data
 
 import com.blacklabs.cantera.admin.domain.PartidosCompactos
+import com.blacklabs.cantera.admin.domain.TorneoCorto
 import java.text.Normalizer
 import java.time.LocalDate
 
@@ -16,6 +17,17 @@ enum class TorneoStatus(val value: String, val label: String) {
 
     companion object {
         fun from(value: String?) = entries.firstOrNull { it.value == value } ?: Activo
+    }
+}
+
+/** Campo `tipo` en Firestore; los de liga no lo traen. Los otros dos son torneos cortos (ver domain/TorneoCorto.kt). */
+enum class TipoTorneo(val value: String, val label: String) {
+    Liga("liga", "Liga"),
+    Directa("directa", "Eliminación directa"),
+    Mundial("mundial", "Mundial");
+
+    companion object {
+        fun from(value: String?) = entries.firstOrNull { it.value == value } ?: Liga
     }
 }
 
@@ -129,8 +141,56 @@ data class Torneo(
     val cuotas: CuotasTorneo = CuotasTorneo(),
     /** Último día ("2026-12-01") para agregar jugadores a las plantillas; null = sin límite. */
     val limiteRefuerzos: String? = null,
+    val tipo: TipoTorneo = TipoTorneo.Liga,
+    /** Sorteo, horarios propios y calendario; solo en torneos cortos. */
+    val corto: Corto? = null,
 ) {
     val cancha get() = Canchas.de(canchaId)
+}
+
+// ---------- Torneos cortos (torneos/{id}.corto) ----------
+
+/** Partido del calendario de un torneo corto. [dia]: orden de la ronda. Sin equipo todavía, [deLocal]/[deVisitante] dicen de dónde sale. */
+data class PartidoCorto(
+    val id: String,
+    val ronda: String,
+    val dia: Int,
+    val grupo: String? = null,
+    val local: String? = null,
+    val visitante: String? = null,
+    val deLocal: String? = null,
+    val deVisitante: String? = null,
+    val fecha: String = "",
+    val hora: String = "",
+) {
+    /** "2027-01-15 10:00". */
+    val horario get() = "$fecha $hora"
+    fun en(horario: String) = copy(fecha = horario.take(10), hora = horario.drop(11))
+
+    fun toMap(): Map<String, Any?> = buildMap {
+        put("id", id); put("ronda", ronda); put("dia", dia)
+        if (grupo != null) put("grupo", grupo)
+        put("local", local); put("visitante", visitante)
+        if (deLocal != null) put("deLocal", deLocal)
+        if (deVisitante != null) put("deVisitante", deVisitante)
+        put("fecha", fecha); put("hora", hora)
+    }
+}
+
+data class Corto(
+    val sorteo: List<String> = emptyList(),
+    val tercerLugar: Boolean = false,
+    /** "2027-01-15 10:00", en orden. */
+    val horarios: List<String> = emptyList(),
+    val partidos: List<PartidoCorto> = emptyList(),
+    val publicado: Boolean = false,
+    /** Semanas ("2027-W3") en cuyas jornadas está publicado. */
+    val semanas: List<String> = emptyList(),
+) {
+    fun toMap(): Map<String, Any?> = mapOf(
+        "sorteo" to sorteo, "tercerLugar" to tercerLugar, "horarios" to horarios,
+        "partidos" to partidos.map { it.toMap() }, "publicado" to publicado, "semanas" to semanas,
+    )
 }
 
 // ---------- Partidos jugados (torneos/{id}.games) ----------
@@ -177,6 +237,8 @@ data class Game(
      * equipo (campo `empateDesempate`). Sin el campo, un empate sin ganador de desempate es de datos viejos.
      */
     val empateDesempate: Boolean = false,
+    /** Id del partido en el calendario de su torneo corto ("GA1", "C2", "F"). */
+    val corto: String? = null,
 ) {
     /** Ganador por goles o, si hubo empate, por el desempate de la cancha (shootouts o penales). */
     val ganador: String?
@@ -196,6 +258,7 @@ data class Game(
         if (ganadorShootouts != null) put("ganadorShootouts", ganadorShootouts)
         if (mvp != null) put("mvp", mvp.toMap())
         if (empateDesempate) put("empateDesempate", true)
+        if (corto != null) put("corto", corto)
     }
 }
 
@@ -220,6 +283,8 @@ data class ConfigLiguilla(
     val fechaInicio: String? = null,
     /** Se llena al cerrar la final. */
     val campeon: String? = null,
+    /** Partido por el tercer lugar; solo en torneos cortos que lo juegan. */
+    val tercerLugar: Cruce? = null,
 ) {
     fun toMap(): Map<String, Any?> = mapOf(
         "rondaActual" to rondaActual,
@@ -228,7 +293,7 @@ data class ConfigLiguilla(
         "rondas" to rondas.mapValues { it.value.toFirestore() },
         "fechaInicio" to fechaInicio,
         "campeon" to campeon,
-    )
+    ) + (tercerLugar?.let { mapOf("tercerLugar" to it.toMap()) } ?: emptyMap())
 }
 
 // ---------- Jornada semanal (jornadas_semanales/{semana}.partidos) ----------
@@ -240,6 +305,10 @@ data class PartidoSemana(
     val torneoId: String,
     val nombreTorneo: String,
     val status: String? = null,
+    /** Id del partido en el calendario de un torneo corto: Jornada no lo cambia ni lo borra. */
+    val corto: String? = null,
+    /** De torneo corto y todavía sin sus dos equipos («Ganador C1»). */
+    val porDefinir: Boolean = false,
 ) {
     val dia get() = Horarios.diaDe(key)
     val hora get() = Horarios.horaDe(key)
@@ -250,7 +319,9 @@ data class PartidoSemana(
         put("visitor", visitor?.let { mapOf("nombre" to it) })
         put("torneoId", torneoId)
         put("nombreTorneo", nombreTorneo)
+        if (corto != null) put("corto", corto)
         if (status != null) put("status", status)
+        if (porDefinir) put("porDefinir", true)
     }
 }
 
@@ -267,7 +338,36 @@ private fun Any?.nombre(): String? = when (this) {
     else -> asMap()?.get("nombre") as? String
 }
 
-fun torneoFrom(id: String, data: Map<String, Any?>): Torneo = Torneo(
+private fun cortoFrom(m: Map<String, Any?>?): Corto? {
+    m ?: return null
+    return Corto(
+        sorteo = m["sorteo"].asList().filterIsInstance<String>(),
+        tercerLugar = m["tercerLugar"] == true,
+        horarios = m["horarios"].asList().filterIsInstance<String>().sorted(),
+        partidos = m["partidos"].asList().mapNotNull { x ->
+            val p = x.asMap() ?: return@mapNotNull null
+            PartidoCorto(
+                id = p["id"] as? String ?: return@mapNotNull null,
+                ronda = p["ronda"] as? String ?: "",
+                dia = p["dia"].asInt(),
+                grupo = p["grupo"] as? String,
+                local = p["local"] as? String,
+                visitante = p["visitante"] as? String,
+                deLocal = p["deLocal"] as? String,
+                deVisitante = p["deVisitante"] as? String,
+                fecha = p["fecha"] as? String ?: "",
+                hora = p["hora"] as? String ?: "",
+            )
+        },
+        publicado = m["publicado"] == true,
+        semanas = m["semanas"].asList().filterIsInstance<String>(),
+    )
+}
+
+/** Los torneos cortos salen con su llave ya calculada de los resultados (ver TorneoCorto.conLlave). */
+fun torneoFrom(id: String, data: Map<String, Any?>): Torneo = TorneoCorto.conLlave(torneoGuardado(id, data))
+
+private fun torneoGuardado(id: String, data: Map<String, Any?>): Torneo = Torneo(
     id = id,
     nombre = data["nombre"] as? String ?: "",
     status = TorneoStatus.from(data["status"] as? String),
@@ -287,6 +387,8 @@ fun torneoFrom(id: String, data: Map<String, Any?>): Torneo = Torneo(
     canchaId = Canchas.de(data["cancha"] as? String).id,
     cuotas = cuotasFrom(data["cuotas"] as? Map<*, *>),
     limiteRefuerzos = (data["limiteRefuerzos"] as? String)?.takeIf { it.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) },
+    tipo = TipoTorneo.from(data["tipo"] as? String),
+    corto = cortoFrom(data["corto"].asMap()),
 )
 
 private fun gameTeamFrom(m: Map<String, Any?>?): GameTeam? {
@@ -313,6 +415,7 @@ private fun gameFrom(m: Map<String, Any?>?): Game? {
             GameMvp(nombre, mm["equipo"] as? String ?: "", mm["jugadorId"] as? String)
         },
         empateDesempate = m["empateDesempate"] == true,
+        corto = m["corto"] as? String,
     )
 }
 
@@ -346,6 +449,7 @@ private fun configLiguillaFrom(m: Map<String, Any?>?): ConfigLiguilla? {
         rondas = rondas,
         fechaInicio = m["fechaInicio"] as? String,
         campeon = m["campeon"] as? String,
+        tercerLugar = cruceFrom(m["tercerLugar"].asMap()),
     )
 }
 
@@ -360,6 +464,8 @@ fun partidosSemanaFrom(data: Map<String, Any?>?): Map<String, PartidoSemana> =
             torneoId = m["torneoId"] as? String ?: "",
             nombreTorneo = m["nombreTorneo"] as? String ?: "",
             status = m["status"] as? String,
+            corto = m["corto"] as? String,
+            porDefinir = m["porDefinir"] == true,
         )
     }.toMap()
 

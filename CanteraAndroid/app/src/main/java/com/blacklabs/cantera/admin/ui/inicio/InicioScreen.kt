@@ -217,8 +217,9 @@ fun InicioScreen(
     // La hora avanza sola cada minuto (siguiente partido, atrasados) sin volver a leer nada
     var ahora by remember { mutableStateOf(LocalDateTime.now()) }
     LaunchedEffect(Unit) { while (true) { delay(60_000); ahora = LocalDateTime.now() } }
-    val esDomingo = ahora.dayOfWeek == java.time.DayOfWeek.SUNDAY
-    val dia = Horarios.diaDeHoy()
+    // El domingo sin partidos se muestra el lunes (igual que Partidos)
+    val dia = Horarios.diaDeJuego(partidos?.keys.orEmpty())
+    val esDomingo = ahora.dayOfWeek == java.time.DayOfWeek.SUNDAY && dia != Horarios.DOMINGO
 
     val transmisiones by vm.transmisiones.collectAsStateWithLifecycle()
     val resumenes by vm.resumenes.collectAsStateWithLifecycle()
@@ -360,7 +361,7 @@ fun InicioScreen(
                             }
                             if (semana.isNotEmpty()) {
                                 Bloque("Torneos esta semana") {
-                                    semana.forEach { t -> FilaTorneo(t, torneos.firstOrNull { it.id == t.id }?.status) }
+                                    semana.forEach { t -> FilaTorneo(t, torneos.firstOrNull { it.id == t.id }) }
                                 }
                             }
                             if (estados.isNotEmpty()) {
@@ -571,14 +572,22 @@ private fun Vacio(titulo: String, texto: String, accion: (() -> Unit)?) {
 }
 
 @Composable
-private fun FilaTorneo(t: Inicio.ActividadTorneo, status: TorneoStatus?) {
+private fun FilaTorneo(t: Inicio.ActividadTorneo, torneo: Torneo?) {
     val color = torneoColor(t.id)
     Column(Modifier.semantics(mergeDescendants = true) { contentDescription = "${t.nombre}: ${t.jugados} de ${t.programados} partidos jugados" }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(10.dp).clip(CircleShape).background(color))
             Text(t.nombre, Modifier.padding(start = 10.dp), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (status != null) Text(
-                " · " + if (status == TorneoStatus.Liguilla) "Liguilla" else "Fase regular",
+            if (torneo != null) Text(
+                " · " + when {
+                    com.blacklabs.cantera.admin.domain.TorneoCorto.esCorto(torneo) -> when {
+                        torneo.configLiguilla?.campeon != null -> "Terminado"
+                        torneo.status == TorneoStatus.Liguilla -> "Eliminatorias"
+                        else -> "Fase de grupos"
+                    }
+                    torneo.status == TorneoStatus.Liguilla -> "Liguilla"
+                    else -> "Fase regular"
+                },
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
             )
             Spacer(Modifier.weight(1f))
@@ -671,8 +680,8 @@ private fun FilaEstadoTorneo(t: Inicio.EstadoTorneo) {
     val colores = MaterialTheme.colorScheme
     val detalle = when (t.fase) {
         Inicio.Fase.Campeon -> "Campeón: ${t.campeon}"
-        Inicio.Fase.Liguilla -> "Liguilla, ${t.ronda}" + if (t.pendientes > 0) " · ${t.pendientes} ${if (t.pendientes == 1) "cruce" else "cruces"} por jugar" else " · lista para avanzar"
-        Inicio.Fase.Regular -> t.lider?.let { "Líder: $it (${t.liderPts} pts)" } ?: "Sin partidos jugados"
+        Inicio.Fase.Liguilla -> (if (t.corto) "" else "Liguilla, ") + t.ronda + if (t.pendientes > 0) " · ${t.pendientes} ${if (t.pendientes == 1) "cruce" else "cruces"} por jugar" else if (t.corto) " · listo para cerrar" else " · lista para avanzar"
+        Inicio.Fase.Regular -> t.lider?.let { "Líder: $it (${t.liderPts} pts)" } ?: if (t.corto && t.jugados > 0) "Fase de grupos" else "Sin partidos jugados"
     }
     Column(Modifier.semantics(mergeDescendants = true) {
         contentDescription = "${t.nombre}: $detalle" + if (t.fase == Inicio.Fase.Regular) ", ${t.jugados} de ${t.vuelta} partidos de la primera vuelta" else ""
@@ -684,7 +693,7 @@ private fun FilaEstadoTorneo(t: Inicio.EstadoTorneo) {
                 Text(detalle, style = MaterialTheme.typography.bodySmall, color = colores.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (t.fase == Inicio.Fase.Regular) Text("${t.jugados}/${t.vuelta}", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold))
-            else Pill(if (t.fase == Inicio.Fase.Campeon) "Terminado" else "Liguilla", background = colores.surfaceContainerHighest, content = colores.onSurface)
+            else Pill(if (t.fase == Inicio.Fase.Campeon) "Terminado" else if (t.corto) "Eliminatorias" else "Liguilla", background = colores.surfaceContainerHighest, content = colores.onSurface)
         }
         if (t.fase == Inicio.Fase.Regular) {
             LinearProgressIndicator(

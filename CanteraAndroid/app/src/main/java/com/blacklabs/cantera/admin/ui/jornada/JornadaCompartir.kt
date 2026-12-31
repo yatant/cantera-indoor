@@ -39,7 +39,7 @@ object JornadaCompartir {
 
     /** Partidos agrupados por día y en orden de hora; solo los días con partidos. */
     fun porDia(partidos: Collection<PartidoSemana>, domingo: LocalDate): Datos {
-        val dias = Horarios.dias.mapNotNull { dia ->
+        val dias = (listOf(Horarios.DOMINGO) + Horarios.dias).mapNotNull { dia ->
             val del = partidos.filter { it.dia == dia }
                 .map { Partido(it.hora, it.local, it.visitor ?: POR_DEFINIR, it.nombreTorneo) }
                 .sortedBy { it.hora }

@@ -11,6 +11,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import com.blacklabs.cantera.admin.domain.TorneoCorto
 import com.blacklabs.cantera.admin.ui.components.LocalAcento
 import com.blacklabs.cantera.admin.ui.components.mezcla
 import com.blacklabs.cantera.admin.data.Cancha
@@ -39,6 +40,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.EventBusy
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.EditCalendar
@@ -135,7 +137,9 @@ fun PartidosScreen(
             LoadingBox(Modifier.padding(padding))
             return@Scaffold
         }
-        val resumen = Horarios.dias.associateWith { d ->
+        val dias = TorneoCorto.diasConPartidos(lista)
+        val diaVista = dia.takeIf { it in dias } ?: dias.first()
+        val resumen = dias.associateWith { d ->
             val delDia = lista.values.filter { it.dia == d }
             DiaResumen(delDia.count { it.finalizado }, delDia.size, alerta = delDia.any { it.visitor == null })
         }
@@ -144,8 +148,8 @@ fun PartidosScreen(
             AnimatedVisibility(visible = puedeProgramar && cambiosSinPublicar > 0) {
                 AvisoSinPublicar(cambiosSinPublicar, onIrAJornada = { onIrAJornada(null) })
             }
-            DayStrip(seleccionado = dia, resumen = resumen, onSelect = onDiaChange)
-            DiasPager(dia = dia, onDiaChange = onDiaChange, modifier = Modifier.fillMaxSize()) { d ->
+            DayStrip(seleccionado = diaVista, resumen = resumen, onSelect = onDiaChange, dias = dias)
+            DiasPager(dia = diaVista, onDiaChange = onDiaChange, modifier = Modifier.fillMaxSize(), dias = dias) { d ->
                 PartidosDelDia(
                     delDia = lista.values.filter { it.dia == d }.sortedBy { it.hora },
                     onOpenMatch = onOpenMatch,
@@ -183,7 +187,7 @@ private fun PartidosDelDia(
     }
     val porJugar = delDia.filter { !it.finalizado }
     val jugados = delDia.filter { it.finalizado }
-    val siguiente = porJugar.firstOrNull { it.visitor != null }?.key
+    val siguiente = porJugar.firstOrNull { it.visitor != null && !it.porDefinir }?.key
 
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 340.dp),
@@ -269,14 +273,15 @@ internal fun PartidoCard(
     } else 0f
     Card(
         onClick = onClick,
-        enabled = !p.finalizado,
+        enabled = !p.finalizado && !p.porDefinir,
         colors = CardDefaults.cardColors(
             containerColor = if (destacado) colores.primaryContainer else colores.surfaceContainerLow,
             disabledContainerColor = colores.surfaceContainer,
+            disabledContentColor = colores.onSurface,
         ),
         border = when {
             destacado -> BorderStroke(2.dp, colores.primary)
-            sinRival -> BorderStroke(1.5.dp, colores.tertiary)
+            sinRival || p.porDefinir -> BorderStroke(1.5.dp, colores.tertiary)
             else -> BorderStroke(1.dp, colores.outlineVariant)
         },
         modifier = modifier.fillMaxWidth().alpha(if (p.finalizado) 0.7f else 1f)
@@ -330,6 +335,8 @@ internal fun PartidoCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val (icono, texto, color) = when {
                         p.finalizado -> Triple(Icons.Default.CheckCircle, "Finalizado", colores.primary)
+                        // De un torneo corto: se llena solo con los resultados de la ronda anterior
+                        p.porDefinir -> Triple(Icons.Default.Lock, "Falta definir los equipos", colores.tertiary)
                         sinRival -> Triple(
                             Icons.Default.EditCalendar,
                             if (puedeProgramar) "Asignar rival en Jornada" else "Falta asignar rival",
@@ -344,7 +351,7 @@ internal fun PartidoCard(
                         color = color,
                         modifier = Modifier.padding(start = 6.dp).weight(1f),
                     )
-                    if (!p.finalizado) Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(18.dp), tint = color)
+                    if (!p.finalizado && !p.porDefinir) Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(18.dp), tint = color)
                 }
             }
         }

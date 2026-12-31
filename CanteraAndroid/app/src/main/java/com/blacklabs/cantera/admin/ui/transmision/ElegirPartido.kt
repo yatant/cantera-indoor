@@ -85,17 +85,18 @@ internal fun ElegirPartido(
                 return@Column
             }
             val lista = partidos.values
+            val dias = com.blacklabs.cantera.admin.domain.TorneoCorto.diasConPartidos(partidos)
             var dia by rememberSaveable(cancha.id) {
                 mutableStateOf(
                     elegido?.let { Horarios.diaDe(it) }
-                        ?: Transmision.diaInicial(lista, Horarios.diaDeHoy(), Horarios.dias),
+                        ?: Transmision.diaInicial(lista, Horarios.diaDeJuego(partidos.keys), dias),
                 )
             }
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Horarios.dias.forEach { d ->
+                dias.forEach { d ->
                     val n = Transmision.partidosDelDia(lista, d).size
                     ChipFiltro(
                         selected = d == dia,

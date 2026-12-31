@@ -1,5 +1,6 @@
 package com.blacklabs.cantera.admin.domain
 
+import com.blacklabs.cantera.admin.data.TipoTorneo
 import com.blacklabs.cantera.admin.data.Torneo
 import com.blacklabs.cantera.admin.data.normalizarNombre
 
@@ -68,15 +69,30 @@ object PantallasVideo {
             )
             .take(MAX_RESUMEN)
 
-    data class FilaTabla(val lugar: Int, val nombre: String, val pj: Int, val dg: Int, val pts: Int, val delPartido: Boolean)
+    /** [grupo]: «A», «B»… cuando se ven los de dos grupos de un Mundial; vacío si es una sola tabla. */
+    data class FilaTabla(
+        val lugar: Int, val nombre: String, val pj: Int, val dg: Int, val pts: Int, val delPartido: Boolean, val grupo: String = "",
+    )
+
+    /** Los de eliminación directa no llevan tabla. */
+    fun conTabla(torneo: Torneo?) = torneo?.tipo != TipoTorneo.Directa
 
     /**
      * Tabla del torneo con hasta [MAX_FILAS] filas: los primeros lugares y, aunque vayan más abajo, siempre los dos
-     * equipos del partido (marcados con [FilaTabla.delPartido]).
+     * equipos del partido (marcados con [FilaTabla.delPartido]). En un Mundial, la de su grupo (o las de los dos grupos, si
+     * son de distinto) y solo con los partidos de grupos.
      */
     fun tabla(torneo: Torneo?, local: String, visitor: String): List<FilaTabla> {
-        if (torneo == null) return emptyList()
+        if (torneo == null || !conTabla(torneo)) return emptyList()
         val delPartido = setOf(clave(local), clave(visitor))
+        if (torneo.tipo == TipoTorneo.Mundial) {
+            val suyos = TorneoCorto.tablasGrupos(torneo).filter { g -> g.tabla.any { clave(it.nombre) in delPartido } }
+            return suyos.flatMap { g ->
+                g.tabla.mapIndexed { i, f ->
+                    FilaTabla(i + 1, f.nombre, f.pj, f.dg, f.pts, clave(f.nombre) in delPartido, if (suyos.size > 1) g.grupo else "")
+                }
+            }
+        }
         val todas = TablaPosiciones.calcular(torneo).mapIndexed { i, f ->
             FilaTabla(i + 1, f.nombre, f.pj, f.dg, f.pts, clave(f.nombre) in delPartido)
         }

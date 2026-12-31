@@ -94,6 +94,9 @@ class InicioTest {
             Inicio.actividadTorneos(partidos),
         )
         assertEquals(emptyList<Inicio.ActividadTorneo>(), Inicio.actividadTorneos(emptyList()))
+        // De un torneo corto, el nombre va sin la ronda
+        val final = com.blacklabs.cantera.admin.data.PartidoSemana("Lunes-15:00", "A", "B", "c", "Copa - Final", null, "F")
+        assertEquals("Copa", Inicio.actividadTorneos(listOf(final)).first().nombre)
     }
 
     @Test

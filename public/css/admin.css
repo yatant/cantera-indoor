@@ -1150,7 +1150,7 @@ button.dato { cursor: pointer; } button.dato:hover { filter: brightness(.97); }
 
 /* Teléfono y tablet: un día a la vez con la tira de días arriba (las 6 columnas necesitan ~1000 px) */
 @media (max-width: 1279px) {
-  .tira-dias { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; margin-bottom: 10px; position: sticky; top: 64px; z-index: 5; padding: 6px 0; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); }
+  .tira-dias { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; margin-bottom: 10px; position: sticky; top: 64px; z-index: 5; padding: 6px 0; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); }
   .tira-dias button { position: relative; display: grid; gap: 3px; justify-items: center; padding: 7px 4px 8px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text); transition: transform .2s var(--curva-rebote), background-color .2s; }
   .tira-dias button small { font-size: 10px; font-weight: 800; color: var(--text-3); letter-spacing: .04em; }
   .tira-dias button b { font-size: 14px; font-variant-numeric: tabular-nums; }
@@ -1186,7 +1186,7 @@ button.dato { cursor: pointer; } button.dato:hover { filter: brightness(.97); }
   .jornada-lado .filtro-torneos { flex-wrap: wrap; overflow: visible; }
   .jornada-lado .leyenda-jornada { gap: 6px 12px; }
   /* Días como pestañas verticales */
-  .jornada-lado .tira-dias { position: static; grid-template-columns: 1fr; gap: 6px; padding: 0; background: none; backdrop-filter: none; order: -1; }
+  .jornada-lado .tira-dias { position: static; grid-auto-flow: row; grid-template-columns: 1fr; gap: 6px; padding: 0; background: none; backdrop-filter: none; order: -1; }
   .jornada-lado .tira-dias button { grid-template-columns: 44px 1fr auto; grid-template-areas: "dia barra num"; align-items: center; justify-items: start; padding: 10px 12px; text-align: left; }
   .jornada-lado .tira-dias button small { grid-area: dia; font-size: 12px; }
   .jornada-lado .tira-dias button .mini-barra { grid-area: barra; width: 100%; }

@@ -62,6 +62,10 @@ class TransmisionTest {
         )
         assertEquals(listOf("Lunes-18:00", "Lunes-20:00"), Transmision.partidosDelDia(lista, "Lunes").map { it.key })
         assertTrue(Transmision.partidosDelDia(lista, "Jueves").isEmpty())
+        // De un torneo corto, solo cuando ya se sabe quién juega
+        val semi = partido("Domingo-08:00").copy(corto = "S1", porDefinir = true)
+        assertTrue(Transmision.partidosDelDia(listOf(semi), "Domingo").isEmpty())
+        assertEquals(1, Transmision.partidosDelDia(listOf(semi.copy(porDefinir = false)), "Domingo").size)
     }
 
     @Test

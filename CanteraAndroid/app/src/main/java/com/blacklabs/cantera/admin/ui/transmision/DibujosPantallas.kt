@@ -145,7 +145,7 @@ internal object DibujosPantallas {
                 Paint(Paint.ANTI_ALIAS_FLAG).apply { color = MarcadorVideo.colorEquipo(f.nombre) },
             )
             val texto = pincel(context, 30f, BLANCO)
-            c.drawText("${f.lugar}", izq + 10f, texto.base(centro), texto)
+            c.drawText("${f.grupo}${f.lugar}", izq + 10f, texto.base(centro), texto)
             val nombre = Paint(texto).ajustar(f.nombre.uppercase(), der - izq - 420f)
             c.drawText(f.nombre.uppercase(), izq + 80f, nombre.base(centro), nombre)
             listOf("${f.pj}", PantallasVideo.diferencia(f.dg), "${f.pts}").zip(cols).forEach { (v, col) ->

@@ -51,6 +51,7 @@ class RenombrarEquipos(renombres: Map<String, String>) {
         return m.conCampo("equiposEnJuego", ::lista)
             .conCampo("equiposClasificados", ::lista)
             .conCampo("campeon", ::valor)
+            .conCampo("tercerLugar", ::cruce)
             .conCampo("rondas") { rondas ->
                 (rondas as? Map<*, *>)?.mapValues { (_, ronda) -> ronda(ronda) } ?: rondas
             }

@@ -128,15 +128,24 @@ fun TorneoEditor(
             val aEquipos = remember { BringIntoViewRequester() }
             val scopePasos = rememberCoroutineScope()
             val irAPaso: (String) -> Unit = { paso ->
-                scopePasos.launch { when (paso) { "Nombre" -> aNombre; "Horarios" -> aHorarios; else -> aEquipos }.bringIntoView() }
+                scopePasos.launch { when (paso) { "Nombre" -> aNombre; "Horarios", "Calendario", "Publicado" -> aHorarios; else -> aEquipos }.bringIntoView() }
             }
             val izquierda: @Composable () -> Unit = {
                 state.avisoTamano?.let { AvisoTamano(it) }
                 EncabezadoTorneo(draft, vm, onPaso = irAPaso)
-                Box(Modifier.bringIntoViewRequester(aNombre)) { EstadoSection(draft, vm) }
+                Box(Modifier.bringIntoViewRequester(aNombre)) { EstadoSection(draft, state.torneoEditado, vm) }
+                TipoSection(draft, state.tipoFijo, vm)
+                if (draft.esCorto) {
+                    SorteoSection(state, draft, vm)
+                    HorariosCortoSection(state, draft, vm)
+                    Box(Modifier.bringIntoViewRequester(aHorarios)) { CalendarioCortoSection(state, draft, vm) }
+                    ResultadosCortoSection(state, draft, vm)
+                }
                 CobranzaSection(draft, vm)
-                Box(Modifier.bringIntoViewRequester(aHorarios)) { HorariosSection(draft, vm, otrosTorneos) }
-                state.torneoEditado?.let { LiguillaSection(it, state.hayCambios, vm) }
+                if (!draft.esCorto) {
+                    Box(Modifier.bringIntoViewRequester(aHorarios)) { HorariosSection(draft, vm, otrosTorneos) }
+                    state.torneoEditado?.let { LiguillaSection(it, state.hayCambios, vm) }
+                }
                 state.torneoEditado?.let { JuegoLimpioSection(it) }
             }
             val derecha: @Composable () -> Unit = {
@@ -259,11 +268,18 @@ private fun BarraGuardar(
 private fun EncabezadoTorneo(draft: TorneoDraft, vm: TorneosViewModel, onPaso: (String) -> Unit = {}) {
     val colores = MaterialTheme.colorScheme
     val color = colorDe(draft)
-    val pasos = listOf(
+    val conPlantillas = draft.equipos.isNotEmpty() && draft.equipos.all { it.jugadores.isNotEmpty() }
+    val pasos = if (draft.esCorto) listOf(
+        "Nombre" to draft.nombre.isNotBlank(),
+        "Equipos" to (com.blacklabs.cantera.admin.domain.TorneoCorto.errorEquipos(draft.tipo, draft.equipos.size) == null),
+        "Plantillas" to conPlantillas,
+        "Calendario" to draft.corto.partidos.isNotEmpty(),
+        "Publicado" to draft.corto.publicado,
+    ) else listOf(
         "Nombre" to draft.nombre.isNotBlank(),
         "Horarios" to draft.horarios.isNotEmpty(),
         "2+ equipos" to (draft.equipos.size >= 2),
-        "Plantillas" to (draft.equipos.isNotEmpty() && draft.equipos.all { it.jugadores.isNotEmpty() }),
+        "Plantillas" to conPlantillas,
     )
     val listos = pasos.count { it.second }
 
@@ -308,7 +324,7 @@ private fun EncabezadoTorneo(draft: TorneoDraft, vm: TorneosViewModel, onPaso: (
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Dato(Icons.Default.Groups, "${draft.equipos.size}", "equipos", Modifier.weight(1f))
                 Dato(Icons.Default.Person, "${draft.equipos.sumOf { it.jugadores.size }}", "jugadores", Modifier.weight(1f))
-                Dato(Icons.Default.Schedule, "${draft.horarios.size}", "horarios", Modifier.weight(1f))
+                Dato(Icons.Default.Schedule, "${if (draft.esCorto) draft.corto.horarios.size else draft.horarios.size}", "horarios", Modifier.weight(1f))
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

@@ -50,13 +50,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -64,9 +61,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.blacklabs.cantera.admin.R
 import com.blacklabs.cantera.admin.data.CuentasRepository
-import com.blacklabs.cantera.admin.ui.theme.Rojo500
 import com.blacklabs.cantera.admin.ui.theme.Rojo900
-import com.blacklabs.cantera.admin.ui.theme.Neutral400
 import com.blacklabs.cantera.admin.ui.theme.Neutral900
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -187,7 +182,8 @@ fun LoginScreen(vm: LoginViewModel = viewModel()) {
             }
         } else {
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding(),
+                // imePadding va antes del scroll: así el campo en el que se escribe no queda bajo el teclado
+                Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()),
             ) {
                 BrandPanel(Modifier.fillMaxWidth().height(340.dp))
                 Box(Modifier.fillMaxWidth().padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
@@ -213,21 +209,6 @@ private fun BrandPanel(modifier: Modifier) {
                 painterResource(R.drawable.logo_cantera),
                 contentDescription = "La Cantera Indoor",
                 modifier = Modifier.offset(y = (-30).dp).size(84.dp),
-            )
-            Text(
-                buildAnnotatedString {
-                    append("CANTERA")
-                    withStyle(SpanStyle(color = Rojo500)) { append("ADMIN") }
-                },
-                style = MaterialTheme.typography.displaySmall,
-                color = androidx.compose.ui.graphics.Color.White,
-                modifier = Modifier.offset(y = (-24).dp),
-            )
-            Text(
-                "PANEL DE CONTROL · CANTERA INDOOR",
-                style = MaterialTheme.typography.labelSmall,
-                color = Neutral400,
-                modifier = Modifier.offset(y = (-20).dp),
             )
         }
     }

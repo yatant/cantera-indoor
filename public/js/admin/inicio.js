@@ -11,10 +11,11 @@
 import { crearPagina, guardado, guardar, seccionesPara } from './comun/marco.js';
 import { rtdb } from './comun/firebase.js';
 import { jornadaRef, onSnapshot, escucharTorneosActivos } from './comun/liga.js';
-import { obtenerIdSemana, diaDeHoy } from './comun/horarios.js';
+import { obtenerIdSemana, diaDeJuego } from './comun/horarios.js';
 import { saludo, colorSeccion } from './comun/visual.js';
 import { CANCHAS, canchaDe, enVivoId } from '../public-index/canchas.js';
 import { coloresDeTorneos } from '../public-index/utils.js';
+import { esCorto } from '../public-index/torneo-corto.js';
 import { leerResumenes, escucharTurnosAbiertos, escucharComprasPendientes, escucharMiTurno } from './tienda/datos.js';
 import { cuentasPorPagar } from './tienda/compras-calc.js';
 import { dinero, isoDia, isoMes } from './tienda/resumen.js';
@@ -50,9 +51,9 @@ crearPagina({
         const puedeMarcador = veLiga;
         const nombre = computed(() => ses.usuario?.nombre || '');
 
-        // El domingo no hay partidos: se muestra el lunes (igual que diaDeHoy en Partidos)
-        const esDomingo = computed(() => s.ahora.getDay() === 0);
-        const dia = diaDeHoy();
+        // El domingo sin partidos se muestra el lunes (igual que diaDeJuego en Partidos)
+        const esDomingo = computed(() => s.ahora.getDay() === 0 && dia.value !== 'Domingo');
+        const dia = computed(() => diaDeJuego(s.partidos, s.ahora));
         const semanaId = obtenerIdSemana();
         const ahoraMin = computed(() => (esDomingo.value ? null : s.ahora.getHours() * 60 + s.ahora.getMinutes()));
 
@@ -108,7 +109,7 @@ crearPagina({
 
         // El partido que la TV de esta cancha transmite (no se cuenta como atrasado ni como «siguiente»)
         const enVivoKey = computed(() => (s.vivos[s.cancha]?.status === 'live' ? s.vivos[s.cancha].partidoKey : null));
-        const hoy = computed(() => resumenDelDia(s.partidos, dia, ahoraMin.value, esDomingo.value ? null : enVivoKey.value));
+        const hoy = computed(() => resumenDelDia(s.partidos, dia.value, ahoraMin.value, esDomingo.value ? null : enVivoKey.value));
         const torneosSemana = computed(() => actividadTorneos(s.partidos).map(t => ({ ...t, pct: porcentaje(t.jugados, t.programados) })));
         const semana = computed(() => {
             const programados = torneosSemana.value.reduce((a, t) => a + t.programados, 0);
@@ -118,7 +119,7 @@ crearPagina({
         // Mismos colores que Jornada: por orden de id entre todos los torneos activos
         const colores = computed(() => coloresDeTorneos(s.torneos.map(t => t.id)));
         const colorTorneo = (id) => colores.value[id] || 'var(--text-3)';
-        const estadoTorneo = (id) => { const t = s.torneos.find(x => x.id === id); return !t ? '' : t.status === 'liguilla' ? 'Liguilla' : 'Fase regular'; };
+        const estadoTorneo = (id) => { const t = s.torneos.find(x => x.id === id); return !t ? '' : esCorto(t) ? (t.configLiguilla?.campeon ? 'Terminado' : t.status === 'liguilla' ? 'Eliminatorias' : 'Fase de grupos') : t.status === 'liguilla' ? 'Liguilla' : 'Fase regular'; };
 
         const enVivo = computed(() => CANCHAS.map(c => ({ c, v: s.vivos[c.id] })).filter(x => x.v?.status === 'live').map(({ c, v }) => ({
             cancha: c.id, partidoKey: v.partidoKey, torneo: v.torneo,

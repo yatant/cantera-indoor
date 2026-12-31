@@ -47,7 +47,6 @@ import com.blacklabs.cantera.admin.ui.theme.TeamNameStyle
 internal fun LiguillaSection(torneo: Torneo, hayCambios: Boolean, vm: TorneosViewModel) {
     var dialogoInicio by remember { mutableStateOf(false) }
     var avancePendiente by remember { mutableStateOf<Liguilla.Avance?>(null) }
-    var confirmarArchivo by remember { mutableStateOf(false) }
     val config = torneo.configLiguilla
     val enLiguilla = torneo.status == TorneoStatus.Liguilla
     // Con campeón la liguilla ya terminó aunque el torneo se haya pasado a activo o inactivo:
@@ -122,26 +121,7 @@ internal fun LiguillaSection(torneo: Torneo, hayCambios: Boolean, vm: TorneosVie
                 Text("Avanzar ronda")
             }
         }
-        if (conCampeon && torneo.status != TorneoStatus.Inactivo) {
-            OutlinedButton(onClick = { confirmarArchivo = true }, enabled = !hayCambios) {
-                Icon(Icons.Default.Inventory2, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Archivar torneo")
-            }
-        }
-    }
-
-    if (confirmarArchivo) {
-        ConfirmDialog(
-            title = "¿Archivar ${torneo.nombre}?",
-            text = "Pasa a inactivo: deja de descargarse en la app y en la web (salvo en el historial de los jugadores). " +
-                "Se conservan equipos, partidos, campeón y cuotas. También se borran las jornadas de hace más de " +
-                "${CanteraRepository.SEMANAS_JORNADA} semanas que ya no tengan partidos de torneos activos.",
-            confirmLabel = "Archivar",
-            icon = Icons.Default.Inventory2,
-            onConfirm = { vm.archivar(torneo) },
-            onDismiss = { confirmarArchivo = false },
-        )
+        if (conCampeon && torneo.status != TorneoStatus.Inactivo) BotonArchivar(torneo, hayCambios, vm)
     }
 
     if (dialogoInicio) {
@@ -252,4 +232,27 @@ internal fun IniciarLiguillaDialog(torneo: Torneo, onConfirm: (Int) -> Unit, onD
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
     )
+}
+
+/** «Archivar torneo» con su confirmación (liguilla y torneos cortos ya con campeón). */
+@Composable
+internal fun BotonArchivar(torneo: Torneo, hayCambios: Boolean, vm: TorneosViewModel) {
+    var confirmar by remember { mutableStateOf(false) }
+    OutlinedButton(onClick = { confirmar = true }, enabled = !hayCambios) {
+        Icon(Icons.Default.Inventory2, null, Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text("Archivar torneo")
+    }
+    if (confirmar) {
+        ConfirmDialog(
+            title = "¿Archivar ${torneo.nombre}?",
+            text = "Pasa a inactivo: deja de descargarse en la app y en la web (salvo en el historial de los jugadores). " +
+                "Se conservan equipos, partidos, campeón y cuotas. También se borran las jornadas de hace más de " +
+                "${CanteraRepository.SEMANAS_JORNADA} semanas que ya no tengan partidos de torneos activos.",
+            confirmLabel = "Archivar",
+            icon = Icons.Default.Inventory2,
+            onConfirm = { vm.archivar(torneo) },
+            onDismiss = { confirmar = false },
+        )
+    }
 }

@@ -21,7 +21,7 @@ test('cada equipo tiene un color fijo de la paleta, sin importar acentos', () =>
 
 test('fecha de un partido y el próximo que no ha empezado', () => {
     assert.deepEqual(fechaDePartido({ dia: 'Miércoles', hora: '18:00' }, fechas), new Date(2026, 11, 9, 18, 0));
-    assert.equal(fechaDePartido({ dia: 'Domingo', hora: '18:00' }, fechas), null);
+    assert.equal(fechaDePartido({ dia: 'Otro', hora: '18:00' }, fechas), null);
     const partidos = [
         { dia: 'Miércoles', hora: '10:00', visitor: 'B' },             // ya pasó
         { dia: 'Jueves', hora: '18:00', visitor: 'B' },

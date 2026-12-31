@@ -16,8 +16,10 @@ import com.blacklabs.cantera.admin.domain.RenombrarEquipos
 import com.blacklabs.cantera.admin.domain.RenombrarJugador
 import com.blacklabs.cantera.admin.domain.TamanoTorneo
 import com.blacklabs.cantera.admin.domain.ResumenesTorneo
+import com.blacklabs.cantera.admin.domain.TorneoCorto
 import com.blacklabs.cantera.admin.domain.UnificarJugadores
 import com.google.firebase.Firebase
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldPath
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
@@ -178,11 +180,13 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
         cancha: Cancha,
         cuotas: CuotasTorneo = CuotasTorneo(),
         limiteRefuerzos: String? = null,
+        tipo: TipoTorneo = TipoTorneo.Liga,
+        corto: Corto = Corto(),
     ): String {
         val ref = torneosRef.add(
-            torneoCampos(nombre, status, equipos, horarios) + mapOf(
+            torneoCampos(nombre, status, equipos, horarios, tipo) + mapOf(
                 "cancha" to cancha.id, "cuotas" to cuotas.toMap(), "limiteRefuerzos" to limiteRefuerzos,
-            )
+            ) + if (tipo == TipoTorneo.Liga) emptyMap() else mapOf("corto" to TorneoCorto.guardarCorto(null, corto).toMap())
         ).await()
         Versiones.subir(Versiones.TORNEOS)
         return ref.id
@@ -196,7 +200,7 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
      * de sobrescribirlos con la copia del borrador.
      *
      * Si hay equipos renombrados, también se cambia el nombre en los partidos jugados, la liguilla y la
-     * jornada de esta semana (de su cancha), para que el equipo no pierda su historial.
+     * jornada de esta semana (y las de su calendario, si es torneo corto), para que el equipo no pierda su historial.
      */
     suspend fun actualizarTorneo(
         id: String,
@@ -208,6 +212,8 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
         renombres: Map<String, String> = emptyMap(),
         cuotas: CuotasTorneo = CuotasTorneo(),
         limiteRefuerzos: String? = null,
+        tipo: TipoTorneo = TipoTorneo.Liga,
+        corto: Corto = Corto(),
     ): TorneoGuardado {
         val cascada = RenombrarEquipos(renombres)
         val torneoDoc = torneosRef.document(id)
@@ -216,10 +222,14 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
             val torneoSnap = tx.get(torneoDoc)
             if (!torneoSnap.exists()) error("No se encontró el torneo")
             val torneo = torneoFrom(torneoSnap.id, torneoSnap.data.orEmpty())
-            val jornada = if (cascada.vacio) null else tx.get(jornadaRef(semanaId, torneo.cancha))
+            val semanas = if (cascada.vacio) emptyList() else (listOf(semanaId) + torneo.corto?.semanas.orEmpty()).distinct()
+            val jornadas = semanas.map { tx.get(jornadaRef(it, torneo.cancha)) }
+            if ((torneo.games.isNotEmpty() || torneo.corto?.semanas.orEmpty().isNotEmpty()) && torneo.tipo != tipo) {
+                error("El tipo de torneo ya no se puede cambiar: ya tiene partidos.")
+            }
 
             val mezclados = MezclarEquipos.mezclar(base, equipos, torneo.equipos, cascada)
-            val campos = torneoCampos(nombre, status, mezclados, horarios).toMutableMap<String, Any?>()
+            val campos = torneoCampos(nombre, status, mezclados, horarios, tipo).toMutableMap<String, Any?>()
             campos["cuotas"] = cuotas.toMap()
             campos["limiteRefuerzos"] = limiteRefuerzos
             // Siempre con su cancha (los de fútbol rápido viejos no la traían): así "Mostrar inactivos" la filtra
@@ -233,12 +243,18 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
             if (!cascada.vacio) {
                 torneoSnap.get("configLiguilla")?.let { campos["configLiguilla"] = cascada.configLiguilla(it) }
             }
+            val guardado = if (tipo == TipoTorneo.Liga) null
+            else TorneoCorto.guardarCorto(torneo.corto?.let { TorneoCorto.renombrarCorto(it, cascada::nombre) }, corto, torneo.games)
+            val bytes = TamanoTorneo.estimar(torneoSnap.data.orEmpty() + campos + (guardado?.let { mapOf("corto" to it.toMap()) } ?: emptyMap()), id)
+            if (guardado != null) campos["corto"] = guardado.toMap()
+            // De torneo corto a liga (sin partidos jugados): se quitan sus datos
+            else if (torneo.tipo != TipoTorneo.Liga) { campos["tipo"] = FieldValue.delete(); campos["corto"] = FieldValue.delete() }
             tx.update(torneoDoc, campos)
 
-            jornada?.get("partidos")?.let { partidos ->
-                tx.update(jornada.reference, "partidos", cascada.partidosJornada(partidos, id))
+            jornadas.forEach { j ->
+                j.get("partidos")?.let { partidos -> tx.update(j.reference, "partidos", cascada.partidosJornada(partidos, id)) }
             }
-            TorneoGuardado(mezclados, TamanoTorneo.estimar(torneoSnap.data.orEmpty() + campos, id))
+            TorneoGuardado(mezclados, bytes, guardado)
         }.await().also {
             if (!cascada.vacio) {
                 renombrarEnCobros(id, renombres)
@@ -260,16 +276,17 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
         }
     }
 
-    /** Equipos como quedaron guardados y tamaño aproximado del documento del torneo. */
-    data class TorneoGuardado(val equipos: List<Equipo>, val bytes: Int)
+    /** Equipos (y calendario, si es torneo corto) como quedaron guardados y tamaño aproximado del documento del torneo. */
+    data class TorneoGuardado(val equipos: List<Equipo>, val bytes: Int, val corto: Corto? = null)
 
-    private fun torneoCampos(nombre: String, status: TorneoStatus, equipos: List<Equipo>, horarios: List<String>) =
+    /** `tipo` solo se guarda en eliminación directa y Mundial (los de liga quedan como siempre). */
+    private fun torneoCampos(nombre: String, status: TorneoStatus, equipos: List<Equipo>, horarios: List<String>, tipo: TipoTorneo): Map<String, Any?> =
         mapOf(
             "nombre" to nombre,
             "status" to status.value,
             "equipos" to equipos.map { it.toMap() },
             "horariosPermitidos" to horarios,
-        )
+        ) + if (tipo == TipoTorneo.Liga) emptyMap() else mapOf("tipo" to tipo.value)
 
     /** Agrega [slot] («Jueves-15:15») a los horarios permitidos del torneo [id] (desde Jornada, al poner un partido a mano fuera de horario). Igual que agregarHorarioATorneo en liga.js. */
     suspend fun agregarHorarioATorneo(id: String, slot: String) {
@@ -277,12 +294,57 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
         Versiones.subir(Versiones.TORNEOS)
     }
 
+    /** Borra el torneo. Si es corto, también quita su calendario de las jornadas (nadie más puede quitarlo de ahí). */
     suspend fun eliminarTorneo(id: String, nombre: String, usuario: Usuario?) {
-        db.runBatch { b ->
-            b.delete(torneosRef.document(id))
-            if (usuario != null) Bitacora.en(b, db, usuario, AccionBitacora.TorneoEliminado, nombre, "torneos/$id")
+        val quitados = db.runTransaction { tx ->
+            val snap = tx.get(torneosRef.document(id))
+            val torneo = torneoFrom(id, snap.data.orEmpty())
+            val semanas = torneo.corto?.semanas.orEmpty()
+            val jornadas = semanas.map { tx.get(jornadaRef(it, torneo.cancha)) }
+            jornadas.filter { it.exists() }.forEach { tx.update(it.reference, "partidos", sinCorto(it, id)) }
+            tx.delete(snap.reference)
+            if (usuario != null) Bitacora.en(tx, db, usuario, AccionBitacora.TorneoEliminado, nombre, "torneos/$id")
+            semanas.isNotEmpty()
         }.await()
-        Versiones.subir(Versiones.TORNEOS)
+        if (quitados) Versiones.subir(Versiones.TORNEOS, Versiones.JORNADAS) else Versiones.subir(Versiones.TORNEOS)
+    }
+
+    /** `partidos` de una jornada tal como están guardados, sin los del torneo corto [torneoId]. */
+    private fun sinCorto(jornada: DocumentSnapshot, torneoId: String): Map<String, Any?> {
+        val suyos = partidosSemanaFrom(jornada.data).filterValues { it.corto != null && it.torneoId == torneoId }.keys
+        return partidosCrudos(jornada).filterKeys { it !in suyos }
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun partidosCrudos(jornada: DocumentSnapshot): Map<String, Any?> = (jornada.get("partidos") as? Map<String, Any?>).orEmpty()
+
+    /**
+     * Publica el calendario guardado de un torneo corto en las jornadas de sus semanas (los demás partidos no se tocan) y
+     * quita lo que hubiera publicado antes. Falla si algún horario ya lo ocupa otro partido. Regresa sus semanas.
+     * Espejo de liga.js · publicarCorto.
+     */
+    suspend fun publicarCorto(id: String): List<String> {
+        val torneoDoc = torneosRef.document(id)
+        val r = db.runTransaction { tx ->
+            val snap = tx.get(torneoDoc)
+            if (!snap.exists()) error("No se encontró el torneo")
+            val torneo = torneoFrom(snap.id, snap.data.orEmpty())
+            val nuevas = TorneoCorto.porSemana(torneo)
+            if (nuevas.isEmpty()) error("Primero genera el calendario.")
+            val jornadas = (torneo.corto?.semanas.orEmpty() + nuevas.keys).distinct().map { it to tx.get(jornadaRef(it, torneo.cancha)) }
+            jornadas.forEach { (semana, j) ->
+                val suyos = nuevas[semana].orEmpty()
+                TorneoCorto.revisarEnJornada(partidosSemanaFrom(j.data), suyos.keys, id)
+                tx.set(
+                    j.reference,
+                    mapOf("partidos" to sinCorto(j, id) + suyos.mapValues { it.value.toMap() }, "ultimaActualizacion" to Instant.now().toString()),
+                )
+            }
+            tx.update(torneoDoc, mapOf("corto.publicado" to true, "corto.semanas" to nuevas.keys.toList()))
+            nuevas.keys.toList()
+        }.await()
+        Versiones.subir(Versiones.TORNEOS, Versiones.JORNADAS)
+        return r
     }
 
     suspend fun iniciarLiguilla(id: String, config: ConfigLiguilla) {
@@ -391,7 +453,8 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
             torneo.configLiguilla?.campeon?.let { throw LiguillaYaCerrada(it) }
             val salon = tx.get(resumenSalonRef)
 
-            tx.update(torneoDoc, "configLiguilla", config.toMap())
+            // Un torneo corto está guardado como activo hasta que se cierra
+            tx.update(torneoDoc, mapOf("status" to TorneoStatus.Liguilla.value, "configLiguilla" to config.toMap()))
             sumarStats(tx, stats)
             @Suppress("UNCHECKED_CAST")
             escribirResumenes(tx, torneo.copy(configLiguilla = config), (salon.get("torneos") as? Map<String, Any?>).orEmpty())
@@ -815,14 +878,19 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
         awaitClose { registration.remove() }
     }
 
-    suspend fun publicarJornada(semanaId: String, cancha: Cancha, partidos: Map<String, PartidoSemana>) {
-        jornadaRef(semanaId, cancha).set(
-            mapOf(
-                "partidos" to partidos.mapValues { it.value.toMap() },
-                "ultimaActualizacion" to Instant.now().toString(),
-            )
-        ).await()
+    /**
+     * Publica el tablero de Jornada sin tocar los partidos de torneos cortos que haya en el servidor. Regresa lo guardado.
+     * Espejo de liga.js · publicarJornada.
+     */
+    suspend fun publicarJornada(semanaId: String, cancha: Cancha, partidos: Map<String, PartidoSemana>): Map<String, PartidoSemana> {
+        val doc = jornadaRef(semanaId, cancha)
+        val r = db.runTransaction { tx ->
+            val todos = TorneoCorto.conservarCortos(partidos, partidosSemanaFrom(tx.get(doc).data))
+            tx.set(doc, mapOf("partidos" to todos.mapValues { it.value.toMap() }, "ultimaActualizacion" to Instant.now().toString()))
+            todos
+        }.await()
         Versiones.subir(Versiones.JORNADAS)
+        return r
     }
 
     // ---------- Resultado de un partido ----------
@@ -837,6 +905,8 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
      *
      * [actualizarEquipos] recibe los equipos leídos dentro de la transacción (p. ej. para agregar
      * refuerzos), así no se pisan cambios hechos a las plantillas desde otro dispositivo.
+     *
+     * Si es de un torneo corto, también pone en las jornadas a los equipos que con este resultado ya tienen rival.
      */
     suspend fun guardarResultado(
         partido: PartidoSemana,
@@ -858,7 +928,15 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
             if (!jornadaSnap.exists()) error("No existe la jornada $semanaId")
             if (!torneoSnap.exists()) error("No se encontró el torneo")
 
-            val equipos = actualizarEquipos(torneoFrom(torneoSnap.id, torneoSnap.data.orEmpty()).equipos)
+            val torneo = torneoFrom(torneoSnap.id, torneoSnap.data.orEmpty())
+            val otras = if (game.corto == null) emptyList() else {
+                val p = TorneoCorto.resolver(torneo).firstOrNull { it.id == game.corto }
+                if (p == null || p.local != game.local.nombre || p.visitante != game.visitor.nombre) {
+                    error("El calendario de este torneo cambió y falta publicarlo (Torneos → Publicar calendario).")
+                }
+                torneo.corto?.semanas.orEmpty().filter { it != semanaId }.map { tx.get(jornadaRef(it, cancha)) }
+            }
+            val equipos = actualizarEquipos(torneo.equipos)
             val equiposMapas = equipos.map { it.toMap() }
             // Compacto: los jugadores de la plantilla se guardan sin su nombre (ver PartidosCompactos)
             val compacto = PartidosCompactos.compactarPartido(game.toMap(), equiposMapas)
@@ -870,6 +948,14 @@ class CanteraRepository(private val db: FirebaseFirestore = Firebase.firestore) 
                 ),
             )
             tx.update(jornadaDoc, FieldPath.of("partidos", partido.key, "status"), "finalizado")
+            if (game.corto != null) {
+                val despues = torneo.copy(games = torneo.games + game)
+                for (j in listOf(jornadaSnap) + otras) {
+                    TorneoCorto.porActualizar(partidosSemanaFrom(j.data), despues).forEach { (k, p) ->
+                        if (j !== jornadaSnap || k != partido.key) tx.update(j.reference, FieldPath.of("partidos", k), p.toMap())
+                    }
+                }
+            }
             sumarStats(tx, stats)
 
             // Tamaño del torneo ya con este partido, para avisar si se acerca al límite de 1 MiB

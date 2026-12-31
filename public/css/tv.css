@@ -327,3 +327,16 @@ body { background: #080808; color: #fff; }
 .oro { color: #fbbf24; }
 .i-1 { --i: 1; } .i-2 { --i: 2; } .i-3 { --i: 3; } .i-8 { --i: 8; }
 .pv-centro.i-1 { order: 1; }
+
+/* Torneos cortos: tablas de grupos y llave */
+.grupos-tv, .llave-tv { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1.6vw; align-items: start; }
+.grupos-tv .tabla .eq { font-size: 1.7vw; max-width: 14vw; text-overflow: ellipsis; white-space: nowrap; }
+.grupos-tv .tabla th.eq { font-size: 1.2vw; color: #facc15; }
+.llave-tv { align-items: stretch; }
+.llave-tv > div { display: flex; flex-direction: column; justify-content: space-around; gap: 1.4vh; }
+.llave-tv h3 { margin: 0; font-size: 1.1vw; letter-spacing: .12em; text-transform: uppercase; color: #a3a3a3; }
+.llave-tv .actual h3 { color: #facc15; }
+.cruce-tv { background: rgba(255, 255, 255, .06); border-radius: 1vw; padding: .8vh 1.1vw; }
+.cruce-tv > div { display: flex; justify-content: space-between; gap: 1vw; font-family: var(--display); font-weight: 900; font-style: italic; font-size: 1.8vw; text-transform: uppercase; }
+.cruce-tv span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cruce-tv .gana { color: #4ade80; } .cruce-tv .pierde { opacity: .5; }

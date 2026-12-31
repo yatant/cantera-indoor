@@ -11,6 +11,7 @@ import { onSnapshot, getDoc, getDocs } from './lecturas.js';
 import { entradaSalon, historialesDeTorneo, tamanoAprox, LIMITE_SALON_BYTES } from '../../public-index/resumenes-torneo.js';
 import { sumarFichas, unificarEnTorneo, unificarHistoriales, unificarSalon } from '../jugadores/unificar-calc.js';
 import { expandirTorneo, expandirPartidos, compactarPartidos, recompactar } from '../../public-index/partidos-compactos.js';
+import { esCorto, tipoDe, guardarCorto, renombrarCorto, porSemana, ponerEnJornada, conservarCortos } from '../../public-index/torneo-corto.js';
 import { PARTES_JUGADORES, parteJugador, idParte, idsPartes, repartir, unir } from '../../public-index/partes-jugadores.js';
 import { prefijosBusqueda, lideresDesde, fusionarLideres, mismosLideres, VERSION_BUSQUEDA } from '../../public-index/jugadores-web.js';
 import { referenciaCopa } from '../../juego/estadisticas.js';
@@ -396,10 +397,11 @@ export async function torneosInactivos(canchaId) {
         .sort((a, b) => (a.nombre || '').toLowerCase().localeCompare((b.nombre || '').toLowerCase(), 'es'));
 }
 
-const torneoCampos = (d) => ({ nombre: d.nombre, status: d.status, equipos: d.equipos, horariosPermitidos: d.horarios });
+// `tipo` y `corto` solo en eliminación directa y Mundial (los de liga quedan como siempre)
+const torneoCampos = (d) => ({ nombre: d.nombre, status: d.status, equipos: d.equipos, horariosPermitidos: d.horarios, ...(esCorto(d) ? { tipo: d.tipo } : {}) });
 
 export async function crearTorneo(d) {
-    const ref = await addDoc(torneosRef, { ...torneoCampos(d), cancha: d.canchaId, cuotas: d.cuotas, limiteRefuerzos: d.limiteRefuerzos || null });
+    const ref = await addDoc(torneosRef, { ...torneoCampos(d), cancha: d.canchaId, cuotas: d.cuotas, limiteRefuerzos: d.limiteRefuerzos || null, ...(esCorto(d) ? { corto: guardarCorto(null, d.corto) } : {}) });
     avisarCambio(VERSION_TORNEOS);
     return ref.id;
 }
@@ -407,7 +409,8 @@ export async function crearTorneo(d) {
 /**
  * Guarda el editor en una transacción (igual que actualizarTorneo de la app): conserva refuerzos y
  * equipos agregados desde otro dispositivo (mezclarEquipos) y, si hay renombres, cambia el nombre en
- * partidos, liguilla, jornada de esta semana y cobros. Regresa { equipos, bytes }.
+ * partidos, liguilla, jornada de esta semana (y las de su calendario, si es torneo corto) y cobros. Regresa
+ * { equipos, bytes, corto }.
  */
 export async function actualizarTorneo(id, d, base) {
     const cascada = renombradorEquipos(d.renombres || {});
@@ -416,16 +419,22 @@ export async function actualizarTorneo(id, d, base) {
         const snap = await tx.get(ref);
         if (!snap.exists()) throw new Error('No se encontró el torneo');
         const datos = snap.data();
-        const jornada = cascada.vacio ? null : await tx.get(jornadaRef(semana, datos.cancha));
+        const semanas = cascada.vacio ? [] : [...new Set([semana, ...(datos.corto?.semanas || [])])];
+        const jornadas = await Promise.all(semanas.map(x => tx.get(jornadaRef(x, datos.cancha))));
+        if (((datos.games || []).length || datos.corto?.semanas?.length) && tipoDe(datos) !== tipoDe(d)) throw new Error('El tipo de torneo ya no se puede cambiar: ya tiene partidos.');
         const mezclados = mezclarEquipos(base, d.equipos, datos.equipos || [], cascada);
         // Siempre con su cancha (los de fútbol rápido viejos no la traían): así "Mostrar inactivos" la filtra
         const campos = { ...torneoCampos({ ...d, equipos: mezclados }), cuotas: d.cuotas, limiteRefuerzos: d.limiteRefuerzos || null, cancha: canchaDe(datos.cancha).id };
         // Con las plantillas nuevas: quien salió de una vuelve a guardarse con su nombre en sus partidos
         if (datos.games) campos.games = recompactar(datos.games, datos.equipos, mezclados, cascada.vacio ? undefined : cascada.games);
         if (!cascada.vacio && datos.configLiguilla) campos.configLiguilla = cascada.configLiguilla(datos.configLiguilla);
+        if (esCorto(d)) campos.corto = guardarCorto(renombrarCorto(datos.corto, cascada.nombre), d.corto, datos.games);
+        // De torneo corto a liga (sin partidos jugados): se quitan sus datos
+        else if (datos.tipo) Object.assign(campos, { tipo: deleteField(), corto: deleteField() });
         tx.update(ref, campos);
-        if (jornada?.exists() && jornada.get('partidos')) tx.update(jornada.ref, { partidos: cascada.partidosJornada(jornada.get('partidos'), id) });
-        return { equipos: mezclados, bytes: estimarTamano({ ...datos, ...campos }, id) };
+        const bytes = estimarTamano({ ...datos, ...campos }, id);
+        for (const j of jornadas) if (j.exists() && j.get('partidos')) tx.update(j.ref, { partidos: cascada.partidosJornada(j.get('partidos'), id) });
+        return { equipos: mezclados, bytes, corto: campos.corto };
     });
     if (!cascada.vacio) {
         await renombrarEnCobros(id, d.renombres);
@@ -452,12 +461,53 @@ export async function agregarHorarioATorneo(id, slot) {
     avisarCambio(VERSION_TORNEOS);
 }
 
+/** Borra el torneo. Si es corto, también quita su calendario de las jornadas (nadie más puede quitarlo de ahí). */
 export async function eliminarTorneo(id, nombre, usuario) {
-    const b = writeBatch(db);
-    b.delete(doc(torneosRef, id));
-    bitacora(b, usuario, 'torneo_eliminado', nombre, `torneos/${id}`);
-    await b.commit();
-    avisarCambio(VERSION_TORNEOS);
+    const ref = doc(torneosRef, id);
+    const quitados = await runTransaction(db, async (tx) => {
+        const s = await tx.get(ref), semanas = s.get('corto')?.semanas || [];
+        const jornadas = await Promise.all(semanas.map(x => tx.get(jornadaRef(x, s.get('cancha')))));
+        for (const j of jornadas) if (j.exists()) tx.update(j.ref, { partidos: ponerEnJornada(j.get('partidos'), {}, id) });
+        tx.delete(ref);
+        bitacora(tx, usuario, 'torneo_eliminado', nombre, `torneos/${id}`);
+        return semanas.length > 0;
+    });
+    avisarCambio(VERSION_TORNEOS, ...(quitados ? [VERSION_JORNADAS] : []));
+}
+
+/**
+ * Publica el calendario guardado de un torneo corto en las jornadas de sus semanas (los demás partidos no se tocan) y
+ * quita lo que hubiera publicado antes. Falla si algún horario ya lo ocupa otro partido.
+ */
+export async function publicarCorto(id) {
+    const ref = doc(torneosRef, id);
+    const r = await runTransaction(db, async (tx) => {
+        const s = await tx.get(ref);
+        if (!s.exists()) throw new Error('No se encontró el torneo');
+        const t = expandirTorneo({ id, ...s.data() }), nuevas = porSemana(t);
+        if (!Object.keys(nuevas).length) throw new Error('Primero genera el calendario.');
+        const semanas = [...new Set([...(t.corto.semanas || []), ...Object.keys(nuevas)])];
+        const jornadas = await Promise.all(semanas.map(x => tx.get(jornadaRef(x, t.cancha))));
+        jornadas.forEach((j, i) => tx.set(j.ref, {
+            partidos: ponerEnJornada(j.get('partidos'), nuevas[semanas[i]] || {}, id), ultimaActualizacion: new Date().toISOString(),
+        }));
+        tx.update(ref, { 'corto.publicado': true, 'corto.semanas': Object.keys(nuevas) });
+        return Object.keys(nuevas);
+    });
+    avisarCambio(VERSION_TORNEOS, VERSION_JORNADAS);
+    return r;
+}
+
+/** Publica el tablero de Jornada sin tocar los partidos de torneos cortos que haya en el servidor. Regresa lo guardado. */
+export async function publicarJornada(semana, canchaId, partidos) {
+    const ref = jornadaRef(semana, canchaId);
+    const r = await runTransaction(db, async (tx) => {
+        const s = await tx.get(ref), todos = conservarCortos(partidos, s.get('partidos'));
+        tx.set(ref, { partidos: todos, ultimaActualizacion: new Date().toISOString() });
+        return todos;
+    });
+    avisarCambio(VERSION_JORNADAS);
+    return r;
 }
 
 export async function iniciarLiguillaEn(id, config) {
@@ -491,7 +541,7 @@ export async function cerrarLiguilla(id, config, stats) {
         const camp = s.get('configLiguilla')?.campeon;
         if (camp) throw new Error(`La liguilla ya estaba cerrada (campeón: ${camp}); no se volvió a guardar`);
         const salon = await tx.get(resumenSalonRef);
-        tx.update(ref, { configLiguilla: config });
+        tx.update(ref, { status: 'liguilla', configLiguilla: config }); // un torneo corto llega aquí como activo
         sumarStats(tx, stats);
         return escribirResumenes(tx, expandirTorneo({ id, ...s.data(), configLiguilla: config }), salon.exists() ? salon.get('torneos') || {} : {});
     });

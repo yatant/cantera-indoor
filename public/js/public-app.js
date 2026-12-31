@@ -2,7 +2,7 @@ import { db, rtdb } from './firebase-config.js';
 import { ref, onValue, goOffline, goOnline, set as rtdbSet, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-database.js";
 import { collection, doc, getDoc, getDocFromCache, getDocs, getDocsFromCache, onSnapshot, query, where, orderBy, limit } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 import {
-    DIAS, obtenerIdSemana, diaDeHoy, fechasDeLaSemana, inicioDeSemana,
+    DIAS, obtenerIdSemana, diaDeHoy, diaDeJuego, fechasDeLaSemana, inicioDeSemana,
     normalizar, coincide, cercania, nombreDe, idDe, edad, coloresDeTorneos, iniciales,
 } from './public-index/utils.js';
 import { imagenResultado } from './public-index/imagen-resultado.js';
@@ -17,6 +17,7 @@ import { metaDeVista, aplicarMeta } from './public-index/seo.js';
 import { resultadosOrdenados, paginar, buscarResultado, partidoDeResultado, claveResultado } from './public-index/resultados-torneo.js';
 import { procesarEstadisticas, buscarResultadoPartido, cuadroLiguilla, golesDe, ganadorDe, historialJugador, mvpPorJugador } from './public-index/stats-engine.js';
 import { colorEquipo, proximoPartido, partesCuenta, movimientoTabla, lugaresLiguilla, puntosRadar, podio, torneoDePortada, cifrasSemana, agruparPorEstado, franjaPortada, enlaceCompartirWhatsApp, textoCompartirPartido, textoCompartirJugador, fasesTorneo, temporadasSalon, campeonesDeTemporada } from './public-index/portada.js';
+import { esCorto, TIPOS, tipoDe, tablasGrupos, clasificados, resolver, diasConPartidos } from './public-index/torneo-corto.js';
 import { horariosRenta, mensajeRenta, horarioSemanal } from './public-index/renta.js';
 import { RUTA_CONTACTO, contactoDe, contactoVencido, enlaceWhatsApp, telefonoBonito } from './public-index/contacto.js';
 import { ESQUEMA } from './admin/comun/horarios.js';
@@ -212,12 +213,13 @@ createApp({
 
         /** "2 – 7 nov" (lunes a sábado de la semana elegida). */
         const rangoSemana = computed(() => {
-            const f = fechas.value, ini = f[DIAS[0]], fin = f[DIAS[DIAS.length - 1]];
+            const f = fechas.value, ini = f[diasSemana.value[0]], fin = f[DIAS[DIAS.length - 1]];
             const mes = (d) => d.toLocaleDateString('es-MX', { month: 'short' }).replace('.', '');
             return ini.getMonth() === fin.getMonth()
                 ? `${ini.getDate()} – ${fin.getDate()} ${mes(fin)}`
                 : `${ini.getDate()} ${mes(ini)} – ${fin.getDate()} ${mes(fin)}`;
         });
+        const diasSemana = computed(() => diasConPartidos(state.jornada, DIAS));
         const cambiarSemana = (delta) => {
             state.semanaOffset = Math.min(0, state.semanaOffset + delta);
             if (state.semanaOffset === 0) state.dia = diaDeHoy(); // al volver a esta semana se muestra hoy
@@ -248,8 +250,12 @@ createApp({
             state.jornada = {};
             const poner = (datos) => {
                 if (pedido !== pedidoJornada) return; // ya se eligió otra semana
+                const primera = state.cargandoJornada;
                 state.jornada = datos?.partidos || {};
                 state.cargandoJornada = false;
+                // El domingo solo sale si tiene partidos (torneos cortos); ese día se abre en domingo
+                if (primera && esEstaSemana.value && state.dia === diaDeHoy()) state.dia = diaDeJuego(state.jornada);
+                if (!diasSemana.value.includes(state.dia)) state.dia = DIAS[0];
             };
             // Semanas pasadas: ya no cambian, se leen una vez (sin escucha) y, si este navegador ya
             // la descargó después de que terminó, de su copia local (0 lecturas).
@@ -423,8 +429,8 @@ createApp({
             const p = e.changedTouches[0];
             const dx = p.clientX - toque.x, dy = p.clientY - toque.y;
             if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5 || Date.now() - toque.t > 600) return;
-            const i = DIAS.indexOf(state.dia) + (dx < 0 ? 1 : -1);
-            if (i >= 0 && i < DIAS.length) elegirDia(DIAS[i]);
+            const i = diasSemana.value.indexOf(state.dia) + (dx < 0 ? 1 : -1);
+            if (i >= 0 && i < diasSemana.value.length) elegirDia(diasSemana.value[i]);
         };
         /** La tira de días deja a la vista el día elegido (en teléfono no caben los seis). */
         // Mueve solo la tira de días, no la página (scrollIntoView la bajaba si la tira quedaba fuera de la pantalla)
@@ -480,7 +486,11 @@ createApp({
         // Tabla de cada torneo, guardada por objeto: solo se recalcula el torneo que cambió
         const statsCache = new WeakMap();
         const statsDeTorneo = (t) => {
-            if (!statsCache.has(t)) statsCache.set(t, procesarEstadisticas(t.games || [], t.equipos || []));
+            if (!statsCache.has(t)) {
+                const st = procesarEstadisticas(t.games || [], t.equipos || []);
+                // Un torneo corto no tiene tabla general: tiene grupos o llave (`filas`: solo para las cifras)
+                statsCache.set(t, { ...st, filas: st.tabla, tabla: esCorto(t) ? [] : st.tabla });
+            }
             return statsCache.get(t);
         };
         const statsPorTorneo = computed(() => {
@@ -550,10 +560,10 @@ createApp({
                     visitor: v.visitor?.nombre || '',
                     torneoId: v.torneoId || '',
                     torneo: v.nombreTorneo || '',
-                    finalizado: v.status === 'finalizado',
+                    finalizado: v.status === 'finalizado', corto: v.corto || '', porDefinir: !!v.porDefinir,
                 };
                 const t = state.torneos[p.torneoId];
-                p.resultado = p.finalizado && t ? buscarResultadoPartido(t.games, p.local, p.visitor, desde.value, hasta.value) : null;
+                p.resultado = p.finalizado && t ? (p.corto && t.games || []).find(g => g.corto === p.corto) || buscarResultadoPartido(t.games, p.local, p.visitor, desde.value, hasta.value) : null;
                 return p;
             }).filter(p => p.visitor));
 
@@ -620,7 +630,7 @@ createApp({
             : null);
 
         const ganadorPartido = (p) => p.resultado ? ganadorDe(p.resultado) : null;
-        const esHoy = (dia) => esEstaSemana.value && dia === diaDeHoy() && new Date().getDay() !== 0;
+        const esHoy = (dia) => esEstaSemana.value && dia === ['Domingo', ...DIAS][new Date().getDay()];
         // Lista del día partida por estado (En vivo · Por jugar · Finalizados); con búsqueda va en una sola lista
         const gruposDelDia = computed(() => state.busqueda.trim()
             ? [{ id: 'busqueda', titulo: '', partidos: partidosDelDia.value }]
@@ -762,13 +772,21 @@ createApp({
         const zonaLiguilla = computed(() => lugaresLiguilla(torneoActual.value));
         const podioActual = computed(() => podio(statsActual.value.topGoleadores.slice(0, 10)));
         /** Cifras del torneo (promedio de goles, mejor ataque y defensa), disciplina y MVP: de sus partidos, sin lecturas. */
-        const cifrasActual = computed(() => cifrasTorneo(torneoActual.value?.games, statsActual.value.tabla));
+        const cifrasActual = computed(() => cifrasTorneo(torneoActual.value?.games, statsActual.value.filas || []));
         const disciplinaActual = computed(() => disciplinaTorneo(torneoActual.value?.games, torneoActual.value?.equipos).slice(0, 10));
         const mvpActual = computed(() => mvpDelTorneo(torneoActual.value?.games, torneoActual.value?.equipos).slice(0, 5));
 
         // Pestañas fijas del torneo: la que se ve en pantalla queda marcada
         const SUBSECCIONES = [['liguilla', 'Liguilla'], ['tabla', 'Tabla'], ['goleadores', 'Goleadores'], ['cifras', 'Cifras'], ['resultados', 'Resultados']];
-        const subsecciones = computed(() => SUBSECCIONES.filter(([id]) => id !== 'liguilla' || cuadroLiguilla(torneoActual.value).length));
+        const subsecciones = computed(() => SUBSECCIONES
+            .filter(([id]) => (id === 'liguilla' ? cuadroLiguilla(torneoActual.value).length : id !== 'tabla' || tipoDe(torneoActual.value) !== 'directa'))
+            .map(([id, n]) => [id, !esCorto(torneoActual.value) ? n : id === 'liguilla' ? 'Eliminatorias' : id === 'tabla' ? 'Grupos' : n]));
+        // Torneos cortos: tablas de grupos y tercer lugar
+        const gruposActual = computed(() => (tipoDe(torneoActual.value) === 'mundial' ? tablasGrupos(torneoActual.value) : []));
+        const pasanActual = computed(() => new Set(gruposActual.value.length ? clasificados(torneoActual.value) : []));
+        const terceroActual = computed(() => (esCorto(torneoActual.value) && torneoActual.value.corto ? resolver(torneoActual.value).find(p => p.id === 'T') || null : null));
+        const faseTexto = (t) => (t.configLiguilla?.campeon ? 'Finalizado' : esCorto(t) ? `${TIPOS[tipoDe(t)]} · ${t.configLiguilla?.rondaActual || (tipoDe(t) === 'mundial' ? 'Fase de grupos' : 'Por empezar')}`
+            : t.status === 'liguilla' ? 'Liguilla' : 'Temporada regular');
         const irASub = (id) => {
             state.subActiva = id;
             document.getElementById('t-' + id)?.scrollIntoView({ behavior: sinMovimiento() ? 'auto' : 'smooth', block: 'start' });
@@ -1064,7 +1082,7 @@ createApp({
             // La jornada que está cargada es la de la cancha y semana que se ven
             const deEstaSemana = cancha === state.cancha && esEstaSemana.value ? partidos.value.filter(juega) : [];
             const vivo = deEstaSemana.find(p => esEnVivo(p)) || null;
-            const hoy = DIAS.indexOf(diaDeHoy());
+            const hoy = DIAS.indexOf(diaDeJuego(state.jornada));
             const proximo = deEstaSemana
                 .filter(p => !p.finalizado && !esEnVivo(p) && DIAS.indexOf(p.dia) >= hoy)
                 .sort((a, b) => DIAS.indexOf(a.dia) - DIAS.indexOf(b.dia) || a.hora.localeCompare(b.hora))[0] || null;
@@ -1302,7 +1320,7 @@ createApp({
         /** Partidos de esta semana en la cancha que se ve, con su pronóstico y si ya cerró. */
         const partidosQuiniela = computed(() => {
             if (!esEstaSemana.value) return [];
-            return partidos.value.map(p => {
+            return partidos.value.filter(p => !p.porDefinir).map(p => {
                 const m = p.finalizado && p.resultado ? marcador(p) : null;
                 return {
                     p, clave: clavePronostico(semana.value, state.cancha, p.key),
@@ -1747,7 +1765,7 @@ createApp({
         return {
             ...toRefs(state),
             SECCIONES, CANCHAS, canchaDeTorneo, canchaActual, desempate, textoTarjetas,
-            DIAS, semana, semanaActual, iniciales, esEstaSemana, rangoSemana, cambiarSemana, irAEstaSemana, edad, golesDe, ganadorDe, normalizar,
+            DIAS, diasSemana, gruposActual, pasanActual, terceroActual, faseTexto, tipoDe, semana, semanaActual, iniciales, esEstaSemana, rangoSemana, cambiarSemana, irAEstaSemana, edad, golesDe, ganadorDe, normalizar,
             cambiarTema, oscuroActivo, iconoTema, nombreTema, irA, elegirCancha, elegirDia, elegirTorneo,
             colorEquipo, proximo, cuandoEs, verJornada, abrirProximo, movimiento, hayMovimiento, zonaLiguilla, podioActual, subsecciones, irASub,
             cartaAbierta, ejesRadar, anillosRadar, colorMiEquipo, rentaSemana, linkRenta, horario, diaHoyNombre,

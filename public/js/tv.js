@@ -1,9 +1,10 @@
 import { db, rtdb } from './firebase-config.js';
 import { collection, doc, getDoc, getDocFromCache, getDocs, getDocsFromCache, onSnapshot, query, where, orderBy, limit } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 import { ref, onValue } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-database.js";
-import { obtenerIdSemana, diaDeHoy, iniciales, DIAS } from './public-index/utils.js';
+import { obtenerIdSemana, diaDeJuego, iniciales, DIAS } from './public-index/utils.js';
 import { ESQUEMA } from './admin/comun/horarios.js';
-import { golesDe, ganadorDe } from './public-index/stats-engine.js';
+import { golesDe, ganadorDe, cuadroLiguilla } from './public-index/stats-engine.js';
+import { tablasGrupos } from './public-index/torneo-corto.js';
 import { CANCHAS, canchaDe, canchaDeTorneo, jornadaId, enVivoId } from './public-index/canchas.js';
 import { expandirTorneo } from './public-index/partidos-compactos.js';
 import { escucharConVersion, almacenVersiones, VERSION_TORNEOS, VERSION_JORNADAS } from './public-index/versiones.js';
@@ -13,7 +14,7 @@ import {
     minutosPara, textoCuentaRegresiva, tablaConMovimiento, figurasDeTorneo, laminasDeEspera, torneoPorNombre,
     eventosNuevos, eventosIniciales, textoEvento, agregarEventos, claveDePartido, faltasDe,
     goleadoresDelPartido, itemsMarquesina,
-    PREVIA_MIN, REVISAR_VERSION_MS, previaDePartido, recordsDeTorneos, esHorarioNocturno, proximaApertura, firmaDeTexto,
+    PREVIA_MIN, REVISAR_VERSION_MS, previaDePartido, recordsDeTorneos, esHorarioNocturno, esquemaConJornada, proximaApertura, firmaDeTexto,
     copaParaTV, COPA_CADA_MS,
 } from './public-index/tv-pantalla.js';
 import { canchaDeTV, sinNocturnoTV, rutaTV } from './public-index/rutas.js';
@@ -446,14 +447,14 @@ createApp({
 
         const anotadores = (lado) => goleadoresDelPartido(state.partido, lado);
 
-        /** Día de la jornada (los domingos ya muestra el lunes). */
-        const diaHoy = computed(() => diaDeHoy(new Date(state.ahora)));
+        /** Día de la jornada (los domingos sin partidos ya muestra el lunes). */
+        const diaHoy = computed(() => diaDeJuego(state.jornada, new Date(state.ahora)));
 
         /** Partidos de hoy que faltan por jugar, a partir de la hora actual (con 30 min de margen). */
         const proximos = computed(() => {
             const ahora = new Date(state.ahora);
             const minutos = ahora.getHours() * 60 + ahora.getMinutes() - 30;
-            const esDomingo = ahora.getDay() === 0;
+            const esDomingo = ahora.getDay() === 0 && diaHoy.value !== 'Domingo';
             return Object.entries(state.jornada)
                 .map(([key, v]) => ({
                     key,
@@ -536,6 +537,8 @@ createApp({
             const r = tablaConMovimiento(torneoLamina.value, state.ahora);
             return { ...r, filas: r.filas.slice(0, FILAS_TABLA), mas: Math.max(0, r.filas.length - FILAS_TABLA) };
         });
+        const gruposLamina = computed(() => (lamina.value?.tipo === 'grupos' && torneoLamina.value ? tablasGrupos(torneoLamina.value) : null));
+        const llaveLamina = computed(() => (lamina.value?.tipo === 'llave' && torneoLamina.value ? cuadroLiguilla(torneoLamina.value) : null));
         const figurasLamina = computed(() =>
             lamina.value?.tipo === 'figuras' && torneoLamina.value ? figurasDeTorneo(torneoLamina.value) : null);
         /** El patrocinador grande y la promo cambian en cada vuelta del carrusel. */
@@ -586,7 +589,7 @@ createApp({
         });
         const nocturno = computed(() => !SIN_NOCTURNO_URL && estado.value === 'waiting' && esHorarioNocturno(state.ahora, horasHoy.value));
         const apertura = computed(() => {
-            const a = proximaApertura(state.ahora, ESQUEMA, DIAS_SEMANA);
+            const a = proximaApertura(state.ahora, esquemaConJornada(state.ahora, ESQUEMA, state.jornada, DIAS_SEMANA), DIAS_SEMANA);
             if (!a) return null;
             return a.hoy ? `Abrimos hoy a las ${a.hora}` : `Abrimos el ${a.dia.toLowerCase()} a las ${a.hora}`;
         });
@@ -596,7 +599,7 @@ createApp({
         return {
             ...toRefs(state), cancha: CANCHA, canchas: CANCHAS, cambiarCancha, estado, faltas, ordenados, anotadores,
             proximos, ultimos, diaHoy, iniciales, pantallaCompleta, activarSonido, logosVisibles, logoRoto,
-            laminas, lamina, torneoLamina, tablaLamina, figurasLamina, patrocinadorLamina, promo, host,
+            laminas, lamina, torneoLamina, tablaLamina, gruposLamina, llaveLamina, figurasLamina, patrocinadorLamina, promo, host,
             marquesina, duracionMarquesina, textoEvento, iconoEvento, FALTAS_AVISO, previa, nocturno, apertura,
         };
     }

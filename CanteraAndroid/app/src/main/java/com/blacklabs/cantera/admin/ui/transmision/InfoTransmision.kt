@@ -46,6 +46,8 @@ data class InfoTransmision(
     val relojTexto: String = "00:00",
     /** Pantalla con datos del partido (alineaciones, resumen o tabla) puesta encima del video, o null. */
     val tablero: PantallasVideo.Tablero? = null,
+    /** El torneo del partido lleva tabla (los de eliminación directa no). */
+    val conTabla: Boolean = true,
     /** Acaba de volver la señal después de cortarse (se ve unos segundos). */
     val senalRecuperada: Boolean = false,
     /** Se está grabando la copia del video en el teléfono. */

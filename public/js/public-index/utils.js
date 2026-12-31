@@ -29,10 +29,17 @@ export function diaDeHoy(ahora = new Date()) {
     return d === 0 ? DIAS[0] : DIAS[d - 1];
 }
 
-/** Fecha de cada día de la semana actual (la semana va de domingo a sábado, como el id de semana). */
+/**
+ * Día que se abre primero: hoy; en domingo, el lunes, salvo que ese domingo haya partidos (torneos cortos).
+ * [partidos]: { 'Domingo-10:00': … } de la jornada.
+ */
+export const diaDeJuego = (partidos, ahora = new Date()) =>
+    (ahora.getDay() === 0 && Object.keys(partidos || {}).some(k => k.startsWith('Domingo-')) ? 'Domingo' : diaDeHoy(ahora));
+
+/** Fecha de cada día de la semana actual, con su domingo (la semana va de domingo a sábado, como el id de semana). */
 export function fechasDeLaSemana(ahora = new Date()) {
     const domingo = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate() - ahora.getDay());
-    return Object.fromEntries(DIAS.map((dia, i) => [dia, new Date(domingo.getFullYear(), domingo.getMonth(), domingo.getDate() + i + 1)]));
+    return Object.fromEntries(['Domingo', ...DIAS].map((dia, i) => [dia, new Date(domingo.getFullYear(), domingo.getMonth(), domingo.getDate() + i)]));
 }
 
 /** Inicio de la semana actual (domingo 00:00). */

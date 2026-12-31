@@ -60,9 +60,17 @@ Definidas en `public/js/public-index/canchas.js` y `CanteraAndroid/…/data/Canc
 - **Juego limpio** en el editor (app y panel): faltas, amarillas, rojas y puntos por partido de cada equipo, y los 5 jugadores más castigados (`domain/JuegoLimpio.kt` ↔ `admin/torneos/juego-limpio.js`). 0 lecturas.
 - **Cédula arbitral** para imprimir desde el marcador: plantillas con suspendidos marcados, casillas, refuerzos, marcador, MVP y firmas (`domain/Cedula.kt` ↔ `admin/partidos/cedula.js`; la app imprime con el servicio de impresión de Android).
 
+### Torneos cortos: eliminación directa y Mundial (app y panel)
+
+- `torneos/{id}.tipo` = `directa` (4 a 8 equipos) o `mundial` (4 a 12, grupos y eliminatorias). Sin `tipo` es de liga. Duran una semana cuando mucho.
+- Todo lo suyo va en `torneos/{id}.corto`: `sorteo`, `tercerLugar`, `horarios` propios (`'2027-01-15 10:00'`, cualquier día y hora), `partidos` (id, ronda, fecha, hora y equipos o de dónde salen: `1A`, `G:C1`, `P:S1`, `T1`…), `publicado` y `semanas`. Cada partido jugado guarda su id en `games[].corto`.
+- **La llave no se guarda, se calcula de los resultados** (`conLlave`), con el formato de `configLiguilla`: así la leen la web, la TV, Inicio y el Salón. En Firestore el torneo sigue `activo` hasta «Cerrar torneo».
+- «Publicar calendario» copia sus partidos a `jornadas_semanales` con `corto` (y `porDefinir` si falta un equipo). Guardar un resultado llena la siguiente ronda en la misma transacción. Jornada nunca los crea, cambia ni borra (`conservarCortos`), y el autogenerador respeta los horarios que se enciman (50 minutos por juego) y a todos los que podrían llegar a un partido sin definir.
+- Lógica pura: `public-index/torneo-corto.js` ↔ `domain/TorneoCorto.kt` (`scripts/torneo-corto.test.mjs` ↔ `TorneoCortoTest.kt`). Pantallas: `admin/torneos/corto.js` ↔ `ui/torneos/TorneoCortoSection.kt`.
+
 ### Jornada semanal (app)
 - Un documento por semana y cancha (`2026-W45`, `2026-W45_f7`).
-- Autogenerador (`domain/JornadaGenerator.kt`): arma un calendario "todos contra todos" (con 12 equipos, 11 jornadas sin repetir rival), nunca más de 2 partidos por equipo y sin dejar equipos sin jugar.
+- Autogenerador (`domain/JornadaGenerator.kt`): arma un calendario "todos contra todos" (con 12 equipos, 11 jornadas sin repetir rival), nunca más de 2 partidos por equipo y sin dejar equipos sin jugar. Los horarios que sobran se llenan con segundos partidos (`domain/RellenoJornada.kt` ↔ `rellenar` en `jornada/generador.js`; nunca en liguilla), no usa horarios que ya pasaron (`Horarios.pasados` ↔ `horariosPasados`) y programa los cruces de liguilla aunque el equipo ya haya jugado una vez esa semana.
 - Los partidos a mano también respetan los horarios permitidos del torneo (`JornadaGenerator.horarioPermitido`); uno viejo fuera de horario puede quedarse donde está, pero no moverse a otro no permitido.
 - **Jugadores en dos canchas a la misma hora** (`domain/Empalmes.kt` / `jornada/empalmes.js`): la Jornada revisa las plantillas de los torneos activos; un equipo que comparte jugadores (por ficha o por nombre) con otro que ya juega a esa hora en lo publicado de otra cancha no puede jugar ahí. El autogenerador lo evita; a mano, la Jornada avisa con los nombres en el horario, al guardar, al autogenerar y al publicar. (Antes se ligaban equipos a mano en `equipos_ligados`; se quitó.)
 
@@ -445,6 +453,16 @@ cd CanteraAndroid
 
 Incluye liguilla, generador de jornada, estadísticas de torneo y del POS, resúmenes, cobranza de la escuelita, canchas, horarios, tamaño de torneo y renombrado de equipos. También las **pruebas de UI** de cobrar y del corte de caja (`ui/caja/CajaUiTest.kt`), que corren con Robolectric sin emulador.
 
+### Simulación de jornadas
+
+Doble clic en `probar-jornadas.command` o:
+
+```bash
+npm run probar:jornadas            # agrega -- --app para correr también las pruebas de Kotlin
+```
+
+Juega 18 jornadas y las finales con el generador real del panel (`herramientas/simular-jornadas/`): torneos de 7 a 18 equipos, 15 jugadores por equipo y jugadores repetidos entre categorías y canchas. También 120 torneos cortos (eliminación directa y Mundial) metidos entre las ligas. **❌** es una regla rota (termina con error); **⚠️** es un límite conocido. No usa Firebase ni toca datos. Opciones: `--jornadas 18`, `--semilla 1`.
+
 ### Recalculo de resúmenes del POS
 
 ```bash
@@ -531,7 +549,7 @@ Luego abre un Pull Request hacia `main`. Convenciones en [`BEST_PRACTICES.md`](B
 - **Historiales por páginas con cursor** (`admin/comun/paginas.js` ↔ `domain/Paginas.kt`): la bitácora escucha en vivo solo las 100 más recientes y «Cargar más» pide las 100 anteriores una vez con `startAfter` (antes el panel volvía a escuchar 200, 300… y leía todo otra vez).
 - La app comparte **una sola escucha de torneos activos** entre la barra, Torneos, Jornada, Cobros y Partidos (`CanteraRepository.torneos()` con `shareIn`), igual que el catálogo de la tienda.
 - **Medir lecturas por visita:** abre la web con `?medir` y escribe `lecturasCantera()` en la consola: cuenta los documentos que llegan del servidor por sección (aprox.). Hoy una visita nueva cuesta ~6 (uno por torneo activo + jornada + jugadores).
-- Los mapas grandes que nunca se consultan (`torneos.games/equipos/configLiguilla/…`, `jornadas_semanales.partidos`, `resumen.jugadores`) están fuera de los índices (`firestore.indexes.json → fieldOverrides`): las escrituras son más baratas y rápidas. Despliega con `firebase deploy --only firestore:indexes`.
+- Los mapas grandes que nunca se consultan (`torneos.games/equipos/configLiguilla/corto/…`, `jornadas_semanales.partidos`, `resumen.jugadores`) están fuera de los índices (`firestore.indexes.json → fieldOverrides`): las escrituras son más baratas y rápidas. Despliega con `firebase deploy --only firestore:indexes`.
 
 ---
 

@@ -33,6 +33,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import com.blacklabs.cantera.admin.domain.TablaPosiciones
+import com.blacklabs.cantera.admin.domain.TorneoCorto
 import com.blacklabs.cantera.admin.ui.components.FranjaTorneo
 import com.blacklabs.cantera.admin.ui.theme.torneoColor
 import androidx.compose.material.icons.filled.EmojiEvents
@@ -94,6 +95,8 @@ fun TorneosScreen(
     /** Partidos programados esta semana por torneo (lo que se ve en Jornada). */
     programadosPorTorneo: Map<String, Int>,
     onVerJornada: (torneoId: String) -> Unit,
+    /** Avisa si hay un torneo con cambios sin guardar, para preguntar antes de cambiar de cancha o de sección. */
+    onSinGuardar: (Boolean) -> Unit = {},
     vm: TorneosViewModel = viewModel(),
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
@@ -102,6 +105,7 @@ fun TorneosScreen(
     val snackbar = remember { SnackbarHostState() }
     var navegacionPendiente by remember { mutableStateOf<(() -> Unit)?>(null) }
 
+    LaunchedEffect(state.hayCambios) { onSinGuardar(state.hayCambios) }
     LaunchedEffect(Unit) { vm.mensajes.collect { snackbar.showSnackbar(it) } }
 
     // Sincroniza el borrador con el elemento abierto en el navegador
@@ -299,13 +303,15 @@ private fun TorneoCard(
     val colores = MaterialTheme.colorScheme
     val color = torneoColor(torneo.id)
     val activo = torneo.status != TorneoStatus.Inactivo
+    val esCorto = TorneoCorto.esCorto(torneo)
     val lider = remember(torneo.games, torneo.equipos) {
-        if (torneo.games.isEmpty()) null else TablaPosiciones.calcular(torneo).firstOrNull()
+        if (torneo.games.isEmpty() || esCorto) null else TablaPosiciones.calcular(torneo).firstOrNull()
     }
     val destacado: String? = when {
         torneo.status == TorneoStatus.Liguilla && torneo.configLiguilla != null ->
-            torneo.configLiguilla.campeon?.let { "🏆 Campeón: $it" } ?: "Liguilla · ${torneo.configLiguilla.rondaActual}"
+            torneo.configLiguilla.campeon?.let { "🏆 Campeón: $it" } ?: "${if (esCorto) torneo.tipo.label else "Liguilla"} · ${torneo.configLiguilla.rondaActual}"
         lider != null && lider.pj > 0 -> "1° ${lider.nombre} · ${lider.pts} pts"
+        esCorto -> torneo.tipo.label
         else -> null
     }
     Card(
@@ -330,7 +336,14 @@ private fun TorneoCard(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
-                    StatusChip(torneo.status, Modifier.padding(start = 8.dp))
+                    StatusChip(
+                        torneo.status, Modifier.padding(start = 8.dp),
+                        texto = when {
+                            !esCorto || torneo.status != TorneoStatus.Liguilla -> torneo.status.label
+                            torneo.configLiguilla?.campeon != null -> "Terminado"
+                            else -> "Eliminatorias"
+                        },
+                    )
                 }
                 // Cifras
                 Row(verticalAlignment = Alignment.Bottom) {

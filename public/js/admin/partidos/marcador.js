@@ -10,6 +10,7 @@ import { obtenerIdSemana, diaDeSlot, horaDeSlot } from '../comun/horarios.js';
 import { fechasDeLaSemana } from '../../public-index/utils.js';
 import { cedulaHtml } from './cedula.js';
 import { imprimirHtml } from '../comun/imprimir.js';
+import { exigeGanador } from '../../public-index/torneo-corto.js';
 import { canchaDe } from '../../public-index/canchas.js';
 import { isoDia } from '../tienda/resumen.js';
 import { elegibilidad, avisoTamano } from '../torneos/dominio.js';
@@ -56,7 +57,8 @@ crearPagina({
                 const js = await getDoc(jornadaRef(semana, canchaId));
                 const raw = js.get('partidos')?.[key];
                 if (!raw) throw new Error('El partido ya no existe en la jornada');
-                const p = { key, local: nombreDe(raw.local), visitor: nombreDe(raw.visitor), torneoId: raw.torneoId || '', nombreTorneo: raw.nombreTorneo || '', status: raw.status };
+                const p = { key, local: nombreDe(raw.local), visitor: nombreDe(raw.visitor), torneoId: raw.torneoId || '', nombreTorneo: raw.nombreTorneo || '', status: raw.status, corto: raw.corto || null };
+                if (raw.porDefinir) throw new Error('Este partido todavía no tiene a sus dos equipos: faltan resultados de la ronda anterior.');
                 const t = await buscarTorneo(p);
                 if (!t) throw new Error('No se encontró el torneo de este partido');
                 p.torneoId = t.id;
@@ -197,7 +199,7 @@ crearPagina({
             + (s.ganadorDesempate ? ` (gana ${s.ganadorDesempate} en ${canchaDe(canchaId).desempate})` : s.empate ? ` (empate tras ${canchaDe(canchaId).desempate}: 2 puntos cada uno)` : '')
             + ' y el partido quedará cerrado. Elige al mejor jugador (opcional).');
         /** Siguieron empatados después del desempate: 2 puntos a cada equipo. En liguilla no se permite. */
-        const enLiguilla = () => s.torneo?.status === 'liguilla' && !!s.torneo?.configLiguilla;
+        const enLiguilla = () => (s.partido?.corto ? exigeGanador(s.partido.corto) : s.torneo?.status === 'liguilla' && !!s.torneo?.configLiguilla);
         const empatarDesempate = () => { if (enLiguilla()) return; s.ganadorDesempate = null; s.empate = true; s.desempate = false; abrirMvp(); };
         async function finalizar() {
             const p = s.partido, sel = s.mvp?.sel, des = s.ganadorDesempate, empate = s.empate && !enLiguilla() && !des;
@@ -229,7 +231,7 @@ crearPagina({
         async function guardarFinal(p, des, empate, mvp, gl, gv) {
             try {
                 const procesar = (l) => l.filter(x => x.asistencia || x.goles > 0).map(x => ({ nombre: x.nombre, ...(x.goles ? { goles: x.goles } : {}), ...(x.faltas ? { faltas: x.faltas } : {}), ...(x.rojas ? { rojas: x.rojas } : {}), ...(x.jugadorId ? { jugadorId: x.jugadorId } : {}) }));
-                const game = { timestamp: new Date().toISOString(), local: { nombre: p.local, jugadores: procesar(s.local) }, visitor: { nombre: p.visitor, jugadores: procesar(s.visitor) }, ...(des ? { ganadorShootouts: des } : {}), ...(mvp ? { mvp } : {}), ...(empate ? { empateDesempate: true } : {}) };
+                const game = { timestamp: new Date().toISOString(), local: { nombre: p.local, jugadores: procesar(s.local) }, visitor: { nombre: p.visitor, jugadores: procesar(s.visitor) }, ...(des ? { ganadorShootouts: des } : {}), ...(mvp ? { mvp } : {}), ...(empate ? { empateDesempate: true } : {}), ...(p.corto ? { corto: p.corto } : {}) };
                 const stats = {};
                 for (const x of [...s.local, ...s.visitor]) if (x.asistencia && x.jugadorId) stats[x.jugadorId] = { partidos: 1, goles: x.goles, faltas: x.faltas };
                 if (mvp?.jugadorId && stats[mvp.jugadorId]) stats[mvp.jugadorId].mvp = 1;

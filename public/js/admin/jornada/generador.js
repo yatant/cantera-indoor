@@ -2,10 +2,14 @@
 // no toca lo puesto a mano, solo cruza equipos del mismo torneo en sus horarios permitidos, prioriza a
 // quien menos ha jugado y los cruces menos repetidos (calendario todos contra todos), y da un partido
 // extra al equipo impar si sobra horario. Nadie juega más de 2 veces por semana. Regla 8: un equipo
-// nunca juega a la hora en que alguno de sus jugadores juega en otra cancha (ver empalmes.js). Función pura.
-import { DIAS, ESQUEMA, slotKey } from '../comun/horarios.js';
+// nunca juega a la hora en que alguno de sus jugadores juega en otra cancha (ver empalmes.js). Regla 9: no usa
+// horarios que ya pasaron. Regla 10: con `llenar`, los horarios que sobran se llenan con segundos partidos (nunca en
+// liguilla). Regla 11: no crea, mueve ni completa partidos de torneos cortos (tienen su propio calendario) ni usa los
+// horarios que se les enciman. Función pura.
+import { DIAS, ESQUEMA, slotKey, diaDeSlot } from '../comun/horarios.js';
 import { crucesPendientes } from '../torneos/dominio.js';
 import { normalizarNombre } from '../comun/nombres.js';
+import { esCorto, bloqueadosPorCortos } from '../../public-index/torneo-corto.js';
 
 const MAX_POR_SEMANA = 2;
 const clave = (n) => String(n || '').trim().toLowerCase();
@@ -43,11 +47,16 @@ export const torneosParaHorarioManual = (torneos, slot, actual = null, origen = 
 
 /**
  * [actuales]: { slot: { local, visitor, torneoId, nombreTorneo, status? } }. [ocupadosEquipo]: { slot: Set(nombres
- * normalizados) } de equipos que no pueden jugar ahí (regla 8). Regresa { partidos, agregados, sinPartido }.
+ * normalizados) } de equipos que no pueden jugar ahí (regla 8). [pasados]: horarios que ya pasaron (regla 9).
+ * [llenar]: segundos partidos en los horarios que sobren (regla 10). Regresa { partidos, agregados, completados,
+ * sinPartido, segundos: partidos puestos solo para llenar, liguillaPendiente: ["A vs B"] cruces sin lugar esta semana }.
  */
-export function generarJornada(torneos, actuales, bloqueados = new Set(), ocupadosEquipo = {}) {
+export function generarJornada(torneos, actuales, bloqueados = new Set(), ocupadosEquipo = {}, { pasados = new Set(), llenar = false } = {}) {
+    torneos = torneos.filter(t => !esCorto(t));
+    const claves = DIAS.flatMap(d => ESQUEMA[d].map(h => slotKey(d, h)));
+    bloqueados = new Set([...bloqueados, ...pasados, ...Object.keys(bloqueadosPorCortos(actuales, claves))]);
     // Primero: los horarios con un solo equipo se completan con un rival ahí mismo (el equipo no se mueve)
-    const { partidos: completos, completados } = completarSinRival(torneos, actuales, ocupadosEquipo);
+    const { partidos: completos, completados } = completarSinRival(torneos, actuales, ocupadosEquipo, pasados);
     actuales = completos;
     let r = generarUnaVez(torneos, actuales, bloqueados, ocupadosEquipo);
     // Regla 8: si algún cruce no cupo, los equipos que quedaron libres se vuelven a cruzar entre sí
@@ -56,7 +65,113 @@ export function generarJornada(torneos, actuales, bloqueados = new Set(), ocupad
         if (otra.agregados === 0) break;
         r = otra;
     }
-    return { partidos: r.partidos, agregados: Object.keys(r.partidos).length - Object.keys(actuales).length, completados, sinPartido: r.sinPartido };
+    const { partidos, segundos } = rellenar(torneos, r.partidos, bloqueados, ocupadosEquipo, llenar);
+    const activos = torneos.filter(t => t.status !== 'inactivo');
+    return {
+        partidos, agregados: Object.keys(partidos).length - Object.keys(actuales).length, completados, segundos,
+        sinPartido: equiposSinPartido(activos, contarTablero(activos, partidos)),
+        liguillaPendiente: activos.filter(esLiguilla).flatMap(t => crucesPendientes(t).filter(c => !cruceEnTablero(t, c, partidos)).map(c => `${c.local} vs ${c.visitante}`)),
+    };
+}
+
+/** Texto de lo que hizo distinto el autogenerador: segundos partidos, liguilla sin lugar y horarios pasados. Igual que JornadaGenerator.avisoAutogenerar. */
+export function avisoAutogenerar({ segundos, liguillaPendiente: l }, pasadosLibres) {
+    return (segundos ? ` ${segundos === 1 ? '1 es un segundo partido' : `${segundos} son segundos partidos`} para llenar horarios.` : '')
+        + (l.length ? ` ${l.length === 1 ? '1 cruce de liguilla quedó' : `${l.length} cruces de liguilla quedaron`} sin lugar (falta horario o un equipo ya juega 2 veces esta semana): ${l.slice(0, 3).join(', ')}${l.length > 3 ? ` y ${l.length - 3} más` : ''}.` : '')
+        + (pasadosLibres ? ` No se ${pasadosLibres === 1 ? 'usó 1 horario que ya pasó' : `usaron ${pasadosLibres} horarios que ya pasaron`}.` : '');
+}
+
+/** Partidos de la semana por equipo: `${torneoId}|${clave}` → n. Sin torneo conocido, cuenta en el que tenga a esos equipos. */
+function contarTablero(activos, partidos) {
+    const veces = new Map();
+    for (const p of Object.values(partidos)) {
+        if (p.corto) continue; // de un torneo corto: no cuenta para la liga aunque se repitan nombres de equipos
+        const ns = [p.local, p.visitor].filter(Boolean).map(clave);
+        let del = activos.filter(t => t.id === p.torneoId);
+        if (!del.length) del = activos.filter(t => ns.every(n => nombres(t).map(clave).includes(n)));
+        for (const t of del) for (const n of ns) veces.set(`${t.id}|${n}`, (veces.get(`${t.id}|${n}`) || 0) + 1);
+    }
+    return veces;
+}
+
+/** Equipos sin ningún partido en la semana (en liguilla, solo los que tienen cruce pendiente). */
+const equiposSinPartido = (activos, veces) => activos.flatMap(t => {
+    const enLig = esLiguilla(t) ? new Set(crucesPendientes(t).flatMap(c => [c.local, c.visitante])) : null;
+    return nombres(t).filter(n => (!enLig || enLig.has(n)) && !veces.get(`${t.id}|${clave(n)}`));
+});
+
+/** El cruce ya está programado sin jugar (o uno de sus equipos espera rival en un horario). */
+const cruceEnTablero = (t, c, partidos) => Object.values(partidos).some(p => {
+    if (p.torneoId !== t.id || p.status === 'finalizado') return false;
+    const par = [clave(c.local), clave(c.visitante)];
+    return par.includes(clave(p.local)) && (!p.visitor || par.includes(clave(p.visitor)));
+});
+
+const menor = (a, b) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i]; return false; };
+
+/**
+ * Horarios que siguen libres: primero para equipos que se quedaron sin partido (dos sin partido entre sí, luego uno contra
+ * alguien con 1) y, con [llenar], segundos partidos hasta que no quepan más. Nadie pasa de 2 por semana y la liguilla no
+ * entra (ahí solo se juegan los cruces). Prefiere el torneo que menos ha avanzado, el cruce menos repetido, a quienes
+ * menos han jugado y no repetir equipo el mismo día. Igual que JornadaGenerator.rellenar de la app.
+ */
+function rellenar(torneos, actuales, bloqueados, ocupadosEquipo, llenar) {
+    const orden = DIAS.flatMap(d => ESQUEMA[d].map(h => slotKey(d, h)));
+    const activos = torneos.filter(t => t.status !== 'inactivo');
+    const res = { ...actuales }, veces = contarTablero(activos, actuales);
+    let segundos = 0;
+    const libres = new Set(orden.filter(k => !(k in actuales) && !bloqueados.has(k)));
+    const par = (a, b) => (a < b ? `${a}\u0000${b}` : `${b}\u0000${a}`);
+    const datos = activos.filter(t => t.status !== 'liguilla').map(t => {
+        const d = { t, equipos: nombres(t).filter((n, i, l) => l.findIndex(x => clave(x) === clave(n)) === i), horarios: new Set(t.horariosPermitidos || []), pj: {}, enf: {}, dias: {}, total: 0 };
+        for (const g of t.games || []) contar(d, g.local?.nombre, g.visitor?.nombre);
+        for (const [k, p] of Object.entries(actuales)) if (p.torneoId === t.id) {
+            if (p.status !== 'finalizado') contar(d, p.local, p.visitor);
+            for (const n of [p.local, p.visitor]) if (n) (d.dias[clave(n)] ??= new Set()).add(diaDeSlot(k));
+        }
+        return d;
+    });
+    function contar(d, a, b) {
+        a = clave(a); b = clave(b);
+        for (const n of [a, b]) if (n) d.pj[n] = (d.pj[n] || 0) + 1;
+        if (a && b) { d.enf[par(a, b)] = (d.enf[par(a, b)] || 0) + 1; d.total++; }
+    }
+    const demanda = Object.fromEntries(orden.map(k => [k, datos.filter(d => d.horarios.has(k)).length]));
+    const cabe = (k, n) => !ocupadosEquipo[k]?.has(normalizarNombre(n));
+
+    /** Mejor partido con al menos [ceros] equipos sin jugar esta semana, o null. */
+    function buscar(ceros) {
+        let mejor = null;
+        datos.forEach((d, i) => {
+            const slots = orden.filter(k => libres.has(k) && d.horarios.has(k));
+            if (!slots.length) return;
+            const vez = d.equipos.map(n => veces.get(`${d.t.id}|${clave(n)}`) || 0), pj = d.equipos.map(n => d.pj[clave(n)] || 0);
+            for (let x = 0; x < d.equipos.length; x++) for (let y = x + 1; y < d.equipos.length; y++) {
+                if (vez[x] >= MAX_POR_SEMANA || vez[y] >= MAX_POR_SEMANA || (vez[x] === 0) + (vez[y] === 0) < ceros) continue;
+                const a = d.equipos[x], b = d.equipos[y];
+                const llave = [ceros ? 0 : d.total / d.equipos.length, d.enf[par(clave(a), clave(b))] || 0, Math.max(pj[x], pj[y]), pj[x] + pj[y], i, x, y];
+                if (mejor && !menor(llave, mejor.llave)) continue;
+                const repite = k => (d.dias[clave(a)]?.has(diaDeSlot(k)) || d.dias[clave(b)]?.has(diaDeSlot(k)) ? 1 : 0);
+                let slot = null, ls = null;
+                slots.forEach((k, j) => {
+                    if (!cabe(k, a) || !cabe(k, b)) return;
+                    const l = [repite(k), demanda[k], j];
+                    if (!ls || menor(l, ls)) { slot = k; ls = l; }
+                });
+                if (slot) mejor = { d, a, b, slot, llave };
+            }
+        });
+        return mejor;
+    }
+    for (const ceros of llenar ? [2, 1, 0] : [2, 1]) for (let m; (m = buscar(ceros));) {
+        const { d, a, b, slot } = m;
+        res[slot] = { local: a, visitor: b, torneoId: d.t.id, nombreTorneo: d.t.nombre };
+        libres.delete(slot);
+        contar(d, a, b);
+        for (const n of [a, b].map(clave)) { veces.set(`${d.t.id}|${n}`, (veces.get(`${d.t.id}|${n}`) || 0) + 1); (d.dias[n] ??= new Set()).add(diaDeSlot(slot)); }
+        if (!ceros) segundos++;
+    }
+    return { partidos: res, segundos };
 }
 
 /**
@@ -65,13 +180,13 @@ export function generarJornada(torneos, actuales, bloqueados = new Set(), ocupad
  * menos ha jugado y luego el que menos partidos lleva; no se usa uno con jugadores en otra cancha a esa hora.
  * Regresa { partidos, completados: [claves] }. Igual que JornadaGenerator.completarSinRival de la app.
  */
-export function completarSinRival(torneos, actuales, ocupadosEquipo = {}) {
+export function completarSinRival(torneos, actuales, ocupadosEquipo = {}, pasados = new Set()) {
     const orden = Object.fromEntries(DIAS.flatMap(d => ESQUEMA[d].map(h => slotKey(d, h))).map((k, i) => [k, i]));
     const activos = torneos.filter(t => t.status !== 'inactivo');
     const res = { ...actuales }, completados = [];
     const veces = new Map(); // `${torneoId}|${clave}` → partidos en el tablero
     for (const p of Object.values(actuales)) for (const n of [p.local, p.visitor]) if (n) veces.set(`${p.torneoId}|${clave(n)}`, (veces.get(`${p.torneoId}|${clave(n)}`) || 0) + 1);
-    const pendientes = Object.keys(actuales).filter(k => !actuales[k].visitor && actuales[k].status !== 'finalizado')
+    const pendientes = Object.keys(actuales).filter(k => !actuales[k].visitor && actuales[k].status !== 'finalizado' && !pasados.has(k))
         .sort((a, b) => (orden[a] ?? 1e9) - (orden[b] ?? 1e9));
     for (const k of pendientes) {
         const p = actuales[k], t = activos.find(x => x.id === p.torneoId);
@@ -129,21 +244,15 @@ function generarUnaVez(torneos, actuales, bloqueados, ocupadosEquipo) {
     const orden = Object.fromEntries(DIAS.flatMap(d => ESQUEMA[d].map(h => slotKey(d, h))).map((k, i) => [k, i]));
     const activos = torneos.filter(t => t.status !== 'inactivo');
 
-    const veces = new Map(); // `${torneoId}|${clave}` → n
-    for (const p of Object.values(actuales)) {
-        const ns = [p.local, p.visitor].filter(Boolean).map(clave);
-        let del = activos.filter(t => t.id === p.torneoId);
-        if (!del.length) del = activos.filter(t => ns.every(n => nombres(t).map(clave).includes(n)));
-        for (const t of del) for (const n of ns) veces.set(`${t.id}|${n}`, (veces.get(`${t.id}|${n}`) || 0) + 1);
-    }
+    const veces = contarTablero(activos, actuales);
     const enTablero = (t, n) => veces.get(`${t.id}|${clave(n)}`) || 0;
     const libres = Object.fromEntries(activos.map(t => [t.id, nombres(t).filter(n => !enTablero(t, n))]));
 
     const hLig = [], hReg = {}, hExtra = [];
     for (const t of activos) {
         if (esLiguilla(t)) {
-            const l = new Set(libres[t.id]);
-            crucesPendientes(t).filter(c => l.has(c.local) && l.has(c.visitante)).forEach(c => hLig.push({ torneo: t, cruce: [c.local, c.visitante] }));
+            // Un equipo que ya jugó esta semana (p. ej. la última jornada regular) puede jugar su cruce, hasta el máximo
+            crucesPendientes(t).filter(c => enTablero(t, c.local) < MAX_POR_SEMANA && enTablero(t, c.visitante) < MAX_POR_SEMANA && !cruceEnTablero(t, c, actuales)).forEach(c => hLig.push({ torneo: t, cruce: [c.local, c.visitante] }));
         } else {
             const l = libres[t.id];
             hReg[t.id] = Array.from({ length: Math.floor(l.length / 2) }, () => ({ torneo: t, cruce: null }));
@@ -170,7 +279,7 @@ function generarUnaVez(torneos, actuales, bloqueados, ocupadosEquipo) {
 
     // Regla 8: horarios que nadie tomó, por si un cruce no cabe en los suyos por un empalme
     const libresSlots = new Set(Object.keys(orden).filter(k => !(k in actuales) && !bloqueados.has(k) && dueno[k] == null));
-    const res = { ...actuales }, juegan = new Set();
+    const res = { ...actuales };
     for (const t of activos) {
         const asig = slotsPorTorneo[t.id] || []; if (!asig.length) continue;
         const lig = esLiguilla(t);
@@ -190,14 +299,9 @@ function generarUnaVez(torneos, actuales, bloqueados, ocupadosEquipo) {
             if (v.some(x => x >= MAX_POR_SEMANA)) return;
             semana[c[0]] = v[0] + 1; semana[c[1]] = v[1] + 1;
             res[k] = { local: c[0], visitor: c[1], torneoId: t.id, nombreTorneo };
-            juegan.add(`${t.id}|${c[0]}`); juegan.add(`${t.id}|${c[1]}`);
         });
     }
-    const sinPartido = activos.flatMap(t => {
-        const enLig = esLiguilla(t) ? new Set(crucesPendientes(t).flatMap(c => [c.local, c.visitante])) : null;
-        return libres[t.id].filter(n => (!enLig || enLig.has(n)) && !juegan.has(`${t.id}|${n}`));
-    });
-    return { partidos: res, agregados: Object.keys(res).length - Object.keys(actuales).length, sinPartido };
+    return { partidos: res, agregados: Object.keys(res).length - Object.keys(actuales).length, sinPartido: equiposSinPartido(activos, contarTablero(activos, res)) };
 }
 
 function crucesRegulares(torneo, libres, cantidad, vecesEnTablero) {

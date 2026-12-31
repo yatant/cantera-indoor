@@ -5,7 +5,6 @@ import com.blacklabs.cantera.admin.data.PartidoSemana
 import com.blacklabs.cantera.admin.data.Renta
 import com.blacklabs.cantera.admin.data.minutosDe
 import com.blacklabs.cantera.admin.data.textoHora
-import java.time.DayOfWeek
 import java.time.LocalDate
 
 /**
@@ -22,9 +21,8 @@ object AgendaRentas {
         val texto get() = "${textoHora(inicioMin)}–${textoHora(finMin)} $descripcion"
     }
 
-    /** Nombre del día en [Horarios.dias] ("Lunes"…"Sábado"); null en domingo (no hay jornada). */
-    fun diaJornada(fecha: LocalDate): String? =
-        if (fecha.dayOfWeek == DayOfWeek.SUNDAY) null else Horarios.dias[fecha.dayOfWeek.value - 1]
+    /** Nombre del día en la jornada ("Domingo"…"Sábado"; en domingo solo hay partidos de torneos cortos). */
+    fun diaJornada(fecha: LocalDate): String = Horarios.diaDeFecha(fecha)
 
     /**
      * Partidos de la jornada de ese día como intervalos. Cada partido dura hasta el siguiente horario
@@ -35,16 +33,17 @@ object AgendaRentas {
         partidos: Map<String, PartidoSemana>,
         esquema: Map<String, List<String>>,
     ): List<Ocupado> {
-        val dia = diaJornada(fecha) ?: return emptyList()
+        val dia = diaJornada(fecha)
         return partidos.values.filter { it.dia == dia }.map { p ->
             val (ini, fin) = intervaloSlot(dia, p.hora, esquema)
-            Ocupado(ini, fin, "${p.local} vs ${p.visitor ?: "?"} (liga)")
+            Ocupado(ini, fin, "${p.local} vs ${p.visitor ?: "?"} (${if (p.corto != null) p.nombreTorneo else "liga"})")
         }.sortedBy { it.inicioMin }
     }
 
-    /** Minutos de inicio y fin de un partido en ese horario: hasta el siguiente del esquema o [DURACION_PARTIDO_MIN]. */
+    /** Minutos de inicio y fin de un partido en ese horario: hasta el siguiente del esquema o [DURACION_PARTIDO_MIN] (el último, o uno fuera del esquema). */
     fun intervaloSlot(dia: String, hora: String, esquema: Map<String, List<String>>): Pair<Int, Int> {
         val ini = minutosDe(hora)
+        if (hora !in esquema[dia].orEmpty()) return ini to ini + DURACION_PARTIDO_MIN
         val fin = esquema[dia].orEmpty().map(::minutosDe).filter { it > ini }.minOrNull() ?: (ini + DURACION_PARTIDO_MIN)
         return ini to fin
     }
@@ -65,15 +64,17 @@ object AgendaRentas {
         esquema: Map<String, List<String>>,
         rentas: List<Renta>,
         canchaId: String,
+        /** Tablero: agrega el domingo y las horas que solo tienen los torneos cortos. */
+        partidos: Map<String, PartidoSemana> = emptyMap(),
     ): Map<String, List<Renta>> {
         val activas = rentas.filter { it.canchaId == canchaId && !it.cancelada }
         if (activas.isEmpty()) return emptyMap()
         return buildMap {
-            for (dia in Horarios.dias) {
+            for (dia in TorneoCorto.diasConPartidos(partidos)) {
                 val fecha = fechaDelDia(domingo, dia).toString()
                 val delDia = activas.filter { it.fecha == fecha }
                 if (delDia.isEmpty()) continue
-                for (hora in esquema[dia].orEmpty()) {
+                for (hora in TorneoCorto.horasDelDia(partidos, dia, esquema)) {
                     val (ini, fin) = intervaloSlot(dia, hora, esquema)
                     val choca = delDia.filter { it.inicioMin < fin && ini < it.finMin }.sortedBy { it.inicioMin }
                     if (choca.isNotEmpty()) put(Horarios.slotKey(dia, hora), choca)

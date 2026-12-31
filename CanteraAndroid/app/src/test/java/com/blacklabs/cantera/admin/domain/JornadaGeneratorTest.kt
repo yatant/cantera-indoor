@@ -1,9 +1,12 @@
 package com.blacklabs.cantera.admin.domain
 
+import com.blacklabs.cantera.admin.data.ConfigLiguilla
+import com.blacklabs.cantera.admin.data.Cruce
 import com.blacklabs.cantera.admin.data.Equipo
 import com.blacklabs.cantera.admin.data.Game
 import com.blacklabs.cantera.admin.data.GameTeam
 import com.blacklabs.cantera.admin.data.PartidoSemana
+import com.blacklabs.cantera.admin.data.Ronda
 import com.blacklabs.cantera.admin.data.Torneo
 import com.blacklabs.cantera.admin.data.TorneoStatus
 import org.junit.Assert.assertEquals
@@ -223,5 +226,85 @@ class JornadaGeneratorTest {
         val solo = JornadaGenerator.generar(listOf(torneo(listOf("A", "B"))), antes, ocupadosEquipo = mapOf(lunes[3] to setOf(Empalmes.clave("B"))))
         assertEquals(null, solo.partidos.getValue(lunes[3]).visitor)
         assertEquals(emptyList<String>(), solo.completados)
+    }
+
+    // ---- Reglas 9 y 10, liguilla a media semana y equipos fuera (mismos casos que scripts/jornada.test.mjs) ----
+
+    private fun enLiguilla(equipos: List<String>, cruces: List<Pair<String, String>>, ronda: String = "Semifinales") =
+        torneo(equipos).copy(
+            status = TorneoStatus.Liguilla,
+            configLiguilla = ConfigLiguilla(ronda, equipos, equipos, mapOf(ronda to Ronda(cruces.map { Cruce(it.first, it.second) }))),
+        )
+
+    @Test
+    fun `no usa horarios que ya pasaron ni completa partidos ahi`() {
+        val pasados = lunes.take(4).toSet()
+        val antes = mapOf(lunes[1] to PartidoSemana(lunes[1], "A", null, "t1", "Liga t1"))
+        val r = JornadaGenerator.generar(listOf(torneo(listOf("A", "B", "C", "D", "E"))), antes, pasados = pasados, llenar = true)
+        assertTrue(r.agregados > 0)
+        assertEquals(antes[lunes[1]], r.partidos[lunes[1]])
+        assertEquals(setOf(lunes[1]), r.partidos.keys intersect pasados)
+    }
+
+    @Test
+    fun `llena los horarios que sobran con segundos partidos, maximo 2 por equipo y sin repetir cruce`() {
+        val r = JornadaGenerator.generar(listOf(torneo(listOf("A", "B", "C", "D"))), emptyMap(), llenar = true)
+        assertEquals(4, r.agregados)
+        assertEquals(2, r.segundos)
+        assertEquals(mapOf("A" to 2, "B" to 2, "C" to 2, "D" to 2), vecesPorEquipo(r.partidos.values))
+        assertEquals(4, r.partidos.values.map { setOf(it.local, it.visitor) }.toSet().size)
+        assertEquals(0, JornadaGenerator.generar(listOf(torneo(listOf("A", "B", "C", "D"), lunes.take(2))), emptyMap(), llenar = true).segundos)
+    }
+
+    @Test
+    fun `al llenar prefiere otro dia y respeta a los jugadores de otra cancha`() {
+        val t = listOf(torneo(listOf("A", "B"), listOf(lunes[0], lunes[1], "Martes-15:30")))
+        assertEquals(setOf(lunes[0], "Martes-15:30"), JornadaGenerator.generar(t, emptyMap(), llenar = true).partidos.keys)
+        val r = JornadaGenerator.generar(t, emptyMap(), ocupadosEquipo = mapOf("Martes-15:30" to setOf("A")), llenar = true)
+        assertEquals(setOf(lunes[0], lunes[1]), r.partidos.keys)
+    }
+
+    @Test
+    fun `la liguilla se programa aunque el equipo ya haya jugado una vez esa semana`() {
+        val t = listOf(enLiguilla(listOf("A", "B", "C", "D"), listOf("A" to "D", "B" to "C")))
+        fun jugado(k: String) = k to PartidoSemana(k, "A", "B", "t1", "Liga t1", status = "finalizado")
+        val r = JornadaGenerator.generar(t, mapOf(jugado(lunes[0])), llenar = true)
+        assertEquals(2, r.agregados)
+        assertEquals(emptyList<String>(), r.liguillaPendiente)
+        assertEquals(0, JornadaGenerator.generar(t, r.partidos, llenar = true).agregados)
+        val dos = JornadaGenerator.generar(t, mapOf(jugado(lunes[0]), jugado(lunes[1])))
+        assertEquals(0, dos.agregados)
+        assertEquals(listOf("A vs D", "B vs C"), dos.liguillaPendiente)
+    }
+
+    @Test
+    fun `los eliminados de liguilla nunca reciben partido, ni al llenar horarios`() {
+        val t = enLiguilla(listOf("A", "B", "C", "D", "E", "F"), listOf("A" to "B"), "Final")
+        val r = JornadaGenerator.generar(listOf(t), emptyMap(), llenar = true)
+        assertEquals(listOf("A" to "B"), r.partidos.values.map { it.local to it.visitor })
+        assertTrue(r.sinPartido.isEmpty())
+    }
+
+    @Test
+    fun `no deja fuera a equipos que caben en un horario libre`() {
+        val horarios = lunes.take(3)
+        val r = JornadaGenerator.generar(
+            listOf(torneo(listOf("A", "B", "C", "D"), horarios)), emptyMap(), ocupadosEquipo = horarios.associateWith { setOf("C") },
+        )
+        assertEquals(listOf("C"), r.sinPartido)
+    }
+
+    @Test
+    fun `aviso de segundos partidos, liguilla sin lugar y horarios pasados`() {
+        fun r(segundos: Int, vararg l: String) = JornadaGenerator.Resultado(emptyMap(), 0, emptyList(), segundos = segundos, liguillaPendiente = l.toList())
+        assertEquals("", JornadaGenerator.avisoAutogenerar(r(0), 0))
+        assertEquals(
+            " 1 es un segundo partido para llenar horarios. 1 cruce de liguilla quedó sin lugar (falta horario o un equipo ya juega 2 veces esta semana): A vs B. No se usó 1 horario que ya pasó.",
+            JornadaGenerator.avisoAutogenerar(r(1, "A vs B"), 1),
+        )
+        assertEquals(
+            " 3 son segundos partidos para llenar horarios. 4 cruces de liguilla quedaron sin lugar (falta horario o un equipo ya juega 2 veces esta semana): A vs B, C vs D, E vs F y 1 más. No se usaron 20 horarios que ya pasaron.",
+            JornadaGenerator.avisoAutogenerar(r(3, "A vs B", "C vs D", "E vs F", "G vs H"), 20),
+        )
     }
 }

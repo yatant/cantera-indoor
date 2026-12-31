@@ -7,8 +7,8 @@ import com.blacklabs.cantera.admin.data.TorneoStatus
 import com.blacklabs.cantera.admin.data.normalizarNombre
 
 /**
- * Empalmes entre canchas por jugadores: los horarios son los mismos en todas las canchas, así que un jugador
- * no puede jugar en una cancha a la misma hora que otro equipo suyo juega en otra. Se revisan las plantillas
+ * Empalmes entre canchas por jugadores: un jugador no puede jugar en una cancha mientras otro equipo suyo juega en
+ * otra (cada partido dura 50 minutos; los torneos cortos pueden empezar a cualquier hora). Se revisan las plantillas
  * de los torneos activos (no hay que ligar nada a mano). Lógica pura; igual que public/js/admin/jornada/empalmes.js.
  */
 object Empalmes {
@@ -34,11 +34,14 @@ object Empalmes {
     /**
      * Por horario, los equipos de [canchaId] que comparten jugadores con un equipo que ya juega a esa hora en
      * otra cancha. [torneos]: los activos de todas las canchas. [otrasJornadas]: id de cancha → partidos de la semana.
+     * [horarios]: claves de esta cancha que también se revisan contra partidos que empiezan a otra hora pero se enciman.
+     * De un partido de torneo corto sin equipos definidos cuentan todos los que podrían jugarlo.
      */
     fun ocupados(
         canchaId: String,
         torneos: List<Torneo>,
         otrasJornadas: Map<String, Map<String, PartidoSemana>>,
+        horarios: Collection<String> = emptyList(),
     ): Map<String, List<Empalme>> {
         class Eq(val equipo: String, val jugadores: LinkedHashMap<String, String> = linkedMapOf())
         val porCancha = mutableMapOf<String, MutableList<Eq>>()
@@ -54,16 +57,47 @@ object Empalmes {
         for ((c, jornada) in otrasJornadas) {
             if (c == canchaId) continue
             for ((slot, p) in jornada) {
-                for (nombre in listOfNotNull(p.local, p.visitor)) {
+                val slots = listOf(slot) + horarios.filter { it != slot && TorneoCorto.clavesChocan(it, slot) }
+                for (nombre in equiposDe(p, torneos)) {
                     val otro = porCancha[c].orEmpty().firstOrNull { clave(it.equipo) == clave(nombre) } ?: continue
                     for (a in aqui) {
                         val jugadores = a.jugadores.filterKeys { it in otro.jugadores }.values.toList()
-                        if (jugadores.isNotEmpty()) r.getOrPut(slot) { mutableListOf() } += Empalme(a.equipo, otro.equipo, c, jugadores)
+                        if (jugadores.isEmpty()) continue
+                        for (k in slots) {
+                            val l = r.getOrPut(k) { mutableListOf() }
+                            if (l.none { it.equipo == a.equipo && it.otro == otro.equipo && it.canchaId == c }) l += Empalme(a.equipo, otro.equipo, c, jugadores)
+                        }
                     }
                 }
             }
         }
         return r
+    }
+
+    /** Equipos de un partido; si es de un torneo corto y falta definirlos, los que podrían jugarlo. */
+    private fun equiposDe(p: PartidoSemana, torneos: List<Torneo>): List<String> {
+        val corto = if (p.porDefinir) torneos.firstOrNull { it.id == p.torneoId }?.corto else null
+        return corto?.let { TorneoCorto.posibles(it.partidos, p.corto.orEmpty()) } ?: listOfNotNull(p.local, p.visitor)
+    }
+
+    /**
+     * Para el calendario de un torneo corto ([torneo], con su cancha, equipos y corto.horarios): a qué horas no pueden
+     * jugar sus equipos porque tienen jugadores en otra cancha. [jornadas]: semana → cancha → partidos.
+     * Regresa '2027-01-15 10:00' → empalmes.
+     */
+    fun ocupadosCorto(torneo: Torneo, torneos: List<Torneo>, jornadas: Map<String, Map<String, Map<String, PartidoSemana>>>): Map<String, List<Empalme>> {
+        val todos = torneos.filter { it.id != torneo.id } + torneo.copy(status = TorneoStatus.Activo)
+        fun claveDe(h: String) = TorneoCorto.claveJornada(h.take(10), h.drop(11))
+        return buildMap {
+            for ((semana, otras) in jornadas) {
+                val suyos = torneo.corto?.horarios.orEmpty().filter { TorneoCorto.semanaDeFecha(it.take(10)) == semana }
+                val o = ocupados(torneo.canchaId, todos, otras, suyos.map(::claveDe))
+                for (h in suyos) {
+                    val l = o[claveDe(h)].orEmpty().filter { e -> torneo.equipos.any { clave(it.nombre) == clave(e.equipo) } }
+                    if (l.isNotEmpty()) put(h, l)
+                }
+            }
+        }
     }
 
     /** Para el autogenerador: horario → nombres normalizados de los equipos que no pueden jugar ahí. */

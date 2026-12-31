@@ -196,6 +196,25 @@
                 </div>
               </template>
 
+              <template v-else-if="lamina.tipo === 'grupos' && gruposLamina">
+                <div class="lam-tit"><small>{{ torneoLamina.nombre }}</small><h2>Fase de grupos</h2></div>
+                <div class="grupos-tv">
+                  <table v-for="(g, k) in gruposLamina" :key="g.grupo" class="tabla entra" :style="{ '--i': k }">
+                    <thead><tr><th class="eq">Grupo {{ g.grupo }}</th><th>PJ</th><th>DG</th><th>Pts</th></tr></thead>
+                    <tbody><tr v-for="f in g.tabla" :key="f.nombre"><td class="eq">{{ f.nombre }}</td><td>{{ f.pj }}</td><td>{{ f.dg > 0 ? '+' + f.dg : f.dg }}</td><td class="pts">{{ f.pts }}</td></tr></tbody>
+                  </table>
+                </div>
+              </template>
+
+              <template v-else-if="lamina.tipo === 'llave' && llaveLamina">
+                <div class="lam-tit"><small>{{ torneoLamina.nombre }}</small><h2>{{ torneoLamina.configLiguilla.campeon ? 'Campeón: ' + torneoLamina.configLiguilla.campeon : 'Eliminatorias' }}</h2></div>
+                <div class="llave-tv">
+                  <div v-for="(r, k) in llaveLamina" :key="r.nombre" class="entra" :class="{ actual: r.actual }" :style="{ '--i': k }"><h3>{{ r.nombre }}</h3>
+                    <div v-for="(c, i) in r.cruces" :key="i" class="cruce-tv"><div v-for="(eq, j) in [c.local, c.visitante]" :key="j" :class="{ gana: c.ganador === eq, pierde: c.ganador && c.ganador !== eq }"><span>{{ eq }}</span><b>{{ c.marcador ? c.marcador[j] : '' }}</b></div></div>
+                  </div>
+                </div>
+              </template>
+
               <template v-else-if="lamina.tipo === 'figuras' && figurasLamina">
                 <div class="lam-tit"><small>{{ torneoLamina.nombre }}</small><h2>Figuras del torneo</h2></div>
                 <div class="figuras">

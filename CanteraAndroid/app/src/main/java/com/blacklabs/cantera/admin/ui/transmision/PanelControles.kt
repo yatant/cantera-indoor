@@ -441,7 +441,7 @@ private fun iconoTablero(t: PantallasVideo.Tablero) = when (t) {
 @Composable
 private fun Tableros(info: InfoTransmision, onTablero: (PantallasVideo.Tablero?) -> Unit) {
     val hayPartido = info.partido != null
-    PantallasVideo.Tablero.entries.forEach { t ->
+    PantallasVideo.Tablero.entries.filter { it != PantallasVideo.Tablero.Tabla || info.conTabla }.forEach { t ->
         val puesta = t == info.tablero
         BotonPantalla(iconoTablero(t), t.boton, puesta, enabled = hayPartido) { onTablero(if (puesta) null else t) }
     }

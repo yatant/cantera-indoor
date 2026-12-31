@@ -1,6 +1,5 @@
 package com.blacklabs.cantera.admin.domain
 
-import com.blacklabs.cantera.admin.data.Horarios
 import com.blacklabs.cantera.admin.data.PartidoSemana
 import com.blacklabs.cantera.admin.data.Rol
 import com.blacklabs.cantera.admin.data.Torneo
@@ -31,9 +30,7 @@ object Inicio {
 
     /** Partidos programados de [dia] (los que ya tienen local), en el orden del horario. Igual que Partidos. */
     fun partidosDelDia(partidos: Collection<PartidoSemana>, dia: String): List<PartidoSemana> {
-        val orden = Horarios.esquema[dia].orEmpty()
-        return partidos.filter { it.dia == dia && it.local.isNotBlank() }
-            .sortedWith(compareBy<PartidoSemana> { orden.indexOf(it.hora) }.thenBy { it.hora })
+        return partidos.filter { it.dia == dia && it.local.isNotBlank() }.sortedBy { it.hora }
     }
 
     data class ResumenDia(
@@ -57,7 +54,7 @@ object Inicio {
         val lista = partidosDelDia(partidos, dia)
         val enVivo = { p: PartidoSemana -> !p.finalizado && p.key == enVivoKey }
         val pendientes = lista.filter { !it.finalizado }
-        val atrasado = { p: PartidoSemana -> ahoraMin != null && p.visitor != null && !enVivo(p) && ahoraMin - minutosDe(p.hora) > ATRASO_MIN }
+        val atrasado = { p: PartidoSemana -> ahoraMin != null && p.visitor != null && !p.porDefinir && !enVivo(p) && ahoraMin - minutosDe(p.hora) > ATRASO_MIN }
         val proximos = pendientes.filterNot(atrasado)
         return ResumenDia(
             total = lista.size,
@@ -67,7 +64,7 @@ object Inicio {
             atrasados = pendientes.filter(atrasado),
             proximos = proximos,
             enJuego = proximos.firstOrNull(enVivo),
-            siguiente = proximos.firstOrNull { it.visitor != null && !enVivo(it) },
+            siguiente = proximos.firstOrNull { it.visitor != null && !it.porDefinir && !enVivo(it) },
         )
     }
 
@@ -81,7 +78,10 @@ object Inicio {
         for (p in partidos) {
             if (p.local.isBlank()) continue
             val id = p.torneoId.ifBlank { p.nombreTorneo }
-            val t = por[id] ?: ActividadTorneo(id, p.nombreTorneo.ifBlank { "Sin torneo" }, 0, 0)
+            val t = por[id] ?: ActividadTorneo(
+                // Los de torneos cortos traen también la ronda: «Copa - Final»
+                id, (if (p.corto != null) p.nombreTorneo.substringBeforeLast(" - ") else p.nombreTorneo).ifBlank { "Sin torneo" }, 0, 0,
+            )
             por[id] = t.copy(programados = t.programados + 1, jugados = t.jugados + if (p.finalizado) 1 else 0)
         }
         val colador = java.text.Collator.getInstance(java.util.Locale.forLanguageTag("es"))
@@ -304,6 +304,8 @@ object Inicio {
         val ronda: String? = null,
         val pendientes: Int = 0,
         val campeon: String? = null,
+        /** Eliminación directa o Mundial. */
+        val corto: Boolean = false,
     )
 
     /**
@@ -316,18 +318,21 @@ object Inicio {
         return torneos.map { t ->
             val c = t.configLiguilla
             val nombre = t.nombre.ifBlank { "Torneo" }
+            val corto = TorneoCorto.esCorto(t)
             if (t.status == TorneoStatus.Liguilla && c != null) {
-                if (c.campeon != null) EstadoTorneo(t.id, nombre, Fase.Campeon, campeon = c.campeon)
-                else EstadoTorneo(t.id, nombre, Fase.Liguilla, ronda = c.rondaActual.ifBlank { null }, pendientes = Liguilla.crucesPendientes(t).size)
+                if (c.campeon != null) EstadoTorneo(t.id, nombre, Fase.Campeon, campeon = c.campeon, corto = corto)
+                else EstadoTorneo(t.id, nombre, Fase.Liguilla, ronda = c.rondaActual.ifBlank { null }, pendientes = Liguilla.crucesPendientes(t).size, corto = corto)
             } else {
                 val n = t.equipos.size
-                val vuelta = n * (n - 1) / 2
+                // En un torneo corto la fase regular es la de grupos (y no hay un solo líder)
+                val vuelta = if (corto) t.corto?.partidos.orEmpty().count { it.grupo != null } else n * (n - 1) / 2
                 val jugados = t.games.size
                 val pct = if (vuelta > 0) minOf(100, Math.round(jugados * 100.0 / vuelta).toInt()) else 0
-                val lider = if (jugados > 0) TablaPosiciones.calcular(t).firstOrNull() else null
+                val lider = if (jugados > 0 && !corto) TablaPosiciones.calcular(t).firstOrNull() else null
                 EstadoTorneo(
                     t.id, nombre, Fase.Regular, lider = lider?.nombre, liderPts = lider?.pts ?: 0, jugados = jugados, vuelta = vuelta, pct = pct,
-                    aviso = when { vuelta > 0 && jugados >= vuelta -> "Vuelta completa"; pct >= VUELTA_CERCA_PCT -> "Vuelta por cerrar"; else -> null },
+                    aviso = when { corto -> null; vuelta > 0 && jugados >= vuelta -> "Vuelta completa"; pct >= VUELTA_CERCA_PCT -> "Vuelta por cerrar"; else -> null },
+                    corto = corto,
                 )
             }
         }.sortedWith(compareBy<EstadoTorneo> { it.fase.ordinal }.thenByDescending { it.pct }.thenComparator { a, b -> col.compare(a.nombre, b.nombre) })

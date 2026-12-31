@@ -113,7 +113,7 @@
             <a v-if="esAdmin" class="btn" href="/admin/jornada"><i class="fa-solid fa-calendar-days"></i>Ir a Jornada</a>
           </div>
           <div v-else class="cuentas">
-            <a v-for="(p, i) in hoy.proximos.slice(0, MAX_PROXIMOS)" :key="p.key" class="card partido-card entrada" :class="{ destacado: p.key === hoy.siguiente?.key, 'sin-rival': !p.visitor }" :style="{ '--n': i, '--tc': colorTorneo(p.torneoId) }" :href="p.visitor ? urlMarcador(s.cancha, p.key) : (esAdmin ? '/admin/jornada' : '/admin/partidos')">
+            <a v-for="(p, i) in hoy.proximos.slice(0, MAX_PROXIMOS)" :key="p.key" class="card partido-card entrada" :class="{ destacado: p.key === hoy.siguiente?.key, 'sin-rival': !p.visitor || p.porDefinir }" :style="{ '--n': i, '--tc': colorTorneo(p.torneoId) }" :href="p.visitor ? urlMarcador(s.cancha, p.key) : (esAdmin ? '/admin/jornada' : '/admin/partidos')">
               <span class="hora-bloque"><b>{{ p.hora }}</b><small>HRS</small></span>
               <span class="partido-info">
                 <span class="partido-torneo"><span class="faint truncate">{{ p.torneo }}</span><span v-if="p.enVivo" class="en-vivo">EN VIVO</span><span v-else-if="p.key === hoy.siguiente?.key" class="pill-siguiente">Siguiente</span></span>
@@ -151,12 +151,13 @@
               <span class="punto-torneo" aria-hidden="true"></span>
               <span class="truncate"><b>{{ t.nombre }}</b>
                 <small class="faint" v-if="t.fase === 'campeon'"> · Campeón: {{ t.campeon }}</small>
-                <small class="faint" v-else-if="t.fase === 'liguilla'"> · Liguilla, {{ t.ronda }}{{ t.pendientes ? ' · ' + t.pendientes + (t.pendientes === 1 ? ' cruce' : ' cruces') + ' por jugar' : ' · lista para avanzar' }}</small>
+                <small class="faint" v-else-if="t.fase === 'liguilla'"> · {{ t.corto ? '' : 'Liguilla, ' }}{{ t.ronda }}{{ t.pendientes ? ' · ' + t.pendientes + (t.pendientes === 1 ? ' cruce' : ' cruces') + ' por jugar' : (t.corto ? ' · listo para cerrar' : ' · lista para avanzar') }}</small>
                 <small class="faint" v-else-if="t.lider"> · Líder: {{ t.lider }} ({{ t.liderPts }} pts)</small>
+                <small class="faint" v-else-if="t.corto && t.jugados"> · Fase de grupos</small>
                 <small class="faint" v-else> · Sin partidos jugados</small>
               </span>
               <span v-if="t.fase === 'regular'" class="inicio-torneo-cifra" :title="'Partidos jugados de ' + t.vuelta + ' de una vuelta'">{{ t.jugados }}/{{ t.vuelta }}</span>
-              <span v-else class="pill-siguiente">{{ t.fase === 'campeon' ? 'Terminado' : 'Liguilla' }}</span>
+              <span v-else class="pill-siguiente">{{ t.fase === 'campeon' ? 'Terminado' : t.corto ? 'Eliminatorias' : 'Liguilla' }}</span>
               <template v-if="t.fase === 'regular'">
                 <span class="barra-avance" role="progressbar" :aria-valuenow="t.pct" aria-valuemin="0" aria-valuemax="100" :aria-label="t.nombre + ': ' + t.pct + '% de la primera vuelta'"><span :style="{ width: t.pct + '%' }"></span></span>
                 <small v-if="t.aviso" class="inicio-torneo-aviso">{{ t.aviso }}</small>

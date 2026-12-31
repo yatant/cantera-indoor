@@ -67,16 +67,19 @@ internal val TorneoStatus.descripcion: String
     get() = when (this) {
         TorneoStatus.Activo -> "Temporada regular: aparece en Jornada y en la página pública."
         TorneoStatus.Inactivo -> "Pausado u oculto: no se programa ni se muestra."
-        TorneoStatus.Liguilla -> "Fase final por eliminación. Mejor iníciala desde la sección Liguilla."
+        TorneoStatus.Liguilla -> "Fase final por eliminación. Se inicia desde la sección Liguilla."
     }
 
-/** Tres tarjetas grandes en lugar de un control pequeño, con lo que significa cada estado. */
+/** Tarjetas grandes en lugar de un control pequeño, con lo que significa cada estado. «Liguilla» solo sale si ya se inició. */
 @Composable
-internal fun EstadoSection(draft: TorneoDraft, vm: TorneosViewModel) {
+internal fun EstadoSection(draft: TorneoDraft, torneo: Torneo?, vm: TorneosViewModel) {
     val colores = MaterialTheme.colorScheme
     SectionCard("Estado") {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TorneoStatus.entries.forEach { status ->
+            // En un torneo corto la fase se calcula sola: activo o inactivo, y «Terminado» cuando ya tiene campeón
+            val estados = if (!draft.esCorto) Liguilla.estadosDisponibles(torneo, draft.status)
+            else listOf(if (draft.status == TorneoStatus.Liguilla) TorneoStatus.Liguilla else TorneoStatus.Activo, TorneoStatus.Inactivo)
+            estados.forEach { status ->
                 val sel = draft.status == status
                 val acento = when (status) {
                     TorneoStatus.Activo -> Emerald500
@@ -99,7 +102,7 @@ internal fun EstadoSection(draft: TorneoDraft, vm: TorneosViewModel) {
                         Icon(status.icono, null, tint = if (sel) acento else colores.onSurfaceVariant)
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            status.label.uppercase(),
+                            (if (draft.esCorto && status == TorneoStatus.Liguilla) "Terminado" else status.label).uppercase(),
                             style = MaterialTheme.typography.labelMedium,
                             color = if (sel) colores.onSurface else colores.onSurfaceVariant,
                         )
@@ -107,7 +110,12 @@ internal fun EstadoSection(draft: TorneoDraft, vm: TorneosViewModel) {
                 }
             }
         }
-        Text(draft.status.descripcion, style = MaterialTheme.typography.bodySmall, color = colores.onSurfaceVariant)
+        Text(
+            when {
+                !draft.esCorto || draft.status == TorneoStatus.Inactivo -> draft.status.descripcion
+                draft.status == TorneoStatus.Liguilla -> "Ya tiene campeón. Archívalo cuando ya no quieras mostrarlo."
+                else -> "Se juega con su propio calendario y aparece en la página pública."
+            }, style = MaterialTheme.typography.bodySmall, color = colores.onSurfaceVariant)
     }
 }
 

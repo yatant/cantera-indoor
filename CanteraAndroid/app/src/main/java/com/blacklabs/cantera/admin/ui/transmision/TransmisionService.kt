@@ -143,7 +143,7 @@ class TransmisionService : Service(), ConnectChecker {
         scope.launch {
             com.blacklabs.cantera.admin.data.CanteraRepository.instance.torneos()
                 .catch { emit(emptyList()) }
-                .collect { torneos = it; redibujarTablero(); tiras.redibujarCinta() }
+                .collect { torneos = it; revisarTabla(); redibujarTablero(); tiras.redibujarCinta() }
         }
         activo.value = this
     }
@@ -285,6 +285,7 @@ class TransmisionService : Service(), ConnectChecker {
         // Lo pendiente era del partido anterior
         avisos.quitar()
         _info.value.espera?.let(::ponerEspera)
+        revisarTabla()
         if (partido == null) ponerTablero(null) else redibujarTablero()
         tiras.redibujarCinta()
         actualizarMarcador()
@@ -369,6 +370,13 @@ class TransmisionService : Service(), ConnectChecker {
         if (tablero != null && _info.value.partido == null) return
         _info.update { it.copy(tablero = tablero, espera = if (tablero != null) null else it.espera) }
         if (tablero == null && _info.value.espera == null) capas.espera(null) else redibujarTablero()
+    }
+
+    /** Un torneo de eliminación directa no lleva tabla: esconde su botón y la quita si estaba puesta. */
+    private fun revisarTabla() {
+        val con = PantallasVideo.conTabla(_info.value.partido?.let { PantallasVideo.torneoDe(torneos, it.torneoId, it.torneo) })
+        _info.update { it.copy(conTabla = con) }
+        if (!con && _info.value.tablero == PantallasVideo.Tablero.Tabla) ponerTablero(null)
     }
 
     /** Vuelve a dibujar la pantalla de datos puesta (llegó un gol, una tarjeta o cambió la tabla). */

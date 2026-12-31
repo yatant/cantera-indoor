@@ -14,8 +14,10 @@ import { CANCHAS, canchaDe } from '../../public-index/canchas.js';
 import { dinero, parseCentavos, centavosATexto, isoDia } from '../tienda/resumen.js';
 import {
     tablaPosiciones, descripcionLiguilla, iniciarLiguilla, avanzarLiguilla, estadisticasAlCerrar, ganadorDelCruce, partidosDe,
-    equiposEsperando, elegibilidad, registrarRenombre, estimarTamano, avisoTamano, MIN_EQUIPOS, MAX_EQUIPOS,
+    equiposEsperando, estadosDisponibles, elegibilidad, registrarRenombre, estimarTamano, avisoTamano, MIN_EQUIPOS, MAX_EQUIPOS,
 } from './dominio.js';
+import { usarCorto, cortoDe } from './corto.js';
+import { esCorto, tipoDe, guardarCorto } from '../../public-index/torneo-corto.js';
 import { juegoLimpioEquipos, juegoLimpioJugadores } from './juego-limpio.js';
 
 const { reactive, computed, watch } = Vue;
@@ -25,7 +27,9 @@ const ATAJOS = [
 ];
 const copia = (x) => JSON.parse(JSON.stringify(x));
 const draftDe = (t) => ({
-    id: t.id, nombre: t.nombre || '', status: t.status || 'activo', canchaId: canchaDe(t.cancha).id,
+    id: t.id, nombre: t.nombre || '', canchaId: canchaDe(t.cancha).id, tipo: tipoDe(t), corto: cortoDe(t),
+    // La fase de un torneo corto se calcula sola: aquí solo está activo o inactivo hasta que tiene campeón
+    status: esCorto(t) && t.status !== 'inactivo' && !t.configLiguilla?.campeon ? 'activo' : t.status || 'activo',
     equipos: (t.equipos || []).map(e => ({ nombre: e.nombre, jugadores: (e.jugadores || []).map(j => (typeof j === 'string' ? { nombre: j } : { nombre: j.nombre, ...(j.jugadorId ? { jugadorId: j.jugadorId } : {}) })) })),
     horarios: [...(t.horariosPermitidos || [])].sort(), renombres: {},
     cuotas: { inscripcionCent: t.cuotas?.inscripcionCent || 0, arbitrajeCent: t.cuotas?.arbitrajeCent || 0 },
@@ -79,6 +83,12 @@ crearPagina({
             if (hayCambios.value && !await confirmar('Tienes cambios sin guardar. ¿Descartarlos?', { titulo: 'Cambios sin guardar', boton: 'Descartar', peligro: true })) return;
             s.draft = null; s.original = null;
         }
+        /** Cambiar de cancha cierra el torneo abierto: pregunta antes si tiene cambios (espejo de conAviso en AdminApp.kt). */
+        async function elegirCancha(id) {
+            if (id === s.cancha) return;
+            await cerrar();
+            if (!s.draft) s.cancha = id;
+        }
         const descartar = () => { s.draft = copia(s.original); s.cuotaInsc = centavosATexto(s.draft.cuotas.inscripcionCent); s.cuotaArb = centavosATexto(s.draft.cuotas.arbitrajeCent); };
         watch(() => [s.cuotaInsc, s.cuotaArb], () => {
             if (!s.draft) return;
@@ -89,11 +99,11 @@ crearPagina({
 
         // ----- Equipos -----
         function agregarEquipo() {
-            const n = s.nuevoEquipo.trim().toUpperCase(); if (!n) return;
+            const n = s.nuevoEquipo.trim().toUpperCase(); if (!n || corto.equiposCerrados()) return;
             if (yaExiste(n, s.draft.equipos.map(e => e.nombre))) { avisar(`Ya existe un equipo llamado ${n}`, true); return; }
             s.draft.equipos.push({ nombre: n, jugadores: [] }); s.nuevoEquipo = '';
         }
-        const abrirVarios = () => (s.dialogo = { tipo: 'varios', texto: '' });
+        const abrirVarios = () => corto.equiposCerrados() || (s.dialogo = { tipo: 'varios', texto: '' });
         const abrirRenombrar = (i) => (s.dialogo = { tipo: 'renombrar', i, texto: s.draft.equipos[i].nombre });
         function aceptarDialogo() {
             const d = s.dialogo;
@@ -110,11 +120,13 @@ crearPagina({
                 const actual = s.draft.equipos[d.i].nombre;
                 s.draft.renombres = registrarRenombre(s.draft.renombres, new Set(s.original.equipos.map(e => e.nombre)), actual, n);
                 s.draft.equipos[d.i].nombre = n;
+                corto.renombrarEnCorto(actual, n);
             }
             s.dialogo = null;
         }
         async function quitarEquipo(i) {
             const e = s.draft.equipos[i];
+            if (corto.equiposCerrados()) return;
             if (!await confirmar('Sus partidos jugados se conservan en el historial.', { titulo: `¿Quitar ${e.nombre}?`, boton: 'Quitar', peligro: true })) return;
             if (s.draft?.equipos[i] !== e) return;  // la lista cambió mientras se preguntaba
             s.draft.equipos.splice(i, 1);
@@ -129,6 +141,13 @@ crearPagina({
         // Pasos para poder jugar (mismos que EncabezadoTorneo en la app)
         const pasos = computed(() => {
             const d = s.draft; if (!d) return [];
+            if (esCorto(d)) return [
+                { nombre: 'Nombre', id: 't-nombre', ok: !!d.nombre.trim() },
+                { nombre: 'Equipos', id: 't-equipos', ok: !corto.errorTipo.value },
+                { nombre: 'Plantillas', id: 't-equipos', ok: d.equipos.length > 0 && d.equipos.every(e => e.jugadores.length > 0) },
+                { nombre: 'Calendario', id: 't-calendario', ok: d.corto.partidos.length > 0 },
+                { nombre: 'Publicado', id: 't-calendario', ok: d.corto.publicado },
+            ];
             return [
                 { nombre: 'Nombre', id: 't-nombre', ok: !!d.nombre.trim() },
                 { nombre: 'Horarios', id: 't-horarios', ok: d.horarios.length > 0 },
@@ -213,7 +232,7 @@ crearPagina({
                         registrarEnBitacora(usuario(), 'cuotas_cambiadas', `${datos.nombre}: inscripción ${dinero(cuotasAntes.inscripcionCent)} → ${dinero(d.cuotas.inscripcionCent)}, arbitraje ${dinero(cuotasAntes.arbitrajeCent)} → ${dinero(d.cuotas.arbitrajeCent)}`, `torneos/${id}`).catch(() => {});
                     }
                 }
-                const g = { ...datos, id, equipos: res.equipos, renombres: {} };
+                const g = { ...datos, id, equipos: res.equipos, renombres: {}, corto: esCorto(datos) ? cortoDe({ corto: res.corto || guardarCorto(null, datos.corto) }) : datos.corto };
                 s.draft = g; s.original = copia(g);
                 if (s.mostrarInactivos || d.status === 'inactivo') cargarInactivos();
                 const aviso = avisoTamano(g.nombre, res.bytes);
@@ -229,7 +248,9 @@ crearPagina({
         }
 
         // ----- Liguilla -----
-        const tabla = computed(() => (torneo.value ? tablaPosiciones(torneo.value) : []));
+        const estados = computed(() => (!s.draft || !esCorto(s.draft) ? estadosDisponibles(torneo.value, s.draft?.status) : [s.draft.status === 'liguilla' ? 'liguilla' : 'activo', 'inactivo']));
+        const nombreEstado = (k, t) => (esCorto(t) && k === 'liguilla' ? (t.configLiguilla?.campeon ? 'Terminado' : 'Eliminatorias') : ESTADOS[k]);
+        const tabla = computed(() => (torneo.value && !esCorto(torneo.value) ? tablaPosiciones(torneo.value) : []));
         // Juego limpio con los partidos del torneo abierto (0 lecturas). Igual que JuegoLimpioSection en la app.
         const limpio = computed(() => (torneo.value ? { equipos: juegoLimpioEquipos(torneo.value), jugadores: juegoLimpioJugadores(torneo.value) } : null));
         const abrirLiguilla = () => (s.liguilla = { cantidad: Math.min(8, Math.max(MIN_EQUIPOS, torneo.value.equipos.length)) });
@@ -260,6 +281,7 @@ crearPagina({
                 else {
                     const c = estadisticasAlCerrar(t, config.campeon);
                     const r = await cerrarLiguilla(t.id, config, c.stats);
+                    if (esCorto(t) && s.draft?.id === t.id) s.draft.status = s.original.status = 'liguilla';
                     avisar(c.goleadores.length ? `${exito} · Goleador: ${c.goleadores.join(', ')} (${c.golesGoleador})` : exito);
                     avisoSalon(r);
                 }
@@ -303,12 +325,13 @@ crearPagina({
                 avisar(n > 0 ? `${t.nombre} archivado · ${n} jornadas viejas borradas` : `${t.nombre} archivado`);
             } catch (e) { avisar('No se pudo archivar: ' + msj(e), true); }
         }
+        const corto = usarCorto({ s, torneo, hayCambios, avisar, msj, confirmarAvance });
         const ejecutarConfirmar = () => { const a = s.confirmar.accion; s.confirmar = null; a(); };
         const avisoEspacio = computed(() => (torneo.value ? avisoTamano(torneo.value.nombre, estimarTamano(torneo.value, torneo.value.id)) : null));
         const totalJugadores = (t) => (t.equipos || []).reduce((n, e) => n + (e.jugadores || []).length, 0);
 
-        return { pedirRecalculo,
-            s, CANCHAS, canchaDe, ESTADOS, DIAS, ESQUEMA, ATAJOS, slotKey, visibles, torneos, torneo, hayCambios, toggleInactivos, abrir, cerrar, descartar,
+        return { pedirRecalculo, ...corto, nombreEstado,
+            s, CANCHAS, canchaDe, ESTADOS, estados, DIAS, ESQUEMA, ATAJOS, slotKey, visibles, torneos, torneo, hayCambios, toggleInactivos, abrir, cerrar, elegirCancha, descartar,
             agregarEquipo, soltarEquipo, pasos, pasosListos, irASeccion, abrirVarios, abrirRenombrar, aceptarDialogo, quitarEquipo, moverEquipo,
             abrirPlantilla, equipoPlantilla, resultados, intentar, forzar, crearYAgregar, quitarJugador,
             tieneHorario, toggleHorario, toggleDia, atajo, copiarDe, guardarDraft, eliminar,

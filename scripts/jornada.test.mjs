@@ -2,8 +2,9 @@
 // (generador.js). Mismos casos que EmpalmesTest.kt y JornadaGeneratorTest.kt de la app.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { horariosPasados } from '../public/js/admin/comun/horarios.js';
 import { ocupados, bloqueos, empalmesDe, choques, textoEmpalme, avisoJugadores, listaNombres } from '../public/js/admin/jornada/empalmes.js';
-import { generarJornada, horarioPermitido, torneosParaHorarioManual, horariosParaEquipo } from '../public/js/admin/jornada/generador.js';
+import { generarJornada, avisoAutogenerar, horarioPermitido, torneosParaHorarioManual, horariosParaEquipo } from '../public/js/admin/jornada/generador.js';
 
 const torneoCon = (id, cancha, equipos, status = 'activo') => ({
     id, nombre: id, status, cancha, horariosPermitidos: [], games: [],
@@ -149,4 +150,78 @@ test('el autogenerador completa los horarios con un solo equipo sin moverlo', ()
     const solo = generarJornada([torneo(['A', 'B'])], antes, new Set(), { [lunes[3]]: new Set(['B']) });
     assert.equal(solo.partidos[lunes[3]].visitor, null);
     assert.deepEqual(solo.completados, []);
+});
+
+// ---------- Reglas 9 y 10, liguilla a media semana y equipos fuera (mismos casos que JornadaGeneratorTest.kt) ----------
+const vecesPorEquipo = (ps) => { const v = {}; for (const p of Object.values(ps)) for (const n of [p.local, p.visitor]) v[n] = (v[n] || 0) + 1; return v; };
+const enLiguilla = (equipos, cruces, rondaActual = 'Semifinales') => ({ ...torneo(equipos), status: 'liguilla', configLiguilla: { rondaActual, equiposClasificados: equipos, rondas: { [rondaActual]: cruces.map(([local, visitante]) => ({ local, visitante, ganador: null })) }, campeon: null } });
+
+test('horarios que ya pasaron en la semana', () => {
+    const jueves = horariosPasados(new Date(2026, 10, 5, 18, 0));
+    assert.ok(jueves.has('Lunes-21:40') && jueves.has('Jueves-18:00'));
+    assert.ok(!jueves.has('Jueves-18:50') && !jueves.has('Viernes-15:00'));
+    assert.equal(jueves.size, 9 + 8 + 8 + 4);
+    assert.equal(horariosPasados(new Date(2026, 10, 1, 23, 0)).size, 0); // domingo: empieza la semana
+    assert.ok(horariosPasados(new Date(2026, 10, 7, 9, 5)).has('Sábado-09:00'));
+});
+
+test('el autogenerador no usa horarios que ya pasaron ni completa partidos ahí', () => {
+    const pasados = new Set(lunes.slice(0, 4)), antes = { [lunes[1]]: { local: 'A', visitor: null, torneoId: 't1', nombreTorneo: 'Liga t1' } };
+    const r = generarJornada([torneo(['A', 'B', 'C', 'D', 'E'])], antes, new Set(), {}, { pasados, llenar: true });
+    assert.ok(r.agregados > 0);
+    assert.deepEqual(r.partidos[lunes[1]], antes[lunes[1]]);
+    assert.deepEqual(Object.keys(r.partidos).filter(k => pasados.has(k)), [lunes[1]]);
+});
+
+test('llena los horarios que sobran con segundos partidos, máximo 2 por equipo y sin repetir cruce', () => {
+    const r = generarJornada([torneo(['A', 'B', 'C', 'D'])], {}, new Set(), {}, { llenar: true });
+    assert.equal(r.agregados, 4);
+    assert.equal(r.segundos, 2);
+    assert.deepEqual(vecesPorEquipo(r.partidos), { A: 2, B: 2, C: 2, D: 2 });
+    assert.equal(new Set(Object.values(r.partidos).map(p => [p.local, p.visitor].sort().join())).size, 4);
+    // Sin horarios de sobra no hay segundos partidos
+    assert.equal(generarJornada([torneo(['A', 'B', 'C', 'D'], lunes.slice(0, 2))], {}, new Set(), {}, { llenar: true }).segundos, 0);
+});
+
+test('al llenar prefiere otro día y respeta a los jugadores de otra cancha', () => {
+    const horarios = [lunes[0], lunes[1], 'Martes-15:30'];
+    assert.deepEqual(Object.keys(generarJornada([torneo(['A', 'B'], horarios)], {}, new Set(), {}, { llenar: true }).partidos), [lunes[0], 'Martes-15:30']);
+    const r = generarJornada([torneo(['A', 'B'], horarios)], {}, new Set(), { 'Martes-15:30': new Set(['A']) }, { llenar: true });
+    assert.deepEqual(Object.keys(r.partidos), [lunes[0], lunes[1]]);
+});
+
+test('la liguilla se programa aunque el equipo ya haya jugado una vez esa semana', () => {
+    const t = enLiguilla(['A', 'B', 'C', 'D'], [['A', 'D'], ['B', 'C']]);
+    const jugado = { local: 'A', visitor: 'B', torneoId: 't1', nombreTorneo: 'Liga t1', status: 'finalizado' };
+    const r = generarJornada([t], { [lunes[0]]: jugado }, new Set(), {}, { llenar: true });
+    assert.equal(r.agregados, 2);
+    assert.deepEqual(r.liguillaPendiente, []);
+    // Volver a autogenerar no repite los cruces
+    assert.equal(generarJornada([t], r.partidos, new Set(), {}, { llenar: true }).agregados, 0);
+    // Con 2 partidos ya jugados, el cruce espera y se avisa cuál es
+    const dos = generarJornada([t], { [lunes[0]]: jugado, [lunes[1]]: jugado });
+    assert.equal(dos.agregados, 0);
+    assert.deepEqual(dos.liguillaPendiente, ['A vs D', 'B vs C']);
+});
+
+test('los eliminados y los que esperan rival en liguilla nunca reciben partido, ni al llenar horarios', () => {
+    const t = enLiguilla(['A', 'B', 'C', 'D', 'E', 'F'], [['A', 'B']], 'Final');
+    const r = generarJornada([t], {}, new Set(), {}, { llenar: true });
+    assert.deepEqual(Object.values(r.partidos).map(p => [p.local, p.visitor]), [['A', 'B']]);
+    assert.deepEqual(r.sinPartido, []);
+});
+
+test('no deja fuera a equipos que caben en un horario libre', () => {
+    // C no puede en ninguno; A, B y D sí caben entre ellos
+    const horarios = lunes.slice(0, 3), ocup = Object.fromEntries(horarios.map(k => [k, new Set(['C'])]));
+    const r = generarJornada([torneo(['A', 'B', 'C', 'D'], horarios)], {}, new Set(), ocup);
+    assert.deepEqual(r.sinPartido, ['C']);
+});
+
+test('aviso de segundos partidos, liguilla sin lugar y horarios pasados', () => {
+    assert.equal(avisoAutogenerar({ segundos: 0, liguillaPendiente: [] }, 0), '');
+    assert.equal(avisoAutogenerar({ segundos: 1, liguillaPendiente: ['A vs B'] }, 1),
+        ' 1 es un segundo partido para llenar horarios. 1 cruce de liguilla quedó sin lugar (falta horario o un equipo ya juega 2 veces esta semana): A vs B. No se usó 1 horario que ya pasó.');
+    assert.equal(avisoAutogenerar({ segundos: 3, liguillaPendiente: ['A vs B', 'C vs D', 'E vs F', 'G vs H'] }, 20),
+        ' 3 son segundos partidos para llenar horarios. 4 cruces de liguilla quedaron sin lugar (falta horario o un equipo ya juega 2 veces esta semana): A vs B, C vs D, E vs F y 1 más. No se usaron 20 horarios que ya pasaron.');
 });

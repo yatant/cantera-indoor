@@ -141,9 +141,9 @@ object Transmision {
             "Faltas: ${faltas(faltasLocal)} $local, ${faltas(faltasVisitor)} $visitor"
     }
 
-    /** Partidos del [dia] que se pueden transmitir: con rival y sin finalizar, por hora. */
+    /** Partidos del [dia] que se pueden transmitir: con sus dos equipos y sin finalizar, por hora. */
     fun partidosDelDia(partidos: Collection<PartidoSemana>, dia: String): List<PartidoSemana> =
-        partidos.filter { it.dia == dia && it.visitor != null && !it.finalizado }.sortedBy { it.hora }
+        partidos.filter { it.dia == dia && it.visitor != null && !it.porDefinir && !it.finalizado }.sortedBy { it.hora }
 
     /**
      * Día que se abre al elegir partido: hoy si tiene partidos por transmitir; si no, el siguiente de la semana que

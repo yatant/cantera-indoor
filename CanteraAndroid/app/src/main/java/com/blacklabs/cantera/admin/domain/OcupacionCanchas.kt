@@ -3,7 +3,6 @@ package com.blacklabs.cantera.admin.domain
 import com.blacklabs.cantera.admin.data.Horarios
 import com.blacklabs.cantera.admin.data.PartidoSemana
 import com.blacklabs.cantera.admin.data.Renta
-import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlin.math.roundToInt
@@ -86,9 +85,10 @@ object OcupacionCanchas {
         return if (horas.isEmpty()) null else horas.first() to horas.last() + DURACION_PARTIDO_MIN
     }
 
-    /** Un partido en ese horario: hasta el siguiente horario del esquema o 50 minutos. */
+    /** Un partido en ese horario: hasta el siguiente horario del esquema o 50 minutos (el último, o uno fuera del esquema). */
     fun intervaloSlot(dia: String, hora: String, esquema: Map<String, List<String>>): Pair<Int, Int> {
         val ini = minutosDe(hora) ?: 0
+        if (hora !in esquema[dia].orEmpty()) return ini to ini + DURACION_PARTIDO_MIN
         val sig = esquema[dia].orEmpty().mapNotNull(::minutosDe).filter { it > ini }.minOrNull()
         return ini to (sig ?: (ini + DURACION_PARTIDO_MIN))
     }
@@ -155,10 +155,10 @@ object OcupacionCanchas {
             val deRentas = rentas.filter { it.canchaId == c.id && !it.cancelada && it.fecha in enPeriodo }
             for (d in dias) {
                 val fecha = LocalDate.parse(d)
-                val dia = if (fecha.dayOfWeek == DayOfWeek.SUNDAY) null else Horarios.dias[fecha.dayOfWeek.value - 1]
-                val ventana = dia?.let { ventanaFutbol(it, esquema) }
+                val dia = Horarios.diaDeFecha(fecha) // en domingo solo hay partidos de torneos cortos
+                val ventana = ventanaFutbol(dia, esquema)
                 val domingo = AgendaRentas.domingoDe(fecha).toString()
-                val liga = if (dia == null) emptyList() else porSemana[domingo].orEmpty().entries
+                val liga = porSemana[domingo].orEmpty().entries
                     .filter { (k, p) -> Horarios.diaDe(k) == dia && !p.visitor.isNullOrBlank() }
                     .map { (k, _) -> intervaloSlot(dia, Horarios.horaDe(k), esquema) }
                 val delDia = deRentas.filter { it.fecha == d }
